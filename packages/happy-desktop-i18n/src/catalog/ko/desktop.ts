@@ -733,6 +733,7 @@ export default translation<"ko", typeof en>()({
         partlyReplaced: "일부만 교체됨",
         connectionNotChanged: "연결이 변경되지 않음",
         modelsUnconfirmed: "서버가 제공업체의 모델을 확인하지 않았어요.",
+        resetUnconfirmed: "Happy Cloud가 초기화를 확인하지 않았어요. 다시 시도해 주세요.",
         createdUnnamed: "Happy Cloud가 어떤 제공업체를 만들었는지 알려 주지 않았어요.",
     },
     availability: {

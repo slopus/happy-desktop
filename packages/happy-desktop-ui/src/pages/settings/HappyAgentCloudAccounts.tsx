@@ -6,7 +6,13 @@ import { Button } from "../../Button";
 import { Icon } from "../../Icon";
 import { ContextMenu } from "../../ContextMenu";
 import { IconTile, type IconTileProps } from "../../IconTile";
-import { localClockTime, localDayTime, type LocalTimeZone } from "../../localTime";
+import {
+    localClockTime,
+    localDaysFrom,
+    localDayTime,
+    localShortDate,
+    type LocalTimeZone,
+} from "../../localTime";
 import type { MenuItem } from "../../Menu";
 import { MenuButton } from "../../MenuButton";
 import { PoolDial } from "../../PoolDial";
@@ -59,14 +65,16 @@ export type HappyAgentCloudAccountAuth =
 export interface HappyAgentCloudAccount {
     readonly id: string;
     readonly label: string;
+    /** Its address at the vendor, said under its name where the name does not already say it. */
+    readonly email?: string | null;
     /** The account's own vendor mark, only where it differs from its provider's. */
     readonly tile?: IconTileProps;
     /** The vendor's plan, where it said one: "Max", "Pro". */
     readonly plan?: string;
-    readonly auth: HappyAgentCloudAccountAuth;
+    readonly auth?: HappyAgentCloudAccountAuth;
     /** What to know about it beyond its line, shown when its line is pointed at: an imported sign-in's warning. */
     readonly note?: string;
-    readonly state: "ready" | "cooling" | "disabled" | "invalid";
+    readonly state?: "ready" | "cooling" | "disabled" | "invalid";
     readonly enabled: boolean;
     /** A change to it is out and not answered yet. */
     readonly saving?: boolean;
@@ -78,6 +86,10 @@ export interface HappyAgentCloudAccount {
     readonly utilization: number | null;
     /** Short to long. */
     readonly windows: readonly HappyAgentCloudAccountWindow[];
+    /** Absent where the vendor has none, or they were never read. */
+    readonly resets?: { readonly available: number; readonly expiresAt: number | null } | null;
+    /** Whether the reader may use one of its resets now. */
+    readonly canReset?: boolean;
 }
 
 /** One vendor's accounts in a group: a table of their own, with that vendor's windows. */
@@ -109,6 +121,8 @@ export interface HappyAgentCloudSection {
     onAccountMenuSelect?: (accountId: string, id: string) => void;
     /** Pauses an account or takes it back into the pool; absent where the reader may not. */
     onAccountEnabledChange?: (accountId: string, enabled: boolean) => void;
+    /** Asks to use one of an account's resets, where its `canReset` says the reader may. */
+    onAccountReset?: (accountId: string) => void;
     /**
      * Keeps the accounts in a new order, dragged into it; absent where they
      * may not be reordered. The order is the list's alone, not which is used first.
@@ -198,8 +212,8 @@ function columnLabel(id: HappyAgentCloudWindowId): string {
     return t().settingsAccess.cloudAccounts.column({ window: id });
 }
 
-function authLabel(auth: HappyAgentCloudAccountAuth): string {
-    return t().settingsAccess.cloudAccounts.auth({ auth });
+function authLabel(auth: HappyAgentCloudAccountAuth | undefined): string {
+    return auth ? t().settingsAccess.cloudAccounts.auth({ auth }) : "";
 }
 
 /** Every row is this tall, one line under another, so a dragged row's slot is known. */
@@ -346,12 +360,21 @@ function Section(props: {
     // One account's own mark means every row keeps the mark's place, so names stay in one column.
     const tiled = section.accounts.some((account) => account.tile !== undefined);
     const reorder = section.onAccountsOrder;
+    // Resets take a column after the windows. It keeps its place once the last is used.
+    const resetsKnown = section.accounts.some((account) => account.resets != null);
+    const resetsShown = section.accounts.some((account) => (account.resets?.available ?? 0) > 0);
+    const tracks = section.columns.length + (resetsKnown ? 1 : 0);
     return (
         <Box
             className="happy-agent-cloud-section"
             data-happy-desktop-ui="happy-agent-cloud-section"
-            data-quota={section.columns.length === 0 ? "none" : undefined}
-            style={{ "--happy-agent-cloud-quota-columns": section.columns.length } as CSSProperties}
+            data-quota={tracks === 0 ? "none" : undefined}
+            style={
+                {
+                    "--happy-agent-cloud-quota-columns": section.columns.length,
+                    "--happy-agent-cloud-columns": tracks,
+                } as CSSProperties
+            }
         >
             <span className="happy-agent-cloud-section__head">
                 {section.plugin?.image ? (
@@ -378,7 +401,7 @@ function Section(props: {
                 <span className="happy-agent-cloud-accounts__note">{section.accountsHidden}</span>
             ) : (
                 <>
-                    <TableHead columns={section.columns} />
+                    <TableHead columns={section.columns} resets={resetsShown} />
                     {pool ? (
                         <AverageRow columns={section.columns} pool={pool} tiled={tiled} />
                     ) : null}
@@ -425,8 +448,11 @@ function Section(props: {
     );
 }
 
-/** The table's column names: the account and each quota window. */
-function TableHead(props: { readonly columns: readonly HappyAgentCloudWindowId[] }) {
+/** The table's column names: the account, each quota window, and resets where any are banked. */
+function TableHead(props: {
+    readonly columns: readonly HappyAgentCloudWindowId[];
+    readonly resets: boolean;
+}) {
     return (
         <span
             aria-hidden="true"
@@ -441,6 +467,11 @@ function TableHead(props: { readonly columns: readonly HappyAgentCloudWindowId[]
                     {columnLabel(id)}
                 </span>
             ))}
+            {props.resets ? (
+                <span className="happy-agent-cloud-table-head__window">
+                    {t().settingsAccess.cloudAccounts.resetsColumn}
+                </span>
+            ) : null}
         </span>
     );
 }
@@ -514,13 +545,20 @@ function QuotaCell(props: {
                             <span className="happy-agent-cloud-quota__reset-word">
                                 {`${t().settingsAccess.cloudAccounts.resets} `}
                             </span>
-                            {localDayTime(window.resetsAt, props.now, props.zone)}
+                            {resetTime(window.resetsAt, props.now, props.zone)}
                         </>
                     )}
                 </span>
             )}
         </span>
     );
+}
+
+/** A window's reset: its weekday and time within the week, its date where a weekday would mislead. */
+function resetTime(at: number, now: number, zone: LocalTimeZone | undefined): string {
+    return localDaysFrom(now, at, zone) >= 7
+        ? localShortDate(at, now, zone)
+        : localDayTime(at, now, zone);
 }
 
 function AccountRow(props: {
@@ -534,7 +572,21 @@ function AccountRow(props: {
 }) {
     const { account, now, zone } = props;
     const name = accountName(account.label, props.section.name);
+    const email =
+        account.email && !name.toLowerCase().includes(account.email.toLowerCase())
+            ? account.email
+            : undefined;
     const note = rowNote(account);
+    const resets = account.resets && account.resets.available > 0 ? account.resets : undefined;
+    const words = t().settingsAccess.cloudAccounts;
+    const expiry = resets?.expiresAt
+        ? words.resetExpires({ date: localShortDate(resets.expiresAt, now, zone) })
+        : undefined;
+    const resetLabel = resets
+        ? [words.resetsColumn, resets.available, expiry].filter(Boolean).join(" · ")
+        : undefined;
+    const { onAccountReset } = props.section;
+    const sub = subWords(account, email, zone);
     const auth = authLabel(account.auth);
     const menu = accountMenu(account, props.section);
     const columns = props.columns;
@@ -548,7 +600,15 @@ function AccountRow(props: {
         account.saving !== true;
     return (
         <div
-            aria-label={[name, rowSummary(account, props.columns, note), auth].join(", ")}
+            aria-label={[
+                name,
+                email,
+                note?.text ?? cloudQuotaSummary(account.windows, props.columns),
+                resetLabel,
+                auth,
+            ]
+                .filter(Boolean)
+                .join(", ")}
             className="happy-agent-cloud-account__row"
             data-happy-desktop-ui="happy-agent-cloud-account"
             data-menu-open={pointer ? "" : undefined}
@@ -591,24 +651,13 @@ function AccountRow(props: {
                     </span>
                 ) : null}
                 <span className="happy-agent-cloud-account__name-stack">
-                    <AccountName name={name} />
-                    {account.note ? (
-                        <Tooltip align="start" label={account.note}>
-                            <span
-                                className="happy-agent-cloud-account__sub"
-                                data-happy-desktop-ui="happy-agent-cloud-account-sub"
-                            >
-                                {subWords(account, zone)}
-                            </span>
-                        </Tooltip>
-                    ) : (
-                        <span
-                            className="happy-agent-cloud-account__sub"
-                            data-happy-desktop-ui="happy-agent-cloud-account-sub"
-                        >
-                            {subWords(account, zone)}
-                        </span>
-                    )}
+                    <ClippedText className="happy-agent-cloud-account__name" text={name} />
+                    <ClippedText
+                        className="happy-agent-cloud-account__sub"
+                        part="happy-agent-cloud-account-sub"
+                        text={sub}
+                        note={account.note}
+                    />
                 </span>
                 {account.saving ? <Spinner size={12} /> : null}
             </span>
@@ -630,8 +679,34 @@ function AccountRow(props: {
                     />
                 ))
             )}
+            {resets && resetLabel ? (
+                <Tooltip align="end" className="happy-agent-cloud-resets" label={resetLabel}>
+                    <span
+                        className="happy-agent-cloud-quota"
+                        data-happy-desktop-ui="happy-agent-cloud-resets"
+                    >
+                        <span className="happy-agent-cloud-quota__left">{resets.available}</span>
+                        {expiry ? (
+                            <span className="happy-agent-cloud-quota__reset">{expiry}</span>
+                        ) : null}
+                    </span>
+                </Tooltip>
+            ) : null}
             {/* Over the row's right edge while it is hovered or holds focus; what is under them fades. */}
             <span className="happy-agent-cloud-account__actions">
+                {account.canReset === true && onAccountReset ? (
+                    <span {...REORDERING_LIST_STATIC} className="happy-agent-cloud-account__edit">
+                        <Button
+                            aria-label={t().settingsAccess.cloudAccounts.useResetNamed({ name })}
+                            disabled={account.saving === true}
+                            onClick={() => onAccountReset(account.id)}
+                            size="small"
+                            variant="secondary"
+                        >
+                            {t().settingsAccess.cloudAccounts.useReset}
+                        </Button>
+                    </span>
+                ) : null}
                 {menu.length > 0 ? (
                     <span {...REORDERING_LIST_STATIC} className="happy-agent-cloud-account__edit">
                         <MenuButton
@@ -688,10 +763,15 @@ function accountMenu(
 }
 
 /**
- * An account's name, ending in an ellipsis only where its column is truly too
- * narrow, and then whole in a tooltip.
+ * One line of an account's own words, ending in an ellipsis only where its
+ * column is truly too narrow, and then whole in a tooltip.
  */
-function AccountName(props: { readonly name: string }) {
+function ClippedText(props: {
+    readonly className: string;
+    readonly text: string;
+    readonly part?: string;
+    readonly note?: string | undefined;
+}) {
     const [clipped, setClipped] = useState(false);
     const measure = (element: HTMLSpanElement | null) => {
         if (element === null) return;
@@ -705,14 +785,19 @@ function AccountName(props: { readonly name: string }) {
         <Tooltip
             align="start"
             className={
-                clipped
+                clipped || props.note
                     ? "happy-agent-cloud-account__name-tip"
                     : "happy-agent-cloud-account__name-tip happy-agent-cloud-account__name-tip--fits"
             }
-            label={props.name}
+            label={props.note ? [props.text, props.note].join(" · ") : props.text}
         >
-            <span className="happy-agent-cloud-account__name" key={props.name} ref={measure}>
-                {props.name}
+            <span
+                className={props.className}
+                data-happy-desktop-ui={props.part}
+                key={props.text}
+                ref={measure}
+            >
+                {props.text}
             </span>
         </Tooltip>
     );
@@ -740,7 +825,7 @@ function rowNote(
 ): { readonly tone: "critical" | "off" | "muted"; readonly text: string } | undefined {
     const words = t().settingsAccess.cloudAccounts;
     if (account.state === "invalid") return { tone: "critical", text: words.signedOut };
-    if (!account.enabled || account.state === "disabled")
+    if (account.state && (!account.enabled || account.state === "disabled"))
         return { tone: "off", text: words.paused };
     if (account.windows.length > 0) return undefined;
     if (account.auth === "apiKey" || account.auth === "awsKeys")
@@ -748,16 +833,14 @@ function rowNote(
     return { tone: "muted", text: words.noUsage };
 }
 
-/** The row as a screen reader hears it: each window's share left, or why there is none. */
-function rowSummary(
-    account: HappyAgentCloudAccount,
-    columns: readonly HappyAgentCloudWindowId[],
-    note: { readonly text: string } | undefined,
+/** The same remaining limits in the row’s accessible name and reset confirmation. */
+export function cloudQuotaSummary(
+    windows: readonly HappyAgentCloudAccountWindow[],
+    columns: readonly HappyAgentCloudWindowId[] = COLUMNS,
 ): string {
-    if (note) return note.text;
     return columns
         .flatMap((id) => {
-            const window = account.windows.find((entry) => entry.id === id);
+            const window = windows.find((entry) => entry.id === id);
             return window
                 ? [
                       t().settingsAccess.cloudAccounts.columnLeft({
@@ -771,10 +854,15 @@ function rowSummary(
 }
 
 /**
- * Under its name: the plan, how it signs in and what it is doing —
- * "Max · Sign-in · Resting until 3:10 PM". Every account has the second line.
+ * Under its name: its address where the name is another, the plan, how it
+ * signs in and what it is doing — "Max · Sign-in · Resting until 3:10 PM".
+ * Every account has the second line.
  */
-function subWords(account: HappyAgentCloudAccount, zone: LocalTimeZone | undefined): string {
+function subWords(
+    account: HappyAgentCloudAccount,
+    email: string | undefined,
+    zone: LocalTimeZone | undefined,
+): string {
     const words = t().settingsAccess.cloudAccounts;
     const resting =
         account.state === "cooling" && account.enabled
@@ -782,7 +870,7 @@ function subWords(account: HappyAgentCloudAccount, zone: LocalTimeZone | undefin
                 ? words.resting
                 : words.restingUntil({ time: localClockTime(account.coolingUntil, zone) })
             : undefined;
-    return [account.plan, authLabel(account.auth), resting]
+    return [email, account.plan, authLabel(account.auth), resting]
         .filter((part): part is string => part !== undefined && part !== "")
         .join(" · ");
 }

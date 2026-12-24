@@ -22,6 +22,7 @@ import {
     type ComposerModelSelection,
     type ComposerModelService,
     type HappyAgentAiProviderGroup,
+    type HappyAgentCloudResetDialogProps,
     type HappyAgentCloudSection,
     type HappyAgentCloudWindowId,
     type CloudOnboardingProviderDialogProps,
@@ -35,6 +36,7 @@ import {
     claudeTokensScenario,
     claudeTokensUnreadScenario,
     CLAUDE,
+    NOW,
     codexScenario,
     CODEX,
     scenarioOf,
@@ -86,18 +88,16 @@ function sectionOf(
     tile: IconTileProps,
     scenario: Scenario,
     columns: readonly HappyAgentCloudWindowId[],
-    moveTo: "team" | "private",
+    moveTo?: "team" | "private",
 ): HappyAgentCloudSection {
+    const section = { id, name, tile, pool: scenario.pool, columns, accounts: scenario.accounts };
+    if (!moveTo) return section;
     return {
-        id,
-        name,
-        tile,
-        pool: scenario.pool,
-        columns,
-        accounts: scenario.accounts,
+        ...section,
         accountMenu: () => ACCOUNT_MENU,
         onAccountMenuSelect: noop,
         onAccountEnabledChange: noop,
+        onAccountReset: noop,
         // Inference keeps a dragged order and each move of its own; see `Inference`.
         onAccountsOrder: noop,
         moveTo,
@@ -162,13 +162,13 @@ const teamGroup = (claude: Scenario = teamClaude): HappyAgentAiProviderGroup =>
         ],
         { empty: "No team accounts yet", addTo: "team" },
     );
-const codexOnlyTeam = (): HappyAgentAiProviderGroup =>
+const codexOnlyTeam = (scenario: Scenario = codex): HappyAgentAiProviderGroup =>
     groupOf(
         "team",
         "Team",
         TEAM_TILE,
         TEAM_WHOSE,
-        [sectionOf("codex", "Codex", CODEX, codex, CODEX_WINDOWS, "private")],
+        [sectionOf("codex", "Codex", CODEX, scenario, CODEX_WINDOWS, "private")],
         { empty: "No team accounts yet", addTo: "team" },
     );
 const personalGroup = (empty = false): HappyAgentAiProviderGroup =>
@@ -192,27 +192,16 @@ const personalGroup = (empty = false): HappyAgentAiProviderGroup =>
         { empty: "You don't have any personal-only accounts set up", addTo: "private" },
     );
 
-const mayaCodex = scenarioOf(
-    codexScenario
-        .filter((spec) => spec.id === "codex-maya")
-        .map((spec) => ({ ...spec, id: "maya-own" })),
-);
-/** Another member's own, as a manager reads them: no menu, no handle, nothing to move. */
-const mayaGroup = (): HappyAgentAiProviderGroup => {
-    const {
-        moveTo: _moveTo,
-        onAccountMove: _move,
-        accountMenu: _menu,
-        onAccountMenuSelect: _select,
-        onAccountEnabledChange: _pause,
-        onAccountsOrder: _order,
-        ...section
-    } = sectionOf("private:maya:codex", "Codex", CODEX, mayaCodex, CODEX_WINDOWS, "team");
-    return groupOf("private:maya", "Maya", MEMBER_TILE, "Only Maya's agents use these", [section], {
-        empty: "Maya has no accounts here yet",
-        persistent: true,
-    });
-};
+const mayaCodex = scenarioOf([{ id: "maya-own", label: "maya@northwind.dev" }]);
+const mayaGroup = (): HappyAgentAiProviderGroup =>
+    groupOf(
+        "private:maya",
+        "Maya",
+        MEMBER_TILE,
+        "Only Maya's agents use these",
+        [sectionOf("private:maya:codex", "Codex", CODEX, mayaCodex, [])],
+        { empty: "Maya has no accounts here yet", persistent: true },
+    );
 
 /** Claude's form in "Add account", on a setup token, nothing typed yet. */
 const CLAUDE_TOKEN_FORM: CloudOnboardingProviderDialogProps = {
@@ -308,6 +297,7 @@ function Inference(props: {
     /** "Add account" shown open: on its provider list, or on one provider's form. */
     readonly plugin?: "new" | "manage";
     readonly connect?: "rows" | CloudOnboardingProviderDialogProps;
+    readonly reset?: HappyAgentCloudResetDialogProps;
 }) {
     // A dragged order and each account moved to the other group, kept for
     // the page's life as the server would keep them.
@@ -363,7 +353,9 @@ function Inference(props: {
             title="Inference"
         >
             <HappyAgentAiProviders
-                connect={{ rows: () => CONNECT }}
+                {...(props.groups.some((group) => group.addTo)
+                    ? { connect: { rows: () => CONNECT } }
+                    : {})}
                 plugin={
                     props.plugin
                         ? {
@@ -383,6 +375,7 @@ function Inference(props: {
                         : undefined
                 }
                 defaultConnectOpen={props.connect !== undefined}
+                reset={props.reset}
                 groups={groups}
                 {...(props.connect !== undefined && props.connect !== "rows"
                     ? { provider: props.connect }
@@ -391,6 +384,45 @@ function Inference(props: {
         </Shell>
     );
 }
+
+const maya = {
+    label: "Maya",
+    email: "maya@northwind.dev",
+    windows: codex.accounts.find((account) => account.id === "codex-maya")!.windows,
+};
+function resetTeam(used = false): HappyAgentAiProviderGroup {
+    const accounts = codex.accounts.map((account) => {
+        if (account.id === "codex-research")
+            return { ...account, resets: { available: 3, expiresAt: null }, canReset: true };
+        if (account.id !== "codex-maya") return account;
+        return {
+            ...account,
+            ...maya,
+            resets: { available: used ? 0 : 1, expiresAt: NOW + 12 * 86_400_000 },
+            canReset: !used,
+        };
+    });
+    return codexOnlyTeam({ ...codex, accounts });
+}
+
+function readOnlyTeam(): HappyAgentAiProviderGroup {
+    const accounts = resetTeam().sections[0]!.accounts.map(
+        ({ auth: _auth, state: _state, canReset: _canReset, ...row }) => row,
+    );
+    const section = sectionOf("codex", "Codex", CODEX, { ...codex, accounts }, CODEX_WINDOWS);
+    return groupOf("team", "Team", TEAM_TILE, TEAM_WHOSE, [section]);
+}
+
+const resetSteps = [
+    { step: "15-reset-confirm", label: "Use one reset", status: { phase: "confirm" } },
+    { step: "16-reset-sending", label: "Sending", status: { phase: "sending" } },
+    { step: "17-reset-done", label: "Reset used", status: { phase: "done", outcome: "reset" } },
+    {
+        step: "18-reset-failed",
+        label: "Retry the same credit",
+        status: { phase: "failed", error: "Codex did not answer. Try again in a moment." },
+    },
+] as const;
 
 /** A pool as the picker's header reads it. */
 function poolRow(id: string, name: string, tile: IconTileProps, scenario: Scenario) {
@@ -500,6 +532,7 @@ function cloudPickerProvider(
         return {
             id: account.id,
             label: account.label,
+            email: null,
             vendor,
             plan: account.read ? "max" : null,
             active,
@@ -522,6 +555,8 @@ function cloudPickerProvider(
                   ]
                 : [],
             sampledAt: account.read ? PICKER_NOW - 4 * 60_000 : null,
+            resets: null,
+            canReset: false,
         };
     });
     const counted = reads.filter((read) => read.active && read.metered);
@@ -1020,6 +1055,41 @@ export function CloudAccountUsageFlowPage() {
                 step="13-add-account-claude"
             >
                 {() => <Inference connect={CLAUDE_TOKEN_FORM} groups={[teamGroup()]} />}
+            </Screens>
+            <Screens
+                step="14-resets"
+                label="Banked resets"
+                detail="Hover Maya’s row to use a reset."
+            >
+                {() => <Inference groups={[resetTeam()]} />}
+            </Screens>
+            {resetSteps.map(({ step, label, status }) => (
+                <Screens
+                    key={step}
+                    step={step}
+                    label={label}
+                    detail="One credit on Maya’s Codex account"
+                >
+                    {() => (
+                        <Inference
+                            groups={[resetTeam(status.phase === "done")]}
+                            reset={{
+                                account: maya,
+                                provider: "Codex",
+                                status,
+                                onConfirm: noop,
+                                onClose: noop,
+                            }}
+                        />
+                    )}
+                </Screens>
+            ))}
+            <Screens
+                step="19-team-read-only"
+                label="Team member"
+                detail="Usage without credential details or controls"
+            >
+                {() => <Inference groups={[readOnlyTeam()]} />}
             </Screens>
         </ComponentPage>
     );

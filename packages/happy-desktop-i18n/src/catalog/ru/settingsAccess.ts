@@ -931,6 +931,17 @@ export default translation<"ru", typeof en>()({
         noUsage: "Использования пока нет",
         resting: "Ожидание",
         restingUntil: "Ожидание до {time}",
+        resetsColumn: "Сбросы",
+        resetExpires: "до {date}",
+        useReset: "Сбросить лимиты",
+        useResetNamed: "Сбросить лимиты: {name}",
+        resetSpends: "Будет потрачен один сброс. Отменить это нельзя.",
+        resetOutcome: select("outcome", {
+            reset: "Сброс использован, лимиты этого аккаунта начались заново.",
+            nothing_to_reset: "На этом аккаунте нечего сбрасывать.",
+            no_credit: "У этого аккаунта нет доступных сбросов.",
+            already_redeemed: "Этот сброс уже был использован.",
+        }),
     },
     sandboxes: {
         idleDefault: "1 час (по умолчанию)",

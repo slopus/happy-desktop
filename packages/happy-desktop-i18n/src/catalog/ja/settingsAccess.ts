@@ -846,6 +846,17 @@ export default translation<"ja", typeof en>()({
         noUsage: "使用状況なし",
         resting: "休止中",
         restingUntil: "{time}まで休止中",
+        resetsColumn: "リセット",
+        resetExpires: "{date}まで",
+        useReset: "リセットを使う",
+        useResetNamed: "{name}でリセットを使う",
+        resetSpends: "リセットを1回分使います。元に戻せません。",
+        resetOutcome: select("outcome", {
+            reset: "リセットを使いました。このアカウントの上限は最初からになりました。",
+            nothing_to_reset: "このアカウントにはリセットするものがありませんでした。",
+            no_credit: "このアカウントで使えるリセットはありません。",
+            already_redeemed: "このリセットはすでに使われています。",
+        }),
     },
     sandboxes: {
         idleDefault: "1時間（デフォルト）",

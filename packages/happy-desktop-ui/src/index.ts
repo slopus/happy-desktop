@@ -1889,6 +1889,10 @@ export {
     type HappyAgentCloudWindowId,
 } from "./pages/settings/HappyAgentCloudAccounts";
 export {
+    HappyAgentCloudResetDialog,
+    type HappyAgentCloudResetDialogProps,
+} from "./pages/settings/HappyAgentCloudResetDialog";
+export {
     HappyAgentAiProviderDialogs,
     type HappyAgentAiProviderAction,
     type HappyAgentAiProviderCredentialRow,

@@ -920,6 +920,17 @@ export default translation<"fr", typeof en>()({
         noUsage: "Aucune utilisation pour l’instant",
         resting: "En pause",
         restingUntil: "En pause jusqu’à {time}",
+        resetsColumn: "Resets",
+        resetExpires: "expire {date}",
+        useReset: "Utiliser le reset",
+        useResetNamed: "Utiliser un reset sur {name}",
+        resetSpends: "Cela consomme un reset et ne peut pas être annulé.",
+        resetOutcome: select("outcome", {
+            reset: "Le reset a été utilisé et les limites de ce compte repartent de zéro.",
+            nothing_to_reset: "Il n’y avait rien à réinitialiser sur ce compte.",
+            no_credit: "Ce compte n’a aucun reset disponible.",
+            already_redeemed: "Ce reset avait déjà été utilisé.",
+        }),
     },
     sandboxes: {
         idleDefault: "1 heure (par défaut)",

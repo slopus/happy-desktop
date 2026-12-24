@@ -826,6 +826,17 @@ export default translation<"ko", typeof en>()({
         noUsage: "아직 사용량 없음",
         resting: "대기 중",
         restingUntil: "{time}까지 대기 중",
+        resetsColumn: "초기화",
+        resetExpires: "{date}까지",
+        useReset: "초기화 사용",
+        useResetNamed: "{name}에 초기화 사용",
+        resetSpends: "초기화 1회를 사용하며 되돌릴 수 없어요.",
+        resetOutcome: select("outcome", {
+            reset: "초기화를 사용했어요. 이 계정의 한도가 새로 시작됐어요.",
+            nothing_to_reset: "이 계정에는 초기화할 것이 없었어요.",
+            no_credit: "이 계정에는 사용할 수 있는 초기화가 없어요.",
+            already_redeemed: "이 초기화는 이미 사용됐어요.",
+        }),
     },
     sandboxes: {
         idleDefault: "1시간(기본값)",

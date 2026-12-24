@@ -795,6 +795,17 @@ export default translation<"zh-Hans", typeof en>()({
         noUsage: "暂无用量",
         resting: "休息中",
         restingUntil: "休息至 {time}",
+        resetsColumn: "重置次数",
+        resetExpires: "{date}到期",
+        useReset: "使用重置",
+        useResetNamed: "对 {name} 使用重置",
+        resetSpends: "这会用掉一次重置，且无法撤销。",
+        resetOutcome: select("outcome", {
+            reset: "已使用重置，此账户的限额已重新开始计算。",
+            nothing_to_reset: "此账户没有需要重置的内容。",
+            no_credit: "此账户没有可用的重置。",
+            already_redeemed: "这次重置之前已被使用。",
+        }),
     },
     sandboxes: {
         idleDefault: "1 小时（默认）",

@@ -727,6 +727,7 @@ export default source({
         partlyReplaced: "Partly replaced",
         connectionNotChanged: "Connection not changed",
         modelsUnconfirmed: "The server did not confirm the provider’s models.",
+        resetUnconfirmed: "Happy Cloud didn't confirm the reset. Try again.",
         createdUnnamed: "Happy Cloud didn't say which provider it created.",
     },
     availability: {

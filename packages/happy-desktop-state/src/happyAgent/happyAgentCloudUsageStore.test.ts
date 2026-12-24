@@ -6,9 +6,8 @@ import { happyAgentCloudUsageStoreCreate } from "./happyAgentCloudUsageStore.js"
 import { HappyCloudRequestRefusal } from "./happyAgentProviderCredentials.js";
 
 /* Settings and the model picker read each pooled provider's usage while it is
- * on screen, every minute, only for the providers whose credentials the reader
- * can see. A provider the server refuses for good is dropped and not asked
- * again; an answer equal to the one held keeps its identity. */
+ * on screen, every minute, for team and personal accounts. A provider
+ * refused for good is dropped and not asked again; an answer equal to the one held keeps its identity. */
 
 const SAMPLED_AT = 1764400123456;
 
@@ -157,18 +156,22 @@ it("polls each visible provider while watched, and stops when unwatched", async 
             pool: { ...SUMMARY.pool, utilization },
         }),
     );
-    const api: HappyAgentCloudUsageApi = { usageRead, usageRefresh: usageRead };
-    const providers = providersFake([connection("codex"), connection("hidden", false)]);
+    const api: HappyAgentCloudUsageApi = {
+        usageRead,
+        usageRefresh: usageRead,
+        usageReset: vi.fn(),
+    };
+    const providers = providersFake([connection("codex"), connection("read-only", false)]);
     const store = happyAgentCloudUsageStoreCreate({ api, providers, intervalMs: 1000 });
 
     const unsubscribe = store.subscribe(() => undefined);
     await vi.advanceTimersByTimeAsync(0);
-    expect(usageRead.mock.calls).toEqual([["codex"]]);
+    expect(usageRead.mock.calls).toEqual([["codex"], ["read-only"]]);
     const first = store.get().readings.get("codex")!;
     expect(first.usage?.pool?.utilization).toBe(33.5);
 
     await vi.advanceTimersByTimeAsync(4000);
-    expect(usageRead).toHaveBeenCalledTimes(5);
+    expect(usageRead).toHaveBeenCalledTimes(10);
     // The same answers again change nothing the UI holds.
     expect(store.get().readings.get("codex")).toBe(first);
 
@@ -200,6 +203,7 @@ it("drops a provider refused for good, and keeps the last reading through a pass
         }),
         usageRefresh: async (id: string) =>
             happyAgentCloudUsageRead({ ...SUMMARY, providerId: id }),
+        usageReset: vi.fn(),
     };
     const providers = providersFake([connection("codex"), connection("private")]);
     const store = happyAgentCloudUsageStoreCreate({ api, providers, intervalMs: 1000 });

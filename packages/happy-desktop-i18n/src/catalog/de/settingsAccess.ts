@@ -870,6 +870,17 @@ export default translation<"de", typeof en>()({
         noUsage: "Noch keine Nutzung",
         resting: "Ruht",
         restingUntil: "Ruht bis {time}",
+        resetsColumn: "Resets",
+        resetExpires: "bis {date}",
+        useReset: "Reset verwenden",
+        useResetNamed: "Reset für {name} verwenden",
+        resetSpends: "Das verbraucht einen Reset und lässt sich nicht rückgängig machen.",
+        resetOutcome: select("outcome", {
+            reset: "Der Reset wurde verwendet, die Limits dieses Kontos beginnen von vorn.",
+            nothing_to_reset: "Bei diesem Konto gab es nichts zurückzusetzen.",
+            no_credit: "Für dieses Konto ist kein Reset verfügbar.",
+            already_redeemed: "Dieser Reset wurde bereits verwendet.",
+        }),
     },
     sandboxes: {
         idleDefault: "1 Stunde (Standard)",

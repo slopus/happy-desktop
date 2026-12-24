@@ -895,6 +895,17 @@ export default translation<"pt", typeof en>()({
         noUsage: "Nenhum uso ainda",
         resting: "Em repouso",
         restingUntil: "Em repouso até {time}",
+        resetsColumn: "Redefinições",
+        resetExpires: "expira {date}",
+        useReset: "Usar redefinição",
+        useResetNamed: "Usar redefinição em {name}",
+        resetSpends: "Isso gasta uma redefinição e não pode ser desfeito.",
+        resetOutcome: select("outcome", {
+            reset: "A redefinição foi usada e os limites desta conta recomeçaram.",
+            nothing_to_reset: "Não havia nada para redefinir nesta conta.",
+            no_credit: "Esta conta não tem redefinições disponíveis.",
+            already_redeemed: "Esta redefinição já tinha sido usada.",
+        }),
     },
     sandboxes: {
         idleDefault: "1 hora (padrão)",

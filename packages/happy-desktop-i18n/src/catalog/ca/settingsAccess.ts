@@ -899,6 +899,17 @@ export default translation<"ca", typeof en>()({
         noUsage: "Encara no hi ha ús",
         resting: "En repòs",
         restingUntil: "En repòs fins a {time}",
+        resetsColumn: "Reinicis",
+        resetExpires: "caduca {date}",
+        useReset: "Fes servir el reinici",
+        useResetNamed: "Fes servir un reinici a {name}",
+        resetSpends: "Això gasta un reinici i no es pot desfer.",
+        resetOutcome: select("outcome", {
+            reset: "S'ha fet servir el reinici i els límits d'aquest compte han tornat a començar.",
+            nothing_to_reset: "No hi havia res per reiniciar en aquest compte.",
+            no_credit: "Aquest compte no té cap reinici disponible.",
+            already_redeemed: "Aquest reinici ja s'havia fet servir.",
+        }),
     },
     sandboxes: {
         idleDefault: "1 hora (per defecte)",

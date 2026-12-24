@@ -776,6 +776,7 @@ export default translation<"it", typeof en>()({
         partlyReplaced: "Sostituito in parte",
         connectionNotChanged: "Connessione non modificata",
         modelsUnconfirmed: "Il server non ha confermato i modelli del provider.",
+        resetUnconfirmed: "Happy Cloud non ha confermato il ripristino. Riprova.",
         createdUnnamed: "Happy Cloud non ha indicato quale provider ha creato.",
     },
     availability: {

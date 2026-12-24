@@ -896,6 +896,17 @@ export default translation<"it", typeof en>()({
         noUsage: "Ancora nessun utilizzo",
         resting: "A riposo",
         restingUntil: "A riposo fino a {time}",
+        resetsColumn: "Ripristini",
+        resetExpires: "scade {date}",
+        useReset: "Usa ripristino",
+        useResetNamed: "Usa un ripristino su {name}",
+        resetSpends: "Questa azione consuma un ripristino e non può essere annullata.",
+        resetOutcome: select("outcome", {
+            reset: "Il ripristino è stato usato e i limiti di questo account sono ripartiti da zero.",
+            nothing_to_reset: "Non c’era nulla da ripristinare su questo account.",
+            no_credit: "Questo account non ha ripristini disponibili.",
+            already_redeemed: "Questo ripristino era già stato usato.",
+        }),
     },
     sandboxes: {
         idleDefault: "1 ora (predefinito)",

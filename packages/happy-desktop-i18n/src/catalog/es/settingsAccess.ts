@@ -898,6 +898,17 @@ export default translation<"es", typeof en>()({
         noUsage: "Aún sin uso",
         resting: "En reposo",
         restingUntil: "En reposo hasta {time}",
+        resetsColumn: "Reinicios",
+        resetExpires: "vence {date}",
+        useReset: "Usar reinicio",
+        useResetNamed: "Usar reinicio en {name}",
+        resetSpends: "Esto gasta un reinicio y no se puede deshacer.",
+        resetOutcome: select("outcome", {
+            reset: "Se usó el reinicio y los límites de esta cuenta empezaron de nuevo.",
+            nothing_to_reset: "No había nada que reiniciar en esta cuenta.",
+            no_credit: "Esta cuenta no tiene ningún reinicio disponible.",
+            already_redeemed: "Este reinicio ya se había usado.",
+        }),
     },
     sandboxes: {
         idleDefault: "1 hora (predeterminado)",

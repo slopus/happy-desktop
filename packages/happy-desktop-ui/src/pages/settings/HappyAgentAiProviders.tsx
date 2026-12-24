@@ -21,6 +21,10 @@ import {
     type HappyAgentCloudAccountsProps,
 } from "./HappyAgentCloudAccounts";
 import {
+    HappyAgentCloudResetDialog,
+    type HappyAgentCloudResetDialogProps,
+} from "./HappyAgentCloudResetDialog";
+import {
     HappyAgentProviderAddDialog,
     type HappyAgentProviderAddDialogProps,
 } from "./HappyAgentProviderAddDialog";
@@ -69,6 +73,8 @@ export interface HappyAgentAiProvidersProps {
     readonly defaultConnectOpen?: boolean;
     /** The one action open over a provider, while it is open. */
     readonly dialogs?: HappyAgentAiProviderDialogsProps;
+    /** Using one of an account's resets: the question, then what came of it, while open. */
+    readonly reset?: HappyAgentCloudResetDialogProps | undefined;
     /** Opens the add dialog; absent where the reader may add nothing. */
     onAdd?: () => void;
 }
@@ -178,6 +184,7 @@ export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
                             : {})}
                     />
                 ) : null}
+                {props.reset ? <HappyAgentCloudResetDialog {...props.reset} /> : null}
                 {props.dialogs ? <HappyAgentAiProviderDialogs {...props.dialogs} /> : null}
             </HappyAgentSettingsSection>
         </>

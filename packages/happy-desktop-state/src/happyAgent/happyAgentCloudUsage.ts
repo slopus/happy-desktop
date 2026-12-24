@@ -1,3 +1,5 @@
+import { t } from "happy-desktop-i18n";
+import { UserError } from "../types.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
 
 /** The plan windows a subscription reports. */
@@ -13,11 +15,23 @@ export interface HappyAgentCloudUsageWindow {
     readonly resetsAt: number | null;
 }
 
+/** Credits are ordered by expiry. We only offer the first. */
+export interface HappyAgentCloudUsageResets {
+    readonly available: number;
+    readonly creditId: string | null;
+    readonly expiresAt: number | null;
+}
+
+const RESET_OUTCOMES = ["reset", "nothing_to_reset", "no_credit", "already_redeemed"] as const;
+export type HappyAgentCloudUsageResetOutcome = (typeof RESET_OUTCOMES)[number];
+
 /** One credential of a connection, as the vendor last reported it. */
 export interface HappyAgentCloudUsageAccount {
     /** The credential's ID, as `/v0/cloud/providers` lists it. */
     readonly id: string;
     readonly label: string;
+    /** The account's address at its vendor; null where unknown, or the server does not say. */
+    readonly email: string | null;
     /** The credential's provider, such as `codex` or `claude-code`. */
     readonly vendor: string;
     /** The vendor's plan name, such as `pro`, when it reported one. */
@@ -31,6 +45,10 @@ export interface HappyAgentCloudUsageAccount {
     readonly windows: readonly HappyAgentCloudUsageWindow[];
     /** The last reading the vendor gave. */
     readonly sampledAt: number | null;
+    /** Null where the vendor has none, they were never read, or the server does not say. */
+    readonly resets: HappyAgentCloudUsageResets | null;
+    /** Whether this reader may use one of its resets now. */
+    readonly canReset: boolean;
 }
 
 /** One window across the pool: the plain mean of its accounts' used shares. */
@@ -71,6 +89,11 @@ export interface HappyAgentCloudUsageApi {
      * its vendor again, and answers the summary that follows.
      */
     usageRefresh(connectionId: string): Promise<HappyAgentCloudUsage>;
+    usageReset(
+        connectionId: string,
+        account: Pick<HappyAgentCloudUsageAccount, "vendor" | "id">,
+        creditId: string,
+    ): Promise<{ outcome: HappyAgentCloudUsageResetOutcome; usage: HappyAgentCloudUsage }>;
 }
 
 const WINDOWS: ReadonlySet<string> = new Set(["fiveHour", "weekly", "monthly", "fableWeekly"]);
@@ -117,12 +140,26 @@ function windowRead(value: unknown): HappyAgentCloudUsageWindow | undefined {
     return window && { ...window, resetsAt: numberOrNull(recordOf(value)?.resetsAt) };
 }
 
+function resetsRead(value: unknown): HappyAgentCloudUsageResets | null {
+    const entry = recordOf(value);
+    const available = numberOf(entry?.available);
+    if (!entry || available === undefined) return null;
+    const first = Array.isArray(entry.credits) ? recordOf(entry.credits[0]) : undefined;
+    return {
+        available,
+        creditId: typeof first?.id === "string" && first.id !== "" ? first.id : null,
+        expiresAt: numberOrNull(first?.expiresAt),
+    };
+}
+
 function accountRead(value: unknown): HappyAgentCloudUsageAccount | undefined {
     const entry = recordOf(value);
     if (!entry || typeof entry.id !== "string") return undefined;
+    const resets = resetsRead(entry.resets);
     return {
         id: entry.id,
         label: typeof entry.label === "string" ? entry.label : entry.id,
+        email: typeof entry.email === "string" && entry.email !== "" ? entry.email : null,
         vendor: typeof entry.vendor === "string" ? entry.vendor : "",
         plan: typeof entry.plan === "string" && entry.plan !== "" ? entry.plan : null,
         active: entry.active === true,
@@ -130,6 +167,8 @@ function accountRead(value: unknown): HappyAgentCloudUsageAccount | undefined {
         utilization: numberOrNull(entry.utilization),
         windows: listOf(entry.windows, windowRead),
         sampledAt: numberOrNull(entry.sampledAt),
+        resets,
+        canReset: entry.canReset === true && !!resets?.creditId && resets.available > 0,
     };
 }
 
@@ -171,5 +210,18 @@ export function happyAgentCloudUsageApiCreate(request: HappyCloudRequest): Happy
                     {},
                 ),
             ),
+        async usageReset(connectionId, { vendor, id }, creditId) {
+            const answer = recordOf(
+                await request(
+                    "POST",
+                    `v0/account-usage/${encodeURIComponent(connectionId)}/accounts/${encodeURIComponent(vendor)}/${encodeURIComponent(id)}/reset`,
+                    { creditId },
+                ),
+            );
+            const outcome = RESET_OUTCOMES.find((value) => value === answer?.outcome);
+            if (!outcome || typeof recordOf(answer?.usage)?.providerId !== "string")
+                throw new UserError(t().desktop.cloudProviders.resetUnconfirmed);
+            return { outcome, usage: happyAgentCloudUsageRead(answer?.usage) };
+        },
     };
 }

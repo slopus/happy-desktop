@@ -697,6 +697,7 @@ export default translation<"zh-Hans", typeof en>()({
         partlyReplaced: "部分已替换",
         connectionNotChanged: "连接未更改",
         modelsUnconfirmed: "服务器未确认该提供商的模型。",
+        resetUnconfirmed: "Happy Cloud 未确认重置。请重试。",
         createdUnnamed: "Happy Cloud 未说明创建了哪个提供商。",
     },
     availability: {

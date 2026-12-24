@@ -1,7 +1,12 @@
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentCloudProvidersSnapshot } from "./happyAgentCloudProvidersStore.js";
 import { happyAgentCloudRouteMissing } from "./happyAgentCloudProviders.js";
-import type { HappyAgentCloudUsage, HappyAgentCloudUsageApi } from "./happyAgentCloudUsage.js";
+import type {
+    HappyAgentCloudUsage,
+    HappyAgentCloudUsageAccount,
+    HappyAgentCloudUsageApi,
+    HappyAgentCloudUsageResetOutcome,
+} from "./happyAgentCloudUsage.js";
 import { HappyCloudRequestRefusal } from "./happyAgentProviderCredentials.js";
 import { deepEqual, happyAgentUserError } from "./happyAgentSupport.js";
 
@@ -9,6 +14,17 @@ import { deepEqual, happyAgentUserError } from "./happyAgentSupport.js";
 export interface HappyAgentCloudUsageReading {
     /** The latest summary; absent until the first one lands. */
     readonly usage?: HappyAgentCloudUsage;
+}
+
+export interface HappyAgentCloudUsageReset {
+    readonly connectionId: string;
+    /** Fixed at open. A poll after a lost reply may already show the next credit. */
+    readonly account: HappyAgentCloudUsageAccount;
+    readonly creditId: string;
+    readonly status:
+        | { readonly phase: "confirm" | "sending" }
+        | { readonly phase: "failed"; readonly error: string }
+        | { readonly phase: "done"; readonly outcome: HappyAgentCloudUsageResetOutcome };
 }
 
 export interface HappyAgentCloudUsageSnapshot {
@@ -20,12 +36,14 @@ export interface HappyAgentCloudUsageSnapshot {
     readonly readings: ReadonlyMap<string, HappyAgentCloudUsageReading>;
     /** True while the server is reading accounts from their vendors again. */
     readonly refreshing: boolean;
+    /** The reset being used, while its dialog is open. */
+    readonly reset?: HappyAgentCloudUsageReset;
 }
 
 /**
  * How much of each Happy Cloud provider's pooled accounts is used, for
  * Settings and the model picker. Read while watched: every minute, for each
- * provider the providers list shows with its credentials. The server has no
+ * team or personal provider with accounts. The server has no
  * realtime channel for usage yet, so this polls only while subscribed.
  *
  * Polling only reads what the server last heard from each vendor, which moves
@@ -44,13 +62,22 @@ export interface HappyAgentCloudUsageStore {
      * they were refreshed within the last hour.
      */
     usageRefreshStale(): void;
+    /** Asks before using one of an account's resets; nothing where the reader may not. */
+    resetOpen(connectionId: string, accountId: string): void;
+    /**
+     * Uses the reset asked about, or tries again after a failure. Nothing while
+     * one is already being sent.
+     */
+    resetConfirm(): void;
+    /** Puts the question or its answer away; nothing while it is being sent. */
+    resetClose(): void;
     subscribe(listener: () => void): () => void;
     [Symbol.dispose](): void;
 }
 
 export interface HappyAgentCloudUsageStoreDeps {
     readonly api: HappyAgentCloudUsageApi;
-    /** The providers list, whose connections with visible credentials are the ones read. */
+    /** Team connections and the reader’s own. */
     readonly providers: {
         get(): HappyAgentCloudProvidersSnapshot;
         subscribe(listener: () => void): () => void;
@@ -64,12 +91,13 @@ const USAGE_INTERVAL_MS = 60_000;
 const REFRESH_STALE_MS = 60 * 60_000;
 const NO_READINGS: ReadonlyMap<string, HappyAgentCloudUsageReading> = new Map();
 
-/** The connections worth reading: those with credentials to show. */
+/** Team usage is readable even when credentials are withheld. */
 function watchedOf(snapshot: HappyAgentCloudProvidersSnapshot): readonly string[] {
     return snapshot.connections
-        .filter(
-            (connection) =>
-                connection.credentials !== undefined && connection.credentials.length > 0,
+        .filter((connection) =>
+            connection.scope === "team"
+                ? connection.credentialCount > 0
+                : !!connection.credentials?.length,
         )
         .map((connection) => connection.id);
 }
@@ -101,13 +129,16 @@ export function happyAgentCloudUsageStoreCreate(
     /** Only the newest answer for each connection may land. */
     const tickets = new Map<string, number>();
 
-    const usageSet = (connectionId: string, usage: HappyAgentCloudUsage): void => {
-        const readings = store.getState().readings;
-        // An answer equal to the one held keeps its identity, so nothing downstream redraws.
-        if (deepEqual(readings.get(connectionId)?.usage, usage)) return;
+    const usageSet = (
+        connectionId: string,
+        usage: HappyAgentCloudUsage,
+        reset?: HappyAgentCloudUsageReset,
+    ): void => {
+        const { readings } = store.getState();
+        if (!reset && deepEqual(readings.get(connectionId)?.usage, usage)) return;
         const updated = new Map(readings);
         updated.set(connectionId, { usage });
-        store.setState({ readings: updated });
+        store.setState({ readings: updated, ...(reset && { reset }) });
     };
 
     const readingDrop = (connectionId: string): void => {
@@ -118,14 +149,11 @@ export function happyAgentCloudUsageStoreCreate(
         store.setState({ readings: updated });
     };
 
-    const failed =
-        (connectionId: string) =>
-        (error: unknown): void => {
-            if (disposed || !refusedForGood(error)) return;
-            // A refusal for good hides the reading; anything else keeps the last one.
-            refused.add(connectionId);
-            readingDrop(connectionId);
-        };
+    const failed = (connectionId: string, error: unknown): void => {
+        if (!refusedForGood(error)) return;
+        refused.add(connectionId);
+        readingDrop(connectionId);
+    };
 
     const landing = (connectionId: string): (() => boolean) => {
         const ticket = (tickets.get(connectionId) ?? 0) + 1;
@@ -140,9 +168,14 @@ export function happyAgentCloudUsageStoreCreate(
     const read = (connectionId: string): void => {
         if (disposed || refused.has(connectionId)) return;
         const current = landing(connectionId);
-        void deps.api.usageRead(connectionId).then((usage) => {
-            if (current()) usageSet(connectionId, usage);
-        }, failed(connectionId));
+        void deps.api.usageRead(connectionId).then(
+            (usage) => {
+                if (current()) usageSet(connectionId, usage);
+            },
+            (error) => {
+                if (current()) failed(connectionId, error);
+            },
+        );
     };
 
     const watchedUpdate = (): void => {
@@ -174,10 +207,6 @@ export function happyAgentCloudUsageStoreCreate(
     /** The refresh under way, which a second request joins. */
     let refreshing: Promise<void> | undefined;
 
-    /**
-     * Has the server read again every account of each connection with
-     * credentials to show; an answer lands only on a connection still watched.
-     */
     const refreshAll = (): Promise<void> => {
         if (disposed) return Promise.resolve();
         if (refreshing) return refreshing;
@@ -192,12 +221,13 @@ export function happyAgentCloudUsageStoreCreate(
                     const usage = await deps.api.usageRefresh(connectionId);
                     if (current()) usageSet(connectionId, usage);
                 } catch (error) {
+                    if (!current()) return;
                     // A server without the refresh route still has its last readings to give.
                     if (happyAgentCloudRouteMissing(error)) {
                         read(connectionId);
                         return;
                     }
-                    failed(connectionId)(error);
+                    if (refusedForGood(error)) return failed(connectionId, error);
                     throw error;
                 }
             }),
@@ -225,6 +255,30 @@ export function happyAgentCloudUsageStoreCreate(
         void refreshAll().catch(() => undefined);
     };
 
+    const resetSend = async (reset: HappyAgentCloudUsageReset): Promise<void> => {
+        const { connectionId, account, creditId } = reset;
+        store.setState({ reset: { ...reset, status: { phase: "sending" } } });
+        try {
+            const { outcome, usage } = await deps.api.usageReset(connectionId, account, creditId);
+            if (disposed) return;
+            const done: HappyAgentCloudUsageReset = {
+                ...reset,
+                status: { phase: "done", outcome },
+            };
+            // Supersede every read or refresh started before the answer landed.
+            if (landing(connectionId)()) usageSet(connectionId, usage, done);
+            else store.setState({ reset: done });
+        } catch (error) {
+            if (!disposed)
+                store.setState({
+                    reset: {
+                        ...reset,
+                        status: { phase: "failed", error: happyAgentUserError(error).message },
+                    },
+                });
+        }
+    };
+
     const stop = (): void => {
         staleWanted = false;
         unsubscribeProviders?.();
@@ -246,6 +300,30 @@ export function happyAgentCloudUsageStoreCreate(
         usageRefreshStale() {
             staleWanted = true;
             staleRefresh();
+        },
+        resetOpen(connectionId, accountId) {
+            const { readings, reset } = store.getState();
+            if (disposed || reset?.status.phase === "sending") return;
+            const account = readings
+                .get(connectionId)
+                ?.usage?.accounts.find((entry) => entry.id === accountId);
+            const creditId = account?.resets?.creditId;
+            if (!account?.canReset || !creditId) return;
+            store.setState({
+                reset: { connectionId, account, creditId, status: { phase: "confirm" } },
+            });
+        },
+        resetConfirm() {
+            const { reset } = store.getState();
+            if (disposed || (reset?.status.phase !== "confirm" && reset?.status.phase !== "failed"))
+                return;
+            void resetSend(reset);
+        },
+        resetClose() {
+            const { reset } = store.getState();
+            if (!reset || reset.status.phase === "sending") return;
+            const { reset: _reset, ...rest } = store.getState();
+            store.setState(rest, true);
         },
         subscribe(listener) {
             if (disposed) return () => undefined;
@@ -273,6 +351,9 @@ export const happyAgentCloudUsageStoreNoop: HappyAgentCloudUsageStore = {
     get: () => NOOP_SNAPSHOT,
     usageRefresh: () => Promise.resolve(),
     usageRefreshStale: () => undefined,
+    resetOpen: () => undefined,
+    resetConfirm: () => undefined,
+    resetClose: () => undefined,
     subscribe: () => () => undefined,
     [Symbol.dispose]: () => undefined,
 };

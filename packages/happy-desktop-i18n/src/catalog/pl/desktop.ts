@@ -760,6 +760,7 @@ export default translation<"pl", typeof en>()({
         partlyReplaced: "Zastąpiono częściowo",
         connectionNotChanged: "Nie zmieniono połączenia",
         modelsUnconfirmed: "Serwer nie potwierdził modeli dostawcy.",
+        resetUnconfirmed: "Happy Cloud nie potwierdził resetu. Spróbuj ponownie.",
         createdUnnamed: "Happy Cloud nie podał, jakiego dostawcę utworzył.",
     },
     availability: {

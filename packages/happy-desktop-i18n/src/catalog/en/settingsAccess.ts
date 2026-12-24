@@ -828,6 +828,17 @@ export default source({
         noUsage: "No usage yet",
         resting: "Resting",
         restingUntil: "Resting until {time}",
+        resetsColumn: "Resets",
+        resetExpires: "expires {date}",
+        useReset: "Use reset",
+        useResetNamed: "Use reset on {name}",
+        resetSpends: "This uses one reset and can't be undone.",
+        resetOutcome: select("outcome", {
+            reset: "This account's limits have been reset.",
+            nothing_to_reset: "There was nothing to reset.",
+            no_credit: "This account has no resets left.",
+            already_redeemed: "This reset was already used.",
+        }),
     },
     sandboxes: {
         idleDefault: "1 hour (default)",

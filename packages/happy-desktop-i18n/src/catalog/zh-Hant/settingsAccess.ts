@@ -796,6 +796,17 @@ export default translation<"zh-Hant", typeof en>()({
         noUsage: "暫無用量",
         resting: "休息中",
         restingUntil: "休息至 {time}",
+        resetsColumn: "重設次數",
+        resetExpires: "{date}到期",
+        useReset: "使用重設",
+        useResetNamed: "對 {name} 使用重設",
+        resetSpends: "這會用掉一次重設，且無法復原。",
+        resetOutcome: select("outcome", {
+            reset: "已使用重設，此帳號的限額已重新開始計算。",
+            nothing_to_reset: "此帳號沒有需要重設的內容。",
+            no_credit: "此帳號沒有可用的重設。",
+            already_redeemed: "這次重設先前已被使用。",
+        }),
     },
     sandboxes: {
         idleDefault: "1 小時（預設）",

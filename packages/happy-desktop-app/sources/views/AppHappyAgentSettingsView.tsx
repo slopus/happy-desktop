@@ -69,6 +69,7 @@ import {
     happyAgentProviderSignInStoreNoop,
     happyAgentCloudProvidersStoreNoop,
     happyAgentCloudUsageStoreNoop,
+    type HappyAgentCloudUsageAccount,
     type HappyAgentCloudUsageReading,
     type HappyAgentCloudUsageSnapshot,
     type HappyAgentCloudUsageStore,
@@ -1237,12 +1238,21 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
           )
         : undefined;
     // How much of each provider's accounts is used, read while Providers is on screen.
-    const cloudUsageStore = section === "providers" ? host?.session?.cloudUsage?.() : undefined;
+    const cloudUsageStore =
+        (section === "providers" ? host?.session?.cloudUsage?.() : undefined) ??
+        happyAgentCloudUsageStoreNoop;
     const cloudUsage = useSyncExternalStore(
-        cloudUsageOpenSubscribe(cloudUsageStore ?? happyAgentCloudUsageStoreNoop),
-        (cloudUsageStore ?? happyAgentCloudUsageStoreNoop).get,
-        (cloudUsageStore ?? happyAgentCloudUsageStoreNoop).get,
+        cloudUsageOpenSubscribe(cloudUsageStore),
+        cloudUsageStore.get,
+        cloudUsageStore.get,
     );
+    const reset = cloudUsage.reset;
+    const resetAccount =
+        reset &&
+        (cloudUsage.readings
+            .get(reset.connectionId)
+            ?.usage?.accounts.find((account) => account.id === reset.account.id) ??
+            reset.account);
     const thisComputer = useSyncExternalStore(
         thisComputerStore?.subscribe ?? noThisComputerSubscribe,
         thisComputerStore?.get ?? noThisComputer,
@@ -1941,9 +1951,20 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                 cloudProviders,
                                 cloudProvidersStore,
                                 cloudUsage,
+                                cloudUsageStore,
                                 currentTime,
                                 memberNames(members),
                             )}
+                            reset={
+                                reset &&
+                                resetAccount && {
+                                    account: resetAccount,
+                                    provider: cloudVendorName(resetAccount.vendor),
+                                    status: reset.status,
+                                    onConfirm: cloudUsageStore.resetConfirm,
+                                    onClose: cloudUsageStore.resetClose,
+                                }
+                            }
                             plugin={appPluginProviderDialogProps(
                                 cloudProviders,
                                 cloudProvidersStore,
@@ -3533,9 +3554,14 @@ function cloudAccountMenu(
 function cloudAccount(
     snapshot: HappyAgentCloudProvidersSnapshot,
     connectionTile: IconTileProps,
-    credential: HappyAgentCloudCredential,
+    credential: HappyAgentCloudCredential | HappyAgentCloudUsageAccount,
     usage: HappyAgentCloudUsageReading["usage"],
 ): HappyAgentCloudAccount {
+    if (!("kind" in credential)) {
+        // A team member sees usage alone. There is no sign-in method or credential state to show.
+        const { plan, active, ...account } = credential;
+        return { ...account, enabled: active, ...(plan && { plan: cloudPlanName(plan) }) };
+    }
     const read = usage?.accounts.find((account) => account.id === credential.id);
     const tile = APP_VENDOR_TILES[credential.vendor];
     const ownTile =
@@ -3547,6 +3573,7 @@ function cloudAccount(
     return {
         id: credential.id,
         label: credential.label,
+        ...(read && { email: read.email, resets: read.resets, canReset: read.canReset }),
         ...(ownTile ? { tile: ownTile } : {}),
         ...(read?.plan ? { plan: cloudPlanName(read.plan) } : {}),
         auth: credential.imported ? "imported" : CLOUD_KIND_AUTH[credential.kind],
@@ -3582,6 +3609,7 @@ function cloudGroups(
     snapshot: HappyAgentCloudProvidersSnapshot,
     store: HappyAgentCloudProvidersStore,
     usage: HappyAgentCloudUsageSnapshot,
+    usageStore: HappyAgentCloudUsageStore,
     currentTime: number,
     names: ReadonlyMap<string, string>,
 ): readonly HappyAgentAiProviderGroup[] {
@@ -3603,6 +3631,7 @@ function cloudGroups(
                 snapshot,
                 store,
                 usage,
+                usageStore,
                 connection,
                 happyAgentCloudConnectionNamed(connection)
                     ? connection.name
@@ -3668,6 +3697,7 @@ function cloudGroups(
                 snapshot,
                 store,
                 usage,
+                usageStore,
                 connection,
                 happyAgentCloudConnectionNamed(connection) ? connection.name : undefined,
                 false,
@@ -3756,18 +3786,21 @@ function cloudSections(
     snapshot: HappyAgentCloudProvidersSnapshot,
     store: HappyAgentCloudProvidersStore,
     usage: HappyAgentCloudUsageSnapshot,
+    usageStore: HappyAgentCloudUsageStore,
     connection: HappyAgentCloudConnection,
     /**
      * The one table's name, where the connection is a vendor's own; for a
      * named one, what its vendors' tables are prefixed with.
      */
     name?: string,
-    /** False for another member's, which only its owner changes. */
+    /** False for another member's, which only its owner changes and whose usage is theirs alone. */
     changeable = true,
 ): readonly HappyAgentCloudSection[] {
-    const reading = usage.readings.get(connection.id);
+    const reading = changeable ? usage.readings.get(connection.id) : undefined;
     const tile = cloudConnectionTile(connection);
-    const credentials = connection.credentials;
+    const credentials =
+        connection.credentials ??
+        (connection.scope === "team" ? reading?.usage?.accounts : undefined);
     if (credentials === undefined)
         return connection.credentialCount === 0
             ? []
@@ -3801,25 +3834,32 @@ function cloudSections(
             pool: vendors.length === 1 ? (reading?.usage?.pool ?? null) : null,
             // Its vendor's week where it holds a subscription, and every other window its
             // accounts' readings report. A table of API keys alone, billed per use, has none.
-            columns: happyAgentCloudColumns([
-                ...(own.some(
-                    (credential) =>
-                        credential.kind === "oauth" || credential.kind === "oauth_token",
-                )
-                    ? (CLOUD_VENDOR_WINDOWS[vendor] ?? [])
-                    : []),
-                ...(reading?.usage?.accounts
-                    .filter((account) => ids.has(account.id))
-                    .flatMap((account) => account.windows.map((window) => window.id)) ?? []),
-            ]),
+            columns: !changeable
+                ? []
+                : happyAgentCloudColumns([
+                      ...(own.some(
+                          (credential) =>
+                              "kind" in credential &&
+                              (credential.kind === "oauth" || credential.kind === "oauth_token"),
+                      )
+                          ? (CLOUD_VENDOR_WINDOWS[vendor] ?? [])
+                          : []),
+                      ...(reading?.usage?.accounts
+                          .filter((account) => ids.has(account.id))
+                          .flatMap((account) => account.windows.map((window) => window.id)) ?? []),
+                  ]),
             accounts: own.map((credential) =>
                 cloudAccount(snapshot, vendorTile, credential, reading?.usage),
             ),
             ...cloudSectionMove(snapshot, store, connection, editable),
             ...(editable
                 ? {
+                      onAccountReset: (accountId: string) =>
+                          usageStore.resetOpen(connection.id, accountId),
                       accountMenu: (accountId: string) => {
-                          const credential = own.find((entry) => entry.id === accountId);
+                          const credential = connection.credentials?.find(
+                              (entry) => entry.id === accountId,
+                          );
                           return credential ? cloudAccountMenu(snapshot, credential) : [];
                       },
                       onAccountMenuSelect: (credentialId: string, item: string) => {

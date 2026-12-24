@@ -120,7 +120,8 @@
 
 /* The head and every row share one column template, so the name and each
    quota window line up down the card. The last track holds the room of the
-   windows a vendor does not keep, up to three: the name takes the same width
+   windows a vendor does not keep, up to three, and resets banked at the vendor
+   take the first of it: the name takes the same width
    in every provider's card, and Weekly and Session line up from card to card. */
 .happy-agent-cloud-section {
     --happy-agent-cloud-window-width: 112px;
@@ -134,9 +135,9 @@
     display: grid;
     grid-template-columns:
         minmax(0, 1fr)
-        repeat(var(--happy-agent-cloud-quota-columns), var(--happy-agent-cloud-window-width))
+        repeat(var(--happy-agent-cloud-columns), var(--happy-agent-cloud-window-width))
         calc(
-            max(0, 3 - var(--happy-agent-cloud-quota-columns)) *
+            max(0, 3 - var(--happy-agent-cloud-columns)) *
                 (var(--happy-agent-cloud-window-width) + var(--happy-agent-cloud-column-gap))
         );
     align-items: center;
@@ -275,6 +276,12 @@
     text-overflow: ellipsis;
 }
 
+/* The resets banked: a column after the windows, its lines cut only where narrow. */
+.happy-agent-cloud-resets {
+    min-width: 0;
+    max-width: 100%;
+}
+
 /* Why an account has no shares to show, across all the window columns. */
 .happy-agent-cloud-account__status {
     grid-column: 2 / span var(--happy-agent-cloud-quota-columns);
@@ -385,10 +392,27 @@
     .happy-agent-cloud-quota__reset-word {
         display: none;
     }
+
+    /* The last column: its expiry may run to the edge of the row's hover. */
+    .happy-agent-cloud-resets {
+        max-width: none;
+        margin-inline-end: -6px;
+    }
 }
 
 /* A plugin's picture stands where a section's small tile would. */
 .happy-agent-cloud-section__head .happy-agent-plugin-mark {
     width: 20px;
     height: 20px;
+}
+
+/* Keep the footer in place across the question, outcome and retry. */
+.happy-agent-cloud-reset__message {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    height: 64px;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    color: var(--text);
 }
