@@ -512,6 +512,10 @@ export default translation<"pt", typeof en>()({
         fillIn: "Preencher",
         connectedDetail: "Os agentes usam esta conexão. Saia para conectar outra.",
         signedInWith: "Conectado com {method}",
+        useAnotherBrowser: "Usar outro navegador",
+        signInLink: "Link de login",
+        signInLinkHint:
+            "Abra em qualquer navegador, em qualquer dispositivo. Funciona uma vez e expira em alguns minutos; pressione Usar outro navegador de novo para obter outro. Não compartilhe: quem entrar conectará a própria conta aqui.",
         savedSignIn:
             "Salvo. Ele pede que você entre: o login abre no seu navegador. Volte aqui quando terminar.",
         opensInBrowserDone: "Abre {method} no seu navegador. Volte aqui quando terminar.",

@@ -103,6 +103,8 @@ export interface HappyAgentPluginPageProps {
     ) => Promise<HappyAgentPluginSetupOutcome>;
     /** Starts an OAuth sign-in in the person's browser. */
     onConnect: (installationId: string, methodId: string) => Promise<unknown>;
+    /** Starts an OAuth sign-in and answers its address, to open in any browser. */
+    onConnectLink?: (installationId: string, methodId: string) => Promise<string>;
     onDisconnect: (installationId: string) => Promise<unknown>;
     /** Turns an installation on or off for the whole server; absent where there is no such switch. */
     onEnabledChange?: (installationId: string, enabled: boolean) => Promise<unknown>;

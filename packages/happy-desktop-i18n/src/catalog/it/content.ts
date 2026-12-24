@@ -512,6 +512,10 @@ export default translation<"it", typeof en>()({
         fillIn: "Compila",
         connectedDetail: "Gli agenti usano questa connessione. Esci per collegarne un'altra.",
         signedInWith: "Accesso eseguito con {method}",
+        useAnotherBrowser: "Usa un altro browser",
+        signInLink: "Link di accesso",
+        signInLinkHint:
+            "Aprilo in qualsiasi browser, su qualsiasi dispositivo. Funziona una sola volta e scade dopo pochi minuti; premi di nuovo Usa un altro browser per averne uno nuovo. Non condividerlo: chi accede collega qui il proprio account.",
         savedSignIn: "Salvato. Richiede l'accesso: si apre nel browser. Torna qui al termine.",
         opensInBrowserDone: "Apre {method} nel browser. Torna qui al termine.",
         connectWith: "Collega con {method}",

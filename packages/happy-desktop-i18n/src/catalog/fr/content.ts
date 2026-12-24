@@ -514,6 +514,10 @@ export default translation<"fr", typeof en>()({
         connectedDetail:
             "Les agents utilisent cette connexion. Déconnectez-vous pour en connecter une autre.",
         signedInWith: "Connexion via {method}",
+        useAnotherBrowser: "Utiliser un autre navigateur",
+        signInLink: "Lien de connexion",
+        signInLinkHint:
+            "Ouvrez-le dans n’importe quel navigateur, sur n’importe quel appareil. Il fonctionne une seule fois et expire au bout de quelques minutes\u00a0; appuyez de nouveau sur Utiliser un autre navigateur pour en obtenir un nouveau. Ne le partagez pas\u00a0: la personne qui se connecte associe son compte ici.",
         savedSignIn:
             "Enregistré. Il vous demande de vous connecter\u00a0: sa connexion s’ouvre dans votre navigateur. Revenez ici une fois la connexion terminée.",
         opensInBrowserDone:

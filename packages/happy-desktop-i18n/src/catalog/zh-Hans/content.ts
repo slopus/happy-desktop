@@ -452,6 +452,10 @@ export default translation<"zh-Hans", typeof en>()({
         fillIn: "填写",
         connectedDetail: "智能体会使用此连接。退出登录后可连接其他账户。",
         signedInWith: "已通过 {method} 登录",
+        useAnotherBrowser: "使用其他浏览器",
+        signInLink: "登录链接",
+        signInLinkHint:
+            "可在任何设备的任何浏览器中打开。链接只能使用一次，几分钟后过期；如需新链接，请再次点按“使用其他浏览器”。请勿分享：谁登录，就会把谁的账号连接到这里。",
         savedSignIn: "已保存。它需要你登录：登录会在浏览器中打开，完成后请回到这里。",
         opensInBrowserDone: "将在浏览器中打开 {method}。完成后请回到这里。",
         connectWith: "使用 {method} 连接",

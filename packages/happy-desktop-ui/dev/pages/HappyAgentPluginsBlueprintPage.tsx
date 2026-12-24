@@ -507,6 +507,22 @@ const remoteMcpPresented: HappyAgentPluginsSnapshot = {
     customPlugins: [],
 };
 
+/** Remote MCP installed for two servers: one still to sign in, one connected. */
+const remoteMcpSeveral: HappyAgentPluginsSnapshot = {
+    ...remoteMcpPresented,
+    plugins: [
+        {
+            ...remoteMcpPresented.plugins[0]!,
+            install: { state: "needsSetup", installationId: "mcp-2" },
+            ...(githubPlugin.store ? { store: githubPlugin.store } : {}),
+        },
+    ],
+    installations: [
+        { ...remoteMcpInstallation, id: "mcp-2", label: "Analytics", status: "notConfigured" },
+        remoteMcpPresented.installations[0]!,
+    ],
+};
+
 const STORE_WINDOW = { width: 1100, height: 1500 } as const;
 const PAGE_WINDOW = { width: 1100, height: 1700 } as const;
 const DIALOG_WINDOW = { width: 1100, height: 900 } as const;
@@ -515,6 +531,10 @@ const dialogHandlers = {
     onClose: () => undefined,
     onConfigure: detailHandlers.onConfigure,
     onConnect: settle,
+    onConnectLink: () =>
+        Promise.resolve(
+            "https://mcp.example.com/oauth/authorize?response_type=code&client_id=happy&state=blueprint",
+        ),
     onDefaultToolGroupsChange: settle,
     onDisconnect: settle,
     onLinkOpen: () => undefined,
@@ -729,7 +749,20 @@ export function HappyAgentPluginsBlueprintPage() {
                 />
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="A form whose server signs people in: Save checks the server, then step 2 turns into its sign-in, with Back to the form. The sign-in is never a method to pick on its own."
+                detail="Installed more than once: each installation is set up from its own row, by name, and the page has no Configure that would have to guess which one is meant."
+                label="Plugin page, several installations"
+                number="S11"
+                screen="s11-mcp-several-1100x900"
+                window={DIALOG_WINDOW}
+            >
+                <HappyAgentPluginPage
+                    {...detailHandlers}
+                    pluginId="mcp"
+                    plugins={remoteMcpSeveral}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A form whose server signs people in: Save checks the server, then step 2 turns into its sign-in, with Back to the form, and Use another browser shows its link to copy. The sign-in is never a method to pick on its own."
                 label="Configure dialog, a server that signs people in"
                 number="S9"
                 screen="s9-configure-sign-in-1100x900"
@@ -738,7 +771,7 @@ export function HappyAgentPluginsBlueprintPage() {
                 <DialogStage>
                     <PluginConfigureDialog
                         {...dialogHandlers}
-                        installation={remoteMcpInstallation}
+                        installation={{ ...remoteMcpInstallation, label: "Analytics" }}
                         manage
                         onConfigure={() => Promise.resolve({ signInMethodId: "sign_in" })}
                         plugin={remoteMcp}

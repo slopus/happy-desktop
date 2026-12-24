@@ -483,6 +483,10 @@ export default translation<"de", typeof en>()({
         connectedDetail:
             "Agenten nutzen diese Verbindung. Melde dich ab, um eine andere zu verbinden.",
         signedInWith: "Angemeldet mit {method}",
+        useAnotherBrowser: "Anderen Browser verwenden",
+        signInLink: "Anmeldelink",
+        signInLinkHint:
+            "Öffne ihn in einem beliebigen Browser auf einem beliebigen Gerät. Er funktioniert einmal und läuft nach wenigen Minuten ab; für einen neuen drücke erneut auf „Anderen Browser verwenden“. Teile ihn nicht: Wer sich anmeldet, verbindet hier sein eigenes Konto.",
         savedSignIn:
             "Gespeichert. Es fordert dich zur Anmeldung auf: Die Anmeldung öffnet sich in deinem Browser. Komm danach hierher zurück.",
         opensInBrowserDone: "Öffnet {method} in deinem Browser. Komm danach hierher zurück.",

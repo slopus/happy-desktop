@@ -512,6 +512,10 @@ export default translation<"es", typeof en>()({
         fillIn: "Rellenar",
         connectedDetail: "Los agentes usan esta conexión. Cierra la sesión para conectar otra.",
         signedInWith: "Sesión iniciada con {method}",
+        useAnotherBrowser: "Usar otro navegador",
+        signInLink: "Enlace de inicio de sesión",
+        signInLinkHint:
+            "Ábrelo en cualquier navegador y dispositivo. Funciona una vez y caduca en unos minutos; pulsa de nuevo Usar otro navegador para obtener otro. No lo compartas: quien inicie sesión conectará aquí su cuenta.",
         savedSignIn:
             "Guardado. Pide iniciar sesión: el inicio de sesión se abre en tu navegador. Vuelve aquí cuando termines.",
         opensInBrowserDone: "Abre {method} en tu navegador. Vuelve aquí cuando termines.",

@@ -454,6 +454,10 @@ export default translation<"zh-Hant", typeof en>()({
         fillIn: "填寫",
         connectedDetail: "代理程式會使用此連線。登出後可連線其他帳號。",
         signedInWith: "已透過 {method} 登入",
+        useAnotherBrowser: "使用其他瀏覽器",
+        signInLink: "登入連結",
+        signInLinkHint:
+            "可在任何裝置的任何瀏覽器中開啟。連結只能使用一次，幾分鐘後過期；如需新連結，請再次按「使用其他瀏覽器」。請勿分享：誰登入，就會把誰的帳號連接到這裡。",
         savedSignIn: "已儲存。它需要你登入：登入會在瀏覽器中開啟，完成後請回到這裡。",
         opensInBrowserDone: "將在瀏覽器中開啟 {method}。完成後請回到這裡。",
         connectWith: "使用 {method} 連線",

@@ -96,6 +96,9 @@ export function PluginStoreDetail(props: {
                 : words.forTeam,
         ...(state === "needsSetup" ? [words.connectToTurnOn] : []),
     ];
+    // Several installations each have their own Configure, in the list right
+    // below; one here could only guess which of them is meant.
+    const several = installations.length > 1 && plugin.multiInstance && installable;
     const mainPill =
         state === "notInstalled" ? (
             <PluginStorePill
@@ -110,7 +113,7 @@ export function PluginStoreDetail(props: {
                       ? { title: plugin.installRefusal }
                       : {})}
             />
-        ) : configurable(installation) ? (
+        ) : several ? null : configurable(installation) ? (
             // Warm while setup waits on it; neutral once ready, its settings a click away.
             <PluginStorePill
                 action="configure"
@@ -239,6 +242,31 @@ export function PluginStoreDetail(props: {
                     {installation.error}
                 </PluginStoreNotice>
             ) : null}
+            {installations.length > 1 ? (
+                <section className="happy-plugin-store-page__section">
+                    <h2 className="happy-plugin-store-page__heading">{words.installations}</h2>
+                    <div className="happy-plugin-store-page__installations">
+                        {installations.map((entry) => (
+                            <div className="happy-plugin-store-page__installation" key={entry.id}>
+                                <span className="happy-plugin-store-page__installation-name">
+                                    {pluginInstallationTitle(entry)}
+                                </span>
+                                <PluginInstallationOwnerTag installation={entry} />
+                                <PluginInstallationStatus installation={entry} />
+                                {configurable(entry) ? (
+                                    <Button
+                                        onClick={() => setConfiguring(entry.id)}
+                                        size="small"
+                                        variant="secondary"
+                                    >
+                                        {words.configure}
+                                    </Button>
+                                ) : null}
+                            </div>
+                        ))}
+                    </div>
+                </section>
+            ) : null}
             <PluginFacts
                 actionCount={actionCount}
                 groupCount={groupCount}
@@ -288,31 +316,6 @@ export function PluginStoreDetail(props: {
                     </dl>
                 </section>
             </div>
-            {installations.length > 1 ? (
-                <section className="happy-plugin-store-page__section">
-                    <h2 className="happy-plugin-store-page__heading">{words.installations}</h2>
-                    <div className="happy-plugin-store-page__installations">
-                        {installations.map((entry) => (
-                            <div className="happy-plugin-store-page__installation" key={entry.id}>
-                                <span className="happy-plugin-store-page__installation-name">
-                                    {pluginInstallationTitle(entry)}
-                                </span>
-                                <PluginInstallationOwnerTag installation={entry} />
-                                <PluginInstallationStatus installation={entry} />
-                                {configurable(entry) ? (
-                                    <Button
-                                        onClick={() => setConfiguring(entry.id)}
-                                        size="small"
-                                        variant="secondary"
-                                    >
-                                        {words.configure}
-                                    </Button>
-                                ) : null}
-                            </div>
-                        ))}
-                    </div>
-                </section>
-            ) : null}
             {configuringInstallation ? (
                 <PluginConfigureDialog
                     installation={configuringInstallation}
@@ -320,6 +323,7 @@ export function PluginStoreDetail(props: {
                     onClose={() => setConfiguring(undefined)}
                     onConfigure={page.onConfigure}
                     onConnect={page.onConnect}
+                    {...(page.onConnectLink ? { onConnectLink: page.onConnectLink } : {})}
                     onDisconnect={page.onDisconnect}
                     plugin={plugin}
                     {...(page.onDefaultToolGroupsChange

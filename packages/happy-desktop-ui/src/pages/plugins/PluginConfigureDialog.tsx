@@ -8,6 +8,7 @@ import type {
 } from "happy-desktop-state";
 import { t } from "happy-desktop-i18n";
 import { Button } from "../../Button";
+import { CopyButton } from "../../CopyButton";
 import { MarkdownDocument } from "../../MarkdownDocument";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
@@ -19,7 +20,7 @@ import {
     type HappyAgentPluginSetupOutcome,
     type HappyAgentPluginSetupRefusal,
 } from "./HappyAgentPluginPage";
-import { PluginMark, usePluginAct } from "./pluginPresentation";
+import { PluginMark, pluginInstallationTitle, usePluginAct } from "./pluginPresentation";
 import { PluginToolGroupGlyph } from "./PluginToolGroupGlyph";
 
 export interface PluginConfigureDialogProps {
@@ -34,6 +35,12 @@ export interface PluginConfigureDialogProps {
         values: ReadonlyMap<string, string>,
     ) => Promise<HappyAgentPluginSetupOutcome>;
     readonly onConnect: (installationId: string, methodId: string) => Promise<unknown>;
+    /**
+     * Starts an OAuth sign-in and answers its address instead of opening it,
+     * to finish in a browser of the person's choosing. Absent, only
+     * `onConnect` is offered.
+     */
+    readonly onConnectLink?: (installationId: string, methodId: string) => Promise<string>;
     readonly onDisconnect: (installationId: string) => Promise<unknown>;
     readonly onDefaultToolGroupsChange?: (
         installationId: string,
@@ -77,6 +84,8 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
     const [refusal, setRefusal] = useState<HappyAgentPluginSetupRefusal>();
     // What the form asks for next, by field key, once saving it went on.
     const [nextStep, setNextStep] = useState<ReadonlyMap<string, string>>(new Map());
+    // The sign-in's address, once asked for, and the method it signs in with.
+    const [link, setLink] = useState<{ readonly methodId: string; readonly url: string }>();
     const act = usePluginAct();
     const disconnect = usePluginAct();
     const groups = store?.toolGroups ?? [];
@@ -115,6 +124,24 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
             if (!outcome) setValues(new Map());
         });
     const words = t().content.plugins;
+    const { onConnectLink } = props;
+    const anotherBrowser =
+        method?.type === "oauth" && onConnectLink ? (
+            <Button
+                disabled={act.pending}
+                onClick={() =>
+                    void act.run(async () => {
+                        setLink(undefined);
+                        const url = await onConnectLink(installation.id, method.id);
+                        setLink({ methodId: method.id, url });
+                    })
+                }
+                size="small"
+                variant="secondary"
+            >
+                {words.useAnotherBrowser}
+            </Button>
+        ) : null;
     let step = 0;
     const heading = (title: string) => (
         <h3 className="happy-plugin-configure__step-title">
@@ -224,6 +251,7 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                                     >
                                         {t().common.action.back}
                                     </Button>
+                                    {anotherBrowser}
                                     <Button
                                         loading={act.pending}
                                         onClick={() =>
@@ -246,19 +274,22 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                     ) : method.type === "oauth" ? (
                         <ConnectBox
                             action={
-                                <Button
-                                    loading={act.pending}
-                                    onClick={() =>
-                                        void act.run(() =>
-                                            props.onConnect(installation.id, method.id),
-                                        )
-                                    }
-                                    size="small"
-                                    trailingIcon="open-external"
-                                    variant="primary"
-                                >
-                                    {t().common.action.connect}
-                                </Button>
+                                <span className="happy-plugin-configure__connect-actions">
+                                    {anotherBrowser}
+                                    <Button
+                                        loading={act.pending}
+                                        onClick={() =>
+                                            void act.run(() =>
+                                                props.onConnect(installation.id, method.id),
+                                            )
+                                        }
+                                        size="small"
+                                        trailingIcon="open-external"
+                                        variant="primary"
+                                    >
+                                        {t().common.action.connect}
+                                    </Button>
+                                </span>
                             }
                             detail={words.opensInBrowserDone({ method: method.label })}
                             plugin={plugin}
@@ -290,6 +321,9 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                                 .join(" ")}
                         />
                     )}
+                    {link && !signedIn && link.methodId === method.id ? (
+                        <SignInLink url={link.url} />
+                    ) : null}
                     {act.error || disconnect.error || (refusal && refusal.fields.size === 0) ? (
                         <p className="happy-plugin-configure__error">
                             {act.error ?? disconnect.error ?? refusal?.message}
@@ -366,7 +400,7 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                           ? words.configureMine
                           : words.configureTeam
                 }
-                title={words.setUpTitle({ name: plugin.name })}
+                title={words.setUpTitle({ name: pluginInstallationTitle(installation) })}
             >
                 {guide ? (
                     <div className="happy-plugin-configure__split">
@@ -378,6 +412,37 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                 )}
             </Modal>
         </ModalOverlay>
+    );
+}
+
+/**
+ * The address of a sign-in just started, to open in any browser. The server
+ * finishes it wherever it is opened, and the dialog then shows it connected.
+ */
+function SignInLink(props: { readonly url: string }) {
+    const words = t().content.plugins;
+    return (
+        <div className="happy-plugin-configure__link" data-happy-desktop-ui="plugin-sign-in-link">
+            <span className="happy-plugin-configure__link-row">
+                <TextField
+                    aria-label={words.signInLink}
+                    className="happy-plugin-configure__link-field"
+                    fullWidth
+                    readOnly
+                    size="small"
+                    value={props.url}
+                />
+                <CopyButton
+                    caption={t().common.action.copyLink}
+                    copiedCaption={t().common.state.copied}
+                    label={words.signInLink}
+                    text={props.url}
+                />
+            </span>
+            <p className="happy-plugin-configure__connect-detail happy-plugin-configure__link-hint">
+                {words.signInLinkHint}
+            </p>
+        </div>
     );
 }
 

@@ -47,7 +47,12 @@ export interface HappyAgentPluginsPageProps {
      */
     setup?: Pick<
         HappyAgentPluginPageProps,
-        "onConfigure" | "onConnect" | "onDisconnect" | "onDefaultToolGroupsChange" | "onLinkOpen"
+        | "onConfigure"
+        | "onConnect"
+        | "onConnectLink"
+        | "onDisconnect"
+        | "onDefaultToolGroupsChange"
+        | "onLinkOpen"
     >;
     /**
      * Drawn inside a page that already has the header and the scrolling, such
@@ -261,6 +266,7 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
                     onClose={() => setConfiguring(undefined)}
                     onConfigure={setup.onConfigure}
                     onConnect={setup.onConnect}
+                    {...(setup.onConnectLink ? { onConnectLink: setup.onConnectLink } : {})}
                     onDisconnect={setup.onDisconnect}
                     plugin={configuringPlugin}
                     {...(setup.onDefaultToolGroupsChange

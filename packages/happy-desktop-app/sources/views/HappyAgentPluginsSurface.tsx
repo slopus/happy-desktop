@@ -72,6 +72,15 @@ export function HappyAgentPluginsSurface(props: {
             store.installationConnect(installationId, methodId, {
                 open: props.onExternalLinkOpen,
             }),
+        onConnectLink: async (installationId: string, methodId: string) => {
+            let link = "";
+            await store.installationConnect(installationId, methodId, {
+                open: (url) => {
+                    link = url;
+                },
+            });
+            return link;
+        },
         onDefaultToolGroupsChange: store.installationDefaultToolGroupsUpdate,
         onDisconnect: store.installationDisconnect,
         onLinkOpen: props.onExternalLinkOpen,

@@ -1385,6 +1385,27 @@
     gap: 8px;
 }
 
+.happy-plugin-configure__link {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.happy-plugin-configure__link-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.happy-plugin-configure__link-field {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.happy-plugin-configure__link-hint {
+    margin: 0;
+}
+
 .happy-plugin-configure__fields {
     display: flex;
     flex-direction: column;

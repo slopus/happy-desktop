@@ -512,6 +512,10 @@ export default translation<"ca", typeof en>()({
         connectedDetail:
             "Els agents usen aquesta connexió. Tanca la sessió per connectar-ne una altra.",
         signedInWith: "Sessió iniciada amb {method}",
+        useAnotherBrowser: "Fes servir un altre navegador",
+        signInLink: "Enllaç d'inici de sessió",
+        signInLinkHint:
+            "Obre'l en qualsevol navegador i dispositiu. Funciona una vegada i caduca al cap d'uns minuts; torna a prémer Fes servir un altre navegador per obtenir-ne un de nou. No el comparteixis: qui iniciï la sessió connectarà aquí el seu compte.",
         savedSignIn:
             "Desat. Demana iniciar la sessió: l'inici de sessió s'obre al teu navegador. Torna aquí quan acabis.",
         opensInBrowserDone: "Obre {method} al teu navegador. Torna aquí quan acabis.",

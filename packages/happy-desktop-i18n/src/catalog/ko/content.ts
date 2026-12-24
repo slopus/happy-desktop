@@ -472,6 +472,10 @@ export default translation<"ko", typeof en>()({
         fillIn: "입력",
         connectedDetail: "에이전트가 이 연결을 사용해요. 다른 계정을 연결하려면 로그아웃하세요.",
         signedInWith: "{method}(으)로 로그인됨",
+        useAnotherBrowser: "다른 브라우저 사용",
+        signInLink: "로그인 링크",
+        signInLinkHint:
+            "어떤 기기의 어떤 브라우저에서든 열 수 있어요. 한 번만 쓸 수 있고 몇 분 뒤 만료돼요. 새 링크가 필요하면 ‘다른 브라우저 사용’을 다시 누르세요. 공유하지 마세요. 로그인한 사람의 계정이 여기에 연결돼요.",
         savedSignIn:
             "저장했어요. 로그인이 필요하며, 로그인 화면이 브라우저에서 열려요. 완료되면 여기로 돌아오세요.",
         opensInBrowserDone: "브라우저에서 {method}을(를) 열어요. 완료되면 여기로 돌아오세요.",

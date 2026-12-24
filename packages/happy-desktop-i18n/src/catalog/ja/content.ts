@@ -474,6 +474,10 @@ export default translation<"ja", typeof en>()({
         connectedDetail:
             "エージェントはこの接続を使います。別のアカウントに接続するには、サインアウトしてください。",
         signedInWith: "{method}でサインイン済み",
+        useAnotherBrowser: "別のブラウザを使う",
+        signInLink: "サインインリンク",
+        signInLinkHint:
+            "どのデバイスのどのブラウザでも開けます。使えるのは1回だけで、数分で期限が切れます。新しいリンクが必要なときは「別のブラウザを使う」をもう一度押してください。共有しないでください。サインインした人のアカウントがここに接続されます。",
         savedSignIn:
             "保存しました。サインインが必要です。サインインはブラウザで開きます。完了したらここに戻ってください。",
         opensInBrowserDone: "ブラウザで{method}を開きます。完了したらここに戻ってください。",

@@ -476,6 +476,10 @@ export default source({
         fillIn: "Fill in",
         connectedDetail: "Agents use this connection. Sign out to connect another.",
         signedInWith: "Signed in with {method}",
+        useAnotherBrowser: "Use another browser",
+        signInLink: "Sign-in link",
+        signInLinkHint:
+            "Open it in any browser, on any device. It works once and expires in a few minutes; press Use another browser again for a new one. Don't share it: whoever signs in connects their account here.",
         savedSignIn:
             "Saved. It asks you to sign in: its sign-in opens in your browser. Come back here when you're done.",
         opensInBrowserDone: "Opens {method} in your browser. Come back here when you're done.",

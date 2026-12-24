@@ -524,6 +524,10 @@ export default translation<"pl", typeof en>()({
         fillIn: "Wypełnij",
         connectedDetail: "Agenci korzystają z tego połączenia. Wyloguj się, aby połączyć inne.",
         signedInWith: "Zalogowano przez {method}",
+        useAnotherBrowser: "Użyj innej przeglądarki",
+        signInLink: "Link do logowania",
+        signInLinkHint:
+            "Otwórz go w dowolnej przeglądarce, na dowolnym urządzeniu. Działa raz i wygasa po kilku minutach; aby dostać nowy, ponownie naciśnij Użyj innej przeglądarki. Nie udostępniaj go: kto się zaloguje, połączy tu swoje konto.",
         savedSignIn:
             "Zapisano. Wymaga zalogowania: logowanie otwiera się w przeglądarce. Wróć tutaj po zakończeniu.",
         opensInBrowserDone: "Otworzy {method} w przeglądarce. Wróć tutaj po zakończeniu.",
