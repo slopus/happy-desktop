@@ -41,6 +41,7 @@ import type {
     DesktopHappyCloudOnboardingChatMediaBody,
     HappyDesktopBridge,
 } from "../shared/desktopContract";
+import type { DesktopCloudChatHold } from "./desktopCloudChatHold";
 import type { DesktopCloudSignInMemory } from "./desktopCloudSignInMemory";
 import { desktopCloudServerLeft } from "./desktopCloudInviteStore";
 import { desktopCloudOnboardingChatCompletedNote } from "./desktopCloudOnboardingChatCompleted";
@@ -209,6 +210,11 @@ export interface DesktopCloudConnectServers {
      * learns it live from that server. Answers how to stop.
      */
     gatesFollow?(connectionId: string, changed: () => void): () => void;
+    /**
+     * Holds the reads of a server's onboarding chat until the server was told
+     * that this app connects its computer. Absent where the app connects none.
+     */
+    chatHold?(connectionId: string, host: HappyCloudOnboardingChatHost): DesktopCloudChatHold;
     /**
      * A server this computer was signed in to from a phone, which was
      * pairing a computer: its computer step, still open once its setup is
@@ -445,7 +451,11 @@ export function desktopCloudConnectStoreCreate(input: {
     let pollTimer: ReturnType<typeof setInterval> | undefined;
     // The onboarding chat on show, by its server's name, and how it hears the window hide.
     let chat:
-        | { readonly server: string; readonly store: HappyCloudOnboardingChatStore }
+        | {
+              readonly server: string;
+              readonly store: HappyCloudOnboardingChatStore;
+              readonly hold: DesktopCloudChatHold | undefined;
+          }
         | undefined;
     let chatShown: (() => void) | undefined;
     let chatConnected: string | undefined;
@@ -873,9 +883,12 @@ export function desktopCloudConnectStoreCreate(input: {
         const listed = known.get(server);
         const current = chat;
         const open = () => chat === current && flow.screen.kind === "chatting";
-        if (!current || !listed || !happyCloudServerNameValid(server)) return;
+        if (!current || !listed || !happyCloudServerNameValid(server))
+            return current?.hold?.release();
         const fail = (code?: string) => {
             if (!open()) return;
+            // Not connected, there is no telling it anything.
+            current.hold?.release();
             chatConnectionFailed = true;
             chatConnectionFault = code === undefined ? {} : { code };
             publish();
@@ -924,6 +937,7 @@ export function desktopCloudConnectStoreCreate(input: {
         if (chat && chat.server === server) return;
         if (chat) {
             chat.store.presenceUpdate(false);
+            chat.hold?.stop();
             chatShown?.();
             chatShown = undefined;
             chatGates?.();
@@ -932,8 +946,13 @@ export function desktopCloudConnectStoreCreate(input: {
         }
         const listed = server === undefined ? undefined : known.get(server);
         if (server === undefined || !listed || !chatHost) return;
+        // Only a chat whose server is connected behind it has one to tell.
+        const hold =
+            screen.kind === "chatting"
+                ? input.servers.chatHold?.(happyCloudConnectionId(server), chatHost)
+                : undefined;
         const store = happyCloudOnboardingChatStoreCreate({
-            host: chatHost,
+            host: hold?.host ?? chatHost,
             server: { id: listed.id, name: listed.name, displayName: listed.displayName },
             ...(input.chatKeeper ? { pendingKeeper: input.chatKeeper } : {}),
             onActivity(activity) {
@@ -950,7 +969,7 @@ export function desktopCloudConnectStoreCreate(input: {
         });
         chatConnected = undefined;
         chatConnectionFailed = false;
-        chat = { server, store };
+        chat = { server, store, hold };
         // The account works a step's result out as a read starts: a gate
         // that changes on the chat's server starts the chat's read again.
         chatGates = input.servers.gatesFollow?.(happyCloudConnectionId(server), store.gateChange);

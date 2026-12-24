@@ -273,6 +273,7 @@ import {
     type DesktopCloudConnectStore,
 } from "./desktopCloudConnectStore";
 import { desktopCloudChatGatesFollow } from "./desktopCloudChatGates";
+import { desktopCloudChatHoldCreate } from "./desktopCloudChatHold";
 import { desktopCloudComputerPair } from "./desktopCloudComputerPair";
 import { desktopCloudOnboardingChatKeeperCreate } from "./desktopCloudOnboardingChatKeeper";
 import { desktopCloudServerSignInCreate } from "./desktopCloudServerSignIn";
@@ -3315,6 +3316,13 @@ if (cloudWebJoinOpened) {
                           landed: cloudServerLanded,
                           gatesFollow: (connectionId, changed) =>
                               desktopCloudChatGatesFollow(happyAgents, connectionId, changed),
+                          // As `linksComputer` says it for each server's onboarding.
+                          ...(desktopBridge.happyCloud.supervisor && desktopOs() !== "win"
+                              ? {
+                                    chatHold: (connectionId, host) =>
+                                        desktopCloudChatHoldCreate(happyAgents, connectionId, host),
+                                }
+                              : {}),
                           computerPair: (connectionId) =>
                               desktopCloudComputerPair(happyAgents, connectionId),
                       },

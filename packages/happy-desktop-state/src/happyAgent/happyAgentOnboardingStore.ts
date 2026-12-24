@@ -298,6 +298,17 @@ export interface HappyAgentOnboardingStore {
      */
     onboardingChat(): HappyCloudOnboardingChatStore | undefined;
     /**
+     * Makes a read of the reader's onboarding chat, on whichever API, once the
+     * server was told that this app connects its computer, or has nothing to
+     * be told: a read is what it counts the computer step done by. Every read
+     * waits on one limit, `HAPPY_AGENT_ONBOARDING_LINK_WAIT_MS` after the
+     * first, or `until` where that is sooner. `signal` ends the wait.
+     */
+    onboardingChatRead<T>(
+        read: () => Promise<T>,
+        wait?: { readonly until: number; readonly signal: AbortSignal },
+    ): Promise<T>;
+    /**
      * The onboarding chat was completed in this window outside this store, on
      * the account's own API: the Chief of Staff's conversation opens by itself.
      */
@@ -395,8 +406,8 @@ const COMPLETE_OWED_RETRY_MAX_MS = 5 * 60_000;
 const CHIEF_OPEN_LIMIT_MS = 30_000;
 /** The longest a completed onboarding chat stands over its server waiting for the Chief of Staff. */
 const CHAT_LANDING_MS = 10_000;
-/** The longest the chat's reads wait, all told, for the server to be told this app connects its computer. */
-const LINK_WAIT_MS = 10_000;
+/** How long after the first of them the chat's reads may still wait for the server to be told this app connects its computer. */
+export const HAPPY_AGENT_ONBOARDING_LINK_WAIT_MS = 10_000;
 /** How often telling it is tried before setup goes on without. */
 const LINK_TRIES = 3;
 /** How long the server may take to finish the setup its completed chat leaves open. */
@@ -618,7 +629,8 @@ export function happyAgentOnboardingStoreCreate(
     let linkProfile = false;
     let linkSettled = Promise.resolve();
     let linkLetGo: (() => void) | undefined;
-    let linkWaitLeft = LINK_WAIT_MS;
+    /** When the chat's reads stop waiting, from the first one on. */
+    let linkUntil: number | undefined;
     function linkHold(): void {
         if (linkLetGo) return;
         linkSettled = new Promise((resolve) => {
@@ -691,6 +703,7 @@ export function happyAgentOnboardingStoreCreate(
             return;
         }
         linkProfile = false;
+        linkHold();
         link = "asking";
         enqueue(async (signal) => {
             const current = revision;
@@ -1823,28 +1836,37 @@ export function happyAgentOnboardingStoreCreate(
                 refresh();
             });
     };
-    /** Settles once the server was told, or cannot be, and after `LINK_WAIT_MS` in all at most. */
-    async function linkWait(): Promise<void> {
-        const since = Date.now();
-        const limit = setTimeout(linkRelease, linkWaitLeft);
+    async function onboardingChatRead<T>(
+        read: () => Promise<T>,
+        wait?: { readonly until: number; readonly signal: AbortSignal },
+    ): Promise<T> {
+        linkUntil ??= Date.now() + HAPPY_AGENT_ONBOARDING_LINK_WAIT_MS;
+        if (wait) linkUntil = Math.min(linkUntil, wait.until);
+        const limit = setTimeout(linkRelease, Math.max(0, linkUntil - Date.now()));
+        if (wait?.signal.aborted) linkRelease();
+        wait?.signal.addEventListener("abort", linkRelease);
         await linkSettled;
         clearTimeout(limit);
-        linkWaitLeft = Math.max(0, linkWaitLeft - (Date.now() - since));
+        wait?.signal.removeEventListener("abort", linkRelease);
+        const answer = await read();
+        // It may have made the profile: the next read waits until the server is told.
+        if (linkProfile && !disposed) {
+            linkHold();
+            refresh();
+        }
+        return answer;
     }
-    /** The chat on the server's own API, whose reads wait for `linkWait`. */
+    /** The chat on the server's own API, read through `onboardingChatRead`. */
     function chatHost(request: HappyCloudRequest): HappyCloudOnboardingChatHost {
         const host = happyCloudOnboardingChatServerHostCreate(request);
         return {
             ...host,
-            async call(call) {
-                if (call.kind === "read") await linkWait();
-                const reply = await host.call(call);
-                // It may have made the profile: the next read waits until the server is told.
-                if (linkProfile) {
-                    linkHold();
-                    refresh();
-                }
-                return reply;
+            call(call) {
+                if (call.kind !== "read") return host.call(call);
+                return onboardingChatRead(async () => {
+                    if (disposed) throw new Error("This connection ended.");
+                    return host.call(call);
+                });
             },
         };
     }
@@ -1921,6 +1943,7 @@ export function happyAgentOnboardingStoreCreate(
             });
             return chat;
         },
+        onboardingChatRead,
         onboardingChatCompleted() {
             if (disposed || chatCompletedHere) return;
             chatCompletedHere = true;
@@ -2091,6 +2114,8 @@ export function happyAgentOnboardingStoreCreate(
         [Symbol.dispose]() {
             disposed = true;
             stop();
+            // A read still waiting goes no further here.
+            linkRelease();
             chat?.presenceUpdate(false);
             chatRelease?.();
             chatLandingEnd();

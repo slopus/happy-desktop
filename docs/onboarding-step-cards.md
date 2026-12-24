@@ -178,8 +178,15 @@ waits for a computer that connected. Until that call is answered a step done
 only by reading the chat stands open here (`linkAwaited`), or the card would
 answer itself. The server refuses it to someone with no profile, which reading
 the chat makes: the app then calls again. Where the call is refused otherwise,
-or fails three times, the step ends as it did before. A server that sends no `linked` is told nothing: its computer
-step ends by itself, and the AI card offers Connect.
+or fails three times, the step ends as it did before. A server that sends no
+`linked` is told nothing: its computer step ends by itself, and the AI card
+offers Connect.
+
+The chat's reads wait for that call, on the server's own API and on the
+account's alike (`onboardingChatRead`, `desktopCloudChatHold`), for 10 seconds
+after the first of them at most. They wait for nothing where the app connects
+no computer, and no longer once the server cannot be told: its sign-in failed,
+it is waitlisted, or it sends no `linked`.
 
 ### Looking at this computer for AI
 
