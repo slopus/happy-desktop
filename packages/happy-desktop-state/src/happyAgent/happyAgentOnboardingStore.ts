@@ -395,7 +395,7 @@ const COMPLETE_OWED_RETRY_MAX_MS = 5 * 60_000;
 const CHIEF_OPEN_LIMIT_MS = 30_000;
 /** The longest a completed onboarding chat stands over its server waiting for the Chief of Staff. */
 const CHAT_LANDING_MS = 10_000;
-/** The longest the chat's first read waits for the server to be told this app connects its computer. */
+/** The longest the chat's reads wait, all told, for the server to be told this app connects its computer. */
 const LINK_WAIT_MS = 10_000;
 /** How often telling it is tried before setup goes on without. */
 const LINK_TRIES = 3;
@@ -602,8 +602,8 @@ export function happyAgentOnboardingStoreCreate(
 
     /**
      * Telling the server that this app connects its computer, once per
-     * connection. `linkSettled` lets the chat's first read go: that read is
-     * what a server not told yet counts the computer step done by.
+     * connection. `linkSettled` lets the chat's reads go: one is what a server
+     * not told yet counts the computer step done by.
      */
     let link: "unasked" | "asking" | "settled" =
         options.linksComputer && options.cloudRequest && options.thisComputer
@@ -612,11 +612,24 @@ export function happyAgentOnboardingStoreCreate(
     let linkTries = 0;
     /** The server took it: a state from before says the step is done, and is not believed. */
     let linkTold = false;
-    let linkRelease!: () => void;
-    const linkSettled = new Promise<void>((resolve) => {
-        linkRelease = resolve;
-    });
-    if (link === "settled") linkRelease();
+    /** The next try after a failure, which nothing that comes in meanwhile hurries or drops. */
+    let linkRetry: ReturnType<typeof setTimeout> | undefined;
+    /** The server takes it only from someone with a profile, which reading the chat makes. */
+    let linkProfile = false;
+    let linkSettled = Promise.resolve();
+    let linkLetGo: (() => void) | undefined;
+    let linkWaitLeft = LINK_WAIT_MS;
+    function linkHold(): void {
+        if (linkLetGo) return;
+        linkSettled = new Promise((resolve) => {
+            linkLetGo = resolve;
+        });
+    }
+    function linkRelease(): void {
+        linkLetGo?.();
+        linkLetGo = undefined;
+    }
+    if (link !== "settled") linkHold();
     /** Setup that is over is never reopened by the link step. */
     function linkUnfinished(state: HappyAgentOnboardingState): boolean {
         return (
@@ -671,6 +684,13 @@ export function happyAgentOnboardingStoreCreate(
             linkRelease();
             return;
         }
+        if (linkRetry) return;
+        if (linkProfile && !state.steps.profile.done) {
+            // Still none: a read without one tells the server nothing.
+            linkRelease();
+            return;
+        }
+        linkProfile = false;
         link = "asking";
         enqueue(async (signal) => {
             const current = revision;
@@ -700,17 +720,26 @@ export function happyAgentOnboardingStoreCreate(
                 }
             } catch (error) {
                 if (signal.aborted) return;
+                if (
+                    error instanceof HappyCloudRequestRefusal &&
+                    error.code === "profile_required" &&
+                    !state.steps.profile.done
+                ) {
+                    linkProfile = true;
+                    return;
+                }
                 linkTries += 1;
                 // Refused, or tried enough: the step ends as it does on a server that has none of this.
                 const refused = error instanceof HappyCloudRequestRefusal && error.status < 500;
                 if (refused || linkTries >= LINK_TRIES) return linkSettle();
-                link = "unasked";
-                pollStop();
-                gatePoll = setTimeout(refresh, GATE_POLL_INTERVAL_MS);
+                linkRetry = setTimeout(() => {
+                    linkRetry = undefined;
+                    if (!signInRequired) refresh();
+                }, GATE_POLL_INTERVAL_MS);
             } finally {
                 // Let go with the sign-in or the window: the next read asks again.
                 if (link === "asking") link = "unasked";
-                if (!signal.aborted) linkRelease();
+                if (!signal.aborted && !linkRetry) linkRelease();
             }
         });
     }
@@ -1703,6 +1732,8 @@ export function happyAgentOnboardingStoreCreate(
         reads = Promise.resolve();
         // Not answered: the next connection asks.
         if (link === "asking") link = "unasked";
+        clearTimeout(linkRetry);
+        linkRetry = undefined;
         queued = undefined;
         gatePending = undefined;
         discoveryUnsubscribe?.();
@@ -1792,24 +1823,28 @@ export function happyAgentOnboardingStoreCreate(
                 refresh();
             });
     };
-    /** Settles once the server was told, or cannot be, and after `LINK_WAIT_MS` at most. */
+    /** Settles once the server was told, or cannot be, and after `LINK_WAIT_MS` in all at most. */
     async function linkWait(): Promise<void> {
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const limit = new Promise<void>((resolve) => {
-            timer = setTimeout(resolve, LINK_WAIT_MS);
-        });
-        await Promise.race([linkSettled, limit]);
-        clearTimeout(timer);
-        linkRelease();
+        const since = Date.now();
+        const limit = setTimeout(linkRelease, linkWaitLeft);
+        await linkSettled;
+        clearTimeout(limit);
+        linkWaitLeft = Math.max(0, linkWaitLeft - (Date.now() - since));
     }
-    /** The chat on the server's own API, whose first read waits for `linkWait`. */
+    /** The chat on the server's own API, whose reads wait for `linkWait`. */
     function chatHost(request: HappyCloudRequest): HappyCloudOnboardingChatHost {
         const host = happyCloudOnboardingChatServerHostCreate(request);
         return {
             ...host,
             async call(call) {
                 if (call.kind === "read") await linkWait();
-                return host.call(call);
+                const reply = await host.call(call);
+                // It may have made the profile: the next read waits until the server is told.
+                if (linkProfile) {
+                    linkHold();
+                    refresh();
+                }
+                return reply;
             },
         };
     }

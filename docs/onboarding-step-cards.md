@@ -176,8 +176,9 @@ once per connection, that it connects its computer (`PUT
 /v0/onboarding/desktop`, `linksComputer` on the onboarding store), and the step
 waits for a computer that connected. Until that call is answered a step done
 only by reading the chat stands open here (`linkAwaited`), or the card would
-answer itself. Where the call is refused, or fails three times, the step ends
-as it did before. A server that sends no `linked` is told nothing: its computer
+answer itself. The server refuses it to someone with no profile, which reading
+the chat makes: the app then calls again. Where the call is refused otherwise,
+or fails three times, the step ends as it did before. A server that sends no `linked` is told nothing: its computer
 step ends by itself, and the AI card offers Connect.
 
 ### Looking at this computer for AI
