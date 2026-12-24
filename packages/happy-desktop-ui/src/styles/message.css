@@ -344,6 +344,23 @@ button.happy-message__reply-to:focus-visible {
     font-weight: 600;
 }
 
+/* A long name gives way to the mark after it, which is never cut. */
+.happy-message-quote__author[data-marked] {
+    display: flex;
+}
+
+.happy-message-quote__author-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.happy-message-quote__author-mark {
+    flex: none;
+    white-space: pre;
+}
+
 /* Whose words these are, over a forwarded message: the context note's own
    16px line and 5px under it (`MESSAGE_FORWARDED_HEIGHT`). */
 .happy-message__forwarded {
