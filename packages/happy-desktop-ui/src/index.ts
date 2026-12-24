@@ -1461,7 +1461,12 @@ export {
     HappyMessagingBrowseDialog,
     type HappyMessagingBrowseDialogProps,
 } from "./pages/messaging/HappyMessagingDialogs";
-export { MessageForwardingContext, type MessageForwarding } from "./MessageForwarding";
+export {
+    MessageForwardedPlacesContext,
+    MessageForwardingContext,
+    type MessageForwardedPlaces,
+    type MessageForwarding,
+} from "./MessageForwarding";
 export { messagingLastMessagePreview } from "./pages/messaging/messagingConversation";
 export {
     HappyMessagingChannelSettingsDialog,

@@ -39,7 +39,7 @@ export const ConversationMediaForwardContext = createContext<
     ((index: number) => MessageForwardAction | undefined) | undefined
 >(undefined);
 
-const FORWARD_MENU_ID = "forward";
+export const FORWARD_MENU_ID = "forward";
 
 /** Forward as one row of a message's or a file's menu. */
 export function forwardMenuItem() {
@@ -189,9 +189,12 @@ export function fileMenuItems(
 }
 
 /** A file's menu rows, with Forward and Share last where the file's message can be. */
-function fileMenuRows(actions: FileMenuActions): MenuItem[] {
+export function fileMenuRows(
+    actions: FileMenuActions,
+    copyShortcut?: KeyboardShortcut,
+): MenuItem[] {
     return [
-        ...fileMenuItems(actions),
+        ...fileMenuItems(actions, copyShortcut),
         ...(actions.forward ? [forwardMenuItem()] : []),
         ...(actions.share ? [shareMenuItem()] : []),
     ];
@@ -272,10 +275,10 @@ export interface FileHeaderActionsProps {
 }
 
 /**
- * The copy and download buttons every file viewer carries in its header, in
+ * The copy, download and forward buttons every file viewer carries in its header, in
  * one order with one look: Copy image for a picture or Copy text for a text
- * file, then Download. Each shows its progress, a check once done, and an
- * alert when it failed, which a second press retries.
+ * file, then Download, then Forward where the file's message can be. The first two show progress, a check once done, and an
+ * alert when one failed, which a second press retries.
  */
 export function FileHeaderActions(props: FileHeaderActionsProps) {
     const copyKind: FileActionKind | undefined = props.actions.imageCopy
@@ -308,6 +311,18 @@ export function FileHeaderActions(props: FileHeaderActionsProps) {
         <>
             {copyKind ? button(copyKind, "copy", props.copyShortcut) : null}
             {props.actions.save ? button("save", "download") : null}
+            {props.actions.forward ? (
+                <Button
+                    aria-label={t().conversation.entryView.forward}
+                    data-testid={props.testIdPrefix ? `${props.testIdPrefix}-forward` : undefined}
+                    icon="forward"
+                    iconOnly
+                    onClick={props.actions.forward.run}
+                    size="small"
+                    title={t().conversation.entryView.forward}
+                    variant="ghost"
+                />
+            ) : null}
         </>
     );
 }

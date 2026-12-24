@@ -342,6 +342,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
             return [
                 {
                     id: `${file.digest}:${String(index)}`,
+                    messageId: message.id,
                     file,
                     url,
                     thumbnail: {
@@ -356,6 +357,8 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
     );
     const openIndex = opened === undefined ? -1 : photos.findIndex((photo) => photo.id === opened);
     const openFile = photos[openIndex]?.file;
+    /* The message the open photo is in, once it is posted. */
+    const openPosted = messages.find((message) => message.id === photos[openIndex]?.messageId);
     const openMedia: ConversationMediaLightboxItem | undefined =
         openIndex < 0
             ? undefined
@@ -702,6 +705,11 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                                     onClose={() => openPhoto(undefined)}
                                     onCopy={props.onImageCopy}
                                     onDownload={() => props.onAttachmentDownload(openFile)}
+                                    onForward={
+                                        forwardOffered && openPosted
+                                            ? () => props.onMessageForward?.(openPosted.id)
+                                            : undefined
+                                    }
                                     onNext={() => openPhoto(photos[openIndex + 1]?.id ?? opened)}
                                     onPrevious={() =>
                                         openPhoto(photos[openIndex - 1]?.id ?? opened)

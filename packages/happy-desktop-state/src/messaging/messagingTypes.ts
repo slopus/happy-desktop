@@ -262,19 +262,21 @@ export interface HappyMessagingViaAgent {
     readonly agentId: string;
 }
 
-/** A message in an agent's conversation, where a forwarded one was written. */
-export interface HappyMessagingForwardedPlace {
-    readonly agentId: string;
-    readonly messageId: string;
-}
-
-/** The task whose agent wrote a forwarded message, as it was when it was forwarded. */
-export interface HappyMessagingForwardedTask {
-    /** `null` for a private task, which is never named. */
-    readonly name: string | null;
-    /** Its message there; `null` for a private task. */
-    readonly place: HappyMessagingForwardedPlace | null;
-}
+/**
+ * The conversation and message a forwarded message was written as, by their
+ * IDs alone: what it is called, and whether it opens, is each reader's to find.
+ */
+export type HappyMessagingForwardedPlace =
+    /** A task's conversation, or one of its subtasks' or helpers'. */
+    | { readonly type: "task"; readonly agentId: string; readonly messageId: string }
+    /** Any other agent's: a bot's, an automaton's, a member's own. */
+    | { readonly type: "agent"; readonly agentId: string; readonly messageId: string }
+    /** A channel, public or private, or a direct message. */
+    | {
+          readonly type: "channel";
+          readonly channelId: HappyMessagingChannelId;
+          readonly messageId: HappyMessagingMessageId;
+      };
 
 /**
  * Whose words a forwarded message holds, and when they were first written.
@@ -289,15 +291,15 @@ export interface HappyMessagingForwardedFrom {
     readonly viaAgent?: HappyMessagingViaAgent;
     readonly createdAt: number;
     /**
-     * Where it was written, only when that was a public channel: the server
-     * never names a private one.
+     * Where it was written, only when that was a public channel; `place` says
+     * where any was.
      */
     readonly origin: {
         readonly channelId: HappyMessagingChannelId;
         readonly messageId: HappyMessagingMessageId;
     } | null;
-    /** The task it is from, for a task's agent's words; an older server never says. */
-    readonly task?: HappyMessagingForwardedTask;
+    /** Where it was written, wherever that is; an older server never says. */
+    readonly place?: HappyMessagingForwardedPlace;
 }
 
 /** A message on its way to another chat, and what its copy there will say it came from. */

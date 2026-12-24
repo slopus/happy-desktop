@@ -5899,9 +5899,18 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             ?.messageReveal(origin.messageId)
             .catch(() => undefined);
     };
-    /** Opens the message of a task's conversation a forwarded one was made from. */
-    const forwardedPlaceOpen = (place: HappyMessagingForwardedPlace) =>
-        props.onHappyLinkOpen?.(happyMessageLinkFormat({ kind: "agent", ...place }));
+    /** Opens the message a forwarded one was made from, in the conversation or chat it is in. */
+    const forwardedPlaceOpen = (place: HappyMessagingForwardedPlace) => {
+        if (place.type === "channel") forwardedOriginOpen(place);
+        else
+            props.onHappyLinkOpen?.(
+                happyMessageLinkFormat({
+                    kind: "agent",
+                    agentId: place.agentId,
+                    messageId: place.messageId,
+                }),
+            );
+    };
     // A Surface a message names opens as its sidebar row does, and so does
     // a channel.
     const referenceSurfaces: MessageReferenceSurfaces | undefined = active
@@ -9467,6 +9476,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         <PersonOpenContext value={personOpenPage}>
             <HappyMessagingForwardingProvider
                 store={messagingStore}
+                workspace={active?.session?.workspace}
                 sourceOf={forwardedSourceOf}
                 onOriginOpen={forwardedOriginOpen}
                 onPlaceOpen={forwardedPlaceOpen}
@@ -18773,6 +18783,27 @@ function HappyAgentConversationSurface(props: {
     const composerDisabled = props.readOnly || modelsNotConfigured;
     const configurable = !composerDisabled && sendRefusal === undefined;
     const openImage = conversation.openImage;
+    const messageForward =
+        conversation.messageForwards && shares
+            ? {
+                  offered: (messageId: string) => forwardingOf(messageId) !== undefined,
+                  onForward: (messageId: string) => {
+                      const forwarding = forwardingOf(messageId);
+                      if (forwarding === undefined) return;
+                      shares.forwardOpen(
+                          forwarding,
+                          conversation.messageLinks
+                              ? messageShareTarget(forwarding.message.text, {
+                                    kind: "agent",
+                                    agentId: conversation.conversationId,
+                                    messageId,
+                                })
+                              : undefined,
+                      );
+                  },
+              }
+            : undefined;
+    const openImageMessageId = openImage?.messageId;
     /* The model pill and a failure card's switch read one set of props, so the
        card offers the accounts, models, and usage the pill does, live. */
     const modelControl = conversation.menus
@@ -19304,27 +19335,7 @@ function HappyAgentConversationSurface(props: {
                         )
                         .catch(() => undefined)
                 }
-                {...(conversation.messageForwards && shares
-                    ? {
-                          messageForward: {
-                              offered: (messageId: string) => forwardingOf(messageId) !== undefined,
-                              onForward: (messageId: string) => {
-                                  const forwarding = forwardingOf(messageId);
-                                  if (forwarding === undefined) return;
-                                  shares.forwardOpen(
-                                      forwarding,
-                                      conversation.messageLinks
-                                          ? messageShareTarget(forwarding.message.text, {
-                                                kind: "agent",
-                                                agentId: conversation.conversationId,
-                                                messageId,
-                                            })
-                                          : undefined,
-                                  );
-                              },
-                          },
-                      }
-                    : {})}
+                {...(messageForward ? { messageForward } : {})}
                 onScrollPositionChange={(position) => {
                     workspace.conversationScrollUpdate(
                         conversation.conversationId as HappyAgentSessionId,
@@ -19394,6 +19405,12 @@ function HappyAgentConversationSurface(props: {
                             onCopy={imageCopy}
                             onDownload={() =>
                                 fileDownload(openImage.name, { type: "url", url: openImage.url })
+                            }
+                            onForward={
+                                openImageMessageId !== undefined &&
+                                messageForward?.offered(openImageMessageId)
+                                    ? () => messageForward.onForward(openImageMessageId)
+                                    : undefined
                             }
                             onNext={() => workspace.imageNext()}
                             onPrevious={() => workspace.imagePrevious()}
