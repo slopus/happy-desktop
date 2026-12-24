@@ -376,8 +376,7 @@ export function appCloudChatCards(
     const { chatStore, chat, setup, serverLabel } = props;
     const replyTo = chat.awaiting;
     const answer = (gateId: string) => {
-        if (chat.awaiting)
-            setup?.onboarding.onboardingChatAnswer(chatStore, chat.awaiting, gateId);
+        if (chat.awaiting) setup?.onboarding.onboardingChatAnswer(chatStore, chat.awaiting, gateId);
     };
     // One element per card in every state of its step, so the card is
     // the same node from the moment its message asks for it.

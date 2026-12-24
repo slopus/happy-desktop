@@ -132,7 +132,10 @@ export function StepCardRows(props: {
  * with the band, instead of jumping. It stands in the band while it is empty:
  * the first row to come has a box to open.
  */
-export function StepCardNestedRows(props: { readonly count: number; readonly children: ReactNode }) {
+export function StepCardNestedRows(props: {
+    readonly count: number;
+    readonly children: ReactNode;
+}) {
     return (
         <li
             className="happy-step-card__nested"

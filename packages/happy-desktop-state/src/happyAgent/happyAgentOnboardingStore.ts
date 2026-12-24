@@ -51,6 +51,7 @@ import {
     type HappyCloudOnboardingChatActivity,
     type HappyCloudOnboardingChatStore,
 } from "../happyCloudFlow/happyCloudOnboardingChatStore.js";
+import type { HappyCloudOnboardingChatHost } from "../happyCloudFlow/happyCloudOnboardingChatApi.js";
 import { happyCloudOnboardingChatServerHostCreate } from "../happyCloudFlow/happyCloudOnboardingChatServerHost.js";
 import { happyCloudOnboardingChatCards } from "../happyCloudFlow/happyCloudOnboardingChatSteps.js";
 import { t } from "happy-desktop-i18n";
@@ -394,6 +395,10 @@ const COMPLETE_OWED_RETRY_MAX_MS = 5 * 60_000;
 const CHIEF_OPEN_LIMIT_MS = 30_000;
 /** The longest a completed onboarding chat stands over its server waiting for the Chief of Staff. */
 const CHAT_LANDING_MS = 10_000;
+/** The longest the chat's first read waits for the server to be told this app connects its computer. */
+const LINK_WAIT_MS = 10_000;
+/** How often telling it is tried before setup goes on without. */
+const LINK_TRIES = 3;
 /** How long the server may take to finish the setup its completed chat leaves open. */
 const CHAT_STEPS_MS = 3_000;
 
@@ -440,6 +445,13 @@ export function happyAgentOnboardingStoreCreate(
          * computer up finds the AI sign-ins on it, which usually finishes both.
          */
         readonly thisComputer?: () => HappyAgentThisComputerStore | undefined;
+        /**
+         * Agents can work on this computer once it is connected (macOS and
+         * Linux, not Windows yet): a server that supports it is told that this
+         * app connects it, so its computer step waits for that instead of being
+         * done once the app opens the chat.
+         */
+        readonly linksComputer?: boolean;
         /** The server's plugins, which the plugins gate installs. */
         readonly plugins?: () => HappyAgentPluginsStore | undefined;
         /**
@@ -586,6 +598,69 @@ export function happyAgentOnboardingStoreCreate(
             return false;
         signInWait();
         return true;
+    }
+
+    /**
+     * Telling the server that this app connects its computer, once per
+     * connection. `linkSettled` lets the chat's first read go: that read is
+     * what a server not told yet counts the computer step done by.
+     */
+    let link: "unasked" | "asking" | "settled" =
+        options.linksComputer && options.cloudRequest && options.thisComputer
+            ? "unasked"
+            : "settled";
+    let linkTries = 0;
+    let linkRelease!: () => void;
+    const linkSettled = new Promise<void>((resolve) => {
+        linkRelease = resolve;
+    });
+    if (link === "settled") linkRelease();
+    function linkSynchronize(state: HappyAgentOnboardingState): void {
+        const request = options.cloudRequest;
+        if (link !== "unasked" || !request) return;
+        const gate = happyAgentOnboardingGatesRead(state)?.find((gate) => gate.kind === "computer");
+        // Setup that is over is never reopened by this.
+        const unfinished =
+            state.chat?.status === "open" ||
+            happyAgentOnboardingSummaryRead(state).finished === false;
+        if (gate?.kind !== "computer" || gate.linked === undefined || !unfinished) {
+            // Nothing to tell now. A later answer may differ, so it is looked at again.
+            linkRelease();
+            return;
+        }
+        if (gate.linkRequired) {
+            link = "settled";
+            linkRelease();
+            return;
+        }
+        link = "asking";
+        enqueue(async (signal) => {
+            const current = revision;
+            try {
+                const answer = (await bounded(signal, (signal) =>
+                    request(
+                        "PUT",
+                        "v0/onboarding/desktop",
+                        { linksComputer: true },
+                        undefined,
+                        signal,
+                    ),
+                )) as HappyAgentOnboardingState;
+                if (signal.aborted) return;
+                link = "settled";
+                // The whole onboarding, as a read answers it; a newer one is read instead.
+                if (current === revision && happyAgentOnboardingGatesRead(answer)) receive(answer);
+                else refresh();
+            } catch (error) {
+                if (signal.aborted) return;
+                linkTries += 1;
+                // Refused, or tried enough: the step ends as it does on a server that has none of this.
+                const refused = error instanceof HappyCloudRequestRefusal && error.status < 500;
+                link = refused || linkTries >= LINK_TRIES ? "settled" : "unasked";
+            } finally {
+                if (!signal.aborted) linkRelease();
+            }
+        });
     }
 
     // The server's onboarding chat, once asked for, and what the walk follows in it.
@@ -1003,6 +1078,7 @@ export function happyAgentOnboardingStoreCreate(
             return;
         sessionBinding = binding;
         signInRequired = false;
+        linkSynchronize(state);
         const changed = !deepEqual(snapshot.state, state);
         // A gate that changed is a step's result the chat's next read brings.
         if (changed && chat) chat.gateChange();
@@ -1567,6 +1643,8 @@ export function happyAgentOnboardingStoreCreate(
         completionRetry = undefined;
         completeOwedStop();
         reads = Promise.resolve();
+        // Not answered: the next connection asks.
+        if (link === "asking") link = "unasked";
         queued = undefined;
         gatePending = undefined;
         discoveryUnsubscribe?.();
@@ -1656,6 +1734,27 @@ export function happyAgentOnboardingStoreCreate(
                 refresh();
             });
     };
+    /** Settles once the server was told, or cannot be, and after `LINK_WAIT_MS` at most. */
+    async function linkWait(): Promise<void> {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const limit = new Promise<void>((resolve) => {
+            timer = setTimeout(resolve, LINK_WAIT_MS);
+        });
+        await Promise.race([linkSettled, limit]);
+        clearTimeout(timer);
+        linkRelease();
+    }
+    /** The chat on the server's own API, whose first read waits for `linkWait`. */
+    function chatHost(request: HappyCloudRequest): HappyCloudOnboardingChatHost {
+        const host = happyCloudOnboardingChatServerHostCreate(request);
+        return {
+            ...host,
+            async call(call) {
+                if (call.kind === "read") await linkWait();
+                return host.call(call);
+            },
+        };
+    }
     function show(shown: boolean, joined: boolean) {
         clearTimeout(coverTimer);
         if (shown) send({ type: "opened", joined });
@@ -1708,7 +1807,7 @@ export function happyAgentOnboardingStoreCreate(
             const request = options.cloudRequest;
             if (disposed || !request || snapshot.state?.chat?.status !== "open") return chat;
             chat ??= happyCloudOnboardingChatStoreCreate({
-                host: happyCloudOnboardingChatServerHostCreate(request),
+                host: chatHost(request),
                 // The chat's own reads name the server; the server's own API needs no ID.
                 server: { id: "", name: "", displayName: "" },
                 ...(options.onChatActivity ? { onActivity: options.onChatActivity } : {}),

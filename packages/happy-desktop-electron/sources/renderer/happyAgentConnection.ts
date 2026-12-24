@@ -95,11 +95,12 @@ import { happyAgentProfileSourceCreate } from "./happyAgentProfileSource";
 import { happyAgentTranscriptConnectCreate } from "./happyAgentTranscriptSource";
 import { happyAgentUsageSourceCreate } from "./happyAgentUsageSource";
 import { cloudSignInListenerOf } from "./desktopCloudSignInListener";
-import type {
-    DesktopConfigStores,
-    HappyAgentCloudObserve,
-    HappyAgentConfigObserve,
-    HappyAgentMobilePairingObserve,
+import {
+    desktopOs,
+    type DesktopConfigStores,
+    type HappyAgentCloudObserve,
+    type HappyAgentConfigObserve,
+    type HappyAgentMobilePairingObserve,
 } from "./desktopAnalytics";
 import { t } from "happy-desktop-i18n";
 
@@ -818,7 +819,13 @@ export function happyAgentConnectionOpen(input: {
             ? {
                   cloudRequest,
                   onSessionChanged: input.deps.sessionChanged,
-                  ...(input.thisComputerHost ? { thisComputer: () => client.thisComputer() } : {}),
+                  ...(input.thisComputerHost
+                      ? {
+                            thisComputer: () => client.thisComputer(),
+                            // A Windows computer can be connected, and runs no agents' work yet.
+                            linksComputer: desktopOs() !== "win",
+                        }
+                      : {}),
                   plugins: () => client.plugins(),
                   creator: () => desktopCloudServerCreated(input.happyAgentId),
                   chiefStartsBySelf: inChat,

@@ -385,9 +385,7 @@ function Card(props: {
             step={props.kind}
             title={copy?.title ?? props.title ?? titles()[props.kind]}
             why={
-                (BODIED.has(props.kind) ? undefined : copy?.body) ??
-                props.why ??
-                whys()[props.kind]
+                (BODIED.has(props.kind) ? undefined : copy?.body) ?? props.why ?? whys()[props.kind]
             }
             {...(props.whyFull ? { whyFull: true } : {})}
         >
@@ -544,15 +542,19 @@ function ComputerCard(props: {
     const { rows, had, remember } = useRows(step, settled, live ? [live] : undefined, [opening]);
     const commandFailed = view?.command?.kind === "failed" ? view.command.error : undefined;
     const joining = newest?.state.kind === "joining";
-    const moving = paired || stepComplete(step);
+    // Connected and not counted yet, the card about this computer keeps Skip.
+    const counting = here !== undefined && paired && !stepComplete(step);
+    const moving = (paired && !counting) || stepComplete(step);
     const state: OnboardingStepCardState =
         progress.kind === "failed" || commandFailed || newest?.state.kind === "failed"
             ? "failed"
-            : working || moving || joining
+            : working || moving || counting || joining
               ? "working"
               : "idle";
     const status = !view ? null : app ? (
-        working ? (
+        counting ? (
+            <StepCardStatus tone="working">{words.moving}</StepCardStatus>
+        ) : working ? (
             <StepCardStatus tone="working">{`${progress.label}…`}</StepCardStatus>
         ) : progress.kind === "failed" ? (
             <StepCardStatus tone="problem">{progress.reason}</StepCardStatus>
@@ -582,14 +584,14 @@ function ComputerCard(props: {
                         ? t().common.action.tryAgain
                         : (step.copy?.primaryLabel ??
                           t().onboarding.computer.use({ os: view.hostOs })),
-                busy: working,
+                busy: working || counting,
                 ...(view.onUse ? { onSelect: view.onUse } : {}),
             }}
             {...(view.onRemote
                 ? {
                       secondary: {
                           label: words.advanced,
-                          disabled: working,
+                          disabled: working || counting,
                           onSelect: () => {
                               form.onOpen("other");
                               view.onRemote?.();

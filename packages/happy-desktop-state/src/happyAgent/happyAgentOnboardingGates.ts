@@ -74,6 +74,14 @@ export type HappyAgentOnboardingGate = HappyAgentOnboardingGateCommon &
                * from a server that does not say.
                */
               readonly owner: boolean | undefined;
+              /**
+               * A computer that runs work has been connected, online now or not.
+               * Absent from a server that does not ask Desktop to connect one:
+               * there the step is done once Desktop opens the chat.
+               */
+              readonly linked: boolean | undefined;
+              /** The step waits for that computer; Desktop opening the chat no longer ends it. */
+              readonly linkRequired: boolean;
           }
         | { readonly kind: "teammates"; readonly invited: boolean; readonly members: number }
         | {
@@ -257,6 +265,8 @@ function gateRead(value: unknown): HappyAgentOnboardingGate | undefined {
                     },
                 ),
                 owner: typeof data.owner === "boolean" ? data.owner : undefined,
+                linked: typeof data.linked === "boolean" ? data.linked : undefined,
+                linkRequired: data.linkRequired === true,
             };
         case "teammates":
             return {
