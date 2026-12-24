@@ -128,6 +128,14 @@ function resetRefused(error: UserError): boolean {
     );
 }
 
+/**
+ * A refusal of the request ID itself: the server binds one to the sign-in it
+ * was first sent for, and answers 409 to it from then on, having spent nothing.
+ */
+function resetRequestRefused(error: unknown): boolean {
+    return error instanceof HappyCloudRequestRefusal && error.status === 409;
+}
+
 export function happyAgentCloudUsageStoreCreate(
     deps: HappyAgentCloudUsageStoreDeps,
 ): HappyAgentCloudUsageStore {
@@ -320,6 +328,9 @@ export function happyAgentCloudUsageStoreCreate(
             if (landing(connectionId)()) usageSet(connectionId, usage, { reset: done });
             else store.setState({ reset: done });
         } catch (error) {
+            // "Try again" then asks as a new request; the server itself carries on an
+            // earlier attempt whose outcome it does not know, so this spends no second reset.
+            if (resetRequestRefused(error)) resetsUnanswered.delete(key);
             const held = store.getState().reset;
             if (disposed || !held) return;
             store.setState({
