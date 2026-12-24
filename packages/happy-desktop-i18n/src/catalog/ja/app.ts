@@ -81,6 +81,11 @@ export default translation<"ja", typeof en>()({
         missing: "このオートマトンは見つかりません",
     },
     browser: {
+        agentComputer: "エージェントのコンピュータ",
+        agentComputerDescription:
+            "このエージェントのコンピュータ経由で閲覧するため、そこで動作しているものにアクセスできます。サインイン状態はローカルのページとは共有されません。",
+        noComputer: "コンピュータ未接続",
+        offline: "オフライン",
         localDescription:
             "このデバイス上で、自分のプロファイルを使って閲覧します。ページ間でサインイン状態は共有されますが、エージェントのコンピュータで動作しているものにはアクセスできません。",
         computeDetached:

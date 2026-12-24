@@ -13,6 +13,8 @@ export default translation<"ja", typeof en>()({
         stopLoading: "読み込みを中止",
     },
     browser: {
+        browseFrom: "閲覧元",
+        browsedFrom: "閲覧元: {place}",
         title: "ブラウザ",
         addressAndSearch: "アドレスと検索",
         searchOrUrl: "検索またはURLを入力",

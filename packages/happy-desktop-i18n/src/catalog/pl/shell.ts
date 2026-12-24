@@ -13,6 +13,8 @@ export default translation<"pl", typeof en>()({
         stopLoading: "Zatrzymaj wczytywanie",
     },
     browser: {
+        browseFrom: "Przeglądaj z",
+        browsedFrom: "Przeglądane z: {place}",
         title: "Przeglądarka",
         addressAndSearch: "Adres i wyszukiwanie",
         searchOrUrl: "Wyszukaj lub wpisz adres URL",

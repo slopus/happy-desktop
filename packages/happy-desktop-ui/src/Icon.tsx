@@ -63,6 +63,7 @@ export type IconName =
     | "locate"
     | "mobile"
     | "laptop"
+    | "computer"
     | "smile"
     | "paperclip"
     | "mic"
@@ -340,6 +341,8 @@ const glyphs: Record<IconName, IconGlyph> = {
     mobile: { set: "ionicons", name: "phone-portrait-outline" },
     // A computer signed in to the account, as Settings › Devices heads it.
     laptop: { set: "ionicons", name: "laptop-outline" },
+    // A computer agents run on, as opposed to the reader's own device.
+    computer: { set: "ionicons", name: "desktop-outline" },
     smile: { set: "ionicons", name: "happy-outline" },
     paperclip: { set: "ionicons", name: "attach-outline" },
     mic: { set: "ionicons", name: "mic-outline" },

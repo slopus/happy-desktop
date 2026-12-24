@@ -13,6 +13,8 @@ export default translation<"zh-Hans", typeof en>()({
         stopLoading: "停止加载",
     },
     browser: {
+        browseFrom: "浏览位置",
+        browsedFrom: "浏览位置：{place}",
         title: "浏览器",
         addressAndSearch: "地址和搜索",
         searchOrUrl: "搜索或输入网址",

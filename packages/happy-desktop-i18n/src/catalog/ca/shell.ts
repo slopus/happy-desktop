@@ -13,6 +13,8 @@ export default translation<"ca", typeof en>()({
         stopLoading: "Atura la càrrega",
     },
     browser: {
+        browseFrom: "Navega des de",
+        browsedFrom: "Es navega des de: {place}",
         title: "Navegador",
         addressAndSearch: "Adreça i cerca",
         searchOrUrl: "Cerca o introdueix un URL",

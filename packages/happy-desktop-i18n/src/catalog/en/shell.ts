@@ -16,6 +16,8 @@ export default source({
         stopLoading: "Stop loading",
     },
     browser: {
+        browseFrom: "Browse from",
+        browsedFrom: "Browsed from {place}",
         title: "Browser",
         addressAndSearch: "Address and search",
         searchOrUrl: "Search or enter a URL",

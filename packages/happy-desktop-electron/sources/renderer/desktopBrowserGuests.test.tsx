@@ -57,6 +57,8 @@ function setup() {
     panel.scopeApply(groupA, agent);
     panel.browserAdd("https://x.com/home");
     panel.browserAdd("https://example.com/");
+    // These pages are browsed from the agent's computer, whose network and compute they follow.
+    for (const tab of panel.get().tabs) panel.browserPlaceUpdate(tab.id, "computer");
     const tabs = panel.get().tabs;
     const subscribe = vi.spyOn(panel, "subscribe");
     const manager = new DesktopBrowserGuests();

@@ -85,6 +85,11 @@ export default translation<"fr", typeof en>()({
         missing: "Cet automate est introuvable",
     },
     browser: {
+        agentComputer: "Ordinateur de l’agent",
+        agentComputerDescription:
+            "Navigation via l’ordinateur de cet agent, ce qui donne accès à ce qui y tourne. Ses connexions ne sont pas partagées avec vos pages locales.",
+        noComputer: "Aucun ordinateur connecté",
+        offline: "Hors ligne",
         localDescription:
             "Navigation sur cet appareil, dans votre propre profil. Les pages partagent leurs connexions entre elles et n’ont pas accès à ce qui tourne sur les ordinateurs de vos agents.",
         computeDetached:

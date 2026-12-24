@@ -3,9 +3,11 @@ import type {
     HappyAgentTerminalStore,
 } from "./happyAgentTerminalStore.js";
 import type { HappyAgentArtifactId, HappyAgentArtifactLive } from "../artifacts/artifactTypes.js";
+import { happyAgentBrowserUrl } from "./happyAgentBrowserUrl.js";
 import { happyCloudInviteLinkRedact } from "../happyLinks/happyCloudInviteLink.js";
 import type {
     HappyAgentBrowserNetworkId,
+    HappyAgentBrowserPlace,
     HappyAgentCompute,
     HappyAgentGroupId,
     HappyAgentSessionId,
@@ -231,6 +233,8 @@ export interface HappyAgentTaskSideSnapshot {
     readonly front: "activity" | "start" | "local" | "shared";
     /** Whether the new tab, which offers what can be started, is in the strip. */
     readonly startOpen: boolean;
+    /** Where the page the new tab becomes is browsed from. */
+    readonly startPlace: HappyAgentBrowserPlace;
     /** Kept even when the last shared tab has closed. */
     readonly size?: HappyAgentTaskLayoutSize;
 }
@@ -261,6 +265,8 @@ export interface HappyAgentPanelStore {
     taskSideStartShow(): void;
     /** Closes the task's new tab; Activity takes the front where it had it. */
     taskSideStartClose(): void;
+    /** Chooses where the page the task's new tab becomes is browsed from. */
+    taskSideStartPlaceUpdate(place: HappyAgentBrowserPlace): void;
     taskSideShownSet(shown: boolean): void;
     taskSideSharedSelect(): void;
     taskSideSizeUpdate(size: HappyAgentTaskLayoutSize): void;
@@ -371,8 +377,9 @@ export interface HappyAgentPanelStore {
     terminalAdd(replacing?: HappyAgentPanelTabId): void;
     /**
      * Adds a browser tab to the open group, optionally at one safe web URL, and
-     * selects it. The page uses the open conversation's agent, so without one
-     * nothing is added.
+     * selects it. It opens in the person's own profile; the reader moves it to
+     * the agent's computer with `browserPlaceUpdate`. The tab belongs to the
+     * open conversation's agent, so without one nothing is added.
      */
     browserAdd(url?: string): void;
     /**
@@ -380,9 +387,20 @@ export interface HappyAgentPanelStore {
      * in a tab of the open group in the person's own profile: loaded directly
      * from this computer, never through the agent's compute, its sign-ins kept
      * between visits. A loopback address names the agent's own machine, so it
-     * opens on the agent's network as `browserAdd` would.
+     * opens on the agent's network.
      */
     browserLinkAdd(url: string): void;
+    /**
+     * Browses a tab's page from another place, because the reader chose it:
+     * nothing else ever moves a page. The page opens again there, at `url` when
+     * given, as a new page in that place's own profile. A live artifact's page
+     * stays on its own network.
+     */
+    browserPlaceUpdate(
+        tabId: HappyAgentPanelTabId,
+        place: HappyAgentBrowserPlace,
+        url?: string,
+    ): void;
     /**
      * Adds a page another page opened. It belongs where its opener does, to the
      * opener's group and on the opener's agent, whichever group is open now.
@@ -548,7 +566,7 @@ interface Tab {
     /** How many times a closed browser page was opened again. */
     reopenings?: number;
     /** A page in the person's own profile, on no agent's network. */
-    readonly local?: true;
+    local?: true;
 }
 
 /**
@@ -663,6 +681,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             taskSide.shown === next.shown &&
             taskSide.front === next.front &&
             taskSide.startOpen === next.startOpen &&
+            taskSide.startPlace === next.startPlace &&
             happyAgentTaskLayoutSizeSame(taskSide.size, next.size)
         )
             return;
@@ -695,6 +714,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                     ? "shared"
                     : (left?.front ?? "activity"),
             startOpen: left?.startOpen ?? false,
+            startPlace: left?.startPlace ?? "local",
             ...(size === undefined ? {} : { size }),
         });
     };
@@ -1031,7 +1051,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         artifactId?: HappyAgentArtifactId,
         local = false,
     ): boolean => {
-        const url = candidate === undefined ? "about:blank" : browserUrl(candidate);
+        const url = candidate === undefined ? "about:blank" : happyAgentBrowserUrl(candidate);
         if (!url) return false;
         const id = `tab_${nextTabNumber}` as HappyAgentPanelTabId;
         nextTabNumber += 1;
@@ -1295,8 +1315,14 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             taskSideSet({
                 ...taskSide,
                 startOpen: false,
+                startPlace: "local",
                 front: taskSide.front === "start" ? "activity" : taskSide.front,
             });
+            recompute();
+        },
+        taskSideStartPlaceUpdate(place) {
+            if (disposed || !taskSide?.startOpen) return;
+            taskSideSet({ ...taskSide, startPlace: place });
             recompute();
         },
         taskSideShownSet(shown) {
@@ -1555,7 +1581,8 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         },
         browserAdd(url) {
             if (disposed || !groupId || !conversationId) return;
-            if (!browserTabAdd(groupId, conversationId, undefined, url)) return;
+            if (!browserTabAdd(groupId, conversationId, undefined, url, undefined, undefined, true))
+                return;
             localShow();
             remember();
             recompute();
@@ -1571,6 +1598,24 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             remember();
             recompute();
         },
+        browserPlaceUpdate(tabId, place, candidate) {
+            if (disposed) return;
+            const tab = tabs.find(
+                (entry) => entry.id === tabId && entry.kind === "browser" && !entry.artifactId,
+            );
+            if (!tab || (tab.local === true) === (place === "local")) return;
+            const url = candidate === undefined ? undefined : happyAgentBrowserUrl(candidate);
+            if (url !== undefined && url !== "about:blank") tab.url = url;
+            tab.local = place === "local" ? true : undefined;
+            tab.networkId = undefined;
+            // A new tab has no page to open again, and keeps what it offers.
+            if (!browserFresh(tab)) {
+                browserReopen(tab);
+                if (!tab.local && tab.agentId !== undefined) tab.closed = agentClosure(tab.agentId);
+            }
+            remember(tab.groupId);
+            recompute();
+        },
         browserPopupAdd(url, group, agent, network) {
             if (disposed) return;
             popupAdd(url, group, agent, network, false);
@@ -1582,7 +1627,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         artifactBrowserOpen(artifactId, live, label) {
             if (disposed || !groupId || !conversationId) return false;
             const agent = conversationId;
-            const url = browserUrl(live.url);
+            const url = happyAgentBrowserUrl(live.url);
             if (!url) return false;
             readerTabShow(
                 (tab) => tab.kind === "browser" && tab.artifactId === artifactId,
@@ -1607,7 +1652,9 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             const tab = tabs.find(
                 (candidate) => candidate.id === tabId && candidate.kind === "browser",
             );
-            if (!tab || tab.networkId !== undefined) return;
+            // An answer that arrives after the reader moved the page to their
+            // own profile names a network the page is no longer on.
+            if (!tab || tab.local || tab.networkId !== undefined) return;
             tab.networkId = network;
             remember(tab.groupId);
             recompute();
@@ -1618,7 +1665,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                 (candidate) => candidate.id === tabId && candidate.kind === "browser",
             );
             if (!tab) return;
-            const nextUrl = update.url === undefined ? undefined : browserUrl(update.url);
+            const nextUrl = update.url === undefined ? undefined : happyAgentBrowserUrl(update.url);
             if (nextUrl && nextUrl !== tab.url) {
                 // A new tab going somewhere is a page its agent's compute serves.
                 const closure =
@@ -1631,15 +1678,9 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             }
             if (update.title !== undefined) tab.title = update.title.trim() || undefined;
             tab.label = tab.title ? tab.title.slice(0, 80) : browserLabel(tab.url ?? "about:blank");
-            // A live artifact's page is reached only through its own proxy, and
-            // a local page only in the person's own profile, so neither is
-            // offered again as a page of the agent's browser.
-            if (
-                tab.artifactId === undefined &&
-                !tab.local &&
-                tab.url !== undefined &&
-                tab.url !== "about:blank"
-            )
+            // A new tab opens in the person's own profile, so it offers the
+            // pages visited there, never one only the agent's computer reaches.
+            if (tab.local && tab.url !== undefined && tab.url !== "about:blank")
                 recentRemember(tab.groupId, tab.url, tab.label);
             remember(tab.groupId);
             recompute();
@@ -1904,24 +1945,6 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             listeners.clear();
         },
     };
-}
-
-/** Accepts only ordinary web locations plus the inert new-tab document we mint ourselves. */
-/**
- * A page's address as a tab holds it. Whatever a tab holds is shown, offered
- * again among the visited pages, and written down for the next run, so a
- * Happy Cloud invite link is held without its token: the address alone.
- */
-function browserUrl(candidate: string): string | undefined {
-    if (candidate === "about:blank") return candidate;
-    try {
-        const parsed = new URL(candidate);
-        return parsed.protocol === "http:" || parsed.protocol === "https:"
-            ? happyCloudInviteLinkRedact(parsed.href)
-            : undefined;
-    } catch {
-        return undefined;
-    }
 }
 
 /**

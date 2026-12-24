@@ -416,7 +416,7 @@ export class DesktopBrowserGuest extends Component<
         const failed = (error: unknown) => {
             if (generation !== this.proxyGeneration) return;
             this.props.browserFailed({
-                message: error instanceof Error ? error.message : t().desktop.browser.proxyFailed,
+                message: browserIpcMessage(error) ?? t().desktop.browser.proxyFailed,
             });
         };
         // The person's own profile is on no network: it is opened as it is,
@@ -556,10 +556,7 @@ export class DesktopBrowserGuest extends Component<
                 (error: unknown) => {
                     if (!current()) return;
                     this.props.browserFailed({
-                        message:
-                            error instanceof Error
-                                ? error.message
-                                : t().desktop.browser.tabNetworkLost,
+                        message: browserIpcMessage(error) ?? t().desktop.browser.tabNetworkLost,
                     });
                 },
             );
@@ -654,6 +651,15 @@ function browserSameAddress(first: string, second: string): boolean {
     } catch {
         return first === second;
     }
+}
+
+/**
+ * What main said went wrong, without what Electron puts before it: the channel
+ * and the error's class, which name nothing a person knows.
+ */
+function browserIpcMessage(error: unknown): string | undefined {
+    if (!(error instanceof Error)) return undefined;
+    return error.message.replace(/^Error invoking remote method '[^']*': (?:\w*Error: )?/u, "");
 }
 
 /**

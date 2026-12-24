@@ -77,6 +77,11 @@ export default translation<"zh-Hant", typeof en>()({
         missing: "此自動機不存在",
     },
     browser: {
+        agentComputer: "代理程式的電腦",
+        agentComputerDescription:
+            "透過此代理程式的電腦瀏覽，因此能存取在那裡執行的內容。其登入狀態不會與你的本機頁面共用。",
+        noComputer: "未連接電腦",
+        offline: "離線",
         localDescription:
             "在這部裝置上以你自己的設定檔瀏覽。頁面之間共用登入狀態，但無法存取代理程式電腦上執行的內容。",
         computeDetached: "此代理程式的運算資源已中斷連線。連接運算資源後，頁面會重新開啟。",

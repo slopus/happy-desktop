@@ -17,6 +17,8 @@ export default translation<"de", typeof en>()({
         stopLoading: "Laden stoppen",
     },
     browser: {
+        browseFrom: "Aufrufen über",
+        browsedFrom: "Aufgerufen über: {place}",
         title: "Browser",
         addressAndSearch: "Adresse und Suche",
         searchOrUrl: "Suchen oder URL eingeben",

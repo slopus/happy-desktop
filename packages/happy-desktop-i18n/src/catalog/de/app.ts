@@ -81,6 +81,11 @@ export default translation<"de", typeof en>()({
         missing: "Diesen Automaten gibt es hier nicht",
     },
     browser: {
+        agentComputer: "Computer des Agenten",
+        agentComputerDescription:
+            "Aufgerufen über den Computer dieses Agenten, sodass erreichbar ist, was dort läuft. Anmeldungen werden nicht mit deinen lokalen Seiten geteilt.",
+        noComputer: "Kein Computer verbunden",
+        offline: "Offline",
         localDescription:
             "Auf diesem Gerät in deinem eigenen Profil aufgerufen. Seiten teilen Anmeldungen miteinander und erreichen nicht, was auf den Computern deiner Agenten läuft.",
         computeDetached:

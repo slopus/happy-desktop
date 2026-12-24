@@ -77,6 +77,11 @@ export default translation<"zh-Hans", typeof en>()({
         missing: "此自动机不存在",
     },
     browser: {
+        agentComputer: "智能体的电脑",
+        agentComputerDescription:
+            "通过此智能体的电脑浏览，因此可以访问在那里运行的内容。其登录状态不会与你的本地页面共享。",
+        noComputer: "未连接电脑",
+        offline: "离线",
         localDescription:
             "在此设备上使用你自己的配置文件浏览。页面之间共享登录状态，但无法访问智能体电脑上运行的内容。",
         computeDetached: "此智能体的计算资源已断开。连接计算资源后，页面会重新打开。",

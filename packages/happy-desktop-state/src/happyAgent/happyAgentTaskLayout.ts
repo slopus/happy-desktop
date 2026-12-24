@@ -2,8 +2,10 @@ import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import { happyAgentPreviewIdRead } from "../previews/previewRead.js";
 import type { HappyAgentPreviewId } from "../previews/previewTypes.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
+import { happyAgentBrowserUrl } from "./happyAgentBrowserUrl.js";
 import type {
     HappyAgentBotSubtask,
+    HappyAgentBrowserPlace,
     HappyAgentLayoutOwner,
     HappyAgentSessionId,
     HappyAgentTask,
@@ -38,6 +40,8 @@ export type HappyAgentTaskLayoutTab =
           readonly kind: "browser";
           readonly agentId: HappyAgentSessionId;
           readonly url: string;
+          /** Where the page is browsed from; only the reader changes it. */
+          readonly place: HappyAgentBrowserPlace;
       }
     | {
           readonly id: HappyAgentTaskLayoutTabId;
@@ -382,7 +386,13 @@ function tabParse(value: unknown): HappyAgentTaskLayoutTab | undefined {
             version: tab.version,
         };
     if (tab.kind === "browser" && agentId !== undefined && typeof tab.url === "string")
-        return { id, kind: "browser", agentId, url: tab.url };
+        return {
+            id,
+            kind: "browser",
+            agentId,
+            url: tab.url,
+            place: tab.place === "computer" ? "computer" : "local",
+        };
     const previewId = happyAgentPreviewIdRead(tab.previewId);
     if (tab.kind === "preview" && agentId !== undefined && previewId !== undefined)
         return { id, kind: "preview", previewId, agentId };
@@ -544,6 +554,34 @@ export function happyAgentTaskLayoutTabMove(
     const tabs = stored.side.tabs.filter((candidate) => candidate.id !== tabId);
     tabs.splice(Math.min(index ?? tabs.length, tabs.length), 0, tab);
     return layoutMake(ownAgentId, { ...stored, side: { tabs, active: stored.side.active } });
+}
+
+/**
+ * Records where a browser tab's page is, and where it is browsed from when the
+ * reader chose another place. The tab stays where it is in its strip.
+ */
+export function happyAgentTaskLayoutBrowserUpdate(
+    stored: HappyAgentTaskLayout | null,
+    ownAgentId: HappyAgentSessionId,
+    tabId: HappyAgentTaskLayoutTabId,
+    update: { readonly url?: string; readonly place?: HappyAgentBrowserPlace },
+): HappyAgentTaskLayout | null {
+    if (stored?.kind !== "split") return stored;
+    const tab = stored.side.tabs.find((candidate) => candidate.id === tabId);
+    if (tab?.kind !== "browser") return stored;
+    const kept = update.url === undefined ? undefined : happyAgentBrowserUrl(update.url);
+    const url = kept === undefined || kept === "about:blank" ? tab.url : kept;
+    const place = update.place ?? tab.place;
+    if (url === tab.url && place === tab.place) return stored;
+    return layoutMake(ownAgentId, {
+        ...stored,
+        side: {
+            ...stored.side,
+            tabs: stored.side.tabs.map((candidate) =>
+                candidate === tab ? { ...tab, url, place } : candidate,
+            ),
+        },
+    });
 }
 
 /** A tab to open, before it has an identifier. */

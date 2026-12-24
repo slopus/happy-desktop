@@ -154,6 +154,7 @@ import {
     happyAgentTaskLayoutSideCollapsedSet,
     happyAgentTaskLayoutSizeSet,
     happyAgentTaskLayoutTabClose,
+    happyAgentTaskLayoutBrowserUpdate,
     happyAgentTaskLayoutTabMove,
     happyAgentTaskLayoutTabOpen,
     happyAgentTaskLayoutTabSelect,
@@ -263,6 +264,7 @@ import type {
     HappyAgentPanelTabSnapshot,
     HappyAgentBrowsersLiveStore,
     HappyAgentBrowserNetworkId,
+    HappyAgentBrowserPlace,
     HappyAgentPanelChatSnapshot,
     HappyAgentPanelChatStore,
     HappyAgentPermissionMode,
@@ -2791,8 +2793,8 @@ interface HappyAgentPanelShared {
     readonly addTools: readonly BrowserStartTool[];
     /** Opens the page a new tab was asked for as a shared tab, in the new tab's place. */
     readonly addPage: (url: string) => void;
-    /** Where the task's agent browses from, which a new tab's bar names. */
-    readonly browserContext?: BrowserContext;
+    /** Where the page a new tab becomes is browsed from, and the places it can be. */
+    readonly addPlace: Pick<BrowserPanelProps, "context" | "places">;
 }
 
 /**
@@ -14907,10 +14909,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // The tab the main content shows over the conversation, drawn among the
     // kept views so it lives and is let go exactly as a conversation is.
     // Where this conversation's agent browses from, which its pages' bars name.
-    const browserComputer =
-        conversation.type === "ready"
-            ? browserComputerContextOf(conversation.value.compute)
-            : undefined;
+    const browserComputer = browserComputerContextOf(
+        conversation.type === "ready" ? conversation.value.compute : undefined,
+    );
     const mainToolContext: HappyAgentToolBodyContext = {
         externalOpen: props.onExternalLinkOpen,
         store: props.workspace.panel,
@@ -14918,7 +14919,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         browserConnectionId: props.browserConnectionId,
         pageCapture: conversationPageCapture(props.workspace),
         ...(props.browserContent ? { browserContent: props.browserContent } : {}),
-        ...(browserComputer === undefined ? {} : { browserComputer }),
+        browserComputer,
         ...(props.onBrowserSettingsOpen
             ? { browserSettingsOpen: props.onBrowserSettingsOpen }
             : {}),
@@ -15239,11 +15240,36 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                         // Only the open conversation's computer is known here:
                         // another agent's page, such as a subtask's, is not
                         // labelled with it.
-                        {...(browserComputer === undefined ||
-                        conversation.type !== "ready" ||
-                        conversation.value.conversationId !== tab.agentId
-                            ? {}
-                            : { context: browserComputer })}
+                        computer={
+                            conversation.type === "ready" &&
+                            conversation.value.conversationId === tab.agentId
+                                ? browserComputer
+                                : browserComputerContextOf(undefined)
+                        }
+                        // None attached is said by the server and unsaid when
+                        // one is; an offline one may be back before it is, so
+                        // a page there is still tried.
+                        detached={
+                            conversation.type === "ready" &&
+                            conversation.value.conversationId === tab.agentId &&
+                            conversation.value.compute?.kind === "none"
+                        }
+                        // A change of place is a new page in another profile.
+                        key={tab.place}
+                        onPageOpen={(url) =>
+                            taskTabOpen({
+                                kind: "browser",
+                                agentId: tab.agentId,
+                                url,
+                                place: tab.place,
+                            })
+                        }
+                        onUpdate={(update) =>
+                            taskLayoutChange((stored, own) =>
+                                happyAgentTaskLayoutBrowserUpdate(stored, own, tab.id, update),
+                            )
+                        }
+                        place={tab.place}
                         onExternalOpen={props.onExternalLinkOpen}
                         browserConnectionId={props.browserConnectionId}
                         {...(props.browserContent ? { browserContent: props.browserContent } : {})}
@@ -15451,11 +15477,18 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                 ]),
                       ];
                   })(),
-                  ...(browserComputer === undefined ? {} : { browserContext: browserComputer }),
+                  addPlace: browserPlaceProps(
+                      taskSide?.startPlace ?? "local",
+                      browserComputer,
+                      props.browserContent
+                          ? (place) => props.workspace.panel.taskSideStartPlaceUpdate(place)
+                          : undefined,
+                  ),
                   addPage: (url) => {
                       if (taskOwnAgentId === undefined) return;
+                      const place = props.workspace.panel.get().taskSide?.startPlace ?? "local";
                       taskStartReplace();
-                      taskTabOpen({ kind: "browser", agentId: taskOwnAgentId, url });
+                      taskTabOpen({ kind: "browser", agentId: taskOwnAgentId, url, place });
                   },
               };
 
@@ -18845,7 +18878,7 @@ function HappyAgentConversationSurface(props: {
                         ...(version === undefined ? {} : { version }),
                     })
                   : workspace.panel.artifactViewOpen(artifactId, version),
-        pageOpen: (url) => workspace.panel.browserAdd(url),
+        pageOpen: (url) => workspace.panel.browserLinkAdd(url),
     });
     return (
         <ConversationFileActionsContext value={conversationFileActions(workspace)}>
@@ -21122,16 +21155,7 @@ function HappyAgentPanelBody(
                             ...(props.browserContent
                                 ? { browserContent: props.browserContent }
                                 : {}),
-                            ...(props.activity?.compute
-                                ? (() => {
-                                      const computer = browserComputerContextOf(
-                                          props.activity.compute,
-                                      );
-                                      return computer === undefined
-                                          ? {}
-                                          : { browserComputer: computer };
-                                  })()
-                                : {}),
+                            browserComputer: browserComputerContextOf(props.activity?.compute),
                             ...(props.onBrowserSettingsOpen
                                 ? { browserSettingsOpen: props.onBrowserSettingsOpen }
                                 : {}),
@@ -21215,7 +21239,7 @@ function HappyAgentPanelBody(
                         // for opens as a shared tab in its place.
                         <BrowserPanel
                             active
-                            {...(shared.browserContext ? { context: shared.browserContext } : {})}
+                            {...shared.addPlace}
                             initialUrl="about:blank"
                             onPageOpen={shared.addPage}
                             start={{
@@ -21878,9 +21902,8 @@ function HappyAgentAutomatonPeekHost(props: {
 const NO_FILE_COMMENTS: readonly HappyAgentFileComment[] = [];
 
 /**
- * A web page as a shared tab of a task, reached through the network of the
- * agent the tab names. Where it has navigated since is this viewer's own and
- * is not written back.
+ * A web page as a tab of a task: on the reader's own device, or through the
+ * computer of the agent the tab names, whichever the reader chose.
  */
 function HappyAgentTaskBrowserView(props: {
     readonly url: string;
@@ -21889,29 +21912,55 @@ function HappyAgentTaskBrowserView(props: {
     readonly browserContent?: BrowserContentRenderer;
     readonly browserConnectionId: string | null;
     readonly unavailable?: string;
-    /** Where the agent browses from, which the page's bar names. */
-    readonly context?: BrowserContext;
+    readonly place: HappyAgentBrowserPlace;
+    /** The agent's computer, as a place to browse from. */
+    readonly computer: BrowserContext;
+    /** The agent has no computer, so a page browsed from it is closed. */
+    readonly detached: boolean;
     readonly onExternalOpen: (url: string) => void;
+    /** Opens a page this one asked for, beside it and in the same place. */
+    readonly onPageOpen: (url: string) => void;
+    /** The page went somewhere, or the reader chose where to browse it from. */
+    readonly onUpdate: (update: { url?: string; place?: HappyAgentBrowserPlace }) => void;
 }) {
     const browserContent = props.browserContent;
+    const local = props.place === "local";
+    const closed = !local && props.detached;
     return (
         <BrowserPanel
             active
             capture={PAGE_CAPTURE_SAVE}
-            {...(props.context === undefined ? {} : { context: props.context })}
+            {...browserPlaceProps(
+                props.place,
+                props.computer,
+                browserContent
+                    ? (place, url) =>
+                          props.onUpdate({ place, ...(url === undefined ? {} : { url }) })
+                    : undefined,
+            )}
+            {...(closed ? { closed: browserClosureOf("computeDetached") } : {})}
             initialUrl={props.url}
+            // A page closed with its computer opens again as a new one.
+            key={closed ? "closed" : "open"}
             onExternalOpen={props.onExternalOpen}
-            {...(props.unavailable === undefined ? {} : { unavailable: props.unavailable })}
+            onLocationChange={(url) => props.onUpdate({ url })}
+            // A local page needs nothing of the server, so it is never paused.
+            {...(local || props.unavailable === undefined
+                ? {}
+                : { unavailable: props.unavailable })}
             renderContent={
                 browserContent
                     ? (browserProps) =>
                           browserContent({
                               ...browserProps,
-                              target: {
-                                  connectionId: props.browserConnectionId,
-                                  workspaceId: props.workspaceId,
-                                  agentId: props.agentId,
-                              },
+                              browserPopupRequested: props.onPageOpen,
+                              target: local
+                                  ? { local: true }
+                                  : {
+                                        connectionId: props.browserConnectionId,
+                                        workspaceId: props.workspaceId,
+                                        agentId: props.agentId,
+                                    },
                           })
                     : undefined
             }
@@ -21934,7 +21983,7 @@ type HappyAgentToolBodyContext = {
     /** What a page that has not been anywhere offers instead of itself. */
     readonly browserStart?: (tabId: HappyAgentPanelTabId) => BrowserPanelProps["start"];
     /** Where the conversation's agent browses from, which its pages' bars name. */
-    readonly browserComputer?: BrowserContext;
+    readonly browserComputer: BrowserContext;
     /** Opens Settings › Browser, from the gear on a browser tab. */
     readonly browserSettingsOpen?: () => void;
     /** Where a screenshot or recording of a page goes; absent, it is saved to disk. */
@@ -21990,11 +22039,14 @@ function happyAgentToolTabBody(
                 // A reopened page is a new page, on the address the
                 // tab last committed, with a guest of its own.
                 key={`${tab.id}:${String(tab.reopenings)}`}
-                {...(tab.local
-                    ? { context: browserLocalContext() }
-                    : context.browserComputer === undefined
-                      ? {}
-                      : { context: context.browserComputer })}
+                {...browserPlaceProps(
+                    tab.local ? "local" : "computer",
+                    context.browserComputer,
+                    // A live artifact's page stays on its own network.
+                    context.browserContent && tab.artifactId === undefined
+                        ? (place, url) => context.store.browserPlaceUpdate(tab.id, place, url)
+                        : undefined,
+                )}
                 onExternalOpen={context.externalOpen}
                 capture={context.pageCapture ?? PAGE_CAPTURE_SAVE}
                 {...(tab.closed === undefined ? {} : { closed: browserClosureOf(tab.closed) })}
@@ -22005,7 +22057,8 @@ function happyAgentToolTabBody(
                 {...(context.browserSettingsOpen
                     ? { onSettingsOpen: context.browserSettingsOpen }
                     : {})}
-                {...(context.happyAgentAvailability === undefined
+                // A local page needs nothing of the server, so it is never paused.
+                {...(tab.local || context.happyAgentAvailability === undefined
                     ? {}
                     : {
                           unavailable:
@@ -22292,18 +22345,51 @@ function browserClosureOf(closure: HappyAgentBrowserClosure): BrowserClosure {
 }
 
 /**
- * The bar's words for where an agent's pages are browsed from: the computer it
- * runs on. An agent with no computer of its own names none.
+ * The bar's words for the computer an agent runs on, as a place to browse
+ * from. It is there whether or not it can be reached, which it says; where
+ * the server states no computer, it goes unnamed.
  */
-function browserComputerContextOf(
-    compute: HappyAgentCompute | undefined,
-): BrowserContext | undefined {
-    if (compute === undefined || compute.kind === "none") return undefined;
+function browserComputerContextOf(compute: HappyAgentCompute | undefined): BrowserContext {
+    if (compute === undefined)
+        return {
+            kind: "computer",
+            label: t().app.browser.agentComputer,
+            description: t().app.browser.agentComputerDescription,
+        };
+    if (compute.kind === "none")
+        return {
+            kind: "computer",
+            label: t().app.browser.noComputer,
+            description: t().app.browser.computeDetached,
+            away: true,
+            disabled: true,
+        };
     const label = compute.label ?? compute.computerId.slice(0, 8);
+    if (compute.online === false)
+        return {
+            kind: "computer",
+            label,
+            description: t().app.browser.computerOffline,
+            away: true,
+            status: t().app.browser.offline,
+        };
     return {
         kind: "computer",
         label,
         description: t().app.browser.computerDescription({ name: label }),
+    };
+}
+
+/** What a page's bar says about where it is browsed from, and offers when it can be moved. */
+function browserPlaceProps(
+    place: HappyAgentBrowserPlace,
+    computer: BrowserContext,
+    onSelect: ((place: HappyAgentBrowserPlace, url: string | undefined) => void) | undefined,
+): Pick<BrowserPanelProps, "context" | "places"> {
+    const local = browserLocalContext();
+    return {
+        context: place === "local" ? local : computer,
+        ...(onSelect ? { places: { items: [local, computer], onSelect } } : {}),
     };
 }
 

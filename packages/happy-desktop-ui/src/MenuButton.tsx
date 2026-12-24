@@ -21,6 +21,8 @@ export interface MenuButtonProps {
      * the two inks match. Defaults to the button's size for its own family.
      */
     readonly iconSize?: IconProps["size"];
+    /** A quiet glyph after `text`, such as a chevron saying it opens a menu. */
+    readonly trailingIcon?: IconName;
     /** Static rows, or a catalog materialized only when the menu opens. */
     readonly items: readonly MenuItem[] | (() => readonly MenuItem[]);
     readonly onSelect: (id: string) => void;
@@ -291,6 +293,7 @@ export function MenuButton(props: MenuButtonProps) {
                 disabled={props.disabled}
                 {...(props.iconSize === undefined ? { icon: props.icon } : {})}
                 {...(props.text === undefined ? { iconOnly: true } : {})}
+                {...(props.trailingIcon === undefined ? {} : { trailingIcon: props.trailingIcon })}
                 onClick={(event) => {
                     if (expanded) close(false);
                     else {
