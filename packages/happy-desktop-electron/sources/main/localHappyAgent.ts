@@ -46,6 +46,8 @@ const discoveryCommand =
         .join("") +
     `/usr/bin/env -0`;
 const maximumOutputBytes = 1024 * 1024;
+/** How long opening Happy waits for a daemon that is shutting down to be gone. */
+const shutdownWaitMs = 30_000;
 
 /**
  * How the probe runs the user's shell: as a login shell *and* an interactive
@@ -69,6 +71,8 @@ export interface LocalHappyAgentConnector {
 
 /** The selected standalone Happy Agent release used by the packaged desktop. */
 export interface LocalDaemonBinarySource {
+    /** Runs the command that starts the daemon, or refuses while Happy is quitting. */
+    launch?<T>(run: () => Promise<T>): Promise<T>;
     launchEnvironment(): Promise<NodeJS.ProcessEnv>;
     selectedBinary(): Promise<{ readonly path: string; readonly version: string } | undefined>;
 }
@@ -439,7 +443,21 @@ export function localHappyAgentConnectorCreate(
                 );
             }
             const defaultDaemonPaths = happyAgentDaemonPathsResolve(baseEnvironment);
-            const runningDaemon = await sharedDaemonAttach(defaultDaemonPaths, clientCreate, wait);
+            let runningDaemon = await sharedDaemonAttach(defaultDaemonPaths, clientCreate, wait);
+            // Quitting Happy stops the daemon, so reopening it at once finds that
+            // daemon still answering on its way out. Attaching would lose it a moment
+            // later, and `start` would take it for a running one; wait for it to go.
+            if (connectionOptions.startIfMissing !== false) {
+                const deadline = Date.now() + shutdownWaitMs;
+                while (runningDaemon?.health.shuttingDown === true && Date.now() < deadline) {
+                    await wait(100);
+                    runningDaemon = await sharedDaemonAttach(
+                        defaultDaemonPaths,
+                        clientCreate,
+                        wait,
+                    );
+                }
+            }
             if (runningDaemon) return localHappyAgentConnectionCreate(runningDaemon, wait);
 
             if (connectionOptions.startIfMissing === false) {
@@ -460,7 +478,9 @@ export function localHappyAgentConnectorCreate(
                 let startError: unknown;
                 try {
                     debug(`Happy Agent executable: ${selected.path}`);
-                    await host.execFile(selected.path, ["start"], { env: environment });
+                    const start = () =>
+                        host.execFile(selected.path, ["start"], { env: environment });
+                    await (daemonBinary.launch ? daemonBinary.launch(start) : start());
                 } catch (error) {
                     // The data is newer than this release. No daemon is coming,
                     // and asking again refuses again.
@@ -698,6 +718,11 @@ async function readyHealthWait(
     while (Date.now() < deadline) {
         const health = knownHealth ?? (await client.health());
         knownHealth = undefined;
+        // It stays "ready" to the end, but is about to be gone.
+        if (health.shuttingDown === true)
+            throw new HappyAgentStartTimeoutError(
+                "Happy Agent is still shutting down. Try again in a moment.",
+            );
         if (health.status === "ready") return health;
         await wait(50);
     }

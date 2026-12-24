@@ -8,6 +8,7 @@ import type {
     DesktopRuntimeSnapshot,
 } from "../shared/desktopContract";
 import { execFileHidden } from "./childProcess";
+import { happyAgentQuitStop } from "./happyAgentQuitStop";
 import { happyAgentRestartRun } from "./happyAgentRestart";
 import {
     happyAgentDataDowngradeError,
@@ -78,6 +79,10 @@ export interface DesktopDaemonControllerOptions {
 export class DesktopDaemonController {
     /** Present only while a restart is running, so it can be cut short. */
     private killController?: AbortController;
+    /** Set once Happy is quitting and taking the daemon with it: none is started again. */
+    private quitting = false;
+    /** Every command now starting the daemon, which goes on starting it if this app exits. */
+    private readonly launches = new Set<Promise<unknown>>();
     private latestRelease?: HappyAgentRelease;
     private readonly listeners = new Set<(snapshot: DesktopDaemonSnapshot) => void>();
     private operation = Promise.resolve();
@@ -403,6 +408,30 @@ export class DesktopDaemonController {
     }
 
     /**
+     * Runs a command that starts the daemon. Every start this app makes comes
+     * through here, so quitting can refuse a new one and wait out one under way.
+     */
+    launch<T>(run: () => Promise<T>): Promise<T> {
+        if (this.quitting) return Promise.reject(new Error("Happy is quitting."));
+        const launch = run();
+        this.launches.add(launch);
+        const settled = (): void => void this.launches.delete(launch);
+        launch.then(settled, settled);
+        return launch;
+    }
+
+    /**
+     * Stops the daemon because the person quit Happy, without waiting for the work
+     * it is doing.
+     */
+    async quitStop(): Promise<void> {
+        if (!this.managed) return;
+        this.quitting = true;
+        this.killController?.abort();
+        await happyAgentQuitStop(this.paths, [...this.launches]);
+    }
+
+    /**
      * The one restart sequence, whichever reason brought it about.
      *
      * `version` names a downloaded version to move onto; without one the daemon
@@ -486,6 +515,7 @@ export class DesktopDaemonController {
                     binary: { path: happyAgentBinaryPath(this.paths, selected), version: selected },
                     environment: await this.launchEnvironmentRead(),
                     killSignal: killController.signal,
+                    launch: (run) => this.launch(run),
                     onStep: publishStep,
                     paths: this.paths,
                     reason,
@@ -838,7 +868,8 @@ export class DesktopDaemonController {
                     runtime: "starting",
                     updateAvailable: false,
                 });
-                await daemonCommandRun(path, "reload", await this.launchEnvironmentRead());
+                const environment = await this.launchEnvironmentRead();
+                await this.launch(() => daemonCommandRun(path, "reload", environment));
                 this.publish({
                     ...this.snapshotValue,
                     error: undefined,

@@ -200,6 +200,7 @@ describe("exit 65", () => {
             binary: { path: happyAgentBinaryPath(paths, "0.4.104"), version: "0.4.104" },
             environment: await refusalEnvironment(paths),
             killSignal: new AbortController().signal,
+            launch: (run) => run(),
             onStep: (step) => steps.push(step.phase),
             paths,
             reason: "restart",

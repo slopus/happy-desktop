@@ -49,6 +49,8 @@ export interface HappyAgentRestartOptions {
     /** Aborted to stop waiting for the drain and take the daemon down now. */
     readonly killSignal: AbortSignal;
     readonly paths: HappyDaemonPaths;
+    /** Runs the command that starts the daemon, or refuses once Happy is quitting. */
+    readonly launch: (run: () => Promise<void>) => Promise<void>;
     readonly reason: DesktopDaemonRestartReason;
     /** Every step of the restart, as it becomes true. */
     readonly onStep: (step: DesktopDaemonInstall) => void;
@@ -107,7 +109,7 @@ export async function happyAgentRestartRun(options: HappyAgentRestartOptions): P
     try {
         // The old daemon is already stopped. Reload would drain again and can
         // fail if another local client has started the selected version first.
-        await daemonStartRun(options.binary.path, options.environment);
+        await options.launch(() => daemonStartRun(options.binary.path, options.environment));
     } catch (error) {
         // Refused for newer data: no daemon of this version is coming.
         if (error instanceof HappyAgentDataNewerError) throw error;
