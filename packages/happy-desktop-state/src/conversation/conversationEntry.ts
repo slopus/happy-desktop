@@ -1084,6 +1084,8 @@ export type ConversationFailure = ConversationFailureBase &
                * by the name sent.
                */
               readonly kind: "provider_error";
+              /** The refusing provider's type, such as `codex`. */
+              readonly providerType?: string;
               /** The endpoint's HTTP status, when it answered one. */
               readonly status: number | null;
               /** The endpoint's own error code, such as `model_not_found`. */

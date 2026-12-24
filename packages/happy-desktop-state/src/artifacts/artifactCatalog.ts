@@ -89,13 +89,15 @@ export function happyAgentArtifactEventProject(
                     updatedBy: happyAgentArtifactAuthorProject(changes.updatedBy),
                     updatedSource: happyAgentArtifactSourceProject(changes.updatedSource),
                     updatedAt: changes.updatedAt,
-                    ...(changes.image === undefined || links === undefined
+                    ...((changes.image === undefined && changes.avatar === undefined) ||
+                    links === undefined
                         ? {}
                         : {
                               image: happyAgentArtifactImageProject(
                                   event.payload.artifactId as HappyAgentArtifactId,
                                   changes.image,
                                   links,
+                                  changes.avatar,
                               ),
                           }),
                 },

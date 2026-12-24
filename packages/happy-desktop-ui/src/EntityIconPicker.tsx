@@ -127,8 +127,8 @@ const EDGE = 8;
  * C-422 EntityIconPicker — the name and picture of a task, a Happy Space, a
  * channel or a bot, picked in place: its name with its picture beside it, then
  * a tab for each kind of icon its server keeps — tinted icons under a row of
- * colours, full-colour icons, and emoji with a search — and Upload and Remove
- * buttons under them. In a dark appearance the colours and tinted icons are
+ * colours, full-colour icons, and emoji with a search — with Upload image under
+ * the name and Remove icon at the bottom. In a dark appearance the colours and tinted icons are
  * drawn in their dark tones where the server has them. Picking is reported at
  * once and nothing here pretends it has been applied: the owner's update
  * redraws it.
@@ -202,6 +202,19 @@ export function EntityIconPicker(props: EntityIconPickerProps) {
                     value={draft}
                 />
             </div>
+            <Button
+                data-happy-desktop-ui="entity-icon-picker-upload"
+                fullWidth
+                icon="image"
+                onClick={() => {
+                    titleCommit();
+                    props.onUpload();
+                }}
+                size="small"
+                variant="secondary"
+            >
+                {words.upload}
+            </Button>
             {props.tabs.length > 1 ? (
                 <SegmentedControl
                     aria-label={words.title}
@@ -261,20 +274,8 @@ export function EntityIconPicker(props: EntityIconPickerProps) {
                     )}
                 </div>
             ) : null}
-            <div className="happy-entity-icon-picker__footer">
-                <Button
-                    data-happy-desktop-ui="entity-icon-picker-upload"
-                    icon="image"
-                    onClick={() => {
-                        titleCommit();
-                        props.onUpload();
-                    }}
-                    size="small"
-                    variant="secondary"
-                >
-                    {words.upload}
-                </Button>
-                {props.removable ? (
+            {props.removable ? (
+                <div className="happy-entity-icon-picker__footer">
                     <Button
                         onClick={() => {
                             titleCommit();
@@ -285,8 +286,8 @@ export function EntityIconPicker(props: EntityIconPickerProps) {
                     >
                         {words.remove}
                     </Button>
-                ) : null}
-            </div>
+                </div>
+            ) : null}
         </div>
     );
     if (props.at === undefined) return card;

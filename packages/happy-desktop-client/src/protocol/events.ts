@@ -10,6 +10,7 @@ import { type Static, Type } from "@sinclair/typebox";
 
 import {
     cuid2Schema,
+    entityAvatarSchema,
     type Cuid2,
     type EventCursor,
     type ResourceVersion,
@@ -568,6 +569,8 @@ export const artifactUpdatedChangesSchema = Type.Object({
     fileCount: Type.Integer({ minimum: 1 }),
     /** The artifact's picture, `null` when it has none; absent on older daemons. */
     image: Type.Optional(Nullable(artifactImageSchema)),
+    /** What it wears, of every kind, `null` for nothing; absent before `entityAvatarsEverywhere`. */
+    avatar: Type.Optional(Nullable(entityAvatarSchema)),
     /** Absent on older daemons. */
     latestMajor: Type.Optional(Type.Integer({ minimum: 1 })),
     /** Absent on older daemons. */

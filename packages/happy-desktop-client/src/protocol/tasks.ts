@@ -51,6 +51,8 @@ export const taskSchema = Type.Object({
      * `task.created` events and from daemons older than task archival routes.
      */
     canArchive: Type.Optional(Type.Boolean()),
+    /** Whether the caller may change its name and icon (`capabilities.entityCanEdit`). */
+    canEdit: Type.Optional(Type.Boolean()),
     /** Mirrors the dedicated workspace's compute. */
     compute: computeSchema,
     createdAt: timestampSchema,

@@ -1,3 +1,4 @@
+import type { EntityIconTile } from "../../EntityIconImage";
 import { compareText, t } from "happy-desktop-i18n";
 import { useState } from "react";
 import { Avatar } from "../../Avatar";
@@ -45,6 +46,8 @@ export interface HappyAgentMemberBotRow {
     /** Its handle, without the `@`. */
     readonly username?: string;
     readonly imageUrl?: string;
+    /** Says `imageUrl` is an icon, art or an emoji, drawn on its tile. */
+    readonly imageTile?: EntityIconTile;
     /** Who made it, already worded. */
     readonly createdBy?: string;
 }
@@ -570,6 +573,7 @@ function HappyAgentMemberBotItem(props: {
                 placeholderSeed={bot.id}
                 size="md"
                 {...(bot.imageUrl ? { imageUrl: bot.imageUrl } : {})}
+                {...(bot.imageTile ? { imageTile: bot.imageTile } : {})}
             />
             <span className="happy-agent-members__text">
                 <span className="happy-agent-members__name">{bot.name}</span>

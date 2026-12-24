@@ -409,6 +409,17 @@ export function automataListStoreCreate(deps: {
                 },
             );
         },
+        automatonRename(automatonId, name) {
+            const automaton = snapshot.automata.find((entry) => entry.id === automatonId);
+            const trimmed = name.trim();
+            if (disposed || !automaton || trimmed === "" || trimmed === automaton.name) return;
+            void api.update(automaton, { name: trimmed }, crypto.randomUUID()).then(
+                (changed) => adopt(automaton.id, changed),
+                (error: unknown) => {
+                    if (happyAgentAutomatonMissing(error)) verify(automaton.id);
+                },
+            );
+        },
         runStop(automatonId) {
             const automaton = snapshot.automata.find((entry) => entry.id === automatonId);
             if (disposed || !automaton || snapshot.stopping.has(automatonId)) return;

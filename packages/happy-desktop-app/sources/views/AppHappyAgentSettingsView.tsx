@@ -191,6 +191,7 @@ import {
 import { HappyAgentVersionProvider } from "../HappyAgentVersionProvider";
 import { HappyAgentShareSurface } from "./HappyAgentShareSurface";
 import {
+    happyAgentEntityTile,
     happyAgentDraftAppended,
     happyMessagingStoreNoop,
     type HappyAgentSessionId,
@@ -2186,6 +2187,12 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         plugins={repositoryPlugins}
                         snapshot={repositories}
                         store={repositoriesShown}
+                        {...(host?.session?.entityAvatars?.()
+                            ? { icons: host.session.entityAvatars()! }
+                            : {})}
+                        {...(host?.session?.pictureCrop?.()
+                            ? { pictureCrop: host.session.pictureCrop()! }
+                            : {})}
                     />
                 ) : null
             ) : section === "policies" ? (
@@ -2201,6 +2208,12 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                     <AppOnboardingSettings
                         snapshot={onboardingSettings}
                         store={onboardingSettingsStore}
+                        {...(host?.session?.entityAvatars?.()
+                            ? { icons: host.session.entityAvatars()! }
+                            : {})}
+                        {...(host?.session?.pictureCrop?.()
+                            ? { pictureCrop: host.session.pictureCrop()! }
+                            : {})}
                     />
                 ) : null
             ) : section === "payments" ? (
@@ -2350,6 +2363,9 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                 name: bot.name,
                                 ...(bot.username === null ? {} : { username: bot.username }),
                                 ...(bot.avatar ? { imageUrl: bot.avatar.url } : {}),
+                                ...(bot.avatar?.icon
+                                    ? { imageTile: happyAgentEntityTile(bot.avatar.icon) }
+                                    : {}),
                                 ...(creator === undefined ? {} : { createdBy: creator }),
                             };
                         })}

@@ -46,11 +46,23 @@ export const ANALYTICS_FAILURE_KINDS = [
     "network",
     "context_too_long",
     "provider_disabled",
+    "provider_error",
     "internal",
     "other",
     "untyped",
 ] as const;
 export type AnalyticsFailureKind = (typeof ANALYTICS_FAILURE_KINDS)[number];
+
+/** The machine code a provider refused a turn with, for a `provider_error`. */
+export const ANALYTICS_PROVIDER_ERROR_CODES = [
+    "model_not_found",
+    "credit_balance_exhausted",
+    "cyber_policy",
+    "invalid_request",
+    "unsupported_endpoint",
+    "other",
+] as const;
+export type AnalyticsProviderErrorCode = (typeof ANALYTICS_PROVIDER_ERROR_CODES)[number];
 
 export const ANALYTICS_DURATIONS = [
     "under_10s",
@@ -1321,6 +1333,8 @@ export interface AnalyticsEvents {
         readonly session_client: "happy_agent";
         /** The turn ran on a routing pool. */
         readonly is_pool: boolean;
+        /** The code a `provider_error` came with; null when it named none, and for other kinds. */
+        readonly provider_error_code: AnalyticsProviderErrorCode | null;
     };
     readonly chat_failure_action_clicked: {
         readonly kind: AnalyticsFailureKind;
@@ -1643,6 +1657,7 @@ export const ANALYTICS_EVENT_RULES: {
         target: oneOf(ANALYTICS_TARGETS),
         session_client: oneOf(["happy_agent"]),
         is_pool: BOOL,
+        provider_error_code: nullable(oneOf(ANALYTICS_PROVIDER_ERROR_CODES)),
     },
     chat_failure_action_clicked: {
         kind: oneOf(ANALYTICS_FAILURE_KINDS),
@@ -1763,6 +1778,16 @@ export function analyticsFailureKind(kind: string | undefined): AnalyticsFailure
     if (kind === undefined) return "untyped";
     return kind !== "untyped" && (ANALYTICS_FAILURE_KINDS as readonly string[]).includes(kind)
         ? (kind as AnalyticsFailureKind)
+        : "other";
+}
+
+/** A `provider_error`'s code on the catalog's list; null when the provider named none. */
+export function analyticsProviderErrorCode(
+    code: string | null | undefined,
+): AnalyticsProviderErrorCode | null {
+    if (code === null || code === undefined || code === "") return null;
+    return (ANALYTICS_PROVIDER_ERROR_CODES as readonly string[]).includes(code)
+        ? (code as AnalyticsProviderErrorCode)
         : "other";
 }
 

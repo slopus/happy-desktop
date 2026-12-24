@@ -1,3 +1,4 @@
+import { happyAgentEntityTile } from "happy-desktop-state";
 import type {
     HappyAgentBotSubtask,
     HappyAgentLayoutOwner,
@@ -23,7 +24,14 @@ function repositoryStackEntries(
         return {
             id: repository.id,
             name: named > 1 && repository.path !== "" ? repository.path : repository.name,
-            ...(repository.avatar ? { imageUrl: repository.avatar.url } : {}),
+            ...(repository.avatar
+                ? {
+                      imageUrl: repository.avatar.url,
+                      ...(repository.avatar.icon
+                          ? { imageTile: happyAgentEntityTile(repository.avatar.icon) }
+                          : {}),
+                  }
+                : {}),
             checkouts: repository.checkouts
                 .filter((checkout) => checkout.status !== "failed")
                 .map((checkout) => ({

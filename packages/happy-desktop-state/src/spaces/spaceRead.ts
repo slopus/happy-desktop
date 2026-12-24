@@ -24,6 +24,8 @@ const space = Type.Object({
     sharing: Type.Optional(sharing),
     /** Whether the reader may share it with other people (`POST /v0/shares`); absent, they may not. */
     canShare: Type.Optional(Type.Boolean()),
+    /** Whether the reader may change its name and icon (`capabilities.entityCanEdit`). */
+    canEdit: Type.Optional(Type.Boolean()),
     /**
      * Its own icon, `null` for none; absent from servers without `capabilities.entityAvatars`.
      * Its bytes are served by `GET /v0/spaces/:spaceId/avatar`.

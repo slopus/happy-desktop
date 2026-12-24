@@ -246,6 +246,8 @@ export function messagingMenuItems(
     iconOffered = false,
     /** Whether the Share sheet can be opened for it here. */
     shareOffered = false,
+    /** Whether the reader may change it; Edit is greyed out, never hidden, when not. */
+    iconEditable = true,
 ): MenuItem[] {
     const words = t().app.messaging;
     return [
@@ -275,6 +277,7 @@ export function messagingMenuItems(
                                 id: MESSAGING_MENU_EDIT,
                                 label: t().app.menu.edit,
                                 icon: "edit",
+                                ...(iconEditable ? {} : { disabled: true }),
                             },
                         ] satisfies MenuItem[])
                       : []),
@@ -456,6 +459,8 @@ export function HappyMessagingPane(props: {
     onMenuSelect: (action: string, at: { readonly x: number; readonly y: number }) => void;
     /** Whether its menu offers a new icon for a channel, as `messagingMenuItems` says. */
     iconOffered?: boolean;
+    /** Whether the reader may change it; Edit is greyed out, never hidden, when not. */
+    iconEditable?: boolean;
     /** Whether its menu offers the Share sheet. */
     shareOffered?: boolean;
     /** Opens the conversation of the reader's own Happy in this channel. */
@@ -506,6 +511,7 @@ export function HappyMessagingPane(props: {
                           props.onAgentOpen !== undefined && !!props.store?.get().ownAgentId,
                           props.iconOffered === true,
                           props.shareOffered === true,
+                          props.iconEditable !== false,
                       )
                     : []
             }

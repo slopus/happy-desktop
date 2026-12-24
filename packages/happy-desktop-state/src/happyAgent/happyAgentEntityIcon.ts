@@ -1,3 +1,4 @@
+import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 import type { HappyAgentEntityIcon, HappyAgentEntityTile } from "./happyAgentTypes.js";
 
 const COLOR = /^#[0-9a-f]{6}$/u;
@@ -69,4 +70,39 @@ export function happyAgentEntityIconEqual(
 ): boolean {
     if (left === undefined || right === undefined) return left === right;
     return JSON.stringify(left) === JSON.stringify(right);
+}
+
+/**
+ * An entity's avatar as the server sends it under `capabilities.entityAvatarsEverywhere`
+ * (`{kind:"image"|"icon"|"art", thumbhash, …}`, `{kind:"emoji", emoji}`, or an older
+ * `{thumbhash}` or `{digest}`), addressed at its own route: its picture's address, its
+ * placeholder hash, and which icon it is when it is one. Null without one.
+ */
+export function happyAgentEntityAvatarProject(
+    endpoint: string,
+    path: string,
+    value: unknown,
+): {
+    readonly url: string;
+    readonly thumbhash: string;
+    readonly icon?: HappyAgentEntityIcon;
+} | null {
+    if (typeof value !== "object" || value === null) return null;
+    const avatar = value as Readonly<Record<string, unknown>>;
+    const icon = happyAgentEntityIconRead(avatar);
+    const thumbhash = typeof avatar.thumbhash === "string" ? avatar.thumbhash : "";
+    const version =
+        icon?.kind === "emoji"
+            ? icon.emoji
+            : thumbhash !== ""
+              ? thumbhash
+              : typeof avatar.digest === "string"
+                ? avatar.digest
+                : "";
+    if (version === "") return null;
+    return {
+        url: happyAgentImageUrl(endpoint, path, version),
+        thumbhash,
+        ...(icon === undefined ? {} : { icon }),
+    };
 }

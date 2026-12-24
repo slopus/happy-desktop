@@ -102,6 +102,11 @@ export interface HappyAgentBot {
      * Happy Cloud only; a server from before it says so through `editable`.
      */
     readonly canRename?: boolean;
+    /**
+     * Whether the reader may change or remove the bot's picture, the Chief of
+     * Staff's included (`capabilities.entityCanEdit`); absent from older servers.
+     */
+    readonly canEdit?: boolean;
     /** The bot's own instructions, which Happy Cloud sends when the reader may edit them. */
     readonly instructions?: string;
     /** The number of the definition Happy Cloud runs a personal bot with. */
@@ -225,6 +230,8 @@ export interface HappyAgentTask {
     readonly archiving?: true;
     /** Whether the reader may archive and unarchive it. */
     readonly canArchive: boolean;
+    /** Whether the reader may change its name and icon (`capabilities.entityCanEdit`). */
+    readonly canEdit?: boolean;
     /**
      * Present while the task is the reader's draft: made, not started, and
      * seen by nobody else until their first message to it publishes it.
@@ -278,8 +285,12 @@ export interface HappyAgentAgentScope {
     /** Where the checkout is, relative to the agent's workspace root. */
     readonly folder: string;
     readonly name: string;
-    /** Its photo, painted from the ThumbHash until it loads; null without one. */
-    readonly avatar: { readonly url: string; readonly thumbhash: string } | null;
+    /** Its photo, painted from the ThumbHash until it loads, or its icon; null without one. */
+    readonly avatar: {
+        readonly url: string;
+        readonly thumbhash: string;
+        readonly icon?: HappyAgentEntityIcon;
+    } | null;
 }
 
 /** An active interactive task; its workspace may be shared with its parent. */

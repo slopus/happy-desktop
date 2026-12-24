@@ -1,6 +1,11 @@
 import { Fragment, useContext, useState } from "react";
-import type { HappyAgentArtifact, HappyAgentArtifactId } from "happy-desktop-state";
+import {
+    happyAgentEntityTile,
+    type HappyAgentArtifact,
+    type HappyAgentArtifactId,
+} from "happy-desktop-state";
 import { t } from "happy-desktop-i18n";
+import { Avatar } from "../../Avatar";
 import { Badge } from "../../Badge";
 import { ContextMenu } from "../../ContextMenu";
 import { MediaImageTile } from "../../ConversationMedia";
@@ -112,7 +117,15 @@ export function HappyAgentArtifactRow(props: HappyAgentArtifactRowProps) {
                             : undefined
                     }
                 >
-                    {own !== null ? (
+                    {own?.icon !== undefined ? (
+                        <Avatar
+                            imageTile={happyAgentEntityTile(own.icon)}
+                            {...(own.url ? { imageUrl: own.url } : {})}
+                            initials=""
+                            style={{ width: thumbnail.height, height: thumbnail.height }}
+                            type="agent"
+                        />
+                    ) : own !== null ? (
                         <MediaImageTile
                             alt=""
                             className="happy-agent-artifact-row__cover"

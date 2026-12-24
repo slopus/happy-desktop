@@ -1002,6 +1002,57 @@ CSS nudges to compensate for a badly padded asset. If several icons form a set,
 normalize their perceived scale, stroke mass, visible padding, and optical center
 as a group, then test them in their real component containers.
 
+## Entity icons
+
+Every entity with a picture (tasks, bots and the Chief of Staff, Spaces,
+channels, automata, artifacts, repositories and the server itself) wears one
+of four avatar kinds:
+
+- **Picture**: an uploaded square image.
+- **Minimal**: a tinted icon in one of the server's colours.
+- **Icons**: full-colour art.
+- **Emoji**: one emoji.
+
+The server is the source of truth. It keeps the catalog (`GET
+/v0/entity-icons`: icons, colours and their dark tones, art in sections, and
+emoji in categories) and serves every rendition from the entity's own avatar
+route, at the size drawn (`?size=`) and in the appearance (`theme=dark`). The
+app never draws icon artwork and never bundles the catalog. An emoji is the one
+exception: it has no picture, and the app draws its character as text in the
+platform's emoji font (Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji). No
+emoji image is ever fetched.
+
+Tiles, in `Avatar` (`imageTile`):
+
+- A minimal icon sits on its own colour at 14% in light mode and 22% in dark,
+  where the dark tone (`darkColor`) and the `theme=dark` rendition are used.
+- Art and emoji sit on the neutral tile the `#` mark uses.
+- Artwork covers the whole tile with its 1/6 margin baked in. An emoji's glyph
+  box is two thirds of the tile, to match. Every kind ends up the same size as
+  the `#` mark.
+
+**The picker** (`EntityIconPicker`, C-422) is opened by an entity's one
+**Edit** item. Top to bottom, it holds:
+
+1. The name, beside a preview.
+2. **Upload image**, which always goes through the crop.
+3. The tabs:
+   - **Icons**: art, under its sections.
+   - **Minimal**: the tinted set, with the colour row.
+   - **Emoji**: search, plus a list by category that draws only the lines in
+     view.
+4. **Remove icon**, at the bottom, while one is worn.
+
+It opens on the tab of what is worn, else on Icons. The preview shows the
+entity's current face exactly as its row draws it, placeholder, owner's photo
+and mark included, until something is picked. Picks are sent at once, and the
+server's answer redraws the entity.
+
+Edit is greyed out, never hidden, for someone who may not change the entity.
+
+How the artwork is generated, and the contract agents use, are in
+`/docs/happy/entity-icons.md`.
+
 ## Definition of done
 
 A visual change is complete only when the reusable component exists in

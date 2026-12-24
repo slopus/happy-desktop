@@ -135,6 +135,7 @@ import {
     happyAgentOnboardingCovers,
     type HappyAgentOnboardingStore,
     type HappyAgentClientToolsAllowedStore,
+    happyAgentEntityTile,
 } from "happy-desktop-state";
 import {
     CodeHighlightWorkers,
@@ -916,7 +917,14 @@ function DesktopOnboardingGate(props: {
                           // The installation names no ID of its own, so its
                           // placeholder is picked by the name it goes by.
                           placeholderSeed: node.name,
-                          ...(node.avatar ? { imageUrl: node.avatar.url } : {}),
+                          ...(node.avatar
+                              ? {
+                                    imageUrl: node.avatar.url,
+                                    ...(node.avatar.icon
+                                        ? { imageTile: happyAgentEntityTile(node.avatar.icon) }
+                                        : {}),
+                                }
+                              : {}),
                       },
                   }
                 : {})}
@@ -1439,7 +1447,17 @@ function DesktopScreens(props: DesktopRendererProps) {
                                 attention,
                                 subtaskUnreadShown,
                             ) > 0,
-                        ...(entry.node?.avatar ? { avatar: entry.node.avatar } : {}),
+                        ...(entry.node?.avatar
+                            ? {
+                                  avatar: {
+                                      url: entry.node.avatar.url,
+                                      thumbhash: entry.node.avatar.thumbhash,
+                                      ...(entry.node.avatar.icon
+                                          ? { tile: happyAgentEntityTile(entry.node.avatar.icon) }
+                                          : {}),
+                                  },
+                              }
+                            : {}),
                         // A call pointing into a machine not on screen is said on its
                         // rail button, the one place that machine is visible.
                         ...(voiceFocusConnectionId === entry.id && entry.id !== activeId

@@ -1,12 +1,18 @@
 import type { DaemonConfig, HappyAgentClient } from "happy-desktop-client";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
+import { happyAgentEntityAvatarProject } from "./happyAgentEntityIcon.js";
+import type { HappyAgentEntityIcon } from "./happyAgentTypes.js";
 
 /** How one Happy Agent installation presents itself: its own name and picture. */
 export interface HappyAgentNodeIdentity {
     readonly name: string;
     /** Present when the installation has a picture; the bytes are fetched separately. */
-    readonly avatar?: { readonly url: string; readonly thumbhash: string };
+    readonly avatar?: {
+        readonly url: string;
+        readonly thumbhash: string;
+        readonly icon?: HappyAgentEntityIcon;
+    };
 }
 
 export interface HappyAgentNodeSnapshot {
@@ -31,16 +37,10 @@ function identityProject(
 ): HappyAgentNodeIdentity | undefined {
     const node = config.node;
     if (node === undefined) return undefined;
+    const avatar = happyAgentEntityAvatarProject(endpoint, "/v0/node/avatar", node.avatar);
     return {
         name: node.name,
-        ...(node.avatar === null
-            ? {}
-            : {
-                  avatar: {
-                      url: `${endpoint.replace(/\/$/u, "")}/v0/node/avatar`,
-                      thumbhash: node.avatar.thumbhash,
-                  },
-              }),
+        ...(avatar === null ? {} : { avatar }),
     };
 }
 
@@ -52,7 +52,8 @@ function identitiesEqual(
     return (
         left.name === right.name &&
         left.avatar?.url === right.avatar?.url &&
-        left.avatar?.thumbhash === right.avatar?.thumbhash
+        left.avatar?.thumbhash === right.avatar?.thumbhash &&
+        JSON.stringify(left.avatar?.icon) === JSON.stringify(right.avatar?.icon)
     );
 }
 

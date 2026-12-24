@@ -1,3 +1,5 @@
+import type { HappyAgentEntityIcon } from "./happyAgentTypes.js";
+import { happyAgentEntityIconRead } from "./happyAgentEntityIcon.js";
 import { createStore } from "zustand/vanilla";
 import { UserError } from "../types.js";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
@@ -36,6 +38,8 @@ export interface HappyAgentMember {
 /** A picture the server serves, addressed by its content. */
 export interface HappyAgentMemberAvatar {
     readonly url: string;
+    /** Which icon it is, for a shared bot or automaton that wears one. */
+    readonly icon?: HappyAgentEntityIcon;
 }
 
 /** A shared bot, which is in the server's Shared Bots team for as long as it is shared. */
@@ -311,17 +315,30 @@ function stringsOf(value: unknown): readonly string[] {
 /** A picture as the server names it, `{ url, digest }`, at an address of its own. */
 function avatarOf(endpoint: string, value: unknown): HappyAgentMemberAvatar | null {
     const avatar = recordOf(value);
-    if (typeof avatar?.url !== "string" || typeof avatar.digest !== "string") return null;
+    const icon = happyAgentEntityIconRead(avatar);
+    // An emoji has no picture to fetch: its character stands for the address.
+    if (typeof avatar?.url !== "string" || typeof avatar.digest !== "string")
+        return icon?.kind === "emoji" ? { url: "", icon } : null;
     return {
         url: /^https?:/u.test(avatar.url)
             ? avatar.url
             : happyAgentImageUrl(endpoint, avatar.url, avatar.digest),
+        ...(icon === undefined ? {} : { icon }),
     };
 }
 
-/** The shared bots in a `v0/members` answer; none from a server that doesn't list them. */
+/**
+ * The shared bots in a `v0/members` answer, then its automata, which are drawn
+ * as they are; none from a server that doesn't list them.
+ */
 export function happyAgentMemberBotsRead(endpoint: string, answer: unknown): HappyAgentMemberBot[] {
-    return listOf(answer, "bots").flatMap((bot): HappyAgentMemberBot[] =>
+    const automata = listOf(answer, "automata").map(
+        (automaton): Readonly<Record<string, unknown>> => ({
+            ...automaton,
+            botId: automaton.automatonId,
+        }),
+    );
+    return [...listOf(answer, "bots"), ...automata].flatMap((bot): HappyAgentMemberBot[] =>
         typeof bot.botId !== "string" || typeof bot.userId !== "string"
             ? []
             : [

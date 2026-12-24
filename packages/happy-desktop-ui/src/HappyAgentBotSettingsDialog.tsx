@@ -1,5 +1,6 @@
 import { t, formatNumber } from "happy-desktop-i18n";
 import { useRef, type CSSProperties } from "react";
+import type { EntityIconTile } from "./EntityIconImage";
 import { Avatar } from "./Avatar";
 import { Banner } from "./Banner";
 import { Button } from "./Button";
@@ -27,6 +28,8 @@ export type HappyAgentBotSettingsDialogProps = {
     instructionsMaximumBytes: number;
     /** The bot's picture, when it has one. */
     imageUrl?: string;
+    /** Says `imageUrl` is an icon, art or an emoji, drawn on its tile. */
+    imageTile?: EntityIconTile;
     /** The bot's id, whose live placeholder it wears without a picture (`Avatar`). */
     placeholderSeed?: string;
     /** True while the host is being told; the dialog stays up and inert. */
@@ -35,7 +38,8 @@ export type HappyAgentBotSettingsDialogProps = {
     error?: string;
     /** Why nothing can be saved right now, such as a server that is away. */
     submitDisabledReason?: string;
-    onNameChange: (name: string) => void;
+    /** Absent where the icon picker renames it instead: the name is then not edited here. */
+    onNameChange?: (name: string) => void;
     onInstructionsChange: (instructions: string) => void;
     /**
      * The reader picked a picture; it is sent at once rather than drafted.
@@ -149,6 +153,7 @@ export function HappyAgentBotSettingsDialog(props: HappyAgentBotSettingsDialogPr
                     >
                         <Avatar
                             data-testid="happy-agent-bot-settings-avatar"
+                            imageTile={props.imageTile}
                             imageUrl={props.imageUrl}
                             initials={props.name.slice(0, 1).toUpperCase()}
                             placeholderSeed={props.placeholderSeed}
@@ -203,14 +208,16 @@ export function HappyAgentBotSettingsDialog(props: HappyAgentBotSettingsDialogPr
                             </Button>
                         )}
                     </div>
-                    <TextField
-                        data-testid="happy-agent-bot-settings-name"
-                        disabled={submitting}
-                        fullWidth
-                        label={t().common.word.name}
-                        onValueChange={props.onNameChange}
-                        value={props.nameDraft}
-                    />
+                    {props.onNameChange ? (
+                        <TextField
+                            data-testid="happy-agent-bot-settings-name"
+                            disabled={submitting}
+                            fullWidth
+                            label={t().common.word.name}
+                            onValueChange={props.onNameChange}
+                            value={props.nameDraft}
+                        />
+                    ) : null}
                     <TextField
                         data-testid="happy-agent-bot-settings-instructions"
                         disabled={submitting}

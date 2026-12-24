@@ -1,7 +1,8 @@
+import type { HappyAgentEntityIcon } from "./happyAgentTypes.js";
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { UserError } from "../types.js";
-import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
+import { happyAgentEntityAvatarProject } from "./happyAgentEntityIcon.js";
 import type { HappyAgentGitChangedFile } from "./happyAgentTypes.js";
 import {
     HappyCloudRequestRefusal,
@@ -20,7 +21,11 @@ export interface HappyAgentCheckoutRepository {
     /** The branch the repository's own host calls its default, when it says. */
     readonly defaultBranch: string | null;
     /** Its picture, painted from the ThumbHash until it loads; null without one. */
-    readonly avatar: { readonly url: string; readonly thumbhash: string } | null;
+    readonly avatar: {
+        readonly url: string;
+        readonly thumbhash: string;
+        readonly icon?: HappyAgentEntityIcon;
+    } | null;
 }
 
 /** What a checkout changed against its base, as Git counts it. */
@@ -249,24 +254,16 @@ export function happyAgentCheckoutsStoreCreate(deps: {
         const repository = recordOf(value);
         const id = textOrNull(repository?.id);
         if (!repository || id === null) return undefined;
-        const avatar = recordOf(repository.avatar);
-        const digest = textOrNull(avatar?.digest);
         return {
             id,
             name: textOrNull(repository.name) ?? id,
             url: textOrNull(repository.url) ?? "",
             defaultBranch: textOrNull(repository.defaultBranch),
-            avatar:
-                digest === null
-                    ? null
-                    : {
-                          url: happyAgentImageUrl(
-                              deps.endpoint,
-                              `/v0/repositories/${encodeURIComponent(id)}/avatar`,
-                              digest,
-                          ),
-                          thumbhash: textOrNull(avatar?.thumbhash) ?? "",
-                      },
+            avatar: happyAgentEntityAvatarProject(
+                deps.endpoint,
+                `/v0/repositories/${encodeURIComponent(id)}/avatar`,
+                repository.avatar,
+            ),
         };
     };
 

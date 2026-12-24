@@ -23,6 +23,7 @@ import type {
     HappyAgentArtifactType,
     HappyAgentArtifactVersion,
 } from "./artifactTypes.js";
+import { happyAgentEntityIconRead } from "../happyAgent/happyAgentEntityIcon.js";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 
 /*
@@ -134,14 +135,26 @@ export function happyAgentArtifactLinksCreate(
     };
 }
 
-/** The artifact's own picture as the daemon names it, addressed where `links` says. */
+/**
+ * The artifact's own picture as the daemon names it, addressed where `links`
+ * says. Where the server sends `avatar` (`capabilities.entityAvatarsEverywhere`)
+ * it says what it wears, an icon or an emoji included; else `image` names a picture.
+ */
 export function happyAgentArtifactImageProject(
     artifactId: HappyAgentArtifactId,
     image: { readonly thumbhash: string } | null | undefined,
     links: HappyAgentArtifactLinks,
+    avatar?: unknown,
 ): HappyAgentArtifactImage | null {
+    const icon = happyAgentEntityIconRead(avatar);
+    if (icon?.kind === "emoji")
+        return { url: links.image(artifactId, icon.emoji), thumbhash: "", icon };
     if (image === undefined || image === null) return null;
-    return { url: links.image(artifactId, image.thumbhash), thumbhash: image.thumbhash };
+    return {
+        url: links.image(artifactId, image.thumbhash),
+        thumbhash: image.thumbhash,
+        ...(icon === undefined ? {} : { icon }),
+    };
 }
 
 /**
@@ -170,7 +183,10 @@ export function happyAgentArtifactProject(
         thumbnail:
             links === undefined ? null : happyAgentArtifactThumbnailProject(artifact, cover, links),
         image:
-            links === undefined ? null : happyAgentArtifactImageProject(id, artifact.image, links),
+            links === undefined
+                ? null
+                : happyAgentArtifactImageProject(id, artifact.image, links, artifact.avatar),
+        ...(typeof artifact.canEdit === "boolean" ? { canEdit: artifact.canEdit } : {}),
         entry: happyAgentArtifactFileProject(artifact.entry),
         fileCount: artifact.fileCount,
         size: artifact.size,

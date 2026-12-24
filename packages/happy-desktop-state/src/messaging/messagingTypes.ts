@@ -77,6 +77,8 @@ export interface HappyMessagingChannel {
         /** Which built-in icon it is, when it is one. */
         readonly icon?: HappyAgentEntityIcon;
     } | null;
+    /** Whether the reader may change its name and icon (`capabilities.entityCanEdit`); absent from older servers. */
+    readonly canEdit?: boolean;
     readonly version: string;
 }
 

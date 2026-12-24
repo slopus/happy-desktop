@@ -13,7 +13,9 @@ import {
 } from "./linkPreviewLayout";
 import { mediaPictureArrived, mediaPictureHeld } from "./mediaPicture";
 import type { LinkOpenHandler, LinkOpenPlacement } from "./MessageMarkdown";
+import { Avatar } from "./Avatar";
 import { thumbhashDataUrl } from "./thumbhashDataUrl";
+import type { EntityIconTile } from "./EntityIconImage";
 
 /** A link's preview as the card draws it: its words, and its picture where it can be fetched. */
 export type LinkPreviewCardPreview = LinkPreviewContent & {
@@ -25,6 +27,8 @@ export type LinkPreviewCardPreview = LinkPreviewContent & {
               readonly url?: string | undefined;
               /** Base64 ThumbHash shown in the picture's box until it lands. */
               readonly thumbhash?: string | undefined;
+              /** Says it is an entity's icon, art or emoji, drawn on its tile as entity icons are. */
+              readonly tile?: EntityIconTile | undefined;
           }
         | undefined;
     /** An artifact's type, whose glyph stands in its square when it has no cover. */
@@ -192,7 +196,15 @@ export function LinkPreviewCard(props: LinkPreviewCardProps) {
                             : {}),
                     }}
                 >
-                    {preview.image?.url ? (
+                    {preview.image?.tile ? (
+                        <Avatar
+                            imageTile={preview.image.tile}
+                            {...(preview.image.url ? { imageUrl: preview.image.url } : {})}
+                            initials=""
+                            style={{ width: "100%", height: "100%" }}
+                            type="agent"
+                        />
+                    ) : preview.image?.url ? (
                         <img
                             alt=""
                             draggable={false}

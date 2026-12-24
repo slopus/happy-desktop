@@ -1,6 +1,7 @@
 import { t } from "happy-desktop-i18n";
 import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
 import { Avatar } from "./Avatar";
+import type { EntityIconTile } from "./EntityIconImage";
 import { ContextMenu } from "./ContextMenu";
 import { Icon } from "./Icon";
 import type { MenuItem } from "./Menu";
@@ -26,7 +27,12 @@ export interface ConnectionShellItem {
      * The picture the Happy Agent itself wears. It outranks the home glyph and
      * the generated tile alike; the thumbhash stands in until the bytes arrive.
      */
-    readonly avatar?: { readonly url: string; readonly thumbhash: string };
+    readonly avatar?: {
+        readonly url: string;
+        readonly thumbhash: string;
+        /** Says it is an icon, art or an emoji, drawn on its tile as entity icons are. */
+        readonly tile?: EntityIconTile;
+    };
     /**
      * Without a picture, the placeholder this picks is worn instead of an
      * initial: a Happy Cloud server's handle, so it wears the same one
@@ -37,6 +43,17 @@ export interface ConnectionShellItem {
 
 function ConnectionShellTile(props: { readonly item: ConnectionShellItem }) {
     const { item } = props;
+    if (item.avatar?.tile !== undefined)
+        return (
+            <Avatar
+                imageTile={item.avatar.tile}
+                imageUrl={item.avatar.url}
+                initials=""
+                size="md"
+                style={{ width: 36, height: 36, borderRadius: 10 }}
+                type="agent"
+            />
+        );
     if (item.avatar) {
         const placeholder = thumbhashDataUrl(item.avatar.thumbhash);
         return (

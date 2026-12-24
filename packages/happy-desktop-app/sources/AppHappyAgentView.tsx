@@ -688,6 +688,11 @@ import { AppComputeMachineDialogs } from "./views/AppComputeSettings";
 import { AppRepositoryDialog } from "./views/AppRepositoriesSettings";
 import { botFace, ownerInitials, spaceFace, taskFace } from "./agentFaces";
 import {
+    appEntityIconSettingsOwned,
+    appEntityIconWornFace,
+    iconPickerChosenFace,
+} from "./views/AppEntityIconPicker";
+import {
     layoutOwnerChangeStats,
     subtaskChangeStats,
     subtaskRepositoryStack,
@@ -2350,8 +2355,15 @@ const ROW_MENU_LEAVE = "leave";
  */
 const ROW_MENU_EDIT = "edit";
 
-function editMenuItem(): MenuItem {
-    return { kind: "item", id: ROW_MENU_EDIT, label: t().app.menu.edit, icon: "edit" };
+/** Opens the picker; shown greyed out, never hidden, to someone who may not change it. */
+function editMenuItem(disabled = false): MenuItem {
+    return {
+        kind: "item",
+        id: ROW_MENU_EDIT,
+        label: t().app.menu.edit,
+        icon: "edit",
+        ...(disabled ? { disabled: true } : {}),
+    };
 }
 /** Mutes or unmutes a bot: its unread stops counting anywhere but its own row. */
 const ROW_MENU_MUTE = "mute";
@@ -2539,17 +2551,19 @@ export function rowMenuItems(
     // discarded rather than left, which archives it.
     if (task?.draft === true)
         return [
-            ...(taskRenamable
-                ? ([
-                      {
-                          kind: "item",
-                          id: ROW_MENU_RENAME,
-                          label: t().app.menu.renameTask,
-                          icon: "edit",
-                      },
-                      { kind: "separator" },
-                  ] as const)
-                : []),
+            ...(iconsOffered
+                ? ([editMenuItem(task.canEdit === false), { kind: "separator" }] as const)
+                : taskRenamable
+                  ? ([
+                        {
+                            kind: "item",
+                            id: ROW_MENU_RENAME,
+                            label: t().app.menu.renameTask,
+                            icon: "edit",
+                        },
+                        { kind: "separator" },
+                    ] as const)
+                  : []),
             {
                 kind: "item",
                 id: ROW_MENU_ARCHIVE,
@@ -2561,7 +2575,7 @@ export function rowMenuItems(
     if (task)
         return [
             ...(iconsOffered
-                ? [editMenuItem()]
+                ? [editMenuItem(task.canEdit === false)]
                 : taskRenamable
                   ? ([
                         {
@@ -2604,34 +2618,36 @@ export function rowMenuItems(
         const renamable = placed ? bot.canRename === true : true;
         const groups: MenuItem[][] = [
             [
-                ...(renamable
-                    ? iconsOffered
-                        ? [editMenuItem()]
-                        : ([
-                              {
-                                  kind: "item",
-                                  id: ROW_MENU_RENAME,
-                                  label: t().app.menu.renameBot,
-                                  icon: "edit",
-                              },
-                              {
-                                  kind: "item",
-                                  id: ROW_MENU_BOT_PICTURE_CHANGE,
-                                  label: t().app.menu.changePicture,
-                                  icon: "image",
-                              },
-                              ...(bot.avatar === undefined
-                                  ? []
-                                  : ([
-                                        {
-                                            kind: "item",
-                                            id: ROW_MENU_BOT_PICTURE_REMOVE,
-                                            label: t().app.menu.removePicture,
-                                            icon: "close",
-                                        },
-                                    ] as const)),
-                          ] as const)
-                    : []),
+                // Where icons are kept, Edit is there for every bot, the Chief
+                // of Staff too, and greyed out for whoever may not change it.
+                ...(iconsOffered
+                    ? [editMenuItem(!renamable && bot.canEdit !== true)]
+                    : renamable
+                      ? ([
+                            {
+                                kind: "item",
+                                id: ROW_MENU_RENAME,
+                                label: t().app.menu.renameBot,
+                                icon: "edit",
+                            },
+                            {
+                                kind: "item",
+                                id: ROW_MENU_BOT_PICTURE_CHANGE,
+                                label: t().app.menu.changePicture,
+                                icon: "image",
+                            },
+                            ...(bot.avatar === undefined
+                                ? []
+                                : ([
+                                      {
+                                          kind: "item",
+                                          id: ROW_MENU_BOT_PICTURE_REMOVE,
+                                          label: t().app.menu.removePicture,
+                                          icon: "close",
+                                      },
+                                  ] as const)),
+                        ] as const)
+                      : []),
                 ...(bot.kind === "personal" && bot.editable === true
                     ? ([
                           {
@@ -6137,10 +6153,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     key: `task:${target.taskId}`,
                     title: task?.name ?? target.name,
                     face: task ? taskFace(task) : {},
-                    rename: workspace
-                        ? (name) =>
-                              void workspace.taskRename(target.taskId, name).catch(() => undefined)
-                        : undefined,
+                    rename:
+                        workspace && task?.canEdit !== false
+                            ? (name) =>
+                                  void workspace
+                                      .taskRename(target.taskId, name)
+                                      .catch(() => undefined)
+                            : undefined,
                 };
             }
             case "channel": {
@@ -6159,7 +6178,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                           }
                         : { icon: entry?.channel.visibility === "private" ? "lock" : "hash" },
                     rename:
-                        messaging.owner || entry?.membership.role === "admin"
+                        (entry?.channel.canEdit ??
+                        (messaging.owner || entry?.membership.role === "admin"))
                             ? (name) => messagingStore.channelRename(target.channelId, name)
                             : undefined,
                 };
@@ -6171,10 +6191,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     key: `bot:${target.botId}`,
                     title: bot?.name ?? target.name,
                     face: bot ? { initials: ownerInitials(bot.name), ...botFace(bot) } : {},
-                    rename: workspace
-                        ? (name) =>
-                              void workspace.botRename(target.botId, name).catch(() => undefined)
-                        : undefined,
+                    // Only the picture may change where the server says so.
+                    rename:
+                        workspace && bot?.canRename !== false
+                            ? (name) =>
+                                  void workspace
+                                      .botRename(target.botId, name)
+                                      .catch(() => undefined)
+                            : undefined,
                 };
             }
             case "space": {
@@ -6187,7 +6211,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         navigation.icons.get(target.spaceId),
                     ),
                     rename:
-                        spaces && entityAvatars?.spaceRenameOffered()
+                        spaces &&
+                        entityAvatars?.spaceRenameOffered() &&
+                        !navigation.locked.has(target.spaceId)
                             ? (name) =>
                                   void spaces
                                       .titleUpdate(target.spaceId, name)
@@ -6195,6 +6221,35 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             : undefined,
                 };
             }
+            // Under `capabilities.entityAvatarsEverywhere`, where the picker is
+            // the one place their names change too.
+            case "automaton": {
+                const automaton = automata.automata.find(
+                    (entry) => entry.id === target.automatonId,
+                );
+                return {
+                    key: `automaton:${target.automatonId}`,
+                    title: automaton?.name ?? target.name,
+                    face: iconPickerChosenFace(iconPicker) ?? appEntityIconWornFace(target),
+                    rename:
+                        automataStore && automaton && automaton.canRename !== false
+                            ? (name) => automataStore.automatonRename(automaton.id, name)
+                            : undefined,
+                };
+            }
+            case "artifact":
+                return {
+                    key: `artifact:${target.artifactId}`,
+                    title: target.name,
+                    face: iconPickerChosenFace(iconPicker) ?? {
+                        initials: ownerInitials(target.name),
+                        placeholderSeed: target.artifactId,
+                    },
+                    rename:
+                        entityAvatars && target.renameable !== false
+                            ? (name) => entityAvatars.artifactRename(target.artifactId, name)
+                            : undefined,
+                };
             default:
                 return undefined;
         }
@@ -6245,7 +6300,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             />
         ) : null;
     // A picked picture that is not square is cropped before it goes up.
-    const entityPictureCrop = entityAvatarsSnapshot.crop;
+    // Settings draws the crop of a repository's or the server's own picture.
+    const entityPictureCrop =
+        entityAvatarsSnapshot.crop && !appEntityIconSettingsOwned(entityAvatarsSnapshot.crop.target)
+            ? entityAvatarsSnapshot.crop
+            : undefined;
     const entityCropDialog =
         entityPictureCrop && entityAvatars ? (
             <ProfilePhotoCropDialog
@@ -6701,15 +6760,33 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 ...messagingMenuItems(
                     entry,
                     false,
-                    entityAvatars !== undefined &&
-                        (messaging.owner || entry.membership.role === "admin"),
+                    entityAvatars !== undefined,
                     sharesStore !== undefined,
+                    entry.channel.canEdit ?? (messaging.owner || entry.membership.role === "admin"),
                 ),
             ];
         // A Happy Space is offered an icon of its own; the server refuses
         // whoever may not change it, and says why.
         const spaceId = spaceIdOfRow(item.id);
-        if (spaceId !== undefined) return entityAvatars ? [editMenuItem()] : [];
+        if (spaceId !== undefined)
+            return entityAvatars ? [editMenuItem(navigation.locked.has(spaceId))] : [];
+        // An automaton's icon is its owner's or the server owner's to change.
+        const automatonId = automatonRowParse(item.id);
+        if (automatonId !== undefined) {
+            const automaton = automata.automata.find((entry) => entry.id === automatonId);
+            return automaton && entityAvatars?.everywhereOffered()
+                ? [
+                      editMenuItem(
+                          typeof automaton.canEdit === "boolean" ||
+                              typeof automaton.canRename === "boolean"
+                              ? automaton.canEdit !== true && automaton.canRename !== true
+                              : !messaging.owner &&
+                                    (automaton.owner === null ||
+                                        automaton.owner !== messaging.viewerId),
+                      ),
+                  ]
+                : [];
+        }
         const row = happyAgentItemParse(item.id);
         const happyAgent = happyAgentOf(row.happyAgentId);
         if (!happyAgent) return [];
@@ -6755,6 +6832,20 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 },
                 at,
                 navigation.icons.get(spaceId) ?? navigation.avatars.has(spaceId),
+            );
+        const automatonId = automatonRowParse(item.id);
+        const automaton = automata.automata.find((entry) => entry.id === automatonId);
+        if (automaton && entityAvatars && actionId === ROW_MENU_EDIT)
+            return entityIconChange(
+                entityAvatars,
+                {
+                    kind: "automaton",
+                    automatonId: automaton.id,
+                    name: automaton.name,
+                    avatar: automaton.avatar,
+                },
+                at,
+                automaton.avatar?.icon ?? automaton.avatar !== null,
             );
         const entry = messagingEntryOf(item.id);
         if (entry && active && actionId === MENU_CHAT_WINDOW_OPEN)
@@ -7994,8 +8085,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                           }
                         : {})}
                     entry={entry}
-                    iconOffered={
-                        entityAvatars !== undefined &&
+                    iconOffered={entityAvatars !== undefined}
+                    iconEditable={
+                        entry?.channel.canEdit ??
                         (messaging.owner || entry?.membership.role === "admin")
                     }
                     label={title}
@@ -8499,6 +8591,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 <HappyAgentAutomatonSurface
                     key={props.automatonId}
                     automata={serverAutomata}
+                    nameInPicker={session.entityAvatars?.()?.everywhereOffered() === true}
                     team={session.team?.()}
                     viewers={session.viewers}
                     shares={session.shares?.()}
@@ -9307,6 +9400,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 props.onChatSelect(active.id, task.workspaceId, task.conversation.id);
             }}
             pictureCrop={active.session.pictureCrop?.()}
+            nameInPicker={active.session.entityAvatars?.() !== undefined}
             workspace={active.session.workspace}
             {...(activeAvailability?.refusal === undefined
                 ? {}
@@ -10077,6 +10171,14 @@ function HappyAgentCommandPalette(
                       name: automaton.name,
                       archived: automaton.archivedAt !== null,
                       updatedAt: automaton.updatedAt,
+                      ...(automaton.avatar
+                          ? {
+                                imageUrl: automaton.avatar.url,
+                                ...(automaton.avatar.icon
+                                    ? { imageTile: happyAgentEntityTile(automaton.avatar.icon) }
+                                    : {}),
+                            }
+                          : {}),
                   })),
               }
             : {}),
@@ -10828,7 +10930,13 @@ function artifactIconProps(
     artifacts: import("happy-desktop-state").HappyAgentArtifacts,
     viewer: import("happy-desktop-state").HappyAgentArtifactViewerSnapshot,
 ): {
-    readonly icon?: { readonly set: boolean; onChange(): void; onRemove(): void };
+    readonly icon?: {
+        readonly set: boolean;
+        onChange(): void;
+        onRemove(): void;
+        onEdit?(): void;
+        readonly editable?: boolean;
+    };
 } {
     const icons = artifacts.icons();
     if (!icons || viewer.artifact.type !== "ready") return {};
@@ -10838,6 +10946,7 @@ function artifactIconProps(
         kind: "artifact" as const,
         artifactId: artifact.id,
         name: artifact.title || t().content.untitled,
+        renameable: artifact.canEdit !== false,
     };
     return {
         icon: {
@@ -10847,6 +10956,19 @@ function artifactIconProps(
                     artifacts.pictureCrop()?.pictureChoose({ kind: "entity", target }, file),
                 ),
             onRemove: () => icons.avatarRemove(target),
+            // Where artifacts take every kind, one Edit opens the picker, hung
+            // from the viewer's top right since its menu names no point.
+            ...(artifact.canEdit === false ? { editable: false } : {}),
+            ...(icons.everywhereOffered()
+                ? {
+                      onEdit: () =>
+                          icons.pickerOpen(
+                              target,
+                              { x: window.innerWidth - 320, y: 48 },
+                              artifact.image?.icon ?? artifact.image !== null,
+                          ),
+                  }
+                : {}),
         },
     };
 }
@@ -11649,6 +11771,7 @@ const EMPTY_SPACE_NAVIGATION: import("happy-desktop-state").SpaceNavigation = {
     avatars: new Map(),
     icons: new Map(),
     shareable: new Set(),
+    locked: new Set(),
 };
 const spaceNavigationNone = () => EMPTY_SPACE_NAVIGATION;
 const spaceSubscribeNone = () => () => undefined;
@@ -18076,7 +18199,16 @@ function changesCheckoutsOf(input: {
                         initials: checkout.repository.name.slice(0, 1).toUpperCase(),
                         placeholderSeed: checkout.repository.id,
                         ...(checkout.repository.avatar
-                            ? { imageUrl: checkout.repository.avatar.url }
+                            ? {
+                                  imageUrl: checkout.repository.avatar.url,
+                                  ...(checkout.repository.avatar.icon
+                                      ? {
+                                            imageTile: happyAgentEntityTile(
+                                                checkout.repository.avatar.icon,
+                                            ),
+                                        }
+                                      : {}),
+                              }
                             : {}),
                     },
                     ...(checkoutDetail(checkout) === ""
@@ -19368,6 +19500,8 @@ function HappyAgentWindowDialogs(props: {
     workspace: HappyAgentWorkspaceStore;
     /** Where a picture picked for a bot in its settings is cropped. */
     pictureCrop: import("happy-desktop-state").HappyAgentPictureCropStore | undefined;
+    /** The icon picker renames bots, so their settings show no name field. */
+    nameInPicker?: boolean;
 }) {
     const workspace = useSyncExternalStore(
         reactFrameSubscribe(props.workspace),
@@ -19398,6 +19532,7 @@ function HappyAgentWindowDialogs(props: {
                 props.pictureCrop,
                 props.happyAgentOnline,
                 props.unavailable,
+                props.nameInPicker === true,
             )}
             {workspace.projectClone ? (
                 <HappyAgentProjectCloneDialog
@@ -19555,6 +19690,8 @@ function happyAgentBotSettingsDialog(
     crop: import("happy-desktop-state").HappyAgentPictureCropStore | undefined,
     happyAgentOnline: () => boolean,
     unavailable?: string,
+    /** The icon picker renames bots here, so this dialog does not. */
+    nameInPicker = false,
 ): ReactNode {
     if (!settings) return null;
     const bot = bots.find((candidate) => candidate.id === settings.botId);
@@ -19574,7 +19711,9 @@ function happyAgentBotSettingsDialog(
             }}
             onClose={() => store.botSettingsCancel()}
             onInstructionsChange={(value) => store.botSettingsInstructionsUpdate(value)}
-            onNameChange={(value) => store.botSettingsNameUpdate(value)}
+            {...(nameInPicker
+                ? {}
+                : { onNameChange: (value: string) => store.botSettingsNameUpdate(value) })}
             onSubmit={() => {
                 if (happyAgentOnline()) void store.botSettingsSubmit();
             }}

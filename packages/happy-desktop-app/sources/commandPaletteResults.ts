@@ -407,6 +407,9 @@ export interface CommandPaletteInput extends CommandPaletteContext {
         readonly name: string;
         readonly archived: boolean;
         readonly updatedAt: number;
+        /** Its picture or icon, drawn as its row draws it. */
+        readonly imageUrl?: string;
+        readonly imageTile?: EntityIconTile;
     }[];
     /** The Happy Spaces this window opened, with the titles it read; absent without Spaces. */
     readonly spaces?: readonly {
@@ -1363,7 +1366,12 @@ function automatonAndSpaceRows(input: CommandPaletteInput): Ranked[] {
                 glyph: {
                     kind: "avatar",
                     initials: initialsOf(automaton.name),
-                    placeholderSeed: automaton.id,
+                    ...(automaton.imageUrl
+                        ? {
+                              imageUrl: automaton.imageUrl,
+                              ...(automaton.imageTile ? { imageTile: automaton.imageTile } : {}),
+                          }
+                        : { placeholderSeed: automaton.id }),
                 },
                 command: {
                     kind: "automatonOpen",

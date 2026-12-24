@@ -1,5 +1,6 @@
 import {
     formatHappyReferenceUrl,
+    happyAgentEntityTile,
     type HappyLinkPreview,
     type HappyLinkPreviewImage,
     type HappyLinkPreviewType,
@@ -159,6 +160,9 @@ export function messageLinkCard(
                           ...(card.picture.thumbhash === undefined
                               ? {}
                               : { thumbhash: card.picture.thumbhash }),
+                          ...(card.picture.icon === undefined
+                              ? {}
+                              : { tile: happyAgentEntityTile(card.picture.icon) }),
                       },
                       ...(card.round ? { round: true } : {}),
                   }),

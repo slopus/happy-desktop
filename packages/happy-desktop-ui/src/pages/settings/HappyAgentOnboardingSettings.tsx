@@ -1,6 +1,8 @@
 import { t } from "happy-desktop-i18n";
+import { Avatar, type AvatarProps } from "../../Avatar";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
+import { Button } from "../../Button";
 import { FormRow } from "../../FormRow";
 import { SegmentedControl } from "../../SegmentedControl";
 import { Select } from "../../Select";
@@ -42,6 +44,17 @@ export interface HappyAgentOnboardingSettingsProps {
         requirement: HappyAgentOnboardingRequirementChoice,
     ): void;
     onTaskAutoArchiveChange?(minutes: number): void;
+    /**
+     * The server's own name and icon, with Edit, which opens the icon picker
+     * (`capabilities.entityAvatarsEverywhere`); greyed out, never hidden, for
+     * whoever lacks `config.manage`.
+     */
+    readonly server?: {
+        readonly name: string;
+        readonly face: Pick<AvatarProps, "imageTile" | "imageUrl" | "placeholderSeed">;
+        readonly editable: boolean;
+        onEdit(at: { readonly x: number; readonly y: number }): void;
+    };
 }
 
 function choiceLabels(): Readonly<Record<HappyAgentOnboardingRequirementChoice, string>> {
@@ -140,6 +153,36 @@ export function HappyAgentOnboardingSettings(props: HappyAgentOnboardingSettings
                         </Banner>
                     ) : null}
                 </Box>
+            ) : null}
+            {props.server ? (
+                <HappyAgentSettingsSection>
+                    <FormRow
+                        control={
+                            <Box className="happy-agent-settings__pending">
+                                <Avatar
+                                    {...props.server.face}
+                                    initials={props.server.name.slice(0, 1).toUpperCase()}
+                                    size="sm"
+                                    type="agent"
+                                />
+                                <Button
+                                    disabled={!props.server.editable}
+                                    icon="edit"
+                                    onClick={(event) => {
+                                        const box = event.currentTarget.getBoundingClientRect();
+                                        props.server?.onEdit({ x: box.left, y: box.bottom + 4 });
+                                    }}
+                                    size="small"
+                                    variant="secondary"
+                                >
+                                    {t().app.menu.edit}
+                                </Button>
+                            </Box>
+                        }
+                        description={props.server.name}
+                        label={t().app.iconPicker.title}
+                    />
+                </HappyAgentSettingsSection>
             ) : null}
             {props.steps.length > 0 ? (
                 <HappyAgentSettingsSection

@@ -1,8 +1,9 @@
+import type { HappyAgentEntityIcon } from "./happyAgentTypes.js";
 import { createStore } from "zustand/vanilla";
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { UserError } from "../types.js";
-import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
+import { happyAgentEntityAvatarProject } from "./happyAgentEntityIcon.js";
 import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
@@ -44,7 +45,11 @@ export interface HappyAgentTaskRepository {
     /** `owner/name` on its host, which tells apart two repositories named alike. */
     readonly path: string;
     /** Its photo, painted from the ThumbHash until it loads; null without one. */
-    readonly avatar: { readonly url: string; readonly thumbhash: string } | null;
+    readonly avatar: {
+        readonly url: string;
+        readonly thumbhash: string;
+        readonly icon?: HappyAgentEntityIcon;
+    } | null;
     /** In the order they were made. */
     readonly checkouts: readonly HappyAgentTaskRepositoryCheckout[];
 }
@@ -52,7 +57,11 @@ export interface HappyAgentTaskRepository {
 /** A repository's name and photo as the server last answered for it. */
 export interface HappyAgentRepositoryLook {
     readonly name: string;
-    readonly avatar: { readonly url: string; readonly thumbhash: string } | null;
+    readonly avatar: {
+        readonly url: string;
+        readonly thumbhash: string;
+        readonly icon?: HappyAgentEntityIcon;
+    } | null;
 }
 
 export interface HappyAgentTaskRepositoriesSnapshot {
@@ -213,22 +222,12 @@ export function happyAgentTaskRepositoriesStoreCreate(deps: {
     const elsewhere = new Set<string>();
     let follow: AbortController | undefined;
 
-    const avatarRead = (
-        id: string,
-        value: unknown,
-    ): { readonly url: string; readonly thumbhash: string } | null => {
-        const thumbhash = textOrNull(recordOf(value)?.thumbhash);
-        return thumbhash === null
-            ? null
-            : {
-                  url: happyAgentImageUrl(
-                      deps.endpoint,
-                      `/v0/repositories/${encodeURIComponent(id)}/avatar`,
-                      thumbhash,
-                  ),
-                  thumbhash,
-              };
-    };
+    const avatarRead = (id: string, value: unknown) =>
+        happyAgentEntityAvatarProject(
+            deps.endpoint,
+            `/v0/repositories/${encodeURIComponent(id)}/avatar`,
+            value,
+        );
 
     const repositoryRead = (value: unknown): HappyAgentTaskRepository | undefined => {
         const repository = recordOf(value);
