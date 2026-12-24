@@ -14,11 +14,10 @@
 export type KeepAwakeMode = "on" | "agent" | "off";
 
 /**
- * What applies until the reader chooses. A computer asleep between two runs is
- * out of its phone's reach, and the message that would start the next run
- * cannot wake it, so following only the running work is not enough.
+ * What applies until the reader chooses. Work under way is never cut off by
+ * sleep, and a computer with nothing to do may still sleep.
  */
-export const KEEP_AWAKE_MODE_DEFAULT: KeepAwakeMode = "on";
+export const KEEP_AWAKE_MODE_DEFAULT: KeepAwakeMode = "agent";
 
 export interface KeepAwakeSnapshot {
     /** The user's selection. */

@@ -159,7 +159,7 @@ import {
 import { HappyAgentBrowser } from "./happyAgentBrowser";
 import { previewPageAttach } from "./previewBrowser";
 import { guestFitHeight, guestFitScript } from "../shared/guestFitScript";
-import { desktopConfigPath, DesktopConfigStore, desktopKeepAwakeMigrate } from "./desktopConfig";
+import { desktopConfigPath, DesktopConfigStore } from "./desktopConfig";
 import { customThemeEmpty, happyCloudInviteTokenValid } from "happy-desktop-state/host";
 import { DesktopDebugController } from "./desktopDebugController";
 import { desktopMainInspectorStart } from "./desktopInspector";
@@ -2301,10 +2301,6 @@ void app
         );
         desktopConfigStore = await DesktopConfigStore.create(desktopConfigPath(), (message) =>
             desktopDebugError(message),
-        );
-        await desktopKeepAwakeMigrate(desktopConfigStore, desktopConfigPath()).catch(
-            (error: unknown) =>
-                desktopDebugError(`Keep awake was not moved to Always: ${String(error)}`),
         );
         // Nightly is the preview distribution: until the person chooses, it
         // follows Desktop and Happy Agent previews, so first-run setup already

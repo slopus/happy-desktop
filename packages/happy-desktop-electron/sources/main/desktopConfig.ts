@@ -67,41 +67,6 @@ export function desktopConfigPath(homeDirectory = homedir()): string {
     return join(homeDirectory, ".happy", "desktop", "config.json");
 }
 
-/**
- * Moves "While an agent is working" to "Always", once per computer.
- *
- * It was the default, and earlier versions wrote it down as if it had been chosen,
- * so the document cannot say which it was. A marker beside the document records
- * that this ran, for the standard app and Nightly alike, so choosing it afterwards
- * sticks. "Always" is written out even where nothing was, because an earlier
- * version still sharing the document would write its own default there.
- */
-export async function desktopKeepAwakeMigrate(
-    store: DesktopConfigStore,
-    configPath: string,
-): Promise<void> {
-    const marker = join(dirname(configPath), "keep-awake-always");
-    // A document that cannot be read now is left for a later launch.
-    const { document } = await documentRead(configPath);
-    if (!isRecord(document)) return;
-    try {
-        // Claimed before the change: were it recorded after and that failed, every
-        // launch would undo the person's choice.
-        await writeFile(marker, "", { flag: "wx", mode: 0o600 });
-    } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "EEXIST") return;
-        throw error;
-    }
-    const current = store.get();
-    if (current.keepAwake === "on" || current.keepAwake === "off") return;
-    try {
-        await store.update(current, { ...current, keepAwake: "on" });
-    } catch (error) {
-        await unlink(marker);
-        throw error;
-    }
-}
-
 /** One owner for the document: file reads, app writes, and notifications share a queue. */
 export class DesktopConfigStore {
     private operation = Promise.resolve();
