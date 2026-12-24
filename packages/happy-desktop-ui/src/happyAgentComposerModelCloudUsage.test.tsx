@@ -62,6 +62,7 @@ function read(
     return {
         id,
         label: id,
+        email: null,
         vendor: "codex",
         plan: "pro",
         active: true,
@@ -85,6 +86,8 @@ function read(
                       },
                   ],
         sampledAt: NOW - 5 * 60_000,
+        resets: null,
+        canReset: false,
         ...extra,
     };
 }

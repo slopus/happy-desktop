@@ -757,6 +757,7 @@ export default translation<"ja", typeof en>()({
         partlyReplaced: "一部のみ置き換えられました",
         connectionNotChanged: "接続は変更されませんでした",
         modelsUnconfirmed: "サーバーはプロバイダーのモデルを確認しませんでした。",
+        resetUnconfirmed: "Happy Cloudがリセットを確認しませんでした。もう一度お試しください。",
         createdUnnamed: "Happy Cloud は作成したプロバイダーを示しませんでした。",
     },
     availability: {

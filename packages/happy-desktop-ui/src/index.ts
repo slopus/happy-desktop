@@ -1881,6 +1881,7 @@ export {
     happyAgentCloudPoolSummary,
     type HappyAgentCloudAccount,
     type HappyAgentCloudAccountAuth,
+    type HappyAgentCloudAccountResets,
     type HappyAgentCloudAccountsProps,
     type HappyAgentCloudSection,
     type HappyAgentCloudAccountWindow,
@@ -1888,6 +1889,11 @@ export {
     type HappyAgentCloudPoolWindow,
     type HappyAgentCloudWindowId,
 } from "./pages/settings/HappyAgentCloudAccounts";
+export {
+    HappyAgentCloudResetDialog,
+    type HappyAgentCloudResetDialogProps,
+    type HappyAgentCloudResetOutcome,
+} from "./pages/settings/HappyAgentCloudResetDialog";
 export {
     HappyAgentAiProviderDialogs,
     type HappyAgentAiProviderAction,

@@ -36,6 +36,10 @@ interface WindowSpec {
 export interface AccountSpec {
     readonly id: string;
     readonly label: string;
+    /** Its address at the vendor, where its label is another name. */
+    readonly email?: string;
+    /** Banked resets, and the days until the first expires; absent from an older server. */
+    readonly resets?: { readonly available: number; readonly expiresIn: number | null };
     /** Only for an account whose vendor differs from its provider's. */
     readonly tile?: IconTileProps;
     /** The vendor's plan, where it says one. */
@@ -76,6 +80,19 @@ function accountOf(spec: AccountSpec, now: number): HappyAgentCloudAccount {
     return {
         id: spec.id,
         label: spec.label,
+        ...(spec.email ? { email: spec.email } : {}),
+        ...(spec.resets
+            ? {
+                  resets: {
+                      available: spec.resets.available,
+                      expiresAt:
+                          spec.resets.expiresIn === null
+                              ? null
+                              : now + spec.resets.expiresIn * 24 * HOUR,
+                  },
+                  canReset: spec.resets.available > 0,
+              }
+            : {}),
         ...(spec.tile ? { tile: spec.tile } : {}),
         ...(spec.plan ? { plan: spec.plan } : {}),
         auth: spec.auth ?? "signIn",
@@ -173,6 +190,37 @@ export const codexScenario: readonly AccountSpec[] = [
     },
     { id: "codex-backup", label: "Backup API key", auth: "apiKey", disabled: true },
 ];
+
+/**
+ * Codex on a server that reads banked resets: some accounts hold one, one
+ * holds three, one's has no expiry said, the rest none; two are named for
+ * something other than their address.
+ */
+export const codexResetsScenario: readonly AccountSpec[] = codexScenario.map((spec) => {
+    if (spec.id === "codex-maya") return { ...spec, resets: { available: 1, expiresIn: 48 } };
+    if (spec.id === "codex-research")
+        return {
+            ...spec,
+            label: "Codex Research",
+            email: "research@northwind.dev",
+            resets: { available: 3, expiresIn: 12 },
+        };
+    if (spec.id === "codex-ci")
+        return {
+            ...spec,
+            label: "CI",
+            email: "ci@northwind.dev",
+            resets: { available: 1, expiresIn: null },
+        };
+    return spec.windows ? { ...spec, resets: { available: 0, expiresIn: null } } : spec;
+});
+
+/** The same accounts once Maya's one reset is used: its limits start over, and none is left. */
+export const codexResetUsedScenario: readonly AccountSpec[] = codexResetsScenario.map((spec) =>
+    spec.id === "codex-maya"
+        ? { ...spec, windows: windows(0, 5, 0, 168), resets: { available: 0, expiresIn: null } }
+        : spec,
+);
 
 /** Research, a provider someone named: three Codex accounts spent or nearly so. */
 export const researchScenario: readonly AccountSpec[] = [

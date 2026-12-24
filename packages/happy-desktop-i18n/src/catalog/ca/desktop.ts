@@ -780,6 +780,7 @@ export default translation<"ca", typeof en>()({
         partlyReplaced: "Substituït parcialment",
         connectionNotChanged: "No s'ha canviat la connexió",
         modelsUnconfirmed: "El servidor no ha confirmat els models del proveïdor.",
+        resetUnconfirmed: "Happy Cloud no ha confirmat el reinici. Torna-ho a provar.",
         createdUnnamed: "Happy Cloud no ha indicat quin proveïdor ha creat.",
     },
     availability: {

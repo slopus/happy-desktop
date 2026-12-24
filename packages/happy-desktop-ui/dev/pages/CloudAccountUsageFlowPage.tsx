@@ -22,6 +22,7 @@ import {
     type ComposerModelSelection,
     type ComposerModelService,
     type HappyAgentAiProviderGroup,
+    type HappyAgentCloudResetDialogProps,
     type HappyAgentCloudSection,
     type HappyAgentCloudWindowId,
     type CloudOnboardingProviderDialogProps,
@@ -35,6 +36,8 @@ import {
     claudeTokensScenario,
     claudeTokensUnreadScenario,
     CLAUDE,
+    codexResetsScenario,
+    codexResetUsedScenario,
     codexScenario,
     CODEX,
     scenarioOf,
@@ -98,6 +101,7 @@ function sectionOf(
         accountMenu: () => ACCOUNT_MENU,
         onAccountMenuSelect: noop,
         onAccountEnabledChange: noop,
+        onAccountReset: noop,
         // Inference keeps a dragged order and each move of its own; see `Inference`.
         onAccountsOrder: noop,
         moveTo,
@@ -162,13 +166,13 @@ const teamGroup = (claude: Scenario = teamClaude): HappyAgentAiProviderGroup =>
         ],
         { empty: "No team accounts yet", addTo: "team" },
     );
-const codexOnlyTeam = (): HappyAgentAiProviderGroup =>
+const codexOnlyTeam = (scenario: Scenario = codex): HappyAgentAiProviderGroup =>
     groupOf(
         "team",
         "Team",
         TEAM_TILE,
         TEAM_WHOSE,
-        [sectionOf("codex", "Codex", CODEX, codex, CODEX_WINDOWS, "private")],
+        [sectionOf("codex", "Codex", CODEX, scenario, CODEX_WINDOWS, "private")],
         { empty: "No team accounts yet", addTo: "team" },
     );
 const personalGroup = (empty = false): HappyAgentAiProviderGroup =>
@@ -195,9 +199,9 @@ const personalGroup = (empty = false): HappyAgentAiProviderGroup =>
 const mayaCodex = scenarioOf(
     codexScenario
         .filter((spec) => spec.id === "codex-maya")
-        .map((spec) => ({ ...spec, id: "maya-own" })),
+        .map(({ windows: _windows, plan: _plan, ...spec }) => ({ ...spec, id: "maya-own" })),
 );
-/** Another member's own, as a manager reads them: no menu, no handle, nothing to move. */
+/** Another member's own, as a manager reads them: no usage, no menu, no handle, nothing to move. */
 const mayaGroup = (): HappyAgentAiProviderGroup => {
     const {
         moveTo: _moveTo,
@@ -206,12 +210,20 @@ const mayaGroup = (): HappyAgentAiProviderGroup => {
         onAccountMenuSelect: _select,
         onAccountEnabledChange: _pause,
         onAccountsOrder: _order,
+        onAccountReset: _reset,
         ...section
     } = sectionOf("private:maya:codex", "Codex", CODEX, mayaCodex, CODEX_WINDOWS, "team");
-    return groupOf("private:maya", "Maya", MEMBER_TILE, "Only Maya's agents use these", [section], {
-        empty: "Maya has no accounts here yet",
-        persistent: true,
-    });
+    return groupOf(
+        "private:maya",
+        "Maya",
+        MEMBER_TILE,
+        "Only Maya's agents use these",
+        [{ ...section, usagePrivate: true }],
+        {
+            empty: "Maya has no accounts here yet",
+            persistent: true,
+        },
+    );
 };
 
 /** Claude's form in "Add account", on a setup token, nothing typed yet. */
@@ -308,6 +320,7 @@ function Inference(props: {
     /** "Add account" shown open: on its provider list, or on one provider's form. */
     readonly plugin?: "new" | "manage";
     readonly connect?: "rows" | CloudOnboardingProviderDialogProps;
+    readonly reset?: HappyAgentCloudResetDialogProps;
 }) {
     // A dragged order and each account moved to the other group, kept for
     // the page's life as the server would keep them.
@@ -383,6 +396,7 @@ function Inference(props: {
                         : undefined
                 }
                 defaultConnectOpen={props.connect !== undefined}
+                {...(props.reset ? { reset: props.reset } : {})}
                 groups={groups}
                 {...(props.connect !== undefined && props.connect !== "rows"
                     ? { provider: props.connect }
@@ -391,6 +405,50 @@ function Inference(props: {
         </Shell>
     );
 }
+
+const codexResets = scenarioOf(codexResetsScenario);
+const codexResetUsed = scenarioOf(codexResetUsedScenario);
+
+/** Maya's reset in its dialog, at one moment of being used. */
+function mayaReset(
+    phase: HappyAgentCloudResetDialogProps["phase"],
+    extra: Partial<HappyAgentCloudResetDialogProps> = {},
+    scenario: Scenario = codexResets,
+): HappyAgentCloudResetDialogProps {
+    return {
+        account: scenario.accounts.find((account) => account.id === "codex-maya")!,
+        provider: "Codex",
+        phase,
+        now: scenario.now,
+        zone: ZONE,
+        onConfirm: noop,
+        onClose: noop,
+        ...extra,
+    };
+}
+
+/** What came of each use, and the rows behind it: only a used reset changes them. */
+const RESET_ANSWERS = [
+    { step: "17-reset-done", outcome: "reset", label: "Reset used", scenario: codexResetUsed },
+    {
+        step: "18-reset-nothing",
+        outcome: "nothing_to_reset",
+        label: "Nothing to reset",
+        scenario: codexResets,
+    },
+    {
+        step: "19-reset-no-credit",
+        outcome: "no_credit",
+        label: "No reset left",
+        scenario: codexResetUsed,
+    },
+    {
+        step: "20-reset-already",
+        outcome: "already_redeemed",
+        label: "Reset already used",
+        scenario: codexResetUsed,
+    },
+] as const;
 
 /** A pool as the picker's header reads it. */
 function poolRow(id: string, name: string, tile: IconTileProps, scenario: Scenario) {
@@ -500,6 +558,7 @@ function cloudPickerProvider(
         return {
             id: account.id,
             label: account.label,
+            email: null,
             vendor,
             plan: account.read ? "max" : null,
             active,
@@ -522,6 +581,8 @@ function cloudPickerProvider(
                   ]
                 : [],
             sampledAt: account.read ? PICKER_NOW - 4 * 60_000 : null,
+            resets: null,
+            canReset: false,
         };
     });
     const counted = reads.filter((read) => read.active && read.metered);
@@ -1020,6 +1081,64 @@ export function CloudAccountUsageFlowPage() {
                 step="13-add-account-claude"
             >
                 {() => <Inference connect={CLAUDE_TOKEN_FORM} groups={[teamGroup()]} />}
+            </Screens>
+            <Screens
+                detail="Accounts with resets banked at the vendor say how many and when the first expires, in a column after their windows; a hovered row offers Use reset. An account named for something else says its address. On a server that sends no resets the column is absent, as in Groups"
+                label="Banked resets"
+                step="14-resets"
+                windows={[
+                    { width: 1280, height: 792 },
+                    { width: 760, height: 792 },
+                ]}
+            >
+                {() => <Inference groups={[codexOnlyTeam(codexResets)]} />}
+            </Screens>
+            <Screens
+                detail="Using a reset cannot be undone, so it asks first: the account, and what is used now"
+                label="Use a reset"
+                step="15-reset-confirm"
+            >
+                {() => (
+                    <Inference groups={[codexOnlyTeam(codexResets)]} reset={mayaReset("confirm")} />
+                )}
+            </Screens>
+            <Screens
+                detail="While it is sent nothing in the dialog can be pressed"
+                label="Using the reset"
+                step="16-reset-sending"
+            >
+                {() => (
+                    <Inference groups={[codexOnlyTeam(codexResets)]} reset={mayaReset("sending")} />
+                )}
+            </Screens>
+            {RESET_ANSWERS.map((answer) => (
+                <Screens
+                    detail="The answer takes the question's place, beside the account's figures after it"
+                    key={answer.step}
+                    label={answer.label}
+                    step={answer.step}
+                >
+                    {() => (
+                        <Inference
+                            groups={[codexOnlyTeam(answer.scenario)]}
+                            reset={mayaReset("done", { outcome: answer.outcome }, answer.scenario)}
+                        />
+                    )}
+                </Screens>
+            ))}
+            <Screens
+                detail="A failure leaves the row as it was, says why, and can be tried again as the same request"
+                label="Reset failed"
+                step="21-reset-failed"
+            >
+                {() => (
+                    <Inference
+                        groups={[codexOnlyTeam(codexResets)]}
+                        reset={mayaReset("failed", {
+                            error: "Codex did not answer. Try again in a moment.",
+                        })}
+                    />
+                )}
             </Screens>
         </ComponentPage>
     );

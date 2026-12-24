@@ -757,6 +757,7 @@ export default translation<"ru", typeof en>()({
         partlyReplaced: "Заменено частично",
         connectionNotChanged: "Подключение не изменено",
         modelsUnconfirmed: "Сервер не подтвердил модели провайдера.",
+        resetUnconfirmed: "Happy Cloud не подтвердил сброс. Попробуйте снова.",
         createdUnnamed: "Happy Cloud не сообщил, какого провайдера создал.",
     },
     availability: {

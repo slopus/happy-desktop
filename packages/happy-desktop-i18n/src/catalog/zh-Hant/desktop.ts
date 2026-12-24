@@ -698,6 +698,7 @@ export default translation<"zh-Hant", typeof en>()({
         partlyReplaced: "部分已取代",
         connectionNotChanged: "連線未變更",
         modelsUnconfirmed: "伺服器未確認該供應商的模型。",
+        resetUnconfirmed: "Happy Cloud 未確認重設。請再試一次。",
         createdUnnamed: "Happy Cloud 未說明建立了哪個供應商。",
     },
     availability: {

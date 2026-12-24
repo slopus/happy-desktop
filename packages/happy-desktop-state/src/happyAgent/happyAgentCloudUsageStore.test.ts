@@ -157,7 +157,11 @@ it("polls each visible provider while watched, and stops when unwatched", async 
             pool: { ...SUMMARY.pool, utilization },
         }),
     );
-    const api: HappyAgentCloudUsageApi = { usageRead, usageRefresh: usageRead };
+    const api: HappyAgentCloudUsageApi = {
+        usageRead,
+        usageRefresh: usageRead,
+        usageReset: vi.fn(),
+    };
     const providers = providersFake([connection("codex"), connection("hidden", false)]);
     const store = happyAgentCloudUsageStoreCreate({ api, providers, intervalMs: 1000 });
 
@@ -200,6 +204,7 @@ it("drops a provider refused for good, and keeps the last reading through a pass
         }),
         usageRefresh: async (id: string) =>
             happyAgentCloudUsageRead({ ...SUMMARY, providerId: id }),
+        usageReset: vi.fn(),
     };
     const providers = providersFake([connection("codex"), connection("private")]);
     const store = happyAgentCloudUsageStoreCreate({ api, providers, intervalMs: 1000 });

@@ -69,7 +69,9 @@ import {
     happyAgentProviderSignInStoreNoop,
     happyAgentCloudProvidersStoreNoop,
     happyAgentCloudUsageStoreNoop,
+    type HappyAgentCloudUsageAccount,
     type HappyAgentCloudUsageReading,
+    type HappyAgentCloudUsageReset,
     type HappyAgentCloudUsageSnapshot,
     type HappyAgentCloudUsageStore,
     happyAgentPoliciesStoreNoop,
@@ -174,6 +176,7 @@ import {
     GptLiveSettings,
     HappyAgentStateSettings,
     HappyAgentUsageSettings,
+    type HappyAgentCloudResetDialogProps,
     HappyAgentTeamActivitySettings,
     type HappyAgentTeamActivitySettingsProps,
     happyAgentCloudColumns,
@@ -1941,9 +1944,19 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                 cloudProviders,
                                 cloudProvidersStore,
                                 cloudUsage,
+                                cloudUsageStore ?? happyAgentCloudUsageStoreNoop,
                                 currentTime,
                                 memberNames(members),
                             )}
+                            {...(cloudUsageStore && cloudUsage.reset
+                                ? {
+                                      reset: cloudResetProps(
+                                          cloudUsage.reset,
+                                          cloudUsageStore,
+                                          currentTime,
+                                      ),
+                                  }
+                                : {})}
                             plugin={appPluginProviderDialogProps(
                                 cloudProviders,
                                 cloudProvidersStore,
@@ -3525,6 +3538,47 @@ function cloudAccountMenu(
     ];
 }
 
+/** An account's address and banked resets, as its row and its reset's dialog read them. */
+function cloudAccountResets(
+    read: HappyAgentCloudUsageAccount,
+): Pick<HappyAgentCloudAccount, "email" | "resets" | "canReset"> {
+    return {
+        ...(read.email === null ? {} : { email: read.email }),
+        ...(read.resets === null
+            ? {}
+            : {
+                  resets: {
+                      available: read.resets.available,
+                      // Soonest to expire first.
+                      expiresAt: read.resets.credits[0]?.expiresAt ?? null,
+                  },
+              }),
+        canReset: read.canReset,
+    };
+}
+
+/** The dialog over Inference while one of an account's resets is being used. */
+function cloudResetProps(
+    reset: HappyAgentCloudUsageReset,
+    store: HappyAgentCloudUsageStore,
+    currentTime: number,
+): HappyAgentCloudResetDialogProps {
+    return {
+        account: {
+            label: reset.account.label,
+            windows: reset.account.windows,
+            ...cloudAccountResets(reset.account),
+        },
+        provider: cloudVendorName(reset.account.vendor),
+        phase: reset.phase,
+        ...(reset.outcome === undefined ? {} : { outcome: reset.outcome }),
+        ...(reset.error === undefined ? {} : { error: reset.error.message }),
+        now: currentTime > 0 ? currentTime : (reset.account.sampledAt ?? 0),
+        onConfirm: store.resetConfirm,
+        onClose: store.resetClose,
+    };
+}
+
 /**
  * One token as a row: its name and state from the providers list, and what
  * it has left from the usage the server read, where it read any. The two
@@ -3547,6 +3601,7 @@ function cloudAccount(
     return {
         id: credential.id,
         label: credential.label,
+        ...(read ? cloudAccountResets(read) : {}),
         ...(ownTile ? { tile: ownTile } : {}),
         ...(read?.plan ? { plan: cloudPlanName(read.plan) } : {}),
         auth: credential.imported ? "imported" : CLOUD_KIND_AUTH[credential.kind],
@@ -3582,6 +3637,7 @@ function cloudGroups(
     snapshot: HappyAgentCloudProvidersSnapshot,
     store: HappyAgentCloudProvidersStore,
     usage: HappyAgentCloudUsageSnapshot,
+    usageStore: HappyAgentCloudUsageStore,
     currentTime: number,
     names: ReadonlyMap<string, string>,
 ): readonly HappyAgentAiProviderGroup[] {
@@ -3603,6 +3659,7 @@ function cloudGroups(
                 snapshot,
                 store,
                 usage,
+                usageStore,
                 connection,
                 happyAgentCloudConnectionNamed(connection)
                     ? connection.name
@@ -3668,6 +3725,7 @@ function cloudGroups(
                 snapshot,
                 store,
                 usage,
+                usageStore,
                 connection,
                 happyAgentCloudConnectionNamed(connection) ? connection.name : undefined,
                 false,
@@ -3756,16 +3814,17 @@ function cloudSections(
     snapshot: HappyAgentCloudProvidersSnapshot,
     store: HappyAgentCloudProvidersStore,
     usage: HappyAgentCloudUsageSnapshot,
+    usageStore: HappyAgentCloudUsageStore,
     connection: HappyAgentCloudConnection,
     /**
      * The one table's name, where the connection is a vendor's own; for a
      * named one, what its vendors' tables are prefixed with.
      */
     name?: string,
-    /** False for another member's, which only its owner changes. */
+    /** False for another member's, which only its owner changes and whose usage is theirs alone. */
     changeable = true,
 ): readonly HappyAgentCloudSection[] {
-    const reading = usage.readings.get(connection.id);
+    const reading = changeable ? usage.readings.get(connection.id) : undefined;
     const tile = cloudConnectionTile(connection);
     const credentials = connection.credentials;
     if (credentials === undefined)
@@ -3815,6 +3874,12 @@ function cloudSections(
             accounts: own.map((credential) =>
                 cloudAccount(snapshot, vendorTile, credential, reading?.usage),
             ),
+            ...(changeable
+                ? {
+                      onAccountReset: (accountId: string) =>
+                          usageStore.resetOpen(connection.id, accountId),
+                  }
+                : { usagePrivate: true }),
             ...cloudSectionMove(snapshot, store, connection, editable),
             ...(editable
                 ? {
