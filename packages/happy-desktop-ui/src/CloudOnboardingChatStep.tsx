@@ -1018,7 +1018,7 @@ function AiCard(props: {
     ) : signInFailed ? (
         <StepCardStatus tone="problem">{words.signInFailed}</StepCardStatus>
     ) : signingIn ? (
-        <StepCardStatus tone="working">{t().onboarding.chatStep.browser}</StepCardStatus>
+        <StepCardStatus tone="working">{words.finishInBrowser}</StepCardStatus>
     ) : importing ? (
         <StepCardStatus tone="working">{words.importing}</StepCardStatus>
     ) : looking && (proceed || !connected) && !complete ? (

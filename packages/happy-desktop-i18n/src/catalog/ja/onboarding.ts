@@ -920,6 +920,7 @@ export default translation<"ja", typeof en>()({
         chatGptOffer: "ChatGPT プランでサインインします。",
         claudeOffer: "Claude プランでサインインします。",
         notOffered: "このサーバーでは提供されていません。",
+        finishInBrowser: "ブラウザで完了してください。",
         finishSignIn: "ブラウザでサインインを完了してください…",
         openingChatGpt: "ブラウザで ChatGPT を開いています…",
         openAgain: "もう一度開く",

@@ -69,13 +69,75 @@ const OTHER: readonly CloudOnboardingChatMessage[] = [
     }),
 ];
 
+type ComputerView = Extract<
+    NonNullable<CloudOnboardingChatStepProps["view"]>,
+    { readonly kind: "computer" }
+>;
+
+/** The computer card where the app connects this computer itself, by where that stands. */
+const computer = (
+    id: string,
+    hostOs: ComputerView["hostOs"],
+    progress: NonNullable<ComputerView["progress"]>,
+    step: Partial<CloudOnboardingChatStepProps> = {},
+): CloudOnboardingChatMessage =>
+    agent(id, "", {
+        id,
+        kind: "computer",
+        ...(hostOs === "windows" ? {} : { thisComputer: hostOs }),
+        view: {
+            kind: "computer",
+            reader: "owner",
+            required: false,
+            shared: false,
+            hostOs,
+            setup: "app",
+            computers: [],
+            progress,
+            onUse: noop,
+            onRemote: noop,
+        },
+        later: { onSelect: noop },
+        ...step,
+    });
+
+/** Each state of the computer card, on a Mac, then on Linux and on Windows. */
+const COMPUTER_STATES: readonly CloudOnboardingChatMessage[] = [
+    computer("mac-idle", "mac", { kind: "idle" }),
+    computer("mac-working", "mac", { kind: "working", label: "Joining the server" }),
+    computer("mac-failed", "mac", {
+        kind: "failed",
+        reason: "This server isn’t reachable right now.",
+    }),
+    computer("mac-counting", "mac", { kind: "connected" }),
+    computer("mac-moving", "mac", { kind: "connected" }, { complete: true }),
+    computer(
+        "mac-done",
+        "mac",
+        { kind: "connected" },
+        { result: { outcome: "done", label: "Connected Priya’s MacBook Pro" } },
+    ),
+    computer(
+        "mac-skipped",
+        "mac",
+        { kind: "idle" },
+        { result: { outcome: "skipped", label: "Skipped" } },
+    ),
+    computer("linux-idle", "linux", { kind: "idle" }),
+    computer("windows-idle", "windows", { kind: "idle" }),
+];
+
 type AiView = Extract<
     NonNullable<CloudOnboardingChatStepProps["view"]>,
     { readonly kind: "inference" }
 >;
 
 /** The AI card, by what its look at this computer and its accounts stand at. */
-const ai = (id: string, view: Partial<AiView>): CloudOnboardingChatMessage =>
+const ai = (
+    id: string,
+    view: Partial<AiView>,
+    step: Partial<CloudOnboardingChatStepProps> = {},
+): CloudOnboardingChatMessage =>
     agent(id, "", {
         id: "inference",
         kind: "inference",
@@ -89,7 +151,11 @@ const ai = (id: string, view: Partial<AiView>): CloudOnboardingChatMessage =>
             ...view,
         },
         later: { onSelect: noop },
+        ...step,
     });
+
+/** One account or more connected: the card stands, with Continue. */
+const STANDS = { proceed: { onSelect: noop } } as const;
 
 /** ChatGPT signing in in the browser, which its row waits for. */
 const chatGptDialog: NonNullable<AiView["dialog"]> = {
@@ -199,12 +265,16 @@ const AI_STATES: readonly CloudOnboardingChatMessage[] = [
         }),
         discover: { kind: "found", busy: false, onImportAll: noop },
     }),
-    ai("ai-imported", {
-        rows: aiFound({ kind: "connected", account: AI_ACCOUNT }).map((row) =>
-            row.id === "chatgpt" ? { ...row, accounts: [AI_ACCOUNT] } : row,
-        ),
-        discover: { kind: "found", busy: false, onImportAll: noop },
-    }),
+    ai(
+        "ai-imported",
+        {
+            rows: aiFound({ kind: "connected", account: AI_ACCOUNT }).map((row) =>
+                row.id === "chatgpt" ? { ...row, accounts: [AI_ACCOUNT] } : row,
+            ),
+            discover: { kind: "found", busy: false, onImportAll: noop },
+        },
+        STANDS,
+    ),
     ai("ai-none", { discover: { kind: "ask", none: true, onSearch: noop } }),
     ai("ai-failed", { discover: { kind: "ask", failed: true, none: false, onSearch: noop } }),
     ai("ai-denied", {
@@ -237,18 +307,32 @@ const AI_STATES: readonly CloudOnboardingChatMessage[] = [
         discover: AI_FIND,
     }),
     ai("ai-signing-in", { discover: AI_FIND, dialog: chatGptDialog }),
-    ai("ai-connected", {
-        rows: [
-            {
-                id: "chatgpt",
-                accounts: [{ id: "a", label: "priya@tallyhq.io", detail: "Team" }],
-                onOpen: noop,
-            },
-            { id: "claude", accounts: [], onOpen: noop },
-        ],
-        discover: AI_FIND,
-    }),
+    ai(
+        "ai-connected",
+        {
+            rows: [
+                { id: "chatgpt", accounts: [AI_ACCOUNT], onOpen: noop },
+                { id: "claude", accounts: [], onOpen: noop },
+            ],
+            discover: { kind: "ask", none: true, onSearch: noop },
+        },
+        STANDS,
+    ),
+    ai(
+        "ai-continuing",
+        {
+            rows: [
+                { id: "chatgpt", accounts: [AI_ACCOUNT], onOpen: noop },
+                { id: "claude", accounts: [{ ...AI_ACCOUNT, id: "b" }], onOpen: noop },
+            ],
+            discover: { kind: "ask", none: true, onSearch: noop },
+        },
+        { proceed: { busy: true, onSelect: noop } },
+    ),
 ];
+
+const COMPUTER_DETAIL =
+    "this Mac: to connect, connecting, failed, connected and not counted yet, counted, done, skipped; this Linux computer; a Windows PC, which is only paired";
 
 const SPECIMENS: readonly {
     readonly screen: string;
@@ -259,12 +343,20 @@ const SPECIMENS: readonly {
     readonly height?: number;
 }[] = [
     ...(["light", "dark"] as const).map((mode) => ({
+        screen: `steps-computer-${mode}`,
+        label: "The computer card in each state",
+        detail: COMPUTER_DETAIL,
+        mode,
+        messages: COMPUTER_STATES,
+        height: 2900,
+    })),
+    ...(["light", "dark"] as const).map((mode) => ({
         screen: `steps-ai-${mode}`,
         label: "The AI card in each state",
         detail: "this computer not connected, failed to, connecting; Find, looking; found, importing, one refused, one imported, at 556 × 513 for three; nothing found, failed, access denied, not allowed; a saved account being checked, and one that isn't working; ChatGPT signing in; connected · the others 556 × 345",
         mode,
         messages: AI_STATES,
-        height: 8050,
+        height: 8450,
     })),
     ...(["light", "dark"] as const).map((mode) => ({
         screen: `steps-${mode}`,

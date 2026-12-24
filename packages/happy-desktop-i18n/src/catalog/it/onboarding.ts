@@ -929,6 +929,7 @@ export default translation<"it", typeof en>()({
         chatGptOffer: "Accedi con il tuo piano ChatGPT.",
         claudeOffer: "Accedi con il tuo piano Claude.",
         notOffered: "Non disponibile su questo server.",
+        finishInBrowser: "Completa nel browser.",
         finishSignIn: "Completa l’accesso nel browser…",
         openingChatGpt: "Apertura di ChatGPT nel browser…",
         openAgain: "Apri di nuovo",

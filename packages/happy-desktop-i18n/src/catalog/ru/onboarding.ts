@@ -921,6 +921,7 @@ export default translation<"ru", typeof en>()({
         chatGptOffer: "Войдите с планом ChatGPT.",
         claudeOffer: "Войдите с планом Claude.",
         notOffered: "Недоступно на этом сервере.",
+        finishInBrowser: "Завершите в браузере.",
         finishSignIn: "Завершите вход в браузере…",
         openingChatGpt: "Открытие ChatGPT в браузере…",
         openAgain: "Открыть снова",

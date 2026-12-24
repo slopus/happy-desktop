@@ -894,6 +894,7 @@ export default translation<"ko", typeof en>()({
         chatGptOffer: "ChatGPT 요금제로 로그인하세요.",
         claudeOffer: "Claude 요금제로 로그인하세요.",
         notOffered: "이 서버에서는 제공되지 않아요.",
+        finishInBrowser: "브라우저에서 완료하세요.",
         finishSignIn: "브라우저에서 로그인을 완료하세요…",
         openingChatGpt: "브라우저에서 ChatGPT를 여는 중…",
         openAgain: "다시 열기",

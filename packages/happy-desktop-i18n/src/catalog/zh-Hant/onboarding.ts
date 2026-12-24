@@ -875,6 +875,7 @@ export default translation<"zh-Hant", typeof en>()({
         chatGptOffer: "使用你的 ChatGPT 方案登入。",
         claudeOffer: "使用你的 Claude 方案登入。",
         notOffered: "此伺服器未提供。",
+        finishInBrowser: "請在瀏覽器中完成。",
         finishSignIn: "請在瀏覽器中完成登入…",
         openingChatGpt: "正在瀏覽器中開啟 ChatGPT…",
         openAgain: "再次開啟",

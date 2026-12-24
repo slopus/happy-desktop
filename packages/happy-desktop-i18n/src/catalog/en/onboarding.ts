@@ -886,6 +886,7 @@ export default source({
         chatGptOffer: "Sign in with your ChatGPT plan.",
         claudeOffer: "Sign in with your Claude plan.",
         notOffered: "Not offered on this server.",
+        finishInBrowser: "Finish in your browser.",
         finishSignIn: "Finish signing in in your browser…",
         openingChatGpt: "Opening ChatGPT in your browser…",
         openAgain: "Open again",

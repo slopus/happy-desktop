@@ -944,6 +944,7 @@ export default translation<"fr", typeof en>()({
         chatGptOffer: "Connectez-vous avec votre forfait ChatGPT.",
         claudeOffer: "Connectez-vous avec votre forfait Claude.",
         notOffered: "Non proposé sur ce serveur.",
+        finishInBrowser: "Terminez dans le navigateur.",
         finishSignIn: "Terminez la connexion dans votre navigateur…",
         openingChatGpt: "Ouverture de ChatGPT dans votre navigateur…",
         openAgain: "Rouvrir",

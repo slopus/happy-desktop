@@ -925,6 +925,7 @@ export default translation<"es", typeof en>()({
         chatGptOffer: "Inicia sesión con tu plan de ChatGPT.",
         claudeOffer: "Inicia sesión con tu plan de Claude.",
         notOffered: "No disponible en este servidor.",
+        finishInBrowser: "Termina en tu navegador.",
         finishSignIn: "Termina de iniciar sesión en tu navegador…",
         openingChatGpt: "Abriendo ChatGPT en tu navegador…",
         openAgain: "Volver a abrir",

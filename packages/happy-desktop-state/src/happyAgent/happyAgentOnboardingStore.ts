@@ -882,7 +882,7 @@ export function happyAgentOnboardingStoreCreate(
                 : undefined;
         if (cardStep !== undefined && cardStep !== cardBonusRead) cardBonus?.promotionRead();
         cardBonusRead = cardStep;
-        // The AI step looks at this computer only when the reader asks it to.
+        // The AI card starts its own first look (`searchOnce`); here its imports are only watched.
         if (
             gate?.kind === "inference" &&
             walk.top !== "other" &&

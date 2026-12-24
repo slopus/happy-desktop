@@ -920,6 +920,7 @@ export default translation<"pt", typeof en>()({
         chatGptOffer: "Faça login com seu plano do ChatGPT.",
         claudeOffer: "Faça login com seu plano do Claude.",
         notOffered: "Não disponível neste servidor.",
+        finishInBrowser: "Termine no navegador.",
         finishSignIn: "Termine de fazer login no navegador…",
         openingChatGpt: "Abrindo o ChatGPT no navegador…",
         openAgain: "Abrir de novo",

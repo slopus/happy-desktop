@@ -337,8 +337,10 @@
     margin-inline: auto -14px;
 }
 
-/* The way on in its place: a filled button, so its edge is what ends on the inset. */
+/* The way on in its place: a filled button, so its edge is what ends on the inset.
+   One width at rest and busy, so its box never changes under a press. */
 .happy-step-card__later.happy-button[data-variant="primary"] {
+    width: 144px;
     margin-inline-end: 0;
 }
 

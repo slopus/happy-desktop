@@ -931,6 +931,7 @@ export default translation<"de", typeof en>()({
         chatGptOffer: "Melde dich mit deinem ChatGPT-Abo an.",
         claudeOffer: "Melde dich mit deinem Claude-Abo an.",
         notOffered: "Auf diesem Server nicht verfügbar.",
+        finishInBrowser: "Im Browser abschließen.",
         finishSignIn: "Schließe die Anmeldung in deinem Browser ab…",
         openingChatGpt: "ChatGPT wird in deinem Browser geöffnet…",
         openAgain: "Erneut öffnen",
