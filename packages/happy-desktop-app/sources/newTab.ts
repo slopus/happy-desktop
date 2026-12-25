@@ -12,6 +12,7 @@ import {
     type HappyMessagingStore,
 } from "happy-desktop-state";
 import type { NewTabFinderProps, NewTabFinderRow } from "happy-desktop-ui";
+import type { CommandPalettePlace } from "./commandPaletteResults";
 
 const NEW_TAB_KEY = "happy.newTab.v1";
 
@@ -45,20 +46,11 @@ export interface NewTabHost {
         channelId: HappyMessagingChannelId,
     ) => HappyMessagingChannelStore | undefined;
     readonly onChannelOpen: (channelId: HappyMessagingChannelId) => void;
-    readonly onSpacesOpen?: () => void;
-    readonly onPluginsOpen?: () => void;
-    readonly onAutomationsOpen?: () => void;
-    /** Absent where the server keeps no widgets: the card is dimmed. */
-    readonly onWidgetsOpen?: () => void;
-    /** Absent where the server keeps no artifacts: the card is dimmed. */
-    readonly onArtifactsOpen?: () => void;
-    readonly onActivityOpen?: () => void;
-    /** Absent where the server keeps no handbook: the card is dimmed. */
-    readonly onHandbookOpen?: () => void;
-    /** Absent where the server keeps no memory: the card is dimmed. */
-    readonly onMemoryOpen?: () => void;
-    /** Absent where the server keeps no vaults: the card is dimmed. */
-    readonly onFilesOpen?: () => void;
+    /**
+     * The places Go to opens, each where this window can open it. One absent,
+     * such as a server that keeps no handbook, has its card dimmed.
+     */
+    readonly places: Partial<Record<CommandPalettePlace, () => void>>;
 }
 
 /** How many recent conversations a finder lists before anything is typed. */

@@ -43,6 +43,7 @@ import {
     type CommandPaletteRowEmphasis,
     type CommandShortcut,
     type IconName,
+    type LottieSceneName,
 } from "happy-desktop-ui";
 import { APP_SHORTCUTS } from "./appShortcuts";
 import { happyAgentSettingsCategoryAvailable } from "./happyAgentSettingsCategoryAvailable";
@@ -159,6 +160,8 @@ export type CommandPaletteCommand =
     | { readonly kind: "taskCreate" }
     | { readonly kind: "settingsOpen" }
     | { readonly kind: "settingsSectionOpen"; readonly section: string }
+    /** One of the places a New Tab's Go to opens. */
+    | { readonly kind: "placeOpen"; readonly place: CommandPalettePlace }
     | { readonly kind: "updateApply" }
     /** Folds the window's sidebar away or brings it back, to the state the row names. */
     | { readonly kind: "sidebarHiddenUpdate"; readonly hidden: boolean }
@@ -252,6 +255,8 @@ export type CommandPaletteSectionId =
     | "results"
     | "actions"
     | "settings"
+    /** The places a New Tab's Go to opens, found by name. */
+    | "places"
     | "archived"
     /** What only the Happy Agent's search found by name, once it answers. */
     | "more"
@@ -428,6 +433,8 @@ export interface CommandPaletteInput extends CommandPaletteContext {
     readonly scrollbarVisibility: ScrollbarVisibility;
     readonly linkOpenPlacement: HappyAgentLinkOpenPlacement;
     readonly titleShimmerEnabled: boolean;
+    /** The New Tab's places this window can open; absent, none. */
+    readonly places?: ReadonlySet<CommandPalettePlace>;
 }
 
 /** How many rows a typed query's section shows before it stops. */
@@ -1545,6 +1552,124 @@ function settingsSectionRows(input: CommandPaletteInput): Ranked[] {
     return rows;
 }
 
+/** One of the places a New Tab's Go to opens instead of starting anything. */
+export type CommandPalettePlace =
+    | "spaces"
+    | "plugins"
+    | "automations"
+    | "widgets"
+    | "artifacts"
+    | "activity"
+    | "handbook"
+    | "memory"
+    | "files";
+
+/**
+ * The New Tab's Go to, in its order, with the words and marks its cards wear.
+ * The palette finds the same places by the same names, so whatever a New Tab
+ * offers to go to, search reaches too.
+ */
+export function commandPalettePlaces(): readonly {
+    readonly place: CommandPalettePlace;
+    readonly label: string;
+    readonly detail: string;
+    readonly icon: IconName;
+    readonly animation: LottieSceneName;
+}[] {
+    const words = t().app;
+    return [
+        {
+            place: "spaces",
+            label: words.spaces.spaces,
+            detail: words.newTabFlow.spacesDetail,
+            icon: "space",
+            animation: "magic-wand",
+        },
+        {
+            place: "plugins",
+            label: words.newTabFlow.pluginsLabel,
+            detail: words.newTabFlow.pluginsDetail,
+            icon: "plugin",
+            animation: "sparkles",
+        },
+        {
+            place: "automations",
+            label: words.automata.automations,
+            detail: words.newTabFlow.automationsDetail,
+            icon: "zap",
+            animation: "owl",
+        },
+        {
+            place: "widgets",
+            label: words.widgetsHost.rowLabel,
+            detail: words.newTabFlow.widgetsDetail,
+            icon: "widget",
+            animation: "tickets",
+        },
+        {
+            place: "artifacts",
+            label: words.rows.artifacts,
+            detail: words.newTabFlow.artifactsDetail,
+            icon: "doc",
+            animation: "cloud-variation",
+        },
+        {
+            place: "activity",
+            label: words.rows.activity,
+            detail: words.newTabFlow.activityDetail,
+            icon: "feed",
+            animation: "llama",
+        },
+        {
+            place: "handbook",
+            label: words.handbook.handbook,
+            detail: words.newTabFlow.handbookDetail,
+            icon: "book",
+            animation: "seedling",
+        },
+        {
+            place: "memory",
+            label: words.rows.memory,
+            detail: words.newTabFlow.memoryDetail,
+            icon: "memory",
+            animation: "tree",
+        },
+        {
+            place: "files",
+            label: words.rows.files,
+            detail: words.newTabFlow.filesDetail,
+            icon: "vault",
+            animation: "closed-lock",
+        },
+    ];
+}
+
+/** The New Tab's places this window can open whose name, or what they hold, answers the query. */
+function placeRows(input: CommandPaletteInput): Ranked[] {
+    const places = input.places;
+    if (!places || places.size === 0) return [];
+    const query = input.query.trim().toLowerCase();
+    return commandPalettePlaces().flatMap((entry) => {
+        if (!places.has(entry.place)) return [];
+        const rank = rowRank(query, entry.label, entry.detail);
+        if (rank === undefined) return [];
+        return [
+            {
+                rank,
+                updatedAt: 0,
+                row: {
+                    kind: "command" as const,
+                    id: `place:${entry.place}`,
+                    title: entry.label,
+                    meta: entry.detail,
+                    glyph: { kind: "icon" as const, name: entry.icon },
+                    command: { kind: "placeOpen" as const, place: entry.place },
+                },
+            },
+        ];
+    });
+}
+
 /** The row that applies a downloaded update, offered only when one is waiting. */
 function updateRow(context: CommandPaletteContext): CommandPaletteCommandRow | undefined {
     const update = context.updateReady;
@@ -2439,6 +2564,11 @@ export function commandPaletteResults(input: CommandPaletteInput): CommandPalett
                 ),
             },
             {
+                id: "places" as const,
+                label: t().shell.newTabPicker.goTo,
+                rows: rankedOf(placeRows(input), SECTION_LIMIT),
+            },
+            {
                 id: "settings" as const,
                 label: t().common.word.settings,
                 rows: rankedOf(settingsSectionRows(input), SECTION_LIMIT),
@@ -2708,6 +2838,7 @@ function visitTimesShown(
 const NUMBERED_SECTIONS: ReadonlySet<CommandPaletteSectionId> = new Set([
     "recent",
     "results",
+    "places",
     "archived",
     "more",
     "mentions",

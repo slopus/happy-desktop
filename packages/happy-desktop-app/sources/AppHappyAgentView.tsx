@@ -605,11 +605,13 @@ import {
 import { HappyAgentVersionProvider } from "./HappyAgentVersionProvider";
 import {
     commandPaletteIndexMove,
+    commandPalettePlaces,
     commandPaletteResults,
     commandPaletteScopeLabel,
     commandPaletteRowAt,
     type CommandPaletteCommand,
     type CommandPaletteContext,
+    type CommandPalettePlace,
     type CommandPaletteRow,
     type CommandPaletteSettingRow,
     type CommandPaletteTab,
@@ -7854,6 +7856,49 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         />
     );
 
+    // The places a New Tab's Go to opens, each where this window can open it.
+    // The palette offers the same ones, so search reaches whatever Go to does.
+    const placeOpeners: Partial<Record<CommandPalettePlace, () => void>> = active
+        ? {
+              ...(props.onSpacesOpen ? { spaces: () => props.onSpacesOpen?.(active.id) } : {}),
+              ...(props.onSettingsSectionOpen
+                  ? { plugins: () => props.onSettingsSectionOpen?.("plugins") }
+                  : {}),
+              ...(props.onAutomationsOpen
+                  ? { automations: () => props.onAutomationsOpen?.(active.id) }
+                  : {}),
+              // The same three places the sidebar's first group opens, offered
+              // where it offers them.
+              ...(props.onWidgetsOpen && widgetsAvailable
+                  ? { widgets: () => props.onWidgetsOpen?.(active.id) }
+                  : {}),
+              ...(props.onArtifactsOpen && artifactsAvailable
+                  ? { artifacts: () => props.onArtifactsOpen?.() }
+                  : {}),
+              ...(props.onFeedOpen ? { activity: () => props.onFeedOpen?.() } : {}),
+              // The window's own pages: each joins the recents as it opens.
+              ...(props.onHandbookOpen && sidebarPlaces.handbook
+                  ? { handbook: () => handbookOpen() }
+                  : {}),
+              ...(props.onMemoryOpen && sidebarPlaces.memory
+                  ? {
+                        memory: () => {
+                            sidebarLayoutOpened(MEMORY_ITEM);
+                            props.onMemoryOpen?.(active.id);
+                        },
+                    }
+                  : {}),
+              ...(props.onFilesOpen && sidebarPlaces.files
+                  ? {
+                        files: () => {
+                            sidebarLayoutOpened(FILES_ITEM);
+                            props.onFilesOpen?.(active.id);
+                        },
+                    }
+                  : {}),
+          }
+        : {};
+
     // What the palette is about. The update is
     // offered only once it is downloaded and there is something to apply it
     // with, which is the same test the sidebar's own update control makes.
@@ -7934,6 +7979,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     };
     const paletteActions: HappyAgentPaletteActions = {
         appearance: props.appearance,
+        placeOpeners,
         attention: attentionStore,
         experiments: experimentsStore,
         happyAgentOnline: activeHappyAgentOnline,
@@ -8905,52 +8951,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                       active.session?.messagingChannel?.(channelId),
                                   onChannelOpen: (channelId: HappyMessagingChannelId) =>
                                       props.onMessagingChannelOpen?.(active.id, channelId),
-                                  ...(props.onSpacesOpen
-                                      ? { onSpacesOpen: () => props.onSpacesOpen?.(active.id) }
-                                      : {}),
-                                  ...(props.onSettingsSectionOpen
-                                      ? {
-                                            onPluginsOpen: () =>
-                                                props.onSettingsSectionOpen?.("plugins"),
-                                        }
-                                      : {}),
-                                  ...(props.onAutomationsOpen
-                                      ? {
-                                            onAutomationsOpen: () =>
-                                                props.onAutomationsOpen?.(active.id),
-                                        }
-                                      : {}),
-                                  // The same three places the sidebar's first group
-                                  // opens, offered where it offers them.
-                                  ...(props.onWidgetsOpen && widgetsAvailable
-                                      ? { onWidgetsOpen: () => props.onWidgetsOpen?.(active.id) }
-                                      : {}),
-                                  ...(props.onArtifactsOpen && artifactsAvailable
-                                      ? { onArtifactsOpen: () => props.onArtifactsOpen?.() }
-                                      : {}),
-                                  ...(props.onFeedOpen
-                                      ? { onActivityOpen: () => props.onFeedOpen?.() }
-                                      : {}),
-                                  // The window's own pages: each joins the recents as it opens.
-                                  ...(props.onHandbookOpen && sidebarPlaces.handbook
-                                      ? { onHandbookOpen: () => handbookOpen() }
-                                      : {}),
-                                  ...(props.onMemoryOpen && sidebarPlaces.memory
-                                      ? {
-                                            onMemoryOpen: () => {
-                                                sidebarLayoutOpened(MEMORY_ITEM);
-                                                props.onMemoryOpen?.(active.id);
-                                            },
-                                        }
-                                      : {}),
-                                  ...(props.onFilesOpen && sidebarPlaces.files
-                                      ? {
-                                            onFilesOpen: () => {
-                                                sidebarLayoutOpened(FILES_ITEM);
-                                                props.onFilesOpen?.(active.id);
-                                            },
-                                        }
-                                      : {}),
+                                  places: placeOpeners,
                               },
                           }
                         : {})}
@@ -9894,6 +9895,8 @@ interface HappyAgentPaletteActions {
     sidebarVisibility: HappyAgentSidebarVisibilityStore;
     titleShimmer: TitleShimmerStore;
     store: CommandPaletteStore;
+    /** The places a New Tab's Go to opens that this window can open, which a typed query finds by name. */
+    placeOpeners: Partial<Record<CommandPalettePlace, () => void>>;
     happyAgentOnline: () => boolean;
     onChatSelect(happyAgentId: string, groupId: string | undefined, chatId?: string): void;
     onFileSelect(
@@ -10218,6 +10221,11 @@ function HappyAgentCommandPalette(
         themes: appearance.themes,
         linkOpenPlacement: settings.linkOpenPlacement,
         titleShimmerEnabled: titleShimmer.titleShimmerEnabled,
+        places: new Set(
+            (Object.keys(props.placeOpeners) as CommandPalettePlace[]).filter(
+                (place) => props.placeOpeners[place] !== undefined,
+            ),
+        ),
     });
     const sections = results.sections.map(
         (section): CommandPaletteResultsSection => ({
@@ -10596,6 +10604,9 @@ function paletteCommandRun(
         case "settingsSectionOpen":
             if (props.onSettingsSectionOpen) props.onSettingsSectionOpen(command.section);
             else props.onSettingsOpen();
+            return;
+        case "placeOpen":
+            props.placeOpeners[command.place]?.();
             return;
         case "updateApply":
             props.onUpdateApply?.();
@@ -12916,94 +12927,22 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
               ...(newTabMessagingRefusal === undefined
                   ? {}
                   : { messagingUnavailable: newTabMessagingRefusal }),
-              // Six places in two rows. One this window cannot open stays,
-              // dimmed, so the rows keep their shape.
-              goTo: (
-                  [
-                      [
-                          "spaces",
-                          t().app.spaces.spaces,
-                          t().app.newTabFlow.spacesDetail,
-                          "space",
-                          "magic-wand",
-                          newTabHost.onSpacesOpen,
-                      ],
-                      [
-                          "plugins",
-                          t().app.newTabFlow.pluginsLabel,
-                          t().app.newTabFlow.pluginsDetail,
-                          "plugin",
-                          "sparkles",
-                          newTabHost.onPluginsOpen,
-                      ],
-                      [
-                          "automations",
-                          t().app.automata.automations,
-                          t().app.newTabFlow.automationsDetail,
-                          "zap",
-                          "owl",
-                          newTabHost.onAutomationsOpen,
-                      ],
-                      [
-                          "widgets",
-                          t().app.widgetsHost.rowLabel,
-                          t().app.newTabFlow.widgetsDetail,
-                          "widget",
-                          "tickets",
-                          newTabHost.onWidgetsOpen,
-                      ],
-                      [
-                          "artifacts",
-                          t().app.rows.artifacts,
-                          t().app.newTabFlow.artifactsDetail,
-                          "doc",
-                          "cloud-variation",
-                          newTabHost.onArtifactsOpen,
-                      ],
-                      [
-                          "activity",
-                          t().app.rows.activity,
-                          t().app.newTabFlow.activityDetail,
-                          "feed",
-                          "llama",
-                          newTabHost.onActivityOpen,
-                      ],
-                      [
-                          "handbook",
-                          t().app.handbook.handbook,
-                          t().app.newTabFlow.handbookDetail,
-                          "book",
-                          "seedling",
-                          newTabHost.onHandbookOpen,
-                      ],
-                      [
-                          "memory",
-                          t().app.rows.memory,
-                          t().app.newTabFlow.memoryDetail,
-                          "memory",
-                          "tree",
-                          newTabHost.onMemoryOpen,
-                      ],
-                      [
-                          "files",
-                          t().app.rows.files,
-                          t().app.newTabFlow.filesDetail,
-                          "vault",
-                          "closed-lock",
-                          newTabHost.onFilesOpen,
-                      ],
-                  ] as const
-              ).map(([id, label, detail, icon, animation, open]) => ({
-                  id,
-                  label,
-                  detail,
-                  icon,
-                  animation,
-                  ...(open ? {} : { unavailable: t().app.newTabFlow.notOnServer }),
-                  onOpen: () => {
-                      if (open) newTabLeave(open);
-                  },
-              })),
+              // One place this window cannot open stays, dimmed, so the rows
+              // keep their shape.
+              goTo: commandPalettePlaces().map(({ place, label, detail, icon, animation }) => {
+                  const open = newTabHost.places[place];
+                  return {
+                      id: place,
+                      label,
+                      detail,
+                      icon,
+                      animation,
+                      ...(open ? {} : { unavailable: t().app.newTabFlow.notOnServer }),
+                      onOpen: () => {
+                          if (open) newTabLeave(open);
+                      },
+                  };
+              }),
               channel: newTabChannelFinder(newTab, newTabMessaging, newTabStore),
               dm: newTabDmFinder(newTab, newTabMessaging, newTabStore),
           }
