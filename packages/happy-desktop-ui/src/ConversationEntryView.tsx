@@ -738,6 +738,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                     onSwitch={props.failure?.onSwitch}
                     {...(props.failure?.credit ? { credit: props.failure.credit } : {})}
                     onAddCredit={props.failure?.onAddCredit}
+                    onCapRaise={props.failure?.onCapRaise}
                     onSwitchOpen={props.failure?.onSwitchOpen}
                     onTargetChange={props.failure?.onTargetChange}
                     style={props.activityAuthor ? undefined : props.style}

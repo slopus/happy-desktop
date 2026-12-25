@@ -390,6 +390,24 @@ const screens: readonly Screen[] = [
         credits: { access: "denied", topUp: TOP_UP },
     },
     {
+        id: "usage-limit-capped",
+        label: "Spending cap reached · someone who may raise it: Raise cap, Retry and the switch",
+        entries: [...before, ...failed(creditsSpent)],
+        credits: { access: "allowed", account: "capped", topUp: TOP_UP },
+    },
+    {
+        id: "usage-limit-capped-ask",
+        label: "Spending cap reached · someone who can't raise it is told whom to ask",
+        entries: [...before, ...failed(creditsSpent)],
+        credits: { access: "denied", account: "capped", topUp: TOP_UP },
+    },
+    {
+        id: "usage-limit-credits-available",
+        label: "Spending cap raised since · the team can spend again, Retry leads",
+        entries: [...before, ...failed(creditsSpent)],
+        credits: { access: "allowed", account: "available", topUp: TOP_UP },
+    },
+    {
         id: "usage-limit-credits-added",
         label: "Credits spent · credit was added since, Retry leads",
         entries: [...before, ...failed(creditsSpent)],

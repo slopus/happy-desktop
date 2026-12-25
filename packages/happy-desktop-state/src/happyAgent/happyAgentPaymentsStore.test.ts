@@ -319,3 +319,22 @@ it("learns that the reader may no longer pay when a top-up is refused", async ()
     await vi.waitFor(() => expect(store.get().access).toBe("denied"));
     close();
 });
+
+it("says which read the account came from, so one held from before a failure is told apart", async () => {
+    const { asked, store, close } = topUps();
+    const reads = () => asked.filter((path) => path === "v0/payments").length;
+    // Subscribing has just begun a read: asking in the same task needs no other.
+    const first = store.accountRefresh();
+    await vi.waitFor(() => expect(store.get().accountRead).toBe(first));
+    expect(reads()).toBe(1);
+
+    const second = store.accountRefresh();
+    expect(store.get().accountRead).toBeLessThan(second);
+    // Asked again while that read is under way: only the next one is after this.
+    await Promise.resolve();
+    const third = store.accountRefresh();
+    expect(third).toBeGreaterThan(second);
+    await vi.waitFor(() => expect(store.get().accountRead).toBe(third));
+    expect(reads()).toBe(3);
+    close();
+});

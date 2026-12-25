@@ -786,6 +786,12 @@ export default translation<"it", typeof en>()({
             "I crediti Happy del tuo team sono esauriti. Chiedi a una persona titolare del server di aggiungere credito.",
         creditsAdded: "Il credito è stato aggiunto.",
         creditsAddedRetry: "Il credito è stato aggiunto. Riprova per continuare.",
+        creditsCapped:
+            "Il tuo team ha raggiunto il limite di spesa mensile. Aumentalo per continuare.",
+        creditsCappedAsk:
+            "Il tuo team ha raggiunto il limite di spesa mensile. Chiedi a una persona titolare del server di aumentarlo.",
+        creditsAvailable: "Il tuo team può di nuovo spendere i crediti Happy. Puoi continuare.",
+        raiseCap: "Aumenta limite",
         usageLimit: "Limite di utilizzo di {vendor} raggiunto.",
         usageLimitUntil: "Limite di utilizzo di {vendor} raggiunto fino a {time}.",
         poolOutOfUsage: "Tutti gli account in “{pool}” hanno esaurito l’utilizzo.",

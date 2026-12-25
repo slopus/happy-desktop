@@ -32,8 +32,11 @@
     color: var(--box-warning-text);
 }
 
-/* Credit was added since: the mark says so, and nothing is wrong any more. */
-.happy-conversation-error-card.happy-conversation-failure-card[data-credit="added"]
+/* The team can spend credit again: the mark says so, and nothing is wrong any more. */
+.happy-conversation-error-card.happy-conversation-failure-card:is(
+        [data-credit="added"],
+        [data-credit="available"]
+    )
     .happy-conversation-error-card__icon {
     color: var(--success);
 }

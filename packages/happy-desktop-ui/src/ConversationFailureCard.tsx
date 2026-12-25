@@ -29,6 +29,8 @@ export interface ConversationFailureActions {
     readonly onSwitch?: (target: ConversationSwitchTarget) => void;
     /** Buys credit, where the team's Happy credits ran out and `credit` is `add`. */
     readonly onAddCredit?: () => void;
+    /** Opens where the spending cap is raised, where `credit` is `capped`. */
+    readonly onCapRaise?: () => void;
 }
 
 export interface ConversationFailureCardProps extends ConversationFailureActions {
@@ -75,7 +77,7 @@ export interface ConversationFailureCardProps extends ConversationFailureActions
  * neutral hairline that stands out from the text column while its content
  * keeps that column, and the warning icon's tint its only colour. The message
  * is on top; under it one row of small buttons — Add credit when the team's
- * credits ran out, its own action, the switch split button, and Ask Chief of
+ * credits ran out or Raise cap when its spending cap stops it, its own action, the switch split button, and Ask Chief of
  * Staff. Once acted on, the card stays in the transcript and records what was
  * done.
  */
@@ -236,6 +238,7 @@ export function ConversationFailureCard(props: ConversationFailureCardProps) {
                 {layout.lineAction ||
                 layout.switchTargets ||
                 layout.addCredit ||
+                layout.raiseCap ||
                 layout.assistance ? (
                     <div
                         className="happy-conversation-failure-card__actions"
@@ -250,6 +253,16 @@ export function ConversationFailureCard(props: ConversationFailureCardProps) {
                                 variant="primary"
                             >
                                 {layout.addCredit.label}
+                            </Button>
+                        ) : null}
+                        {layout.raiseCap ? (
+                            <Button
+                                className="happy-conversation-failure-card__main-action"
+                                onClick={props.onCapRaise}
+                                size="small"
+                                variant="primary"
+                            >
+                                {layout.raiseCap.label}
                             </Button>
                         ) : null}
                         {layout.lineAction ? (

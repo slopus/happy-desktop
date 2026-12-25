@@ -712,6 +712,11 @@ export default source({
             "Your team’s Happy credits have run out. Ask a server owner to add credit.",
         creditsAdded: "Credit was added.",
         creditsAddedRetry: "Credit was added. Retry to keep going.",
+        creditsCapped: "Your team has reached its monthly spending cap. Raise it to keep going.",
+        creditsCappedAsk:
+            "Your team has reached its monthly spending cap. Ask a server owner to raise it.",
+        creditsAvailable: "Your team can spend its Happy credits again, so you can keep going.",
+        raiseCap: "Raise cap",
         usageLimit: "{vendor} usage limit reached.",
         usageLimitUntil: "{vendor} usage limit reached until {time}.",
         poolOutOfUsage: "Every account in “{pool}” is out of usage.",

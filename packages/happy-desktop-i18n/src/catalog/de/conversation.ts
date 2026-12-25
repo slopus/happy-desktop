@@ -725,6 +725,13 @@ export default translation<"de", typeof en>()({
             "Das Happy-Guthaben deines Teams ist aufgebraucht. Bitte eine Person mit Owner-Rolle auf diesem Server, Guthaben aufzuladen.",
         creditsAdded: "Das Guthaben wurde aufgeladen.",
         creditsAddedRetry: "Das Guthaben wurde aufgeladen. Versuche es erneut, um weiterzumachen.",
+        creditsCapped:
+            "Dein Team hat sein monatliches Ausgabenlimit erreicht. Erhöhe es, um weiterzumachen.",
+        creditsCappedAsk:
+            "Dein Team hat sein monatliches Ausgabenlimit erreicht. Bitte eine Person mit Owner-Rolle auf diesem Server, es zu erhöhen.",
+        creditsAvailable:
+            "Dein Team kann sein Happy-Guthaben wieder nutzen. Du kannst weitermachen.",
+        raiseCap: "Limit erhöhen",
         usageLimit: "Nutzungslimit von {vendor} erreicht.",
         usageLimitUntil: "Das Nutzungslimit von {vendor} ist bis {time} erreicht.",
         poolOutOfUsage: "Alle Konten in „{pool}“ haben ihr Nutzungslimit erreicht.",

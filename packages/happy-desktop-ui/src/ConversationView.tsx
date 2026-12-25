@@ -708,6 +708,15 @@ export interface ConversationFailureCredits {
     readonly access: "loading" | "allowed" | "denied" | "unknown";
     /** When the server last added credit, on the clock failures are dated by. */
     readonly addedAt?: number;
+    /**
+     * What the team's account says, once read since the current failure:
+     * `capped` when its monthly spending cap has nothing left, whatever the
+     * balance, and `available` when it has credit it may spend. Absent when it
+     * has no credit, or is not known.
+     */
+    readonly account?: "capped" | "available";
+    /** Opens where the spending cap is raised. */
+    readonly onCapRaise?: () => void;
     /** Buying credit, in a dialog over the conversation. */
     readonly topUp: CreditTopUpProps;
 }
@@ -739,13 +748,18 @@ function failureCredit(
     credits: ConversationFailureCredits | undefined,
 ): ConversationFailureCredit | undefined {
     if (credits === undefined || !conversationFailureCreditsSpent(failure)) return undefined;
+    // The cap first: credit bought under a cap already reached cannot be spent.
+    if (current && credits.account === "capped") {
+        if (credits.access === "allowed") return "capped";
+        if (credits.access === "denied") return "cappedAsk";
+    }
     // Whom to ask is said on every such card, so its words hold once it is history.
     if (credits.access === "denied") return "ask";
     if (!current || credits.access === "unknown") return undefined;
     if (credits.access === "loading") return "loading";
-    return occurredAt !== undefined && credits.addedAt !== undefined && credits.addedAt > occurredAt
-        ? "added"
-        : "add";
+    if (occurredAt !== undefined && credits.addedAt !== undefined && credits.addedAt > occurredAt)
+        return "added";
+    return credits.account === "available" ? "available" : "add";
 }
 
 /** The geometry-relevant part of a failure row's props, for the row-height model. */
@@ -1096,6 +1110,9 @@ export function ConversationView(props: ConversationViewProps) {
                     : {
                           credit,
                           ...(credit === "add" ? { onAddCredit: () => setTopUpFor(key) } : {}),
+                          ...(credit === "capped" && props.failureCredits?.onCapRaise
+                              ? { onCapRaise: props.failureCredits.onCapRaise }
+                              : {}),
                       })(
                 failureCredit(entry.failure, entry.occurredAt, current, props.failureCredits),
             ),
@@ -1393,6 +1410,7 @@ export function ConversationView(props: ConversationViewProps) {
                             props.failureActions?.onSwitch === undefined,
                             props.failureCredits?.access,
                             props.failureCredits?.addedAt,
+                            props.failureCredits?.account,
                             props.failureClock,
                             failureTargets,
                             currentFailureId,

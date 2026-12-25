@@ -710,6 +710,11 @@ export default translation<"ko", typeof en>()({
             "팀의 Happy 크레딧을 모두 사용했어요. 서버 소유자에게 크레딧 충전을 요청하세요.",
         creditsAdded: "크레딧이 충전되었어요.",
         creditsAddedRetry: "크레딧이 충전되었어요. 계속하려면 다시 시도하세요.",
+        creditsCapped: "팀이 월 지출 한도에 도달했어요. 계속하려면 한도를 올리세요.",
+        creditsCappedAsk:
+            "팀이 월 지출 한도에 도달했어요. 서버 소유자에게 한도를 올려 달라고 요청하세요.",
+        creditsAvailable: "팀이 Happy 크레딧을 다시 사용할 수 있어요. 이제 계속할 수 있어요.",
+        raiseCap: "한도 올리기",
         usageLimit: "{vendor} 사용량 한도에 도달했어요.",
         usageLimitUntil: "{vendor} 사용량 한도에 도달했어요. {time}까지 사용할 수 없어요.",
         poolOutOfUsage: "‘{pool}’의 모든 계정이 사용량을 모두 썼어요.",

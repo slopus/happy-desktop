@@ -804,6 +804,13 @@ export default translation<"fr", typeof en>()({
             "Les crédits Happy de votre équipe sont épuisés. Demandez à une personne propriétaire du serveur d’ajouter du crédit.",
         creditsAdded: "Du crédit a été ajouté.",
         creditsAddedRetry: "Du crédit a été ajouté. Réessayez pour continuer.",
+        creditsCapped:
+            "Votre équipe a atteint son plafond de dépenses mensuel. Augmentez-le pour continuer.",
+        creditsCappedAsk:
+            "Votre équipe a atteint son plafond de dépenses mensuel. Demandez à une personne propriétaire du serveur de l’augmenter.",
+        creditsAvailable:
+            "Votre équipe peut de nouveau dépenser ses crédits Happy. Vous pouvez continuer.",
+        raiseCap: "Augmenter le plafond",
         usageLimit: "Limite d’utilisation de {vendor} atteinte.",
         usageLimitUntil: "Limite d’utilisation de {vendor} atteinte jusqu’à {time}.",
         poolOutOfUsage: "Tous les comptes de «\u00a0{pool}\u00a0» ont épuisé leur quota.",

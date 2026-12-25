@@ -2001,6 +2001,7 @@ export function conversationRowHeight(
                     layout.lineAction ||
                     layout.switchTargets ||
                     layout.addCredit ||
+                    layout.raiseCap ||
                     layout.assistance
                         ? "actions"
                         : "",
@@ -2052,7 +2053,13 @@ export function conversationRowHeight(
                             FAILURE_SECTION_GAP +
                             errorTextHeight(layout.assistance.detail, measure, cache?.text);
                     /* The buttons never wrap: the switch gives way instead. */
-                    if (layout.lineAction || layout.switchTargets || layout.assistance)
+                    if (
+                        layout.lineAction ||
+                        layout.switchTargets ||
+                        layout.addCredit ||
+                        layout.raiseCap ||
+                        layout.assistance
+                    )
                         height += FAILURE_SECTION_GAP + SMALL_BUTTON_HEIGHT + FAILURE_ACTIONS_FOOT;
                     return height;
                 },

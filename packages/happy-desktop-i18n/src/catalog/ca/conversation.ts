@@ -787,6 +787,13 @@ export default translation<"ca", typeof en>()({
             "S’han esgotat els crèdits de Happy del teu equip. Demana a una persona titular del servidor que afegeixi crèdit.",
         creditsAdded: "S’ha afegit crèdit.",
         creditsAddedRetry: "S’ha afegit crèdit. Torna-ho a provar per continuar.",
+        creditsCapped:
+            "El teu equip ha arribat al límit de despesa mensual. Augmenta’l per continuar.",
+        creditsCappedAsk:
+            "El teu equip ha arribat al límit de despesa mensual. Demana a una persona titular del servidor que l’augmenti.",
+        creditsAvailable:
+            "El teu equip pot tornar a gastar els crèdits de Happy, així que pots continuar.",
+        raiseCap: "Augmenta el límit",
         usageLimit: "{vendor}: s'ha arribat al límit d'ús.",
         usageLimitUntil: "{vendor}: s'ha arribat al límit d'ús fins a {time}.",
         poolOutOfUsage: "Tots els comptes de «{pool}» han esgotat l'ús.",

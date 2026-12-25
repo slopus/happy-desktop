@@ -1278,6 +1278,56 @@ it("tells a reader who may not pay whom to ask, with no payment button", async (
     );
 });
 
+it("sends a reader to raise a reached spending cap instead of adding credit, until the team can spend again", async () => {
+    const onCapRaise = vi.fn();
+    const credits = { access: "allowed", onCapRaise, topUp: topUp() } as const;
+    const shown = creditsRender(spent(), credits);
+    await shown.view.ready();
+    // Not known to be capped: Add credit, as ever.
+    await expect
+        .poll(() => shown.row())
+        .toEqual(["Add credit:primary", "Retry:secondary", ...SWITCH]);
+    const height = shown.card()!.getBoundingClientRect().height;
+    shown.press("Add credit");
+    await expect.poll(() => shown.dialog()).not.toBeNull();
+
+    // Capped takes the top-up away, even one with credit added since.
+    shown.set({ ...credits, account: "capped", addedAt: 200 });
+    await expect
+        .poll(() => shown.row())
+        .toEqual(["Raise cap:primary", "Retry:secondary", ...SWITCH]);
+    expect(shown.dialog()).toBeNull();
+    expect(shown.message()).toBe(
+        "Your team has reached its monthly spending cap. Raise it to keep going.",
+    );
+    expect(shown.card()!.getBoundingClientRect().height).toBe(height);
+    shown.press("Raise cap");
+    expect(onCapRaise).toHaveBeenCalledOnce();
+    shown.press("Retry");
+    expect(shown.onRetry).toHaveBeenCalledOnce();
+    shown.press("Switch to claude_work");
+    expect(shown.onSwitch).toHaveBeenCalledOnce();
+
+    shown.set({ ...credits, account: "available" });
+    await expect.poll(() => shown.row()).toEqual(["Retry:primary", ...SWITCH]);
+    expect(shown.message()).toBe(
+        "Your team can spend its Happy credits again, so you can keep going.",
+    );
+});
+
+it("tells a reader who may not raise a reached spending cap whom to ask", async () => {
+    const shown = creditsRender(spent(), {
+        access: "denied",
+        account: "capped",
+        topUp: topUp(),
+    });
+    await shown.view.ready();
+    await expect.poll(() => shown.row()).toEqual(["Retry:secondary", ...SWITCH]);
+    expect(shown.message()).toBe(
+        "Your team has reached its monthly spending cap. Ask a server owner to raise it.",
+    );
+});
+
 it("leaves an ordinary usage limit as it was for a reader who may pay", async () => {
     const { creditsSpent: _spent, ...ordinary } = spent() as Extract<
         ConversationFailure,
@@ -1290,7 +1340,15 @@ it("leaves an ordinary usage limit as it was for a reader who may pay", async ()
 });
 
 it.each([360, 720])("models a spent-credits card exactly at %ipx", async (width) => {
-    for (const credit of ["loading", "add", "ask", "added"] as const) {
+    for (const credit of [
+        "loading",
+        "add",
+        "ask",
+        "capped",
+        "cappedAsk",
+        "added",
+        "available",
+    ] as const) {
         const view = createRenderer();
         const failure = spent();
         view.render(

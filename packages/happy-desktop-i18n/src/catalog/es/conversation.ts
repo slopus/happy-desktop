@@ -791,6 +791,12 @@ export default translation<"es", typeof en>()({
             "Se agotaron los créditos de Happy de tu equipo. Pide a alguien con el rol de titular del servidor que añada crédito.",
         creditsAdded: "Se añadió crédito.",
         creditsAddedRetry: "Se añadió crédito. Reintenta para continuar.",
+        creditsCapped: "Tu equipo alcanzó su límite de gasto mensual. Auméntalo para continuar.",
+        creditsCappedAsk:
+            "Tu equipo alcanzó su límite de gasto mensual. Pide a alguien con el rol de titular del servidor que lo aumente.",
+        creditsAvailable:
+            "Tu equipo puede volver a gastar sus créditos de Happy, así que puedes continuar.",
+        raiseCap: "Aumentar límite",
         usageLimit: "Se alcanzó el límite de uso de {vendor}.",
         usageLimitUntil: "Se alcanzó el límite de uso de {vendor} hasta {time}.",
         poolOutOfUsage: "Todas las cuentas de “{pool}” se quedaron sin uso.",

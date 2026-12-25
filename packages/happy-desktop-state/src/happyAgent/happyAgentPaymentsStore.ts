@@ -102,6 +102,8 @@ export interface HappyAgentPaymentsSnapshot {
     /** Happy credit subscriptions can be managed even without Stripe. */
     readonly subscriptions?: HappyAgentSubscriptionsSnapshot;
     readonly account?: HappyAgentPaymentsAccount;
+    /** Which read `account` came from, as `accountRefresh` counts them. */
+    readonly accountRead?: number;
     readonly ledger: {
         readonly entries: readonly HappyAgentPaymentsEntry[];
         /** Where the next older page starts; null when there is none. */
@@ -157,6 +159,12 @@ export interface HappyAgentPaymentsStore {
     /** Only the open Billing page needs to read phone numbers and inboxes. */
     billingSubscribe(listener: () => void): () => void;
     billingFocus(): void;
+    /**
+     * Reads the account again and says which read that is: once `accountRead`
+     * has come to it, the account is as it was after this call. Spending is
+     * not announced, so what was held before a turn failed says nothing of why.
+     */
+    accountRefresh(): number;
     subscriptionChange(change: HappyAgentSubscriptionChange): void;
     topUpPresetSelect(minor: number): void;
     topUpCustomSelect(): void;
@@ -383,6 +391,9 @@ export function happyAgentPaymentsStoreCreate(deps: {
     let disposed = false;
     let reading = false;
     let readAgain = false;
+    /** How many reads were begun, and whether the last began in this very task. */
+    let reads = 0;
+    let readStarting = false;
     let follow: AbortController | undefined;
     let billingReaders = 0;
     let subscriptionRead: AbortController | undefined;
@@ -534,7 +545,7 @@ export function happyAgentPaymentsStoreCreate(deps: {
         else if (topUp.state === "ended") set({ endedTopUpId: id });
     };
 
-    const read = async (): Promise<void> => {
+    const read = async (number: number): Promise<void> => {
         const granted = recordOf(await deps.request("GET", "v0/permissions"))?.granted;
         if (disposed) return;
         if (!Array.isArray(granted) || !granted.includes(MANAGE_PERMISSION)) {
@@ -584,6 +595,7 @@ export function happyAgentPaymentsStoreCreate(deps: {
                 loading: false,
                 available: true,
                 account,
+                accountRead: number,
                 ledger: {
                     entries: referencesPreserve(
                         current.ledger.entries,
@@ -615,7 +627,12 @@ export function happyAgentPaymentsStoreCreate(deps: {
         }
         reading = true;
         readAgain = false;
-        void read()
+        reads += 1;
+        readStarting = true;
+        queueMicrotask(() => {
+            readStarting = false;
+        });
+        void read(reads)
             .catch((error: unknown) => {
                 if (
                     error instanceof HappyCloudRequestRefusal &&
@@ -736,6 +753,14 @@ export function happyAgentPaymentsStoreCreate(deps: {
         subscribe: (listener) => subscribe(listener),
         billingSubscribe: (listener) => subscribe(listener, true),
         billingFocus: load,
+        accountRefresh() {
+            // One begun just now, as by subscribing, is already after this call.
+            if (readStarting) return reads;
+            // Behind a read under way, another is queued.
+            const next = reads + 1;
+            load();
+            return next;
+        },
         subscriptionChange,
         topUpPresetSelect(minor) {
             if (!Number.isInteger(minor)) return;
@@ -917,6 +942,7 @@ export const happyAgentPaymentsStoreNoop: HappyAgentPaymentsStore = {
     subscribe: () => () => undefined,
     billingSubscribe: () => () => undefined,
     billingFocus: () => undefined,
+    accountRefresh: () => 0,
     subscriptionChange: () => undefined,
     topUpPresetSelect: () => undefined,
     topUpCustomSelect: () => undefined,

@@ -38,15 +38,44 @@ export interface ConversationFailureClock {
  *   held, so none of them moves once it is known.
  * - `add`: they may pay, and Add credit is the card's main action.
  * - `ask`: they may not, and are told whom to ask.
+ * - `capped`: the team reached its monthly spending cap, which more credit
+ *   does not lift. They may raise it, and that is the main action.
+ * - `cappedAsk`: the same, for a reader who may not raise it.
  * - `added`: the server added credit since, and Retry is the main action.
+ * - `available`: the team can spend its credit again, as once its cap was
+ *   raised, and Retry is the main action.
  *
  * Absent where none of it is known: the card then offers what any does.
  */
-export type ConversationFailureCredit = "loading" | "add" | "ask" | "added";
+export type ConversationFailureCredit =
+    | "loading"
+    | "add"
+    | "ask"
+    | "capped"
+    | "cappedAsk"
+    | "added"
+    | "available";
 
 /** Whether a failure is the team's prepaid Happy credits running out. */
 export function conversationFailureCreditsSpent(failure: ConversationFailure): boolean {
     return failure.kind === "usage_limit" && failure.creditsSpent === true;
+}
+
+/** What a spent-credits card says while it may still be acted on, and Retry's part in it. */
+function creditMessage(credit: ConversationFailureCredit | undefined, retry: boolean): string {
+    const words = t().conversation.failure;
+    switch (credit) {
+        case "capped":
+            return words.creditsCapped;
+        case "cappedAsk":
+            return words.creditsCappedAsk;
+        case "added":
+            return retry ? words.creditsAddedRetry : words.creditsAdded;
+        case "available":
+            return words.creditsAvailable;
+        default:
+            return words.creditsSpent;
+    }
 }
 
 const text = (value: string): ConversationFailureSegment => ({ kind: "text", text: value });
@@ -139,10 +168,8 @@ export function conversationFailureMessage(
                     text(
                         options.credit === "ask"
                             ? words.creditsSpentAsk
-                            : options.credit === "added" && failure.resolution === undefined
-                              ? options.retry
-                                  ? words.creditsAddedRetry
-                                  : words.creditsAdded
+                            : failure.resolution === undefined
+                              ? creditMessage(options.credit, options.retry === true)
                               : words.creditsSpent,
                     ),
                 ];
@@ -306,7 +333,9 @@ export interface ConversationFailureCardLayout {
     readonly switchTargets?: readonly ConversationSwitchTarget[];
     /** Add credit, the main action when the team's Happy credits ran out and the reader may pay. */
     readonly addCredit?: { readonly label: string };
-    /** The message's own button is the main action: credit was added since. */
+    /** Raise cap, the main action when the monthly spending cap stops the team and the reader may raise it. */
+    readonly raiseCap?: { readonly label: string };
+    /** The message's own button is the main action: the team can spend credit again. */
     readonly lineActionPrimary?: true;
     /** The buttons' room is held, unseen, until what the reader may do is known. */
     readonly held?: true;
@@ -320,7 +349,8 @@ export interface ConversationFailureCardLayout {
  * offers nothing; one the conversation has moved past offers only Ask Chief of
  * Staff. Otherwise the switch is offered when the live catalog has another
  * account to move to, between the message's own action and Ask Chief of Staff,
- * and Add credit goes first when the team's Happy credits ran out.
+ * and Add credit goes first when the team's Happy credits ran out, or Raise
+ * cap when its spending cap is what stops it.
  */
 export function conversationFailureCardLayout(
     failure: ConversationFailure,
@@ -356,7 +386,10 @@ export function conversationFailureCardLayout(
         ...(credit === "add"
             ? { addCredit: { label: t().settingsAccess.payments.addCredit } }
             : {}),
-        ...(credit === "added" && lineAction ? { lineActionPrimary: true as const } : {}),
+        ...(credit === "capped" ? { raiseCap: { label: t().conversation.failure.raiseCap } } : {}),
+        ...((credit === "added" || credit === "available") && lineAction
+            ? { lineActionPrimary: true as const }
+            : {}),
         ...(credit === "loading" ? { held: true as const } : {}),
         ...(lineAction ? { lineAction } : {}),
         ...(switchTargets ? { switchTargets } : {}),

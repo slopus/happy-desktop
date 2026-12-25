@@ -712,6 +712,12 @@ export default translation<"ja", typeof en>()({
             "チームの Happy クレジットがなくなりました。サーバーのオーナーにクレジットの追加を依頼してください。",
         creditsAdded: "クレジットが追加されました。",
         creditsAddedRetry: "クレジットが追加されました。続けるには再試行してください。",
+        creditsCapped: "チームが月間利用上限に達しました。続けるには上限を引き上げてください。",
+        creditsCappedAsk:
+            "チームが月間利用上限に達しました。サーバーのオーナーに上限の引き上げを依頼してください。",
+        creditsAvailable:
+            "チームの Happy クレジットを再び利用できるようになりました。続行できます。",
+        raiseCap: "上限を引き上げる",
         usageLimit: "{vendor}の使用量の上限に達しました。",
         usageLimitUntil: "{vendor}の使用量の上限に達しました（{time}まで）。",
         poolOutOfUsage: "「{pool}」のすべてのアカウントが使用量の上限に達しています。",

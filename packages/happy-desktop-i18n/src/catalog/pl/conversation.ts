@@ -835,6 +835,13 @@ export default translation<"pl", typeof en>()({
             "Środki Happy Twojego zespołu się skończyły. Poproś właściciela serwera o dodanie środków.",
         creditsAdded: "Środki zostały dodane.",
         creditsAddedRetry: "Środki zostały dodane. Spróbuj ponownie, aby kontynuować.",
+        creditsCapped:
+            "Twój zespół osiągnął miesięczny limit wydatków. Zwiększ go, aby kontynuować.",
+        creditsCappedAsk:
+            "Twój zespół osiągnął miesięczny limit wydatków. Poproś właściciela serwera o jego zwiększenie.",
+        creditsAvailable:
+            "Twój zespół znów może korzystać ze środków Happy, więc możesz kontynuować.",
+        raiseCap: "Zwiększ limit",
         usageLimit: "{vendor}: osiągnięto limit użycia.",
         usageLimitUntil: "{vendor}: osiągnięto limit użycia do {time}.",
         poolOutOfUsage: "Każde konto w „{pool}” wyczerpało limit.",

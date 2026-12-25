@@ -80,7 +80,11 @@ import {
     type ReactNode,
 } from "react";
 import type { ConversationSummary } from "happy-desktop-state";
-import { conversationGenUiHostCreate } from "./conversationGenUiHost";
+import {
+    conversationGenUiHostCreate,
+    GEN_UI_BILLING_SETTINGS_PAGE,
+    genUiSettingsPageOpen,
+} from "./conversationGenUiHost";
 import { LinkPreviewsContext, useLinkPreviews, type LinkPreviewsHost } from "./linkPreviews";
 import {
     FileDownloadContext,
@@ -618,7 +622,7 @@ import {
 } from "./commandPaletteResults";
 import { openExternalLink } from "./externalLink";
 import { appConversationCredits } from "./components/appConversationCredits";
-import { paymentsReturning } from "./components/paymentsReturning";
+import { paymentsSinceFailure } from "./components/paymentsSinceFailure";
 import { happyNetworkPortalSignInOpen } from "./happyNetworkBrowser";
 import {
     BUG_REPORT_DISCORD_URL,
@@ -18878,17 +18882,23 @@ function HappyAgentConversationSurface(props: {
     // The team's payments, read only while the transcript holds a turn its
     // Happy credits did not cover.
     const payments = use(ConversationPaymentsContext);
-    const paymentsStore =
-        payments &&
-        conversation.entries.some(
-            (entry) =>
-                entry.kind === "notice" &&
-                entry.variant !== "compute" &&
-                entry.failure?.kind === "usage_limit" &&
-                entry.failure.creditsSpent === true,
-        )
-            ? paymentsReturning(payments.store)
+    const spentFailureId = payments
+        ? conversation.entries
+              .flatMap((entry) =>
+                  entry.kind === "notice" &&
+                  entry.variant !== "compute" &&
+                  entry.failure?.kind === "usage_limit" &&
+                  entry.failure.creditsSpent === true
+                      ? [entry.id]
+                      : [],
+              )
+              .at(-1)
+        : undefined;
+    const paymentsSince =
+        payments && spentFailureId !== undefined
+            ? paymentsSinceFailure(payments.store, spentFailureId)
             : undefined;
+    const paymentsStore = paymentsSince?.store;
     const paymentsRead = paymentsStore ?? happyAgentPaymentsStoreNoop;
     const paymentsSnapshot = useSyncExternalStore(
         paymentsRead.subscribe,
@@ -19436,12 +19446,21 @@ function HappyAgentConversationSurface(props: {
                               },
                           }),
                 }}
-                {...(payments && paymentsStore
+                {...(payments && paymentsSince
                     ? {
                           failureCredits: appConversationCredits(
                               paymentsSnapshot,
-                              paymentsStore,
+                              paymentsSince.store,
                               payments.open,
+                              {
+                                  accountCurrent: paymentsSince.accountCurrent(paymentsSnapshot),
+                                  // The cap is raised in Settings › Billing.
+                                  onCapRaise: () =>
+                                      genUiSettingsPageOpen(
+                                          GEN_UI_BILLING_SETTINGS_PAGE,
+                                          genUiMachine.settingsLinks,
+                                      ),
+                              },
                           ),
                       }
                     : {})}

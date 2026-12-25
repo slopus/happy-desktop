@@ -73,7 +73,10 @@ function Screen(props: {
 }) {
     const store = paymentsReturning(props.store);
     const snapshot = useSyncExternalStore(store.subscribe, store.get);
-    const credits = appConversationCredits(snapshot, store, props.open);
+    const credits = appConversationCredits(snapshot, store, props.open, {
+        accountCurrent: true,
+        onCapRaise: () => undefined,
+    });
     return (
         <>
             <output>{`${credits.access} ${String(credits.addedAt ?? "none")}`}</output>
