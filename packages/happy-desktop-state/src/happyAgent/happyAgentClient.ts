@@ -3,6 +3,7 @@ import {
     happyAgentSharesStoreCreate,
     type HappyAgentSharesStore,
 } from "./happyAgentSharesStore.js";
+import { happyAgentSidebarFolderIdOf } from "./happyAgentSidebarLayout.js";
 import {
     happyAgentPictureCropStoreCreate,
     type HappyAgentPictureCropStore,
@@ -2911,6 +2912,13 @@ export function happyAgentWorkspaceClientCreate(
                 idCreate: () => globalThis.crypto.randomUUID(),
                 splitsOffered: () =>
                     happyAgentHealthCapability(deps.connection.sync.health(), "sidebarSplits"),
+                foldersOffered: () =>
+                    happyAgentHealthCapability(deps.connection.sync.health(), "sidebarFolders"),
+                folderSharesOffered: () =>
+                    happyAgentHealthCapability(
+                        deps.connection.sync.health(),
+                        "sidebarFolderShares",
+                    ),
             });
             return sidebarLayoutStore;
         },
@@ -2953,6 +2961,14 @@ export function happyAgentWorkspaceClientCreate(
                 ...(request === undefined
                     ? {}
                     : { dmOpen: (userIds) => messagingOf(request).store.dmOpen(userIds) }),
+                // A folder is shared through the sidebar that holds it.
+                itemShare: async (item, userIds) => {
+                    const layout = sidebarLayoutStore;
+                    const folderId = happyAgentSidebarFolderIdOf(item);
+                    if (!layout || folderId === undefined)
+                        throw new UserError(t().app.sidebar.folderNotSaved);
+                    await layout.folderShare(folderId, userIds);
+                },
             });
             return sharesStore;
         },

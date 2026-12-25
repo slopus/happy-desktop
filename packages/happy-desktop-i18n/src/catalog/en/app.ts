@@ -877,6 +877,12 @@ export default source({
         addIcons: "Add pinned icons",
         addAvatars: "Add large avatars",
         deleteSpace: "Delete space",
+        folderName: "Folder",
+        newFolder: "New folder",
+        addToFolder: "Add to folder",
+        removeFromFolder: "Remove from folder",
+        ungroup: "Ungroup",
+        folderNotSaved: "This folder isn't saved yet. Try again in a moment.",
     },
     size: {
         bytes: "{size} B",

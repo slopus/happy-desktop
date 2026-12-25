@@ -229,6 +229,7 @@ export default translation<"ja", typeof en>()({
         openInApp: "Happy アプリで開いてください。",
         sharedWithYou: select("kind", {
             space: "Space が共有されました",
+            folder: "フォルダが共有されました",
             agent: "エージェントが共有されました",
             artifact: "アーティファクトが共有されました",
             workspace: "ワークスペースが共有されました",
@@ -258,6 +259,7 @@ export default translation<"ja", typeof en>()({
     webLink: {
         noun: select("kind", {
             space: "Space",
+            folder: "フォルダ",
             agent: "エージェント",
             artifact: "アーティファクト",
             workspace: "ワークスペース",

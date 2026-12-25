@@ -971,6 +971,12 @@ export default translation<"pl", typeof en>()({
         addIcons: "Dodaj przypięte ikony",
         addAvatars: "Dodaj duże awatary",
         deleteSpace: "Usuń Space",
+        folderName: "Folder",
+        newFolder: "Nowy folder",
+        addToFolder: "Dodaj do folderu",
+        removeFromFolder: "Usuń z folderu",
+        ungroup: "Rozgrupuj",
+        folderNotSaved: "Ten folder nie jest jeszcze zapisany. Spróbuj ponownie za chwilę.",
     },
     size: {
         bytes: "{size} B",

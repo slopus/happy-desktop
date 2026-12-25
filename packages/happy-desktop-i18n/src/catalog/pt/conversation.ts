@@ -1288,6 +1288,7 @@ export default translation<"pt", typeof en>()({
         },
         untitled: "Sem título",
         settings: "Configurações",
+        folder: "Pasta",
         untitledArtifact: "Artefato sem título",
         showFull: "Mostrar tudo",
         showLess: "Mostrar menos",

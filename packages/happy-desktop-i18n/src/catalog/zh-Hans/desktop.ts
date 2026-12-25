@@ -214,6 +214,7 @@ export default translation<"zh-Hans", typeof en>()({
         openInApp: "请在 Happy 应用中打开。",
         sharedWithYou: select("kind", {
             space: "有人与你共享了一个 Space",
+            folder: "有人与你分享了一个文件夹",
             agent: "有人与你共享了一个智能体",
             artifact: "有人与你共享了一个产物",
             workspace: "有人与你共享了一个工作区",
@@ -243,6 +244,7 @@ export default translation<"zh-Hans", typeof en>()({
     webLink: {
         noun: select("kind", {
             space: "一个 Space",
+            folder: "一个文件夹",
             agent: "一个智能体",
             artifact: "一个产物",
             workspace: "一个工作区",

@@ -1196,6 +1196,7 @@ export default source({
         },
         untitled: "Untitled",
         settings: "Settings",
+        folder: "Folder",
         untitledArtifact: "Untitled artifact",
         showFull: "Show full",
         showLess: "Show less",

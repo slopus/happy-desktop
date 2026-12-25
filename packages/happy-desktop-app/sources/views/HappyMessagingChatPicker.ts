@@ -87,11 +87,19 @@ export function messagingChatPickerList(
     const chatRow = (entry: HappyMessagingJoinedChannel): CommandPaletteCommandRow => {
         const { lastMessage, channel } = entry;
         const at = lastMessage?.createdAt ?? channel.lastMessageAt;
+        // The direct message with the person something could not be shared with says why.
+        const others = channel.dmUserIds?.filter((id) => id !== viewerId) ?? [];
+        const error =
+            others.length === 1 && dialog.person?.userId === others[0]
+                ? dialog.person.error
+                : undefined;
         return {
             ...rowOf(channel.id, messagingChannelRow(entry, snapshot)),
-            ...(lastMessage
-                ? { preview: messagingLastMessagePreview(lastMessage, people, viewerId) }
-                : {}),
+            ...(error
+                ? { preview: error.message, previewTone: "danger" as const }
+                : lastMessage
+                  ? { preview: messagingLastMessagePreview(lastMessage, people, viewerId) }
+                  : {}),
             ...(at === null ? {} : { time: localListTime(at, dialog.openedAt) }),
         };
     };

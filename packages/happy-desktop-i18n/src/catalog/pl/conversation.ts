@@ -1347,6 +1347,7 @@ export default translation<"pl", typeof en>()({
         },
         untitled: "Bez tytułu",
         settings: "Ustawienia",
+        folder: "Folder",
         untitledArtifact: "Artefakt bez tytułu",
         showFull: "Pokaż całość",
         showLess: "Pokaż mniej",

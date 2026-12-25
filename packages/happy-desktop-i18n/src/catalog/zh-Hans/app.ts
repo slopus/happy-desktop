@@ -863,6 +863,12 @@ export default translation<"zh-Hans", typeof en>()({
         addIcons: "添加固定图标",
         addAvatars: "添加大头像",
         deleteSpace: "删除 Space",
+        folderName: "文件夹",
+        newFolder: "新建文件夹",
+        addToFolder: "添加到文件夹",
+        removeFromFolder: "移出文件夹",
+        ungroup: "取消分组",
+        folderNotSaved: "此文件夹尚未保存。请稍后再试。",
     },
     size: {
         bytes: "{size} B",

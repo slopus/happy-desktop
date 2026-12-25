@@ -1183,6 +1183,7 @@ export default translation<"zh-Hans", typeof en>()({
         },
         untitled: "未命名",
         settings: "设置",
+        folder: "文件夹",
         untitledArtifact: "未命名产物",
         showFull: "显示全部",
         showLess: "收起",

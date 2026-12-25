@@ -40,6 +40,7 @@ import {
     happyAgentComputerMonitorPageOf,
     happyAgentHandbookLinkParse,
     happyAgentSpaceLinkParse,
+    happyAgentSidebarFolderKey,
     happyMessageLinkParse,
     happyAgentSpaceIdValid,
     happyAgentSidebarItemKeyRead,
@@ -2163,6 +2164,17 @@ export function happyAgentRouterHappyLinkOpen(
                     ?.vault(surfaceId as HappyAgentSurfaceId)
                     .pathOpen(path),
             );
+        return LINK_OPENED;
+    }
+    // A sidebar folder joins the reader's sidebar, on top of the recents of
+    // the space on screen unless it already stands there, and opens there.
+    if (link.type === "folder") {
+        const layout = session.sidebarLayout?.();
+        if (!layout?.get().foldersOffered) return linkRefused("unsupported");
+        const key = happyAgentSidebarFolderKey(link.folderId);
+        layout.folderOpen(link.folderId);
+        layout.itemSeen(key);
+        context.sidebarCollapse?.rowReveal(key, [key]);
         return LINK_OPENED;
     }
     // A Space and a message were read above by their own parsers.

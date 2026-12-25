@@ -955,6 +955,12 @@ export default translation<"fr", typeof en>()({
         addIcons: "Ajouter des icônes épinglées",
         addAvatars: "Ajouter de grands avatars",
         deleteSpace: "Supprimer l’espace",
+        folderName: "Dossier",
+        newFolder: "Nouveau dossier",
+        addToFolder: "Ajouter à un dossier",
+        removeFromFolder: "Retirer du dossier",
+        ungroup: "Dégrouper",
+        folderNotSaved: "Ce dossier n’est pas encore enregistré. Réessayez dans un instant.",
     },
     size: {
         bytes: "{size}\u00a0o",

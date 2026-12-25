@@ -945,6 +945,12 @@ export default translation<"es", typeof en>()({
         addIcons: "Añadir iconos fijados",
         addAvatars: "Añadir avatares grandes",
         deleteSpace: "Eliminar espacio",
+        folderName: "Carpeta",
+        newFolder: "Nueva carpeta",
+        addToFolder: "Añadir a carpeta",
+        removeFromFolder: "Quitar de la carpeta",
+        ungroup: "Desagrupar",
+        folderNotSaved: "Esta carpeta aún no se ha guardado. Vuelve a intentarlo en un momento.",
     },
     size: {
         bytes: "{size} B",

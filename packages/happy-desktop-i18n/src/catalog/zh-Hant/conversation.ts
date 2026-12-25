@@ -1183,6 +1183,7 @@ export default translation<"zh-Hant", typeof en>()({
         },
         untitled: "未命名",
         settings: "設定",
+        folder: "資料夾",
         untitledArtifact: "未命名產物",
         showFull: "顯示全部",
         showLess: "收合",

@@ -1310,6 +1310,7 @@ export default translation<"fr", typeof en>()({
         },
         untitled: "Sans titre",
         settings: "Réglages",
+        folder: "Dossier",
         untitledArtifact: "Artefact sans titre",
         showFull: "Tout afficher",
         showLess: "Afficher moins",

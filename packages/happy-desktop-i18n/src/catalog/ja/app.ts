@@ -886,6 +886,13 @@ export default translation<"ja", typeof en>()({
         addIcons: "ピン留めアイコンを追加",
         addAvatars: "大きいアバターを追加",
         deleteSpace: "スペースを削除",
+        folderName: "フォルダ",
+        newFolder: "新規フォルダ",
+        addToFolder: "フォルダに追加",
+        removeFromFolder: "フォルダから取り出す",
+        ungroup: "グループ解除",
+        folderNotSaved:
+            "このフォルダーはまだ保存されていません。少し待ってからもう一度お試しください。",
     },
     size: {
         bytes: "{size} B",

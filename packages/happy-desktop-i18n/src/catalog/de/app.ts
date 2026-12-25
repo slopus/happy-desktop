@@ -908,6 +908,12 @@ export default translation<"de", typeof en>()({
         addIcons: "Angeheftete Symbole hinzufügen",
         addAvatars: "Große Avatare hinzufügen",
         deleteSpace: "Space löschen",
+        folderName: "Ordner",
+        newFolder: "Neuer Ordner",
+        addToFolder: "Zu Ordner hinzufügen",
+        removeFromFolder: "Aus Ordner entfernen",
+        ungroup: "Gruppierung aufheben",
+        folderNotSaved: "Dieser Ordner ist noch nicht gespeichert. Versuche es gleich noch einmal.",
     },
     size: {
         bytes: "{size} B",

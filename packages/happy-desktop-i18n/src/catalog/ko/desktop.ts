@@ -221,6 +221,7 @@ export default translation<"ko", typeof en>()({
         openInApp: "Happy 앱에서 여세요.",
         sharedWithYou: select("kind", {
             space: "누군가 스페이스를 공유했어요",
+            folder: "누군가 폴더를 공유했어요",
             agent: "누군가 에이전트를 공유했어요",
             artifact: "누군가 아티팩트를 공유했어요",
             workspace: "누군가 워크스페이스를 공유했어요",
@@ -250,6 +251,7 @@ export default translation<"ko", typeof en>()({
     webLink: {
         noun: select("kind", {
             space: "스페이스",
+            folder: "폴더",
             agent: "에이전트",
             artifact: "아티팩트",
             workspace: "워크스페이스",

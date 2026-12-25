@@ -933,6 +933,12 @@ export default translation<"pt", typeof en>()({
         addIcons: "Adicionar ícones fixados",
         addAvatars: "Adicionar avatares grandes",
         deleteSpace: "Apagar espaço",
+        folderName: "Pasta",
+        newFolder: "Nova pasta",
+        addToFolder: "Adicionar à pasta",
+        removeFromFolder: "Remover da pasta",
+        ungroup: "Desagrupar",
+        folderNotSaved: "Esta pasta ainda não foi salva. Tente de novo daqui a pouco.",
     },
     size: {
         bytes: "{size} B",

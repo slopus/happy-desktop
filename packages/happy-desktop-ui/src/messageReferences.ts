@@ -339,6 +339,8 @@ function linkWords(
             return label || t().conversation.messageReferences.settings;
         case "vaultFile":
             return label || vaultFileName(link.vaultFile.path);
+        case "folder":
+            return label || t().conversation.messageReferences.folder;
         case "space":
         case "message":
         case undefined:
@@ -657,6 +659,12 @@ export function messageReferencesResolve(
             if (link.type === "vaultFile") {
                 if (match.image || match.label.trim().length > 0) return match.source;
                 return `[${labelEscape(vaultFileName(link.vaultFile.path))}](${formatHappyVaultFileUrl(link.vaultFile)})`;
+            }
+            // A sidebar folder has no title a message can read: it keeps its
+            // label, and opens where the reader's sidebar does.
+            if (link.type === "folder") {
+                if (match.image || match.label.trim().length > 0) return match.source;
+                return `[${labelEscape(t().conversation.messageReferences.folder)}](${formatHappyUrl({ type: "folder", folderId: link.folderId })})`;
             }
             // A settings page has no live title: it reads as its label, and
             // the surface decides whether it opens. A button keeps its title.

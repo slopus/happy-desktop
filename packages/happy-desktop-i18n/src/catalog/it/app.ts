@@ -943,6 +943,12 @@ export default translation<"it", typeof en>()({
         addIcons: "Aggiungi icone fissate",
         addAvatars: "Aggiungi avatar grandi",
         deleteSpace: "Elimina spazio",
+        folderName: "Cartella",
+        newFolder: "Nuova cartella",
+        addToFolder: "Aggiungi a cartella",
+        removeFromFolder: "Rimuovi dalla cartella",
+        ungroup: "Separa",
+        folderNotSaved: "Questa cartella non è ancora salvata. Riprova tra un momento.",
     },
     size: {
         bytes: "{size} B",

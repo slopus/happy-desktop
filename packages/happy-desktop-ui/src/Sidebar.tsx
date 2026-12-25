@@ -174,6 +174,8 @@ export type SidebarItem = {
      * `widget` is drawn as a live card the sidebar's `itemCard` gives, as tall
      * as the card is, in place of a row; in an `icons` section it is a tile.
      * `split` is two entries joined into one row, `halves`, side by side.
+     * `folder` holds the rows nested under it; one wearing `imageUrl` draws
+     * that picture as its face, as a `project` row does.
      */
     kind:
         | "view"
@@ -737,6 +739,19 @@ export type SidebarProps = Omit<HTMLAttributes<HTMLElement>, "style"> & {
      */
     onItemSplit?: (id: string, ontoId: string, side: SidebarSplitSide) => void;
     /**
+     * Lets a row held over the middle of a top-level `folder` row go into it,
+     * reported on release with the folder's row. A folder or `split` row is
+     * never carried into one. Read only with `itemDragAcrossSections`.
+     */
+    onItemDropInto?: (id: string, folderId: string) => void;
+    /**
+     * Lets a row nested one level under a top-level `folder` row be carried
+     * out of it: held past the folder's own rows, it lands between rows as a
+     * top-level row does, reported to `onItemReorder` without a `parentId`.
+     * Read only with `itemDragAcrossSections`.
+     */
+    folderItemsLeave?: boolean;
+    /**
      * Invoked by a foldable row's disclosure control, with the row that was
      * folded or unfolded. Whether it is now open is the caller's to record and
      * to say back through `collapsed`, so the sidebar never holds an opinion
@@ -1178,12 +1193,27 @@ interface SidebarDrag {
         readonly home?: SidebarDropSlot;
         /** Where the pointer took hold, in the body content's coordinates. */
         readonly startY: number;
-        /** Whether a grid of tiles may take the row; a split row is never a tile. */
+        /** Whether a grid of tiles may take the row; a split or folder row is never a tile. */
         readonly grids: boolean;
         /** Set when the row may be joined onto another. */
         readonly joins?: SidebarJoins;
         /** The row the held one is joined onto if it is let go now. */
         readonly split?: SidebarSplitTarget;
+    };
+    /**
+     * Set when a row nested in a folder may be carried out of it: where it
+     * may land among the top-level rows, and where it lands now, once the
+     * pointer has left the folder's own rows. Inside them it is ordered among
+     * its siblings as any nested row is.
+     */
+    readonly leave?: {
+        readonly slots: readonly SidebarDropSlot[];
+        /** Where the pointer took hold, in the body content's coordinates. */
+        readonly startY: number;
+        /** The folder's rows, its own and the ones nested in it, in the body content's coordinates. */
+        readonly top: number;
+        readonly bottom: number;
+        readonly target?: SidebarDropSlot;
     };
 }
 
@@ -1208,13 +1238,17 @@ interface SidebarJoinRow {
     /** In the window's coordinates: the list never scrolls sideways. */
     readonly left: number;
     readonly right: number;
+    /** A folder's row, which a carried row goes into whole rather than half of. */
+    readonly into?: boolean;
 }
 
-/** The row a carried one is joined onto when let go, and the side it takes. */
+/** The row a carried one is joined onto when let go, and the side it takes, or `into` a folder's. */
 interface SidebarSplitTarget {
     readonly id: string;
-    readonly side: SidebarSplitSide;
+    readonly side: SidebarSplitSide | "into";
     readonly top: number;
+    /** Where the row it is joined onto ends, in the body content's coordinates. */
+    readonly bottom?: number;
 }
 
 /** How far into a row its middle begins, as a share of its height, and how far once it is aimed at. */
@@ -1248,9 +1282,15 @@ function joinRowAt(
     });
 }
 
-/** The half of a row a point is over, which is the half a carried row takes. */
-function joinSideAt(row: SidebarJoinRow, x: number): SidebarSplitSide {
+/** The half of a row a point is over, which is the half a carried row takes; a folder's is taken whole. */
+function joinSideAt(row: SidebarJoinRow, x: number): SidebarSplitSide | "into" {
+    if (row.into) return "into";
     return x < (row.left + row.right) / 2 ? "leading" : "trailing";
+}
+
+/** Whether a row is a top-level folder another can be carried into. */
+function itemTakesInto(item: SidebarItem | undefined): boolean {
+    return item !== undefined && item.kind === "folder" && (item.depth ?? 0) === 0;
 }
 
 /** The landing slot among its peers of a row the pointer has carried to `y`. */
@@ -2103,7 +2143,7 @@ const SidebarListRow = memo(function SidebarListRow({
      */
     card?: (item: SidebarItem) => ReactNode;
     /** See `SidebarRow.joining`. */
-    joining?: SidebarSplitSide;
+    joining?: SidebarSplitSide | "into";
 }) {
     if (rest.item.kind === "split")
         return (
@@ -2242,9 +2282,10 @@ function SidebarRow({
     half?: boolean;
     /**
      * A carried row is held over this one's middle and takes this side of it
-     * when it is let go: the row draws itself in the other half.
+     * when it is let go: the row draws itself in the other half. `into`, for a
+     * folder's row, outlines the row whole: the carried one goes into it.
      */
-    joining?: SidebarSplitSide;
+    joining?: SidebarSplitSide | "into";
 }) {
     const item = () => props.item;
     const renameFinished = useRef(false);
@@ -2505,7 +2546,11 @@ function SidebarRow({
                 size="xs"
                 tint={item().tint}
                 tone={item().tone}
-                type={item().kind === "agent" || item().kind === "project" ? "agent" : "human"}
+                type={
+                    item().kind === "agent" || item().kind === "project" || item().kind === "folder"
+                        ? "agent"
+                        : "human"
+                }
             />
         );
     };
@@ -2934,7 +2979,9 @@ function SidebarRow({
                         ))
                     ) : !showsLeadingSlot(item()) ? null : item().kind === "person" ||
                       item().kind === "agent" ||
-                      item().kind === "project" ? (
+                      item().kind === "project" ||
+                      // A folder wears its first item's own picture, when it has one.
+                      (item().kind === "folder" && item().imageUrl !== undefined) ? (
                         identityMark()
                     ) : item().emoji !== undefined ? (
                         /* The character the reader chose, in a fixed square the
@@ -3469,6 +3516,8 @@ export function Sidebar(props: SidebarProps) {
         "onItemReorder",
         "itemDragAcrossSections",
         "onItemSplit",
+        "onItemDropInto",
+        "folderItemsLeave",
         "onInteractionChange",
         "onDragChange",
         "interactionEnabled",
@@ -4381,10 +4430,20 @@ export function Sidebar(props: SidebarProps) {
         return { slots, ...(home ? { home } : {}), startY: pointerY - origin, grids };
     };
 
+    /** Whether a carried row may be joined onto this one: split with it, or go into a folder. */
+    const joinTarget = (item: SidebarItem | undefined): boolean =>
+        itemTakesInto(item)
+            ? local.onItemDropInto !== undefined
+            : local.onItemSplit !== undefined && itemJoins(item);
+    /** Whether a held row may be joined onto another at all. A folder goes into nothing. */
+    const joinHeldMay = (item: SidebarItem | undefined): boolean =>
+        itemJoins(item) &&
+        item?.kind !== "folder" &&
+        (local.onItemSplit !== undefined || local.onItemDropInto !== undefined);
     /** Every row on screen another may be joined onto, as they stand now. */
     const joinRowsOf = (heldIds: readonly string[]): readonly SidebarJoinRow[] => {
         const content = previewRoot.current;
-        if (!content || !local.onItemSplit) return [];
+        if (!content || (!local.onItemSplit && !local.onItemDropInto)) return [];
         const origin = content.getBoundingClientRect().top;
         const items = new Map(
             local.sections
@@ -4397,9 +4456,19 @@ export function Sidebar(props: SidebarProps) {
             ),
         ].flatMap((node): SidebarJoinRow[] => {
             const id = node.dataset.itemId ?? "";
-            if (heldIds.includes(id) || !itemJoins(items.get(id))) return [];
+            if (heldIds.includes(id) || !joinTarget(items.get(id))) return [];
             const { top, bottom, left, right } = node.getBoundingClientRect();
-            return [{ id, top: top - origin, bottom: bottom - origin, left, right }];
+            const into = itemTakesInto(items.get(id));
+            return [
+                {
+                    id,
+                    top: top - origin,
+                    bottom: bottom - origin,
+                    left,
+                    right,
+                    ...(into ? { into } : {}),
+                },
+            ];
         });
     };
 
@@ -4545,9 +4614,13 @@ export function Sidebar(props: SidebarProps) {
     };
     const tileCarryEnd = (id: string, commit: boolean): void => {
         if (commit && tileDrop?.split) {
-            restSeeds.current = new Map([[tileDrop.split.id, tileDrop.split.top]]);
+            const { side } = tileDrop.split;
             haptic("impact");
-            local.onItemSplit?.(id, tileDrop.split.id, tileDrop.split.side);
+            if (side === "into") local.onItemDropInto?.(id, tileDrop.split.id);
+            else {
+                restSeeds.current = new Map([[tileDrop.split.id, tileDrop.split.top]]);
+                local.onItemSplit?.(id, tileDrop.split.id, side);
+            }
         } else if (commit && tileDrop)
             local.onItemReorder?.(tileDrop.sectionId, { id, afterId: tileDrop.afterId });
         tileDropSet(undefined);
@@ -4592,10 +4665,14 @@ export function Sidebar(props: SidebarProps) {
                         ? [[face.dataset.itemId, top] as const]
                         : [];
                 }),
-                ...(tileDrop.split ? [[tileDrop.split.id, tileDrop.split.top] as const] : []),
+                ...(tileDrop.split && tileDrop.split.side !== "into"
+                    ? [[tileDrop.split.id, tileDrop.split.top] as const]
+                    : []),
             ]);
             haptic("impact");
-            if (tileDrop.split) local.onItemSplit?.(id, tileDrop.split.id, tileDrop.split.side);
+            if (tileDrop.split?.side === "into") local.onItemDropInto?.(id, tileDrop.split.id);
+            else if (tileDrop.split)
+                local.onItemSplit?.(id, tileDrop.split.id, tileDrop.split.side);
             else local.onItemReorder?.(tileDrop.sectionId, { id, afterId: tileDrop.afterId });
         }
         tileDropSet(undefined);
@@ -4654,19 +4731,51 @@ export function Sidebar(props: SidebarProps) {
                       listId,
                       items[rowIndex]!.id,
                       event.clientY,
-                      items[rowIndex]!.kind !== "split",
+                      items[rowIndex]!.kind !== "split" && items[rowIndex]!.kind !== "folder",
                   )
                 : undefined;
         const contentTop = previewRoot.current?.getBoundingClientRect().top ?? 0;
         const heldRow = bounds[blocks[blockIndex]?.[0] ?? -1];
+        // A row in a folder may leave it, landing among the top-level rows.
+        const folderIndex =
+            parentId === undefined ? -1 : items.findIndex((item) => item.id === parentId);
+        const leaveSlots =
+            local.itemDragAcrossSections &&
+            local.folderItemsLeave &&
+            listId !== ACTIONS_LIST &&
+            itemTakesInto(items[folderIndex]) &&
+            (items[rowIndex]!.depth ?? 0) === 1
+                ? dropSlotsOf(
+                      event.currentTarget,
+                      listId,
+                      items[rowIndex]!.id,
+                      event.clientY,
+                      false,
+                  )
+                : undefined;
+        const folderRows = leaveSlots
+            ? subtreeOf(items, folderIndex).flatMap((index) => {
+                  const node = rows[index];
+                  return node ? [node.getBoundingClientRect()] : [];
+              })
+            : [];
+        const leave =
+            leaveSlots && folderRows.length > 0
+                ? {
+                      slots: leaveSlots.slots,
+                      startY: leaveSlots.startY,
+                      top: folderRows[0]!.top - contentTop,
+                      bottom: folderRows[folderRows.length - 1]!.bottom - contentTop,
+                  }
+                : undefined;
         const joins: SidebarJoins | undefined =
-            across && heldRow && local.onItemSplit && itemJoins(items[rowIndex])
+            across && heldRow && joinHeldMay(items[rowIndex])
                 ? {
                       rows: joinRowsOf([items[rowIndex]!.id]),
                       passes: blocks.map((block, index) => {
                           const row = bounds[block[0]!]!;
                           const middle = (top(index) + bottom(block)) / 2 - contentTop;
-                          if (!itemJoins(items[block[0]!])) return { down: middle, up: middle };
+                          if (!joinTarget(items[block[0]!])) return { down: middle, up: middle };
                           return {
                               down: Math.max(
                                   middle,
@@ -4734,6 +4843,7 @@ export function Sidebar(props: SidebarProps) {
                 to: blockIndex,
                 units,
                 ...(parentId !== undefined ? { parentId } : {}),
+                ...(leave ? { leave } : {}),
             },
         });
     };
@@ -4805,6 +4915,7 @@ export function Sidebar(props: SidebarProps) {
                           id: aimed.id,
                           side: joinSideAt(aimed, dragPointer.current.clientX),
                           top: aimed.top,
+                          bottom: aimed.bottom,
                       }
                     : undefined;
             // The row follows the hand wherever it goes; the line says where it lands.
@@ -4837,7 +4948,13 @@ export function Sidebar(props: SidebarProps) {
                 target = { ...target, afterId: to === 0 ? null : (remaining[to - 1] ?? null) };
             }
             // Joined, it stands in the row it is joined onto rather than under the hand.
-            const deltaY = split && joins ? split.top - joins.heldTop : pointerDeltaY;
+            // Into a folder, it stands just under the folder's row, which shows it is aimed at.
+            const deltaY =
+                split && joins
+                    ? split.side === "into"
+                        ? (split.bottom ?? split.top) + SIDEBAR_ROW_GAP - joins.heldTop
+                        : split.top - joins.heldTop
+                    : pointerDeltaY;
             const rejoined = split?.id !== across.split?.id || split?.side !== across.split?.side;
             const retargeted =
                 target?.sectionId !== across.target?.sectionId ||
@@ -4872,16 +4989,51 @@ export function Sidebar(props: SidebarProps) {
             return;
         }
         const deltaY = dragDeltaWithinPeers(current.drag, pointerDeltaY);
-        const to = dragSlotOpen(current.drag, dragTargetIndex(current.drag, deltaY));
+        const leave = current.drag.leave;
+        // Past its folder's rows, a row on its way out lands where the line
+        // says, and its siblings hold still where they stand.
+        const leaveY = leave ? leave.startY + pointerDeltaY : 0;
+        const leaveTarget =
+            leave && (leaveY < leave.top || leaveY > leave.bottom)
+                ? dropSlotNearest(leave.slots, leaveY)
+                : undefined;
+        const to = leaveTarget
+            ? current.drag.from
+            : dragSlotOpen(current.drag, dragTargetIndex(current.drag, deltaY));
+        const releft =
+            leaveTarget?.sectionId !== leave?.target?.sectionId ||
+            leaveTarget?.afterId !== leave?.target?.afterId;
         // Nothing to paint when the row stands where it did: a sideways move, or
         // a scroll that carries it on past either end of its peers.
-        if (current.drag.moved && deltaY === current.drag.deltaY && to === current.drag.to) return;
+        if (
+            current.drag.moved &&
+            deltaY === current.drag.deltaY &&
+            to === current.drag.to &&
+            !releft
+        )
+            return;
         // A tick each time the row crosses into a new slot, so the arrangement
         // can be felt without watching it.
-        if (to !== current.drag.to) haptic("selection");
+        if (to !== current.drag.to || (releft && leaveTarget)) haptic("selection");
         dragSet({
             ...current,
-            drag: { ...current.drag, deltaY, moved: true, to },
+            drag: {
+                ...current.drag,
+                deltaY,
+                moved: true,
+                to,
+                ...(leave
+                    ? {
+                          leave: {
+                              slots: leave.slots,
+                              startY: leave.startY,
+                              top: leave.top,
+                              bottom: leave.bottom,
+                              ...(leaveTarget ? { target: leaveTarget } : {}),
+                          },
+                      }
+                    : {}),
+            },
         });
     };
 
@@ -5004,23 +5156,47 @@ export function Sidebar(props: SidebarProps) {
         const movedId = drag.peers[drag.from];
         if (drag.across?.split && movedId !== undefined) {
             const { id, side, top } = drag.across.split;
+            const into = side === "into";
             // Every row goes on from where it stands, and the split row from
-            // the row it was joined onto, which it takes the place of.
+            // the row it was joined onto, which it takes the place of. A row
+            // carried into a folder goes on from where it was let go.
             const nodes = previewNodes();
             restTops.current = new Map(
                 nodes.flatMap(([key, node]) => {
                     const at = contentTopOf(node);
-                    return at === undefined || key === `row:${movedId}` ? [] : [[key, at]];
+                    return at === undefined || (!into && key === `row:${movedId}`)
+                        ? []
+                        : [[key, at]];
                 }),
             );
-            restSeeds.current = new Map([[id, top]]);
+            if (!into) restSeeds.current = new Map([[id, top]]);
             // Its offset goes in the commit that rearranges it, not over time.
             for (const [, node] of nodes) node.style.transition = "none";
             void nodes[0]?.[1].getBoundingClientRect();
             restTransitionless.current = nodes.map(([, node]) => node);
             dragSet(undefined);
             haptic("impact");
-            local.onItemSplit?.(movedId, id, side);
+            if (side === "into") local.onItemDropInto?.(movedId, id);
+            else local.onItemSplit?.(movedId, id, side);
+            return;
+        }
+        // Carried out of its folder, it goes on from where it was let go to
+        // where the line had it, and every other row from where it stands.
+        if (drag.leave?.target && movedId !== undefined) {
+            const target = drag.leave.target;
+            const nodes = previewNodes();
+            restTops.current = new Map(
+                nodes.flatMap(([key, node]) => {
+                    const at = contentTopOf(node);
+                    return at === undefined ? [] : [[key, at]];
+                }),
+            );
+            for (const [, node] of nodes) node.style.transition = "none";
+            void nodes[0]?.[1].getBoundingClientRect();
+            restTransitionless.current = nodes.map(([, node]) => node);
+            dragSet(undefined);
+            haptic("impact");
+            local.onItemReorder?.(target.sectionId, { id: movedId, afterId: target.afterId });
             return;
         }
         if (drag.across?.target && drag.across.target.sectionId !== current.listId) {
@@ -5889,6 +6065,13 @@ export function Sidebar(props: SidebarProps) {
                             data-happy-desktop-ui="sidebar-drop-line"
                             style={{ top: tileDrop.y }}
                         />
+                    ) : dragPaint?.drag.moved && dragPaint.drag.leave?.target ? (
+                        <span
+                            aria-hidden="true"
+                            className="happy-sidebar__drop-line"
+                            data-happy-desktop-ui="sidebar-drop-line"
+                            style={{ top: dragPaint.drag.leave.target.y }}
+                        />
                     ) : null}
                     {local.bodyLeading ? (
                         <div
@@ -6198,7 +6381,7 @@ export function Sidebar(props: SidebarProps) {
                                 sectionDrag?.moved === true
                                     ? sectionDrag.units[sectionDrag.from]!.slice(
                                           0,
-                                          joining ? 1 : undefined,
+                                          joining && joining.side !== "into" ? 1 : undefined,
                                       ).map((index) => shownItems[index]!.id)
                                     : dropped?.carried === true && dropped.listId === section.id
                                       ? dropped.itemIds
@@ -6557,7 +6740,9 @@ export function Sidebar(props: SidebarProps) {
                                             className="happy-sidebar__tree"
                                             data-connector-dragging={surfaceLift ? "" : undefined}
                                             data-joining={
-                                                sectionDrag?.moved ? joining?.side : undefined
+                                                sectionDrag?.moved && joining?.side !== "into"
+                                                    ? joining?.side
+                                                    : undefined
                                             }
                                             data-happy-desktop-ui="sidebar-tree"
                                         >

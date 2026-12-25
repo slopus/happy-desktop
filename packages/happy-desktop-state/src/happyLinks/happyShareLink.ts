@@ -47,6 +47,7 @@ type ShareTarget =
     | { type: "surface"; id: string }
     | { type: "user"; id: string }
     | { type: "space"; id: string }
+    | { type: "folder"; id: string }
     | { type: "service"; workspaceId: string; id: string }
     /** One message: in an agent's conversation, or in a channel or direct message. */
     | { type: "message"; owner: "agent" | "channel"; ownerId: string; messageId: string }
@@ -74,7 +75,7 @@ const MAX_NUMBER = 999_999_999;
 const VERSIONED = /^([0-9]+)\//u;
 const INSTANCE_PREFIX = new RegExp(`^(${INSTANCE})/`, "u");
 const ENTITY = new RegExp(
-    `^(agents|artifacts|workspaces|projects|surfaces|users|spaces)/(${ID})$`,
+    `^(agents|artifacts|workspaces|projects|surfaces|users|spaces|folders)/(${ID})$`,
     "u",
 );
 const SERVICE = new RegExp(`^workspaces/(${ID})/services/(${ID})$`, "u");
@@ -92,7 +93,7 @@ const SEGMENT = /^(?!\.\.?$)[^/\\\u0000-\u001f\u007f-\u009f]+$/u;
 const HAPPY_INSTANCE_URL = new RegExp(`^happy://(${INSTANCE})/(.+)$`, "su");
 const HAPPY_REST = {
     entity: new RegExp(
-        `^(agents|artifacts|workspaces|projects|surfaces|users|spaces)/(${ID})(?:\\?version=(${NUMBER}))?$`,
+        `^(agents|artifacts|workspaces|projects|surfaces|users|spaces|folders)/(${ID})(?:\\?version=(${NUMBER}))?$`,
         "u",
     ),
     service: SERVICE,
@@ -111,6 +112,7 @@ const ENTITY_TYPES = {
     surfaces: "surface",
     users: "user",
     spaces: "space",
+    folders: "folder",
 } as const;
 
 const FILE_OWNERS = { agents: "agent", workspaces: "workspace", surfaces: "surface" } as const;
@@ -296,6 +298,7 @@ function happyUrlFormat(link: ShareLink): string {
         case "surface":
         case "user":
         case "space":
+        case "folder":
             if (!ID_ONLY.test(target.id)) throw invalid();
             rest = `${target.type}s/${target.id}`;
             break;

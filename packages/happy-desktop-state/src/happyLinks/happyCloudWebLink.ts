@@ -123,6 +123,7 @@ export function happyCloudWebPathParse(
 /** The kind of thing a server's web link names, read from the link alone. */
 export type HappyCloudWebLinkKind =
     | "space"
+    | "folder"
     | "agent"
     | "artifact"
     | "workspace"
@@ -149,6 +150,8 @@ export function happyCloudWebLinkKind(target: HappyCloudWebLinkTarget): HappyClo
             return "settings";
         case "space":
             return "space";
+        case "folder":
+            return "folder";
         case "message":
             return "message";
     }

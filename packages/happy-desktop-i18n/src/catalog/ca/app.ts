@@ -946,6 +946,13 @@ export default translation<"ca", typeof en>()({
         addIcons: "Afegeix icones fixades",
         addAvatars: "Afegeix avatars grans",
         deleteSpace: "Suprimeix el Space",
+        folderName: "Carpeta",
+        newFolder: "Carpeta nova",
+        addToFolder: "Afegeix a una carpeta",
+        removeFromFolder: "Treu de la carpeta",
+        ungroup: "Desagrupa",
+        folderNotSaved:
+            "Aquesta carpeta encara no s'ha desat. Torna-ho a provar d'aquí a un moment.",
     },
     size: {
         bytes: "{size} B",

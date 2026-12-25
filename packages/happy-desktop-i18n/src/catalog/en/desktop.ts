@@ -217,6 +217,7 @@ export default source({
         openInApp: "Open it in the Happy app.",
         sharedWithYou: select("kind", {
             space: "Someone shared a Space with you",
+            folder: "Someone shared a folder with you",
             agent: "Someone shared an agent with you",
             artifact: "Someone shared an artifact with you",
             workspace: "Someone shared a workspace with you",
@@ -246,6 +247,7 @@ export default source({
     webLink: {
         noun: select("kind", {
             space: "a Space",
+            folder: "a folder",
             agent: "an agent",
             artifact: "an artifact",
             workspace: "a workspace",

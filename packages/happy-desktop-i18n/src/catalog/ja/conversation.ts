@@ -1190,6 +1190,7 @@ export default translation<"ja", typeof en>()({
         },
         untitled: "名称未設定",
         settings: "設定",
+        folder: "フォルダ",
         untitledArtifact: "名称未設定のアーティファクト",
         showFull: "すべて表示",
         showLess: "一部を表示",

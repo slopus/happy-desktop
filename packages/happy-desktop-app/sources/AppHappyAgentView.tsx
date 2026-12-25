@@ -39,10 +39,13 @@ import {
     happyAgentSidebarItemsPlaced,
     happyAgentSidebarSplitKey,
     happyAgentSidebarSplitOf,
+    happyAgentSidebarFolderIdOf,
     type HappyAgentSplitFocusStore,
     type HappyAgentSidebarItemKey,
+    type HappyAgentEntityIcon,
     happyAgentDraftAppended,
     happyAgentShareAutomatonTarget,
+    happyAgentShareFolderTarget,
     happyAgentShareSpaceTarget,
     formatHappyFileUrl,
     formatHappyReferenceUrl,
@@ -719,7 +722,11 @@ import {
 import { sidebarReadAheadRows } from "./sidebarReadAhead";
 import {
     SIDEBAR_LAYOUT_MENU_CLOSE_SIDE,
+    SIDEBAR_LAYOUT_MENU_FOLDER_LINK,
     SIDEBAR_LAYOUT_MENU_REMOVE,
+    SPACE_MENU_FOLDER_ADD,
+    sidebarLayoutFolderMenuItems,
+    sidebarLayoutFolderMenuSelect,
     SIDEBAR_LAYOUT_RECENTS_SECTION,
     SPACE_MENU_AVATARS_ADD,
     SPACE_MENU_ICONS_ADD,
@@ -740,6 +747,7 @@ import {
     sidebarLayoutView,
     sidebarLayoutWidgetOfSection,
     type SidebarLayoutEntries,
+    type SidebarLayoutFace,
 } from "./sidebarLayoutSections";
 import { ServerProjectsContext, type ServerProjectReferences } from "./serverProjectsContext";
 import {
@@ -4539,7 +4547,43 @@ function sidebarLayoutEntriesOf(
             false,
         );
     }
-    return { blocks, listed };
+    // The pictures entries were given, which a folder holding one first wears.
+    const faces = new Map<HappyAgentSidebarItemKey, SidebarLayoutFace>();
+    const faceOf = (
+        avatar: { readonly url: string; readonly icon?: HappyAgentEntityIcon } | null | undefined,
+    ): SidebarLayoutFace | undefined => {
+        if (!avatar) return undefined;
+        const imageTile = happyAgentEntityTile(avatar.icon);
+        return { imageUrl: avatar.url, ...(imageTile ? { imageTile } : {}) };
+    };
+    for (const key of blocks.keys()) {
+        const at = key.indexOf(":");
+        const kind = key.slice(0, at);
+        const id = key.slice(at + 1);
+        const face =
+            kind === "bot"
+                ? faceOf(bots.find((bot) => bot.id === id)?.avatar)
+                : kind === "task"
+                  ? faceOf(happyAgent.tasks?.find((task) => task.id === id)?.avatar)
+                  : kind === "channel"
+                    ? faceOf(
+                          [...messaging.channels, ...messaging.dms].find(
+                              (entry) => entry.channel.id === id,
+                          )?.channel.avatar,
+                      )
+                    : kind === "automaton"
+                      ? faceOf(automata.automata.find((automaton) => automaton.id === id)?.avatar)
+                      : kind === "space" && navigation.avatars.has(id)
+                        ? faceOf({
+                              url: navigation.avatars.get(id)!,
+                              ...(navigation.icons.has(id)
+                                  ? { icon: navigation.icons.get(id)! }
+                                  : {}),
+                          })
+                        : undefined;
+        if (face) faces.set(key, face);
+    }
+    return { blocks, listed, faces };
 }
 
 /**
@@ -6953,7 +6997,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     const sidebarTeam = active?.session?.team?.();
     const sidebarPlaced =
         sidebarLayoutStore !== happyAgentSidebarLayoutStoreNone
-            ? happyAgentSidebarItemsPlaced(sidebarLayout.space)
+            ? happyAgentSidebarItemsPlaced(sidebarLayout.space, sidebarLayout.folders)
             : [];
     // What a space holds that only a read by id names is asked for as it is drawn.
     const sidebarIdsOf = (kind: string): string[] =>
@@ -6983,7 +7027,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                           messaging,
                           automata,
                           navigation,
-                          happyAgentSidebarItemsPlaced(sidebarLayout.space),
+                          happyAgentSidebarItemsPlaced(sidebarLayout.space, sidebarLayout.folders),
                           sidebarLayout.shared,
                           widgetsSnapshot?.items ?? WIDGETS_NONE,
                           serverProjects,
@@ -7014,7 +7058,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
               )
             : undefined;
     const sidebarLayoutShown = sidebarLayoutEntries
-        ? sidebarLayoutView(sidebarLayout, sidebarLayoutEntries)
+        ? sidebarLayoutView(sidebarLayout, sidebarLayoutEntries, sidebarCollapse.collapsed)
         : undefined;
     // Until a Happy Cloud server has said which sidebar it draws, and the new
     // one has read its layout, the sidebar holds its body empty: drawing the
@@ -7048,13 +7092,20 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         });
     };
     /**
-     * Opens the Share sheet for an entry: an automaton or a Happy Space, under
-     * the title its row shows. A bot's, a task's, and a channel's row offer it
-     * among their own items, and a page of the sidebar has no link. Undefined
-     * otherwise.
+     * Opens the Share sheet for an entry: an automaton, a Happy Space, or a
+     * folder where the server shares folders, under the title its row shows.
+     * A bot's, a task's, and a channel's row offer it among their own items,
+     * and a page of the sidebar has no link. Undefined otherwise.
      */
     const sidebarShareOf = (key: HappyAgentSidebarItemKey): (() => void) | undefined => {
         if (!sharesStore) return undefined;
+        const folderId = happyAgentSidebarFolderIdOf(key);
+        if (folderId !== undefined) {
+            const folder = sidebarLayout.folders.get(folderId);
+            return folder && sidebarLayout.folderSharesOffered
+                ? () => sharesStore?.shareOpen(happyAgentShareFolderTarget(folderId, folder.name))
+                : undefined;
+        }
         if (key.startsWith("automaton:")) {
             const automaton = automata.automata.find((entry) => `automaton:${entry.id}` === key);
             return automaton
@@ -7096,11 +7147,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   onOpen: () => commandPaletteStore.paletteOpen(),
               }
             : undefined;
-    /** The top-level rows the layout's own sections draw, which wear its ✕. */
+    /** The top-level rows the layout's own sections draw, and those in folders, which wear its ✕. */
     const sidebarLayoutTopRows = new Set(
         (sidebarLayoutShown?.sections ?? []).flatMap((section) =>
             section.items.flatMap((item) =>
-                (item.depth ?? 0) === 0
+                (item.depth ?? 0) === 0 || sidebarLayoutShown?.folderOfRow.has(item.id)
                     ? [item.id, ...(item.halves ?? []).map((half) => half.id)]
                     : [],
             ),
@@ -7759,6 +7810,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         if (destination) props.onChatSelect(happyAgent.id, destination.groupId, destination.chatId);
     };
     const sidebarRowOpen = (id: string): void => {
+        // A folder's row opens nothing: it folds and unfolds what it holds.
+        const layoutKey = sidebarLayoutKeyOf(id);
+        if (layoutKey && happyAgentSidebarFolderIdOf(layoutKey) !== undefined) {
+            if (props.sidebarCollapse) sidebarCollapseStore.rowCollapseToggle(id);
+            // Opening a folder someone shared is seeing it.
+            sidebarLayoutStore.itemSeen(layoutKey);
+            return;
+        }
         // A split's row opens on its first half; a press lands on one of the two.
         const rowId = sidebarHalvesOf(id)?.[0] ?? id;
         sidebarLayoutOpened(rowId);
@@ -7777,6 +7836,21 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             {...(sidebarLayoutShown && !sidebarHolding
                 ? {
                       itemDragAcrossSections: true,
+                      // A row goes into a folder held over its row, and out of
+                      // one carried past its rows.
+                      ...(sidebarLayout.foldersOffered
+                          ? {
+                                folderItemsLeave: true,
+                                onItemDropInto: (id: string, folderRowId: string) => {
+                                    const key = sidebarLayoutKeyOf(id);
+                                    const folderKey = sidebarLayoutKeyOf(folderRowId);
+                                    const folderId =
+                                        folderKey && happyAgentSidebarFolderIdOf(folderKey);
+                                    if (key && folderId !== undefined)
+                                        sidebarLayoutStore.folderItemMove(folderId, key);
+                                },
+                            }
+                          : {}),
                       // Holding a row over the middle of another joins the two.
                       ...(sidebarLayout.splitsOffered &&
                       props.beside &&
@@ -7860,7 +7934,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                               }}
                               onRename={sidebarLayoutStore.spaceRename}
                               onSpaceMenuSelect={(id) => {
-                                  if (id === SPACE_MENU_LIST_ADD)
+                                  if (id === SPACE_MENU_FOLDER_ADD)
+                                      sidebarLayoutStore.folderCreate(
+                                          [],
+                                          t().app.sidebar.folderName,
+                                      );
+                                  else if (id === SPACE_MENU_LIST_ADD)
                                       sidebarLayoutStore.widgetCreate("list");
                                   else if (id === SPACE_MENU_ICONS_ADD)
                                       sidebarLayoutStore.widgetCreate("icons");
@@ -7961,14 +8040,24 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     (entry) => entry.kind === "item" && entry.id === MENU_CHAT_WINDOW_OPEN,
                 );
                 const layoutItems: MenuItem[] =
-                    layoutKey && sidebarLayoutEntries && (item.depth ?? 0) === 0
-                        ? sidebarLayoutMenuItems(
-                              sidebarLayout,
-                              sidebarLayoutEntries,
-                              layoutKey,
-                              sidebarShareOf(layoutKey) !== undefined,
-                              windowOpen,
-                          )
+                    layoutKey &&
+                    sidebarLayoutEntries &&
+                    ((item.depth ?? 0) === 0 || sidebarLayoutShown?.folderOfRow.has(item.id))
+                        ? [
+                              ...sidebarLayoutFolderMenuItems(
+                                  sidebarLayout,
+                                  layoutKey,
+                                  ROW_MENU_RENAME,
+                                  sidebarShareOf(layoutKey) !== undefined,
+                              ),
+                              ...sidebarLayoutMenuItems(
+                                  sidebarLayout,
+                                  sidebarLayoutEntries,
+                                  layoutKey,
+                                  sidebarShareOf(layoutKey) !== undefined,
+                                  windowOpen,
+                              ),
+                          ]
                         : [];
                 // A half's window is offered with the split's items, so the
                 // row's own do not say it again, nor open on its separator.
@@ -8059,6 +8148,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             itemRename={{
                 actionId: ROW_MENU_RENAME,
                 onSubmit: (item, name) => {
+                    // A folder is renamed for everyone who has it.
+                    const layoutKey = sidebarLayoutKeyOf(item.id);
+                    const folderId = layoutKey && happyAgentSidebarFolderIdOf(layoutKey);
+                    if (folderId !== undefined) {
+                        sidebarLayoutStore.folderRename(folderId, name);
+                        return;
+                    }
                     const row = happyAgentItemParse(item.id);
                     const happyAgent = happyAgentOf(row.happyAgentId);
                     const workspace = happyAgent?.session?.workspace;
@@ -8101,6 +8197,23 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     sidebarEntryClose(layoutKey);
                     return;
                 }
+                // A folder's link is how anyone else adds it to their sidebar.
+                const folderId = layoutKey && happyAgentSidebarFolderIdOf(layoutKey);
+                if (actionId === SIDEBAR_LAYOUT_MENU_FOLDER_LINK && folderId !== undefined) {
+                    const link = active && shareLink(active, `happy://folders/${folderId}`);
+                    if (link !== undefined) void navigator.clipboard?.writeText(link);
+                    return;
+                }
+                if (
+                    layoutKey &&
+                    sidebarLayoutFolderMenuSelect(
+                        sidebarLayoutStore,
+                        sidebarLayout,
+                        layoutKey,
+                        actionId,
+                    )
+                )
+                    return;
                 if (
                     layoutKey &&
                     sidebarLayoutMenuSelect(
@@ -8250,6 +8363,18 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             move.afterId === null ? null : serverProjectRowParse(move.afterId);
                         if (projectId !== undefined && afterId !== undefined)
                             serverProjectsStore?.projectMove(projectId, afterId);
+                        return;
+                    }
+                    // A row in a folder is ordered there, for everyone who has it.
+                    const parentKey =
+                        move.parentId === undefined ? undefined : sidebarLayoutKeyOf(move.parentId);
+                    const folderId = parentKey && happyAgentSidebarFolderIdOf(parentKey);
+                    if (folderId !== undefined) {
+                        const key = sidebarLayoutKeyOf(move.id);
+                        const after =
+                            move.afterId === null ? null : sidebarLayoutKeyOf(move.afterId);
+                        if (key && after !== undefined)
+                            sidebarLayoutStore.folderItemMove(folderId, key, after);
                         return;
                     }
                     // A nested row still travels among its siblings, as before.

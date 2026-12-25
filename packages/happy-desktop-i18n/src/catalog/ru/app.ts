@@ -977,6 +977,12 @@ export default translation<"ru", typeof en>()({
         addIcons: "Добавить закреплённые значки",
         addAvatars: "Добавить большие аватары",
         deleteSpace: "Удалить Space",
+        folderName: "Папка",
+        newFolder: "Новая папка",
+        addToFolder: "Добавить в папку",
+        removeFromFolder: "Убрать из папки",
+        ungroup: "Разгруппировать",
+        folderNotSaved: "Эта папка ещё не сохранена. Попробуйте ещё раз через минуту.",
     },
     size: {
         bytes: "{size} Б",

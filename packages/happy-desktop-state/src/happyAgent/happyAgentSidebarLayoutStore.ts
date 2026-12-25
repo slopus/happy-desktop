@@ -1,12 +1,16 @@
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
-import type { UserError } from "../types.js";
+import { t } from "happy-desktop-i18n";
+import { UserError } from "../types.js";
 import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
 import {
+    HAPPY_AGENT_SIDEBAR_FOLDER_NAME_DEFAULT,
     HAPPY_AGENT_SIDEBAR_SPLIT_RATIO,
+    happyAgentSidebarFolderIdOf,
+    happyAgentSidebarFolderKey,
     happyAgentSidebarItemRenamed,
     happyAgentSidebarItemsPlaced,
     happyAgentSidebarLayoutRead,
@@ -16,6 +20,7 @@ import {
     happyAgentSidebarSplitIdOf,
     happyAgentSidebarSplitKey,
     happyAgentSidebarSplitOf,
+    type HappyAgentSidebarFolder,
     type HappyAgentSidebarItemKey,
     type HappyAgentSidebarShared,
     type HappyAgentSidebarLayout,
@@ -44,6 +49,15 @@ export interface HappyAgentSidebarLayoutSnapshot {
     readonly shared: ReadonlyMap<HappyAgentSidebarItemKey, HappyAgentSidebarShared>;
     /** Whether this server joins two items side by side; without it no split is offered. */
     readonly splitsOffered: boolean;
+    /**
+     * Every folder standing in one of the reader's spaces, by ID, with the
+     * reader's own changes laid over. Keeps its identity while none changes.
+     */
+    readonly folders: ReadonlyMap<string, HappyAgentSidebarFolder>;
+    /** Whether this server groups items into folders; without it no folder is offered. */
+    readonly foldersOffered: boolean;
+    /** Whether a folder can be shared with people; without it no folder offers Share. */
+    readonly folderSharesOffered: boolean;
     /** The last change the server refused or could not be reached for. */
     readonly failure?: UserError;
 }
@@ -106,6 +120,41 @@ export interface HappyAgentSidebarLayoutStore {
     /** Separates a split: its leading item takes its place, the trailing one right after it. */
     splitSeparate(splitId: string): void;
     /**
+     * Groups `items` of the shown space into a new folder called `name`,
+     * standing where the first of them stood; with none, an empty folder on
+     * top of the recents. Nothing on a server without folders.
+     */
+    folderCreate(items: readonly HappyAgentSidebarItemKey[], name: string): void;
+    /**
+     * A folder was opened from its link: it joins the top of the shown
+     * space's recents unless it already stands there, and one hidden there
+     * is shown again. Nothing on a server without folders.
+     */
+    folderOpen(folderId: string): void;
+    /** Renames a folder, for everyone who has it. */
+    folderRename(folderId: string, name: string): void;
+    /**
+     * Puts an item into a folder from where it stands in the shown space, or
+     * moves one already in it: after another item, first for `null`, or last
+     * for `undefined`. The order is everyone's.
+     */
+    folderItemMove(
+        folderId: string,
+        key: HappyAgentSidebarItemKey,
+        afterKey?: HappyAgentSidebarItemKey | null,
+    ): void;
+    /** Takes an item out of a folder, for everyone; it stands right after the folder here. */
+    folderItemRemove(folderId: string, key: HappyAgentSidebarItemKey): void;
+    /** Ungroups a folder, for everyone: wherever it stands, its items take its place. */
+    folderDelete(folderId: string): void;
+    /**
+     * Shares a folder with people (`POST /v0/shares`), under one mutation ID
+     * for all its attempts: it stands on top of their recents, marked new.
+     * Rejects with a displayable error where it was refused or never reached
+     * the server, or the server has not named the folder yet.
+     */
+    folderShare(folderId: string, userIds: readonly string[]): Promise<void>;
+    /**
      * A shared item is on screen: it stops being new at once, and the server
      * is told (`POST /v0/shares/seen`) unless it already knew. Nothing for an
      * item nobody shared, or one already seen.
@@ -129,9 +178,12 @@ const noop = () => undefined;
 /** What is drawn before the server has answered: the Home every member starts with. */
 const SHARED_NONE: ReadonlyMap<HappyAgentSidebarItemKey, HappyAgentSidebarShared> = new Map();
 
+const FOLDERS_NONE: ReadonlyMap<string, HappyAgentSidebarFolder> = new Map();
+
 const LAYOUT_LOADING: HappyAgentSidebarLayout = {
     revision: -1,
     shared: SHARED_NONE,
+    folders: FOLDERS_NONE,
     spaces: [
         {
             id: "home",
@@ -208,6 +260,12 @@ function opRenamed(op: HappyAgentSidebarOp, idOf: (id: string) => string): Happy
         case "splitArrange":
         case "splitRemove":
             return { ...op, spaceId: idOf(op.spaceId), splitId: idOf(op.splitId) };
+        case "folderRename":
+        case "folderDelete":
+            return { ...op, folderId: idOf(op.folderId) };
+        case "folderItemMove":
+        case "folderItemRemove":
+            return { ...op, spaceId: idOf(op.spaceId), folderId: idOf(op.folderId) };
         default:
             return { ...op, spaceId: idOf(op.spaceId) };
     }
@@ -216,16 +274,19 @@ function opRenamed(op: HappyAgentSidebarOp, idOf: (id: string) => string): Happy
 /** Whether an op still names something made here that the server never named. */
 function opUnnamed(op: HappyAgentSidebarOp): boolean {
     if (op.kind === "spaceCreate" || op.kind === "itemVisit") return false;
+    if (op.kind === "folderRename" || op.kind === "folderDelete")
+        return op.folderId.startsWith(LOCAL_PREFIX);
+    const madeOf = (key: HappyAgentSidebarItemKey) =>
+        happyAgentSidebarSplitIdOf(key) ?? happyAgentSidebarFolderIdOf(key) ?? "";
     const ids = [
         op.spaceId,
         ...(op.kind === "widgetMove" || op.kind === "widgetRemove" ? [op.widgetId] : []),
         ...(op.kind === "itemMove" && op.widgetId !== null ? [op.widgetId] : []),
         ...(op.kind === "itemMove" || op.kind === "itemRemove" || op.kind === "itemOpen"
-            ? [happyAgentSidebarSplitIdOf(op.item) ?? ""]
+            ? [madeOf(op.item)]
             : []),
-        ...(op.kind === "itemMove" && op.afterItem
-            ? [happyAgentSidebarSplitIdOf(op.afterItem) ?? ""]
-            : []),
+        ...(op.kind === "itemMove" && op.afterItem ? [madeOf(op.afterItem)] : []),
+        ...(op.kind === "folderItemMove" || op.kind === "folderItemRemove" ? [op.folderId] : []),
         ...(op.kind === "splitResize" || op.kind === "splitArrange" || op.kind === "splitRemove"
             ? [op.splitId]
             : []),
@@ -235,6 +296,15 @@ function opUnnamed(op: HappyAgentSidebarOp): boolean {
 
 const spacesSame = (left: HappyAgentSidebarSpace, right: HappyAgentSidebarSpace): boolean =>
     JSON.stringify(left) === JSON.stringify(right);
+
+const foldersSame = (
+    left: ReadonlyMap<string, HappyAgentSidebarFolder>,
+    right: ReadonlyMap<string, HappyAgentSidebarFolder>,
+): boolean =>
+    left.size === right.size &&
+    [...left].every(
+        ([id, folder]) => JSON.stringify(folder) === JSON.stringify(right.get(id) ?? null),
+    );
 
 const sharedSame = (
     left: ReadonlyMap<HappyAgentSidebarItemKey, HappyAgentSidebarShared>,
@@ -265,6 +335,10 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
     readonly idCreate: () => string;
     /** Whether the server joins items into splits (`capabilities.sidebarSplits`). */
     readonly splitsOffered: () => boolean;
+    /** Whether the server groups items into folders (`capabilities.sidebarFolders`). */
+    readonly foldersOffered: () => boolean;
+    /** Whether the server shares folders with people (`capabilities.sidebarFolderShares`). */
+    readonly folderSharesOffered: () => boolean;
 }): HappyAgentSidebarLayoutStore {
     const { request, sync } = deps;
     const listeners = new Set<() => void>();
@@ -302,6 +376,9 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
         space: LAYOUT_LOADING.spaces[0]!,
         shared: SHARED_NONE,
         splitsOffered: deps.splitsOffered(),
+        folders: FOLDERS_NONE,
+        foldersOffered: deps.foldersOffered(),
+        folderSharesOffered: deps.folderSharesOffered(),
     };
 
     /** Recomputes the snapshot; spaces that did not change keep their identity, so nothing showing them redraws. */
@@ -309,6 +386,9 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
         const before = new Map(snapshot.spaces.map((space) => [space.id, space]));
         const shown = layoutShown();
         const shared = sharedSame(snapshot.shared, shown.shared) ? snapshot.shared : shown.shared;
+        const folders = foldersSame(snapshot.folders, shown.folders)
+            ? snapshot.folders
+            : shown.folders;
         const kept = shown.spaces.map((space) => {
             const was = before.get(space.id);
             return was && spacesSame(was, space) ? was : space;
@@ -321,12 +401,17 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
         const space = spaces.find((entry) => entry.id === spaceChosen) ?? spaces[0]!;
         const status = confirmed ? "ready" : "loading";
         const splitsOffered = deps.splitsOffered();
+        const foldersOffered = deps.foldersOffered();
+        const folderSharesOffered = deps.folderSharesOffered();
         if (
             spaces === snapshot.spaces &&
             space === snapshot.space &&
             shared === snapshot.shared &&
+            folders === snapshot.folders &&
             status === snapshot.status &&
             splitsOffered === snapshot.splitsOffered &&
+            foldersOffered === snapshot.foldersOffered &&
+            folderSharesOffered === snapshot.folderSharesOffered &&
             failure === snapshot.failure
         )
             return;
@@ -336,6 +421,9 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
             space,
             shared,
             splitsOffered,
+            folders,
+            foldersOffered,
+            folderSharesOffered,
             ...(failure ? { failure } : {}),
         };
         for (const listener of listeners) listener();
@@ -429,6 +517,7 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
                     spaceId?: unknown;
                     widgetId?: unknown;
                     splitId?: unknown;
+                    folderId?: unknown;
                 } | null;
                 if (head.op.kind === "spaceCreate" && typeof answered?.spaceId === "string") {
                     named.set(head.op.spaceId, answered.spaceId);
@@ -438,6 +527,8 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
                     named.set(head.op.widgetId, answered.widgetId);
                 if (head.op.kind === "splitCreate" && typeof answered?.splitId === "string")
                     named.set(head.op.splitId, answered.splitId);
+                if (head.op.kind === "folderCreate" && typeof answered?.folderId === "string")
+                    named.set(head.op.folderId, answered.folderId);
                 queue = queue
                     .slice(1)
                     .map((entry) => ({ ...entry, op: opRenamed(entry.op, idOf) }));
@@ -638,12 +729,20 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
             if (queue.some(({ op }) => op.kind === "itemVisit" && op.item === item)) return;
             enqueue({ kind: "itemVisit", item });
         },
+        folderOpen(folderId) {
+            if (!deps.foldersOffered()) return;
+            enqueue({
+                kind: "itemOpen",
+                spaceId: shownSpace().id,
+                item: happyAgentSidebarFolderKey(folderId),
+            });
+        },
         splitCreate(item, onto, side) {
             if (!deps.splitsOffered()) return;
             const space = shownSpace();
             // One the server lists on its own but has not placed yet is given
             // its place, on top of the recents, for the split to take.
-            if (!happyAgentSidebarItemsPlaced(space).includes(onto))
+            if (!happyAgentSidebarItemsPlaced(space, snapshot.folders).includes(onto))
                 enqueue({ kind: "itemOpen", spaceId: space.id, item: onto });
             itemLeave(item, {
                 kind: "splitCreate",
@@ -680,6 +779,64 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
         splitSeparate(splitId) {
             enqueue({ kind: "splitRemove", spaceId: shownSpace().id, splitId });
         },
+        folderCreate(items, name) {
+            if (!deps.foldersOffered()) return;
+            const trimmed = name.trim().slice(0, 64);
+            const folderId = `${LOCAL_PREFIX}${deps.idCreate()}`;
+            const op: HappyAgentSidebarOp = {
+                kind: "folderCreate",
+                spaceId: shownSpace().id,
+                folderId,
+                name: trimmed || HAPPY_AGENT_SIDEBAR_FOLDER_NAME_DEFAULT,
+                items,
+            };
+            const first = items[0];
+            if (first === undefined) enqueue(op);
+            else itemLeave(first, op);
+        },
+        folderRename(folderId, name) {
+            const trimmed = name.trim().slice(0, 64);
+            if (trimmed) enqueue({ kind: "folderRename", folderId, name: trimmed });
+        },
+        folderItemMove(folderId, item, afterItem) {
+            itemLeave(item, {
+                kind: "folderItemMove",
+                spaceId: shownSpace().id,
+                folderId,
+                item,
+                ...(afterItem === undefined ? {} : { afterItem }),
+            });
+        },
+        folderItemRemove(folderId, item) {
+            enqueue({ kind: "folderItemRemove", spaceId: shownSpace().id, folderId, item });
+        },
+        folderDelete(folderId) {
+            enqueue({ kind: "folderDelete", folderId });
+        },
+        async folderShare(folderId, userIds) {
+            const id = idOf(folderId);
+            if (id.startsWith(LOCAL_PREFIX))
+                throw new UserError(t().app.sidebar.folderNotSaved, "folder_unsaved");
+            const body = {
+                item: happyAgentSidebarFolderKey(id),
+                userIds: [...userIds],
+                mutationId: deps.idCreate(),
+            };
+            for (let attempt = 0; ; attempt += 1) {
+                try {
+                    await request("POST", "v0/shares", body);
+                    return;
+                } catch (caught) {
+                    if (
+                        caught instanceof HappyCloudRequestRefusal ||
+                        attempt + 1 >= RETRIES ||
+                        life.signal.aborted
+                    )
+                        throw happyAgentUserError(caught);
+                    await pause(500 * 2 ** attempt, life.signal);
+                }
+            }
+        },
         itemSeen(item) {
             if (life.signal.aborted) return;
             if (confirmed === undefined) {
@@ -715,6 +872,9 @@ export const happyAgentSidebarLayoutStoreNone: HappyAgentSidebarLayoutStore = ((
         space: LAYOUT_LOADING.spaces[0]!,
         shared: SHARED_NONE,
         splitsOffered: false,
+        folders: FOLDERS_NONE,
+        foldersOffered: false,
+        folderSharesOffered: false,
     };
     return {
         get: () => snapshot,
@@ -737,6 +897,13 @@ export const happyAgentSidebarLayoutStoreNone: HappyAgentSidebarLayoutStore = ((
         splitResize: noop,
         splitSwap: noop,
         splitSeparate: noop,
+        folderCreate: noop,
+        folderOpen: noop,
+        folderRename: noop,
+        folderItemMove: noop,
+        folderItemRemove: noop,
+        folderDelete: noop,
+        folderShare: () => Promise.reject(new UserError(t().app.sidebar.folderNotSaved)),
         itemSeen: noop,
         failureDismiss: noop,
         [Symbol.dispose]: noop,

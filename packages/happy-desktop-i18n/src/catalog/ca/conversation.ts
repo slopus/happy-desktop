@@ -1289,6 +1289,7 @@ export default translation<"ca", typeof en>()({
         },
         untitled: "Sense títol",
         settings: "Configuració",
+        folder: "Carpeta",
         untitledArtifact: "Artefacte sense títol",
         showFull: "Mostra-ho tot",
         showLess: "Mostra'n menys",

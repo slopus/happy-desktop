@@ -227,6 +227,7 @@ export default translation<"ru", typeof en>()({
         openInApp: "Откройте это в приложении Happy.",
         sharedWithYou: select("kind", {
             space: "С вами поделились Space",
+            folder: "С вами поделились папкой",
             agent: "С вами поделились агентом",
             artifact: "С вами поделились артефактом",
             workspace: "С вами поделились рабочим пространством",
@@ -256,6 +257,7 @@ export default translation<"ru", typeof en>()({
     webLink: {
         noun: select("kind", {
             space: "Space",
+            folder: "папка",
             agent: "агент",
             artifact: "артефакт",
             workspace: "рабочее пространство",

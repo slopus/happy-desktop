@@ -39,6 +39,9 @@ const space = (patch: Partial<HappyAgentSidebarSpace>): HappyAgentSidebarLayoutS
         space: shown,
         shared: new Map(),
         splitsOffered: true,
+        folders: new Map(),
+        foldersOffered: false,
+        folderSharesOffered: false,
     };
 };
 

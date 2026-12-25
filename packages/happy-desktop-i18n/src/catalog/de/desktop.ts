@@ -239,6 +239,7 @@ export default translation<"de", typeof en>()({
         openInApp: "Öffne es in der Happy-App.",
         sharedWithYou: select("kind", {
             space: "Jemand hat einen Space mit dir geteilt",
+            folder: "Jemand hat einen Ordner mit dir geteilt",
             agent: "Jemand hat einen Agenten mit dir geteilt",
             artifact: "Jemand hat ein Artefakt mit dir geteilt",
             workspace: "Jemand hat einen Workspace mit dir geteilt",
@@ -268,6 +269,7 @@ export default translation<"de", typeof en>()({
     webLink: {
         noun: select("kind", {
             space: "ein Space",
+            folder: "ein Ordner",
             agent: "ein Agent",
             artifact: "ein Artefakt",
             workspace: "ein Workspace",

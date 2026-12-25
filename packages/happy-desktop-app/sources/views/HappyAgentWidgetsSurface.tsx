@@ -21,9 +21,11 @@ export function widgetSidebarKey(id: string): `widget:${string}` {
     return `widget:${id}`;
 }
 
-/** Whether the shown space holds a widget: pinned in a widget of it, in its recents, or in a split of either. */
+/** Whether the shown space holds a widget: pinned in a widget of it, in its recents, or in a split or folder of either. */
 export function widgetInSidebar(layout: HappyAgentSidebarLayoutSnapshot, id: string): boolean {
-    return happyAgentSidebarItemsPlaced(layout.space).includes(widgetSidebarKey(id));
+    return happyAgentSidebarItemsPlaced(layout.space, layout.folders).includes(
+        widgetSidebarKey(id),
+    );
 }
 
 /**

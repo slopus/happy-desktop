@@ -1189,6 +1189,7 @@ export default translation<"ko", typeof en>()({
         },
         untitled: "제목 없음",
         settings: "설정",
+        folder: "폴더",
         untitledArtifact: "제목 없는 아티팩트",
         showFull: "전체 보기",
         showLess: "간략히 보기",

@@ -1298,6 +1298,7 @@ export default translation<"es", typeof en>()({
         },
         untitled: "Sin título",
         settings: "Ajustes",
+        folder: "Carpeta",
         untitledArtifact: "Artefacto sin título",
         showFull: "Mostrar todo",
         showLess: "Mostrar menos",

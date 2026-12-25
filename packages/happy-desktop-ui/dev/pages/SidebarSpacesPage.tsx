@@ -384,6 +384,145 @@ function SplitSidebar(props: { readonly focusedHalfId?: string }) {
     );
 }
 
+const folderPicture = new URL("../assets/cloud-web-server-picture.webp", import.meta.url).href;
+
+interface BlueprintFolder {
+    readonly id: string;
+    readonly name: string;
+    /** Its first item's own picture, which the folder wears. */
+    readonly imageUrl?: string;
+    readonly items: readonly SidebarItem[];
+    /** Someone shared it with the reader, who has not opened it since. */
+    readonly sharedBy?: string;
+}
+
+/**
+ * Folders among rows, as the app draws them: a folder's row, its items one
+ * level in. Tap a folder to fold it; hold a row over a folder's row to put it
+ * in, drag inside to reorder, past the folder's rows to take it out.
+ */
+function FolderSidebar(props: { readonly folded?: readonly string[] }) {
+    // The top-level entries in order: a folder with its items, or a row of its own.
+    const [entries, setEntries] = useState<readonly (BlueprintFolder | SidebarItem)[]>([
+        {
+            id: "folder:launch",
+            name: "Launch",
+            imageUrl: folderPicture,
+            items: [splitChecklist, splitDashboard].map(removable),
+        },
+        {
+            id: "folder:people",
+            name: "People",
+            items: [splitAnna, splitBuild].map(removable),
+            sharedBy: "Anna",
+        },
+        ...splitRest.map(removable),
+    ]);
+    const [folded, setFolded] = useState<ReadonlySet<string>>(new Set(props.folded));
+    const folderOf = (entry: BlueprintFolder | SidebarItem): BlueprintFolder | undefined =>
+        "items" in entry ? entry : undefined;
+    const rows: SidebarItem[] = entries.flatMap((entry): SidebarItem[] => {
+        const folder = folderOf(entry);
+        if (!folder) return [entry as SidebarItem];
+        return [
+            {
+                id: folder.id,
+                kind: "folder",
+                label: folder.name,
+                ...(folder.imageUrl
+                    ? { imageUrl: folder.imageUrl }
+                    : { icon: folded.has(folder.id) ? "folder" : "folder-open" }),
+                ...(folded.has(folder.id) ? { collapsed: true } : {}),
+                ...(folder.sharedBy
+                    ? {
+                          unread: true,
+                          tag: "New",
+                          mark: { icon: "users", label: `Shared by ${folder.sharedBy}` },
+                      }
+                    : {}),
+                action: { icon: "close", label: "Remove from sidebar", reveal: "hover" },
+            },
+            ...folder.items.map((item) => ({ ...item, depth: 1 })),
+        ];
+    });
+    const entryOf = (id: string): BlueprintFolder | SidebarItem | undefined =>
+        entries
+            .flatMap((entry) => [entry, ...(folderOf(entry)?.items ?? [])])
+            .find((entry) => entry.id === id);
+    /** The entries with `id` taken out, wherever it stood. */
+    const without = (id: string) =>
+        entries.flatMap((entry) => {
+            if (entry.id === id) return [];
+            const folder = folderOf(entry);
+            return folder
+                ? [{ ...folder, items: folder.items.filter((item) => item.id !== id) }]
+                : [entry];
+        });
+    const toggle = (id: string) =>
+        setFolded((was) => {
+            const next = new Set(was);
+            if (!next.delete(id)) next.add(id);
+            return next;
+        });
+    return (
+        <Sidebar
+            activeItemId="split-login"
+            brand={false}
+            folderItemsLeave
+            itemDragAcrossSections
+            keyboardNavigation
+            onItemCollapseToggle={toggle}
+            onItemDropInto={(id, folderId) => {
+                const moved = entryOf(id);
+                if (!moved || folderOf(moved)) return;
+                setEntries(
+                    without(id).map((entry) => {
+                        const folder = folderOf(entry);
+                        return folder && folder.id === folderId
+                            ? { ...folder, items: [...folder.items, moved as SidebarItem] }
+                            : entry;
+                    }),
+                );
+            }}
+            onItemReorder={(_, move) => {
+                const moved = entryOf(move.id);
+                if (!moved) return;
+                // Along inside its folder, or anywhere among the top-level entries.
+                if (move.parentId !== undefined) {
+                    setEntries(
+                        entries.map((entry) => {
+                            const folder = folderOf(entry);
+                            return folder && folder.id === move.parentId
+                                ? {
+                                      ...folder,
+                                      items: moveIn(
+                                          folder.items,
+                                          moved as SidebarItem,
+                                          move.afterId,
+                                      ),
+                                  }
+                                : entry;
+                        }),
+                    );
+                    return;
+                }
+                const rest = without(move.id);
+                const at =
+                    move.afterId === null
+                        ? 0
+                        : rest.findIndex((entry) => entry.id === move.afterId) + 1;
+                setEntries([...rest.slice(0, at), moved, ...rest.slice(at)]);
+            }}
+            onItemSelect={(id) => {
+                if (entries.some((entry) => folderOf(entry)?.id === id)) toggle(id);
+            }}
+            rowSize="roomy"
+            sections={[{ id: "rows", acceptsDrops: true, items: rows }]}
+            style={{ height: "100%", width: "100%" }}
+        />
+    );
+}
+
 export function SidebarSpacesPage() {
     return (
         <ComponentPage
@@ -518,6 +657,24 @@ export function SidebarSpacesPage() {
                             />
                         </div>
                     ))}
+                </div>
+            </Specimen>
+            <Specimen
+                label="Folders"
+                detail="Tabs grouped under one row that travels with them. A folder wears its first tab's own picture, else a folder; tap it to fold it. Hold a row over a folder's row to put it in, drag inside to reorder, past the folder's rows to take it out."
+                number="06"
+                stage="chrome"
+            >
+                <div style={{ display: "flex", gap: 24 }}>
+                    <div data-screen="folders" style={{ display: "flex", width: 288, height: 420 }}>
+                        <FolderSidebar />
+                    </div>
+                    <div
+                        data-screen="folders-folded"
+                        style={{ display: "flex", width: 288, height: 420 }}
+                    >
+                        <FolderSidebar folded={["folder:people"]} />
+                    </div>
                 </div>
             </Specimen>
         </ComponentPage>

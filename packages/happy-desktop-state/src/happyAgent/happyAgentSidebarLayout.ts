@@ -28,7 +28,8 @@ export type HappyAgentSidebarNavItem =
  * What one sidebar entry stands for, by the server's own ID for it: a bot, a
  * task, a channel or direct message, an automaton, a Happy Space, a widget
  * (drawn as its live card), a project, an artifact, a Surface, a subtask's
- * conversation, one of the app's own pages, or a split of two of them.
+ * conversation, one of the app's own pages, a split of two of them, or a
+ * folder of several.
  */
 export type HappyAgentSidebarItemKey =
     | `nav:${HappyAgentSidebarNavItem}`
@@ -46,7 +47,8 @@ export type HappyAgentSidebarItemKey =
     | `surface:${string}`
     /** A conversation that is no bot's, task's or other entry's own: a subtask's or a helper's. */
     | `agent:${string}`
-    | HappyAgentSidebarSplitKey;
+    | HappyAgentSidebarSplitKey
+    | HappyAgentSidebarFolderKey;
 
 /**
  * What the person opened, as a visit names it (`POST /v0/sidebar/entries/open`
@@ -61,6 +63,9 @@ export type HappyAgentSidebarVisitKey = Exclude<
 /** The entry two items joined side by side stand as, by the split's ID. */
 export type HappyAgentSidebarSplitKey = `split:${string}`;
 
+/** The entry a folder of items stands as, by the folder's ID. */
+export type HappyAgentSidebarFolderKey = `folder:${string}`;
+
 const ITEM_KEY_KINDS = [
     "nav",
     "bot",
@@ -74,6 +79,7 @@ const ITEM_KEY_KINDS = [
     "surface",
     "agent",
     "split",
+    "folder",
 ] as const;
 const NAV_ITEMS: readonly HappyAgentSidebarNavItem[] = [
     "activity",
@@ -151,6 +157,37 @@ export function happyAgentSidebarSplitIdOf(key: HappyAgentSidebarItemKey): strin
 }
 
 /**
+ * A folder: items grouped under one row, `folder:<id>`, which several members
+ * may keep in their sidebars at once. It is the server's, not one member's:
+ * its name and the order of its items are the same for everyone who has it,
+ * and anyone with its unguessable ID may change them. While it stands in a
+ * space, the items in it have no entry of their own there.
+ */
+export interface HappyAgentSidebarFolder {
+    readonly id: string;
+    readonly name: string;
+    /** In the folder's order, only the ones the reader sees. */
+    readonly items: readonly HappyAgentSidebarItemKey[];
+    readonly createdBy: string;
+    readonly revision: number;
+    /** Whether another member also has it standing in one of their spaces. */
+    readonly shared: boolean;
+}
+
+/** The entry key a folder stands under. */
+export function happyAgentSidebarFolderKey(folderId: string): HappyAgentSidebarFolderKey {
+    return `folder:${folderId}`;
+}
+
+/** The ID of the folder a key names, or undefined for any other item. */
+export function happyAgentSidebarFolderIdOf(key: HappyAgentSidebarItemKey): string | undefined {
+    return key.startsWith("folder:") ? key.slice("folder:".length) : undefined;
+}
+
+/** What a folder is called when nobody named it, as the server names it. */
+export const HAPPY_AGENT_SIDEBAR_FOLDER_NAME_DEFAULT = "Folder";
+
+/**
  * One sidebar of several, which the person swipes between: its own widgets of
  * pinned items above its own recents. Spaces are independent.
  */
@@ -192,6 +229,8 @@ export interface HappyAgentSidebarLayout {
      * newest share of an item when several entries carry one.
      */
     readonly shared: ReadonlyMap<HappyAgentSidebarItemKey, HappyAgentSidebarShared>;
+    /** Every folder that stands in one of the reader's spaces, by its ID. */
+    readonly folders: ReadonlyMap<string, HappyAgentSidebarFolder>;
 }
 
 /**
@@ -268,6 +307,40 @@ function splitRead(
     };
 }
 
+/** A folder as the server lists it, refusing one that holds a split or a folder. */
+function folderRead(value: unknown): HappyAgentSidebarFolder | undefined {
+    const folder = recordOf(value);
+    if (
+        typeof folder?.id !== "string" ||
+        folder.id === "" ||
+        typeof folder.name !== "string" ||
+        typeof folder.createdBy !== "string" ||
+        typeof folder.revision !== "number" ||
+        !Array.isArray(folder.items)
+    )
+        return undefined;
+    const items: HappyAgentSidebarItemKey[] = [];
+    for (const candidate of folder.items) {
+        const item = happyAgentSidebarItemKeyRead(candidate);
+        if (
+            item === undefined ||
+            happyAgentSidebarSplitIdOf(item) !== undefined ||
+            happyAgentSidebarFolderIdOf(item) !== undefined ||
+            items.includes(item)
+        )
+            continue;
+        items.push(item);
+    }
+    return {
+        id: folder.id,
+        name: folder.name,
+        items,
+        createdBy: folder.createdBy,
+        revision: folder.revision,
+        shared: folder.shared === true,
+    };
+}
+
 const byKey = <T extends { readonly orderKey: string }>(a: T, b: T): number =>
     a.orderKey < b.orderKey ? -1 : a.orderKey > b.orderKey ? 1 : 0;
 
@@ -322,6 +395,12 @@ export function happyAgentSidebarLayoutRead(value: unknown): HappyAgentSidebarLa
         const read = splitRead(candidate);
         if (read) splits.set(read.spaceId, [...(splits.get(read.spaceId) ?? []), read.split]);
     }
+    // A server without folders lists none.
+    const folders = new Map<string, HappyAgentSidebarFolder>();
+    for (const candidate of Array.isArray(record.folders) ? record.folders : []) {
+        const folder = folderRead(candidate);
+        if (folder) folders.set(folder.id, folder);
+    }
     const placed = new Map<string, { item: HappyAgentSidebarItemKey; orderKey: string }[]>();
     const shared = new Map<HappyAgentSidebarItemKey, HappyAgentSidebarShared>();
     for (const candidate of record.entries) {
@@ -345,6 +424,9 @@ export function happyAgentSidebarLayoutRead(value: unknown): HappyAgentSidebarLa
             !splits.get(entry.spaceId)?.some((split) => split.id === splitId)
         )
             continue;
+        // An entry of a folder this read does not describe names nothing to draw either.
+        const folderId = happyAgentSidebarFolderIdOf(item);
+        if (folderId !== undefined && !folders.has(folderId)) continue;
         // An entry of a widget this read does not hold has nowhere to stand.
         if (entry.widgetId !== null && widgetSpaces.get(entry.widgetId) !== entry.spaceId) continue;
         const place = `${entry.spaceId}\u0000${entry.widgetId ?? ""}`;
@@ -364,6 +446,7 @@ export function happyAgentSidebarLayoutRead(value: unknown): HappyAgentSidebarLa
     return {
         revision: record.revision,
         shared,
+        folders,
         spaces: spaces.map((space) => ({
             id: space.id,
             name: space.name,
@@ -395,15 +478,42 @@ export function happyAgentSidebarSplitOf(
     return space.splits.find((split) => split.items.includes(key));
 }
 
-/** The items that have a place in a space: every entry's, a split's two for the split itself. */
+/**
+ * The items that have a place in a space: every entry's, a split's two for
+ * the split itself, and a folder with every item in it.
+ */
 export function happyAgentSidebarItemsPlaced(
     space: HappyAgentSidebarSpace,
+    folders: ReadonlyMap<string, HappyAgentSidebarFolder>,
 ): readonly HappyAgentSidebarItemKey[] {
     return [...space.widgets.flatMap((widget) => widget.items), ...space.recents].flatMap((key) => {
+        const folderId = happyAgentSidebarFolderIdOf(key);
+        if (folderId !== undefined) return [key, ...(folders.get(folderId)?.items ?? [])];
         const splitId = happyAgentSidebarSplitIdOf(key);
         if (splitId === undefined) return [key];
         return space.splits.find((split) => split.id === splitId)?.items ?? [];
     });
+}
+
+/** The folders that stand in a space, in the order their entries do. */
+export function happyAgentSidebarFoldersIn(
+    space: HappyAgentSidebarSpace,
+    folders: ReadonlyMap<string, HappyAgentSidebarFolder>,
+): readonly HappyAgentSidebarFolder[] {
+    return [...space.widgets.flatMap((widget) => widget.items), ...space.recents].flatMap((key) => {
+        const folderId = happyAgentSidebarFolderIdOf(key);
+        const folder = folderId === undefined ? undefined : folders.get(folderId);
+        return folder ? [folder] : [];
+    });
+}
+
+/** The folder standing in a space that holds an item, if one does. */
+export function happyAgentSidebarFolderOf(
+    space: HappyAgentSidebarSpace,
+    folders: ReadonlyMap<string, HappyAgentSidebarFolder>,
+    key: HappyAgentSidebarItemKey,
+): HappyAgentSidebarFolder | undefined {
+    return happyAgentSidebarFoldersIn(space, folders).find((folder) => folder.items.includes(key));
 }
 
 /**
@@ -485,7 +595,38 @@ export type HappyAgentSidebarOp =
           readonly ratio: number;
       }
     /** Separates a split: its leading item takes its place, the trailing one right after it. */
-    | { readonly kind: "splitRemove"; readonly spaceId: string; readonly splitId: string };
+    | { readonly kind: "splitRemove"; readonly spaceId: string; readonly splitId: string }
+    | {
+          /**
+           * A folder holding `items`, in that order, standing where the first
+           * of them stood, or on top of the recents.
+           */
+          readonly kind: "folderCreate";
+          readonly spaceId: string;
+          /** The ID the new folder is shown under until the server names it. */
+          readonly folderId: string;
+          readonly name: string;
+          readonly items: readonly HappyAgentSidebarItemKey[];
+      }
+    | { readonly kind: "folderRename"; readonly folderId: string; readonly name: string }
+    | {
+          /** Into the folder, from where it stood in the space, or along inside it. */
+          readonly kind: "folderItemMove";
+          readonly spaceId: string;
+          readonly folderId: string;
+          readonly item: HappyAgentSidebarItemKey;
+          /** `null` is first; `undefined` keeps one already in where it is, and puts a new one last. */
+          readonly afterItem?: HappyAgentSidebarItemKey | null;
+      }
+    | {
+          /** Out of the folder, for everyone; it stands right after the folder in the space. */
+          readonly kind: "folderItemRemove";
+          readonly spaceId: string;
+          readonly folderId: string;
+          readonly item: HappyAgentSidebarItemKey;
+      }
+    /** Ungroups a folder for everyone: wherever it stood, its items take its place. */
+    | { readonly kind: "folderDelete"; readonly folderId: string };
 
 /** How many spaces, widgets and pins the server allows; the client refuses past them at once. */
 export const HAPPY_AGENT_SIDEBAR_LIMITS = {
@@ -498,14 +639,20 @@ export const HAPPY_AGENT_SIDEBAR_LIMITS = {
 /**
  * Whether a widget can take one more item it does not hold yet, as the server
  * decides: an `avatars` widget holds three at most, and a split stands only in
- * a `list`, where it counts as the two items it joins.
+ * a `list`, where it counts as the two items it joins. A folder stands only in
+ * a `list` too.
  */
 export function happyAgentSidebarWidgetAccepts(
     widget: HappyAgentSidebarWidget,
     item: HappyAgentSidebarItemKey,
 ): boolean {
     if (widget.items.includes(item)) return true;
-    if (happyAgentSidebarSplitIdOf(item) !== undefined && widget.kind !== "list") return false;
+    if (
+        (happyAgentSidebarSplitIdOf(item) !== undefined ||
+            happyAgentSidebarFolderIdOf(item) !== undefined) &&
+        widget.kind !== "list"
+    )
+        return false;
     if (widget.kind === "avatars") return widget.items.length < HAPPY_AGENT_SIDEBAR_LIMITS.avatars;
     return widgetSize(widget) + sizeOf(item) <= HAPPY_AGENT_SIDEBAR_LIMITS.pinned;
 }
@@ -613,11 +760,13 @@ function spaceUnhidden(
 /** The space with an opened item on top of its recents, or undefined when it already stands there. */
 function spaceOpened(
     space: HappyAgentSidebarSpace,
+    folders: ReadonlyMap<string, HappyAgentSidebarFolder>,
     item: HappyAgentSidebarItemKey,
 ): HappyAgentSidebarSpace | undefined {
     return space.recents.includes(item) ||
         happyAgentSidebarWidgetOf(space, item) ||
-        happyAgentSidebarSplitOf(space, item)
+        happyAgentSidebarSplitOf(space, item) ||
+        happyAgentSidebarFolderOf(space, folders, item)
         ? undefined
         : { ...spaceUnhidden(space, item), recents: [item, ...space.recents] };
 }
@@ -629,6 +778,212 @@ function spaceOpened(
 export function happyAgentSidebarOpApply(
     layout: HappyAgentSidebarLayout,
     op: HappyAgentSidebarOp,
+): HappyAgentSidebarLayout {
+    switch (op.kind) {
+        case "folderCreate":
+        case "folderRename":
+        case "folderItemMove":
+        case "folderItemRemove":
+        case "folderDelete":
+            return folderOpApply(layout, op);
+        case "itemMove":
+        case "itemRemove":
+        case "splitCreate": {
+            // Moved, taken out or joined, an item in a folder standing there leaves the folder, for everyone.
+            const space = layout.spaces.find((entry) => entry.id === op.spaceId);
+            const folder = space && happyAgentSidebarFolderOf(space, layout.folders, op.item);
+            const next = spacesOpApply(layout, op);
+            if (!folder || next === layout) return next;
+            return {
+                ...next,
+                folders: foldersChanged(next.folders, folder.id, (items) =>
+                    items.filter((item) => item !== op.item),
+                ),
+            };
+        }
+        default:
+            return spacesOpApply(layout, op);
+    }
+}
+
+/** The folders with one folder's items changed by `change`. */
+function foldersChanged(
+    folders: ReadonlyMap<string, HappyAgentSidebarFolder>,
+    folderId: string,
+    change: (items: readonly HappyAgentSidebarItemKey[]) => readonly HappyAgentSidebarItemKey[],
+): ReadonlyMap<string, HappyAgentSidebarFolder> {
+    const folder = folders.get(folderId);
+    if (!folder) return folders;
+    const next = new Map(folders);
+    next.set(folderId, { ...folder, items: change(folder.items) });
+    return next;
+}
+
+/** The space with an item taken out of every place it had of its own: a split, a widget, the recents, hidden. */
+function spaceLeft(
+    space: HappyAgentSidebarSpace,
+    item: HappyAgentSidebarItemKey,
+): HappyAgentSidebarSpace {
+    const unsplit = spaceUnsplit(space, item);
+    const standing =
+        unsplit.recents.includes(item) || happyAgentSidebarWidgetOf(unsplit, item) !== undefined;
+    return spaceUnhidden(standing ? spaceOut(unsplit, item) : unsplit, item);
+}
+
+const sameItems = (
+    left: readonly HappyAgentSidebarItemKey[],
+    right: readonly HappyAgentSidebarItemKey[],
+): boolean => left.length === right.length && left.every((item, index) => item === right[index]);
+
+/** A folder change laid over the layout, as the server will make it; one it would refuse changes nothing. */
+function folderOpApply(
+    layout: HappyAgentSidebarLayout,
+    op: Extract<
+        HappyAgentSidebarOp,
+        {
+            kind:
+                | "folderCreate"
+                | "folderRename"
+                | "folderItemMove"
+                | "folderItemRemove"
+                | "folderDelete";
+        }
+    >,
+): HappyAgentSidebarLayout {
+    const spaceWith = (spaceId: string, next: HappyAgentSidebarSpace) =>
+        layout.spaces.map((entry) => (entry.id === spaceId ? next : entry));
+    const unfit = (item: HappyAgentSidebarItemKey) =>
+        happyAgentSidebarSplitIdOf(item) !== undefined ||
+        happyAgentSidebarFolderIdOf(item) !== undefined;
+    switch (op.kind) {
+        case "folderCreate": {
+            const held = layout.spaces.find((entry) => entry.id === op.spaceId);
+            if (
+                !held ||
+                layout.folders.has(op.folderId) ||
+                op.items.some(unfit) ||
+                new Set(op.items).size !== op.items.length ||
+                op.items.length > HAPPY_AGENT_SIDEBAR_LIMITS.pinned
+            )
+                return layout;
+            const key = happyAgentSidebarFolderKey(op.folderId);
+            const first = op.items[0];
+            const split = first === undefined ? undefined : happyAgentSidebarSplitOf(held, first);
+            const entry = split ? happyAgentSidebarSplitKey(split.id) : first;
+            const widget = entry === undefined ? undefined : happyAgentSidebarWidgetOf(held, entry);
+            // The folder stands where the first item stood in a list or the recents,
+            // right after the other half of a split it was in; else on top of the recents.
+            let space: HappyAgentSidebarSpace =
+                entry !== undefined &&
+                (widget ? widget.kind === "list" : held.recents.includes(entry))
+                    ? split
+                        ? {
+                              ...spaceReplaced(held, entry, [
+                                  ...split.items.filter((item) => item !== first),
+                                  key,
+                              ]),
+                              splits: held.splits.filter((other) => other !== split),
+                          }
+                        : spaceReplaced(held, entry, [key])
+                    : { ...held, recents: [key, ...held.recents] };
+            for (const item of op.items) space = spaceLeft(space, item);
+            const folders = new Map(layout.folders);
+            for (const [id, folder] of folders)
+                if (folder.items.some((item) => op.items.includes(item)))
+                    folders.set(id, {
+                        ...folder,
+                        items: folder.items.filter((item) => !op.items.includes(item)),
+                    });
+            folders.set(op.folderId, {
+                id: op.folderId,
+                name: op.name,
+                items: op.items,
+                createdBy: "",
+                revision: 0,
+                shared: false,
+            });
+            return { ...layout, spaces: spaceWith(held.id, space), folders };
+        }
+        case "folderRename": {
+            const folder = layout.folders.get(op.folderId);
+            if (!folder || folder.name === op.name) return layout;
+            const folders = new Map(layout.folders);
+            folders.set(folder.id, { ...folder, name: op.name });
+            return { ...layout, folders };
+        }
+        case "folderItemMove": {
+            const held = layout.spaces.find((entry) => entry.id === op.spaceId);
+            const folder = layout.folders.get(op.folderId);
+            if (!held || !folder || unfit(op.item)) return layout;
+            const inside = folder.items.includes(op.item);
+            if (!inside && folder.items.length >= HAPPY_AGENT_SIDEBAR_LIMITS.pinned) return layout;
+            const items =
+                op.afterItem === undefined
+                    ? inside
+                        ? folder.items
+                        : [...folder.items, op.item]
+                    : placeAfter(folder.items, op.item, op.afterItem, sameKey);
+            if (!items) return layout;
+            const space = spaceLeft(held, op.item);
+            if (space === held && sameItems(items, folder.items)) return layout;
+            const folders = new Map(layout.folders);
+            for (const [id, other] of folders)
+                if (id !== folder.id && other.items.includes(op.item))
+                    folders.set(id, {
+                        ...other,
+                        items: other.items.filter((item) => item !== op.item),
+                    });
+            folders.set(folder.id, { ...folder, items });
+            return { ...layout, spaces: spaceWith(held.id, space), folders };
+        }
+        case "folderItemRemove": {
+            const held = layout.spaces.find((entry) => entry.id === op.spaceId);
+            const folder = layout.folders.get(op.folderId);
+            if (!held || !folder?.items.includes(op.item)) return layout;
+            const key = happyAgentSidebarFolderKey(folder.id);
+            // Where the folder does not stand, the item is only taken out of it.
+            const stands =
+                held.recents.includes(key) || happyAgentSidebarWidgetOf(held, key) !== undefined;
+            const space = stands
+                ? spaceReplaced(spaceLeft(held, op.item), key, [key, op.item])
+                : held;
+            return {
+                ...layout,
+                spaces: spaceWith(held.id, space),
+                folders: foldersChanged(layout.folders, folder.id, (items) =>
+                    items.filter((item) => item !== op.item),
+                ),
+            };
+        }
+        case "folderDelete": {
+            const folder = layout.folders.get(op.folderId);
+            if (!folder) return layout;
+            const key = happyAgentSidebarFolderKey(folder.id);
+            const folders = new Map(layout.folders);
+            folders.delete(folder.id);
+            return {
+                ...layout,
+                folders,
+                spaces: layout.spaces.map((space) => {
+                    const stands =
+                        space.recents.includes(key) ||
+                        happyAgentSidebarWidgetOf(space, key) !== undefined;
+                    if (!stands)
+                        return space.hidden.includes(key)
+                            ? { ...space, hidden: space.hidden.filter((item) => item !== key) }
+                            : space;
+                    const out = folder.items.reduce(spaceLeft, space);
+                    return spaceReplaced(out, key, folder.items);
+                }),
+            };
+        }
+    }
+}
+
+/** A change to the spaces themselves laid over the layout. */
+function spacesOpApply(
+    layout: HappyAgentSidebarLayout,
+    op: Exclude<HappyAgentSidebarOp, { kind: `folder${string}` }>,
 ): HappyAgentSidebarLayout {
     const spaces = layout.spaces;
     const spaceChange = (
@@ -774,12 +1129,12 @@ export function happyAgentSidebarOpApply(
                 };
             });
         case "itemOpen":
-            return spaceChange(op.spaceId, (space) => spaceOpened(space, op.item));
+            return spaceChange(op.spaceId, (space) => spaceOpened(space, layout.folders, op.item));
         case "itemVisit": {
             // What is no sidebar item, the server ignores.
             const item = happyAgentSidebarItemKeyRead(op.item);
             if (item === undefined || happyAgentSidebarSplitIdOf(item) !== undefined) return layout;
-            const next = spaces.map((space) => spaceOpened(space, item) ?? space);
+            const next = spaces.map((space) => spaceOpened(space, layout.folders, item) ?? space);
             return next.every((space, index) => space === spaces[index])
                 ? layout
                 : { ...layout, spaces: next };
@@ -790,6 +1145,8 @@ export function happyAgentSidebarOpApply(
                     op.item === op.onto ||
                     happyAgentSidebarSplitIdOf(op.item) !== undefined ||
                     happyAgentSidebarSplitIdOf(op.onto) !== undefined ||
+                    happyAgentSidebarFolderIdOf(op.item) !== undefined ||
+                    happyAgentSidebarFolderIdOf(op.onto) !== undefined ||
                     happyAgentSidebarSplitOf(held, op.onto) !== undefined
                 )
                     return undefined;
@@ -856,13 +1213,15 @@ export function happyAgentSidebarOpApply(
 }
 
 /**
- * An item key with the ID of a split made here read through `idOf`, so an op
- * names the split by what the server called it.
+ * An item key with the ID of a split or folder made here read through `idOf`,
+ * so an op names it by what the server called it.
  */
 export function happyAgentSidebarItemRenamed(
     key: HappyAgentSidebarItemKey,
     idOf: (id: string) => string,
 ): HappyAgentSidebarItemKey {
+    const folderId = happyAgentSidebarFolderIdOf(key);
+    if (folderId !== undefined) return happyAgentSidebarFolderKey(idOf(folderId));
     const splitId = happyAgentSidebarSplitIdOf(key);
     return splitId === undefined ? key : happyAgentSidebarSplitKey(idOf(splitId));
 }
@@ -876,6 +1235,7 @@ export function happyAgentSidebarOpRequest(
     const space = (id: string) => `v0/sidebar/spaces/${encodeURIComponent(idOf(id))}`;
     const widget = (id: string) => `v0/sidebar/widgets/${encodeURIComponent(idOf(id))}`;
     const split = (id: string) => `v0/sidebar/splits/${encodeURIComponent(idOf(id))}`;
+    const folder = (id: string) => `v0/sidebar/folders/${encodeURIComponent(idOf(id))}`;
     const itemKey = (key: HappyAgentSidebarItemKey) => happyAgentSidebarItemRenamed(key, idOf);
     switch (op.kind) {
         case "spaceCreate":
@@ -971,5 +1331,41 @@ export function happyAgentSidebarOpRequest(
             };
         case "splitRemove":
             return { method: "DELETE", path: split(op.splitId), body: { mutationId } };
+        case "folderCreate":
+            return {
+                method: "POST",
+                path: "v0/sidebar/folders",
+                body: {
+                    spaceId: idOf(op.spaceId),
+                    name: op.name,
+                    items: op.items,
+                    mutationId,
+                },
+            };
+        case "folderRename":
+            return {
+                method: "PATCH",
+                path: folder(op.folderId),
+                body: { name: op.name, mutationId },
+            };
+        case "folderItemMove":
+            return {
+                method: "POST",
+                path: `${folder(op.folderId)}/items/move`,
+                body: {
+                    item: op.item,
+                    ...(op.afterItem === undefined ? {} : { afterItem: op.afterItem }),
+                    spaceId: idOf(op.spaceId),
+                    mutationId,
+                },
+            };
+        case "folderItemRemove":
+            return {
+                method: "POST",
+                path: `${folder(op.folderId)}/items/remove`,
+                body: { item: op.item, spaceId: idOf(op.spaceId), mutationId },
+            };
+        case "folderDelete":
+            return { method: "DELETE", path: folder(op.folderId), body: { mutationId } };
     }
 }

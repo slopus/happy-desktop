@@ -29,6 +29,10 @@
  * video, or document attached to a message is shared as its message's link); and a file in a
  * vault, `happy://surfaces/<vaultId>/files/<path>`. All three have an instance form and a share
  * form on link.happy.page, which reads the same grammar.
+ *
+ * A sidebar folder, `happy://folders/<folderId>`, names a group of tabs that everyone who has the
+ * link may add to their sidebar; its ID is unguessable, so the link is the only way to it. It has
+ * an instance and a share form too.
  */
 
 import { type Static, Type } from "@sinclair/typebox";
@@ -155,8 +159,8 @@ export interface HappyVaultFileLink {
 }
 
 /**
- * What a `happy://` URL names: an entity, a file, a settings page, a Space, one message, or a file
- * in a vault. `instanceId` is present only for an instance
+ * What a `happy://` URL names: an entity, a file, a settings page, a Space, a sidebar folder, one
+ * message, or a file in a vault. `instanceId` is present only for an instance
  * link, `happy://<instanceId>/…`, which names that installation and no other.
  */
 export type HappyLink =
@@ -164,6 +168,7 @@ export type HappyLink =
     | { type: "file"; file: HappyFileLink; instanceId?: string }
     | { type: "settings"; page: HappySettingsPage; instanceId?: string }
     | { type: "space"; spaceId: string; instanceId?: string }
+    | { type: "folder"; folderId: string; instanceId?: string }
     | { type: "message"; message: HappyMessageLinkTarget; instanceId?: string }
     | { type: "vaultFile"; vaultFile: HappyVaultFileLink; instanceId?: string };
 
@@ -192,6 +197,7 @@ const HAPPY_FILE_URL = new RegExp(
 );
 const SETTINGS_URL = /^happy:\/\/settings\/([a-z][a-z/-]*)$/;
 const SPACE_URL = new RegExp(`^happy://spaces/(${ID_PATTERN})$`);
+const FOLDER_URL = new RegExp(`^happy://folders/(${ID_PATTERN})$`);
 const MESSAGE_URL = new RegExp(
     `^happy://(agents|channels)/(${ID_PATTERN})/messages/(${ID_PATTERN})$`,
 );
@@ -233,6 +239,8 @@ function parseInstanceFreeUrl(url: string): HappyLink | undefined {
     }
     const space = SPACE_URL.exec(url);
     if (space !== null) return { type: "space", spaceId: space[1] ?? "" };
+    const folder = FOLDER_URL.exec(url);
+    if (folder !== null) return { type: "folder", folderId: folder[1] ?? "" };
     const message = MESSAGE_URL.exec(url);
     if (message !== null) {
         const [, host, ownerId = "", messageId = ""] = message;
@@ -310,6 +318,10 @@ function formatInstanceFreeUrl(link: HappyLink): string {
             if (!Value.Check(idSchema, link.spaceId))
                 throw new TypeError("The Space ID is invalid.");
             return `happy://spaces/${link.spaceId}`;
+        case "folder":
+            if (!Value.Check(idSchema, link.folderId))
+                throw new TypeError("The folder ID is invalid.");
+            return `happy://folders/${link.folderId}`;
         case "message":
             return formatHappyMessageUrl(link.message);
         case "vaultFile":

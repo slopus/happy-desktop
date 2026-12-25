@@ -474,14 +474,17 @@ const MarkdownLink = ({
                 {children}
             </MessageReferenceLink>
         );
-    // A link to one message opens its conversation there, and a link to a
-    // file in a vault opens it in its vault. Without a way to, it was already
+    // A link to one message opens its conversation there, a link to a
+    // file in a vault opens it in its vault, and a sidebar folder's joins
+    // the reader's sidebar. Without a way to, it was already
     // put as its words when the body was resolved.
     const messageLinkOpen = references?.messageLinkOpen;
     if (
         href !== undefined &&
         messageLinkOpen &&
-        (happyMessageLinkParse(href) !== undefined || parseHappyUrl(href)?.type === "vaultFile")
+        (happyMessageLinkParse(href) !== undefined ||
+            parseHappyUrl(href)?.type === "vaultFile" ||
+            parseHappyUrl(href)?.type === "folder")
     )
         return (
             <a

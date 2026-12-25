@@ -866,6 +866,12 @@ export default translation<"zh-Hant", typeof en>()({
         addIcons: "加入釘選圖示",
         addAvatars: "加入大頭貼",
         deleteSpace: "刪除 Space",
+        folderName: "資料夾",
+        newFolder: "新增資料夾",
+        addToFolder: "加入資料夾",
+        removeFromFolder: "移出資料夾",
+        ungroup: "取消群組",
+        folderNotSaved: "此資料夾尚未儲存。請稍後再試。",
     },
     size: {
         bytes: "{size} B",

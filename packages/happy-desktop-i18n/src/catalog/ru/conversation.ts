@@ -1346,6 +1346,7 @@ export default translation<"ru", typeof en>()({
         },
         untitled: "Без названия",
         settings: "Настройки",
+        folder: "Папка",
         untitledArtifact: "Артефакт без названия",
         showFull: "Показать полностью",
         showLess: "Свернуть",

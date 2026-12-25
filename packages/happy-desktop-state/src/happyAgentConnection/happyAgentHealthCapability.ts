@@ -57,6 +57,8 @@ export type HappyAgentHealthCapabilityName =
     | "inbox"
     | "sidebarLayout"
     | "sidebarSplits"
+    | "sidebarFolders"
+    | "sidebarFolderShares"
     | "shares"
     | "previews"
     | "homeCards"

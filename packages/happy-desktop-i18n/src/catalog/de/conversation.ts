@@ -1216,6 +1216,7 @@ export default translation<"de", typeof en>()({
         },
         untitled: "Ohne Titel",
         settings: "Einstellungen",
+        folder: "Ordner",
         untitledArtifact: "Artefakt ohne Titel",
         showFull: "Vollständig anzeigen",
         showLess: "Weniger anzeigen",
