@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { Avatar } from "../../Avatar";
+import { Button } from "../../Button";
 import type { EntityIconTile } from "../../EntityIconImage";
 import { EmptyState } from "../../EmptyState";
 import { PanelHeader } from "../../PanelHeader";
@@ -22,6 +23,11 @@ export interface HappyAgentServerProjectPageProps {
     project?: HappyAgentServerProjectView;
     /** True before the first answer, so nothing is claimed early. */
     loading?: boolean;
+    /**
+     * Opens the picker of its name and icon where the header's Edit button
+     * stands; absent for anyone but its owner, who sees no button.
+     */
+    onEdit?: (at: { readonly x: number; readonly y: number }) => void;
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
@@ -85,6 +91,23 @@ export function HappyAgentServerProjectPage(props: HappyAgentServerProjectPagePr
                     ) : (
                         <div className="happy-server-project__lead" />
                     )
+                }
+                trailing={
+                    project && props.onEdit ? (
+                        <Button
+                            aria-label={t().app.menu.edit}
+                            data-testid="happy-server-project-edit"
+                            icon="edit"
+                            iconOnly
+                            onClick={(event) => {
+                                const box = event.currentTarget.getBoundingClientRect();
+                                props.onEdit?.({ x: box.left, y: box.bottom + 4 });
+                            }}
+                            size="small"
+                            title={t().app.menu.edit}
+                            variant="ghost"
+                        />
+                    ) : undefined
                 }
             />
             <div className="happy-server-project__body">

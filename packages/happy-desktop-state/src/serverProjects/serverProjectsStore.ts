@@ -9,6 +9,8 @@ import { entitiesSettle } from "../happyAgentConnection/projection.js";
 import { UserError } from "../types.js";
 import {
     happyAgentServerProjectsFlagRead,
+    serverProjectDetailRead,
+    serverProjectPath,
     serverProjectsPageRead,
     type HappyAgentServerProject,
 } from "./serverProjectRead.js";
@@ -47,6 +49,11 @@ export interface HappyAgentServerProjectsStore {
      * the top for `null`, and keeps the order on this device.
      */
     projectMove(projectId: string, afterId: string | null): void;
+    /**
+     * Renames a project (`PATCH /v0/projects/:id`), which only its owner may.
+     * Its row and page take the server's answer; rejects with the refusal.
+     */
+    projectRename(projectId: string, name: string): Promise<void>;
     [Symbol.dispose](): void;
 }
 
@@ -247,6 +254,20 @@ export function happyAgentServerProjectsStoreCreate(deps: {
             orderAdopt([...rest.slice(0, at), projectId, ...rest.slice(at)]);
             const current = state.getState();
             state.setState({ ordered: orderedOf(order, current.projects, current.ordered) });
+        },
+        async projectRename(projectId, name) {
+            const answer = await deps.request("PATCH", serverProjectPath(projectId), {
+                name: name.trim(),
+            });
+            const renamed = serverProjectDetailRead(deps.endpoint, answer, projectId);
+            if (renamed === undefined) throw new UserError(t().app.serverProjects.unreadable);
+            const current = state.getState();
+            if (disposed || !current.enabled) return;
+            const projects = entitiesSettle(
+                current.projects,
+                current.projects.map((project) => (project.id === projectId ? renamed : project)),
+            );
+            state.setState({ projects, ordered: orderedOf(order, projects, current.ordered) });
         },
         [Symbol.dispose]() {
             disposed = true;

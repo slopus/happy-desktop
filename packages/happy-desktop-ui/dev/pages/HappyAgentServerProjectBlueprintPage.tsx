@@ -13,18 +13,19 @@ export function HappyAgentServerProjectBlueprintPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="One project on a Happy Cloud server, which agents make: its face, its name and who owns it in the header band, and an empty body for now. A project the server no longer has says so instead."
+            summary="One project on a Happy Cloud server, which agents make: its face, its name and who owns it in the header band, with Edit for its owner alone, and an empty body for now. A project the server no longer has says so instead."
             title="HappyAgentServerProjectPage"
         >
             <PersonOpenContext value={() => undefined}>
                 <FullScreenSpecimen
-                    detail="A project wearing an emoji, owned by a teammate whose name opens their profile."
+                    detail="A project wearing an emoji, as its owner sees it: Edit opens the picker of its name and icon."
                     label="Project"
                     number="01"
                     screen="01-project-1100x640"
                     window={WINDOW}
                 >
                     <HappyAgentServerProjectPage
+                        onEdit={() => undefined}
                         project={{
                             name: "Website relaunch",
                             imageTile: { emoji: "🚀" },
