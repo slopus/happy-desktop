@@ -567,6 +567,7 @@ import {
     type FileTreeNode,
     type KeyboardShortcut,
     type RepositoryStackEntry,
+    surfaceTypeIcon,
     type SidebarItem,
     type SidebarNumberShortcutTarget,
     type SidebarReorder,
@@ -609,6 +610,7 @@ import { HappyAgentVersionProvider } from "./HappyAgentVersionProvider";
 import {
     commandPaletteIndexMove,
     commandPalettePlaces,
+    artifactGlyph,
     commandPaletteResults,
     commandPaletteScopeLabel,
     commandPaletteRowAt,
@@ -5125,6 +5127,10 @@ const HANDBOOK_ITEM = "handbook";
 const MEMORY_ITEM = "memory";
 const FILES_ITEM = "files";
 const PLUGINS_ITEM = "plugins";
+/** The Spaces catalog's row, which the new sidebar holds once it is visited. */
+const SPACES_ITEM = "spaces-catalog";
+/** The Inbox as an entry of the new sidebar, apart from its row among the actions. */
+const INBOX_TAB_ITEM = "inbox-tab";
 
 /** Which of those pages the addressed server offers. */
 interface SidebarPlaces {
@@ -5150,6 +5156,8 @@ const SERVER_PROJECTS_NONE: HappyAgentServerProjectsSnapshot = {
     ordered: [],
 };
 const serverProjectsNone = () => SERVER_PROJECTS_NONE;
+const SIDEBAR_AGENT_TITLES_NONE: HappyAgentAgentTitlesSnapshot = new Map();
+const sidebarAgentTitlesNone = () => SIDEBAR_AGENT_TITLES_NONE;
 const ENTITY_AVATARS_NONE: import("happy-desktop-state").HappyAgentEntityAvatarsSnapshot = {};
 const entityAvatarsNone = () => ENTITY_AVATARS_NONE;
 const PICTURE_CROP_NONE: import("happy-desktop-state").HappyAgentPictureCropSnapshot = {
@@ -5351,6 +5359,118 @@ function pluginsSidebarItem(): SidebarItem {
         label: t().app.settings.categories.plugins.label,
         reorderable: false,
     };
+}
+
+/** What the new sidebar draws the entries no list of the window holds from. */
+interface SidebarLayoutPlaceSources {
+    readonly artifacts: HappyAgentArtifactTitlesSnapshot;
+    readonly agents: HappyAgentAgentTitlesSnapshot;
+    readonly surfaces: HappyAgentSurfaceCatalogSnapshot;
+    /** The Inbox row, while this server has one. */
+    readonly inbox: SidebarItem | undefined;
+    /** Whether this window opens the Spaces catalog. */
+    readonly spaces: boolean;
+}
+
+/**
+ * The entries a space holds that no list of the window draws on its own: an
+ * artifact, a Surface, a subtask's or helper's conversation, and the Inbox
+ * and Spaces pages, each drawn as the window draws it elsewhere. One whose
+ * data is not read yet, or is gone, is not drawn.
+ */
+function sidebarLayoutPlacesAdd(
+    entries: SidebarLayoutEntries,
+    placed: readonly HappyAgentSidebarItemKey[],
+    happyAgent: AppHappyAgentEntry,
+    sources: SidebarLayoutPlaceSources,
+): SidebarLayoutEntries {
+    const blocks = new Map(entries.blocks);
+    const subtasks = happyAgentBotSubtasks([...happyAgent.bots, ...tasksShown(happyAgent)]);
+    const rowOf = (key: HappyAgentSidebarItemKey): SidebarItem | undefined => {
+        const at = key.indexOf(":");
+        const id = key.slice(at + 1);
+        switch (key.slice(0, at)) {
+            case "artifact": {
+                const artifact = sources.artifacts.get(id as HappyAgentArtifactId);
+                if (artifact?.type !== "ready" || artifact.status !== "active") return undefined;
+                return {
+                    id: key,
+                    kind: "project",
+                    label: artifact.title || t().app.references.untitledArtifact,
+                    icon: artifactGlyph(artifact.artifactType),
+                    tint: "purple",
+                };
+            }
+            case "surface": {
+                const surface = sources.surfaces.surfaces.find((entry) => entry.id === id);
+                if (!surface) return undefined;
+                return {
+                    id: key,
+                    kind: "project",
+                    label: surfaceLabel(surface),
+                    ...(surface.image
+                        ? { imageUrl: surface.image.url }
+                        : { icon: surfaceTypeIcon(surface.type), tint: "blue" as const }),
+                };
+            }
+            case "agent": {
+                // A subtask the list holds is drawn as it is under its task.
+                const subtask = subtasks.find((task) => task.conversation.id === id);
+                const row =
+                    subtask &&
+                    botSubtaskSidebarItems(
+                        [{ ...subtask, subtasks: [] }],
+                        happyAgent.projects,
+                        false,
+                        "shown",
+                    )[0];
+                if (row) return { ...row, id: key, depth: 0 };
+                const agent = sources.agents.get(id);
+                if (agent?.type !== "ready" || agent.archived) return undefined;
+                return {
+                    id: key,
+                    kind: "workspace",
+                    label: agent.title || t().app.references.untitledAgent,
+                };
+            }
+            default:
+                break;
+        }
+        if (key === "nav:inbox") return sources.inbox;
+        if (key === "nav:spaces" && sources.spaces)
+            return {
+                icon: "space",
+                tint: "indigo",
+                id: SPACES_ITEM,
+                kind: "project",
+                label: t().app.spaces.spaces,
+                reorderable: false,
+            };
+        return undefined;
+    };
+    for (const key of placed) {
+        if (blocks.has(key)) continue;
+        const row = rowOf(key);
+        if (row) blocks.set(key, [row]);
+    }
+    return blocks.size === entries.blocks.size ? entries : { ...entries, blocks };
+}
+
+/**
+ * The conversation of a subtask or helper an `agent:` entry opens: where it is
+ * held, from the list or from its read by id.
+ */
+function sidebarAgentWorkspace(
+    happyAgent: AppHappyAgentEntry,
+    agents: HappyAgentAgentTitlesSnapshot,
+    agentId: string,
+): string | undefined {
+    const subtask = happyAgentBotSubtasks([...happyAgent.bots, ...tasksShown(happyAgent)]).find(
+        (task) => task.conversation.id === agentId,
+    );
+    if (subtask) return subtask.workspaceId;
+    const agent = agents.get(agentId);
+    return agent?.type === "ready" ? agent.workspaceId : undefined;
 }
 
 function pipelinesSidebarItem(): SidebarItem {
@@ -5891,6 +6011,20 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         serverProjectsStore?.subscribe ?? SUBSCRIBE_NONE,
         serverProjectsStore?.get ?? serverProjectsNone,
         serverProjectsStore?.get ?? serverProjectsNone,
+    );
+    // The artifacts and conversations the new sidebar holds, named by their reads by id.
+    const sidebarArtifactTitlesStore =
+        active?.session?.artifacts?.titles() ?? artifactTitlesStoreNoop;
+    const sidebarArtifactTitles = useSyncExternalStore(
+        sidebarArtifactTitlesStore.subscribe,
+        sidebarArtifactTitlesStore.get,
+        sidebarArtifactTitlesStore.get,
+    );
+    const sidebarAgentTitlesStore = active?.session?.workspace.agentTitles();
+    const sidebarAgentTitles = useSyncExternalStore(
+        sidebarAgentTitlesStore?.subscribe ?? SUBSCRIBE_NONE,
+        sidebarAgentTitlesStore?.get ?? sidebarAgentTitlesNone,
+        sidebarAgentTitlesStore?.get ?? sidebarAgentTitlesNone,
     );
     const serverProjectOpen = (projectId: string): void => {
         if (active) props.onServerProjectOpen?.(active.id, projectId);
@@ -6661,23 +6795,60 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         sidebarPlaces,
     );
     const sidebarTeam = active?.session?.team?.();
+    const sidebarPlaced =
+        sidebarLayoutStore !== happyAgentSidebarLayoutStoreNone
+            ? happyAgentSidebarItemsPlaced(sidebarLayout.space)
+            : [];
+    // What a space holds that only a read by id names is asked for as it is drawn.
+    const sidebarIdsOf = (kind: string): string[] =>
+        sidebarPlaced.flatMap((key) =>
+            key.startsWith(`${kind}:`) ? [key.slice(kind.length + 1)] : [],
+        );
+    if (sidebarPlaced.length > 0) {
+        const artifactIds = sidebarIdsOf("artifact");
+        if (artifactIds.length > 0)
+            sidebarArtifactTitlesStore.request(artifactIds as HappyAgentArtifactId[]);
+        const agentIds = sidebarIdsOf("agent");
+        if (agentIds.length > 0) sidebarAgentTitlesStore?.request(agentIds);
+    }
     const sidebarLayoutEntries =
         sidebarLayoutStore !== happyAgentSidebarLayoutStoreNone && active
             ? sidebarLayoutEntriesShared(
-                  sidebarLayoutEntriesOf(
+                  sidebarLayoutPlacesAdd(
+                      sidebarLayoutEntriesOf(
+                          active,
+                          titleShimmerEnabled,
+                          projectsVisibility,
+                          attention,
+                          subtaskRows(active.id),
+                          sidebarLayoutTop,
+                          messaging,
+                          automata,
+                          navigation,
+                          happyAgentSidebarItemsPlaced(sidebarLayout.space),
+                          sidebarLayout.shared,
+                          widgetsSnapshot?.items ?? WIDGETS_NONE,
+                          serverProjects,
+                      ),
+                      sidebarPlaced,
                       active,
-                      titleShimmerEnabled,
-                      projectsVisibility,
-                      attention,
-                      subtaskRows(active.id),
-                      sidebarLayoutTop,
-                      messaging,
-                      automata,
-                      navigation,
-                      happyAgentSidebarItemsPlaced(sidebarLayout.space),
-                      sidebarLayout.shared,
-                      widgetsSnapshot?.items ?? WIDGETS_NONE,
-                      serverProjects,
+                      {
+                          artifacts: sidebarArtifactTitles,
+                          agents: sidebarAgentTitles,
+                          surfaces: surfaceCatalog,
+                          inbox:
+                              experimental.inbox && active.session?.inbox
+                                  ? {
+                                        badge: inboxPending,
+                                        icon: "bell",
+                                        tint: "red",
+                                        id: INBOX_TAB_ITEM,
+                                        kind: "project",
+                                        label: t().app.view.inbox,
+                                    }
+                                  : undefined,
+                          spaces: props.onSpacesOpen !== undefined && spaces !== undefined,
+                      },
                   ),
                   sidebarLayout.shared,
                   (userId) =>
@@ -7159,7 +7330,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         ).catch(() => undefined);
     };
     // The row standing for what is on screen, which the sidebar marks open.
-    const sidebarActiveRowId =
+    const sidebarActiveRowListed =
         props.serverProjectId !== undefined
             ? // Its tab where the sidebar draws tabs, else its Projects row.
               sidebarLayoutShown
@@ -7204,6 +7375,17 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                             ),
                                         )
                                       : "";
+    // What the new sidebar holds as an entry of its own is marked there.
+    const sidebarActiveRowOwn = (): string | undefined => {
+        const held = (rowId: string) => (sidebarLayoutKeyOf(rowId) ? rowId : undefined);
+        if (props.artifactsOpen && props.artifactId !== undefined)
+            return held(`artifact:${props.artifactId}`);
+        if (props.surfaceId !== undefined) return held(`surface:${props.surfaceId}`);
+        if (experimental.inbox && props.inboxOpen) return held(INBOX_TAB_ITEM);
+        if (props.spacesOpen && !props.spaceId) return held(SPACES_ITEM);
+        return undefined;
+    };
+    const sidebarActiveRowId = sidebarActiveRowOwn() ?? sidebarActiveRowListed;
     // The split the entry on screen is in, shown whole: that entry in the
     // window's own pane, and the other one in a pane beside it.
     const splitShown = (() => {
@@ -7319,6 +7501,28 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         const serverProjectId = serverProjectRowParse(id);
         if (serverProjectId !== undefined) {
             serverProjectOpen(serverProjectId);
+            return;
+        }
+        if (id.startsWith("artifact:") && active) {
+            (artifactOpen ?? props.onArtifactOpen)?.(active.id, id.slice("artifact:".length));
+            return;
+        }
+        if (id.startsWith("surface:") && active) {
+            props.onSurfaceOpen?.(active.id, id.slice("surface:".length));
+            return;
+        }
+        if (id.startsWith("agent:") && active) {
+            const agentId = id.slice("agent:".length);
+            const workspaceId = sidebarAgentWorkspace(active, sidebarAgentTitles, agentId);
+            if (workspaceId !== undefined) props.onChatSelect(active.id, workspaceId, agentId);
+            return;
+        }
+        if (id === INBOX_TAB_ITEM) {
+            props.onInboxOpen?.();
+            return;
+        }
+        if (id === SPACES_ITEM && active) {
+            props.onSpacesOpen?.(active.id);
             return;
         }
         const opened = navigation.opened.find((item) => spaceRowId(item.spaceId) === id);

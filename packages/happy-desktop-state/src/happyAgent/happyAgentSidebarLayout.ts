@@ -16,16 +16,18 @@ export type HappyAgentSidebarNavItem =
     | "automations"
     | "files"
     | "handbook"
+    | "inbox"
     | "memory"
     | "pipelines"
     | "plugins"
+    | "spaces"
     | "widgets";
 
 /**
  * What one sidebar entry stands for, by the server's own ID for it: a bot, a
  * task, a channel or direct message, an automaton, a Happy Space, a widget
- * (drawn as its live card), one of the app's own pages, or a split of two of
- * them.
+ * (drawn as its live card), a project, an artifact, a Surface, a subtask's
+ * conversation, one of the app's own pages, or a split of two of them.
  */
 export type HappyAgentSidebarItemKey =
     | `nav:${HappyAgentSidebarNavItem}`
@@ -37,19 +39,23 @@ export type HappyAgentSidebarItemKey =
     | `widget:${string}`
     /** A Happy Cloud server's project (`features.projects`), not a Happy Agent's own. */
     | `project:${string}`
+    /** An artifact: a document, todo list, calendar, page, image, … */
+    | `artifact:${string}`
+    /** A Surface: a vault, a chat, … */
+    | `surface:${string}`
+    /** A conversation that is no bot's, task's or other entry's own: a subtask's or a helper's. */
+    | `agent:${string}`
     | HappyAgentSidebarSplitKey;
 
 /**
  * What the person opened, as a visit names it (`POST /v0/sidebar/entries/open`
- * without a space): any item an entry can stand for, or what is no sidebar
- * item yet, an artifact, a Surface or a subtask's agent, which the server
- * takes and ignores until it is one.
+ * without a space): any item an entry can stand for but a split. The server
+ * makes an `agent:` of a root conversation its own entry's.
  */
-export type HappyAgentSidebarVisitKey =
-    | Exclude<HappyAgentSidebarItemKey, HappyAgentSidebarSplitKey>
-    | `artifact:${string}`
-    | `surface:${string}`
-    | `agent:${string}`;
+export type HappyAgentSidebarVisitKey = Exclude<
+    HappyAgentSidebarItemKey,
+    HappyAgentSidebarSplitKey
+>;
 
 /** The entry two items joined side by side stand as, by the split's ID. */
 export type HappyAgentSidebarSplitKey = `split:${string}`;
@@ -63,6 +69,9 @@ const ITEM_KEY_KINDS = [
     "space",
     "widget",
     "project",
+    "artifact",
+    "surface",
+    "agent",
     "split",
 ] as const;
 const NAV_ITEMS: readonly HappyAgentSidebarNavItem[] = [
@@ -71,9 +80,11 @@ const NAV_ITEMS: readonly HappyAgentSidebarNavItem[] = [
     "automations",
     "files",
     "handbook",
+    "inbox",
     "memory",
     "pipelines",
     "plugins",
+    "spaces",
     "widgets",
 ];
 

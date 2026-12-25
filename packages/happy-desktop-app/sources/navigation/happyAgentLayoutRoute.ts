@@ -50,6 +50,10 @@ export function happyAgentRouteItem(
             return groupItem(happyAgent, route.groupId, undefined);
         case "messagingChannel":
             return `channel:${route.channelId}`;
+        case "surface":
+            return `surface:${route.surfaceId}`;
+        case "inbox":
+            return "nav:inbox";
         case "serverProject":
             return `project:${route.projectId}`;
         case "automaton":
@@ -62,8 +66,9 @@ export function happyAgentRouteItem(
             return "nav:activity";
         case "artifacts":
         case "artifact":
-        case "spaces":
             return "nav:artifacts";
+        case "spaces":
+            return "nav:spaces";
         case "automations":
             return "nav:automations";
         case "files":
@@ -108,6 +113,19 @@ export function happyAgentItemRoute(
             return { kind: "messagingChannel", happyAgentId, channelId: id };
         case "project":
             return { kind: "serverProject", happyAgentId, projectId: id };
+        case "artifact":
+            return { kind: "artifact", happyAgentId, artifactId: id };
+        case "surface":
+            return { kind: "surface", happyAgentId, surfaceId: id };
+        case "agent": {
+            const subtask = happyAgentBotSubtasks([
+                ...happyAgent.bots,
+                ...(happyAgent.tasks ?? []),
+            ]).find((task) => task.conversation.id === id);
+            return subtask
+                ? { kind: "chat", happyAgentId, groupId: subtask.workspaceId, chatId: id }
+                : undefined;
+        }
         case "automaton":
             return { kind: "automaton", happyAgentId, automatonId: id };
         case "space":
@@ -118,6 +136,9 @@ export function happyAgentItemRoute(
             switch (id) {
                 case "activity":
                     return { kind: "feed", happyAgentId };
+                case "inbox":
+                case "spaces":
+                    return { kind: id, happyAgentId };
                 case "artifacts":
                 case "automations":
                 case "files":
@@ -136,10 +157,9 @@ export function happyAgentItemRoute(
 
 /**
  * What a visit to a place names (happy-cluster `docs/sidebar-layout.md`):
- * its entry's key, or for what no entry stands for yet, the artifact, the
- * Surface or the subtask's agent it shows. Undefined for a place nothing
- * stands for, such as a profile, Settings but its Plugins, or a Happy
- * Agent's own project.
+ * the entry it stands as, the artifact, Surface or subtask's conversation
+ * included. Undefined for a place nothing stands for, such as a profile,
+ * Settings but its Plugins, or a Happy Agent's own project.
  */
 export function happyAgentRouteVisit(
     route: HappyAgentRoute,
@@ -155,25 +175,28 @@ export function happyAgentRouteVisit(
     switch (route.kind) {
         case "artifact":
             return `artifact:${route.artifactId}`;
-        case "surface":
-            return `surface:${route.surfaceId}`;
         case "files":
-            if (route.surfaceId !== undefined) return `surface:${route.surfaceId}`;
-            break;
+            return route.surfaceId === undefined ? "nav:files" : `surface:${route.surfaceId}`;
+        case "chat":
+        case "file": {
+            if (route.chatId === undefined) break;
+            // A conversation is its bot's or task's, a task opened from a link
+            // included; any other is its own, which the server makes its
+            // entry's when it has one.
+            const root = [
+                ...happyAgent.bots.map((bot) => ({ key: `bot:${bot.id}` as const, bot })),
+                ...[
+                    ...(happyAgent.tasks ?? []),
+                    ...(happyAgent.taskVisiting ? [happyAgent.taskVisiting] : []),
+                ].map((task) => ({ key: `task:${task.id}` as const, bot: task })),
+            ].find(({ bot }) => bot.conversation.id === route.chatId);
+            return root?.key ?? `agent:${route.chatId}`;
+        }
         default:
             break;
     }
-    // A task opened from a link is the one visiting until the reader joins it.
-    const visiting = happyAgent.taskVisiting;
-    const tasks =
-        visiting === undefined || (happyAgent.tasks ?? []).some((task) => task.id === visiting.id)
-            ? happyAgent.tasks
-            : [visiting, ...(happyAgent.tasks ?? [])];
-    const item = happyAgentRouteItem(route, { ...happyAgent, ...(tasks ? { tasks } : {}) });
-    if (item !== undefined)
-        return happyAgentSidebarSplitIdOf(item) === undefined
-            ? (item as Exclude<HappyAgentSidebarItemKey, `split:${string}`>)
-            : undefined;
-    // A conversation of no bot or task this window holds is its agent's.
-    return route.kind === "chat" ? `agent:${route.chatId}` : undefined;
+    const item = happyAgentRouteItem(route, happyAgent);
+    return item === undefined || happyAgentSidebarSplitIdOf(item) !== undefined
+        ? undefined
+        : (item as HappyAgentSidebarVisitKey);
 }
