@@ -1425,6 +1425,11 @@ export {
     type HappyAgentFeedPageProps,
 } from "./pages/feed/HappyAgentFeedPage";
 export type { FeedScrollPosition } from "./pages/feed/FeedVirtualList";
+export {
+    HappyAgentServerProjectPage,
+    type HappyAgentServerProjectPageProps,
+    type HappyAgentServerProjectView,
+} from "./pages/serverProjects/HappyAgentServerProjectPage";
 export { REORDERING_LIST_STATIC, ReorderingList, type ReorderingListProps } from "./ReorderingList";
 export {
     SurfaceAvatar,

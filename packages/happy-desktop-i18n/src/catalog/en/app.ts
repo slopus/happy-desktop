@@ -903,6 +903,16 @@ export default source({
         remove: "Remove {name} from sidebar",
         copyLink: "Copy Space link",
     },
+    serverProjects: {
+        projects: "Projects",
+        project: "Project",
+        unreadable: "The server's projects could not be read.",
+        ownedBy: "Owned by {name}",
+        emptyTitle: "Nothing here yet",
+        emptyDescription: "Agents make projects. This one is empty for now.",
+        missingTitle: "This project isn't here",
+        missingDescription: "It may have been removed, or projects are off on this server.",
+    },
     stream: {
         cannotDecode: "This app cannot decode the stream's video.",
         mediaKeyInvalid: "The stream's media key is not valid.",

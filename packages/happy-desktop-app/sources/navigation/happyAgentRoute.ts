@@ -129,7 +129,16 @@ export type HappyAgentRoute =
           readonly channelId: string;
       }
     /** One person's profile on a Happy Cloud server. */
-    | { readonly kind: "userProfile"; readonly happyAgentId: string; readonly userId: string };
+    | { readonly kind: "userProfile"; readonly happyAgentId: string; readonly userId: string }
+    /**
+     * One project agents made on a Happy Cloud server (`features.projects`).
+     * Unrelated to a Happy Agent daemon's projects, which are groups.
+     */
+    | {
+          readonly kind: "serverProject";
+          readonly happyAgentId: string;
+          readonly projectId: string;
+      };
 
 /** The place a window opens on before it has been anywhere. */
 export const HAPPY_AGENT_ROUTE_HOME: HappyAgentRoute = { kind: "home" };
@@ -232,6 +241,8 @@ export function happyAgentRoutePath(route: HappyAgentRoute): string {
             return `/tasks/new/${part(route.happyAgentId)}`;
         case "userProfile":
             return `/people/${part(route.happyAgentId)}/${part(route.userId)}`;
+        case "serverProject":
+            return `/server-projects/${part(route.happyAgentId)}/${part(route.projectId)}`;
     }
 }
 
@@ -378,6 +389,10 @@ export function happyAgentRoutePathParse(pathname: string): HappyAgentRoute | un
         case "people":
             return first !== undefined && second !== undefined && segments.length === 3
                 ? { kind: "userProfile", happyAgentId: first, userId: second }
+                : undefined;
+        case "server-projects":
+            return first !== undefined && second !== undefined && segments.length === 3
+                ? { kind: "serverProject", happyAgentId: first, projectId: second }
                 : undefined;
         case "settings":
             if (first === undefined) return { kind: "settings" };
@@ -653,6 +668,13 @@ export function happyAgentRouteParse(value: unknown): HappyAgentRoute | undefine
             const userId = fieldOf(record, "userId");
             return happyAgentId && userId
                 ? { kind: "userProfile", happyAgentId, userId }
+                : undefined;
+        }
+        case "serverProject": {
+            const happyAgentId = fieldOf(record, "happyAgentId");
+            const projectId = fieldOf(record, "projectId");
+            return happyAgentId && projectId
+                ? { kind: "serverProject", happyAgentId, projectId }
                 : undefined;
         }
         default:

@@ -543,6 +543,13 @@ function viewOf(route: HappyAgentRoute, session: AppHappyAgentSession): HappyAge
                 : view("handbook_page", happyAgentHandbookLinkFormat(route.itemId));
         case "userProfile":
             return view("person", formatHappyReferenceUrl({ kind: "user", id: route.userId }));
+        case "serverProject": {
+            const project = session
+                .serverProjects?.()
+                ?.get()
+                .projects.find((entry) => entry.id === route.projectId);
+            return view("project", `happy://projects/${route.projectId}`, project?.name);
+        }
         case "settingsSection": {
             const url = `happy://settings/${route.section}`;
             return view(

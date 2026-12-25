@@ -974,6 +974,17 @@ export default translation<"ca", typeof en>()({
         remove: "Treu «{name}» de la barra lateral",
         copyLink: "Copia l'enllaç del Space",
     },
+    serverProjects: {
+        projects: "Projectes",
+        project: "Projecte",
+        unreadable: "No s'han pogut llegir els projectes del servidor.",
+        ownedBy: "Propietat de {name}",
+        emptyTitle: "Encara no hi ha res",
+        emptyDescription: "Els agents creen els projectes. De moment aquest és buit.",
+        missingTitle: "Aquest projecte no hi és",
+        missingDescription:
+            "Potser s'ha eliminat, o els projectes estan desactivats en aquest servidor.",
+    },
     stream: {
         cannotDecode: "Aquesta app no pot descodificar el vídeo de la transmissió.",
         mediaKeyInvalid: "La clau multimèdia de la transmissió no és vàlida.",

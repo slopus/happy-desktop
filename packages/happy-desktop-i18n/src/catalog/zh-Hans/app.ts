@@ -889,6 +889,16 @@ export default translation<"zh-Hans", typeof en>()({
         remove: "从边栏中移除“{name}”",
         copyLink: "拷贝 Space 链接",
     },
+    serverProjects: {
+        projects: "项目",
+        project: "项目",
+        unreadable: "无法读取服务器的项目。",
+        ownedBy: "所有者：{name}",
+        emptyTitle: "这里还没有内容",
+        emptyDescription: "项目由智能体创建。这个项目暂时是空的。",
+        missingTitle: "此项目不在这里",
+        missingDescription: "它可能已被移除，或此服务器已关闭项目功能。",
+    },
     stream: {
         cannotDecode: "此应用无法解码该流的视频。",
         mediaKeyInvalid: "该流的媒体密钥无效。",
