@@ -30,6 +30,7 @@ import {
     happyAgentEntityTile,
 } from "happy-desktop-state";
 import {
+    fuseSearchResults,
     HAPPY_AGENT_UNTITLED_SESSION_TITLE,
     happyAgentArtifactTypeLabel,
     happyAgentSessionGroupIdOf,
@@ -1878,6 +1879,29 @@ function localFound(input: CommandPaletteInput, offers: readonly WorkOffer[]): R
 }
 
 /**
+ * What this window found, with the app's pages the Happy Agent found fused in
+ * by the search API's own rule: each scores by its local position and its
+ * remote rank, so a page the Happy Agent ranks first leads the answer.
+ */
+function pagesFused(input: CommandPaletteInput, local: readonly Ranked[]): Ranked[] {
+    const pages = (input.remote ?? []).flatMap((hit) => {
+        if (hit.type !== "page") return [];
+        const found = remoteRow(hit, input);
+        if (found === undefined) return [];
+        // The Happy Agent found it by its name.
+        const entry: Ranked = { row: found.row, key: hit.key, rank: 0, updatedAt: 0 };
+        return [{ key: hit.key, rank: hit.rank, entry }];
+    });
+    if (pages.length === 0) return [...local];
+    return fuseSearchResults(
+        pages,
+        local.map((entry, index) => ({ key: entry.key ?? `local:${String(index)}`, entry })),
+    )
+        .map((result) => result.entry)
+        .slice(0, FOUND_LIMIT);
+}
+
+/**
  * A found row, with the text a content match was found in when the Happy
  * Agent says, which is then the row's second line.
  */
@@ -2504,6 +2528,8 @@ function remoteSections(
  * the order it arrives in: what it found by name, then where it found the
  * words inside something. Its answer only ever appends, so no row already on
  * screen moves when it lands and the highlighted row stays the row it was.
+ * The one exception is the app's own pages, which it ranks first when their
+ * names answer: they are fused into the window's own answer, at its top.
  */
 export function commandPaletteResults(input: CommandPaletteInput): CommandPaletteResults {
     const query = input.query.trim().toLowerCase();
@@ -2518,7 +2544,7 @@ export function commandPaletteResults(input: CommandPaletteInput): CommandPalett
             if (section.rows.length > 0) sections.push(section);
     } else {
         const offers = workOffers(input);
-        const local = localFound(input, offers);
+        const local = pagesFused(input, localFound(input, offers));
         const workRank = (offer: WorkOffer) => rowRank(query, offer.row.title, ...offer.keywords);
         const offered: readonly {
             readonly id: CommandPaletteSectionId;
