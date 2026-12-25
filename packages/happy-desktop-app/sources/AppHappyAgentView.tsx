@@ -8013,6 +8013,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         ...(artifactOpen ? { onArtifactOpen: artifactOpen } : {}),
         ...(spaces ? { onSpaceOpen: props.onSpaceOpen } : {}),
         ...(props.onUserProfileOpen ? { onUserProfileOpen: props.onUserProfileOpen } : {}),
+        ...(props.onServerProjectOpen ? { onServerProjectOpen: props.onServerProjectOpen } : {}),
         ...(props.onHappyLinkOpen ? { onHappyLinkOpen: props.onHappyLinkOpen } : {}),
         ...(props.onAutomatonOpen ? { onAutomatonOpen: props.onAutomatonOpen } : {}),
         ...(props.onSurfaceOpen && active?.session?.surfaces
@@ -10013,6 +10014,8 @@ interface HappyAgentPaletteActions {
     /** Opens a vault on one of its folders or files. */
     onVaultItemOpen?(happyAgentId: string, surfaceId: string, itemId: string): void;
     onUserProfileOpen?(happyAgentId: string, userId: string): void;
+    /** Opens a Happy Cloud server's project in its tab. */
+    onServerProjectOpen?(happyAgentId: string, projectId: string): void;
     /** Opens a `happy://` link as the same link in a message would. */
     onHappyLinkOpen?(url: string): void;
     onAutomatonOpen?(happyAgentId: string, automatonId: string): void;
@@ -10720,6 +10723,9 @@ function paletteCommandRun(
             return;
         case "userProfileOpen":
             props.onUserProfileOpen?.(command.happyAgentId, command.userId);
+            return;
+        case "serverProjectOpen":
+            props.onServerProjectOpen?.(command.happyAgentId, command.projectId);
             return;
         case "happyLinkOpen":
             props.onHappyLinkOpen?.(command.url);
