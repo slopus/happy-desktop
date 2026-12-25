@@ -765,37 +765,53 @@ function instanceIdRead(
     );
 }
 
+/** A Happy Cloud server is "Happy" to its member; any other is a Happy Agent. */
+function connectingMessage(entry: Pick<HappyAgentDirectoryEntry, "happyCloud">): string {
+    return entry.happyCloud
+        ? t().desktop.directory.cloudConnecting
+        : t().desktop.directory.connecting;
+}
+
 function connectionStatusRead(
     happyAgent: LocalHappyAgent,
     connection: HappyAgentConnectionSnapshot,
 ): Pick<HappyAgentDirectoryEntry, "drain" | "message" | "status" | "version"> {
     // Assigned on every read, absent included, so a drain that ended is cleared.
     const drain = connection.drain;
+    const cloud = happyAgent.entry.happyCloud === true;
     if (connection.connection === "connecting")
         return {
             status: "connecting",
-            message: t().desktop.directory.connecting,
+            message: connectingMessage(happyAgent.entry),
             version: connection.version ?? happyAgent.entry.version,
             drain,
         };
     if (connection.connection === "disconnected")
         return {
             status: "disconnected",
-            message: connection.message ?? t().desktop.directory.disconnected,
+            message:
+                connection.message ??
+                (cloud
+                    ? t().desktop.directory.cloudDisconnected
+                    : t().desktop.directory.disconnected),
             version: connection.version ?? happyAgent.entry.version,
             drain,
         };
     if (connection.daemon === "starting")
         return {
             status: "connecting",
-            message: t().desktop.directory.starting,
+            message: cloud ? t().desktop.directory.cloudStarting : t().desktop.directory.starting,
             version: connection.version ?? happyAgent.entry.version,
             drain,
         };
     if (connection.daemon === "error")
         return {
             status: "error",
-            message: connection.message ?? t().desktop.directory.reportedError,
+            message:
+                connection.message ??
+                (cloud
+                    ? t().desktop.directory.cloudReportedError
+                    : t().desktop.directory.reportedError),
             version: connection.version ?? happyAgent.entry.version,
             drain,
         };
@@ -804,7 +820,9 @@ function connectionStatusRead(
         message:
             connection.daemon === "ready"
                 ? happyAgent.protocolMismatch?.message
-                : t().desktop.directory.waitingReady,
+                : cloud
+                  ? t().desktop.directory.cloudWaitingReady
+                  : t().desktop.directory.waitingReady,
         version: connection.version ?? happyAgent.entry.version,
         drain,
     };
@@ -1179,7 +1197,7 @@ export function happyAgentDirectoryStoreCreate(
         remote.entry = {
             ...entry,
             status: "connecting",
-            message: t().desktop.directory.connecting,
+            message: connectingMessage(entry),
         };
         remote.reopen?.();
         publish();
@@ -1265,7 +1283,7 @@ export function happyAgentDirectoryStoreCreate(
                     remote.entry = {
                         ...entry,
                         status: "connecting",
-                        message: t().desktop.directory.connecting,
+                        message: connectingMessage(entry),
                     };
                     publish();
                     deps.signInEnded?.(remote.entry.id, { ok: true });
@@ -1371,7 +1389,7 @@ export function happyAgentDirectoryStoreCreate(
             const { signIn: _signIn, ...entry } = remote.entry;
             remote.entry = entry.session
                 ? { ...entry, ...connectionRead(remote, entry.session.connection.get()) }
-                : { ...entry, status: "connecting", message: t().desktop.directory.connecting };
+                : { ...entry, status: "connecting", message: connectingMessage(entry) };
             publish();
         }
     };
@@ -1793,7 +1811,7 @@ export function happyAgentDirectoryStoreCreate(
                         happyAgent.entry = {
                             ...happyAgent.entry,
                             status: "connecting",
-                            message: t().desktop.directory.connecting,
+                            message: connectingMessage(happyAgent.entry),
                             projectsStatus: "loading",
                         };
                         publish();
@@ -1803,7 +1821,7 @@ export function happyAgentDirectoryStoreCreate(
                         happyAgent.entry = {
                             ...happyAgent.entry,
                             status: "connecting",
-                            message: t().desktop.directory.connecting,
+                            message: connectingMessage(happyAgent.entry),
                             projectsStatus: "loading",
                         };
                         publish();
@@ -1984,7 +2002,7 @@ export function happyAgentDirectoryStoreCreate(
                     ? connectionRead(happyAgent, happyAgent.entry.session.connection.get())
                     : {
                           status: "connecting" as const,
-                          message: t().desktop.directory.connecting,
+                          message: connectingMessage(happyAgent.entry),
                       }),
             // The version the daemon itself last reported over this window's
             // connection wins: a daemon restarted behind the same endpoint is
@@ -2270,7 +2288,7 @@ export function happyAgentDirectoryStoreCreate(
                     held.entry = {
                         ...entry,
                         status: "connecting",
-                        message: t().desktop.directory.connecting,
+                        message: connectingMessage(entry),
                     };
                 }
             }
@@ -2284,7 +2302,7 @@ export function happyAgentDirectoryStoreCreate(
                 remote.entry = {
                     ...remote.entry,
                     status: "connecting",
-                    message: t().desktop.directory.connecting,
+                    message: connectingMessage(remote.entry),
                 };
                 publish();
                 return;

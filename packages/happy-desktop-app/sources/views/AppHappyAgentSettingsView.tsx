@@ -1015,6 +1015,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         ? happyAgentAvailabilityProject(host.session.connection.get(), true, {
               status: host.status,
               ...(host.message === undefined ? {} : { message: host.message }),
+              ...(host.happyCloud ? { happyCloud: true } : {}),
           })
         : undefined;
     const unavailable =
@@ -1029,6 +1030,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             ? happyAgentAvailabilityProject(current.session.connection.get(), true, {
                   status: current.status,
                   ...(current.message === undefined ? {} : { message: current.message }),
+                  ...(current.happyCloud ? { happyCloud: true } : {}),
               }).online
             : false;
     };
@@ -3028,6 +3030,7 @@ function entryUnavailable(entry: AppHappyAgentEntry): { readonly unavailable?: s
     const availability = happyAgentAvailabilityProject(entry.session.connection.get(), true, {
         status: entry.status,
         ...(entry.message === undefined ? {} : { message: entry.message }),
+        ...(entry.happyCloud ? { happyCloud: true } : {}),
     });
     return availability.online === false
         ? { unavailable: availability.refusal ?? availability.message }
@@ -3053,6 +3056,7 @@ function AppHappyAgentAutoJoinSettings(props: {
         ? happyAgentAvailabilityProject(entry.session.connection.get(), true, {
               status: entry.status,
               ...(entry.message === undefined ? {} : { message: entry.message }),
+              ...(entry.happyCloud ? { happyCloud: true } : {}),
           })
         : undefined;
     const unavailable =

@@ -139,6 +139,11 @@ export default translation<"ko", typeof en>()({
         notSetUp: "이 컴퓨터에 Happy Agent가 설정되어 있지 않아요.",
         localDisconnected: "로컬 Happy Agent의 연결이 끊겼어요.",
         localConnecting: "로컬 Happy Agent에 연결하는 중이에요.",
+        cloudConnecting: "Happy에 연결하는 중이에요.",
+        cloudDisconnected: "Happy 연결이 끊어졌어요.",
+        cloudStarting: "Happy를 시작하는 중이에요.",
+        cloudReportedError: "Happy에서 오류를 보고했어요.",
+        cloudWaitingReady: "Happy가 준비될 때까지 기다리는 중이에요.",
         cantStoreSignIn:
             "이 컴퓨터는 Happy Cloud 로그인을 안전하게 저장할 수 없어서, Happy를 닫으면 대기자 명단의 순서를 유지할 수 없어요.",
         openFailed: "Happy가 이 서버를 끝까지 열지 못했어요.",
@@ -758,6 +763,21 @@ export default translation<"ko", typeof en>()({
             "Happy가 이 Happy Agent에 연결되어 있지 않아요. {attempt}번째 재연결을 자동으로 시도하는 중이에요.",
         notConnectedReconnecting:
             "Happy가 이 Happy Agent에 연결되어 있지 않아요. 자동으로 다시 연결하는 중이에요.",
+    },
+    availabilityCloud: {
+        reportedError: "Happy에서 오류를 보고했어요.",
+        unavailable: "Happy를 사용할 수 없어요.",
+        notConnected: "Happy에 연결되어 있지 않아요.",
+        connecting: "Happy에 연결하는 중이에요.",
+        reconnecting: "Happy에 다시 연결하는 중이에요.",
+        stillConnecting: "아직 Happy에 연결하는 중이에요.",
+        waitingReachable: "Happy에 연결할 수 있을 때까지 기다리는 중이에요.",
+        connectingEllipsis: "Happy에 연결하는 중…",
+        reconnectingShowingLast:
+            "Happy에 다시 연결하는 중이에요. 마지막으로 확인된 상태를 보여 드려요.",
+        reconnectAttempt:
+            "Happy에 연결되어 있지 않아요. {attempt}번째 재연결 시도는 자동으로 진행돼요.",
+        notConnectedReconnecting: "Happy에 연결되어 있지 않아요. 자동으로 다시 연결하는 중이에요.",
     },
     inferenceDiscovery: {
         checkFailed: "확인을 통과하지 못했어요.",

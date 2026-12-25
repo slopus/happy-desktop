@@ -134,6 +134,11 @@ export default source({
         notSetUp: "Happy Agent isn't set up on this computer.",
         localDisconnected: "The local Happy Agent is disconnected.",
         localConnecting: "Connecting to the local Happy Agent.",
+        cloudConnecting: "Connecting to Happy.",
+        cloudDisconnected: "Happy is disconnected.",
+        cloudStarting: "Happy is starting.",
+        cloudReportedError: "Happy reported an error.",
+        cloudWaitingReady: "Waiting for Happy to become ready.",
         cantStoreSignIn:
             "This computer can't store your Happy Cloud sign-in securely, so Happy can't hold your place on the waitlist after it closes.",
         openFailed: "Happy couldn't finish opening this server.",
@@ -752,6 +757,20 @@ export default source({
             "Happy isn't connected to this Happy Agent. Reconnect attempt {attempt} is automatic.",
         notConnectedReconnecting:
             "Happy isn't connected to this Happy Agent. Reconnecting automatically.",
+    },
+    availabilityCloud: {
+        reportedError: "Happy reported an error.",
+        unavailable: "Happy is unavailable.",
+        notConnected: "You're not connected to Happy.",
+        connecting: "Connecting to Happy.",
+        reconnecting: "Reconnecting to Happy.",
+        stillConnecting: "Still connecting to Happy.",
+        waitingReachable: "Waiting for Happy to become reachable.",
+        connectingEllipsis: "Connecting to Happy…",
+        reconnectingShowingLast: "Reconnecting to Happy. Showing the last confirmed state.",
+        reconnectAttempt:
+            "You're not connected to Happy. Reconnect attempt {attempt} is automatic.",
+        notConnectedReconnecting: "You're not connected to Happy. Reconnecting automatically.",
     },
     inferenceDiscovery: {
         checkFailed: "It didn't pass its check.",

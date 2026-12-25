@@ -74,6 +74,8 @@ export interface HappyAgentAvailabilitySnapshot {
 export interface HappyAgentAvailabilityLink {
     readonly status: "connecting" | "connected" | "disconnected" | "error";
     readonly message?: string;
+    /** A Happy Cloud server, which its member knows as "Happy", not as a Happy Agent. */
+    readonly happyCloud?: boolean;
 }
 
 /**
@@ -96,38 +98,37 @@ function availabilityProject(
     materialized: boolean,
     link?: HappyAgentAvailabilityLink,
 ): HappyAgentAvailabilitySnapshot {
+    const words = link?.happyCloud
+        ? { ...t().desktop.availability, ...t().desktop.availabilityCloud }
+        : t().desktop.availability;
     if (link?.status === "error") {
-        const detail = link.message ?? t().desktop.availability.reportedError;
+        const detail = link.message ?? words.reportedError;
         return {
-            message: materialized ? `${detail} ${t().desktop.availability.showingLast}` : detail,
+            message: materialized ? `${detail} ${words.showingLast}` : detail,
             online: false,
-            refusal: `${t().desktop.availability.unavailable} ${detail}`,
+            refusal: `${words.unavailable} ${detail}`,
             stale: materialized,
             state: "error",
         };
     }
 
     if (link?.status === "disconnected") {
-        const detail = link.message ?? t().desktop.availability.notConnected;
+        const detail = link.message ?? words.notConnected;
         return {
-            message: materialized
-                ? `${detail} ${t().desktop.availability.showingLastReconnecting}`
-                : detail,
+            message: materialized ? `${detail} ${words.showingLastReconnecting}` : detail,
             online: false,
-            refusal: `${detail} ${t().desktop.availability.reconnectingAutomatically}`,
+            refusal: `${detail} ${words.reconnectingAutomatically}`,
             stale: materialized,
             state: materialized ? "offline" : "connecting",
         };
     }
 
     if (link?.status === "connecting") {
-        const detail = link.message ?? t().desktop.availability.connecting;
+        const detail = link.message ?? words.connecting;
         return {
-            message: materialized ? `${detail} ${t().desktop.availability.showingLast}` : detail,
+            message: materialized ? `${detail} ${words.showingLast}` : detail,
             online: false,
-            refusal: materialized
-                ? t().desktop.availability.reconnecting
-                : t().desktop.availability.stillConnecting,
+            refusal: materialized ? words.reconnecting : words.stillConnecting,
             stale: materialized,
             state: materialized ? "reconnecting" : "connecting",
         };
@@ -136,19 +137,19 @@ function availabilityProject(
     if (snapshot.connection === "connected" && snapshot.daemon === "ready")
         return {
             message: snapshot.version
-                ? t().desktop.availability.onlineVersion({ version: snapshot.version })
-                : t().desktop.availability.online,
+                ? words.onlineVersion({ version: snapshot.version })
+                : words.online,
             online: true,
             stale: false,
             state: "online",
         };
 
     if (snapshot.connection === "connected" && snapshot.daemon === "error") {
-        const detail = snapshot.message ?? t().desktop.availability.daemonError;
+        const detail = snapshot.message ?? words.daemonError;
         return {
             message: detail,
             online: false,
-            refusal: `${t().desktop.availability.unavailable} ${detail}`,
+            refusal: `${words.unavailable} ${detail}`,
             stale: materialized,
             state: "error",
         };
@@ -168,19 +169,19 @@ function availabilityProject(
         return {
             message:
                 snapshot.connection === "disconnected"
-                    ? t().desktop.availability.waitingReachable
-                    : t().desktop.availability.connectingEllipsis,
+                    ? words.waitingReachable
+                    : words.connectingEllipsis,
             online: false,
-            refusal: t().desktop.availability.stillConnecting,
+            refusal: words.stillConnecting,
             stale: false,
             state: "connecting",
         };
 
     if (snapshot.connection === "connecting" || snapshot.daemon === "starting")
         return {
-            message: t().desktop.availability.reconnectingShowingLast,
+            message: words.reconnectingShowingLast,
             online: false,
-            refusal: t().desktop.availability.reconnecting,
+            refusal: words.reconnecting,
             stale: true,
             state: "reconnecting",
         };
@@ -188,10 +189,10 @@ function availabilityProject(
     return {
         message:
             snapshot.attempt > 1
-                ? t().desktop.availability.reconnectAttempt({ attempt: snapshot.attempt })
-                : t().desktop.availability.notConnectedReconnecting,
+                ? words.reconnectAttempt({ attempt: snapshot.attempt })
+                : words.notConnectedReconnecting,
         online: false,
-        refusal: t().desktop.availability.notConnectedReconnecting,
+        refusal: words.notConnectedReconnecting,
         stale: true,
         state: "offline",
     };

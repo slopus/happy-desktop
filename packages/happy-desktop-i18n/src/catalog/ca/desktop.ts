@@ -149,6 +149,11 @@ export default translation<"ca", typeof en>()({
         notSetUp: "Happy Agent no està configurat en aquest ordinador.",
         localDisconnected: "El Happy Agent local està desconnectat.",
         localConnecting: "S'està connectant al Happy Agent local.",
+        cloudConnecting: "S'està connectant a Happy.",
+        cloudDisconnected: "Happy està desconnectat.",
+        cloudStarting: "Happy s'està iniciant.",
+        cloudReportedError: "Happy ha informat d'un error.",
+        cloudWaitingReady: "S'està esperant que Happy estigui a punt.",
         cantStoreSignIn:
             "Aquest ordinador no pot desar de manera segura l'inici de sessió de Happy Cloud, així que Happy no pot conservar el teu lloc a la llista d'espera un cop es tanqui.",
         openFailed: "Happy no ha pogut acabar d'obrir aquest servidor.",
@@ -805,6 +810,21 @@ export default translation<"ca", typeof en>()({
             "Happy no està connectat a aquest Happy Agent. L'intent de reconnexió {attempt} és automàtic.",
         notConnectedReconnecting:
             "Happy no està connectat a aquest Happy Agent. S'està tornant a connectar automàticament.",
+    },
+    availabilityCloud: {
+        reportedError: "Happy ha informat d'un error.",
+        unavailable: "Happy no està disponible.",
+        notConnected: "No estàs connectat a Happy.",
+        connecting: "S'està connectant a Happy.",
+        reconnecting: "S'està tornant a connectar a Happy.",
+        stillConnecting: "Encara s'està connectant a Happy.",
+        waitingReachable: "S'està esperant que Happy sigui accessible.",
+        connectingEllipsis: "S'està connectant a Happy…",
+        reconnectingShowingLast:
+            "S'està tornant a connectar a Happy. Es mostra l'últim estat confirmat.",
+        reconnectAttempt:
+            "No estàs connectat a Happy. L'intent de reconnexió {attempt} és automàtic.",
+        notConnectedReconnecting: "No estàs connectat a Happy. S'està reconnectant automàticament.",
     },
     inferenceDiscovery: {
         checkFailed: "No ha superat la comprovació.",

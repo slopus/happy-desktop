@@ -144,6 +144,11 @@ export default translation<"ja", typeof en>()({
         notSetUp: "このコンピュータには Happy Agent が設定されていません。",
         localDisconnected: "ローカルの Happy Agent は切断されています。",
         localConnecting: "ローカルの Happy Agent に接続しています。",
+        cloudConnecting: "Happy に接続しています。",
+        cloudDisconnected: "Happy は切断されています。",
+        cloudStarting: "Happy を起動しています。",
+        cloudReportedError: "Happy でエラーが報告されました。",
+        cloudWaitingReady: "Happy の準備ができるまで待っています。",
         cantStoreSignIn:
             "このコンピュータでは Happy Cloud のサインインを安全に保存できないため、Happy を閉じるとウェイトリストの順番を保持できません。",
         openFailed: "このサーバーを開き終えることができませんでした。",
@@ -781,6 +786,19 @@ export default translation<"ja", typeof en>()({
             "Happy はこの Happy Agent に接続されていません。再接続 {attempt} 回目を自動で試行します。",
         notConnectedReconnecting:
             "Happy はこの Happy Agent に接続されていません。自動的に再接続しています。",
+    },
+    availabilityCloud: {
+        reportedError: "Happy でエラーが報告されました。",
+        unavailable: "Happy は利用できません。",
+        notConnected: "Happy に接続されていません。",
+        connecting: "Happy に接続しています。",
+        reconnecting: "Happy に再接続しています。",
+        stillConnecting: "まだ Happy に接続しています。",
+        waitingReachable: "Happy に到達できるまで待っています。",
+        connectingEllipsis: "Happy に接続しています…",
+        reconnectingShowingLast: "Happy に再接続しています。最後に確認された状態を表示しています。",
+        reconnectAttempt: "Happy に接続されていません。再接続の試行 {attempt} は自動で行われます。",
+        notConnectedReconnecting: "Happy に接続されていません。自動で再接続しています。",
     },
     inferenceDiscovery: {
         checkFailed: "チェックに合格しませんでした。",

@@ -144,6 +144,11 @@ export default translation<"pt", typeof en>()({
         notSetUp: "O Happy Agent não está configurado neste computador.",
         localDisconnected: "O Happy Agent local está desconectado.",
         localConnecting: "Conectando ao Happy Agent local.",
+        cloudConnecting: "Conectando ao Happy.",
+        cloudDisconnected: "O Happy está desconectado.",
+        cloudStarting: "O Happy está iniciando.",
+        cloudReportedError: "O Happy relatou um erro.",
+        cloudWaitingReady: "Aguardando o Happy ficar pronto.",
         cantStoreSignIn:
             "Este computador não consegue guardar com segurança seu login no Happy Cloud, então o Happy não pode manter seu lugar na lista de espera depois de fechar.",
         openFailed: "O Happy não conseguiu terminar de abrir este servidor.",
@@ -784,6 +789,20 @@ export default translation<"pt", typeof en>()({
             "O Happy não está conectado a este Happy Agent. A tentativa de reconexão {attempt} é automática.",
         notConnectedReconnecting:
             "O Happy não está conectado a este Happy Agent. Reconectando automaticamente.",
+    },
+    availabilityCloud: {
+        reportedError: "O Happy relatou um erro.",
+        unavailable: "O Happy não está disponível.",
+        notConnected: "Você não está conectado ao Happy.",
+        connecting: "Conectando ao Happy.",
+        reconnecting: "Reconectando ao Happy.",
+        stillConnecting: "Ainda conectando ao Happy.",
+        waitingReachable: "Aguardando o Happy ficar acessível.",
+        connectingEllipsis: "Conectando ao Happy…",
+        reconnectingShowingLast: "Reconectando ao Happy. Mostrando o último estado confirmado.",
+        reconnectAttempt:
+            "Você não está conectado ao Happy. A tentativa de reconexão {attempt} é automática.",
+        notConnectedReconnecting: "Você não está conectado ao Happy. Reconectando automaticamente.",
     },
     inferenceDiscovery: {
         checkFailed: "Não passou na verificação.",

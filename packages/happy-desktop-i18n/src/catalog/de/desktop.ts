@@ -152,6 +152,11 @@ export default translation<"de", typeof en>()({
         notSetUp: "Happy Agent ist auf diesem Computer nicht eingerichtet.",
         localDisconnected: "Der lokale Happy Agent ist getrennt.",
         localConnecting: "Verbindung mit dem lokalen Happy Agent wird hergestellt.",
+        cloudConnecting: "Verbindung mit Happy wird hergestellt.",
+        cloudDisconnected: "Happy ist getrennt.",
+        cloudStarting: "Happy startet.",
+        cloudReportedError: "Happy hat einen Fehler gemeldet.",
+        cloudWaitingReady: "Warten, bis Happy bereit ist.",
         cantStoreSignIn:
             "Dieser Computer kann deine Happy-Cloud-Anmeldung nicht sicher speichern, daher kann Happy deinen Platz auf der Warteliste nach dem Schließen nicht halten.",
         openFailed: "Happy konnte das Öffnen dieses Servers nicht abschließen.",
@@ -818,6 +823,22 @@ export default translation<"de", typeof en>()({
             "Happy ist nicht mit diesem Happy Agent verbunden. Verbindungsversuch {attempt} läuft automatisch.",
         notConnectedReconnecting:
             "Happy ist nicht mit diesem Happy Agent verbunden. Die Verbindung wird automatisch wiederhergestellt.",
+    },
+    availabilityCloud: {
+        reportedError: "Happy hat einen Fehler gemeldet.",
+        unavailable: "Happy ist nicht verfügbar.",
+        notConnected: "Du bist nicht mit Happy verbunden.",
+        connecting: "Verbindung mit Happy wird hergestellt.",
+        reconnecting: "Verbindung mit Happy wird wiederhergestellt.",
+        stillConnecting: "Happy wird noch verbunden.",
+        waitingReachable: "Warten, bis Happy erreichbar ist.",
+        connectingEllipsis: "Verbindung mit Happy wird hergestellt…",
+        reconnectingShowingLast:
+            "Verbindung mit Happy wird wiederhergestellt. Der zuletzt bestätigte Zustand wird angezeigt.",
+        reconnectAttempt:
+            "Du bist nicht mit Happy verbunden. Verbindungsversuch {attempt} läuft automatisch.",
+        notConnectedReconnecting:
+            "Du bist nicht mit Happy verbunden. Die Verbindung wird automatisch wiederhergestellt.",
     },
     inferenceDiscovery: {
         checkFailed: "Die Prüfung war nicht erfolgreich.",

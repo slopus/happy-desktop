@@ -143,6 +143,11 @@ export default translation<"ru", typeof en>()({
         notSetUp: "Happy Agent не настроен на этом компьютере.",
         localDisconnected: "Локальный Happy Agent отключён.",
         localConnecting: "Подключение к локальному Happy Agent.",
+        cloudConnecting: "Подключение к Happy.",
+        cloudDisconnected: "Happy отключён.",
+        cloudStarting: "Happy запускается.",
+        cloudReportedError: "Happy сообщил об ошибке.",
+        cloudWaitingReady: "Ожидание готовности Happy.",
         cantStoreSignIn:
             "Этот компьютер не может надёжно хранить данные входа в Happy Cloud, поэтому после закрытия Happy место в листе ожидания не сохранится.",
         openFailed: "Happy не удалось завершить открытие этого сервера.",
@@ -782,6 +787,22 @@ export default translation<"ru", typeof en>()({
             "Happy не подключён к этому Happy Agent. Попытка переподключения {attempt} выполняется автоматически.",
         notConnectedReconnecting:
             "Happy не подключён к этому Happy Agent. Идёт автоматическое переподключение.",
+    },
+    availabilityCloud: {
+        reportedError: "Happy сообщил об ошибке.",
+        unavailable: "Happy недоступен.",
+        notConnected: "Нет подключения к Happy.",
+        connecting: "Подключение к Happy.",
+        reconnecting: "Повторное подключение к Happy.",
+        stillConnecting: "Подключение к Happy ещё идёт.",
+        waitingReachable: "Ожидание, пока Happy станет доступен.",
+        connectingEllipsis: "Подключение к Happy…",
+        reconnectingShowingLast:
+            "Повторное подключение к Happy. Показано последнее подтверждённое состояние.",
+        reconnectAttempt:
+            "Нет подключения к Happy. Попытка переподключения {attempt} выполняется автоматически.",
+        notConnectedReconnecting:
+            "Нет подключения к Happy. Переподключение выполняется автоматически.",
     },
     inferenceDiscovery: {
         checkFailed: "Проверка не пройдена.",

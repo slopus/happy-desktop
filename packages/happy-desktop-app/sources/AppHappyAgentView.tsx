@@ -4882,6 +4882,7 @@ function happyAgentEntryAvailability(
     return happyAgentAvailabilityProject(happyAgent.session.connection.get(), true, {
         status: happyAgent.status,
         ...(happyAgent.message === undefined ? {} : { message: happyAgent.message }),
+        ...(happyAgent.happyCloud ? { happyCloud: true } : {}),
     });
 }
 
@@ -8984,6 +8985,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         happyAgentAvailabilityProject(active.session.connection.get(), true, {
                             status: active.status,
                             ...(active.message === undefined ? {} : { message: active.message }),
+                            ...(active.happyCloud ? { happyCloud: true } : {}),
                         })
                     }
                     appearance={props.appearance}
