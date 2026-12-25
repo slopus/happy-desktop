@@ -1020,6 +1020,8 @@ export interface TaskGroup {
      * where every task is the viewer's own and no owner is shown.
      */
     owner: TaskOwner | null;
+    /** Present when an agent made the task, not a person. */
+    agentMade?: true;
     /**
      * When the owner left the task, taking it off their own list; `null` while
      * they are a member of it.

@@ -4377,6 +4377,7 @@ function sidebarLayoutEntriesOf(
 ): SidebarLayoutEntries {
     const blocks = new Map<HappyAgentSidebarItemKey, readonly SidebarItem[]>();
     const listed: HappyAgentSidebarItemKey[] = [];
+    const automatic = new Set<HappyAgentSidebarItemKey>();
     const add = (key: HappyAgentSidebarItemKey, block: readonly SidebarItem[], lists: boolean) => {
         if (blocks.has(key)) return;
         blocks.set(key, block);
@@ -4415,7 +4416,15 @@ function sidebarLayoutEntriesOf(
         )) {
             const workspaceId = happyAgentItemParse(block[0]!.id).id;
             const task = tasks.find((entry) => entry.workspaceId === workspaceId);
-            if (task) add(`task:${task.id}`, block, true);
+            if (!task) continue;
+            add(`task:${task.id}`, block, true);
+            // An unnamed owner or reader leaves it as the reader's own.
+            const ownerId = task.owner?.userId;
+            const others =
+                ownerId !== undefined &&
+                messaging.viewerId !== undefined &&
+                ownerId !== messaging.viewerId;
+            if (task.agentMade || others) automatic.add(`task:${task.id}`);
         }
     }
     for (const section of messagingSections(messaging))
@@ -4494,7 +4503,12 @@ function sidebarLayoutEntriesOf(
     }
     // Widgets is no space's default pin, so this window shows it with the
     // pins itself until the reader places it or takes it out.
-    return { blocks, listed, navShown: blocks.has("nav:widgets") ? ["nav:widgets"] : [] };
+    return {
+        blocks,
+        listed,
+        automatic,
+        navShown: blocks.has("nav:widgets") ? ["nav:widgets"] : [],
+    };
 }
 
 /**

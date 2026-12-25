@@ -32,6 +32,12 @@ export interface SidebarLayoutEntries {
      */
     readonly listed: readonly HappyAgentSidebarItemKey[];
     /**
+     * Those of `listed` the reader did not make themselves. The server puts
+     * them under the unbroken run of channels and direct messages the recents
+     * begin with, so one it has not placed yet is drawn there.
+     */
+    readonly automatic?: ReadonlySet<HappyAgentSidebarItemKey>;
+    /**
      * The app's own pages no space starts with pinned, such as Widgets: each
      * is drawn after the first pinned list's rows until the space places it
      * somewhere or takes it out.
@@ -264,14 +270,28 @@ export function sidebarLayoutView(
         const block = blockOf(key);
         return block ? [{ key, block }] : [];
     });
-    // What the server has not placed yet is new: it goes on top, as the
-    // server will put it once it answers.
+    // What the server has not placed yet is new: it goes on top, or under the
+    // channels that are first when the reader did not make it, as the server
+    // will put it once it answers.
+    const unplaced = entries.listed.flatMap((key) => {
+        const block = placedAnywhere.has(key) ? undefined : blockOf(key);
+        return block ? [{ key, block }] : [];
+    });
+    const channelHolds = (key: HappyAgentSidebarItemKey): boolean => {
+        const splitId = happyAgentSidebarSplitIdOf(key);
+        if (splitId === undefined) return key.startsWith("channel:");
+        const split = layout.space.splits.find((entry) => entry.id === splitId);
+        return split?.items.some((item) => item.startsWith("channel:")) ?? false;
+    };
+    const own = unplaced.filter(({ key }) => !entries.automatic?.has(key));
+    const runEnd = recents.findIndex(({ key }) => !channelHolds(key));
+    // One of the reader's own on top leaves no channel first.
+    const underChannels = own.length > 0 ? 0 : runEnd < 0 ? recents.length : runEnd;
     const recentsShown = [
-        ...entries.listed.flatMap((key) => {
-            const block = placedAnywhere.has(key) ? undefined : blockOf(key);
-            return block ? [{ key, block }] : [];
-        }),
-        ...recents,
+        ...own,
+        ...recents.slice(0, underChannels),
+        ...unplaced.filter(({ key }) => entries.automatic?.has(key)),
+        ...recents.slice(underChannels),
     ];
     sections.push({
         id: SIDEBAR_LAYOUT_RECENTS_SECTION,
