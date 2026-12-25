@@ -57,7 +57,10 @@ import {
     ConversationFailureCard,
     type ConversationFailureActions,
 } from "./ConversationFailureCard";
-import type { ConversationFailureClock } from "./conversationFailureText";
+import type {
+    ConversationFailureClock,
+    ConversationFailureCredit,
+} from "./conversationFailureText";
 import type { ConversationSwitchTarget } from "./conversationSwitchTargets";
 import { ConversationSummaryRow } from "./ConversationSummaryRow";
 import { CopyButton } from "./CopyButton";
@@ -112,6 +115,8 @@ import { conversationStickerPicture, Sticker, stickerPackMenuItem } from "./Stic
 export type ConversationEntryFailureProps = ConversationFailureActions & {
     /** The conversation has not moved past this failure, so its actions are offered. */
     readonly current: boolean;
+    /** What a card whose team ran out of Happy credits offers the reader. */
+    readonly credit?: ConversationFailureCredit;
     /** Every account the turn can continue on, from the model picker's live catalog and usage. */
     readonly switchTargets?: readonly ConversationSwitchTarget[];
     readonly target?: string;
@@ -731,7 +736,8 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                     onNewChat={props.failure?.onNewChat}
                     onRetry={props.failure?.onRetry}
                     onSwitch={props.failure?.onSwitch}
-                    onBilling={props.failure?.onBilling}
+                    {...(props.failure?.credit ? { credit: props.failure.credit } : {})}
+                    onAddCredit={props.failure?.onAddCredit}
                     onSwitchOpen={props.failure?.onSwitchOpen}
                     onTargetChange={props.failure?.onTargetChange}
                     style={props.activityAuthor ? undefined : props.style}

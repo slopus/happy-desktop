@@ -5,11 +5,13 @@ import { CopyButton } from "./CopyButton";
 import { ConversationSwitchButton } from "./ConversationSwitchButton";
 import {
     conversationFailureCardLayout,
+    conversationFailureCreditsSpent,
     conversationFailureDetails,
     conversationFailureDetailsText,
     conversationFailureLineAction,
     conversationFailureMessage,
     type ConversationFailureClock,
+    type ConversationFailureCredit,
 } from "./conversationFailureText";
 import { Icon } from "./Icon";
 import { useMessageListDisclosureAnchor } from "./messageListDisclosureAnchor";
@@ -25,8 +27,8 @@ export interface ConversationFailureActions {
     readonly onRetry?: () => void;
     readonly onNewChat?: () => void;
     readonly onSwitch?: (target: ConversationSwitchTarget) => void;
-    /** Opens Billing, where the team adds Happy credit. */
-    readonly onBilling?: () => void;
+    /** Buys credit, where the team's Happy credits ran out and `credit` is `add`. */
+    readonly onAddCredit?: () => void;
 }
 
 export interface ConversationFailureCardProps extends ConversationFailureActions {
@@ -41,6 +43,8 @@ export interface ConversationFailureCardProps extends ConversationFailureActions
      * since moved past keeps its message, and offers only Ask Chief of Staff.
      */
     readonly current: boolean;
+    /** What a card whose team ran out of Happy credits offers this reader. */
+    readonly credit?: ConversationFailureCredit;
     /**
      * Every account the turn can continue on, read live from the model
      * picker's own catalog and usage. Absent or empty offers no switch.
@@ -70,9 +74,10 @@ export interface ConversationFailureCardProps extends ConversationFailureActions
  * its own after the turn's footer. It is framed like the question card: a
  * neutral hairline that stands out from the text column while its content
  * keeps that column, and the warning icon's tint its only colour. The message
- * is on top; under it one row of small buttons — its own action, the switch
- * split button, Billing when the team's credits ran out, and Ask Chief of Staff. Once acted on, the card stays in the
- * transcript and records what was done.
+ * is on top; under it one row of small buttons — Add credit when the team's
+ * credits ran out, its own action, the switch split button, and Ask Chief of
+ * Staff. Once acted on, the card stays in the transcript and records what was
+ * done.
  */
 export function ConversationFailureCard(props: ConversationFailureCardProps) {
     const clock = props.clock ?? NO_CLOCK;
@@ -82,8 +87,8 @@ export function ConversationFailureCard(props: ConversationFailureCardProps) {
             retry: props.onRetry !== undefined,
             newChat: props.onNewChat !== undefined,
             switch: props.onSwitch !== undefined,
-            billing: props.onBilling !== undefined,
         },
+        ...(props.credit ? { credit: props.credit } : {}),
         ...(props.switchTargets ? { targets: props.switchTargets } : {}),
         ...(props.assistance ? { assistance: props.assistance } : {}),
     });
@@ -101,6 +106,11 @@ export function ConversationFailureCard(props: ConversationFailureCardProps) {
                 .filter(Boolean)
                 .join(" ")}
             data-happy-desktop-ui="conversation-error-card"
+            data-credit={
+                conversationFailureCreditsSpent(props.failure) && layout.resolution === undefined
+                    ? props.credit
+                    : undefined
+            }
             data-kind={props.failure.kind}
             data-testid={props["data-testid"]}
             data-tone="warning"
@@ -121,7 +131,10 @@ export function ConversationFailureCard(props: ConversationFailureCardProps) {
                         className="happy-conversation-error-card__icon"
                         data-happy-desktop-ui="conversation-error-icon"
                     >
-                        <Octicon name="alert-fill" size={14} />
+                        <Octicon
+                            name={layout.lineActionPrimary ? "check-circle-fill" : "alert-fill"}
+                            size={14}
+                        />
                     </span>
                     <div
                         className="happy-conversation-failure-card__content"
@@ -131,28 +144,30 @@ export function ConversationFailureCard(props: ConversationFailureCardProps) {
                             className="happy-conversation-failure-card__message"
                             data-happy-desktop-ui="conversation-error-reason"
                         >
-                            {conversationFailureMessage(props.failure, clock).map(
-                                (segment, index) =>
-                                    segment.kind === "text" ? (
-                                        segment.text
-                                    ) : (
-                                        <span
-                                            className="happy-conversation-failure-card__code"
-                                            data-happy-desktop-ui="conversation-failure-code"
-                                            key={`code:${String(index)}`}
-                                        >
-                                            <code className="happy-conversation-failure-card__code-text">
-                                                {segment.text}
-                                            </code>
-                                            <CopyButton
-                                                className="happy-conversation-failure-card__copy"
-                                                label={t().conversation.failureCard.copyNamed({
-                                                    text: segment.text,
-                                                })}
-                                                text={segment.text}
-                                            />
-                                        </span>
-                                    ),
+                            {conversationFailureMessage(props.failure, clock, {
+                                ...(props.credit ? { credit: props.credit } : {}),
+                                retry: props.onRetry !== undefined,
+                            }).map((segment, index) =>
+                                segment.kind === "text" ? (
+                                    segment.text
+                                ) : (
+                                    <span
+                                        className="happy-conversation-failure-card__code"
+                                        data-happy-desktop-ui="conversation-failure-code"
+                                        key={`code:${String(index)}`}
+                                    >
+                                        <code className="happy-conversation-failure-card__code-text">
+                                            {segment.text}
+                                        </code>
+                                        <CopyButton
+                                            className="happy-conversation-failure-card__copy"
+                                            label={t().conversation.failureCard.copyNamed({
+                                                text: segment.text,
+                                            })}
+                                            text={segment.text}
+                                        />
+                                    </span>
+                                ),
                             )}
                         </span>
                         {layout.assistance?.detail ? (
@@ -220,18 +235,33 @@ export function ConversationFailureCard(props: ConversationFailureCardProps) {
                 </div>
                 {layout.lineAction ||
                 layout.switchTargets ||
-                layout.billing ||
+                layout.addCredit ||
                 layout.assistance ? (
                     <div
                         className="happy-conversation-failure-card__actions"
                         data-happy-desktop-ui="conversation-failure-actions"
+                        data-held={layout.held ? "" : undefined}
                     >
+                        {layout.addCredit ? (
+                            <Button
+                                className="happy-conversation-failure-card__main-action"
+                                onClick={props.onAddCredit}
+                                size="small"
+                                variant="primary"
+                            >
+                                {layout.addCredit.label}
+                            </Button>
+                        ) : null}
                         {layout.lineAction ? (
                             <Button
-                                className="happy-conversation-failure-card__line-action"
+                                className={
+                                    layout.lineActionPrimary
+                                        ? "happy-conversation-failure-card__line-action happy-conversation-failure-card__main-action"
+                                        : "happy-conversation-failure-card__line-action"
+                                }
                                 onClick={lineAction === "retry" ? props.onRetry : props.onNewChat}
                                 size="small"
-                                variant="secondary"
+                                variant={layout.lineActionPrimary ? "primary" : "secondary"}
                             >
                                 {layout.lineAction.label}
                             </Button>
@@ -255,16 +285,6 @@ export function ConversationFailureCard(props: ConversationFailureCardProps) {
                                 targets={layout.switchTargets}
                                 usageNow={props.usageNow}
                             />
-                        ) : null}
-                        {layout.billing ? (
-                            <Button
-                                className="happy-conversation-failure-card__billing"
-                                onClick={props.onBilling}
-                                size="small"
-                                variant="secondary"
-                            >
-                                {layout.billing.label}
-                            </Button>
                         ) : null}
                         {layout.assistance ? (
                             <Button

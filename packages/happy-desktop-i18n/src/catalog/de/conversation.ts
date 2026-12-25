@@ -695,6 +695,15 @@ export default translation<"de", typeof en>()({
         credentialSource: "Quelle der Zugangsdaten: {location}",
         host: "Host: {host}",
     },
+    creditTopUp: {
+        paying: "Schließe die Zahlung in deinem Browser ab. Dieses Fenster schließt sich von selbst, sobald Stripe sie bestätigt.",
+        unconfirmed:
+            "Stripe hat noch keine Zahlung bestätigt, daher wurde kein Guthaben aufgeladen. Dieses Fenster schließt sich von selbst, sobald das passiert.",
+        ended: "Die Zahlung ist nicht durchgegangen, daher wurde kein Guthaben aufgeladen. Du kannst es erneut versuchen.",
+        unavailable:
+            "Zahlungen sind gerade nicht verfügbar, daher kann kein Guthaben aufgeladen werden. Versuche es in Kürze erneut.",
+        openAgain: "Stripe erneut öffnen",
+    },
     failure: {
         member: {
             signinMissing: "{name} ist nicht angemeldet.",
@@ -711,7 +720,11 @@ export default translation<"de", typeof en>()({
         notSignedInRun:
             "{product} ist nicht angemeldet. Führe {command} aus und versuche es dann erneut.",
         creditsSpent:
-            "Das Happy-Guthaben dieses Servers ist aufgebraucht. Lade Guthaben auf und versuche es dann erneut.",
+            "Das Happy-Guthaben deines Teams ist aufgebraucht. Lade Guthaben auf, um weiterzumachen.",
+        creditsSpentAsk:
+            "Das Happy-Guthaben deines Teams ist aufgebraucht. Bitte eine Person mit Owner-Rolle auf diesem Server, Guthaben aufzuladen.",
+        creditsAdded: "Das Guthaben wurde aufgeladen.",
+        creditsAddedRetry: "Das Guthaben wurde aufgeladen. Versuche es erneut, um weiterzumachen.",
         usageLimit: "Nutzungslimit von {vendor} erreicht.",
         usageLimitUntil: "Das Nutzungslimit von {vendor} ist bis {time} erreicht.",
         poolOutOfUsage: "Alle Konten in „{pool}“ haben ihr Nutzungslimit erreicht.",
@@ -738,7 +751,6 @@ export default translation<"de", typeof en>()({
         retried: "Erneut versucht",
         switchedTo: "Zu {target} gewechselt",
         handled: "Erledigt",
-        billing: "Abrechnung",
         retrying: {
             contextFull: "Kontext voll – wird zurückgesetzt, dann erneuter Versuch…",
             overloaded: "{vendor} ist überlastet – neuer Versuch ({attempt}/{max})…",

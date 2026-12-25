@@ -86,6 +86,7 @@ import {
     conversationFailureDetails,
     conversationFailureMessage,
     type ConversationFailureClock,
+    type ConversationFailureCredit,
 } from "./conversationFailureText";
 import type { ConversationSwitchTarget } from "./conversationSwitchTargets";
 import {
@@ -222,9 +223,9 @@ export type ConversationFailureRowContext = {
         readonly retry: boolean;
         readonly newChat: boolean;
         readonly switch: boolean;
-        /** Billing, offered only on a failure whose team's Happy credits ran out. */
-        readonly billing?: boolean;
     };
+    /** What a card whose team ran out of Happy credits offers the reader. */
+    readonly credit?: ConversationFailureCredit;
     /** Every account the turn can continue on; the switch is offered only with one. */
     readonly switchTargets?: readonly ConversationSwitchTarget[];
     /** The picked switch target's key, which sets the split button's label. */
@@ -240,7 +241,7 @@ export type ConversationRequestFailureRowContext = {
 /** A failure card whose owner offers nothing: its message and nothing else. */
 const FAILURE_ROW_INERT: ConversationFailureRowContext = {
     current: false,
-    actions: { retry: false, newChat: false, switch: false, billing: false },
+    actions: { retry: false, newChat: false, switch: false },
 };
 function smallButtonWidth(label: string, cache: MessageTextLayoutCache | undefined): number {
     return controlLabelNaturalWidth(label, 12, 700, 0.12, cache) + SMALL_BUTTON_CHROME;
@@ -1979,10 +1980,14 @@ export function conversationRowHeight(
             const layout = conversationFailureCardLayout(failure, {
                 current: options.current,
                 actions: options.actions,
+                ...(options.credit ? { credit: options.credit } : {}),
                 ...(options.switchTargets ? { targets: options.switchTargets } : {}),
                 ...(context.errorAssistance ? { assistance: context.errorAssistance } : {}),
             });
-            const segments = conversationFailureMessage(failure, options.clock ?? {});
+            const segments = conversationFailureMessage(failure, options.clock ?? {}, {
+                ...(options.credit ? { credit: options.credit } : {}),
+                retry: options.actions.retry,
+            });
             const details = conversationFailureDetails(failure);
             const detailsOpen = details !== undefined && context.expanded === true;
             return rowHeightCached(
@@ -1993,7 +1998,10 @@ export function conversationRowHeight(
                     String(width),
                     String(lead),
                     segments.map((segment) => `${segment.kind}:${segment.text}`).join("\u0000"),
-                    layout.lineAction || layout.switchTargets || layout.billing || layout.assistance
+                    layout.lineAction ||
+                    layout.switchTargets ||
+                    layout.addCredit ||
+                    layout.assistance
                         ? "actions"
                         : "",
                     layout.assistance?.detail ?? "",

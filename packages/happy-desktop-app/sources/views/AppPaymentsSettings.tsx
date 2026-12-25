@@ -22,6 +22,7 @@ import {
     type HappyAgentPaymentsLedgerRow,
     type HappyAgentPaymentSubscriptionRow,
     type HappyAgentPaymentSubscriptionsProps,
+    type HappyAgentTopUpChoice,
 } from "happy-desktop-ui";
 
 /** Top-up presets, in major units of the team's currency. */
@@ -283,6 +284,40 @@ function subscriptionsProject(
     };
 }
 
+/** The amounts a top-up is offered in and the one picked, as Billing and a conversation show them. */
+export function topUpChoice(snapshot: HappyAgentPaymentsSnapshot): HappyAgentTopUpChoice {
+    const currency = snapshot.account?.currency ?? "usd";
+    const unit = 10 ** happyAgentMoneyExponent(currency);
+    const amount = happyAgentTopUpAmount(snapshot);
+    const invalid =
+        snapshot.topUp.preset === "custom" &&
+        snapshot.topUp.custom.trim() !== "" &&
+        (amount === undefined || amount < HAPPY_AGENT_TOP_UP_MIN || amount > HAPPY_AGENT_TOP_UP_MAX)
+            ? t().app.payments.bounds({
+                  min: moneyText({ minor: HAPPY_AGENT_TOP_UP_MIN, currency }, true),
+                  max: moneyText({ minor: HAPPY_AGENT_TOP_UP_MAX, currency }, true),
+              })
+            : snapshot.topUp.preset === "custom" && amount === undefined
+              ? ""
+              : undefined;
+    return {
+        presets: PAYMENT_PRESETS.map((major) => ({
+            value: String(major * unit),
+            label: moneyText({ minor: major * unit, currency }, true),
+        })),
+        selected: snapshot.topUp.preset === "custom" ? "custom" : String(snapshot.topUp.preset),
+        custom: snapshot.topUp.custom,
+        symbol: symbolOf(currency),
+        ...(invalid !== undefined ? { invalid } : {}),
+    };
+}
+
+/** Picks an amount of {@link topUpChoice}. */
+export function topUpSelect(store: HappyAgentPaymentsStore, value: string): void {
+    if (value === "custom") store.topUpCustomSelect();
+    else store.topUpPresetSelect(Number(value));
+}
+
 /** Keep one store subscription as focus and the rows change. A Stripe return
  * also synchronizes the card, but subscriptions can exist without Stripe. */
 export function useBillingSnapshot(store: HappyAgentPaymentsStore, open: boolean) {
@@ -313,20 +348,7 @@ export function AppPaymentsSettings(props: {
     const currency = account?.currency ?? "usd";
     const unit = 10 ** happyAgentMoneyExponent(currency);
     const target = props.target;
-    const amount = happyAgentTopUpAmount(snapshot);
     const words = t().app.payments;
-    const bounds = words.bounds({
-        min: moneyText({ minor: HAPPY_AGENT_TOP_UP_MIN, currency }, true),
-        max: moneyText({ minor: HAPPY_AGENT_TOP_UP_MAX, currency }, true),
-    });
-    const topUpInvalid =
-        snapshot.topUp.preset === "custom" &&
-        snapshot.topUp.custom.trim() !== "" &&
-        (amount === undefined || amount < HAPPY_AGENT_TOP_UP_MIN || amount > HAPPY_AGENT_TOP_UP_MAX)
-            ? bounds
-            : snapshot.topUp.preset === "custom" && amount === undefined
-              ? ""
-              : undefined;
     const cap = account?.cap ?? null;
     const capServer = cap ? String(cap.limit.minor / unit) : "";
     const capDraft = snapshot.capDraft ?? capServer;
@@ -396,11 +418,7 @@ export function AppPaymentsSettings(props: {
             onPortalOpen={() => store.portalOpen(target)}
             onTopUp={() => store.topUpSubmit(target)}
             onTopUpCustomChange={store.topUpCustomUpdate}
-            onTopUpSelect={(value) =>
-                value === "custom"
-                    ? store.topUpCustomSelect()
-                    : store.topUpPresetSelect(Number(value))
-            }
+            onTopUpSelect={(value) => topUpSelect(store, value)}
             {...(pendingTotal > 0
                 ? {
                       pending: words.pending({
@@ -417,17 +435,7 @@ export function AppPaymentsSettings(props: {
             }
             {...(snapshot.redirecting ? { redirecting: snapshot.redirecting } : {})}
             testMode={account?.mode === "test"}
-            topUp={{
-                presets: PAYMENT_PRESETS.map((major) => ({
-                    value: String(major * unit),
-                    label: moneyText({ minor: major * unit, currency }, true),
-                })),
-                selected:
-                    snapshot.topUp.preset === "custom" ? "custom" : String(snapshot.topUp.preset),
-                custom: snapshot.topUp.custom,
-                symbol: symbolOf(currency),
-                ...(topUpInvalid !== undefined ? { invalid: topUpInvalid } : {}),
-            }}
+            topUp={topUpChoice(snapshot)}
         />
     );
 }

@@ -593,6 +593,7 @@ export { filePathMatches } from "./fileTreeSearch";
 export { fileEntriesSort, fileNameCompare, filePathCompare } from "./fileTreeSort";
 export {
     ConversationView,
+    type ConversationFailureCredits,
     type ConversationReceipts,
     type ConversationViewProps,
     type ConversationLeadingHeader,
@@ -1813,6 +1814,12 @@ export type {
     HappyAgentPaymentSubscriptionRow,
     HappyAgentPaymentSubscriptionsProps,
 } from "./pages/settings/HappyAgentPaymentSubscriptions";
+export {
+    CreditTopUpDialog,
+    type CreditTopUpProps,
+    type CreditTopUpStage,
+} from "./CreditTopUpDialog";
+export { type HappyAgentTopUpChoice } from "./pages/settings/HappyAgentTopUpAmount";
 export {
     HappyAgentPaymentsSettings,
     type HappyAgentPaymentsLedgerRow,

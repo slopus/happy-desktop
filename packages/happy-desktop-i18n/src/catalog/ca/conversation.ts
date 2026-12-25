@@ -757,6 +757,15 @@ export default translation<"ca", typeof en>()({
         credentialSource: "Origen de les credencials: {location}",
         host: "Amfitrió: {host}",
     },
+    creditTopUp: {
+        paying: "Acaba el pagament al navegador. Aquesta finestra es tancarà sola quan Stripe el confirmi.",
+        unconfirmed:
+            "Stripe encara no ha confirmat cap pagament, així que no s’ha afegit crèdit. Aquesta finestra es tancarà sola quan ho faci.",
+        ended: "El pagament no s’ha completat, així que no s’ha afegit crèdit. Pots tornar-ho a provar.",
+        unavailable:
+            "Ara mateix els pagaments no estan disponibles i no es pot afegir crèdit. Torna-ho a provar d’aquí a una estona.",
+        openAgain: "Torna a obrir Stripe",
+    },
     failure: {
         member: {
             signinMissing: "{name}: no s'ha iniciat la sessió.",
@@ -773,7 +782,11 @@ export default translation<"ca", typeof en>()({
         notSignedInRun:
             "{product}: no s'ha iniciat la sessió. Executa {command} i torna-ho a provar.",
         creditsSpent:
-            "S'han esgotat els crèdits de Happy d'aquest servidor. Afegeix-ne i torna-ho a provar.",
+            "S’han esgotat els crèdits de Happy del teu equip. Afegeix crèdit per continuar.",
+        creditsSpentAsk:
+            "S’han esgotat els crèdits de Happy del teu equip. Demana a una persona titular del servidor que afegeixi crèdit.",
+        creditsAdded: "S’ha afegit crèdit.",
+        creditsAddedRetry: "S’ha afegit crèdit. Torna-ho a provar per continuar.",
         usageLimit: "{vendor}: s'ha arribat al límit d'ús.",
         usageLimitUntil: "{vendor}: s'ha arribat al límit d'ús fins a {time}.",
         poolOutOfUsage: "Tots els comptes de «{pool}» han esgotat l'ús.",
@@ -800,7 +813,6 @@ export default translation<"ca", typeof en>()({
         retried: "Reintentat",
         switchedTo: "S'ha canviat a {target}",
         handled: "Gestionat",
-        billing: "Facturació",
         retrying: {
             contextFull: "Context ple: restablint i tornant-ho a provar…",
             overloaded: "{vendor}: sobrecàrrega; tornant-ho a provar ({attempt}/{max})…",

@@ -22,6 +22,7 @@ import {
     entryTrace,
     type ConversationAuthor,
     type ConversationEntry,
+    type ConversationFailure,
     type ConversationErrorAssistance,
     type ConversationErrorAssistanceEntry,
     type ConversationRequestSubmission,
@@ -53,11 +54,14 @@ import {
     type ConversationEntryViewProps,
 } from "./ConversationEntryView";
 import { composerModelListedAccounts, useComposerModelUsage } from "./ComposerModelControl";
+import { CreditTopUpDialog, type CreditTopUpProps } from "./CreditTopUpDialog";
 import {
+    conversationFailureCreditsSpent,
     conversationFailureTargetKey,
     conversationFailureTargetLabel,
     conversationRetryingLabel,
     type ConversationFailureClock,
+    type ConversationFailureCredit,
 } from "./conversationFailureText";
 import {
     conversationSwitchFailedProvider,
@@ -209,6 +213,11 @@ export type ConversationViewProps = {
      * test. Otherwise they use `now` in the viewer's own time zone.
      */
     failureClock?: ConversationFailureClock;
+    /**
+     * The team's Happy credits, for a failure that says they ran out. Absent
+     * where the server sells none: the card then offers what any does.
+     */
+    failureCredits?: ConversationFailureCredits;
     /**
      * Transient states of the current failure card, rendered directly so a
      * blueprint or test can show them without a pointer. Each only seeds local
@@ -691,8 +700,16 @@ export interface ConversationFailureHandlers {
     readonly onRetry?: (entryId: string) => void;
     readonly onNewChat?: (entryId: string) => void;
     readonly onSwitch?: (entryId: string, target: ConversationSwitchTarget) => void;
-    /** Opens Billing, offered on a failure whose team's Happy credits ran out. */
-    readonly onBilling?: () => void;
+}
+
+/** What a transcript knows of the team's Happy credits, for the failures of a turn they did not cover. */
+export interface ConversationFailureCredits {
+    /** Whether the reader may pay for the team; `unknown` where the server has not said and is not being asked. */
+    readonly access: "loading" | "allowed" | "denied" | "unknown";
+    /** When the server last added credit, on the clock failures are dated by. */
+    readonly addedAt?: number;
+    /** Buying credit, in a dialog over the conversation. */
+    readonly topUp: CreditTopUpProps;
 }
 
 /**
@@ -714,6 +731,23 @@ function conversationCurrentFailure(transcript: readonly ConversationEntry[]): s
     return undefined;
 }
 
+/** What the card of a turn the team's Happy credits did not cover offers this reader. */
+function failureCredit(
+    failure: ConversationFailure,
+    occurredAt: number | undefined,
+    current: boolean,
+    credits: ConversationFailureCredits | undefined,
+): ConversationFailureCredit | undefined {
+    if (credits === undefined || !conversationFailureCreditsSpent(failure)) return undefined;
+    // Whom to ask is said on every such card, so its words hold once it is history.
+    if (credits.access === "denied") return "ask";
+    if (!current || credits.access === "unknown") return undefined;
+    if (credits.access === "loading") return "loading";
+    return occurredAt !== undefined && credits.addedAt !== undefined && credits.addedAt > occurredAt
+        ? "added"
+        : "add";
+}
+
 /** The geometry-relevant part of a failure row's props, for the row-height model. */
 function failureRowContext(failure: ConversationEntryFailureProps): ConversationFailureRowContext {
     return {
@@ -722,8 +756,8 @@ function failureRowContext(failure: ConversationEntryFailureProps): Conversation
             retry: failure.onRetry !== undefined,
             newChat: failure.onNewChat !== undefined,
             switch: failure.onSwitch !== undefined,
-            billing: failure.onBilling !== undefined,
         },
+        ...(failure.credit === undefined ? {} : { credit: failure.credit }),
         ...(failure.switchTargets === undefined ? {} : { switchTargets: failure.switchTargets }),
         ...(failure.target === undefined ? {} : { target: failure.target }),
         ...(failure.clock === undefined ? {} : { clock: failure.clock }),
@@ -737,6 +771,9 @@ export function ConversationView(props: ConversationViewProps) {
        target; it is this view's own UI state, keyed like row expansion so it
        never leaks into another conversation. */
     const [failureTargets, setFailureTargets] = useState(() => new Map<string, string>());
+    /* The failure Add credit was pressed on. Its dialog goes with the need for
+       it: once the server has added credit, or the conversation moved on. */
+    const [topUpFor, setTopUpFor] = useState<string | undefined>(undefined);
     const failurePreview = props.failurePreview;
     const errorAssistanceByEntry = new Map(
         props.errorAssistance?.map((entry) => [entry.entryId, entry.assistance]),
@@ -1053,7 +1090,15 @@ export function ConversationView(props: ConversationViewProps) {
                           actions.onSwitch!(entry.id, switchTarget),
                   }
                 : {}),
-            ...(current && actions?.onBilling ? { onBilling: actions.onBilling } : {}),
+            ...((credit) =>
+                credit === undefined
+                    ? {}
+                    : {
+                          credit,
+                          ...(credit === "add" ? { onAddCredit: () => setTopUpFor(key) } : {}),
+                      })(
+                failureCredit(entry.failure, entry.occurredAt, current, props.failureCredits),
+            ),
             onTargetChange: (choice: string) =>
                 setFailureTargets((targets) => {
                     if (targets.get(key) === choice) return targets;
@@ -1063,6 +1108,11 @@ export function ConversationView(props: ConversationViewProps) {
                 }),
         };
     };
+    const topUpEntry =
+        topUpFor === undefined
+            ? undefined
+            : transcript.find((entry) => rowExpansionKey(entry) === topUpFor);
+    const topUpOpen = failureFor(topUpEntry)?.credit === "add";
     const awaitingInput = transcript.some(
         (entry) =>
             entry.kind === "request" &&
@@ -1341,7 +1391,8 @@ export function ConversationView(props: ConversationViewProps) {
                             props.failureActions?.onRetry === undefined,
                             props.failureActions?.onNewChat === undefined,
                             props.failureActions?.onSwitch === undefined,
-                            props.failureActions?.onBilling === undefined,
+                            props.failureCredits?.access,
+                            props.failureCredits?.addedAt,
                             props.failureClock,
                             failureTargets,
                             currentFailureId,
@@ -1718,6 +1769,12 @@ export function ConversationView(props: ConversationViewProps) {
                 {props.dock}
             </QuoteSourcesContext.Provider>
 
+            {topUpOpen && props.failureCredits ? (
+                <CreditTopUpDialog
+                    {...props.failureCredits.topUp}
+                    onClose={() => setTopUpFor(undefined)}
+                />
+            ) : null}
             {props.overlay ? <WindowOverlay>{props.overlay}</WindowOverlay> : null}
             <MessageQuoteSelection sources={quoteSources} />
         </section>

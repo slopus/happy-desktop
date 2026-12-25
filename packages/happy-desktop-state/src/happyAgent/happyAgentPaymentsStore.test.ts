@@ -199,3 +199,123 @@ it("opens Stripe again while its page is open, and forgets the page once the rea
     expect(store.get().redirecting).toBeUndefined();
     close();
 });
+
+/** A server taking top-ups, whose Stripe the test plays. */
+function topUps() {
+    const server = {
+        granted: ["payments.manage"] as string[],
+        refuse: undefined as HappyCloudRequestRefusal | undefined,
+        state: "open" as "open" | "paid" | "ended",
+        pending: false,
+        ledger: [] as unknown[],
+    };
+    const asked: string[] = [];
+    const keys: unknown[] = [];
+    const opened: string[] = [];
+    const topUp = () => ({ id: "top-1", state: server.state });
+    const request: HappyCloudRequest = async (method, path, body) => {
+        asked.push(path);
+        if (path === "v0/permissions") return { granted: server.granted };
+        if (path === "v0/payments")
+            return {
+                enabled: true,
+                currency: "usd",
+                pendingTopUps: server.pending ? [topUp()] : [],
+            };
+        if (path.startsWith("v0/payments/ledger?")) return { entries: server.ledger };
+        if (path === "v0/payments/sync") return {};
+        if (path === "v0/payments/top-ups") {
+            if (server.refuse) throw server.refuse;
+            keys.push((body as { idempotencyKey: string }).idempotencyKey);
+            if (server.state === "open") server.pending = true;
+            return {
+                topUp: topUp(),
+                url: server.state === "open" ? "https://checkout.stripe.com/pay" : null,
+            };
+        }
+        throw new Error(`Unexpected ${method} ${path}`);
+    };
+    const store = happyAgentPaymentsStoreCreate({ request });
+    const close = store.subscribe(() => undefined);
+    const target = { opens: "outside" as const, open: (url: string) => opened.push(url) };
+    return { server, asked, keys, opened, store, close, target };
+}
+
+it("says credit was added only from the server's ledger, by the server's clock", async () => {
+    const { server, asked, store, close, target } = topUps();
+    await vi.waitFor(() => expect(store.get().available).toBe(true));
+    expect(store.get().access).toBe("allowed");
+    store.topUpSubmit(target);
+    await vi.waitFor(() => expect(store.get().opened).toBe("topUp"));
+    // Back from Stripe with nothing confirmed: unpaid, and nothing was added.
+    store.openedReturn();
+    await vi.waitFor(() => expect(store.get().opened).toBeUndefined());
+    expect(store.get().creditAddedAt).toBeUndefined();
+    expect(store.get().paidTopUpId).toBeUndefined();
+
+    server.state = "paid";
+    server.pending = false;
+    server.ledger = [
+        { id: "2", kind: "charge", amount: { minor: -5, currency: "usd" }, createdAt: 900 },
+        { id: "1", kind: "top_up", amount: { minor: 2500, currency: "usd" }, createdAt: 800 },
+    ];
+    store.billingFocus();
+    await vi.waitFor(() => expect(store.get().paidTopUpId).toBe("top-1"));
+    expect(store.get().creditAddedAt).toBe(800);
+    expect(asked.some((path) => path.includes("promotions"))).toBe(false);
+    close();
+});
+
+it("opens the same payment again after it was cancelled, and begins another once it ended", async () => {
+    const { server, keys, opened, store, close, target } = topUps();
+    await vi.waitFor(() => expect(store.get().available).toBe(true));
+    store.topUpSubmit(target);
+    await vi.waitFor(() => expect(store.get().openedTopUpId).toBe("top-1"));
+    await vi.waitFor(() => expect(store.get().redirecting).toBeUndefined());
+    expect(store.get().openedTopUpAmount).toBe(2500);
+    store.topUpReopen(target);
+    await vi.waitFor(() => expect(opened).toHaveLength(2));
+    await vi.waitFor(() => expect(store.get().redirecting).toBeUndefined());
+    expect(keys[1]).toBe(keys[0]);
+
+    server.state = "ended";
+    server.pending = false;
+    store.billingFocus();
+    await vi.waitFor(() => expect(store.get().endedTopUpId).toBe("top-1"));
+    expect(store.get().creditAddedAt).toBeUndefined();
+    server.state = "open";
+    store.topUpSubmit(target);
+    await vi.waitFor(() => expect(opened).toHaveLength(3));
+    expect(keys.at(-1)).not.toBe(keys[0]);
+    close();
+});
+
+it("keeps the server's code for payments being off, and asks again under the same key", async () => {
+    const { server, opened, store, close, target } = topUps();
+    await vi.waitFor(() => expect(store.get().available).toBe(true));
+    server.refuse = new HappyCloudRequestRefusal(
+        "Payments are off.",
+        "payments_unavailable",
+        503,
+        {},
+    );
+    store.topUpSubmit(target);
+    await vi.waitFor(() => expect(store.get().actionError?.code).toBe("payments_unavailable"));
+    expect(store.get().opened).toBeUndefined();
+    server.refuse = undefined;
+    store.topUpSubmit(target);
+    await vi.waitFor(() => expect(opened).toHaveLength(1));
+    expect(store.get().actionError).toBeUndefined();
+    close();
+});
+
+it("learns that the reader may no longer pay when a top-up is refused", async () => {
+    const { server, store, close, target } = topUps();
+    await vi.waitFor(() => expect(store.get().access).toBe("allowed"));
+    await vi.waitFor(() => expect(store.get().available).toBe(true));
+    server.granted = [];
+    server.refuse = new HappyCloudRequestRefusal("Not allowed.", "forbidden", 403, {});
+    store.topUpSubmit(target);
+    await vi.waitFor(() => expect(store.get().access).toBe("denied"));
+    close();
+});

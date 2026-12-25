@@ -757,6 +757,15 @@ export default translation<"it", typeof en>()({
         credentialSource: "Origine delle credenziali: {location}",
         host: "Host: {host}",
     },
+    creditTopUp: {
+        paying: "Completa il pagamento nel browser. Questa finestra si chiuderà da sola appena Stripe lo confermerà.",
+        unconfirmed:
+            "Stripe non ha ancora confermato alcun pagamento, quindi non è stato aggiunto credito. Questa finestra si chiuderà da sola appena lo farà.",
+        ended: "Il pagamento non è andato a buon fine, quindi non è stato aggiunto alcun credito. Puoi riprovare.",
+        unavailable:
+            "Al momento i pagamenti non sono disponibili e non è possibile aggiungere credito. Riprova tra poco.",
+        openAgain: "Riapri Stripe",
+    },
     failure: {
         member: {
             signinMissing: "{name} non ha eseguito l’accesso.",
@@ -772,7 +781,11 @@ export default translation<"it", typeof en>()({
             "Autenticazione con {provider} non riuscita. Controlla le impostazioni di accesso, poi riprova.",
         notSignedInRun: "{product} non ha eseguito l’accesso. Esegui {command}, poi riprova.",
         creditsSpent:
-            "I crediti Happy di questo server sono esauriti. Aggiungi credito, poi riprova.",
+            "I crediti Happy del tuo team sono esauriti. Aggiungi credito per continuare.",
+        creditsSpentAsk:
+            "I crediti Happy del tuo team sono esauriti. Chiedi a una persona titolare del server di aggiungere credito.",
+        creditsAdded: "Il credito è stato aggiunto.",
+        creditsAddedRetry: "Il credito è stato aggiunto. Riprova per continuare.",
         usageLimit: "Limite di utilizzo di {vendor} raggiunto.",
         usageLimitUntil: "Limite di utilizzo di {vendor} raggiunto fino a {time}.",
         poolOutOfUsage: "Tutti gli account in “{pool}” hanno esaurito l’utilizzo.",
@@ -798,7 +811,6 @@ export default translation<"it", typeof en>()({
         retried: "Riprovato",
         switchedTo: "Passaggio a {target}",
         handled: "Gestito",
-        billing: "Fatturazione",
         retrying: {
             contextFull: "Contesto pieno: reset e nuovo tentativo…",
             overloaded: "{vendor} è in sovraccarico: nuovo tentativo ({attempt}/{max})…",

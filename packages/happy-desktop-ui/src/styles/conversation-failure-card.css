@@ -32,6 +32,12 @@
     color: var(--box-warning-text);
 }
 
+/* Credit was added since: the mark says so, and nothing is wrong any more. */
+.happy-conversation-error-card.happy-conversation-failure-card[data-credit="added"]
+    .happy-conversation-error-card__icon {
+    color: var(--success);
+}
+
 /* The frame: the question card's hairline, radius and insets. Its sections
    stack on the text column's edge — the warning icon, the first button and
    the resolution's icon all start there. */
@@ -84,6 +90,17 @@
 
 .happy-conversation-failure-card__actions > .happy-button {
     flex: none;
+}
+
+/* What the reader may do is still being read: the row keeps its room. */
+.happy-conversation-failure-card__actions[data-held] {
+    visibility: hidden;
+}
+
+/* The card's one call to act stands out in both appearances, as Billing's does. */
+.happy-button.happy-conversation-failure-card__main-action:not(:disabled) {
+    background-color: var(--text);
+    color: var(--surface);
 }
 
 /* A command with its copy button is one unbreakable box on the 20px line. */

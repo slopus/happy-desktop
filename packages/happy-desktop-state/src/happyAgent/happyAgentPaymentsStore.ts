@@ -94,6 +94,11 @@ export interface HappyAgentPaymentsSnapshot {
     readonly loading: boolean;
     /** Stripe payments are enabled and the reader holds `payments.manage`. */
     readonly available: boolean;
+    /**
+     * Whether the reader may pay for the team (`payments.manage`), whatever
+     * the server's payments are; `unknown` until the server has said.
+     */
+    readonly access: "unknown" | "allowed" | "denied";
     /** Happy credit subscriptions can be managed even without Stripe. */
     readonly subscriptions?: HappyAgentSubscriptionsSnapshot;
     readonly account?: HappyAgentPaymentsAccount;
@@ -115,6 +120,16 @@ export interface HappyAgentPaymentsSnapshot {
     /** The checkout just opened, and the most recent top-up confirmed paid by the server. */
     readonly openedTopUpId?: string;
     readonly paidTopUpId?: string;
+    /** What the checkout just opened is for, in minor units. */
+    readonly openedTopUpAmount?: number;
+    /** The most recent top-up the server says ended unpaid. */
+    readonly endedTopUpId?: string;
+    /**
+     * When the server last added credit, bought or granted, by its own clock,
+     * as the ledger read so far says. A turn that failed for want of credit
+     * before then can be retried.
+     */
+    readonly creditAddedAt?: number;
     readonly capSaving: boolean;
     readonly error?: UserError;
     /** Why the last action did not go through. */
@@ -149,6 +164,12 @@ export interface HappyAgentPaymentsStore {
     topUpCustomUpdate(text: string): void;
     /** Starts a Stripe Checkout for the picked amount; the page opens in `target`. */
     topUpSubmit(target: HappyAgentPaymentsTarget): void;
+    /**
+     * Opens the page of the top-up opened last again (`openedTopUpId`), so an
+     * unfinished payment is finished rather than paid twice. One that ended
+     * meanwhile is said to have (`endedTopUpId`).
+     */
+    topUpReopen(target: HappyAgentPaymentsTarget): void;
     /** Adds or replaces the card through Stripe Checkout. */
     methodSetup(target: HappyAgentPaymentsTarget): void;
     /** Opens Stripe's billing portal: invoices, receipts and the card on file. */
@@ -212,6 +233,7 @@ export function happyAgentTopUpAmount(snapshot: HappyAgentPaymentsSnapshot): num
 const EMPTY: HappyAgentPaymentsSnapshot = {
     loading: true,
     available: false,
+    access: "unknown",
     ledger: { entries: [], nextCursor: null, loadingMore: false },
     topUp: { preset: TOP_UP_DEFAULT, custom: "" },
     names: new Map(),
@@ -330,6 +352,16 @@ function entryOf(value: unknown, currency: string): HappyAgentPaymentsEntry | un
         actor: actorOf(entry.actor),
         createdAt: numberOrNull(entry.createdAt) ?? 0,
     };
+}
+
+/** When the newest credit of these entries was added; undefined where they add none. */
+function creditAddedAtOf(entries: readonly HappyAgentPaymentsEntry[]): number | undefined {
+    const added = entries.flatMap((entry) =>
+        (entry.kind === "top_up" || entry.kind === "adjustment") && entry.amount.minor > 0
+            ? [entry.createdAt]
+            : [],
+    );
+    return added.length > 0 ? Math.max(...added) : undefined;
 }
 
 /** A server without payments, or a reader the server will not show them to. */
@@ -492,10 +524,14 @@ export function happyAgentPaymentsStoreCreate(deps: {
     // same request body and idempotency key return that purchase's current
     // state. Never follow a URL or create a fresh key during confirmation.
     const checkouts = new Map<string, () => Promise<unknown>>();
+    /** Every checkout opened here, for its page to be opened again. */
+    const topUpLookups = new Map<string, () => Promise<unknown>>();
     const confirm = async (id: string, lookup: () => Promise<unknown>): Promise<void> => {
         const answer = recordOf(await lookup());
         const topUp = recordOf(answer?.topUp);
-        if (topUp?.id === id && topUp.state === "paid") set({ paidTopUpId: id });
+        if (topUp?.id !== id) return;
+        if (topUp.state === "paid") set({ paidTopUpId: id });
+        else if (topUp.state === "ended") set({ endedTopUpId: id });
     };
 
     const read = async (): Promise<void> => {
@@ -503,9 +539,10 @@ export function happyAgentPaymentsStoreCreate(deps: {
         if (disposed) return;
         if (!Array.isArray(granted) || !granted.includes(MANAGE_PERMISSION)) {
             subscriptionsHide();
-            set({ loading: false, available: false });
+            set({ loading: false, available: false, access: "denied" });
             return;
         }
+        set({ access: "allowed" });
         const health = deps.sync?.health();
         if (happyAgentHealthCapability(health, "subscriptions")) {
             if (!store.getState().subscriptions) set({ subscriptions: SUBSCRIPTIONS_LOADING });
@@ -528,12 +565,6 @@ export function happyAgentPaymentsStoreCreate(deps: {
         }
         const account = accountOf(answer);
         if (disposed) return;
-        for (const [id, lookup] of opened) {
-            if (account.pendingTopUps.some((item) => item.id === id)) continue;
-            checkouts.delete(id);
-            // An unavailable confirmation leaves the purchase unconfirmed.
-            void confirm(id, lookup).catch(() => undefined);
-        }
         const head = await ledgerRead(null, account.currency);
         await namesRead(head.entries);
         if (disposed) return;
@@ -543,9 +574,13 @@ export function happyAgentPaymentsStoreCreate(deps: {
         const older = current.ledger.entries.filter((entry) => !known.has(entry.id));
         const continues = older.length > 0 && head.entries.length === LEDGER_PAGE;
         const { error: _cleared, ...rest } = current;
+        const added = creditAddedAtOf(head.entries);
         store.setState(
             {
                 ...rest,
+                ...(added === undefined
+                    ? {}
+                    : { creditAddedAt: Math.max(added, current.creditAddedAt ?? 0) }),
                 loading: false,
                 available: true,
                 account,
@@ -560,6 +595,16 @@ export function happyAgentPaymentsStoreCreate(deps: {
             },
             true,
         );
+        // After the ledger, so credit bought is known before its purchase is.
+        for (const [id, lookup] of opened) {
+            if (account.pendingTopUps.some((item) => item.id === id)) continue;
+            checkouts.delete(id);
+            // An unavailable confirmation leaves the purchase unconfirmed, for
+            // the next read to ask about again.
+            void confirm(id, lookup).catch(() => {
+                if (!disposed) checkouts.set(id, lookup);
+            });
+        }
     };
 
     function load(): void {
@@ -577,7 +622,11 @@ export function happyAgentPaymentsStoreCreate(deps: {
                     (error.status === 401 || error.status === 403)
                 ) {
                     subscriptionsHide();
-                    set({ loading: false, available: false });
+                    set({
+                        loading: false,
+                        available: false,
+                        ...(error.status === 403 ? { access: "denied" } : {}),
+                    });
                     return;
                 }
                 if (store.getState().loading)
@@ -615,6 +664,18 @@ export function happyAgentPaymentsStoreCreate(deps: {
         })().catch(() => undefined);
     };
 
+    const actionFailed = (error: unknown): void => {
+        set({ actionError: happyAgentUserError(error) });
+        // The reader may pay no longer: the read says so.
+        if (error instanceof HappyCloudRequestRefusal && error.status === 403) load();
+    };
+
+    const redirectingClear = (): void => {
+        if (disposed) return;
+        const { redirecting: _done, ...settled } = store.getState();
+        store.setState(settled, true);
+    };
+
     /** Asks the server for a Stripe page and sends the reader there. */
     const redirect = (
         kind: HappyAgentPaymentsRedirect,
@@ -628,6 +689,7 @@ export function happyAgentPaymentsStoreCreate(deps: {
             actionError: _cleared,
             opened: _left,
             openedTopUpId: _checkout,
+            openedTopUpAmount: _amount,
             ...rest
         } = snapshot;
         store.setState({ ...rest, redirecting: kind }, true);
@@ -641,12 +703,8 @@ export function happyAgentPaymentsStoreCreate(deps: {
                 done?.(answer);
                 set({ opened: kind });
             })
-            .catch((error: unknown) => set({ actionError: happyAgentUserError(error) }))
-            .finally(() => {
-                if (disposed) return;
-                const { redirecting: _done, ...settled } = store.getState();
-                store.setState(settled, true);
-            });
+            .catch(actionFailed)
+            .finally(redirectingClear);
     };
 
     const currency = (): string => store.getState().account?.currency ?? "usd";
@@ -715,8 +773,38 @@ export function happyAgentPaymentsStoreCreate(deps: {
                 const id = textOrNull(recordOf(recordOf(answer)?.topUp)?.id);
                 if (!id) return;
                 checkouts.set(id, lookup);
-                set({ openedTopUpId: id });
+                topUpLookups.set(id, lookup);
+                set({ openedTopUpId: id, openedTopUpAmount: amount });
             });
+        },
+        topUpReopen(target) {
+            const { openedTopUpId: id, available, redirecting } = store.getState();
+            const lookup = id === undefined ? undefined : topUpLookups.get(id);
+            if (disposed || !available || redirecting || id === undefined || !lookup) return;
+            const { actionError: _cleared, ...rest } = store.getState();
+            store.setState({ ...rest, redirecting: "topUp" }, true);
+            void lookup()
+                .then((answer) => {
+                    if (disposed) return;
+                    const state = recordOf(recordOf(answer)?.topUp)?.state;
+                    if (state === "ended") {
+                        checkouts.delete(id);
+                        set({ endedTopUpId: id });
+                        return;
+                    }
+                    // Paid meanwhile: the next read says so, and there is no page to open.
+                    if (state === "paid") {
+                        load();
+                        return;
+                    }
+                    const url = textOrNull(recordOf(answer)?.url);
+                    if (!url || !url.startsWith("https://"))
+                        throw new UserError(t().desktop.payments.noStripeAddress);
+                    target.open(url);
+                    set({ opened: "topUp" });
+                })
+                .catch(actionFailed)
+                .finally(redirectingClear);
         },
         methodSetup(target) {
             redirect("setup", target, (returnTo) =>
@@ -834,6 +922,7 @@ export const happyAgentPaymentsStoreNoop: HappyAgentPaymentsStore = {
     topUpCustomSelect: () => undefined,
     topUpCustomUpdate: () => undefined,
     topUpSubmit: () => undefined,
+    topUpReopen: () => undefined,
     methodSetup: () => undefined,
     portalOpen: () => undefined,
     capDraftUpdate: () => undefined,

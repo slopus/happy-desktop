@@ -1,0 +1,26 @@
+/* CreditTopUpDialog — the words, the amounts, then what went wrong. */
+.happy-credit-top-up {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+/* Two lines whatever it says, so a change of words moves nothing under it. */
+.happy-credit-top-up__copy {
+    min-height: 40px;
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.happy-credit-top-up__amount {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.happy-button.happy-credit-top-up__act {
+    min-width: 112px;
+}

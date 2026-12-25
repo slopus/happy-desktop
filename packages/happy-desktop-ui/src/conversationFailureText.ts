@@ -31,6 +31,24 @@ export interface ConversationFailureClock {
     readonly zone?: LocalTimeZone;
 }
 
+/**
+ * What a card whose team ran out of Happy credits offers its reader:
+ *
+ * - `loading`: whether they may pay is still being read; the buttons' room is
+ *   held, so none of them moves once it is known.
+ * - `add`: they may pay, and Add credit is the card's main action.
+ * - `ask`: they may not, and are told whom to ask.
+ * - `added`: the server added credit since, and Retry is the main action.
+ *
+ * Absent where none of it is known: the card then offers what any does.
+ */
+export type ConversationFailureCredit = "loading" | "add" | "ask" | "added";
+
+/** Whether a failure is the team's prepaid Happy credits running out. */
+export function conversationFailureCreditsSpent(failure: ConversationFailure): boolean {
+    return failure.kind === "usage_limit" && failure.creditsSpent === true;
+}
+
 const text = (value: string): ConversationFailureSegment => ({ kind: "text", text: value });
 
 /** Marks where a message's command goes, to be cut out as its own copyable run. */
@@ -98,6 +116,11 @@ function poolMemberMessage(
 export function conversationFailureMessage(
     failure: ConversationFailure,
     clock: ConversationFailureClock,
+    options: {
+        readonly credit?: ConversationFailureCredit;
+        /** Whether the card offers Retry, for its words to name it. */
+        readonly retry?: boolean;
+    } = {},
 ): readonly ConversationFailureSegment[] {
     const words = t().conversation.failure;
     switch (failure.kind) {
@@ -111,7 +134,18 @@ export function conversationFailureMessage(
                   );
         }
         case "usage_limit":
-            if (failure.creditsSpent) return [text(words.creditsSpent)];
+            if (failure.creditsSpent)
+                return [
+                    text(
+                        options.credit === "ask"
+                            ? words.creditsSpentAsk
+                            : options.credit === "added" && failure.resolution === undefined
+                              ? options.retry
+                                  ? words.creditsAddedRetry
+                                  : words.creditsAdded
+                              : words.creditsSpent,
+                    ),
+                ];
             return [
                 text(
                     failure.resetsAt === null
@@ -270,8 +304,12 @@ export interface ConversationFailureCardLayout {
     readonly lineAction?: { readonly label: string };
     /** The switch split button's targets, when switching is offered. */
     readonly switchTargets?: readonly ConversationSwitchTarget[];
-    /** Billing, offered when the team's Happy credits ran out, after the switch. */
-    readonly billing?: { readonly label: string };
+    /** Add credit, the main action when the team's Happy credits ran out and the reader may pay. */
+    readonly addCredit?: { readonly label: string };
+    /** The message's own button is the main action: credit was added since. */
+    readonly lineActionPrimary?: true;
+    /** The buttons' room is held, unseen, until what the reader may do is known. */
+    readonly held?: true;
     readonly assistance?: ReturnType<typeof conversationErrorAssistanceText>;
     /** The muted record of what was done, in place of the actions. */
     readonly resolution?: string;
@@ -282,7 +320,7 @@ export interface ConversationFailureCardLayout {
  * offers nothing; one the conversation has moved past offers only Ask Chief of
  * Staff. Otherwise the switch is offered when the live catalog has another
  * account to move to, between the message's own action and Ask Chief of Staff,
- * and Billing after it when the team's Happy credits ran out.
+ * and Add credit goes first when the team's Happy credits ran out.
  */
 export function conversationFailureCardLayout(
     failure: ConversationFailure,
@@ -292,8 +330,8 @@ export function conversationFailureCardLayout(
             readonly retry: boolean;
             readonly newChat: boolean;
             readonly switch: boolean;
-            readonly billing?: boolean;
         };
+        readonly credit?: ConversationFailureCredit;
         /** Every account the failed turn could continue on, from the live catalog. */
         readonly targets?: readonly ConversationSwitchTarget[];
         readonly assistance?: ConversationErrorAssistance;
@@ -313,14 +351,15 @@ export function conversationFailureCardLayout(
     const lineAction = (action === "retry" ? options.actions.retry : options.actions.newChat)
         ? { label: t().conversation.failure[action] }
         : undefined;
-    const billing =
-        options.actions.billing && failure.kind === "usage_limit" && failure.creditsSpent
-            ? { label: t().conversation.failure.billing }
-            : undefined;
+    const credit = conversationFailureCreditsSpent(failure) ? options.credit : undefined;
     return {
+        ...(credit === "add"
+            ? { addCredit: { label: t().settingsAccess.payments.addCredit } }
+            : {}),
+        ...(credit === "added" && lineAction ? { lineActionPrimary: true as const } : {}),
+        ...(credit === "loading" ? { held: true as const } : {}),
         ...(lineAction ? { lineAction } : {}),
         ...(switchTargets ? { switchTargets } : {}),
-        ...(billing ? { billing } : {}),
         ...(assistance ? { assistance } : {}),
     };
 }

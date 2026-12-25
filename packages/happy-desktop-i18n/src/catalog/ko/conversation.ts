@@ -681,6 +681,15 @@ export default translation<"ko", typeof en>()({
         credentialSource: "자격 증명 출처: {location}",
         host: "호스트: {host}",
     },
+    creditTopUp: {
+        paying: "브라우저에서 결제를 완료하세요. Stripe에서 결제가 확인되면 이 창은 자동으로 닫혀요.",
+        unconfirmed:
+            "Stripe에서 아직 결제를 확인하지 않아 크레딧이 충전되지 않았어요. 확인되면 이 창은 자동으로 닫혀요.",
+        ended: "결제가 완료되지 않아 크레딧이 충전되지 않았어요. 다시 시도할 수 있어요.",
+        unavailable:
+            "지금은 결제를 이용할 수 없어 크레딧을 충전할 수 없어요. 잠시 후 다시 시도하세요.",
+        openAgain: "Stripe 다시 열기",
+    },
     failure: {
         member: {
             signinMissing: "{name}에 로그인되어 있지 않아요.",
@@ -696,8 +705,11 @@ export default translation<"ko", typeof en>()({
             "{provider} 인증에 실패했어요. 로그인 설정을 확인한 후 다시 시도하세요.",
         notSignedInRun:
             "{product}에 로그인되어 있지 않아요. {command}을(를) 실행한 후 다시 시도하세요.",
-        creditsSpent:
-            "이 서버의 Happy 크레딧을 모두 사용했어요. 크레딧을 충전한 후 다시 시도하세요.",
+        creditsSpent: "팀의 Happy 크레딧을 모두 사용했어요. 계속하려면 크레딧을 충전하세요.",
+        creditsSpentAsk:
+            "팀의 Happy 크레딧을 모두 사용했어요. 서버 소유자에게 크레딧 충전을 요청하세요.",
+        creditsAdded: "크레딧이 충전되었어요.",
+        creditsAddedRetry: "크레딧이 충전되었어요. 계속하려면 다시 시도하세요.",
         usageLimit: "{vendor} 사용량 한도에 도달했어요.",
         usageLimitUntil: "{vendor} 사용량 한도에 도달했어요. {time}까지 사용할 수 없어요.",
         poolOutOfUsage: "‘{pool}’의 모든 계정이 사용량을 모두 썼어요.",
@@ -721,7 +733,6 @@ export default translation<"ko", typeof en>()({
         retried: "다시 시도함",
         switchedTo: "{target}(으)로 전환됨",
         handled: "처리됨",
-        billing: "결제",
         retrying: {
             contextFull: "컨텍스트가 가득 찼어요 — 초기화 후 다시 시도하는 중…",
             overloaded: "{vendor} 과부하 — 다시 시도하는 중({attempt}/{max})…",

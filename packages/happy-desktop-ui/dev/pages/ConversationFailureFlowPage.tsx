@@ -17,7 +17,8 @@ import {
     type ComposerModelUsageWatch,
 } from "../../src/ComposerModelControl";
 import { ConversationDock } from "../../src/ConversationDock";
-import { ConversationView } from "../../src/ConversationView";
+import { ConversationView, type ConversationFailureCredits } from "../../src/ConversationView";
+import { CreditTopUpDialog, type CreditTopUpProps } from "../../src/CreditTopUpDialog";
 import type { ConversationSwitchSource } from "../../src/conversationSwitchTargets";
 import { ThemeScope } from "../../src/ThemeScope";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
@@ -163,7 +164,68 @@ const failed = (failure: ConversationFailure): readonly ConversationEntry[] => [
         variant: "notice",
         level: "error",
         text: failure.message,
+        occurredAt: NOW - 60_000,
         failure,
+    },
+];
+/** Buying credit from the card, as its dialog draws each point of it. */
+const TOP_UP: CreditTopUpProps = {
+    stage: "choose",
+    choice: {
+        presets: [
+            { value: "1000", label: "$10" },
+            { value: "2500", label: "$25" },
+            { value: "5000", label: "$50" },
+            { value: "10000", label: "$100" },
+        ],
+        selected: "2500",
+        custom: "",
+        symbol: "$",
+    },
+    opening: false,
+    reopens: false,
+    testMode: false,
+    onSelect: noop,
+    onCustomChange: noop,
+    onSubmit: noop,
+    onRetry: noop,
+};
+const topUps: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly props: CreditTopUpProps;
+}[] = [
+    { id: "choose", label: "the amounts", props: TOP_UP },
+    {
+        id: "custom",
+        label: "a typed amount out of bounds, in test mode, after a failure",
+        props: {
+            ...TOP_UP,
+            testMode: true,
+            error: "Stripe didn't answer. Try again in a moment.",
+            choice: {
+                ...TOP_UP.choice,
+                selected: "custom",
+                custom: "2",
+                invalid: "From $5 to $1,000",
+            },
+        },
+    },
+    {
+        id: "paying",
+        label: "Stripe's page is open",
+        props: { ...TOP_UP, stage: "paying", reopens: true },
+    },
+    {
+        id: "unconfirmed",
+        label: "back, and no payment confirmed",
+        props: { ...TOP_UP, stage: "unconfirmed", reopens: true },
+    },
+    { id: "ended", label: "the payment ended", props: { ...TOP_UP, stage: "ended" } },
+    {
+        id: "unavailable",
+        label: "the server takes no payments",
+        props: { ...TOP_UP, stage: "unavailable" },
     },
 ];
 const resetNotice: ConversationEntry = {
@@ -259,6 +321,8 @@ type Screen = {
     readonly retrying?: ConversationRetrying;
     /** The picker the switch reads; the four-account machine when absent. */
     readonly source?: ConversationSwitchSource;
+    /** The team's Happy credits, on a server that sells them. */
+    readonly credits?: ConversationFailureCredits;
     /** A daemon before protocol 32, which is offered no switch at all. */
     readonly olderDaemon?: boolean;
     /** The Chief of Staff's own conversation, which is offered no handoff to itself. */
@@ -315,8 +379,21 @@ const screens: readonly Screen[] = [
     },
     {
         id: "usage-limit-credits-spent",
-        label: "Credits spent · a paid plugin provider, Retry, the switch and Billing",
+        label: "Credits spent · someone who can pay: Add credit, Retry and the switch",
         entries: [...before, ...failed(creditsSpent)],
+        credits: { access: "allowed", topUp: TOP_UP },
+    },
+    {
+        id: "usage-limit-credits-ask",
+        label: "Credits spent · someone who can't pay is told whom to ask",
+        entries: [...before, ...failed(creditsSpent)],
+        credits: { access: "denied", topUp: TOP_UP },
+    },
+    {
+        id: "usage-limit-credits-added",
+        label: "Credits spent · credit was added since, Retry leads",
+        entries: [...before, ...failed(creditsSpent)],
+        credits: { access: "allowed", addedAt: NOW, topUp: TOP_UP },
     },
     {
         id: "usage-limit-older-daemon",
@@ -496,8 +573,9 @@ function conversation(screen: Screen): ReactNode {
             errorAssistance={
                 screen.chiefOwn ? [] : [{ entryId: "failed", assistance: { status: "ready" } }]
             }
-            failureActions={{ onBilling: noop, onNewChat: noop, onRetry: noop, onSwitch: noop }}
+            failureActions={{ onNewChat: noop, onRetry: noop, onSwitch: noop }}
             failureClock={CLOCK}
+            {...(screen.credits ? { failureCredits: screen.credits } : {})}
             {...(screen.olderDaemon ? {} : { failureSwitch: screen.source ?? SOURCE })}
             {...(screen.preview ? { failurePreview: screen.preview } : {})}
             motion="calm-typed"
@@ -537,6 +615,37 @@ export function ConversationFailureFlowPage() {
                     </ThemeScope>
                 </FullScreenSpecimen>
             ))}
+            {(["light", "dark"] as const).flatMap((mode) =>
+                topUps.map((topUp) => (
+                    <FullScreenSpecimen
+                        key={`${mode}-top-up-${topUp.id}`}
+                        detail={`856 × 720 · ${mode}`}
+                        label={`Add credit · ${topUp.label}`}
+                        number="01"
+                        screen={`top-up-${topUp.id}-${mode}-856x720`}
+                        window={{ width: 856, height: 720 }}
+                    >
+                        <ThemeScope mode={mode}>
+                            {/* Holds the dialog's fixed dim to its own specimen. */}
+                            <div
+                                style={{
+                                    display: "flex",
+                                    width: "100%",
+                                    height: "100%",
+                                    transform: "translateZ(0)",
+                                }}
+                            >
+                                {conversation(
+                                    screens.find(
+                                        (screen) => screen.id === "usage-limit-credits-spent",
+                                    )!,
+                                )}
+                                <CreditTopUpDialog {...topUp.props} onClose={noop} />
+                            </div>
+                        </ThemeScope>
+                    </FullScreenSpecimen>
+                )),
+            )}
             {windows.flatMap((window) =>
                 screens.map((screen, index) => {
                     const number = String(index + 1).padStart(2, "0");

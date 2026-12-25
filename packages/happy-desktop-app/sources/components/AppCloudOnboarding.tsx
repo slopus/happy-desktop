@@ -40,6 +40,7 @@ import {
     appPluginProviderDialogProps,
 } from "./appCloudProviderConnect";
 import { methodText, moneyText } from "../views/AppPaymentsSettings";
+import { paymentsReturning } from "./paymentsReturning";
 import { cloudOnboardingToolsDialog, cloudOnboardingToolsView } from "./AppCloudOnboardingTools";
 
 function stepLabel(kind: HappyAgentOnboardingGate["kind"]): string {
@@ -143,33 +144,6 @@ function useStepStore<T>(
 ) {
     const get = store?.get ?? noSnapshot;
     return useSyncExternalStore<T | undefined>(store?.subscribe ?? noopSubscribe, get, get);
-}
-
-/**
- * The payments store as a payment step reads it: while it is read, the
- * window's focus coming back says the reader is back from any Stripe page
- * the step sent them to (`openedReturn`), so a page they closed unfinished
- * gives the step its own action back. One per store, so React sees one
- * subscription.
- */
-const returning = new WeakMap<HappyAgentPaymentsStore, HappyAgentPaymentsStore>();
-function paymentsReturning(store: HappyAgentPaymentsStore): HappyAgentPaymentsStore {
-    let read = returning.get(store);
-    if (!read) {
-        read = {
-            ...store,
-            subscribe(listener) {
-                const release = store.subscribe(listener);
-                window.addEventListener("focus", store.openedReturn);
-                return () => {
-                    window.removeEventListener("focus", store.openedReturn);
-                    release();
-                };
-            },
-        };
-        returning.set(store, read);
-    }
-    return read;
 }
 
 /** Why the plugins step's Continue waits: the required plugins still to connect, by name. */

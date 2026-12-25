@@ -684,6 +684,15 @@ export default source({
         credentialSource: "Credential source: {location}",
         host: "Host: {host}",
     },
+    creditTopUp: {
+        paying: "Finish paying in your browser. This closes by itself once Stripe confirms the payment.",
+        unconfirmed:
+            "Stripe hasn’t confirmed a payment yet, so no credit has been added. This closes by itself once it does.",
+        ended: "The payment didn’t go through, so no credit was added. You can try again.",
+        unavailable:
+            "Payments aren’t available right now, so credit can’t be added. Try again in a little while.",
+        openAgain: "Open Stripe again",
+    },
     failure: {
         member: {
             signinMissing: "{name} isn't signed in.",
@@ -698,7 +707,11 @@ export default source({
         couldNotAuthenticate:
             "{provider} couldn't authenticate. Check its sign-in settings, then retry.",
         notSignedInRun: "{product} isn't signed in. Run {command}, then retry.",
-        creditsSpent: "This server's Happy credits have run out. Add credit, then retry.",
+        creditsSpent: "Your team’s Happy credits have run out. Add credit to keep going.",
+        creditsSpentAsk:
+            "Your team’s Happy credits have run out. Ask a server owner to add credit.",
+        creditsAdded: "Credit was added.",
+        creditsAddedRetry: "Credit was added. Retry to keep going.",
         usageLimit: "{vendor} usage limit reached.",
         usageLimitUntil: "{vendor} usage limit reached until {time}.",
         poolOutOfUsage: "Every account in “{pool}” is out of usage.",
@@ -722,7 +735,6 @@ export default source({
         retried: "Retried",
         switchedTo: "Switched to {target}",
         handled: "Handled",
-        billing: "Billing",
         retrying: {
             contextFull: "Context full — resetting, then retrying…",
             overloaded: "{vendor} is overloaded — retrying ({attempt}/{max})…",

@@ -219,6 +219,24 @@ describe("happyAgentFailureProject", () => {
     });
 });
 
+describe("spent Happy credits", () => {
+    it("reads creditsSpent only where the server says it, and leaves an ordinary usage limit as it was", () => {
+        expect(
+            happyAgentFailureProject(
+                { ...usageLimit, creditsSpent: true } as MessageFailure,
+                CATALOG,
+            ),
+        ).toMatchObject({ kind: "usage_limit", creditsSpent: true });
+        expect(happyAgentFailureProject(usageLimit, CATALOG)).not.toHaveProperty("creditsSpent");
+        expect(
+            happyAgentFailureProject(
+                { ...usageLimit, creditsSpent: false } as MessageFailure,
+                CATALOG,
+            ),
+        ).not.toHaveProperty("creditsSpent");
+    });
+});
+
 describe("happyAgentRetryingProject", () => {
     it("is absent when no recovery runs, and closes unknown kinds", () => {
         expect(happyAgentRetryingProject(null)).toBeUndefined();

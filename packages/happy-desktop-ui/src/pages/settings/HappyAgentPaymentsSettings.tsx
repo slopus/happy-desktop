@@ -3,7 +3,6 @@ import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
 import { FormRow } from "../../FormRow";
-import { SegmentedControl } from "../../SegmentedControl";
 import { Spinner } from "../../Spinner";
 import { TextField } from "../../TextField";
 import {
@@ -11,6 +10,7 @@ import {
     type HappyAgentPaymentSubscriptionsProps,
 } from "./HappyAgentPaymentSubscriptions";
 import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
+import { HappyAgentTopUpAmount, type HappyAgentTopUpChoice } from "./HappyAgentTopUpAmount";
 
 /** One line of the credit ledger, already worded. */
 export interface HappyAgentPaymentsLedgerRow {
@@ -45,18 +45,7 @@ export interface HappyAgentPaymentsSettingsProps {
     readonly method?: string;
     /** Whether Stripe has a billing portal for the team yet; it has none before a first card or payment. */
     readonly portal: boolean;
-    readonly topUp: {
-        /** Preset amounts by value, with their labels. */
-        readonly presets: readonly { readonly value: string; readonly label: string }[];
-        /** The preset picked, or `custom`. */
-        readonly selected: string;
-        /** The typed amount while `custom` is picked. */
-        readonly custom: string;
-        /** The currency's symbol before the typed amount. */
-        readonly symbol: string;
-        /** Why the typed amount cannot be paid, for example "From $5 to $1,000". */
-        readonly invalid?: string;
-    };
+    readonly topUp: HappyAgentTopUpChoice;
     readonly cap: {
         /** For example "$12.00 of $200.00 this month", or "$12.00 this month". */
         readonly summary: string;
@@ -145,30 +134,12 @@ export function HappyAgentPaymentsSettings(props: HappyAgentPaymentsSettingsProp
                 <FormRow
                     control={
                         <Box className="happy-agent-payments__top-up">
-                            <SegmentedControl
-                                aria-label={words.amount}
-                                onChange={props.onTopUpSelect}
-                                segments={[
-                                    ...topUp.presets,
-                                    { value: "custom", label: words.other },
-                                ]}
-                                size="small"
-                                value={topUp.selected}
+                            <HappyAgentTopUpAmount
+                                choice={topUp}
+                                onCustomChange={props.onTopUpCustomChange}
+                                onSelect={props.onTopUpSelect}
+                                onSubmit={props.onTopUp}
                             />
-                            {topUp.selected === "custom" ? (
-                                <TextField
-                                    aria-label={words.amount}
-                                    autoFocus
-                                    className="happy-agent-payments__amount"
-                                    leadingText={topUp.symbol}
-                                    onSubmit={props.onTopUp}
-                                    onValueChange={props.onTopUpCustomChange}
-                                    placeholder="0"
-                                    size="small"
-                                    value={topUp.custom}
-                                    {...(topUp.invalid ? { error: topUp.invalid } : {})}
-                                />
-                            ) : null}
                             <Button
                                 className="happy-agent-payments__act"
                                 disabled={busy || topUp.invalid !== undefined}

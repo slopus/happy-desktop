@@ -28,7 +28,8 @@ import {
     type ConversationSwitchTarget,
 } from "./conversationSwitchTargets";
 import { ConversationDock } from "./ConversationDock";
-import { ConversationView } from "./ConversationView";
+import { ConversationView, type ConversationFailureCredits } from "./ConversationView";
+import type { CreditTopUpProps } from "./CreditTopUpDialog";
 import { createRenderer } from "./testing";
 import "./styles.css";
 
@@ -1138,4 +1139,193 @@ it("keeps every account reachable in a short window: the list takes the roomier 
             .elementFromPoint(lastBox.left + lastBox.width / 2, lastBox.top + lastBox.height / 2)
             ?.closest('[role="menuitemradio"]'),
     ).toBe(last);
+});
+
+const spent = (): ConversationFailure => ({
+    kind: "usage_limit",
+    provider: { ...CLAUDE, vendorName: "Happy Inference" },
+    resetsAt: null,
+    creditsSpent: true,
+    message: "daemon text",
+});
+const topUp = (props: Partial<CreditTopUpProps> = {}): CreditTopUpProps => ({
+    stage: "choose",
+    choice: {
+        presets: [
+            { value: "1000", label: "$10" },
+            { value: "2500", label: "$25" },
+        ],
+        selected: "2500",
+        custom: "",
+        symbol: "$",
+    },
+    opening: false,
+    reopens: false,
+    testMode: false,
+    onSelect: () => undefined,
+    onCustomChange: () => undefined,
+    onSubmit: () => undefined,
+    onRetry: () => undefined,
+    ...props,
+});
+/** One transcript ending on `failure`, whose credits the test changes in place. */
+function creditsRender(failure: ConversationFailure, first: ConversationFailureCredits) {
+    const view = createRenderer();
+    const onRetry = vi.fn();
+    const onSwitch = vi.fn();
+    let creditsSet: (credits: ConversationFailureCredits) => void = () => undefined;
+    function Conversation() {
+        const [credits, setCredits] = useState(first);
+        creditsSet = setCredits;
+        return (
+            <div style={{ display: "flex", height: "600px" }}>
+                <ConversationView
+                    dock={
+                        <ConversationDock
+                            composer={COMPOSER}
+                            onComposerSend={() => undefined}
+                            onComposerValueChange={() => undefined}
+                        />
+                    }
+                    conversationId="failure-credits"
+                    entries={[{ ...notice(failure), occurredAt: 100 }]}
+                    failureActions={{ onRetry, onSwitch }}
+                    failureClock={CLOCK}
+                    failureCredits={credits}
+                    failureSwitch={{ ...SOURCE, usageWatch: liveUsage(USAGE).watch }}
+                />
+            </div>
+        );
+    }
+    view.render(() => <Conversation />, { width: 900, height: 600 });
+    const card = () => document.querySelector<HTMLElement>(".happy-conversation-failure-card");
+    const row = () =>
+        [...(card()?.querySelectorAll<HTMLElement>(".happy-button") ?? [])]
+            .filter((button) => getComputedStyle(button).visibility === "visible")
+            .map(
+                (button) =>
+                    `${button.getAttribute("aria-label") ?? button.textContent}:${String(button.dataset["variant"])}`,
+            );
+    const message = () =>
+        card()?.querySelector(".happy-conversation-failure-card__message")?.textContent;
+    const press = (label: string) =>
+        [...document.querySelectorAll<HTMLButtonElement>(".happy-button")]
+            .find((button) => button.textContent === label)!
+            .click();
+    const dialog = () => document.querySelector('[data-testid="credit-top-up"]');
+    return {
+        view,
+        onRetry,
+        onSwitch,
+        card,
+        row,
+        message,
+        press,
+        dialog,
+        set: (credits: ConversationFailureCredits) => creditsSet(credits),
+    };
+}
+const SWITCH = ["Switch to claude_work:secondary", "Choose another account:secondary"];
+
+it("leads a spent-credits card with Add credit for a reader who may pay, and returns it to Retry once credit is added", async () => {
+    const onSubmit = vi.fn();
+    const shown = creditsRender(spent(), { access: "loading", topUp: topUp({ onSubmit }) });
+    await shown.view.ready();
+    // Until it is known what the reader may do, no button stands where another will.
+    await expect.poll(() => shown.message()).toContain("Add credit to keep going.");
+    expect(shown.row()).toEqual([]);
+    const height = shown.card()!.getBoundingClientRect().height;
+
+    shown.set({ access: "allowed", addedAt: 50, topUp: topUp({ onSubmit }) });
+    await expect
+        .poll(() => shown.row())
+        .toEqual(["Add credit:primary", "Retry:secondary", ...SWITCH]);
+    expect(shown.message()).toBe(
+        "Your team’s Happy credits have run out. Add credit to keep going.",
+    );
+    expect(shown.card()!.getBoundingClientRect().height).toBe(height);
+    shown.press("Retry");
+    expect(shown.onRetry).toHaveBeenCalledOnce();
+    shown.press("Switch to claude_work");
+    expect(shown.onSwitch).toHaveBeenCalledOnce();
+
+    // Straight to the amounts.
+    expect(shown.dialog()).toBeNull();
+    shown.press("Add credit");
+    await expect.poll(() => shown.dialog()).not.toBeNull();
+    const amounts = [...shown.dialog()!.querySelectorAll("[data-value]")];
+    expect(amounts.map((amount) => amount.textContent)).toEqual(["$10", "$25", "Other"]);
+    shown.dialog()!.querySelector<HTMLButtonElement>(".happy-credit-top-up__act")!.click();
+    expect(onSubmit).toHaveBeenCalledOnce();
+
+    shown.set({ access: "allowed", topUp: topUp({ stage: "unconfirmed", reopens: true }) });
+    await expect.poll(() => shown.dialog()?.textContent).toContain("no credit has been added");
+    expect(shown.message()).not.toContain("was added");
+
+    shown.set({ access: "allowed", addedAt: 200, topUp: topUp() });
+    await expect.poll(() => shown.dialog()).toBeNull();
+    await expect.poll(() => shown.row()).toEqual(["Retry:primary", ...SWITCH]);
+    expect(shown.message()).toBe("Credit was added. Retry to keep going.");
+    expect(shown.card()!.getBoundingClientRect().height).toBe(height);
+});
+
+it("tells a reader who may not pay whom to ask, with no payment button", async () => {
+    const shown = creditsRender(spent(), { access: "denied", topUp: topUp() });
+    await shown.view.ready();
+    await expect.poll(() => shown.row()).toEqual(["Retry:secondary", ...SWITCH]);
+    expect(shown.message()).toBe(
+        "Your team’s Happy credits have run out. Ask a server owner to add credit.",
+    );
+});
+
+it("leaves an ordinary usage limit as it was for a reader who may pay", async () => {
+    const { creditsSpent: _spent, ...ordinary } = spent() as Extract<
+        ConversationFailure,
+        { kind: "usage_limit" }
+    >;
+    const shown = creditsRender(ordinary, { access: "allowed", addedAt: 200, topUp: topUp() });
+    await shown.view.ready();
+    await expect.poll(() => shown.row()).toEqual(["Retry:secondary", ...SWITCH]);
+    expect(shown.message()).toBe("Happy Inference usage limit reached.");
+});
+
+it.each([360, 720])("models a spent-credits card exactly at %ipx", async (width) => {
+    for (const credit of ["loading", "add", "ask", "added"] as const) {
+        const view = createRenderer();
+        const failure = spent();
+        view.render(
+            () => (
+                <ConversationEntryView
+                    entry={notice(failure)}
+                    failure={{
+                        current: true,
+                        clock: CLOCK,
+                        credit,
+                        onAddCredit: () => undefined,
+                        onRetry: () => undefined,
+                    }}
+                />
+            ),
+            { width, height: 300 },
+        );
+        await view.ready();
+        const card = view.container.querySelector<HTMLElement>(".happy-conversation-failure-card")!;
+        expect(card.getBoundingClientRect().height).toBe(
+            conversationRowHeight(
+                [notice(failure)],
+                0,
+                {
+                    surface: "chat",
+                    width,
+                    failure: {
+                        current: true,
+                        actions: { retry: true, newChat: false, switch: false },
+                        clock: CLOCK,
+                        credit,
+                    },
+                },
+                conversationRowHeightCacheCreate(),
+            ),
+        );
+    }
 });

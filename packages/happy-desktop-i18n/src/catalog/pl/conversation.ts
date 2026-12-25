@@ -807,6 +807,15 @@ export default translation<"pl", typeof en>()({
         credentialSource: "Źródło danych logowania: {location}",
         host: "Host: {host}",
     },
+    creditTopUp: {
+        paying: "Dokończ płatność w przeglądarce. To okno zamknie się samo, gdy Stripe potwierdzi płatność.",
+        unconfirmed:
+            "Stripe nie potwierdził jeszcze żadnej płatności, więc środki nie zostały dodane. To okno zamknie się samo, gdy to nastąpi.",
+        ended: "Płatność się nie powiodła, więc środki nie zostały dodane. Możesz spróbować ponownie.",
+        unavailable:
+            "Płatności są teraz niedostępne, więc nie można dodać środków. Spróbuj ponownie za chwilę.",
+        openAgain: "Otwórz Stripe ponownie",
+    },
     failure: {
         member: {
             signinMissing: "{name}: brak zalogowania.",
@@ -821,8 +830,11 @@ export default translation<"pl", typeof en>()({
         couldNotAuthenticate:
             "{provider}: uwierzytelnianie nie powiodło się. Sprawdź ustawienia logowania i spróbuj ponownie.",
         notSignedInRun: "{product}: brak zalogowania. Uruchom {command} i spróbuj ponownie.",
-        creditsSpent:
-            "Kredyty Happy na tym serwerze się wyczerpały. Doładuj kredyty i spróbuj ponownie.",
+        creditsSpent: "Środki Happy Twojego zespołu się skończyły. Dodaj środki, aby kontynuować.",
+        creditsSpentAsk:
+            "Środki Happy Twojego zespołu się skończyły. Poproś właściciela serwera o dodanie środków.",
+        creditsAdded: "Środki zostały dodane.",
+        creditsAddedRetry: "Środki zostały dodane. Spróbuj ponownie, aby kontynuować.",
         usageLimit: "{vendor}: osiągnięto limit użycia.",
         usageLimitUntil: "{vendor}: osiągnięto limit użycia do {time}.",
         poolOutOfUsage: "Każde konto w „{pool}” wyczerpało limit.",
@@ -847,7 +859,6 @@ export default translation<"pl", typeof en>()({
         retried: "Ponowiono",
         switchedTo: "Przełączono na {target}",
         handled: "Obsłużono",
-        billing: "Rozliczenia",
         retrying: {
             contextFull: "Kontekst pełny — resetowanie i ponawianie…",
             overloaded: "{vendor}: przeciążenie — ponawianie ({attempt}/{max})…",

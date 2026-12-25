@@ -32,6 +32,7 @@
 @import "./styles/copy-button.css";
 @import "./styles/conversation-error-card.css";
 @import "./styles/conversation-failure-card.css";
+@import "./styles/credit-top-up.css";
 @import "./styles/conversation-compute-event.css";
 @import "./styles/agent-desk.css";
 @import "./styles/agent-trace-row.css";

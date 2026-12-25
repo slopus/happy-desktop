@@ -761,6 +761,15 @@ export default translation<"es", typeof en>()({
         credentialSource: "Origen de las credenciales: {location}",
         host: "Host: {host}",
     },
+    creditTopUp: {
+        paying: "Termina el pago en tu navegador. Esta ventana se cerrará sola cuando Stripe lo confirme.",
+        unconfirmed:
+            "Stripe aún no ha confirmado ningún pago, así que no se ha añadido crédito. Esta ventana se cerrará sola cuando lo confirme.",
+        ended: "El pago no se completó, así que no se añadió crédito. Puedes intentarlo de nuevo.",
+        unavailable:
+            "Los pagos no están disponibles ahora mismo y no se puede añadir crédito. Vuelve a intentarlo dentro de un rato.",
+        openAgain: "Abrir Stripe de nuevo",
+    },
     failure: {
         member: {
             signinMissing: "{name} no tiene la sesión iniciada.",
@@ -777,7 +786,11 @@ export default translation<"es", typeof en>()({
         notSignedInRun:
             "{product} no tiene la sesión iniciada. Ejecuta {command} y vuelve a intentarlo.",
         creditsSpent:
-            "Se agotaron los créditos de Happy de este servidor. Añade crédito y vuelve a intentarlo.",
+            "Se agotaron los créditos de Happy de tu equipo. Añade crédito para continuar.",
+        creditsSpentAsk:
+            "Se agotaron los créditos de Happy de tu equipo. Pide a alguien con el rol de titular del servidor que añada crédito.",
+        creditsAdded: "Se añadió crédito.",
+        creditsAddedRetry: "Se añadió crédito. Reintenta para continuar.",
         usageLimit: "Se alcanzó el límite de uso de {vendor}.",
         usageLimitUntil: "Se alcanzó el límite de uso de {vendor} hasta {time}.",
         poolOutOfUsage: "Todas las cuentas de “{pool}” se quedaron sin uso.",
@@ -804,7 +817,6 @@ export default translation<"es", typeof en>()({
         retried: "Reintentado",
         switchedTo: "Cambio a {target}",
         handled: "Resuelto",
-        billing: "Facturación",
         retrying: {
             contextFull: "Contexto lleno: reiniciando y reintentando…",
             overloaded: "{vendor} tiene demasiada carga: reintentando ({attempt}/{max})…",

@@ -680,6 +680,13 @@ export default translation<"zh-Hans", typeof en>()({
         credentialSource: "凭据来源：{location}",
         host: "主机：{host}",
     },
+    creditTopUp: {
+        paying: "请在浏览器中完成付款。Stripe 确认付款后，此窗口会自动关闭。",
+        unconfirmed: "Stripe 尚未确认任何付款，因此没有添加额度。确认后，此窗口会自动关闭。",
+        ended: "付款未成功，因此没有添加额度。你可以重试。",
+        unavailable: "目前无法付款，因此不能添加额度。请稍后再试。",
+        openAgain: "重新打开 Stripe",
+    },
     failure: {
         member: {
             signinMissing: "{name} 未登录。",
@@ -693,7 +700,10 @@ export default translation<"zh-Hans", typeof en>()({
         },
         couldNotAuthenticate: "{provider} 无法认证。请检查其登录设置，然后重试。",
         notSignedInRun: "{product} 未登录。请运行 {command}，然后重试。",
-        creditsSpent: "此服务器的 Happy 点数已用完。请充值后重试。",
+        creditsSpent: "你团队的 Happy 额度已用完。请添加额度以继续。",
+        creditsSpentAsk: "你团队的 Happy 额度已用完。请联系服务器所有者添加额度。",
+        creditsAdded: "额度已添加。",
+        creditsAddedRetry: "额度已添加。请重试以继续。",
         usageLimit: "已达到 {vendor} 的用量上限。",
         usageLimitUntil: "已达到 {vendor} 的用量上限，{time} 恢复。",
         poolOutOfUsage: "“{pool}”中的所有账户用量均已用完。",
@@ -717,7 +727,6 @@ export default translation<"zh-Hans", typeof en>()({
         retried: "已重试",
         switchedTo: "已切换到 {target}",
         handled: "已处理",
-        billing: "账单",
         retrying: {
             contextFull: "上下文已满 — 正在重置后重试…",
             overloaded: "{vendor} 负载过高 — 正在重试（{attempt}/{max}）…",

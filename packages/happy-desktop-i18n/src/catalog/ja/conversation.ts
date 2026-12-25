@@ -682,6 +682,15 @@ export default translation<"ja", typeof en>()({
         credentialSource: "認証情報のソース：{location}",
         host: "ホスト：{host}",
     },
+    creditTopUp: {
+        paying: "ブラウザで支払いを完了してください。Stripe が支払いを確認すると、この画面は自動的に閉じます。",
+        unconfirmed:
+            "Stripe での支払いがまだ確認されていないため、クレジットは追加されていません。確認されると、この画面は自動的に閉じます。",
+        ended: "支払いが完了しなかったため、クレジットは追加されていません。もう一度お試しいただけます。",
+        unavailable:
+            "現在、支払いを利用できないため、クレジットを追加できません。しばらくしてからもう一度お試しください。",
+        openAgain: "Stripe をもう一度開く",
+    },
     failure: {
         member: {
             signinMissing: "{name}はサインインしていません。",
@@ -698,7 +707,11 @@ export default translation<"ja", typeof en>()({
         notSignedInRun:
             "{product}はサインインしていません。{command}を実行してから再試行してください。",
         creditsSpent:
-            "このサーバの Happy クレジットを使い切りました。クレジットを追加してから再試行してください。",
+            "チームの Happy クレジットがなくなりました。続けるにはクレジットを追加してください。",
+        creditsSpentAsk:
+            "チームの Happy クレジットがなくなりました。サーバーのオーナーにクレジットの追加を依頼してください。",
+        creditsAdded: "クレジットが追加されました。",
+        creditsAddedRetry: "クレジットが追加されました。続けるには再試行してください。",
         usageLimit: "{vendor}の使用量の上限に達しました。",
         usageLimitUntil: "{vendor}の使用量の上限に達しました（{time}まで）。",
         poolOutOfUsage: "「{pool}」のすべてのアカウントが使用量の上限に達しています。",
@@ -724,7 +737,6 @@ export default translation<"ja", typeof en>()({
         retried: "再試行済み",
         switchedTo: "{target}に切り替え済み",
         handled: "対応済み",
-        billing: "請求",
         retrying: {
             contextFull: "コンテキストがいっぱいです — リセットしてから再試行中…",
             overloaded: "{vendor}が過負荷状態です — 再試行中（{attempt}/{max}）…",

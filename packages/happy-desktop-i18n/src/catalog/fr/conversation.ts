@@ -775,6 +775,15 @@ export default translation<"fr", typeof en>()({
         credentialSource: "Source des identifiants\u00a0: {location}",
         host: "Hôte\u00a0: {host}",
     },
+    creditTopUp: {
+        paying: "Terminez le paiement dans votre navigateur. Cette fenêtre se fermera d’elle-même dès que Stripe l’aura confirmé.",
+        unconfirmed:
+            "Stripe n’a encore confirmé aucun paiement : aucun crédit n’a été ajouté. Cette fenêtre se fermera d’elle-même dès la confirmation.",
+        ended: "Le paiement n’a pas abouti : aucun crédit n’a été ajouté. Vous pouvez réessayer.",
+        unavailable:
+            "Les paiements ne sont pas disponibles pour le moment, il est donc impossible d’ajouter du crédit. Réessayez dans un instant.",
+        openAgain: "Rouvrir Stripe",
+    },
     failure: {
         member: {
             signinMissing: "{name}\u00a0: connexion requise.",
@@ -790,7 +799,11 @@ export default translation<"fr", typeof en>()({
             "Échec de l’authentification auprès de {provider}. Vérifiez ses réglages de connexion, puis réessayez.",
         notSignedInRun: "{product}\u00a0: connexion requise. Exécutez {command}, puis réessayez.",
         creditsSpent:
-            "Les crédits Happy de ce serveur sont épuisés. Ajoutez du crédit, puis réessayez.",
+            "Les crédits Happy de votre équipe sont épuisés. Ajoutez du crédit pour continuer.",
+        creditsSpentAsk:
+            "Les crédits Happy de votre équipe sont épuisés. Demandez à une personne propriétaire du serveur d’ajouter du crédit.",
+        creditsAdded: "Du crédit a été ajouté.",
+        creditsAddedRetry: "Du crédit a été ajouté. Réessayez pour continuer.",
         usageLimit: "Limite d’utilisation de {vendor} atteinte.",
         usageLimitUntil: "Limite d’utilisation de {vendor} atteinte jusqu’à {time}.",
         poolOutOfUsage: "Tous les comptes de «\u00a0{pool}\u00a0» ont épuisé leur quota.",
@@ -816,7 +829,6 @@ export default translation<"fr", typeof en>()({
         retried: "Nouvelle tentative effectuée",
         switchedTo: "Passage à {target} effectué",
         handled: "Traité",
-        billing: "Facturation",
         retrying: {
             contextFull: "Contexte plein — réinitialisation, puis nouvelle tentative…",
             overloaded: "{vendor} est surchargé — nouvelle tentative ({attempt}/{max})…",
