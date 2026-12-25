@@ -29,7 +29,12 @@ import {
 } from "../surfaces/surfaceTypes.js";
 import type { HappyAgentVaultItemId } from "../surfaces/surfaceVaultTypes.js";
 import type { CommandPaletteScope } from "./commandPaletteStore.js";
-import type { HappyAgentSearchHit, HappyAgentSearchSnapshot } from "./searchTypes.js";
+import {
+    HAPPY_AGENT_SEARCH_PAGE_IDS,
+    type HappyAgentSearchHit,
+    type HappyAgentSearchPageId,
+    type HappyAgentSearchSnapshot,
+} from "./searchTypes.js";
 
 export interface HappyAgentSearchStore {
     get(): HappyAgentSearchSnapshot;
@@ -185,6 +190,7 @@ type WireHit = SearchResult | SpaceHit | V2Hit | ServerProjectHit;
  * makes tasks come as tasks rather than as their conversations.
  */
 const V2_TYPES = [
+    "page",
     "vault_file",
     "vault_folder",
     "document",
@@ -275,9 +281,14 @@ function workspaceStated(hit: unknown): unknown {
     return type === "agent" || type === "message" ? { ...hit, workspaceId: null } : hit;
 }
 
-/** Whether a result is something the desktop shows at all: no vault items or hidden Surfaces. */
+/**
+ * Whether a result is something the desktop shows at all: no vault items,
+ * hidden Surfaces or pages it does not know.
+ */
 function resultShown(result: WireHit): boolean {
     switch (result.type) {
+        case "page":
+            return HAPPY_AGENT_SEARCH_PAGE_IDS.has(result.pageId);
         case "space":
             return happyAgentSpaceIdValid(result.spaceId);
         case "vault_file":
@@ -311,6 +322,14 @@ function hitProject(
             ownerUserId: result.ownerUserId,
         };
     switch (result.type) {
+        case "page":
+            return {
+                ...base,
+                type: "page",
+                // Only a known page is shown at all.
+                pageId: result.pageId as HappyAgentSearchPageId,
+                name: result.name,
+            };
         case "vault_file":
             return {
                 ...base,
