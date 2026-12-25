@@ -1,6 +1,6 @@
 export * from "./types.js";
 export * from "./transport.js";
-export { HappyAgentApiError, HappyAgentClient } from "happy-desktop-client";
+export { fuseSearchResults, HappyAgentApiError, HappyAgentClient } from "happy-desktop-client";
 export type { ApiErrorBody, DaemonDrain, HappyAgentClientOptions } from "happy-desktop-client";
 export * as happyAgentProtocol from "happy-desktop-client";
 export * from "./happyAgentConnection/index.js";
