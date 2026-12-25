@@ -312,6 +312,8 @@ export {
     type SpaceNavigation,
 } from "./spaces/spaces.js";
 export type { HappyAgentSpace, HappyAgentSpaceSharing } from "./spaces/spaceRead.js";
+export * from "./serverProjects/serverProjectRead.js";
+export * from "./serverProjects/serverProjectsStore.js";
 export type {
     SpaceCatalogSnapshot,
     SpaceFilter,

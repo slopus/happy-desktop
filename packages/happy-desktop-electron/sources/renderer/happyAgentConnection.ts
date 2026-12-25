@@ -58,6 +58,7 @@ import {
     type HappyAgentSessionLocation,
     type HappyAgentWorkspaceMemoryDocument,
     type HappyAgentStickersAvailablePersistence,
+    type HappyAgentServerProjectsOrderPersistence,
     type HappyAgentWorkspaceMemoryPersistence,
     type HappyAgentWorkspaceOutput,
     type HappyAgentWorkspaceStore,
@@ -122,6 +123,7 @@ function protocolMismatchOf(
 
 const WORKSPACE_MEMORY_PREFIX = "happy.happy-agent.workspace-memory.v1:";
 const STICKERS_AVAILABLE_PREFIX = "happy.happy-agent.stickers-available.v1:";
+const SERVER_PROJECTS_ORDER_PREFIX = "happy.happy-cloud.server-projects-order.v1:";
 const RETRY_MS = 1_000;
 /** Every conversation the sidebar lists is read ahead, so none opens on a loading transcript. */
 const PRELOADED_SESSIONS = Number.POSITIVE_INFINITY;
@@ -167,6 +169,30 @@ function stickersAvailablePersistence(
                 localStorage.setItem(key, String(available));
             } catch {
                 // Storage-denied windows learn it again from their first read.
+            }
+        },
+    };
+}
+
+/** The order of one Happy Cloud server's Projects section, kept on this device. */
+function serverProjectsOrderPersistence(
+    happyAgentId: string,
+): HappyAgentServerProjectsOrderPersistence {
+    const key = `${SERVER_PROJECTS_ORDER_PREFIX}${happyAgentId}`;
+    return {
+        read() {
+            try {
+                const value = localStorage.getItem(key);
+                return value === null ? undefined : (JSON.parse(value) as readonly string[]);
+            } catch {
+                return undefined;
+            }
+        },
+        write(order) {
+            try {
+                localStorage.setItem(key, JSON.stringify(order));
+            } catch {
+                // A storage-denied window keeps the order while it stays open.
             }
         },
     };
@@ -291,6 +317,9 @@ export interface HappyAgentSession {
     /** This Happy Agent's published artifacts, materialized as their surfaces open. */
     readonly artifacts: HappyAgentArtifacts;
     readonly spaces: () => import("happy-desktop-state").HappyAgentSpaces | undefined;
+    readonly serverProjects: () =>
+        | import("happy-desktop-state").HappyAgentServerProjectsStore
+        | undefined;
     /** The reader's feed on this Happy Agent, materialized as its surfaces open. */
     readonly feed: import("happy-desktop-state").HappyAgentFeed;
     /** Agents' live activities, on Happy Cloud; undefined elsewhere. */
@@ -994,6 +1023,7 @@ export function happyAgentConnectionOpen(input: {
         workspaceMemoryPersistence:
             input.workspaceMemory ?? workspaceMemoryPersistence(input.happyAgentId),
         stickersAvailablePersistence: stickersAvailablePersistence(input.happyAgentId),
+        serverProjectsOrderPersistence: serverProjectsOrderPersistence(input.happyAgentId),
         catalogSource,
         profileActions: profile.actions,
         profilePhotoCodec: { open: imageCropOpen },
@@ -1305,6 +1335,7 @@ export function happyAgentConnectionOpen(input: {
                     policies: () => configObserved("policies", client.policies()),
                     artifacts: client.artifacts(),
                     spaces: () => client.spaces(),
+                    serverProjects: () => client.serverProjects(),
                     feed: client.feed(),
                     activities: () => client.activities(),
                     previews: () => client.previews(),

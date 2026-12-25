@@ -999,6 +999,16 @@ export default translation<"pl", typeof en>()({
         remove: "Usuń „{name}” z paska bocznego",
         copyLink: "Kopiuj link do Space",
     },
+    serverProjects: {
+        projects: "Projekty",
+        project: "Projekt",
+        unreadable: "Nie udało się odczytać projektów serwera.",
+        ownedBy: "Właściciel: {name}",
+        emptyTitle: "Jeszcze nic tu nie ma",
+        emptyDescription: "Projekty tworzą agenci. Ten jest na razie pusty.",
+        missingTitle: "Tego projektu tu nie ma",
+        missingDescription: "Mógł zostać usunięty albo projekty są wyłączone na tym serwerze.",
+    },
     stream: {
         cannotDecode: "Ta aplikacja nie może zdekodować wideo strumienia.",
         mediaKeyInvalid: "Klucz multimediów strumienia jest nieprawidłowy.",

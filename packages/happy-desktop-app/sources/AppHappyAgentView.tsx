@@ -106,6 +106,7 @@ import {
     GenUiFormTray,
     HappyAgentWidgetCard,
     happyAgentWidgetActions,
+    HappyAgentServerProjectPage,
 } from "happy-desktop-ui";
 import {
     AppStickerPackPage,
@@ -172,6 +173,7 @@ import {
     HAPPY_AGENT_GEN_UI_FORM_EMPTY,
     type HappyAgentGenUiActionResultsStore,
     type HappyAgentGenUiSource,
+    type HappyAgentServerProjectsSnapshot,
 } from "happy-desktop-state";
 import { AppGptLiveCallBar, AppGptLivePhone } from "./gptLive/AppGptLivePhone";
 import { artifactBesideOpen } from "./artifactOpen";
@@ -731,6 +733,16 @@ import {
     sidebarLayoutWidgetOfSection,
     type SidebarLayoutEntries,
 } from "./sidebarLayoutSections";
+import { ServerProjectsContext, type ServerProjectReferences } from "./serverProjectsContext";
+import {
+    serverProjectRowId,
+    serverProjectRowParse,
+    serverProjectRows,
+    serverProjectSectionRowId,
+    serverProjectsSections,
+    SERVER_PROJECTS_SECTION,
+    serverProjectView,
+} from "./serverProjectsSidebar";
 import type {
     AppHappyAgentDaemonSnapshot,
     AppHappyAgentDaemonStore,
@@ -1379,6 +1391,14 @@ export interface AppHappyAgentSession {
      * would show artifacts stays away.
      */
     readonly spaces?: () => import("happy-desktop-state").HappyAgentSpaces | undefined;
+    /**
+     * The projects agents made on a Happy Cloud server, and whether its
+     * `projects` flag is on; absent or undefined elsewhere. Unrelated to a
+     * Happy Agent's own projects, which are groups.
+     */
+    readonly serverProjects?: () =>
+        | import("happy-desktop-state").HappyAgentServerProjectsStore
+        | undefined;
     readonly artifacts?: HappyAgentArtifacts;
     /**
      * The reader's feed on this Happy Agent. A Happy Agent that keeps none
@@ -1857,6 +1877,10 @@ export interface AppHappyAgentViewProps {
     userProfileId?: string;
     /** Addresses one person's profile on one Happy Agent. */
     onUserProfileOpen?(happyAgentId: string, userId: string): void;
+    /** The Happy Cloud server project the URL opens, on the addressed server. */
+    serverProjectId?: string;
+    /** Addresses one project agents made on a Happy Cloud server. */
+    onServerProjectOpen?(happyAgentId: string, projectId: string): void;
     /** Whether the URL addresses the addressed Happy Agent's feed. */
     feedOpen?: boolean;
     /** Addresses that feed. */
@@ -4377,6 +4401,8 @@ function sidebarLayoutEntriesOf(
     shared: ReadonlyMap<HappyAgentSidebarItemKey, HappyAgentSidebarShared>,
     /** The server's live widgets, which a `widget:` entry draws as its card. */
     widgets: ReadonlyMap<string, import("happy-desktop-state").HappyAgentWidget>,
+    /** The server's projects, each a tab of its own, while its `projects` flag is on. */
+    serverProjects: HappyAgentServerProjectsSnapshot,
 ): SidebarLayoutEntries {
     const blocks = new Map<HappyAgentSidebarItemKey, readonly SidebarItem[]>();
     const listed: HappyAgentSidebarItemKey[] = [];
@@ -4437,6 +4463,9 @@ function sidebarLayoutEntriesOf(
                 : undefined;
             if (channelId) add(`channel:${channelId}`, [item], true);
         }
+    // A Happy Cloud project is a tab like a channel, in recents until placed.
+    for (const item of serverProjectRows(serverProjects))
+        add(item.id as `project:${string}`, [item], true);
     for (const section of openedSpaceSections(navigation))
         for (const item of section.items)
             if (item.id.startsWith("space:")) add(item.id as `space:${string}`, [item], false);
@@ -5111,6 +5140,13 @@ const FEED_ITEM = "feed";
 
 /** A subscription to nothing, for a hook whose store is absent. */
 const SUBSCRIBE_NONE = (): (() => void) => () => undefined;
+const SERVER_PROJECTS_NONE: HappyAgentServerProjectsSnapshot = {
+    enabled: false,
+    loading: false,
+    projects: [],
+    ordered: [],
+};
+const serverProjectsNone = () => SERVER_PROJECTS_NONE;
 const ENTITY_AVATARS_NONE: import("happy-desktop-state").HappyAgentEntityAvatarsSnapshot = {};
 const entityAvatarsNone = () => ENTITY_AVATARS_NONE;
 const PICTURE_CROP_NONE: import("happy-desktop-state").HappyAgentPictureCropSnapshot = {
@@ -5838,6 +5874,28 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         messagingStore.get,
         messagingStore.get,
     );
+    // The projects agents made on a Happy Cloud server, where its `projects`
+    // flag is on: a section of the sidebar, and a page each. A Happy Agent's
+    // own projects are groups, and stay as they are.
+    const serverProjectsStore = active?.happyCloud ? active.session?.serverProjects?.() : undefined;
+    const serverProjects = useSyncExternalStore(
+        serverProjectsStore?.subscribe ?? SUBSCRIBE_NONE,
+        serverProjectsStore?.get ?? serverProjectsNone,
+        serverProjectsStore?.get ?? serverProjectsNone,
+    );
+    const serverProjectOpen = (projectId: string): void => {
+        if (active) props.onServerProjectOpen?.(active.id, projectId);
+    };
+    const serverProjectReferences: ServerProjectReferences | undefined = serverProjects.enabled
+        ? {
+              names: new Map(serverProjects.projects.map((project) => [project.id, project.name])),
+              open: serverProjectOpen,
+          }
+        : undefined;
+    /** Who owns a project, by the name the team knows them by; undefined until known. */
+    const serverProjectOwnerName = (userId: string): string | undefined =>
+        messaging.people.get(userId)?.name ??
+        active?.session?.team?.().members.find((member) => member.id === userId)?.name;
     // Icons people give their tasks, Happy Spaces and channels, on a server
     // that keeps them; the refused change is said under the sidebar.
     const entityAvatars = active?.session?.entityAvatars?.();
@@ -6562,6 +6620,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       happyAgentSidebarItemsPlaced(sidebarLayout.space),
                       sidebarLayout.shared,
                       widgetsSnapshot?.items ?? WIDGETS_NONE,
+                      serverProjects,
                   ),
                   sidebarLayout.shared,
                   (userId) =>
@@ -6713,6 +6772,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       const parsed = happyAgentSectionParse(section.id);
                       return parsed?.happyAgentId !== active.id || parsed.kind === "projects";
                   }),
+                  // Last, so its arriving moves nothing above it.
+                  ...serverProjectsSections(serverProjects),
               ]
             : [
                   happyAgentTopSection(
@@ -6755,6 +6816,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       voiceFocus,
                       directory,
                   ),
+                  ...serverProjectsSections(serverProjects),
               ];
     const taskMentions = taskMentionsOf(conversationReads);
     const sidebarSectionsCounted =
@@ -7039,45 +7101,50 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     };
     // The row standing for what is on screen, which the sidebar marks open.
     const sidebarActiveRowId =
-        props.messagingChannelId !== undefined
-            ? messagingRowId(props.messagingChannelId)
-            : experimental.inbox && props.inboxOpen
-              ? INBOX_ITEM
-              : props.handbookOpen && sidebarPlaces.handbook
-                ? HANDBOOK_ITEM
-                : props.memoryOpen && sidebarPlaces.memory
-                  ? MEMORY_ITEM
-                  : props.filesOpen && sidebarPlaces.files
-                    ? FILES_ITEM
-                    : props.widgetsOpen && widgetsAvailable
-                      ? props.widgetId !== undefined
-                          ? `widget:${props.widgetId}`
-                          : WIDGETS_ITEM
-                      : props.automatonId !== undefined
-                        ? automatonRowId(props.automatonId)
-                        : props.automationsOpen
-                          ? AUTOMATA_ITEM
-                          : props.spacesOpen && spaces
-                            ? props.spaceId
-                                ? spaceRowId(props.spaceId)
-                                : ARTIFACTS_ITEM
-                            : props.artifactsOpen
-                              ? ARTIFACTS_ITEM
-                              : props.pipelinesOpen && pipelinesAvailable
-                                ? PIPELINES_ITEM
-                                : props.feedOpen
-                                  ? FEED_ITEM
-                                  : props.surfaceId === undefined && props.groupId
-                                    ? happyAgentItemId(
-                                          props.happyAgentId,
-                                          activeRowId(
-                                              active?.bots ?? [],
-                                              active === undefined ? [] : tasksShown(active),
-                                              props.groupId,
-                                              props.chatId,
-                                          ),
-                                      )
-                                    : "";
+        props.serverProjectId !== undefined
+            ? // Its tab where the sidebar draws tabs, else its Projects row.
+              sidebarLayoutShown
+                ? serverProjectRowId(props.serverProjectId)
+                : serverProjectSectionRowId(props.serverProjectId)
+            : props.messagingChannelId !== undefined
+              ? messagingRowId(props.messagingChannelId)
+              : experimental.inbox && props.inboxOpen
+                ? INBOX_ITEM
+                : props.handbookOpen && sidebarPlaces.handbook
+                  ? HANDBOOK_ITEM
+                  : props.memoryOpen && sidebarPlaces.memory
+                    ? MEMORY_ITEM
+                    : props.filesOpen && sidebarPlaces.files
+                      ? FILES_ITEM
+                      : props.widgetsOpen && widgetsAvailable
+                        ? props.widgetId !== undefined
+                            ? `widget:${props.widgetId}`
+                            : WIDGETS_ITEM
+                        : props.automatonId !== undefined
+                          ? automatonRowId(props.automatonId)
+                          : props.automationsOpen
+                            ? AUTOMATA_ITEM
+                            : props.spacesOpen && spaces
+                              ? props.spaceId
+                                  ? spaceRowId(props.spaceId)
+                                  : ARTIFACTS_ITEM
+                              : props.artifactsOpen
+                                ? ARTIFACTS_ITEM
+                                : props.pipelinesOpen && pipelinesAvailable
+                                  ? PIPELINES_ITEM
+                                  : props.feedOpen
+                                    ? FEED_ITEM
+                                    : props.surfaceId === undefined && props.groupId
+                                      ? happyAgentItemId(
+                                            props.happyAgentId,
+                                            activeRowId(
+                                                active?.bots ?? [],
+                                                active === undefined ? [] : tasksShown(active),
+                                                props.groupId,
+                                                props.chatId,
+                                            ),
+                                        )
+                                      : "";
     // The split the entry on screen is in, shown whole: that entry in the
     // window's own pane, and the other one in a pane beside it.
     const splitShown = (() => {
@@ -7188,6 +7255,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         }
         if (id === INBOX_ITEM) {
             props.onInboxOpen?.();
+            return;
+        }
+        const serverProjectId = serverProjectRowParse(id);
+        if (serverProjectId !== undefined) {
+            serverProjectOpen(serverProjectId);
             return;
         }
         const opened = navigation.opened.find((item) => spaceRowId(item.spaceId) === id);
@@ -7740,6 +7812,15 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   }
                 : {})}
             onItemReorder={(sectionId, move) => {
+                // The Projects section's order is the person's own, kept on this device.
+                if (sectionId === SERVER_PROJECTS_SECTION) {
+                    const projectId = serverProjectRowParse(move.id);
+                    const afterId =
+                        move.afterId === null ? null : serverProjectRowParse(move.afterId);
+                    if (projectId !== undefined && afterId !== undefined)
+                        serverProjectsStore?.projectMove(projectId, afterId);
+                    return;
+                }
                 if (sidebarLayoutSectionIs(sectionId)) {
                     // A nested row still travels among its siblings, as before.
                     if (move.parentId) {
@@ -8489,6 +8570,30 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             projects: active.projects,
                             tasks: active.tasks ?? [],
                         }}
+                    />
+                </>
+            );
+        }
+
+        // A project agents made on a Happy Cloud server, while its `projects`
+        // flag is on; one the server does not have, or with the flag off, says so.
+        if (props.serverProjectId !== undefined && active?.happyCloud && serverProjectsStore) {
+            const project = serverProjects.projects.find(
+                (entry) => entry.id === props.serverProjectId,
+            );
+            return (
+                <>
+                    {desktop ? <WindowDragRegion /> : null}
+                    <HappyAgentServerProjectPage
+                        loading={serverProjects.loading}
+                        {...(project
+                            ? {
+                                  project: serverProjectView(
+                                      project,
+                                      serverProjectOwnerName(project.ownerUserId),
+                                  ),
+                              }
+                            : {})}
                     />
                 </>
             );
@@ -9558,115 +9663,122 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                             <LinkCopyContext.Provider
                                                                 value={linkCopy}
                                                             >
-                                                                <SpaceOpenContext
-                                                                    value={
-                                                                        spaceSurface && spaceOpen
-                                                                            ? {
-                                                                                  surface:
-                                                                                      spaceSurface,
-                                                                                  openInChat:
-                                                                                      spaceOpen,
-                                                                              }
-                                                                            : undefined
-                                                                    }
+                                                                <ServerProjectsContext
+                                                                    value={serverProjectReferences}
                                                                 >
-                                                                    <WindowSearchContext
-                                                                        value={windowSearch}
+                                                                    <SpaceOpenContext
+                                                                        value={
+                                                                            spaceSurface &&
+                                                                            spaceOpen
+                                                                                ? {
+                                                                                      surface:
+                                                                                          spaceSurface,
+                                                                                      openInChat:
+                                                                                          spaceOpen,
+                                                                                  }
+                                                                                : undefined
+                                                                        }
                                                                     >
-                                                                        {props.pane === "beside" ? (
-                                                                            <>
-                                                                                {content}
-                                                                                {windowDialogs}
-                                                                                {pictureCropDialogs}
-                                                                            </>
-                                                                        ) : (
-                                                                            <>
-                                                                                {/* Window chrome has one lifetime. Happy Agent workspaces keep their own
+                                                                        <WindowSearchContext
+                                                                            value={windowSearch}
+                                                                        >
+                                                                            {props.pane ===
+                                                                            "beside" ? (
+                                                                                <>
+                                                                                    {content}
+                                                                                    {windowDialogs}
+                                                                                    {
+                                                                                        pictureCropDialogs
+                                                                                    }
+                                                                                </>
+                                                                            ) : (
+                                                                                <>
+                                                                                    {/* Window chrome has one lifetime. Happy Agent workspaces keep their own
                 keyed lifetimes inside its content region, so changing machines
                 resets machine-owned UI without rebuilding this sidebar's DOM,
                 focus, width, collapsed state, or scroll position. */}
-                                                                                {/* The window's own name, as the system shows it. */}
-                                                                                {chatWindowTitle ? (
-                                                                                    <title>
-                                                                                        {
-                                                                                            chatWindowTitle
+                                                                                    {/* The window's own name, as the system shows it. */}
+                                                                                    {chatWindowTitle ? (
+                                                                                        <title>
+                                                                                            {
+                                                                                                chatWindowTitle
+                                                                                            }
+                                                                                        </title>
+                                                                                    ) : null}
+                                                                                    <AppShell
+                                                                                        sidebarCollapsible={
+                                                                                            !props.chatWindow
                                                                                         }
-                                                                                    </title>
-                                                                                ) : null}
-                                                                                <AppShell
-                                                                                    sidebarCollapsible={
-                                                                                        !props.chatWindow
-                                                                                    }
-                                                                                    {...(props.sidebarVisibility
-                                                                                        ? {
-                                                                                              sidebarCollapsed:
-                                                                                                  sidebarVisibility.hidden,
-                                                                                              onSidebarCollapsedChange:
-                                                                                                  sidebarVisibilityStore.sidebarHiddenUpdate,
-                                                                                              sidebarDefaultWidth:
-                                                                                                  sidebarVisibility.width,
-                                                                                              onSidebarWidthChange:
-                                                                                                  sidebarVisibilityStore.sidebarWidthUpdate,
-                                                                                          }
-                                                                                        : {})}
-                                                                                    sidebarShortcut
-                                                                                    findShortcut
-                                                                                    windowControls={
-                                                                                        desktop
-                                                                                    }
-                                                                                    windowFullScreen={
-                                                                                        windowState.fullScreen
-                                                                                    }
-                                                                                    windowTrafficLights={
-                                                                                        windowState.trafficLights
-                                                                                    }
-                                                                                    connectionRail={
-                                                                                        windowState.connectionRail
-                                                                                    }
-                                                                                    {...(props.navigationHistory
-                                                                                        ? {
-                                                                                              navigationHistory:
-                                                                                                  props.navigationHistory,
-                                                                                          }
-                                                                                        : {})}
-                                                                                    sidebar={
-                                                                                        props.chatWindow
-                                                                                            ? undefined
-                                                                                            : sidebar
-                                                                                    }
-                                                                                    // One band holds the sidebar toggle and the tabs; the
-                                                                                    // surface header is gone.
-                                                                                    navigationChrome="integrated"
-                                                                                    sidebarCollapsedLayout="overlay"
-                                                                                    {...(taskCreateTarget !==
-                                                                                    undefined
-                                                                                        ? {
-                                                                                              sidebarCollapsedAction:
-                                                                                                  {
-                                                                                                      label: t()
-                                                                                                          .app
-                                                                                                          .newTabFlow
-                                                                                                          .title,
-                                                                                                      shortcut:
-                                                                                                          APP_SHORTCUTS.taskCreate,
-                                                                                                      onClick:
-                                                                                                          () =>
-                                                                                                              props.onTaskCreateOpen?.(
-                                                                                                                  taskCreateTarget,
-                                                                                                              ),
-                                                                                                  },
-                                                                                          }
-                                                                                        : {})}
-                                                                                    // The open sidebar's New Tab row is the one Create on
-                                                                                    // screen; the header offers it only while the sidebar hides.
-                                                                                    sidebarOwnsCreate={
-                                                                                        sidebarTaskCreateHappyAgent !==
+                                                                                        {...(props.sidebarVisibility
+                                                                                            ? {
+                                                                                                  sidebarCollapsed:
+                                                                                                      sidebarVisibility.hidden,
+                                                                                                  onSidebarCollapsedChange:
+                                                                                                      sidebarVisibilityStore.sidebarHiddenUpdate,
+                                                                                                  sidebarDefaultWidth:
+                                                                                                      sidebarVisibility.width,
+                                                                                                  onSidebarWidthChange:
+                                                                                                      sidebarVisibilityStore.sidebarWidthUpdate,
+                                                                                              }
+                                                                                            : {})}
+                                                                                        sidebarShortcut
+                                                                                        findShortcut
+                                                                                        windowControls={
+                                                                                            desktop
+                                                                                        }
+                                                                                        windowFullScreen={
+                                                                                            windowState.fullScreen
+                                                                                        }
+                                                                                        windowTrafficLights={
+                                                                                            windowState.trafficLights
+                                                                                        }
+                                                                                        connectionRail={
+                                                                                            windowState.connectionRail
+                                                                                        }
+                                                                                        {...(props.navigationHistory
+                                                                                            ? {
+                                                                                                  navigationHistory:
+                                                                                                      props.navigationHistory,
+                                                                                              }
+                                                                                            : {})}
+                                                                                        sidebar={
+                                                                                            props.chatWindow
+                                                                                                ? undefined
+                                                                                                : sidebar
+                                                                                        }
+                                                                                        // One band holds the sidebar toggle and the tabs; the
+                                                                                        // surface header is gone.
+                                                                                        navigationChrome="integrated"
+                                                                                        sidebarCollapsedLayout="overlay"
+                                                                                        {...(taskCreateTarget !==
                                                                                         undefined
-                                                                                    }
-                                                                                >
-                                                                                    {panes}
-                                                                                </AppShell>
-                                                                                {/* Command-K belongs to the window rather than to a workspace: it is
+                                                                                            ? {
+                                                                                                  sidebarCollapsedAction:
+                                                                                                      {
+                                                                                                          label: t()
+                                                                                                              .app
+                                                                                                              .newTabFlow
+                                                                                                              .title,
+                                                                                                          shortcut:
+                                                                                                              APP_SHORTCUTS.taskCreate,
+                                                                                                          onClick:
+                                                                                                              () =>
+                                                                                                                  props.onTaskCreateOpen?.(
+                                                                                                                      taskCreateTarget,
+                                                                                                                  ),
+                                                                                                      },
+                                                                                              }
+                                                                                            : {})}
+                                                                                        // The open sidebar's New Tab row is the one Create on
+                                                                                        // screen; the header offers it only while the sidebar hides.
+                                                                                        sidebarOwnsCreate={
+                                                                                            sidebarTaskCreateHappyAgent !==
+                                                                                            undefined
+                                                                                        }
+                                                                                    >
+                                                                                        {panes}
+                                                                                    </AppShell>
+                                                                                    {/* Command-K belongs to the window rather than to a workspace: it is
                 offered on every route, including the ones no machine is behind.
                 It only opens. The dispatcher stands down while any dialog is
                 showing, so the palette's own key closes it from inside the card
@@ -9675,180 +9787,184 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 A host that keeps no palette binds nothing: swallowing the chord
                 to do nothing with it is worse than leaving it to whatever else
                 the reader has bound Command-K to. */}
-                                                                                {props.commandPalette &&
-                                                                                !sidebarSearchField?.shortcut ? (
-                                                                                    <WindowShortcuts
-                                                                                        actions={[
-                                                                                            {
-                                                                                                run: () =>
-                                                                                                    commandPaletteStore.paletteOpen(),
-                                                                                                shortcut:
-                                                                                                    APP_SHORTCUTS.paletteOpen,
-                                                                                            },
-                                                                                        ]}
-                                                                                    />
-                                                                                ) : null}
-                                                                                {/* A workspace closes its own tabs, and with the last the
+                                                                                    {props.commandPalette &&
+                                                                                    !sidebarSearchField?.shortcut ? (
+                                                                                        <WindowShortcuts
+                                                                                            actions={[
+                                                                                                {
+                                                                                                    run: () =>
+                                                                                                        commandPaletteStore.paletteOpen(),
+                                                                                                    shortcut:
+                                                                                                        APP_SHORTCUTS.paletteOpen,
+                                                                                                },
+                                                                                            ]}
+                                                                                        />
+                                                                                    ) : null}
+                                                                                    {/* A workspace closes its own tabs, and with the last the
                 window; nothing else here answers Cmd-W. */}
-                                                                                {props.chatWindow &&
-                                                                                (props.messagingChannelId !==
-                                                                                    undefined ||
-                                                                                    !active?.session) ? (
+                                                                                    {props.chatWindow &&
+                                                                                    (props.messagingChannelId !==
+                                                                                        undefined ||
+                                                                                        !active?.session) ? (
+                                                                                        <WindowShortcuts
+                                                                                            actions={[
+                                                                                                {
+                                                                                                    run: props
+                                                                                                        .chatWindow
+                                                                                                        .close,
+                                                                                                    shortcut:
+                                                                                                        APP_SHORTCUTS.tabClose,
+                                                                                                },
+                                                                                            ]}
+                                                                                        />
+                                                                                    ) : null}
                                                                                     <WindowShortcuts
                                                                                         actions={[
                                                                                             {
-                                                                                                run: props
-                                                                                                    .chatWindow
-                                                                                                    .close,
+                                                                                                run: props.onSettingsOpen,
                                                                                                 shortcut:
-                                                                                                    APP_SHORTCUTS.tabClose,
+                                                                                                    APP_SHORTCUTS.settingsOpen,
                                                                                             },
                                                                                         ]}
                                                                                     />
-                                                                                ) : null}
-                                                                                <WindowShortcuts
-                                                                                    actions={[
-                                                                                        {
-                                                                                            run: props.onSettingsOpen,
-                                                                                            shortcut:
-                                                                                                APP_SHORTCUTS.settingsOpen,
-                                                                                        },
-                                                                                    ]}
-                                                                                />
-                                                                                {/* Cmd-N belongs to the window too: a task is made from wherever
+                                                                                    {/* Cmd-N belongs to the window too: a task is made from wherever
                 the reader is, as the New task row under Search makes one. Bound only
                 while the machine on screen can make one, so an older Happy
                 Agent leaves the chord to do nothing at all. */}
-                                                                                {taskCreateTarget !==
-                                                                                undefined ? (
-                                                                                    <WindowShortcuts
-                                                                                        actions={[
-                                                                                            {
-                                                                                                run: () =>
-                                                                                                    props.onTaskCreateOpen?.(
-                                                                                                        taskCreateTarget,
-                                                                                                    ),
-                                                                                                shortcut:
-                                                                                                    APP_SHORTCUTS.taskCreate,
-                                                                                            },
-                                                                                        ]}
-                                                                                    />
-                                                                                ) : null}
-                                                                                {windowDialogs}
-                                                                                {pictureCropDialogs}
-                                                                                {/* Making a Surface is the sidebar's, so it belongs to the window
+                                                                                    {taskCreateTarget !==
+                                                                                    undefined ? (
+                                                                                        <WindowShortcuts
+                                                                                            actions={[
+                                                                                                {
+                                                                                                    run: () =>
+                                                                                                        props.onTaskCreateOpen?.(
+                                                                                                            taskCreateTarget,
+                                                                                                        ),
+                                                                                                    shortcut:
+                                                                                                        APP_SHORTCUTS.taskCreate,
+                                                                                                },
+                                                                                            ]}
+                                                                                        />
+                                                                                    ) : null}
+                                                                                    {windowDialogs}
+                                                                                    {
+                                                                                        pictureCropDialogs
+                                                                                    }
+                                                                                    {/* Making a Surface is the sidebar's, so it belongs to the window
                 like the dialogs above, on whatever route is showing. */}
-                                                                                {active &&
-                                                                                messaging.dialog ? (
-                                                                                    <HappyMessagingDialogs
-                                                                                        store={
-                                                                                            messagingStore
-                                                                                        }
-                                                                                        snapshot={
-                                                                                            messaging
-                                                                                        }
-                                                                                        onOpen={
-                                                                                            messagingChannelOpen
-                                                                                        }
-                                                                                    />
-                                                                                ) : null}
-                                                                                {active &&
-                                                                                surfaceCatalog
-                                                                                    .create
-                                                                                    .phase ===
-                                                                                    "open" ? (
-                                                                                    <HappyAgentSurfaceCreateDialog
-                                                                                        kind={
-                                                                                            surfaceCatalog
-                                                                                                .create
-                                                                                                .kind
-                                                                                        }
-                                                                                        onClose={
-                                                                                            surfaceCatalogStore.createClose
-                                                                                        }
-                                                                                        onSubmit={(
-                                                                                            input,
-                                                                                        ) => {
-                                                                                            if (
+                                                                                    {active &&
+                                                                                    messaging.dialog ? (
+                                                                                        <HappyMessagingDialogs
+                                                                                            store={
+                                                                                                messagingStore
+                                                                                            }
+                                                                                            snapshot={
+                                                                                                messaging
+                                                                                            }
+                                                                                            onOpen={
+                                                                                                messagingChannelOpen
+                                                                                            }
+                                                                                        />
+                                                                                    ) : null}
+                                                                                    {active &&
+                                                                                    surfaceCatalog
+                                                                                        .create
+                                                                                        .phase ===
+                                                                                        "open" ? (
+                                                                                        <HappyAgentSurfaceCreateDialog
+                                                                                            kind={
                                                                                                 surfaceCatalog
                                                                                                     .create
-                                                                                                    .phase !==
-                                                                                                "open"
-                                                                                            )
-                                                                                                return;
-                                                                                            // The Surface exists the moment it is asked for, so it is
-                                                                                            // opened at once; the Happy Agent hears in the background.
-                                                                                            const surfaceId =
-                                                                                                surfaceCatalogStore.surfaceCreate(
-                                                                                                    {
-                                                                                                        kind: surfaceCatalog
-                                                                                                            .create
-                                                                                                            .kind,
-                                                                                                        ...input,
-                                                                                                    },
+                                                                                                    .kind
+                                                                                            }
+                                                                                            onClose={
+                                                                                                surfaceCatalogStore.createClose
+                                                                                            }
+                                                                                            onSubmit={(
+                                                                                                input,
+                                                                                            ) => {
+                                                                                                if (
+                                                                                                    surfaceCatalog
+                                                                                                        .create
+                                                                                                        .phase !==
+                                                                                                    "open"
+                                                                                                )
+                                                                                                    return;
+                                                                                                // The Surface exists the moment it is asked for, so it is
+                                                                                                // opened at once; the Happy Agent hears in the background.
+                                                                                                const surfaceId =
+                                                                                                    surfaceCatalogStore.surfaceCreate(
+                                                                                                        {
+                                                                                                            kind: surfaceCatalog
+                                                                                                                .create
+                                                                                                                .kind,
+                                                                                                            ...input,
+                                                                                                        },
+                                                                                                    );
+                                                                                                if (
+                                                                                                    surfaceId ===
+                                                                                                    undefined
+                                                                                                )
+                                                                                                    return;
+                                                                                                props.onSurfaceOpen?.(
+                                                                                                    active.id,
+                                                                                                    surfaceId,
                                                                                                 );
-                                                                                            if (
-                                                                                                surfaceId ===
-                                                                                                undefined
-                                                                                            )
-                                                                                                return;
-                                                                                            props.onSurfaceOpen?.(
-                                                                                                active.id,
-                                                                                                surfaceId,
-                                                                                            );
-                                                                                        }}
-                                                                                    />
-                                                                                ) : null}
-                                                                                {/* The palette is mounted only while it is open and for the moment
+                                                                                            }}
+                                                                                        />
+                                                                                    ) : null}
+                                                                                    {/* The palette is mounted only while it is open and for the moment
                 it takes to leave, so nothing in the window pays for a surface
                 nobody has asked for, and its own subscriptions — the workspace
                 above all — start and end with it. Like every ModalOverlay, its
                 dim covers the whole window, the connection rail included. */}
-                                                                                {/* One Share dialog for the window, whichever row, header or menu opened it. */}
-                                                                                {sharesStore ? (
-                                                                                    <HappyAgentShareSurface
-                                                                                        agents={shareAgents()}
-                                                                                        messaging={
-                                                                                            messaging
-                                                                                        }
-                                                                                        onSend={
-                                                                                            shareSend
-                                                                                        }
-                                                                                        shares={
-                                                                                            sharesStore
-                                                                                        }
-                                                                                    />
-                                                                                ) : null}
-                                                                                <ModalOverlayPresence
-                                                                                    open={
-                                                                                        commandPaletteOpen
-                                                                                    }
-                                                                                >
-                                                                                    {active?.session
-                                                                                        ?.workspace ? (
-                                                                                        <HappyAgentCommandPaletteSurface
-                                                                                            {...paletteSubject}
-                                                                                            workspace={
-                                                                                                active
-                                                                                                    .session
-                                                                                                    .workspace
+                                                                                    {/* One Share dialog for the window, whichever row, header or menu opened it. */}
+                                                                                    {sharesStore ? (
+                                                                                        <HappyAgentShareSurface
+                                                                                            agents={shareAgents()}
+                                                                                            messaging={
+                                                                                                messaging
                                                                                             }
-                                                                                            {...paletteActions}
-                                                                                        />
-                                                                                    ) : (
-                                                                                        <HappyAgentCommandPalette
-                                                                                            {...paletteSubject}
-                                                                                            {...paletteActions}
-                                                                                            facts={
-                                                                                                PALETTE_WORKSPACE_ABSENT
+                                                                                            onSend={
+                                                                                                shareSend
+                                                                                            }
+                                                                                            shares={
+                                                                                                sharesStore
                                                                                             }
                                                                                         />
-                                                                                    )}
-                                                                                </ModalOverlayPresence>
-                                                                            </>
-                                                                        )}
-                                                                    </WindowSearchContext>
-                                                                </SpaceOpenContext>
+                                                                                    ) : null}
+                                                                                    <ModalOverlayPresence
+                                                                                        open={
+                                                                                            commandPaletteOpen
+                                                                                        }
+                                                                                    >
+                                                                                        {active
+                                                                                            ?.session
+                                                                                            ?.workspace ? (
+                                                                                            <HappyAgentCommandPaletteSurface
+                                                                                                {...paletteSubject}
+                                                                                                workspace={
+                                                                                                    active
+                                                                                                        .session
+                                                                                                        .workspace
+                                                                                                }
+                                                                                                {...paletteActions}
+                                                                                            />
+                                                                                        ) : (
+                                                                                            <HappyAgentCommandPalette
+                                                                                                {...paletteSubject}
+                                                                                                {...paletteActions}
+                                                                                                facts={
+                                                                                                    PALETTE_WORKSPACE_ABSENT
+                                                                                                }
+                                                                                            />
+                                                                                        )}
+                                                                                    </ModalOverlayPresence>
+                                                                                </>
+                                                                            )}
+                                                                        </WindowSearchContext>
+                                                                    </SpaceOpenContext>
+                                                                </ServerProjectsContext>
                                                             </LinkCopyContext.Provider>
                                                         </ShareOpenContext.Provider>
                                                     </AppChannelNamesContext.Provider>
@@ -11058,7 +11174,9 @@ function HappyAgentArtifactViewerSurface(props: {
     const titlesStore = props.artifacts.titles();
     const titles = useSyncExternalStore(titlesStore.subscribe, titlesStore.get, titlesStore.get);
     // Only links to artifacts open from here; every other reference is named.
+    const serverProjectReferences = use(ServerProjectsContext);
     const entities = messageReferencesCreate({
+        ...(serverProjectReferences ? { serverProjects: serverProjectReferences } : {}),
         onSpaceOpen: use(SpaceOpenContext)?.openInChat,
         instanceId: props.instanceId,
         webOrigin: props.webOrigin,
@@ -14355,7 +14473,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         );
     // The `happy://` links a document names read and open the way a message's
     // do, from the same snapshots this surface already holds.
+    const serverProjectReferences = use(ServerProjectsContext);
     const documentEntities = messageReferencesCreate({
+        ...(serverProjectReferences ? { serverProjects: serverProjectReferences } : {}),
         onSpaceOpen: use(SpaceOpenContext)?.openInChat,
         instanceId: props.instanceId,
         webOrigin: props.webOrigin,
@@ -18814,7 +18934,9 @@ function HappyAgentConversationSurface(props: {
           })
         : undefined;
     const spaceOpen = use(SpaceOpenContext)?.openInChat;
+    const serverProjectReferences = use(ServerProjectsContext);
     const references = messageReferencesCreate({
+        ...(serverProjectReferences ? { serverProjects: serverProjectReferences } : {}),
         onSpaceOpen: spaceOpen,
         ...(genUiMachine.happyLinkOpen ? { onMessageLinkOpen: genUiMachine.happyLinkOpen } : {}),
         instanceId: props.instanceId,

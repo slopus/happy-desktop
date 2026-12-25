@@ -1004,6 +1004,16 @@ export default translation<"ru", typeof en>()({
         remove: "Убрать «{name}» из бокового меню",
         copyLink: "Скопировать ссылку на Space",
     },
+    serverProjects: {
+        projects: "Проекты",
+        project: "Проект",
+        unreadable: "Не удалось прочитать проекты сервера.",
+        ownedBy: "Владелец: {name}",
+        emptyTitle: "Здесь пока ничего нет",
+        emptyDescription: "Проекты создают агенты. Этот пока пуст.",
+        missingTitle: "Этого проекта здесь нет",
+        missingDescription: "Возможно, он удалён или проекты выключены на этом сервере.",
+    },
     stream: {
         cannotDecode: "Это приложение не может декодировать видео трансляции.",
         mediaKeyInvalid: "Недействительный медиаключ трансляции.",

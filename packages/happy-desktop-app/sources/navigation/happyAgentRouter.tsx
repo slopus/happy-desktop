@@ -704,6 +704,16 @@ const userProfileRoute = createRoute({
 });
 
 /**
+ * One project agents made on a Happy Cloud server (`features.projects`). Its
+ * address says `server-projects` so it never reads as a Happy Agent's own
+ * project, which is a group of conversations under `/chats`.
+ */
+const serverProjectRoute = createRoute({
+    getParentRoute: () => workspaceRoute,
+    path: "/server-projects/$happyAgentId/$projectId",
+});
+
+/**
  * Where a machine's plugins used to be addressed. Plugins live in Settings
  * now, so an old address lands on the same page there.
  */
@@ -1060,6 +1070,7 @@ const routeTree = rootRoute.addChildren([
         filesItemRoute,
         feedRoute,
         userProfileRoute,
+        serverProjectRoute,
         messagingChannelRoute,
         surfaceRoute.addChildren([surfaceChatRoute]),
         botCreateRoute,
@@ -1208,6 +1219,7 @@ function HappyAgentWorkspaceLayout() {
         taskCreate: matched.has(taskCreateRoute.id),
         bugReportCreate: matched.has(bugReportCreateRoute.id),
         userProfile: matched.has(userProfileRoute.id),
+        serverProject: matched.has(serverProjectRoute.id),
     };
     // The router is constructed before RouterProvider supplies the real context,
     // so the very first render of a deep-linked URL can arrive with an empty
@@ -1408,6 +1420,15 @@ function HappyAgentWorkspaceLayout() {
             {...(shows.userProfile && params.userId !== undefined
                 ? { userProfileId: params.userId }
                 : {})}
+            {...(shows.serverProject && params.projectId !== undefined
+                ? { serverProjectId: params.projectId }
+                : {})}
+            onServerProjectOpen={(happyAgentId, projectId) =>
+                void navigate({
+                    params: { happyAgentId, projectId },
+                    to: "/server-projects/$happyAgentId/$projectId",
+                })
+            }
             onUserProfileOpen={(happyAgentId, userId) =>
                 void navigate({
                     params: { happyAgentId, userId },
@@ -2112,6 +2133,19 @@ export function happyAgentRouterHappyLinkOpen(
     // A Space and a message were read above by their own parsers.
     if (link.type !== "reference") return linkRefused("unsupported");
     const reference = link.reference;
+    // On a Happy Cloud server a project is one its agents made there; a Happy
+    // Agent's own projects are groups of its conversations, opened below.
+    if (reference.kind === "project" && target?.happyCloud === true) {
+        // Inert where the server's `projects` flag is off, as its sidebar shows none.
+        const projects = session.serverProjects?.()?.get();
+        if (projects === undefined || (!projects.loading && !projects.enabled))
+            return linkRefused("unsupported");
+        void router.navigate({
+            params: { happyAgentId, projectId: reference.id },
+            to: "/server-projects/$happyAgentId/$projectId",
+        });
+        return LINK_OPENED;
+    }
     const side = happyAgentRouterSide(router);
     switch (reference.kind) {
         case "artifact":
