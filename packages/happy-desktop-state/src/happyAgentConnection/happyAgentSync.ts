@@ -69,6 +69,8 @@ export type HappyCloudEventType =
     | "handbook.folder.updated"
     | "handbook.folder.deleted"
     | "spaces.changed"
+    /** A Happy Cloud server project was made or its avatar changed (`features.projects`). */
+    | "projects.changed"
     | "sidebar.updated"
     | "widget.updated"
     | "stickers.updated"

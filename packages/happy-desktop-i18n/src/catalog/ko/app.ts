@@ -901,6 +901,16 @@ export default translation<"ko", typeof en>()({
         remove: "사이드바에서 {name} 제거",
         copyLink: "스페이스 링크 복사",
     },
+    serverProjects: {
+        projects: "프로젝트",
+        project: "프로젝트",
+        unreadable: "서버의 프로젝트를 읽을 수 없습니다.",
+        ownedBy: "소유자: {name}",
+        emptyTitle: "아직 아무것도 없습니다",
+        emptyDescription: "프로젝트는 에이전트가 만듭니다. 이 프로젝트는 아직 비어 있습니다.",
+        missingTitle: "이 프로젝트가 없습니다",
+        missingDescription: "삭제되었거나 이 서버에서 프로젝트가 꺼져 있습니다.",
+    },
     stream: {
         cannotDecode: "이 앱에서 스트림 동영상을 디코딩할 수 없어요.",
         mediaKeyInvalid: "스트림의 미디어 키가 올바르지 않아요.",

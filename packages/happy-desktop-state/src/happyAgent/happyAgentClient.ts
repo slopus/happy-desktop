@@ -265,6 +265,11 @@ import {
     type HappyAgentTunnelsStore,
 } from "./happyAgentTunnelsStore.js";
 import {
+    happyAgentServerProjectsStoreCreate,
+    type HappyAgentServerProjectsOrderPersistence,
+    type HappyAgentServerProjectsStore,
+} from "../serverProjects/serverProjectsStore.js";
+import {
     happyAgentSandboxesStoreCreate,
     type HappyAgentSandboxesStore,
 } from "./happyAgentSandboxesStore.js";
@@ -604,6 +609,12 @@ export interface HappyAgentWorkspaceClient {
     handbook(): HappyAgentHandbookStore | undefined;
     /** The catalog and viewer on a server advertising Spaces. */
     spaces(): HappyAgentSpaces | undefined;
+    /**
+     * The projects agents made on a Happy Cloud server, and whether its
+     * `projects` feature flag is on; undefined anywhere else. Unrelated to
+     * a Happy Agent daemon's own projects, its folders and repositories.
+     */
+    serverProjects(): HappyAgentServerProjectsStore | undefined;
     /**
      * Previews of the links in people's messages, one cache for every
      * transcript on this server; undefined anywhere but Happy Cloud.
@@ -1123,6 +1134,8 @@ export interface HappyAgentWorkspaceClientDeps {
     readonly workspaceMemoryPersistence?: HappyAgentWorkspaceMemoryPersistence;
     /** Where the server's last word on having any stickers is kept; omitted keeps nothing. */
     readonly stickersAvailablePersistence?: HappyAgentStickersAvailablePersistence;
+    /** Where this server's Projects section order is kept on the device; omitted keeps it in memory. */
+    readonly serverProjectsOrderPersistence?: HappyAgentServerProjectsOrderPersistence;
     /**
      * Builds the driver behind a terminal: the app-layer machinery that owns the
      * terminal protocol client and the VT emulator. Omitting it leaves terminals
@@ -1445,6 +1458,7 @@ export function happyAgentWorkspaceClientCreate(
     let computeStore: HappyAgentComputeStore | undefined;
     let tunnelsStore: HappyAgentTunnelsStore | undefined;
     let sandboxesStore: HappyAgentSandboxesStore | undefined;
+    let serverProjectsStore: HappyAgentServerProjectsStore | undefined;
     let cloudDevicesStore: HappyCloudDevicesStore | undefined;
     const computerMonitors = new Map<string, HappyAgentSystemMonitorStore>();
     let featureAvailability:
@@ -2076,6 +2090,12 @@ export function happyAgentWorkspaceClientCreate(
                 ...(deps.spaceTransport ? { spaceRequest: deps.spaceTransport.request } : {}),
                 sync: deps.connection.sync,
                 team: () => deps.connection.team(),
+                ...(deps.cloudRequest
+                    ? {
+                          serverProjectsEnabled: () => serverProjectsStore?.get().enabled === true,
+                          endpoint: deps.client.endpoint,
+                      }
+                    : {}),
             }));
         },
         toolMediaDocument() {
@@ -2430,6 +2450,20 @@ export function happyAgentWorkspaceClientCreate(
                 sync: deps.connection.sync,
             });
             return sandboxesStore;
+        },
+        serverProjects() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            serverProjectsStore ??= happyAgentServerProjectsStoreCreate({
+                request,
+                sync: deps.connection.sync,
+                endpoint: deps.client.endpoint,
+                ...(deps.serverProjectsOrderPersistence
+                    ? { orderPersistence: deps.serverProjectsOrderPersistence }
+                    : {}),
+            });
+            return serverProjectsStore;
         },
         cloudDevices() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -3250,6 +3284,8 @@ export function happyAgentWorkspaceClientCreate(
             tunnelsStore = undefined;
             sandboxesStore?.[Symbol.dispose]();
             sandboxesStore = undefined;
+            serverProjectsStore?.[Symbol.dispose]();
+            serverProjectsStore = undefined;
             cloudDevicesStore?.[Symbol.dispose]();
             cloudDevicesStore = undefined;
             for (const store of computerMonitors.values()) store[Symbol.dispose]();

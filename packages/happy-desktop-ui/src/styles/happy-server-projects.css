@@ -1,0 +1,82 @@
+/*
+ * A project on a Happy Cloud server: its header band, then an empty body.
+ * The band is the shared PanelHeader, so its height, inset and drag contract
+ * are a chat header's; these rules only lay out what it carries.
+ */
+
+.happy-server-project {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+/* Measured so a narrow band can drop who owns the project. */
+.happy-server-project__header {
+    container-type: inline-size;
+}
+
+/* Its face, name and owner share one lane, centred in the band. */
+.happy-server-project__lead {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.happy-server-project__title {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-server-project__dot {
+    flex: none;
+    width: 3px;
+    height: 3px;
+    border-radius: var(--happy-radius-pill);
+    background: var(--text-secondary);
+}
+
+/* Secondary to the name, so it gives up its width first. */
+.happy-server-project__owner {
+    flex: 0 4 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-server-project__body {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    padding: 24px;
+}
+
+@container (max-width: 479px) {
+    .happy-server-project__dot,
+    .happy-server-project__owner {
+        display: none;
+    }
+}

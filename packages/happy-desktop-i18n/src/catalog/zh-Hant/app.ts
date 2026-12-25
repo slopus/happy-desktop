@@ -892,6 +892,16 @@ export default translation<"zh-Hant", typeof en>()({
         remove: "從側邊欄移除「{name}」",
         copyLink: "拷貝 Space 連結",
     },
+    serverProjects: {
+        projects: "專案",
+        project: "專案",
+        unreadable: "無法讀取伺服器的專案。",
+        ownedBy: "擁有者：{name}",
+        emptyTitle: "這裡還沒有內容",
+        emptyDescription: "專案由代理建立。這個專案目前是空的。",
+        missingTitle: "此專案不在這裡",
+        missingDescription: "它可能已被移除，或此伺服器已關閉專案功能。",
+    },
     stream: {
         cannotDecode: "此 App 無法解碼串流的影片。",
         mediaKeyInvalid: "串流的媒體金鑰無效。",

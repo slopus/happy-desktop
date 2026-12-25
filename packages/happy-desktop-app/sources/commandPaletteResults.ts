@@ -16,6 +16,7 @@ import type {
     HappyAgentWorktreeGroup,
     HappyAgentLinkOpenPlacement,
     HappyAgentSearchHit,
+    HappyAgentSearchPageId,
     CommandPaletteScope,
     ScrollbarVisibility,
     ThemeMode,
@@ -29,6 +30,7 @@ import {
     happyAgentEntityTile,
 } from "happy-desktop-state";
 import {
+    fuseSearchResults,
     HAPPY_AGENT_UNTITLED_SESSION_TITLE,
     happyAgentArtifactTypeLabel,
     happyAgentSessionGroupIdOf,
@@ -134,6 +136,12 @@ export type CommandPaletteCommand =
      * it opens at and marks.
      */
     | { readonly kind: "happyLinkOpen"; readonly happyAgentId: string; readonly url: string }
+    /** A Happy Cloud server's project (`features.projects`), opened in its tab. */
+    | {
+          readonly kind: "serverProjectOpen";
+          readonly happyAgentId: string;
+          readonly projectId: string;
+      }
     | {
           readonly kind: "automatonOpen";
           readonly happyAgentId: string;
@@ -255,8 +263,6 @@ export type CommandPaletteSectionId =
     | "results"
     | "actions"
     | "settings"
-    /** The places a New Tab's Go to opens, found by name. */
-    | "places"
     | "archived"
     /** What only the Happy Agent's search found by name, once it answers. */
     | "more"
@@ -433,7 +439,7 @@ export interface CommandPaletteInput extends CommandPaletteContext {
     readonly scrollbarVisibility: ScrollbarVisibility;
     readonly linkOpenPlacement: HappyAgentLinkOpenPlacement;
     readonly titleShimmerEnabled: boolean;
-    /** The New Tab's places this window can open; absent, none. */
+    /** The New Tab's places this window can open, the only pages search offers; absent, none. */
     readonly places?: ReadonlySet<CommandPalettePlace>;
 }
 
@@ -1552,22 +1558,13 @@ function settingsSectionRows(input: CommandPaletteInput): Ranked[] {
     return rows;
 }
 
-/** One of the places a New Tab's Go to opens instead of starting anything. */
-export type CommandPalettePlace =
-    | "spaces"
-    | "plugins"
-    | "automations"
-    | "widgets"
-    | "artifacts"
-    | "activity"
-    | "handbook"
-    | "memory"
-    | "files";
+/** One of the places a New Tab's Go to opens instead of starting anything: a page search finds. */
+export type CommandPalettePlace = HappyAgentSearchPageId;
 
 /**
  * The New Tab's Go to, in its order, with the words and marks its cards wear.
- * The palette finds the same places by the same names, so whatever a New Tab
- * offers to go to, search reaches too.
+ * The Happy Agent's search finds the same places as its pages, which the
+ * palette draws by these words and marks.
  */
 export function commandPalettePlaces(): readonly {
     readonly place: CommandPalettePlace;
@@ -1642,32 +1639,6 @@ export function commandPalettePlaces(): readonly {
             animation: "closed-lock",
         },
     ];
-}
-
-/** The New Tab's places this window can open whose name, or what they hold, answers the query. */
-function placeRows(input: CommandPaletteInput): Ranked[] {
-    const places = input.places;
-    if (!places || places.size === 0) return [];
-    const query = input.query.trim().toLowerCase();
-    return commandPalettePlaces().flatMap((entry) => {
-        if (!places.has(entry.place)) return [];
-        const rank = rowRank(query, entry.label, entry.detail);
-        if (rank === undefined) return [];
-        return [
-            {
-                rank,
-                updatedAt: 0,
-                row: {
-                    kind: "command" as const,
-                    id: `place:${entry.place}`,
-                    title: entry.label,
-                    meta: entry.detail,
-                    glyph: { kind: "icon" as const, name: entry.icon },
-                    command: { kind: "placeOpen" as const, place: entry.place },
-                },
-            },
-        ];
-    });
 }
 
 /** The row that applies a downloaded update, offered only when one is waiting. */
@@ -1914,6 +1885,29 @@ function localFound(input: CommandPaletteInput, offers: readonly WorkOffer[]): R
 }
 
 /**
+ * What this window found, with the app's pages the Happy Agent found fused in
+ * by the search API's own rule: each scores by its local position and its
+ * remote rank, so a page the Happy Agent ranks first leads the answer.
+ */
+function pagesFused(input: CommandPaletteInput, local: readonly Ranked[]): Ranked[] {
+    const pages = (input.remote ?? []).flatMap((hit) => {
+        if (hit.type !== "page") return [];
+        const found = remoteRow(hit, input);
+        if (found === undefined) return [];
+        // The Happy Agent found it by its name.
+        const entry: Ranked = { row: found.row, key: hit.key, rank: 0, updatedAt: 0 };
+        return [{ key: hit.key, rank: hit.rank, entry }];
+    });
+    if (pages.length === 0) return [...local];
+    return fuseSearchResults(
+        pages,
+        local.map((entry, index) => ({ key: entry.key ?? `local:${String(index)}`, entry })),
+    )
+        .map((result) => result.entry)
+        .slice(0, FOUND_LIMIT);
+}
+
+/**
  * A found row, with the text a content match was found in when the Happy
  * Agent says, which is then the row's second line.
  */
@@ -2095,6 +2089,22 @@ function remoteRow(
     const snippet = (text: string | null) => (text === null ? {} : { snippet: text });
     const words = t().app.palette;
     switch (hit.type) {
+        case "page": {
+            // A page this window cannot open is not offered.
+            if (!input.places?.has(hit.pageId)) return undefined;
+            const place = commandPalettePlaces().find((entry) => entry.place === hit.pageId);
+            if (place === undefined) return undefined;
+            return {
+                row: {
+                    kind: "command",
+                    id: hit.key,
+                    title: place.label,
+                    meta: place.detail,
+                    glyph: { kind: "icon", name: place.icon },
+                    command: { kind: "placeOpen", place: place.place },
+                },
+            };
+        }
         case "vault_file":
         case "vault_folder": {
             const vault = surfaceOf(hit.surfaceId)?.name;
@@ -2316,6 +2326,30 @@ function remoteRow(
                 },
             };
         }
+        // A Happy Cloud server's project, found only while its `projects` flag
+        // is on; it opens its tab.
+        case "server_project":
+            return {
+                row: {
+                    kind: "command",
+                    id: hit.key,
+                    title: hit.name,
+                    meta: t().app.serverProjects.project,
+                    glyph: {
+                        kind: "avatar",
+                        initials: initialsOf(hit.name),
+                        ...(hit.avatar === null
+                            ? { icon: "folder" as const }
+                            : {
+                                  imageUrl: hit.avatar.url,
+                                  ...(hit.avatar.icon
+                                      ? { imageTile: happyAgentEntityTile(hit.avatar.icon) }
+                                      : {}),
+                              }),
+                    },
+                    command: { kind: "serverProjectOpen", happyAgentId, projectId: hit.projectId },
+                },
+            };
     }
 }
 
@@ -2524,6 +2558,8 @@ function remoteSections(
  * the order it arrives in: what it found by name, then where it found the
  * words inside something. Its answer only ever appends, so no row already on
  * screen moves when it lands and the highlighted row stays the row it was.
+ * The one exception is the app's own pages, which it ranks first when their
+ * names answer: they are fused into the window's own answer, at its top.
  */
 export function commandPaletteResults(input: CommandPaletteInput): CommandPaletteResults {
     const query = input.query.trim().toLowerCase();
@@ -2538,7 +2574,7 @@ export function commandPaletteResults(input: CommandPaletteInput): CommandPalett
             if (section.rows.length > 0) sections.push(section);
     } else {
         const offers = workOffers(input);
-        const local = localFound(input, offers);
+        const local = pagesFused(input, localFound(input, offers));
         const workRank = (offer: WorkOffer) => rowRank(query, offer.row.title, ...offer.keywords);
         const offered: readonly {
             readonly id: CommandPaletteSectionId;
@@ -2564,26 +2600,16 @@ export function commandPaletteResults(input: CommandPaletteInput): CommandPalett
                 ),
             },
             {
-                id: "places" as const,
-                label: t().shell.newTabPicker.goTo,
-                rows: rankedOf(placeRows(input), SECTION_LIMIT),
-            },
-            {
                 id: "settings" as const,
                 label: t().common.word.settings,
                 rows: rankedOf(settingsSectionRows(input), SECTION_LIMIT),
             },
-        ].map((section) => {
-            const best = Math.min(...section.rows.map((entry) => entry.rank));
-            return {
-                id: section.id,
-                label: section.label,
-                rows: section.rows.map((entry) => entry.row),
-                // A place whose name answers is where the reader means to go:
-                // Go to stands above every other answer.
-                best: section.id === "places" && best < SECONDARY_PENALTY ? -1 : best,
-            };
-        });
+        ].map((section) => ({
+            id: section.id,
+            label: section.label,
+            rows: section.rows.map((entry) => entry.row),
+            best: Math.min(...section.rows.map((entry) => entry.rank)),
+        }));
         for (const section of offered
             .filter((candidate) => candidate.rows.length > 0)
             .sort((left, right) => left.best - right.best))
@@ -2843,7 +2869,6 @@ function visitTimesShown(
 const NUMBERED_SECTIONS: ReadonlySet<CommandPaletteSectionId> = new Set([
     "recent",
     "results",
-    "places",
     "archived",
     "more",
     "mentions",

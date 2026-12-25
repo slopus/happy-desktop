@@ -29,6 +29,7 @@ import type {
     MessageReferences,
     MessageReferenceView,
 } from "happy-desktop-ui";
+import type { ServerProjectReferences } from "./serverProjectsContext";
 
 const TITLES_EMPTY: HappyAgentArtifactTitlesSnapshot = new Map();
 
@@ -441,6 +442,11 @@ export function messageReferencesCreate(input: {
      * It opens through `onMessageLinkOpen`.
      */
     readonly channelNames?: ReadonlyMap<string, string>;
+    /**
+     * The projects of the Happy Cloud server on screen. Present, a project
+     * reference names one of them rather than a Happy Agent's own project.
+     */
+    readonly serverProjects?: ServerProjectReferences;
 }): MessageReferences {
     const peopleNames = input.people?.get();
     const agentTitles = input.agentTitles?.get();
@@ -492,6 +498,15 @@ export function messageReferencesCreate(input: {
                     busy: false,
                 };
             }
+            if (reference.kind === "project" && input.serverProjects) {
+                const name = input.serverProjects.names.get(reference.id);
+                if (name === undefined) return inert(reference);
+                return {
+                    type: "link",
+                    label: name.trim() || t().app.serverProjects.project,
+                    busy: false,
+                };
+            }
             if (reference.kind === "artifact")
                 return input.onArtifactOpen === undefined
                     ? inert(reference)
@@ -532,6 +547,11 @@ export function messageReferencesCreate(input: {
             }
             if (reference.kind === "artifact") {
                 input.onArtifactOpen?.(reference.id as HappyAgentArtifactId, reference.version);
+                return;
+            }
+            if (reference.kind === "project" && input.serverProjects) {
+                if (input.serverProjects.names.has(reference.id))
+                    input.serverProjects.open(reference.id);
                 return;
             }
             const entity = entityOf(reference, input.entities);

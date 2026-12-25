@@ -4,6 +4,7 @@ import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import type { HappyAgentConnection } from "../happyAgentConnection/types.js";
 import type { HappyMessagingChannelId } from "../messaging/messagingTypes.js";
 import { spacePath } from "../spaces/spaceRead.js";
+import { serverProjectPath } from "../serverProjects/serverProjectRead.js";
 import type { UserError } from "../types.js";
 import {
     HappyCloudRequestRefusal,
@@ -34,6 +35,8 @@ import type {
 export type HappyAgentEntityAvatarTarget =
     | { readonly kind: "task"; readonly taskId: HappyAgentTaskId; readonly name: string }
     | { readonly kind: "space"; readonly spaceId: string; readonly name: string }
+    /** A Happy Cloud server's project (`features.projects`), which only its owner changes. */
+    | { readonly kind: "project"; readonly projectId: string; readonly name: string }
     | {
           readonly kind: "channel";
           readonly channelId: HappyMessagingChannelId;
@@ -279,6 +282,8 @@ function targetKey(
             return `task:${target.taskId}`;
         case "space":
             return `space:${target.spaceId}`;
+        case "project":
+            return `project:${target.projectId}`;
         case "channel":
             return `channel:${target.channelId}`;
         case "artifact":
@@ -491,11 +496,14 @@ export function happyAgentEntityAvatarsStoreCreate(
                           : deps.connectActions.setTaskAvatar(target.taskId, image),
                 );
             case "space":
+            case "project":
             case "channel": {
                 const path =
                     target.kind === "space"
                         ? `${spacePath(target.spaceId)}/avatar`
-                        : `v0/messaging/channels/${encodeURIComponent(target.channelId)}/avatar`;
+                        : target.kind === "project"
+                          ? `${serverProjectPath(target.projectId)}/avatar`
+                          : `v0/messaging/channels/${encodeURIComponent(target.channelId)}/avatar`;
                 if (image === null) await deps.request("DELETE", path);
                 else if ("icon" in image) await deps.request("PUT", path, image.icon);
                 else

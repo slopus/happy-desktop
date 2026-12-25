@@ -936,6 +936,17 @@ export default translation<"de", typeof en>()({
         remove: "{name} aus der Seitenleiste entfernen",
         copyLink: "Space-Link kopieren",
     },
+    serverProjects: {
+        projects: "Projekte",
+        project: "Projekt",
+        unreadable: "Die Projekte des Servers konnten nicht gelesen werden.",
+        ownedBy: "Gehört {name}",
+        emptyTitle: "Noch nichts hier",
+        emptyDescription: "Projekte werden von Agenten angelegt. Dieses ist vorerst leer.",
+        missingTitle: "Dieses Projekt ist nicht da",
+        missingDescription:
+            "Vielleicht wurde es entfernt, oder Projekte sind auf diesem Server ausgeschaltet.",
+    },
     stream: {
         cannotDecode: "Diese App kann das Video des Streams nicht decodieren.",
         mediaKeyInvalid: "Der Medienschlüssel des Streams ist ungültig.",

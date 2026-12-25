@@ -1,6 +1,6 @@
 /**
  * Search: one daemon route that finds everything in the node the caller can reach by name or
- * text — vault items, documents, conversation messages, todos, calendar events, artifacts,
+ * text — the app's own pages, vault items, documents, conversation messages, todos, calendar events, artifacts,
  * Surfaces, conversations, projects, workspaces, people, and skills — each result a typed variant
  * with a stable `key` and its fused `rank`. Clients fuse it with their own local results through
  * `fuseSearchResults()`.
@@ -16,6 +16,7 @@ const searchTextSchema = Type.String({ maxLength: 4096 });
 
 /** Every result type, in the daemon's provider order, which also breaks fused ties. */
 export const SEARCH_TYPES = [
+    "page",
     "vault_file",
     "vault_folder",
     "document",
@@ -82,6 +83,12 @@ function variant<const Name extends SearchType, Fields extends TProperties>(
     );
 }
 
+/** One of the app's own pages, the places a New Tab's Go to offers; clients ignore an unknown `pageId`. */
+export const searchPageSchema = variant("page", {
+    pageId: searchIdSchema,
+    /** Its English name, as the apps show it. */
+    name: searchTextSchema,
+});
 export const searchVaultFileSchema = variant("vault_file", {
     surfaceId: searchIdSchema,
     fileId: searchIdSchema,
@@ -198,6 +205,7 @@ export const searchSkillSchema = variant("skill", {
 });
 
 export const searchResultSchema = Type.Union([
+    searchPageSchema,
     searchVaultFileSchema,
     searchVaultFolderSchema,
     searchDocumentSchema,

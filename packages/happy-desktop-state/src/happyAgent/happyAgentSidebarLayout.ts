@@ -34,6 +34,8 @@ export type HappyAgentSidebarItemKey =
     | `automaton:${string}`
     | `space:${string}`
     | `widget:${string}`
+    /** A Happy Cloud server's project (`features.projects`), not a Happy Agent's own. */
+    | `project:${string}`
     | HappyAgentSidebarSplitKey;
 
 /** The entry two items joined side by side stand as, by the split's ID. */
@@ -47,6 +49,7 @@ const ITEM_KEY_KINDS = [
     "automaton",
     "space",
     "widget",
+    "project",
     "split",
 ] as const;
 const NAV_ITEMS: readonly HappyAgentSidebarNavItem[] = [

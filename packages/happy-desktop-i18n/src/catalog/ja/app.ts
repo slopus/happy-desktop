@@ -915,6 +915,17 @@ export default translation<"ja", typeof en>()({
         remove: "「{name}」をサイドバーから削除",
         copyLink: "スペースのリンクをコピー",
     },
+    serverProjects: {
+        projects: "プロジェクト",
+        project: "プロジェクト",
+        unreadable: "サーバーのプロジェクトを読み込めませんでした。",
+        ownedBy: "所有者: {name}",
+        emptyTitle: "まだ何もありません",
+        emptyDescription:
+            "プロジェクトはエージェントが作成します。このプロジェクトは今のところ空です。",
+        missingTitle: "このプロジェクトはありません",
+        missingDescription: "削除されたか、このサーバーではプロジェクトがオフになっています。",
+    },
     stream: {
         cannotDecode: "このアプリではストリームのビデオをデコードできません。",
         mediaKeyInvalid: "ストリームのメディアキーが無効です。",

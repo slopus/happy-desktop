@@ -985,6 +985,17 @@ export default translation<"fr", typeof en>()({
         remove: "Retirer {name} de la barre latérale",
         copyLink: "Copier le lien de l’Espace",
     },
+    serverProjects: {
+        projects: "Projets",
+        project: "Projet",
+        unreadable: "Impossible de lire les projets du serveur.",
+        ownedBy: "Appartient à {name}",
+        emptyTitle: "Rien pour l’instant",
+        emptyDescription: "Les agents créent les projets. Celui-ci est vide pour l’instant.",
+        missingTitle: "Ce projet n’est pas là",
+        missingDescription:
+            "Il a peut-être été supprimé, ou les projets sont désactivés sur ce serveur.",
+    },
     stream: {
         cannotDecode: "Cette app ne peut pas décoder la vidéo du flux.",
         mediaKeyInvalid: "La clé média du flux n’est pas valide.",

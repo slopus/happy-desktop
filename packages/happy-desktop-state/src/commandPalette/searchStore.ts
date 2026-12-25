@@ -8,6 +8,8 @@ import { searchResultSchema, type HappyAgentClient, type SearchResult } from "ha
 import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredentials.js";
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import { happyAgentSpaceIdValid } from "../spaces/spaceLink.js";
+import { happyAgentEntityAvatarProject } from "../happyAgent/happyAgentEntityIcon.js";
+import { serverProjectPath } from "../serverProjects/serverProjectRead.js";
 import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { HappyAgentTeamRoster } from "../happyAgentConnection/types.js";
@@ -27,7 +29,12 @@ import {
 } from "../surfaces/surfaceTypes.js";
 import type { HappyAgentVaultItemId } from "../surfaces/surfaceVaultTypes.js";
 import type { CommandPaletteScope } from "./commandPaletteStore.js";
-import type { HappyAgentSearchHit, HappyAgentSearchSnapshot } from "./searchTypes.js";
+import {
+    HAPPY_AGENT_SEARCH_PAGE_IDS,
+    type HappyAgentSearchHit,
+    type HappyAgentSearchPageId,
+    type HappyAgentSearchSnapshot,
+} from "./searchTypes.js";
 
 export interface HappyAgentSearchStore {
     get(): HappyAgentSearchSnapshot;
@@ -49,6 +56,13 @@ export interface HappyAgentSearchDeps {
     readonly sync: Pick<HappyAgentSync, "health">;
     /** The team as the connection holds it, whose photos a person found wears. */
     readonly team?: () => HappyAgentTeamRoster;
+    /**
+     * Whether the Happy Cloud server's `projects` flag is on: only then are its
+     * projects asked for and shown. Absent, they never are.
+     */
+    readonly serverProjectsEnabled?: () => boolean;
+    /** Where the server serves avatars from, for a project found. */
+    readonly endpoint?: string;
 }
 
 /** How long typing has to pause before the Happy Agent is asked. */
@@ -155,13 +169,28 @@ const v2Hit = Type.Union([
     }),
 ]);
 type V2Hit = Static<typeof v2Hit>;
-type WireHit = SearchResult | SpaceHit | V2Hit;
+/**
+ * A Happy Cloud server's project (`features.projects`). Its `project` type is
+ * the same word as a Happy Agent's own project hit, whose shape it does not
+ * share, so it is told apart by that shape and only read from Happy Cloud.
+ */
+const serverProjectHit = Type.Object({
+    ...hitFields,
+    type: Type.Literal("project"),
+    id: Type.String({ minLength: 1, maxLength: 64, pattern: "^[a-z0-9]+$" }),
+    name: Type.String(),
+    avatar: Type.Optional(Type.Unknown()),
+    ownerUserId: Type.String({ minLength: 1 }),
+});
+type ServerProjectHit = Static<typeof serverProjectHit> & { readonly serverProject: true };
+type WireHit = SearchResult | SpaceHit | V2Hit | ServerProjectHit;
 
 /**
  * Every type a `searchV2` search asks for by name: naming `task` is what
  * makes tasks come as tasks rather than as their conversations.
  */
 const V2_TYPES = [
+    "page",
     "vault_file",
     "vault_folder",
     "document",
@@ -209,7 +238,14 @@ async function search(
     const health = deps.sync.health();
     // Only a search that reads the new types itself names them.
     const v2 = deps.spaceRequest !== undefined && happyAgentHealthCapability(health, "searchV2");
-    const types = scope === "everything" ? V2_TYPES : SCOPE_TYPES[scope];
+    // A server's projects are asked for only while its `projects` flag is on.
+    const projects = v2 && scope === "everything" && deps.serverProjectsEnabled?.() === true;
+    const types =
+        scope === "everything"
+            ? projects
+                ? [...V2_TYPES, "project" as const]
+                : V2_TYPES
+            : SCOPE_TYPES[scope];
     const body = v2 ? { q: query, limit: LIMIT, types: [...types] } : { q: query, limit: LIMIT };
     if (!deps.spaceRequest || (!v2 && !happyAgentHealthCapability(health, "spaces"))) {
         return deps.client.search(body, { signal });
@@ -217,14 +253,19 @@ async function search(
     const answer = await deps.spaceRequest("POST", "v0/search", body, undefined, signal);
     if (!Value.Check(searchAnswer, answer)) throw new Error("Invalid search response");
     return {
-        results: answer.results
-            .map(workspaceStated)
-            .filter(
-                (hit): hit is WireHit =>
-                    Value.Check(searchResultSchema, hit) ||
+        results: answer.results.map(workspaceStated).flatMap((hit): WireHit[] => {
+            // Read before the protocol's own `project`, which is a Happy Agent's.
+            if (projects && Value.Check(serverProjectHit, hit))
+                return [{ ...hit, serverProject: true }];
+            if (
+                (hit as { readonly type?: unknown }).type !== "project" &&
+                (Value.Check(searchResultSchema, hit) ||
                     Value.Check(spaceHit, hit) ||
-                    (v2 && Value.Check(v2Hit, hit)),
-            ),
+                    (v2 && Value.Check(v2Hit, hit)))
+            )
+                return [hit as WireHit];
+            return [];
+        }),
         partial: answer.partial,
         openable: v2,
     };
@@ -240,9 +281,14 @@ function workspaceStated(hit: unknown): unknown {
     return type === "agent" || type === "message" ? { ...hit, workspaceId: null } : hit;
 }
 
-/** Whether a result is something the desktop shows at all: no vault items or hidden Surfaces. */
+/**
+ * Whether a result is something the desktop shows at all: no vault items,
+ * hidden Surfaces or pages it does not know.
+ */
 function resultShown(result: WireHit): boolean {
     switch (result.type) {
+        case "page":
+            return HAPPY_AGENT_SEARCH_PAGE_IDS.has(result.pageId);
         case "space":
             return happyAgentSpaceIdValid(result.spaceId);
         case "vault_file":
@@ -259,9 +305,31 @@ function resultShown(result: WireHit): boolean {
 function hitProject(
     result: WireHit,
     photos: ReadonlyMap<string, string | undefined>,
+    endpoint: string,
 ): HappyAgentSearchHit {
     const base = { key: result.key, rank: result.rank };
+    if ("serverProject" in result)
+        return {
+            ...base,
+            type: "server_project",
+            projectId: result.id,
+            name: result.name,
+            avatar: happyAgentEntityAvatarProject(
+                endpoint,
+                `/${serverProjectPath(result.id)}/avatar`,
+                result.avatar,
+            ),
+            ownerUserId: result.ownerUserId,
+        };
     switch (result.type) {
+        case "page":
+            return {
+                ...base,
+                type: "page",
+                // Only a known page is shown at all.
+                pageId: result.pageId as HappyAgentSearchPageId,
+                name: result.name,
+            };
         case "vault_file":
             return {
                 ...base,
@@ -504,7 +572,7 @@ export function happyAgentSearchStoreCreate(deps: HappyAgentSearchDeps): HappyAg
                     scope,
                     hits: response.results
                         .filter(resultShown)
-                        .map((result) => hitProject(result, photos)),
+                        .map((result) => hitProject(result, photos, deps.endpoint ?? "")),
                     partial: response.partial,
                     openable: response.openable === true,
                 });

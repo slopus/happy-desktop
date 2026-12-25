@@ -7,6 +7,7 @@
 
 import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import type {
+    HappyAgentEntityIcon,
     HappyAgentGroupId,
     HappyAgentProjectId,
     HappyAgentSessionId,
@@ -31,7 +32,38 @@ interface HappyAgentSearchHitFields {
     readonly rank: number;
 }
 
+/** The app's own pages a search can find: the places a New Tab's Go to offers. */
+export type HappyAgentSearchPageId =
+    | "spaces"
+    | "plugins"
+    | "automations"
+    | "widgets"
+    | "artifacts"
+    | "activity"
+    | "handbook"
+    | "memory"
+    | "files";
+
+export const HAPPY_AGENT_SEARCH_PAGE_IDS: ReadonlySet<string> = new Set<HappyAgentSearchPageId>([
+    "spaces",
+    "plugins",
+    "automations",
+    "widgets",
+    "artifacts",
+    "activity",
+    "handbook",
+    "memory",
+    "files",
+]);
+
 export type HappyAgentSearchHit =
+    /** One of the app's own pages, which the Happy Agent finds only where the reader can open it. */
+    | (HappyAgentSearchHitFields & {
+          readonly type: "page";
+          readonly pageId: HappyAgentSearchPageId;
+          /** Its English name; the window shows its own word for it. */
+          readonly name: string;
+      })
     | (HappyAgentSearchHitFields & {
           readonly type: "vault_file";
           readonly surfaceId: HappyAgentSurfaceId;
@@ -157,6 +189,22 @@ export type HappyAgentSearchHit =
           readonly projectId: HappyAgentProjectId;
           readonly name: string;
           readonly archived: boolean;
+      })
+    /**
+     * A project agents made on a Happy Cloud server (`features.projects`),
+     * unrelated to a Happy Agent's own `project`; found only while the flag is on.
+     */
+    | (HappyAgentSearchHitFields & {
+          readonly type: "server_project";
+          readonly projectId: string;
+          readonly name: string;
+          /** Its picture's address, and which icon it is when it is one; null without one. */
+          readonly avatar: {
+              readonly url: string;
+              readonly thumbhash: string;
+              readonly icon?: HappyAgentEntityIcon;
+          } | null;
+          readonly ownerUserId: string;
       })
     | (HappyAgentSearchHitFields & {
           readonly type: "workspace";

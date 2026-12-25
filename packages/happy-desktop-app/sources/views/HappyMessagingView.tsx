@@ -1,5 +1,6 @@
 import { t } from "happy-desktop-i18n";
 import { use, useSyncExternalStore, type ReactNode } from "react";
+import { ServerProjectsContext } from "../serverProjectsContext";
 import { AppChannelNamesContext } from "../sharesContext";
 import { imageCopy } from "../imageCopy";
 import { useLinkPreviews } from "../linkPreviews";
@@ -717,6 +718,7 @@ export function HappyMessagingView(props: {
             props.side.store.artifactOpen(artifactId as HappyAgentArtifactId);
             props.side.store.itemSelect(`artifact:${artifactId}`);
         });
+    const serverProjectReferences = use(ServerProjectsContext);
     const references =
         artifacts === undefined &&
         !props.onSpaceOpen &&
@@ -739,6 +741,7 @@ export function HappyMessagingView(props: {
                         }
                       : {}),
                   ...(channelNames === undefined ? {} : { channelNames }),
+                  ...(serverProjectReferences ? { serverProjects: serverProjectReferences } : {}),
                   onSpaceOpen: props.onSpaceOpen,
                   ...(props.onHappyLinkOpen ? { onMessageLinkOpen: props.onHappyLinkOpen } : {}),
                   ...(props.referenceSurfaces ? { surfaces: props.referenceSurfaces } : {}),

@@ -960,6 +960,17 @@ export default translation<"pt", typeof en>()({
         remove: "Remover {name} da barra lateral",
         copyLink: "Copiar link do espaço",
     },
+    serverProjects: {
+        projects: "Projetos",
+        project: "Projeto",
+        unreadable: "Não foi possível ler os projetos do servidor.",
+        ownedBy: "De {name}",
+        emptyTitle: "Ainda não há nada",
+        emptyDescription: "Os agentes criam os projetos. Por enquanto este está vazio.",
+        missingTitle: "Este projeto não está aqui",
+        missingDescription:
+            "Pode ter sido removido, ou os projetos estão desativados neste servidor.",
+    },
     stream: {
         cannotDecode: "Este app não consegue decodificar o vídeo da transmissão.",
         mediaKeyInvalid: "A chave de mídia da transmissão não é válida.",
