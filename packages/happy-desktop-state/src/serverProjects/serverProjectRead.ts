@@ -51,6 +51,7 @@ const project = Type.Object({
     version: Type.Integer({ minimum: 0 }),
 });
 const page = Type.Object({ projects: Type.Array(project) });
+const detail = Type.Object({ project });
 
 function recordOf(value: unknown): Record<string, unknown> | undefined {
     return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -91,4 +92,14 @@ export function serverProjectsPageRead(
 ): readonly HappyAgentServerProject[] | undefined {
     if (!Value.Check(page, answer)) return undefined;
     return answer.projects.map((item) => projectRead(endpoint, item));
+}
+
+/** `PATCH /v0/projects/:id`'s answer; undefined when it is not that project. */
+export function serverProjectDetailRead(
+    endpoint: string,
+    answer: unknown,
+    id: string,
+): HappyAgentServerProject | undefined {
+    if (!Value.Check(detail, answer) || answer.project.id !== id) return undefined;
+    return projectRead(endpoint, answer.project);
 }

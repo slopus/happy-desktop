@@ -5874,6 +5874,16 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
               open: serverProjectOpen,
           }
         : undefined;
+    /** The project a row stands for, its tab's or its Projects row's, while the flag is on. */
+    const serverProjectOfRow = (rowId: string) => {
+        const projectId = serverProjectRowParse(rowId);
+        return projectId === undefined
+            ? undefined
+            : serverProjects.projects.find((project) => project.id === projectId);
+    };
+    /** Whether the reader owns a project, the one person who may rename it or change its icon. */
+    const serverProjectOwned = (project: { readonly ownerUserId: string }): boolean =>
+        messaging.viewerId !== undefined && project.ownerUserId === messaging.viewerId;
     /** Who owns a project, by the name the team knows them by; undefined until known. */
     const serverProjectOwnerName = (userId: string): string | undefined =>
         messaging.people.get(userId)?.name ??
@@ -5900,6 +5910,19 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         /** What it wears now: an icon, a picture (`true`), or nothing. */
         current: import("happy-desktop-state").HappyAgentEntityIcon | boolean,
     ): void => store.pickerOpen(target, at, current);
+    /** Opens the picker of a project's name and icon for its owner; nobody else may. */
+    const serverProjectEdit = (
+        project: import("happy-desktop-state").HappyAgentServerProject,
+        at: { readonly x: number; readonly y: number },
+    ): void => {
+        if (!entityAvatars || !serverProjectOwned(project)) return;
+        entityIconChange(
+            entityAvatars,
+            { kind: "project", projectId: project.id, name: project.name },
+            at,
+            project.avatar?.icon ?? project.avatar !== null,
+        );
+    };
     const messagingIconChange = (
         channelId: HappyMessagingChannelId,
         at: { readonly x: number; readonly y: number },
@@ -6276,6 +6299,31 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             ? (name) =>
                                   void spaces
                                       .titleUpdate(target.spaceId, name)
+                                      .catch(() => undefined)
+                            : undefined,
+                };
+            }
+            // A project's owner renames it here, as its icon is changed.
+            case "project": {
+                const project = serverProjects.projects.find(
+                    (entry) => entry.id === target.projectId,
+                );
+                const view = project ? serverProjectView(project, undefined) : undefined;
+                return {
+                    key: `project:${target.projectId}`,
+                    title: project?.name ?? target.name,
+                    face: view
+                        ? {
+                              ...(view.imageUrl ? { imageUrl: view.imageUrl } : {}),
+                              ...(view.imageTile ? { imageTile: view.imageTile } : {}),
+                              ...(view.imageUrl || view.imageTile ? {} : { icon: "folder" }),
+                          }
+                        : {},
+                    rename:
+                        serverProjectsStore && project && serverProjectOwned(project)
+                            ? (name) =>
+                                  void serverProjectsStore
+                                      .projectRename(target.projectId, name)
                                       .catch(() => undefined)
                             : undefined,
                 };
@@ -6828,6 +6876,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     entry.channel.canEdit ?? (messaging.owner || entry.membership.role === "admin"),
                 ),
             ];
+        // A project's name and icon are its owner's alone; nobody else is offered them.
+        const serverProject = serverProjectOfRow(item.id);
+        if (serverProject !== undefined)
+            return entityAvatars && serverProjectOwned(serverProject) ? [editMenuItem()] : [];
         // A Happy Space is offered an icon of its own; the server refuses
         // whoever may not change it, and says why.
         const spaceId = spaceIdOfRow(item.id);
@@ -6884,6 +6936,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         actionId: string,
         at: { readonly x: number; readonly y: number },
     ): void => {
+        const serverProject = serverProjectOfRow(item.id);
+        if (serverProject !== undefined) {
+            if (actionId === ROW_MENU_EDIT) serverProjectEdit(serverProject, at);
+            return;
+        }
         const spaceId = spaceIdOfRow(item.id);
         if (spaceId !== undefined && entityAvatars && actionId === ROW_MENU_EDIT)
             return entityIconChange(
@@ -8493,6 +8550,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     {desktop ? <WindowDragRegion /> : null}
                     <HappyAgentServerProjectPage
                         loading={serverProjects.loading}
+                        {...(project && entityAvatars && serverProjectOwned(project)
+                            ? { onEdit: (at) => serverProjectEdit(project, at) }
+                            : {})}
                         {...(project
                             ? {
                                   project: serverProjectView(
