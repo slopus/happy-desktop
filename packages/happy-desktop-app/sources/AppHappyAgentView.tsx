@@ -7857,8 +7857,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     );
 
     // The places a New Tab's Go to opens, each where this window can open it,
-    // whether or not the sidebar lists it. The palette offers the same ones, so
-    // search reaches whatever Go to does. Each opens as a tab: it joins this
+    // whether or not the sidebar lists it. The palette opens the Happy Agent's
+    // pages it finds through the same ones. Each opens as a tab: it joins this
     // space's recents, and one taken out of the sidebar comes back.
     const placeTabOpen = (key: HappyAgentSidebarItemKey, open: () => void) => () => {
         if (sidebarLayoutShown) {

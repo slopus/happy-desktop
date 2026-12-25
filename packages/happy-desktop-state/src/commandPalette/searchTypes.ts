@@ -31,7 +31,38 @@ interface HappyAgentSearchHitFields {
     readonly rank: number;
 }
 
+/** The app's own pages a search can find: the places a New Tab's Go to offers. */
+export type HappyAgentSearchPageId =
+    | "spaces"
+    | "plugins"
+    | "automations"
+    | "widgets"
+    | "artifacts"
+    | "activity"
+    | "handbook"
+    | "memory"
+    | "files";
+
+export const HAPPY_AGENT_SEARCH_PAGE_IDS: ReadonlySet<string> = new Set<HappyAgentSearchPageId>([
+    "spaces",
+    "plugins",
+    "automations",
+    "widgets",
+    "artifacts",
+    "activity",
+    "handbook",
+    "memory",
+    "files",
+]);
+
 export type HappyAgentSearchHit =
+    /** One of the app's own pages, which the Happy Agent finds only where the reader can open it. */
+    | (HappyAgentSearchHitFields & {
+          readonly type: "page";
+          readonly pageId: HappyAgentSearchPageId;
+          /** Its English name; the window shows its own word for it. */
+          readonly name: string;
+      })
     | (HappyAgentSearchHitFields & {
           readonly type: "vault_file";
           readonly surfaceId: HappyAgentSurfaceId;
