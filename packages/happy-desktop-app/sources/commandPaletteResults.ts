@@ -2573,12 +2573,17 @@ export function commandPaletteResults(input: CommandPaletteInput): CommandPalett
                 label: t().common.word.settings,
                 rows: rankedOf(settingsSectionRows(input), SECTION_LIMIT),
             },
-        ].map((section) => ({
-            id: section.id,
-            label: section.label,
-            rows: section.rows.map((entry) => entry.row),
-            best: Math.min(...section.rows.map((entry) => entry.rank)),
-        }));
+        ].map((section) => {
+            const best = Math.min(...section.rows.map((entry) => entry.rank));
+            return {
+                id: section.id,
+                label: section.label,
+                rows: section.rows.map((entry) => entry.row),
+                // A place whose name answers is where the reader means to go:
+                // Go to stands above every other answer.
+                best: section.id === "places" && best < SECONDARY_PENALTY ? -1 : best,
+            };
+        });
         for (const section of offered
             .filter((candidate) => candidate.rows.length > 0)
             .sort((left, right) => left.best - right.best))

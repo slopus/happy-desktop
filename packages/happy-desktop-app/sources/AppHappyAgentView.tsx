@@ -7856,45 +7856,65 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         />
     );
 
-    // The places a New Tab's Go to opens, each where this window can open it.
-    // The palette offers the same ones, so search reaches whatever Go to does.
+    // The places a New Tab's Go to opens, each where this window can open it,
+    // whether or not the sidebar lists it. The palette offers the same ones, so
+    // search reaches whatever Go to does. Each opens as a tab: it joins this
+    // space's recents, and one taken out of the sidebar comes back.
+    const placeTabOpen = (key: HappyAgentSidebarItemKey, open: () => void) => () => {
+        if (sidebarLayoutShown) {
+            sidebarLayoutStore.itemOpened(key);
+            sidebarLayoutStore.itemSeen(key);
+        }
+        open();
+    };
     const placeOpeners: Partial<Record<CommandPalettePlace, () => void>> = active
         ? {
-              ...(props.onSpacesOpen ? { spaces: () => props.onSpacesOpen?.(active.id) } : {}),
+              // The catalog is the Artifacts page's, as its route's entry is.
+              ...(props.onSpacesOpen
+                  ? {
+                        spaces: placeTabOpen("nav:artifacts", () =>
+                            props.onSpacesOpen?.(active.id),
+                        ),
+                    }
+                  : {}),
+              // Plugins are a page of Settings, which is no tab.
               ...(props.onSettingsSectionOpen
                   ? { plugins: () => props.onSettingsSectionOpen?.("plugins") }
                   : {}),
               ...(props.onAutomationsOpen
-                  ? { automations: () => props.onAutomationsOpen?.(active.id) }
+                  ? {
+                        automations: placeTabOpen("nav:automations", () =>
+                            props.onAutomationsOpen?.(active.id),
+                        ),
+                    }
                   : {}),
-              // The same three places the sidebar's first group opens, offered
-              // where it offers them.
               ...(props.onWidgetsOpen && widgetsAvailable
-                  ? { widgets: () => props.onWidgetsOpen?.(active.id) }
+                  ? {
+                        widgets: placeTabOpen("nav:widgets", () =>
+                            props.onWidgetsOpen?.(active.id),
+                        ),
+                    }
                   : {}),
               ...(props.onArtifactsOpen && artifactsAvailable
-                  ? { artifacts: () => props.onArtifactsOpen?.() }
+                  ? { artifacts: placeTabOpen("nav:artifacts", () => props.onArtifactsOpen?.()) }
                   : {}),
-              ...(props.onFeedOpen ? { activity: () => props.onFeedOpen?.() } : {}),
-              // The window's own pages: each joins the recents as it opens.
+              ...(props.onFeedOpen
+                  ? { activity: placeTabOpen("nav:activity", () => props.onFeedOpen?.()) }
+                  : {}),
               ...(props.onHandbookOpen && sidebarPlaces.handbook
-                  ? { handbook: () => handbookOpen() }
+                  ? {
+                        handbook: placeTabOpen("nav:handbook", () =>
+                            props.onHandbookOpen?.(active.id),
+                        ),
+                    }
                   : {}),
               ...(props.onMemoryOpen && sidebarPlaces.memory
                   ? {
-                        memory: () => {
-                            sidebarLayoutOpened(MEMORY_ITEM);
-                            props.onMemoryOpen?.(active.id);
-                        },
+                        memory: placeTabOpen("nav:memory", () => props.onMemoryOpen?.(active.id)),
                     }
                   : {}),
               ...(props.onFilesOpen && sidebarPlaces.files
-                  ? {
-                        files: () => {
-                            sidebarLayoutOpened(FILES_ITEM);
-                            props.onFilesOpen?.(active.id);
-                        },
-                    }
+                  ? { files: placeTabOpen("nav:files", () => props.onFilesOpen?.(active.id)) }
                   : {}),
           }
         : {};
