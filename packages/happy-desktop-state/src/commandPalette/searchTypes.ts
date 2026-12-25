@@ -7,6 +7,7 @@
 
 import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import type {
+    HappyAgentEntityIcon,
     HappyAgentGroupId,
     HappyAgentProjectId,
     HappyAgentSessionId,
@@ -157,6 +158,22 @@ export type HappyAgentSearchHit =
           readonly projectId: HappyAgentProjectId;
           readonly name: string;
           readonly archived: boolean;
+      })
+    /**
+     * A project agents made on a Happy Cloud server (`features.projects`),
+     * unrelated to a Happy Agent's own `project`; found only while the flag is on.
+     */
+    | (HappyAgentSearchHitFields & {
+          readonly type: "server_project";
+          readonly projectId: string;
+          readonly name: string;
+          /** Its picture's address, and which icon it is when it is one; null without one. */
+          readonly avatar: {
+              readonly url: string;
+              readonly thumbhash: string;
+              readonly icon?: HappyAgentEntityIcon;
+          } | null;
+          readonly ownerUserId: string;
       })
     | (HappyAgentSearchHitFields & {
           readonly type: "workspace";

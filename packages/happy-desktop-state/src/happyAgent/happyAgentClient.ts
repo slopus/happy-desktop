@@ -2090,6 +2090,12 @@ export function happyAgentWorkspaceClientCreate(
                 ...(deps.spaceTransport ? { spaceRequest: deps.spaceTransport.request } : {}),
                 sync: deps.connection.sync,
                 team: () => deps.connection.team(),
+                ...(deps.cloudRequest
+                    ? {
+                          serverProjectsEnabled: () => serverProjectsStore?.get().enabled === true,
+                          endpoint: deps.client.endpoint,
+                      }
+                    : {}),
             }));
         },
         toolMediaDocument() {
