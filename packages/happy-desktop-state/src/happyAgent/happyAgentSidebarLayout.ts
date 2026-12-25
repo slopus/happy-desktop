@@ -18,6 +18,7 @@ export type HappyAgentSidebarNavItem =
     | "handbook"
     | "memory"
     | "pipelines"
+    | "plugins"
     | "widgets";
 
 /**
@@ -37,6 +38,18 @@ export type HappyAgentSidebarItemKey =
     /** A Happy Cloud server's project (`features.projects`), not a Happy Agent's own. */
     | `project:${string}`
     | HappyAgentSidebarSplitKey;
+
+/**
+ * What the person opened, as a visit names it (`POST /v0/sidebar/entries/open`
+ * without a space): any item an entry can stand for, or what is no sidebar
+ * item yet, an artifact, a Surface or a subtask's agent, which the server
+ * takes and ignores until it is one.
+ */
+export type HappyAgentSidebarVisitKey =
+    | Exclude<HappyAgentSidebarItemKey, HappyAgentSidebarSplitKey>
+    | `artifact:${string}`
+    | `surface:${string}`
+    | `agent:${string}`;
 
 /** The entry two items joined side by side stand as, by the split's ID. */
 export type HappyAgentSidebarSplitKey = `split:${string}`;
@@ -60,6 +73,7 @@ const NAV_ITEMS: readonly HappyAgentSidebarNavItem[] = [
     "handbook",
     "memory",
     "pipelines",
+    "plugins",
     "widgets",
 ];
 
@@ -427,6 +441,11 @@ export type HappyAgentSidebarOp =
           readonly item: HappyAgentSidebarItemKey;
       }
     | {
+          /** Opened from anywhere: in every space it joins the top of the recents unless it stands there. */
+          readonly kind: "itemVisit";
+          readonly item: HappyAgentSidebarVisitKey;
+      }
+    | {
           /** `item` dropped onto `onto`: a split of the two stands where `onto` stood. */
           readonly kind: "splitCreate";
           readonly spaceId: string;
@@ -576,6 +595,18 @@ function spaceUnhidden(
     return space.hidden.includes(item)
         ? { ...space, hidden: space.hidden.filter((entry) => entry !== item) }
         : space;
+}
+
+/** The space with an opened item on top of its recents, or undefined when it already stands there. */
+function spaceOpened(
+    space: HappyAgentSidebarSpace,
+    item: HappyAgentSidebarItemKey,
+): HappyAgentSidebarSpace | undefined {
+    return space.recents.includes(item) ||
+        happyAgentSidebarWidgetOf(space, item) ||
+        happyAgentSidebarSplitOf(space, item)
+        ? undefined
+        : { ...spaceUnhidden(space, item), recents: [item, ...space.recents] };
 }
 
 /**
@@ -730,16 +761,16 @@ export function happyAgentSidebarOpApply(
                 };
             });
         case "itemOpen":
-            return spaceChange(op.spaceId, (space) =>
-                space.recents.includes(op.item) ||
-                happyAgentSidebarWidgetOf(space, op.item) ||
-                happyAgentSidebarSplitOf(space, op.item)
-                    ? undefined
-                    : {
-                          ...spaceUnhidden(space, op.item),
-                          recents: [op.item, ...space.recents],
-                      },
-            );
+            return spaceChange(op.spaceId, (space) => spaceOpened(space, op.item));
+        case "itemVisit": {
+            // What is no sidebar item, the server ignores.
+            const item = happyAgentSidebarItemKeyRead(op.item);
+            if (item === undefined || happyAgentSidebarSplitIdOf(item) !== undefined) return layout;
+            const next = spaces.map((space) => spaceOpened(space, item) ?? space);
+            return next.every((space, index) => space === spaces[index])
+                ? layout
+                : { ...layout, spaces: next };
+        }
         case "splitCreate":
             return spaceChange(op.spaceId, (held) => {
                 if (
@@ -894,6 +925,12 @@ export function happyAgentSidebarOpRequest(
                 method: "POST",
                 path: `v0/sidebar/entries/${op.kind === "itemRemove" ? "remove" : "open"}`,
                 body: { spaceId: idOf(op.spaceId), item: itemKey(op.item), mutationId },
+            };
+        case "itemVisit":
+            return {
+                method: "POST",
+                path: "v0/sidebar/entries/open",
+                body: { item: op.item, mutationId },
             };
         case "splitCreate":
             return {

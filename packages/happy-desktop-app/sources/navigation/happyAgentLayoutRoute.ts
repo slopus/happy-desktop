@@ -1,4 +1,9 @@
-import { happyAgentBotSubtasks, type HappyAgentSidebarItemKey } from "happy-desktop-state";
+import {
+    happyAgentBotSubtasks,
+    happyAgentSidebarSplitIdOf,
+    type HappyAgentSidebarItemKey,
+    type HappyAgentSidebarVisitKey,
+} from "happy-desktop-state";
 import type { AppHappyAgentEntry } from "../AppHappyAgentView";
 import type { HappyAgentRoute } from "./happyAgentRoute";
 
@@ -45,6 +50,8 @@ export function happyAgentRouteItem(
             return groupItem(happyAgent, route.groupId, undefined);
         case "messagingChannel":
             return `channel:${route.channelId}`;
+        case "serverProject":
+            return `project:${route.projectId}`;
         case "automaton":
             return `automaton:${route.automatonId}`;
         case "space":
@@ -99,6 +106,8 @@ export function happyAgentItemRoute(
         }
         case "channel":
             return { kind: "messagingChannel", happyAgentId, channelId: id };
+        case "project":
+            return { kind: "serverProject", happyAgentId, projectId: id };
         case "automaton":
             return { kind: "automaton", happyAgentId, automatonId: id };
         case "space":
@@ -123,4 +132,48 @@ export function happyAgentItemRoute(
         default:
             return undefined;
     }
+}
+
+/**
+ * What a visit to a place names (happy-cluster `docs/sidebar-layout.md`):
+ * its entry's key, or for what no entry stands for yet, the artifact, the
+ * Surface or the subtask's agent it shows. Undefined for a place nothing
+ * stands for, such as a profile, Settings but its Plugins, or a Happy
+ * Agent's own project.
+ */
+export function happyAgentRouteVisit(
+    route: HappyAgentRoute,
+    happyAgent: Pick<AppHappyAgentEntry, "id" | "bots" | "tasks" | "taskVisiting">,
+): HappyAgentSidebarVisitKey | undefined {
+    // Plugins are a page of Settings, the shown server's.
+    if (
+        (route.kind === "settingsSection" && route.section === "plugins") ||
+        route.kind === "settingsPlugin"
+    )
+        return "nav:plugins";
+    if (!("happyAgentId" in route) || route.happyAgentId !== happyAgent.id) return undefined;
+    switch (route.kind) {
+        case "artifact":
+            return `artifact:${route.artifactId}`;
+        case "surface":
+            return `surface:${route.surfaceId}`;
+        case "files":
+            if (route.surfaceId !== undefined) return `surface:${route.surfaceId}`;
+            break;
+        default:
+            break;
+    }
+    // A task opened from a link is the one visiting until the reader joins it.
+    const visiting = happyAgent.taskVisiting;
+    const tasks =
+        visiting === undefined || (happyAgent.tasks ?? []).some((task) => task.id === visiting.id)
+            ? happyAgent.tasks
+            : [visiting, ...(happyAgent.tasks ?? [])];
+    const item = happyAgentRouteItem(route, { ...happyAgent, ...(tasks ? { tasks } : {}) });
+    if (item !== undefined)
+        return happyAgentSidebarSplitIdOf(item) === undefined
+            ? (item as Exclude<HappyAgentSidebarItemKey, `split:${string}`>)
+            : undefined;
+    // A conversation of no bot or task this window holds is its agent's.
+    return route.kind === "chat" ? `agent:${route.chatId}` : undefined;
 }

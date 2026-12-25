@@ -22,6 +22,7 @@ import {
     type HappyAgentSidebarOp,
     type HappyAgentSidebarSpace,
     type HappyAgentSidebarSplitSide,
+    type HappyAgentSidebarVisitKey,
     type HappyAgentSidebarWidgetKind,
 } from "./happyAgentSidebarLayout.js";
 import { happyAgentUserError } from "./happyAgentSupport.js";
@@ -82,8 +83,13 @@ export interface HappyAgentSidebarLayoutStore {
         widgetId: string | null,
         afterKey: HappyAgentSidebarItemKey | null,
     ): void;
-    /** An item was opened: it joins the top of the recents unless it already stands in the space; one hidden there is shown again. */
-    itemOpened(key: HappyAgentSidebarItemKey): void;
+    /**
+     * The person opened something, from anywhere: the server is told every
+     * time (`POST /v0/sidebar/entries/open`, no space), and in every space it
+     * joins the top of the recents unless it already stands there; one
+     * hidden there is shown again.
+     */
+    itemVisited(key: HappyAgentSidebarVisitKey): void;
     /**
      * Joins `key` onto `onto`: a split of the two stands where `onto` stood,
      * with `key` on `side`. Nothing on a server without splits.
@@ -196,6 +202,8 @@ function opRenamed(op: HappyAgentSidebarOp, idOf: (id: string) => string): Happy
                 spaceId: idOf(op.spaceId),
                 item: happyAgentSidebarItemRenamed(op.item, idOf),
             };
+        case "itemVisit":
+            return op;
         case "splitResize":
         case "splitArrange":
         case "splitRemove":
@@ -207,7 +215,7 @@ function opRenamed(op: HappyAgentSidebarOp, idOf: (id: string) => string): Happy
 
 /** Whether an op still names something made here that the server never named. */
 function opUnnamed(op: HappyAgentSidebarOp): boolean {
-    if (op.kind === "spaceCreate") return false;
+    if (op.kind === "spaceCreate" || op.kind === "itemVisit") return false;
     const ids = [
         op.spaceId,
         ...(op.kind === "widgetMove" || op.kind === "widgetRemove" ? [op.widgetId] : []),
@@ -433,7 +441,8 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
                 queue = queue
                     .slice(1)
                     .map((entry) => ({ ...entry, op: opRenamed(entry.op, idOf) }));
-                if (error !== undefined) {
+                // A visit is the server's to place, and nothing the person asked to change.
+                if (error !== undefined && head.op.kind !== "itemVisit") {
                     failure = happyAgentUserError(error);
                     // What the server holds after a change it refused or did not answer is read again.
                     if (following !== undefined) reread(following.signal);
@@ -446,11 +455,15 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
     };
 
     const enqueue = (op: HappyAgentSidebarOp): boolean => {
-        // Nothing is changed before the server's layout is known.
-        if (life.signal.aborted || confirmed === undefined) return false;
-        const shown = layoutShown();
-        // A change that would change nothing is not sent.
-        if (happyAgentSidebarOpApply(shown, op) === shown) return false;
+        if (life.signal.aborted) return false;
+        // Nothing is changed before the server's layout is known. A visit is
+        // always sent: the server places what this window cannot see.
+        if (op.kind !== "itemVisit") {
+            if (confirmed === undefined) return false;
+            const shown = layoutShown();
+            // A change that would change nothing is not sent.
+            if (happyAgentSidebarOpApply(shown, op) === shown) return false;
+        }
         queue = [...queue, { op, mutationId: deps.idCreate() }];
         failure = undefined;
         publish();
@@ -620,8 +633,8 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
                 afterItem: after,
             });
         },
-        itemOpened(item) {
-            enqueue({ kind: "itemOpen", spaceId: shownSpace().id, item });
+        itemVisited(item) {
+            enqueue({ kind: "itemVisit", item });
         },
         splitCreate(item, onto, side) {
             if (!deps.splitsOffered()) return;
@@ -717,7 +730,7 @@ export const happyAgentSidebarLayoutStoreNone: HappyAgentSidebarLayoutStore = ((
         itemUnpin: noop,
         itemRemove: noop,
         itemMove: noop,
-        itemOpened: noop,
+        itemVisited: noop,
         splitCreate: noop,
         splitResize: noop,
         splitSwap: noop,

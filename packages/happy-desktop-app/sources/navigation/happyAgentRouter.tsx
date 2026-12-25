@@ -15,6 +15,7 @@ import {
     useRouteContext,
     useRouter,
 } from "@tanstack/react-router";
+import { happyAgentRouteVisit } from "./happyAgentLayoutRoute";
 import { happyAgentHistoryCreate, type HappyAgentRouterHistory } from "./happyAgentHistory";
 import type { HappyAgentChatWindow } from "./happyAgentChatWindow";
 import {
@@ -41,6 +42,7 @@ import {
     happyAgentSpaceLinkParse,
     happyMessageLinkParse,
     happyAgentSpaceIdValid,
+    happyAgentSidebarItemKeyRead,
     happyAgentSurfaceCatalogStoreNoop,
     formatHappyReferenceUrl,
     happyNetworkExplain,
@@ -867,12 +869,6 @@ const automatonRoute = createRoute({
             .automatonFind(automatonId, abortController.signal)
             .catch(() => null);
         if (automaton === null || abortController.signal.aborted) return;
-        // However it was opened (the sidebar, ⌘K, a link), it joins the new
-        // sidebar's recents, which has no Automations row to reach it from,
-        // and a share of it is no longer new.
-        const sidebarLayout = session?.sidebarLayout?.();
-        sidebarLayout?.itemOpened(`automaton:${automaton.id}`);
-        sidebarLayout?.itemSeen(`automaton:${automaton.id}`);
         const location = happyAgentAutomatonLocation(automaton);
         workspace.conversationOpen(location.sessionId, location.groupId);
     },
@@ -1754,7 +1750,7 @@ function HappyAgentSettingsRoute() {
  * store.
  */
 export function happyAgentRouterCreate(history: HappyAgentRouterHistory = defaultHistory()) {
-    return createRouter({
+    const router = createRouter({
         context: undefined as unknown as HappyAgentRouterContext,
         defaultPreload: false,
         history,
@@ -1770,6 +1766,27 @@ export function happyAgentRouterCreate(history: HappyAgentRouterHistory = defaul
         scrollToTopSelectors: [],
         defaultErrorComponent: HappyAgentRouteError,
     });
+    // Every place the person arrives at, however it was opened (the sidebar,
+    // search, ⌘K, a link, a notification), is a visit: its server puts it in
+    // the sidebar where it is missing, and a share of it is no longer new.
+    router.subscribe("onResolved", (event) => {
+        if (!event.pathChanged) return;
+        const context = router.options.context as HappyAgentRouterContext | undefined;
+        const route = happyAgentRoutePathParse(event.toLocation.pathname);
+        if (!context?.happyAgents || !route) return;
+        const directory = context.happyAgents.get();
+        // Settings is the shown server's.
+        const happyAgentId =
+            "happyAgentId" in route ? route.happyAgentId : directory.activeHappyAgentId;
+        const happyAgent = directory.happyAgents.find((entry) => entry.id === happyAgentId);
+        const visit = happyAgent && happyAgentRouteVisit(route, happyAgent);
+        if (!happyAgent || visit === undefined) return;
+        const sidebarLayout = happyAgent.session?.sidebarLayout?.();
+        sidebarLayout?.itemVisited(visit);
+        const item = happyAgentSidebarItemKeyRead(visit);
+        if (item !== undefined) sidebarLayout?.itemSeen(item);
+    });
+    return router;
 }
 
 /** The two panes of each window's router, made when first asked for. */

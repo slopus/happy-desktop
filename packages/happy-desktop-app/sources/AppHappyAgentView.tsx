@@ -4423,6 +4423,7 @@ function sidebarLayoutEntriesOf(
         else if (item.id === MEMORY_ITEM) add("nav:memory", [item], false);
         else if (item.id === FILES_ITEM) add("nav:files", [item], false);
     }
+    if (happyAgent.happyCloud) add("nav:plugins", [pluginsSidebarItem()], false);
     const bots = sidebarBots(happyAgent);
     for (const block of sidebarLayoutBlocksOf(
         happyAgentBotsSection(
@@ -4463,9 +4464,10 @@ function sidebarLayoutEntriesOf(
                 : undefined;
             if (channelId) add(`channel:${channelId}`, [item], true);
         }
-    // A Happy Cloud project is a tab like a channel, in recents until placed.
+    // A Happy Cloud project is a tab, drawn where the server placed it: its
+    // owner's recents when an agent made it, anyone's once they visit it.
     for (const item of serverProjectRows(serverProjects))
-        add(item.id as `project:${string}`, [item], true);
+        add(item.id as `project:${string}`, [item], false);
     for (const section of openedSpaceSections(navigation))
         for (const item of section.items)
             if (item.id.startsWith("space:")) add(item.id as `space:${string}`, [item], false);
@@ -5122,6 +5124,7 @@ const WIDGETS_ITEM = "widgets";
 const HANDBOOK_ITEM = "handbook";
 const MEMORY_ITEM = "memory";
 const FILES_ITEM = "files";
+const PLUGINS_ITEM = "plugins";
 
 /** Which of those pages the addressed server offers. */
 interface SidebarPlaces {
@@ -5334,6 +5337,18 @@ function filesSidebarItem(): SidebarItem {
         id: FILES_ITEM,
         kind: "project",
         label: t().app.rows.files,
+        reorderable: false,
+    };
+}
+
+/** Plugins, a page of Settings, which a Happy Cloud server's new sidebar holds once visited. */
+function pluginsSidebarItem(): SidebarItem {
+    return {
+        icon: "plugin",
+        tint: "purple",
+        id: PLUGINS_ITEM,
+        kind: "project",
+        label: t().app.settings.categories.plugins.label,
         reorderable: false,
     };
 }
@@ -5829,14 +5844,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   preview: false,
                   team: active.session.team?.() ?? { members: [] },
                   online: active.status === "connected",
-                  onSpaceOpen: (id, preview) => {
-                      // A Space opened anywhere joins the top of this space's
-                      // recents, unless it already stands in it, and a share
-                      // of it is no longer new.
-                      if (sidebarLayoutShown) sidebarLayoutStore.itemOpened(`space:${id}`);
-                      sidebarLayoutStore.itemSeen(`space:${id}`);
-                      props.onSpaceOpen?.(active.id, id, preview);
-                  },
+                  // Arriving at the Space is its visit.
+                  onSpaceOpen: (id, preview) => props.onSpaceOpen?.(active.id, id, preview),
                   ...(sharesStore ? { shares: sharesStore } : {}),
                   ...(active.session.viewers ? { viewers: active.session.viewers } : {}),
                   onCatalogOpen: () => props.onSpacesOpen?.(active.id),
@@ -6777,19 +6786,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         return undefined;
     };
     /**
-     * An entry was opened: it joins this space's recents unless it stands
-     * somewhere, and one taken out of the sidebar comes back.
+     * An entry was opened. Arriving at its page is the visit that keeps it in
+     * the sidebar (`happyAgentRouterCreate`); opening what someone shared is
+     * seeing it, even when it is already on screen.
      */
     const sidebarLayoutOpened = (rowId: string): void => {
         const key = sidebarLayoutKeyOf(rowId);
-        // What the server keeps in recents on its own is already there, unless hidden.
-        if (
-            key &&
-            sidebarLayoutEntries &&
-            (!sidebarLayoutEntries.listed.includes(key) || sidebarLayout.space.hidden.includes(key))
-        )
-            sidebarLayoutStore.itemOpened(key);
-        // Opening what someone shared is seeing it.
         if (key) sidebarLayoutStore.itemSeen(key);
     };
     /**
@@ -7355,6 +7357,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         }
         if (id === FILES_ITEM) {
             props.onFilesOpen?.(active?.id ?? props.happyAgentId);
+            return;
+        }
+        if (id === PLUGINS_ITEM) {
+            props.onSettingsSectionOpen?.("plugins");
             return;
         }
         // A widget's card opens it on the Widgets page.
@@ -8009,63 +8015,45 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
 
     // The places a New Tab's Go to opens, each where this window can open it,
     // whether or not the sidebar lists it. The palette opens the Happy Agent's
-    // pages it finds through the same ones. Each opens as a tab: it joins this
-    // space's recents, and one taken out of the sidebar comes back.
-    const placeTabOpen = (key: HappyAgentSidebarItemKey, open: () => void) => () => {
-        if (sidebarLayoutShown) {
-            sidebarLayoutStore.itemOpened(key);
-            sidebarLayoutStore.itemSeen(key);
-        }
-        open();
-    };
+    // pages it finds through the same ones. Arriving at each is its visit.
     const placeOpeners: Partial<Record<CommandPalettePlace, () => void>> = active
         ? {
               // The catalog is the Artifacts page's, as its route's entry is.
               ...(props.onSpacesOpen
                   ? {
-                        spaces: placeTabOpen("nav:artifacts", () =>
-                            props.onSpacesOpen?.(active.id),
-                        ),
+                        spaces: () => props.onSpacesOpen?.(active.id),
                     }
                   : {}),
-              // Plugins are a page of Settings, which is no tab.
+              // Plugins are a page of Settings.
               ...(props.onSettingsSectionOpen
                   ? { plugins: () => props.onSettingsSectionOpen?.("plugins") }
                   : {}),
               ...(props.onAutomationsOpen
                   ? {
-                        automations: placeTabOpen("nav:automations", () =>
-                            props.onAutomationsOpen?.(active.id),
-                        ),
+                        automations: () => props.onAutomationsOpen?.(active.id),
                     }
                   : {}),
               ...(props.onWidgetsOpen && widgetsAvailable
                   ? {
-                        widgets: placeTabOpen("nav:widgets", () =>
-                            props.onWidgetsOpen?.(active.id),
-                        ),
+                        widgets: () => props.onWidgetsOpen?.(active.id),
                     }
                   : {}),
               ...(props.onArtifactsOpen && artifactsAvailable
-                  ? { artifacts: placeTabOpen("nav:artifacts", () => props.onArtifactsOpen?.()) }
+                  ? { artifacts: () => props.onArtifactsOpen?.() }
                   : {}),
-              ...(props.onFeedOpen
-                  ? { activity: placeTabOpen("nav:activity", () => props.onFeedOpen?.()) }
-                  : {}),
+              ...(props.onFeedOpen ? { activity: () => props.onFeedOpen?.() } : {}),
               ...(props.onHandbookOpen && sidebarPlaces.handbook
                   ? {
-                        handbook: placeTabOpen("nav:handbook", () =>
-                            props.onHandbookOpen?.(active.id),
-                        ),
+                        handbook: () => props.onHandbookOpen?.(active.id),
                     }
                   : {}),
               ...(props.onMemoryOpen && sidebarPlaces.memory
                   ? {
-                        memory: placeTabOpen("nav:memory", () => props.onMemoryOpen?.(active.id)),
+                        memory: () => props.onMemoryOpen?.(active.id),
                     }
                   : {}),
               ...(props.onFilesOpen && sidebarPlaces.files
-                  ? { files: placeTabOpen("nav:files", () => props.onFilesOpen?.(active.id)) }
+                  ? { files: () => props.onFilesOpen?.(active.id) }
                   : {}),
           }
         : {};
