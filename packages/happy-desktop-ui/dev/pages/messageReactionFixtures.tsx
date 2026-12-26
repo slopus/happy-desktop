@@ -11,6 +11,7 @@ import { ConversationDock } from "../../src/ConversationDock";
 import { ConversationView } from "../../src/ConversationView";
 import type { MessageArtifactPreview, MessageReferences } from "../../src/messageReferences";
 import { ThemeScope } from "../../src/ThemeScope";
+import { WindowOverlayHostContext } from "../../src/WindowOverlay";
 import photoUrl from "../assets/crop-landscape.webp";
 
 /* Reactions on every kind of message a transcript draws them on: inside the
@@ -216,6 +217,8 @@ export function ReactionsTranscript(props: {
     readonly agentBubbles?: boolean;
 }) {
     const [entries, setEntries] = useState(() => entriesOf(props.scene, SCENES[props.scene]));
+    /* The lane the app's window gives its menus and pickers, over every row. */
+    const [overlays, setOverlays] = useState<HTMLElement | null>(null);
     const reactionSet = (messageId: string, emoji: string, on: boolean) =>
         setEntries((held) =>
             held.map((entry) => {
@@ -239,39 +242,48 @@ export function ReactionsTranscript(props: {
         );
     return (
         <ThemeScope mode={props.mode}>
-            <div
-                className={props.people ? "happy-messaging-channel" : undefined}
-                style={{ display: "flex", flex: 1, width: "100%", height: "100%", minWidth: 0 }}
-            >
-                <ConversationView
-                    agentAuthor={happy}
-                    {...(props.agentBubbles ? { agentMessages: "bubbles" } : {})}
-                    dock={
-                        <ConversationDock
-                            composer={{
-                                agentUserIds: [],
-                                attachments: [],
-                                capabilities: { commands: [], mentions: false, shellMode: false },
-                                focused: false,
-                                mentionCandidates: [],
-                                revision: 0,
-                                scopeId: props.scene,
-                                submission: { status: "idle" },
-                                text: "",
-                            }}
-                            onComposerSend={noop}
-                            onComposerValueChange={noop}
-                        />
-                    }
-                    entries={entries}
-                    linkPreviews={linkPreviews}
-                    onLinkPreviewRequest={noop}
-                    onReactionSet={(entry, emoji, on) => reactionSet(entry.message.id, emoji, on)}
-                    {...(props.people ? { people: props.people } : {})}
-                    references={references}
-                    viewerId={ada.id}
-                />
-            </div>
+            <WindowOverlayHostContext value={overlays}>
+                <div
+                    className={props.people ? "happy-messaging-channel" : undefined}
+                    style={{ display: "flex", flex: 1, width: "100%", height: "100%", minWidth: 0 }}
+                >
+                    <ConversationView
+                        agentAuthor={happy}
+                        {...(props.agentBubbles ? { agentMessages: "bubbles" } : {})}
+                        dock={
+                            <ConversationDock
+                                composer={{
+                                    agentUserIds: [],
+                                    attachments: [],
+                                    capabilities: {
+                                        commands: [],
+                                        mentions: false,
+                                        shellMode: false,
+                                    },
+                                    focused: false,
+                                    mentionCandidates: [],
+                                    revision: 0,
+                                    scopeId: props.scene,
+                                    submission: { status: "idle" },
+                                    text: "",
+                                }}
+                                onComposerSend={noop}
+                                onComposerValueChange={noop}
+                            />
+                        }
+                        entries={entries}
+                        linkPreviews={linkPreviews}
+                        onLinkPreviewRequest={noop}
+                        onReactionSet={(entry, emoji, on) =>
+                            reactionSet(entry.message.id, emoji, on)
+                        }
+                        {...(props.people ? { people: props.people } : {})}
+                        references={references}
+                        viewerId={ada.id}
+                    />
+                </div>
+                <div ref={setOverlays} />
+            </WindowOverlayHostContext>
         </ThemeScope>
     );
 }
