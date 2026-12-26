@@ -1,11 +1,14 @@
 import { t } from "happy-desktop-i18n";
-import type { HappyAgentPolicy, HappyAgentPolicyStatus } from "happy-desktop-state";
+import { useState } from "react";
+import type {
+    HappyAgentPolicy,
+    HappyAgentPolicyDocument,
+    HappyAgentPolicyStatus,
+} from "happy-desktop-state";
 import { Badge } from "../../Badge";
 import { Box } from "../../Box";
-import { Button } from "../../Button";
 import { CodeBlock } from "../../CodeBlock";
 import { Icon } from "../../Icon";
-import { happyAgentPolicyRulesJson, happyAgentPolicyTargetsText } from "./happyAgentPolicyDraft";
 
 /** What a policy decided about one action, as a badge says it. */
 export interface HappyAgentPolicyActionView {
@@ -53,13 +56,11 @@ export function happyAgentPolicyActionText(view: HappyAgentPolicyActionView): st
 /**
  * What the policies covering one object mean for it, as that object's own row
  * and page show it: the decided actions it wears as a mark, and the policies
- * themselves, read in full on its page.
+ * themselves, described on its page.
  */
 export interface HappyAgentPolicyNotice {
     readonly actions: readonly HappyAgentPolicyActionView[];
     readonly policies: readonly HappyAgentPolicy[];
-    /** The names of the objects those policies target, by ID. */
-    readonly names: ReadonlyMap<string, string>;
 }
 
 export interface HappyAgentPolicyBadgeProps {
@@ -98,18 +99,11 @@ export function HappyAgentPolicyBadge(props: HappyAgentPolicyBadgeProps) {
 }
 
 export interface HappyAgentPolicySectionProps {
-    /** The policies that apply to the object, their own and their kind's. */
+    /** The policies that apply to the object. */
     readonly policies: readonly HappyAgentPolicy[];
-    /** The names of the objects a policy targets, by ID, where they are known. */
-    readonly names: ReadonlyMap<string, string>;
-    /** Opens Settings › Policies at one policy; absent where the reader cannot. */
-    onPolicyOpen?: (policyId: string) => void;
 }
 
-/**
- * The policies applying to one object, on that object's own page: what each
- * is for, what it covers, and the whole of its rules or its program.
- */
+/** The policies applying to one object, on that object's own page: what each is for. */
 export function HappyAgentPolicySection(props: HappyAgentPolicySectionProps) {
     if (props.policies.length === 0) return null;
     return (
@@ -120,77 +114,81 @@ export function HappyAgentPolicySection(props: HappyAgentPolicySectionProps) {
             <span className="happy-agent-policies__heading">
                 {t().settingsAccess.policyNotice.applies({ count: props.policies.length })}
             </span>
-            {props.policies.map((policy) => (
-                <HappyAgentPolicyCard
-                    key={policy.id}
-                    names={props.names}
-                    policy={policy}
-                    {...(props.onPolicyOpen
-                        ? { onOpen: () => props.onPolicyOpen?.(policy.id) }
-                        : {})}
-                />
-            ))}
-        </Box>
-    );
-}
-
-/** One policy read in full: what it is for, what it covers, and how it decides. */
-export function HappyAgentPolicyCard(props: {
-    readonly policy: HappyAgentPolicy;
-    readonly names: ReadonlyMap<string, string>;
-    onOpen?: () => void;
-}) {
-    const words = t().settingsAccess.policyNotice;
-    const policy = props.policy;
-    return (
-        <Box className="happy-agent-policies__card" data-happy-desktop-ui="happy-agent-policy-card">
-            <Box className="happy-agent-policies__card-head">
-                <span className="happy-agent-policies__description">{policy.description}</span>
-                <HappyAgentPolicyTags policy={policy} />
-                {props.onOpen ? (
-                    <Button onClick={props.onOpen} size="small" variant="ghost">
-                        {t().common.action.open}
-                    </Button>
-                ) : null}
+            <Box className="happy-agent-policies__entries">
+                {props.policies.map((policy) => (
+                    <HappyAgentPolicyEntry effect={policy.mode} key={policy.id} policy={policy} />
+                ))}
             </Box>
-            <span className="happy-agent-policies__meta">
-                {[
-                    // The card sits on one object's own page, so its kind goes without saying.
-                    "all" in policy.targets
-                        ? words.coversKind
-                        : happyAgentPolicyTargetsText(policy.targets, props.names, []),
-                    policy.enabled ? undefined : t().common.state.off,
-                ]
-                    .filter(Boolean)
-                    .join(" · ")}
-            </span>
-            <CodeBlock
-                lang={policy.body.format === "code" ? "python" : "json"}
-                text={
-                    policy.body.format === "code"
-                        ? policy.body.code
-                        : happyAgentPolicyRulesJson(policy.body.rules)
-                }
-                wrap
-            />
         </Box>
     );
 }
 
-/** A policy's mode and format, as the two pills every listing shows. */
-export function HappyAgentPolicyTags(props: { readonly policy: HappyAgentPolicy }) {
-    const words = t().settingsAccess.policyNotice;
-    const policy = props.policy;
+/** What a policy does to what it covers; null draws no mark. */
+export type HappyAgentPolicyEffect = "allow" | "deny" | "on_use" | null;
+
+/** One policy by its description, with its JSON a press away. */
+export function HappyAgentPolicyEntry(props: {
+    readonly policy: HappyAgentPolicy;
+    readonly effect: HappyAgentPolicyEffect;
+    /** A line under the description, such as that it is about someone else. */
+    readonly note?: string;
+}) {
+    const { policy } = props;
+    const note = [props.note, policy.enabled ? undefined : t().common.state.off]
+        .filter(Boolean)
+        .join(" · ");
     return (
-        <span className="happy-agent-policies__tags">
-            <Badge
-                label={policy.mode === "deny" ? words.deny : words.allow}
-                variant={policy.mode === "deny" ? "danger" : "success"}
-            />
-            <Badge
-                label={policy.body.format === "code" ? words.code : words.rules}
-                variant={policy.body.format === "code" ? "accent" : "outline"}
-            />
-        </span>
+        <Box
+            className="happy-agent-policies__entry"
+            data-happy-desktop-ui="happy-agent-policy-entry"
+        >
+            <Box className="happy-agent-policies__entry-head">
+                <Box className="happy-agent-policies__text">
+                    <span className="happy-agent-policies__description" data-whole="">
+                        {policy.description}
+                    </span>
+                    {note === "" ? null : (
+                        <span className="happy-agent-policies__meta">{note}</span>
+                    )}
+                </Box>
+                <HappyAgentPolicyMark effect={props.effect} />
+            </Box>
+            {policy.document === null ? null : <HappyAgentPolicyJson document={policy.document} />}
+        </Box>
     );
+}
+
+/** A policy's document, shut until the reader asks for it. */
+export function HappyAgentPolicyJson(props: { readonly document: HappyAgentPolicyDocument }) {
+    const [open, setOpen] = useState(false);
+    const words = t().settingsAccess.policyNotice;
+    return (
+        <Box className="happy-agent-policies__json" data-happy-desktop-ui="happy-agent-policy-json">
+            <button
+                aria-expanded={open}
+                className="happy-agent-policies__json-toggle"
+                onClick={() => setOpen(!open)}
+                type="button"
+            >
+                <Icon name={open ? "chevron-down" : "chevron-right"} size={12} />
+                {open ? words.hideJson : words.showJson}
+            </button>
+            {open ? <CodeBlock lang="json" text={props.document} wrap /> : null}
+        </Box>
+    );
+}
+
+/** What a policy does, as the one small mark beside it. */
+export function HappyAgentPolicyMark(props: { readonly effect: HappyAgentPolicyEffect }) {
+    const words = t().settingsAccess.policyNotice;
+    switch (props.effect) {
+        case "deny":
+            return <Badge label={words.deny} variant="danger" />;
+        case "allow":
+            return <Badge label={words.allow} variant="success" />;
+        case "on_use":
+            return <Badge label={words.decidedOnUse} variant="accent" />;
+        case null:
+            return null;
+    }
 }

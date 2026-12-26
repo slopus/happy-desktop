@@ -577,10 +577,7 @@ export function HappyAgentComputeMachineDialog(props: HappyAgentComputeMachineDi
                         </Banner>
                     ) : null}
                     {machine.policy ? (
-                        <HappyAgentPolicySection
-                            names={machine.policy.names}
-                            policies={machine.policy.policies}
-                        />
+                        <HappyAgentPolicySection policies={machine.policy.policies} />
                     ) : null}
                     <Box className="happy-agent-compute__agents">
                         <span className="happy-agent-compute__heading">

@@ -1,4 +1,5 @@
 import { t } from "happy-desktop-i18n";
+import type { HappyAgentPolicy } from "happy-desktop-state";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
@@ -13,7 +14,7 @@ import { SegmentedControl } from "../../SegmentedControl";
 import { Spinner } from "../../Spinner";
 import { TextField } from "../../TextField";
 import type { HappyAgentClusterSecretOwner } from "./happyAgentClusterSecretDraft";
-import { HappyAgentPolicySection, type HappyAgentPolicyNotice } from "./HappyAgentPolicyNotices";
+import { HappyAgentPolicySection } from "./HappyAgentPolicyNotices";
 import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
 
 /** One HTTP service a tunnel exposes, as the list shows it. */
@@ -48,8 +49,6 @@ export interface HappyAgentTunnelRow {
     readonly manage: boolean;
     /** Whether the reader may reach its routes. */
     readonly use: boolean;
-    /** The policies naming this tunnel; absent where none does. */
-    readonly policy?: HappyAgentPolicyNotice;
 }
 
 export interface HappyAgentTunnelsSettingsProps {
@@ -62,8 +61,8 @@ export interface HappyAgentTunnelsSettingsProps {
     readonly add: boolean;
     /** Whether the reader may create a route's endpoint secret at all. */
     readonly routes: boolean;
-    /** The policies covering every tunnel; absent where none does. */
-    readonly policy?: HappyAgentPolicyNotice;
+    /** The policies about tunnels; absent where none is. */
+    readonly policies?: readonly HappyAgentPolicy[];
     onTunnelAdd: () => void;
     onTunnelRename: (tunnelId: string) => void;
     onTunnelRemove: (tunnelId: string) => void;
@@ -211,12 +210,6 @@ function HappyAgentTunnelCard(props: {
                     ))
                 )}
             </Box>
-            {tunnel.policy ? (
-                <HappyAgentPolicySection
-                    names={tunnel.policy.names}
-                    policies={tunnel.policy.policies}
-                />
-            ) : null}
             {tunnel.manage && props.routes ? (
                 <Box className="happy-agent-tunnels__actions">
                     <Button
@@ -277,12 +270,7 @@ export function HappyAgentTunnelsSettings(props: HappyAgentTunnelsSettingsProps)
         <>
             {props.actionNotice ? <Banner tone="info">{props.actionNotice}</Banner> : null}
             <HappyAgentSettingsSection description={words.introduction} rows="cards">
-                {props.policy ? (
-                    <HappyAgentPolicySection
-                        names={props.policy.names}
-                        policies={props.policy.policies}
-                    />
-                ) : null}
+                {props.policies ? <HappyAgentPolicySection policies={props.policies} /> : null}
                 {props.tunnels.map((tunnel) => (
                     <HappyAgentTunnelCard
                         key={tunnel.id}

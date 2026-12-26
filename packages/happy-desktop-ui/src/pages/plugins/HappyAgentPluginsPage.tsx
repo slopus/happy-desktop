@@ -8,6 +8,7 @@ import type {
 } from "happy-desktop-state";
 import { formatList, formatNumber, t } from "happy-desktop-i18n";
 import { Banner } from "../../Banner";
+import { Button } from "../../Button";
 import { EmptyState } from "../../EmptyState";
 import { ScrollArea } from "../../Scrollbar";
 import { SegmentedControl } from "../../SegmentedControl";
@@ -54,6 +55,11 @@ export interface HappyAgentPluginsPageProps {
         | "onDefaultToolGroupsChange"
         | "onLinkOpen"
     >;
+    /**
+     * Shows which policies apply to a custom plugin and its tools; absent
+     * where the server cannot say.
+     */
+    onPoliciesOpen?: (installationId: string, name: string) => void;
     /**
      * Drawn inside a page that already has the header and the scrolling, such
      * as Settings: just the content, with no header or scrollport of its own.
@@ -190,7 +196,13 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
                     <p className="happy-plugin-store__note">{words.customNote}</p>
                     <div className="happy-plugin-store__grid" role="list">
                         {snapshot.customPlugins.map((plugin) => (
-                            <CustomPluginRow key={plugin.id} plugin={plugin} />
+                            <CustomPluginRow
+                                key={plugin.id}
+                                {...(props.onPoliciesOpen
+                                    ? { onPoliciesOpen: props.onPoliciesOpen }
+                                    : {})}
+                                plugin={plugin}
+                            />
                         ))}
                     </div>
                 </>
@@ -522,9 +534,16 @@ function FeaturedCard(props: {
     );
 }
 
-/** A plugin agents made: its skills say what it is; agents change it, so nothing here acts. */
-function CustomPluginRow(props: { readonly plugin: HappyAgentCustomPlugin }) {
-    const plugin = props.plugin;
+/**
+ * A plugin agents made: its skills say what it is; agents change it, so all
+ * there is to open is which policies apply to it.
+ */
+function CustomPluginRow(props: {
+    readonly plugin: HappyAgentCustomPlugin;
+    readonly onPoliciesOpen?: HappyAgentPluginsPageProps["onPoliciesOpen"];
+}) {
+    const { plugin, onPoliciesOpen } = props;
+    const { installationId } = plugin;
     const skillCount = plugin.skills.length;
     const words = t().content.plugins;
     return (
@@ -552,6 +571,17 @@ function CustomPluginRow(props: { readonly plugin: HappyAgentCustomPlugin }) {
                     </span>
                 </span>
             </span>
+            {onPoliciesOpen && installationId !== null ? (
+                <Button
+                    aria-label={t().settingsAccess.policies.title}
+                    icon="shield"
+                    iconOnly
+                    onClick={() => onPoliciesOpen(installationId, plugin.name)}
+                    size="small"
+                    title={t().settingsAccess.policies.title}
+                    variant="ghost"
+                />
+            ) : null}
         </div>
     );
 }

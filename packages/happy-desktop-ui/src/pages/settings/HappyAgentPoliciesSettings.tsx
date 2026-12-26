@@ -2,34 +2,27 @@ import { t } from "happy-desktop-i18n";
 import { useState } from "react";
 import type {
     HappyAgentPolicy,
-    HappyAgentPolicyFormat,
-    HappyAgentPolicyKind,
-    HappyAgentPolicyKindInfo,
-    HappyAgentPolicyMemoryNames,
-    HappyAgentPolicyObject,
-    HappyAgentPolicySchema,
+    HappyAgentPolicyCategory,
+    HappyAgentPolicyCategoryInfo,
 } from "happy-desktop-state";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
 import { EmptyState } from "../../EmptyState";
-import { Icon, type IconName } from "../../Icon";
-import { IconTile, type IconTileTone } from "../../IconTile";
+import { Icon } from "../../Icon";
 import { Select } from "../../Select";
 import { Spinner } from "../../Spinner";
 import { Switch } from "../../Switch";
 import {
     HappyAgentPolicyDeleteDialog,
+    HappyAgentPolicyDetailsDialog,
     HappyAgentPolicyEditorDialog,
 } from "./HappyAgentPolicyDialogs";
-import { HappyAgentPolicyTags } from "./HappyAgentPolicyNotices";
+import { HappyAgentPolicyMark } from "./HappyAgentPolicyNotices";
 import {
+    happyAgentPolicyCategoryLabel,
     happyAgentPolicyDraftCreate,
-    happyAgentPolicyDraftKindChange,
     happyAgentPolicyDraftOf,
-    happyAgentPolicySummary,
-    happyAgentPolicyKindLabel,
-    happyAgentPolicyTargetsText,
     type HappyAgentPolicyDraft,
 } from "./happyAgentPolicyDraft";
 import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
@@ -43,38 +36,35 @@ export interface HappyAgentPolicyRow {
 
 /** Which dialog is open; a fixture may open one on first render. */
 export type HappyAgentPolicyDialog =
-    | { readonly kind: "create"; readonly draft?: HappyAgentPolicyDraft }
-    | { readonly kind: "edit"; readonly policyId: string; readonly draft?: HappyAgentPolicyDraft }
+    | { readonly kind: "create"; readonly draft: HappyAgentPolicyDraft }
+    | { readonly kind: "details"; readonly policyId: string }
+    | {
+          readonly kind: "edit";
+          readonly policyId: string;
+          /** The version the form was opened at, which saving replaces and no other. */
+          readonly version: string;
+          readonly draft: HappyAgentPolicyDraft;
+      }
     | { readonly kind: "delete"; readonly policyId: string };
 
-/** The kind the list is filtered to, or every kind. */
-export type HappyAgentPolicyFilter = HappyAgentPolicyKind | "all";
+/** The category the list is filtered to, or every one. */
+export type HappyAgentPolicyFilter = HappyAgentPolicyCategory | "all";
 
 export interface HappyAgentPoliciesSettingsProps {
     readonly loading?: boolean;
     readonly error?: string;
     readonly policies: readonly HappyAgentPolicyRow[];
     /**
-     * Whether the reader may change some policy, as the server's `policy`
-     * rules decide. A change those rules refuse is shown in the server's words.
+     * Whether the reader may change some policy, as the server decides. A
+     * change it refuses is shown in the server's words.
      */
     readonly canChange: boolean;
-    /** Every kind a policy may be on, as the server lists them, in its order. */
-    readonly kinds: readonly HappyAgentPolicyKindInfo[];
-    /** What each kind lets a policy say, for the kinds asked for. */
-    readonly schemas: ReadonlyMap<HappyAgentPolicyKind, HappyAgentPolicySchema>;
-    /** The objects of each kind asked for, for picking what a policy covers. */
-    readonly objects: ReadonlyMap<HappyAgentPolicyKind, readonly HappyAgentPolicyObject[]>;
-    /** The names of targeted objects, by ID. */
-    readonly names: ReadonlyMap<string, string>;
-    /** The class and predicate names memory shows the reader, once a memory policy is opened. */
-    readonly memoryNames?: HappyAgentPolicyMemoryNames;
+    /** Every category a policy may be of, as the server lists them, in its order. */
+    readonly categories: readonly HappyAgentPolicyCategoryInfo[];
     readonly initialDialog?: HappyAgentPolicyDialog;
-    /** A refusal to show on first render, as a fixture records the server's words. */
-    readonly initialError?: string;
+    /** A refusal to show on first render, on one policy or in the dialog that opens. */
+    readonly initialRefusal?: { readonly policyId?: string; readonly message: string };
     readonly initialFilter?: HappyAgentPolicyFilter;
-    /** Asks for one kind's schema and objects, before the editor shows them. */
-    onKindLoad: (kind: HappyAgentPolicyKind) => void;
     /** Creates one policy; rejects with the server's own words. */
     onPolicyCreate: (draft: HappyAgentPolicyDraft) => Promise<void>;
     /** Replaces one policy at the version it was opened at; rejects with the server's words. */
@@ -87,89 +77,69 @@ export interface HappyAgentPoliciesSettingsProps {
     onPolicyDelete: (policyId: string, version: string) => Promise<void>;
 }
 
+function reasonText(reason: unknown): string {
+    return reason instanceof Error ? reason.message : String(reason);
+}
+
 /**
- * Settings › Policies on a Happy Cloud server: who may do what with every
- * kind of object the server lists, and who may change the policies.
- * Whoever the `policy` rules let change them writes them (`canChange`);
- * everyone else reads them.
+ * Settings › Policies on a Happy Cloud server: every policy by its description
+ * under its category. What a policy decides is JSON only the server reads; it
+ * is shown and written as text. Whoever the server lets change them writes
+ * them (`canChange`); everyone else reads them.
  */
 export function HappyAgentPoliciesSettings(props: HappyAgentPoliciesSettingsProps) {
-    const [filter, setFilter] = useState<HappyAgentPolicyFilter>(props.initialFilter ?? "all");
+    const [chosen, setChosen] = useState<HappyAgentPolicyFilter>(props.initialFilter ?? "all");
     const [dialog, setDialog] = useState(props.initialDialog);
-    const [draft, setDraft] = useState<HappyAgentPolicyDraft | undefined>(
-        props.initialDialog?.kind === "delete" ? undefined : props.initialDialog?.draft,
-    );
     const [saving, setSaving] = useState(false);
-    const [error, setError] = useState<string | undefined>(props.initialError);
+    const [refusal, setRefusal] = useState(props.initialRefusal);
     const opened =
         dialog && dialog.kind !== "create"
             ? props.policies.find((row) => row.policy.id === dialog.policyId)
             : undefined;
-    const close = (): void => {
-        setDialog(undefined);
-        setDraft(undefined);
-        setError(undefined);
+    const dialogShow = (next: HappyAgentPolicyDialog | undefined): void => {
+        setDialog(next);
         setSaving(false);
+        setRefusal(undefined);
     };
-    const createOpen = (): void => {
-        const kind = filter === "all" ? props.kinds[0]?.kind : filter;
-        if (kind === undefined) return;
-        props.onKindLoad(kind);
-        setError(undefined);
-        const draft = happyAgentPolicyDraftCreate({ kind, format: "rules" });
-        const info = props.kinds.find((candidate) => candidate.kind === kind);
-        setDraft(info ? happyAgentPolicyDraftKindChange(draft, info) : draft);
-        setDialog({ kind: "create" });
-    };
-    const policyOpen = (policy: HappyAgentPolicy): void => {
-        props.onKindLoad(policy.targets.kind);
-        setError(undefined);
-        setDraft(happyAgentPolicyDraftOf(policy));
-        setDialog({ kind: "edit", policyId: policy.id });
-    };
-    const draftChange = (part: Partial<HappyAgentPolicyDraft>): void => {
-        setDraft((current) => {
-            if (!current) return current;
-            const next = { ...current, ...part };
-            // A new kind says what its policies may name, so it is read now.
-            if (part.kind !== undefined && part.kind !== current.kind) props.onKindLoad(part.kind);
-            return next;
+    const close = (): void => dialogShow(undefined);
+    const save = (): void => {
+        if (saving || (dialog?.kind !== "create" && dialog?.kind !== "edit")) return;
+        setSaving(true);
+        setRefusal(undefined);
+        const sent =
+            dialog.kind === "edit"
+                ? props.onPolicyUpdate(dialog.policyId, dialog.version, dialog.draft)
+                : props.onPolicyCreate(dialog.draft);
+        void sent.then(close, (reason: unknown) => {
+            setSaving(false);
+            setRefusal({ message: reasonText(reason) });
         });
     };
-    const save = (): void => {
-        if (!draft || saving) return;
-        setSaving(true);
-        setError(undefined);
-        const done = (): void => {
-            close();
-        };
-        const failed = (reason: unknown): void => {
-            setSaving(false);
-            setError(reason instanceof Error ? reason.message : String(reason));
-        };
-        if (dialog?.kind === "edit" && opened)
-            void props
-                .onPolicyUpdate(opened.policy.id, opened.policy.version, draft)
-                .then(done, failed);
-        else void props.onPolicyCreate(draft).then(done, failed);
+    const enabledChange = (policy: HappyAgentPolicy, enabled: boolean): void => {
+        setRefusal(undefined);
+        void props
+            .onPolicyEnabledChange(policy.id, policy.version, enabled)
+            .catch((reason: unknown) =>
+                setRefusal({ policyId: policy.id, message: reasonText(reason) }),
+            );
     };
-    const rows = props.policies.filter(
-        (row) => filter === "all" || row.policy.targets.kind === filter,
+    // The categories policies are of, in the server's order; one it does not list comes last.
+    const order = (category: HappyAgentPolicyCategory): number => {
+        const at = props.categories.findIndex((info) => info.category === category);
+        return at === -1 ? props.categories.length : at;
+    };
+    const categories = [...new Set(props.policies.map((row) => row.policy.category))].sort(
+        (left, right) => order(left) - order(right),
     );
-    // The kinds policies are on, in the server's order; one it does not list comes last.
-    const listed = [...new Set(props.policies.map((row) => row.policy.targets.kind))];
-    const order = (kind: HappyAgentPolicyKind): number => {
-        const at = props.kinds.findIndex((info) => info.kind === kind);
-        return at === -1 ? props.kinds.length : at;
-    };
-    const kinds = listed.sort((left, right) => order(left) - order(right));
+    // A category whose last policy went is no longer one to filter by.
+    const filter = categories.includes(chosen) ? chosen : "all";
+    const writable = props.categories.filter((info) => info.example !== null);
+    const starting = writable.find((info) => info.category === filter) ?? writable[0];
+    const createOpen =
+        props.canChange && starting
+            ? () => dialogShow({ kind: "create", draft: happyAgentPolicyDraftCreate(starting) })
+            : undefined;
     const words = t().settingsAccess.policies;
-    const createButton =
-        props.canChange && props.kinds.length > 0 ? (
-            <Button icon="plus" onClick={createOpen} size="small" variant="secondary">
-                {words.newPolicy}
-            </Button>
-        ) : null;
     if (props.error)
         return (
             <Banner tone="danger" title={words.unavailable}>
@@ -188,10 +158,10 @@ export function HappyAgentPoliciesSettings(props: HappyAgentPoliciesSettingsProp
             {props.policies.length === 0 ? (
                 <Box className="happy-agent-policies__empty">
                     <EmptyState
-                        description={props.canChange ? words.emptyCanChange : words.emptyReadOnly}
+                        description={createOpen ? words.emptyCanChange : words.emptyReadOnly}
                         icon="shield"
                         title={words.empty}
-                        {...(props.canChange
+                        {...(createOpen
                             ? {
                                   action: {
                                       label: words.newPolicy,
@@ -203,101 +173,137 @@ export function HappyAgentPoliciesSettings(props: HappyAgentPoliciesSettingsProp
                     />
                 </Box>
             ) : (
-                <HappyAgentSettingsSection
-                    description={
-                        props.canChange ? words.descriptionCanChange : words.descriptionReadOnly
-                    }
-                    title={words.title}
-                >
-                    {kinds.length > 1 ? (
-                        <Box className="happy-agent-policies__filter">
-                            {/* A select rather than segments: the kinds do not fit a row. */}
+                <>
+                    <HappyAgentSettingsSection
+                        description={
+                            props.canChange ? words.descriptionCanChange : words.descriptionReadOnly
+                        }
+                        rows="cards"
+                    >
+                        <Box className="happy-agent-policies__bar">
+                            {/* A select rather than segments: the categories do not fit a row. */}
                             <Select
                                 aria-label={words.filter}
-                                onValueChange={(value) =>
-                                    setFilter(kinds.find((kind) => kind === value) ?? "all")
-                                }
+                                onValueChange={setChosen}
                                 options={[
-                                    { value: "all", label: words.allKinds },
-                                    ...kinds.map((kind) => ({
-                                        value: kind,
-                                        label: happyAgentPolicyKindLabel(props.kinds, kind),
+                                    { value: "all", label: words.allCategories },
+                                    ...categories.map((category) => ({
+                                        value: category,
+                                        label: happyAgentPolicyCategoryLabel(
+                                            props.categories,
+                                            category,
+                                        ),
                                     })),
                                 ]}
                                 size="small"
                                 value={filter}
                                 width={240}
                             />
+                            {createOpen ? (
+                                <Button
+                                    icon="plus"
+                                    onClick={createOpen}
+                                    size="small"
+                                    variant="secondary"
+                                >
+                                    {words.newPolicy}
+                                </Button>
+                            ) : null}
                         </Box>
-                    ) : null}
-                    <Box
-                        className="happy-agent-policies__list"
-                        data-happy-desktop-ui="happy-agent-policies-list"
-                    >
-                        {rows.map((row) => (
-                            <PolicyRow
-                                canChange={props.canChange}
-                                key={row.policy.id}
-                                kinds={props.kinds}
-                                names={props.names}
-                                onEnabledChange={(enabled) =>
-                                    void props
-                                        .onPolicyEnabledChange(
-                                            row.policy.id,
-                                            row.policy.version,
-                                            enabled,
-                                        )
-                                        .catch((reason: unknown) =>
-                                            setError(
-                                                reason instanceof Error
-                                                    ? reason.message
-                                                    : String(reason),
-                                            ),
-                                        )
-                                }
-                                onOpen={() => policyOpen(row.policy)}
-                                row={row}
-                            />
+                    </HappyAgentSettingsSection>
+                    {categories
+                        .filter((category) => filter === "all" || category === filter)
+                        .map((category) => (
+                            <HappyAgentSettingsSection
+                                key={category}
+                                title={happyAgentPolicyCategoryLabel(props.categories, category)}
+                            >
+                                <Box
+                                    className="happy-agent-policies__list"
+                                    data-happy-desktop-ui="happy-agent-policies-list"
+                                >
+                                    {props.policies
+                                        .filter((row) => row.policy.category === category)
+                                        .map((row) => (
+                                            <PolicyRow
+                                                canChange={props.canChange}
+                                                key={row.policy.id}
+                                                onEnabledChange={(enabled) =>
+                                                    enabledChange(row.policy, enabled)
+                                                }
+                                                onOpen={() => {
+                                                    // Its refusal, if any, is read whole inside.
+                                                    setDialog({
+                                                        kind: "details",
+                                                        policyId: row.policy.id,
+                                                    });
+                                                }}
+                                                {...(refusal?.policyId === row.policy.id
+                                                    ? { refusal: refusal.message }
+                                                    : {})}
+                                                row={row}
+                                            />
+                                        ))}
+                                </Box>
+                            </HappyAgentSettingsSection>
                         ))}
-                    </Box>
-                    {error && dialog === undefined ? (
-                        <Banner tone="danger" title={t().common.state.failed}>
-                            <span className="happy-agent-policies__refusal">{error}</span>
-                        </Banner>
-                    ) : null}
-                    {createButton ? (
-                        <Box className="happy-agent-policies__actions">{createButton}</Box>
-                    ) : null}
-                </HappyAgentSettingsSection>
+                </>
             )}
-            {dialog && dialog.kind !== "delete" && draft ? (
-                <HappyAgentPolicyEditorDialog
-                    canChange={props.canChange}
-                    draft={draft}
-                    {...(error ? { error } : {})}
-                    key={dialog.kind === "edit" ? dialog.policyId : "create"}
-                    kinds={props.kinds}
-                    {...(props.memoryNames ? { memoryNames: props.memoryNames } : {})}
-                    names={props.names}
-                    objects={props.objects}
+            {dialog?.kind === "details" && opened ? (
+                <HappyAgentPolicyDetailsDialog
+                    categories={props.categories}
+                    changed={opened.changed}
+                    {...(refusal?.policyId === opened.policy.id ? { error: refusal.message } : {})}
                     onClose={close}
-                    {...(opened && props.canChange
+                    {...(props.canChange
                         ? {
                               onDelete: () =>
-                                  setDialog({ kind: "delete", policyId: opened.policy.id }),
+                                  dialogShow({ kind: "delete", policyId: opened.policy.id }),
                           }
                         : {})}
-                    onDraftChange={draftChange}
+                    {...(props.canChange && opened.policy.document !== null
+                        ? {
+                              onEdit: () =>
+                                  dialogShow({
+                                      kind: "edit",
+                                      policyId: opened.policy.id,
+                                      version: opened.policy.version,
+                                      draft: happyAgentPolicyDraftOf(opened.policy),
+                                  }),
+                          }
+                        : {})}
+                    policy={opened.policy}
+                />
+            ) : null}
+            {dialog?.kind === "create" || dialog?.kind === "edit" ? (
+                <HappyAgentPolicyEditorDialog
+                    categories={props.categories}
+                    draft={dialog.draft}
+                    {...(refusal && refusal.policyId === undefined
+                        ? { error: refusal.message }
+                        : {})}
+                    {...(dialog.kind === "edit"
+                        ? {
+                              onBack: () =>
+                                  dialogShow({ kind: "details", policyId: dialog.policyId }),
+                          }
+                        : {})}
+                    onClose={close}
+                    onDraftChange={(draft) =>
+                        setDialog((current) =>
+                            current?.kind === "create" || current?.kind === "edit"
+                                ? { ...current, draft }
+                                : current,
+                        )
+                    }
                     onSave={save}
-                    {...(opened ? { policy: opened.policy } : {})}
                     saving={saving}
-                    schemas={props.schemas}
                 />
             ) : null}
             {dialog?.kind === "delete" && opened ? (
                 <HappyAgentPolicyDeleteDialog
                     description={opened.policy.description}
-                    onClose={() => setDialog({ kind: "edit", policyId: opened.policy.id })}
+                    onClose={() => dialogShow({ kind: "details", policyId: opened.policy.id })}
                     onDelete={() => props.onPolicyDelete(opened.policy.id, opened.policy.version)}
                 />
             ) : null}
@@ -305,88 +311,60 @@ export function HappyAgentPoliciesSettings(props: HappyAgentPoliciesSettingsProp
     );
 }
 
-/** The tile a kind of policy wears in the list. */
-interface KindTile {
-    readonly icon: IconName;
-    readonly tone: IconTileTone;
-}
-
-/** The tiles of the kinds this client knows; any other kind wears `OTHER_TILE`. */
-const KIND_TILE: Readonly<Partial<Record<HappyAgentPolicyKind, KindTile>>> = {
-    compute: { icon: "terminal", tone: "blue" },
-    repository: { icon: "repository", tone: "gray" },
-    vault: { icon: "vault", tone: "purple" },
-    plugin: { icon: "plugin", tone: "orange" },
-    secret: { icon: "lock", tone: "green" },
-    tunnel: { icon: "link", tone: "red" },
-    memory: { icon: "spark", tone: "teal" },
-    agent: { icon: "agents", tone: "indigo" },
-    space: { icon: "space", tone: "purple" },
-    oidc: { icon: "globe", tone: "green" },
-    notification: { icon: "bell", tone: "red" },
-    handbook: { icon: "book", tone: "orange" },
-    channel: { icon: "hash", tone: "blue" },
-    policy: { icon: "shield", tone: "gray" },
-};
-
-const OTHER_TILE: KindTile = { icon: "shield", tone: "gray" };
-
 function PolicyRow(props: {
     readonly row: HappyAgentPolicyRow;
-    readonly kinds: readonly HappyAgentPolicyKindInfo[];
-    readonly names: ReadonlyMap<string, string>;
     readonly canChange: boolean;
+    /** Why turning it on or off was refused. */
+    readonly refusal?: string;
     onOpen: () => void;
     onEnabledChange: (enabled: boolean) => void;
 }) {
     const policy = props.row.policy;
-    const tile = KIND_TILE[policy.targets.kind] ?? OTHER_TILE;
-    const format: HappyAgentPolicyFormat = policy.body.format;
     const words = t().settingsAccess.policies;
+    const ignored = policy.ignoredReason !== null;
+    const meta = props.refusal ?? policy.ignoredReason ?? props.row.changed;
     return (
         <Box
             className="happy-agent-policies__row"
             data-happy-desktop-ui="happy-agent-policy"
-            data-enabled={policy.enabled ? "" : undefined}
+            data-enabled={policy.enabled && !ignored ? "" : undefined}
         >
-            <IconTile icon={tile.icon} tone={tile.tone} />
-            <button
-                className="happy-agent-policies__open"
-                onClick={props.onOpen}
-                title={policy.description}
-                type="button"
-            >
+            <button className="happy-agent-policies__open" onClick={props.onOpen} type="button">
                 <span className="happy-agent-policies__text">
                     <span className="happy-agent-policies__description">{policy.description}</span>
-                    <span className="happy-agent-policies__meta">
-                        {[
-                            happyAgentPolicyTargetsText(policy.targets, props.names, props.kinds),
-                            happyAgentPolicySummary(policy),
-                            props.row.changed,
-                        ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                    </span>
+                    {meta === "" ? null : (
+                        <span
+                            className="happy-agent-policies__meta"
+                            data-tone={
+                                props.refusal !== undefined
+                                    ? "error"
+                                    : ignored
+                                      ? "warning"
+                                      : undefined
+                            }
+                        >
+                            {meta}
+                        </span>
+                    )}
                 </span>
+                <HappyAgentPolicyMark effect={policy.mode} />
             </button>
-            <HappyAgentPolicyTags policy={policy} />
-            {props.canChange ? (
+            {props.canChange && !ignored ? (
                 <Switch
-                    aria-label={
-                        policy.enabled ? words.turnOff({ format }) : words.turnOn({ format })
-                    }
+                    aria-label={policy.enabled ? words.turnOff : words.turnOn}
                     checked={policy.enabled}
                     onChange={props.onEnabledChange}
                     size="small"
                 />
             ) : (
                 <span className="happy-agent-policies__state">
-                    {policy.enabled ? t().common.state.on : t().common.state.off}
+                    {ignored
+                        ? words.ignored
+                        : policy.enabled
+                          ? t().common.state.on
+                          : t().common.state.off}
                 </span>
             )}
-            <Button onClick={props.onOpen} size="small" variant="ghost">
-                {props.canChange ? t().common.action.edit : words.details}
-            </Button>
             <Icon name="chevron-right" size={14} />
         </Box>
     );

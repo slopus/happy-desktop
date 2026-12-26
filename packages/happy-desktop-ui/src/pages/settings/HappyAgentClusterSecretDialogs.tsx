@@ -1656,10 +1656,7 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                         />
                     ) : null}
                     {secret.policy ? (
-                        <HappyAgentPolicySection
-                            names={secret.policy.names}
-                            policies={secret.policy.policies}
-                        />
+                        <HappyAgentPolicySection policies={secret.policy.policies} />
                     ) : null}
                     {manage ? (
                         <>

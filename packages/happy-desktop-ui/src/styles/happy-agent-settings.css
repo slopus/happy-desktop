@@ -2704,9 +2704,11 @@ button.happy-agent-members__row:focus-visible {
     min-height: 360px;
 }
 
-.happy-agent-policies__filter {
+.happy-agent-policies__bar {
     display: flex;
-    padding: 8px 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
 }
 
 .happy-agent-policies__list {
@@ -2721,7 +2723,7 @@ button.happy-agent-members__row:focus-visible {
     gap: 12px;
     width: 100%;
     min-height: 56px;
-    padding: 8px 0;
+    padding: 12px 0;
     border-bottom: 1px solid var(--divider);
 }
 
@@ -2733,6 +2735,8 @@ button.happy-agent-members__row:focus-visible {
 .happy-agent-policies__open {
     display: flex;
     flex: 1 1 0%;
+    align-items: center;
+    gap: 12px;
     min-width: 0;
     padding: 0;
     border: 0;
@@ -2755,14 +2759,20 @@ button.happy-agent-members__row:focus-visible {
     min-width: 0;
 }
 
-.happy-agent-policies__name,
-.happy-agent-policies__description {
+.happy-agent-policies__description,
+.happy-agent-policies__meta {
+    /* People's and the server's words, whole where the policy is opened. */
+    display: -webkit-box;
     overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.happy-agent-policies__description {
     color: var(--text);
     font-size: 13px;
     line-height: 18px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .happy-agent-policies__meta,
@@ -2772,50 +2782,26 @@ button.happy-agent-members__row:focus-visible {
     line-height: 16px;
 }
 
-.happy-agent-policies__meta {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+.happy-agent-policies__text > [data-whole] {
+    display: block;
+    overflow: visible;
+}
+
+.happy-agent-policies__meta[data-tone="error"] {
+    color: var(--status-error);
+}
+
+.happy-agent-policies__meta[data-tone="warning"] {
+    color: var(--box-warning-text);
 }
 
 .happy-agent-policies__state {
     flex: none;
 }
 
-.happy-agent-policies__tags {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 6px;
-}
-
-.happy-agent-policies__actions,
-.happy-agent-policies__rules-head,
-.happy-agent-policies__rule-head,
-.happy-agent-policies__card-head {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-
-.happy-agent-policies__card-head {
-    min-width: 0;
-}
-
-.happy-agent-policies__actions {
-    padding: 8px 0;
-}
-
-.happy-agent-policies__rules-head {
-    justify-content: space-between;
-}
-
 .happy-agent-policies__form,
 .happy-agent-policies__section,
-.happy-agent-policies__card,
 .happy-agent-policies__field,
-.happy-agent-policies__targets,
-.happy-agent-policies__stub,
 .happy-agent-policies__confirm {
     display: flex;
     flex-direction: column;
@@ -2833,11 +2819,115 @@ button.happy-agent-members__row:focus-visible {
     border-top: 1px solid var(--divider);
 }
 
-.happy-agent-policies__card {
+.happy-agent-policies__entries {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-agent-policies__entry {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 0;
+    border-top: 1px solid var(--divider);
+}
+
+.happy-agent-policies__entry-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+/* What calling a tool comes to for one caller, as the server decided it. */
+.happy-agent-policies__outcome {
     box-sizing: border-box;
-    padding: 12px;
-    border: 1px solid var(--divider);
-    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 40px;
+    padding: 8px 0;
+    border-top: 1px solid var(--divider);
+}
+
+/* The dialog's own header rule already stands above the first. */
+.happy-agent-policies__outcome:first-child {
+    border-top: 0;
+}
+
+/* Scrolled to, a refusal keeps clear of the footer. */
+.happy-agent-policies__reveal {
+    scroll-margin-block: 16px;
+}
+
+.happy-agent-policies__check-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 28px;
+}
+
+.happy-agent-policies__tool {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-top: 1px solid var(--divider);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.happy-agent-policies__tool:hover {
+    background-color: var(--happy-hover-fill);
+}
+
+.happy-agent-policies__tool-name {
+    flex: 1 1 0%;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text);
+    font-family: var(--happy-font-mono);
+    font-size: 12px;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-agent-policies__json {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.happy-agent-policies__json > .happy-code-block {
+    align-self: stretch;
+}
+
+.happy-agent-policies__json-toggle {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 12px;
+    line-height: 16px;
+    cursor: pointer;
+}
+
+.happy-agent-policies__json-toggle:hover {
+    color: var(--text);
 }
 
 .happy-agent-policies__heading,
@@ -2845,61 +2935,6 @@ button.happy-agent-members__row:focus-visible {
     color: var(--text-secondary);
     font-size: 12px;
     line-height: 16px;
-}
-
-.happy-agent-policies__rule {
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 12px;
-    border: 1px solid var(--divider);
-    border-radius: 12px;
-}
-
-.happy-agent-policies__rule-head {
-    justify-content: space-between;
-}
-
-.happy-agent-policies__clause {
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 12px;
-    border-radius: 8px;
-    background: var(--surface-pressed);
-}
-
-.happy-agent-policies__chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-}
-
-.happy-agent-policies__chip {
-    box-sizing: border-box;
-    min-height: 24px;
-    padding: 0 10px;
-    border: 1px solid var(--radio-inactive);
-    border-radius: var(--happy-radius-pill);
-    background: none;
-    color: var(--text-secondary);
-    font-family: inherit;
-    font-size: 12px;
-    line-height: 22px;
-    cursor: pointer;
-}
-
-.happy-agent-policies__chip[data-selected] {
-    border-color: var(--radio-active);
-    background-color: var(--surface-selected);
-    color: var(--text);
-}
-
-.happy-agent-policies__chip:disabled {
-    cursor: default;
-    opacity: 0.5;
 }
 
 .happy-agent-policies__badge {
@@ -2935,7 +2970,12 @@ button.happy-agent-members__row:focus-visible {
 }
 
 .happy-agent-policies__code {
-    min-height: 220px;
+    box-sizing: border-box;
+    flex: none;
+    height: 260px;
+    overflow: hidden;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-md);
 }
 
 .happy-agent-policies__facts {
@@ -2954,16 +2994,6 @@ button.happy-agent-members__row:focus-visible {
 .happy-agent-policies__facts > :nth-child(even) {
     flex: 1 0 calc(100% - 140px);
     color: var(--text);
-}
-
-.happy-agent-policies__danger {
-    box-sizing: border-box;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 52px;
-    padding: 8px 0;
-    border-top: 1px solid var(--divider);
 }
 
 .happy-agent-policies__confirm p {

@@ -569,10 +569,7 @@ export function HappyAgentRepositoryDialog(props: HappyAgentRepositoryDialogProp
                     )}
                     {props.plugin ? <HappyAgentRepositoryPluginView plugin={props.plugin} /> : null}
                     {props.policy ? (
-                        <HappyAgentPolicySection
-                            names={props.policy.names}
-                            policies={props.policy.policies}
-                        />
+                        <HappyAgentPolicySection policies={props.policy.policies} />
                     ) : null}
                     {props.checkAllowed ? (
                         <Box className="happy-agent-repositories__check-row">

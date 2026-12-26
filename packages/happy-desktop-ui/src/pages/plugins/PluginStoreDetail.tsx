@@ -19,6 +19,7 @@ import { InstallationRename, type HappyAgentPluginPageProps } from "./HappyAgent
 import { PluginConfigureDialog } from "./PluginConfigureDialog";
 import { usePluginInstall } from "./PluginInstallDialog";
 import { PluginInstallationsTable } from "./PluginInstallationsTable";
+import { PluginPolicies } from "./PluginPolicies";
 import { PluginToolGroupGlyph } from "./PluginToolGroupGlyph";
 import {
     featurePluginNote,
@@ -376,6 +377,13 @@ export function PluginStoreDetail(props: {
                     </dl>
                 </section>
             </div>
+            <PluginPolicies
+                className="happy-plugin-store-page__section"
+                headingClassName="happy-plugin-store-page__heading"
+                installations={installations}
+                onPoliciesOpen={page.onPoliciesOpen}
+                policies={page.policies}
+            />
             {configuringInstallation ? (
                 <PluginConfigureDialog
                     installation={configuringInstallation}

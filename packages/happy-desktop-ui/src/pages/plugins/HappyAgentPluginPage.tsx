@@ -21,7 +21,6 @@ import { TextField } from "../../TextField";
 import { ArtifactHeader } from "../artifacts/ArtifactHeader";
 import {
     HappyAgentPolicyBadge,
-    HappyAgentPolicySection,
     type HappyAgentPolicyNotice,
 } from "../settings/HappyAgentPolicyNotices";
 import { usePluginInstall } from "./PluginInstallDialog";
@@ -38,6 +37,7 @@ import {
     usePluginAct,
 } from "./pluginPresentation";
 import type { PluginPerson } from "./PluginInstallationsTable";
+import { PluginPolicies } from "./PluginPolicies";
 import { PluginStoreDetail } from "./PluginStoreDetail";
 
 /** Why a setup was refused: the overall reason and, by field key, what is wrong with each. */
@@ -86,6 +86,11 @@ export interface HappyAgentPluginPageProps {
      * ID. An installation no policy covers is absent.
      */
     policies?: ReadonlyMap<string, HappyAgentPolicyNotice>;
+    /**
+     * Shows which policies apply to an installation and its tools; absent
+     * where the server cannot say.
+     */
+    onPoliciesOpen?: (installationId: string, name: string) => void;
     /**
      * Installs the plugin, the team's or the reader's own as they chose where
      * the plugin asks, and answers the new installation's ID; rejects with the
@@ -292,6 +297,13 @@ export function HappyAgentPluginPage({ ref, ...props }: HappyAgentPluginPageProp
                             </ul>
                         </section>
                     ) : null}
+                    <PluginPolicies
+                        className="happy-agent-plugins__section"
+                        headingClassName="happy-agent-plugins__heading"
+                        installations={installations}
+                        onPoliciesOpen={props.onPoliciesOpen}
+                        policies={props.policies}
+                    />
                 </>
             )}
         </div>
@@ -422,14 +434,6 @@ function InstallationCard(props: {
                 <p className="happy-agent-plugin-card__about">
                     {installation.presentation.description}
                 </p>
-            ) : null}
-            {props.policy ? (
-                <div className="happy-agent-plugin-card__part">
-                    <HappyAgentPolicySection
-                        names={props.policy.names}
-                        policies={props.policy.policies}
-                    />
-                </div>
             ) : null}
             {installation.status === "failed" && installation.error ? (
                 <p className="happy-agent-plugin__error">{installation.error}</p>
