@@ -548,8 +548,6 @@ export function sidebarLayoutMenuSelect(
     return true;
 }
 
-/** Opens the picker of the folder's name and picture. */
-export const SIDEBAR_LAYOUT_MENU_FOLDER_PICTURE = "layout:folder-picture";
 /** Puts the folder's link on the clipboard. */
 export const SIDEBAR_LAYOUT_MENU_FOLDER_LINK = "layout:folder-link";
 const MENU_FOLDER_UNGROUP = "layout:folder-ungroup";
@@ -558,37 +556,22 @@ const MENU_FOLDER_NEW = "layout:folder-new";
 const MENU_FOLDER_ADD_PREFIX = "layout:folder-add:";
 
 /**
- * What a row's menu offers about folders, before the rest. A folder's own row
- * offers to rename it, change its picture, copy its link, share it and ungroup it; any other entry, to go
- * into one of the folders this space holds or a new one, and to leave the one
- * it is in. A split stands whole in no folder. Nothing where the server keeps
- * no folders.
+ * What a row's menu offers about folders. A folder's own row offers to copy
+ * its link, share it and ungroup it, under the Edit every entity has; any other
+ * entry, to go into one of the folders this space holds or a new one, and to
+ * leave the one it is in. A split stands whole in no folder. Nothing where the
+ * server keeps no folders.
  */
 export function sidebarLayoutFolderMenuItems(
     layout: HappyAgentSidebarLayoutSnapshot,
     entries: SidebarLayoutEntries,
     key: HappyAgentSidebarItemKey,
-    /** The action that renames a row in place. */
-    renameActionId: string,
     /** Whether the reader may share the folder with people, which offers Share. */
     shareable = false,
-    /** Whether the folder can be given a picture, which offers its picker. */
-    picturable = false,
 ): MenuItem[] {
     if (!layout.foldersOffered || happyAgentSidebarSplitIdOf(key) !== undefined) return [];
     if (happyAgentSidebarFolderIdOf(key) !== undefined)
         return [
-            { kind: "item", id: renameActionId, label: t().common.action.rename, icon: "edit" },
-            ...(picturable
-                ? ([
-                      {
-                          kind: "item",
-                          id: SIDEBAR_LAYOUT_MENU_FOLDER_PICTURE,
-                          label: t().app.menu.changePicture,
-                          icon: "image",
-                      },
-                  ] as const)
-                : []),
             {
                 kind: "item",
                 id: SIDEBAR_LAYOUT_MENU_FOLDER_LINK,
