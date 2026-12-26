@@ -737,10 +737,12 @@ import {
 } from "./sidebarLayoutSections";
 import { ServerProjectsContext, type ServerProjectReferences } from "./serverProjectsContext";
 import {
+    SERVER_PROJECTS_ENTRY_ROW,
     serverProjectRowId,
     serverProjectRowParse,
     serverProjectRows,
     serverProjectSectionRowId,
+    serverProjectsEntryRows,
     serverProjectsSections,
     SERVER_PROJECTS_SECTION,
     serverProjectView,
@@ -4408,7 +4410,6 @@ function sidebarLayoutEntriesOf(
 ): SidebarLayoutEntries {
     const blocks = new Map<HappyAgentSidebarItemKey, readonly SidebarItem[]>();
     const listed: HappyAgentSidebarItemKey[] = [];
-    const automatic = new Set<HappyAgentSidebarItemKey>();
     const add = (key: HappyAgentSidebarItemKey, block: readonly SidebarItem[], lists: boolean) => {
         if (blocks.has(key)) return;
         blocks.set(key, block);
@@ -4426,6 +4427,8 @@ function sidebarLayoutEntriesOf(
         else if (item.id === FILES_ITEM) add("nav:files", [item], false);
     }
     if (happyAgent.happyCloud) add("nav:plugins", [pluginsSidebarItem()], false);
+    const projectsEntry = serverProjectsEntryRows(serverProjects);
+    if (projectsEntry) add("nav:projects", projectsEntry, false);
     const bots = sidebarBots(happyAgent);
     for (const block of sidebarLayoutBlocksOf(
         happyAgentBotsSection(
@@ -4450,13 +4453,6 @@ function sidebarLayoutEntriesOf(
             const task = tasks.find((entry) => entry.workspaceId === workspaceId);
             if (!task) continue;
             add(`task:${task.id}`, block, true);
-            // An unnamed owner or reader leaves it as the reader's own.
-            const ownerId = task.owner?.userId;
-            const others =
-                ownerId !== undefined &&
-                messaging.viewerId !== undefined &&
-                ownerId !== messaging.viewerId;
-            if (task.agentMade || others) automatic.add(`task:${task.id}`);
         }
     }
     for (const section of messagingSections(messaging))
@@ -4537,14 +4533,7 @@ function sidebarLayoutEntriesOf(
             false,
         );
     }
-    // Widgets is no space's default pin, so this window shows it with the
-    // pins itself until the reader places it or takes it out.
-    return {
-        blocks,
-        listed,
-        automatic,
-        navShown: blocks.has("nav:widgets") ? ["nav:widgets"] : [],
-    };
+    return { blocks, listed };
 }
 
 /**
@@ -5951,6 +5940,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         sidebarLayoutStore.get,
         sidebarLayoutStore.get,
     );
+    // Where the new sidebar is drawn, the server's layout says whether the
+    // Inbox is there (`nav:inbox`); elsewhere it is an experiment.
+    const sidebarLayoutOn = sidebarLayoutStore !== happyAgentSidebarLayoutStoreNone;
+    const inboxOffered =
+        active?.session?.inbox !== undefined && (experimental.inbox || sidebarLayoutOn);
     const splitFocused = useSyncExternalStore(
         props.beside?.focus.subscribe ?? SUBSCRIBE_NONE,
         () => props.beside?.focus.get().focused ?? "window",
@@ -6311,8 +6305,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // The inbox belongs to the addressed machine, so it appears only while that
     // machine is reachable: a queue of questions is meaningless from a Happy Agent that
     // cannot say what it is waiting on.
+    // The new sidebar draws the Inbox only where its layout places it.
     const pinnedOffered: SidebarItem[] =
-        experimental.inbox && active?.session?.inbox
+        experimental.inbox && active?.session?.inbox && !sidebarLayoutOn
             ? [
                   {
                       badge: inboxPending,
@@ -6836,17 +6831,16 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                           artifacts: sidebarArtifactTitles,
                           agents: sidebarAgentTitles,
                           surfaces: surfaceCatalog,
-                          inbox:
-                              experimental.inbox && active.session?.inbox
-                                  ? {
-                                        badge: inboxPending,
-                                        icon: "bell",
-                                        tint: "red",
-                                        id: INBOX_TAB_ITEM,
-                                        kind: "project",
-                                        label: t().app.view.inbox,
-                                    }
-                                  : undefined,
+                          inbox: inboxOffered
+                              ? {
+                                    badge: inboxPending,
+                                    icon: "bell",
+                                    tint: "red",
+                                    id: INBOX_TAB_ITEM,
+                                    kind: "project",
+                                    label: t().app.view.inbox,
+                                }
+                              : undefined,
                           spaces: props.onSpacesOpen !== undefined && spaces !== undefined,
                       },
                   ),
@@ -6980,8 +6974,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   ...(props.sidebarCollapse
                       ? sectionsCollapsed(sidebarLayoutShown.sections, sidebarCollapse.collapsed)
                       : sidebarLayoutShown.sections),
-                  // Projects stay their own section below, and other machines keep
-                  // the sections they always had.
+                  // Other machines keep the sections they always had; this
+                  // server's Projects stand where its layout places them.
                   ...happyAgentSections(
                       directory,
                       titleShimmerEnabled,
@@ -6993,8 +6987,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       const parsed = happyAgentSectionParse(section.id);
                       return parsed?.happyAgentId !== active.id || parsed.kind === "projects";
                   }),
-                  // Last, so its arriving moves nothing above it.
-                  ...serverProjectsSections(serverProjects),
               ]
             : [
                   happyAgentTopSection(
@@ -7338,7 +7330,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 : serverProjectSectionRowId(props.serverProjectId)
             : props.messagingChannelId !== undefined
               ? messagingRowId(props.messagingChannelId)
-              : experimental.inbox && props.inboxOpen
+              : inboxOffered && props.inboxOpen
                 ? INBOX_ITEM
                 : props.handbookOpen && sidebarPlaces.handbook
                   ? HANDBOOK_ITEM
@@ -7380,8 +7372,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         const held = (rowId: string) => (sidebarLayoutKeyOf(rowId) ? rowId : undefined);
         if (props.artifactsOpen && props.artifactId !== undefined)
             return held(`artifact:${props.artifactId}`);
+        if (props.serverProjectId !== undefined)
+            return (
+                held(serverProjectRowId(props.serverProjectId)) ??
+                held(serverProjectSectionRowId(props.serverProjectId))
+            );
         if (props.surfaceId !== undefined) return held(`surface:${props.surfaceId}`);
-        if (experimental.inbox && props.inboxOpen) return held(INBOX_TAB_ITEM);
+        if (inboxOffered && props.inboxOpen) return held(INBOX_TAB_ITEM);
         if (props.spacesOpen && !props.spaceId) return held(SPACES_ITEM);
         return undefined;
     };
@@ -7521,6 +7518,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             props.onInboxOpen?.();
             return;
         }
+        if (id === SERVER_PROJECTS_ENTRY_ROW) return;
         if (id === SPACES_ITEM && active) {
             props.onSpacesOpen?.(active.id);
             return;
@@ -8089,6 +8087,15 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     return;
                 }
                 if (sidebarLayoutSectionIs(sectionId)) {
+                    // The Projects entry's order is the person's own, kept on this device.
+                    if (move.parentId === SERVER_PROJECTS_ENTRY_ROW) {
+                        const projectId = serverProjectRowParse(move.id);
+                        const afterId =
+                            move.afterId === null ? null : serverProjectRowParse(move.afterId);
+                        if (projectId !== undefined && afterId !== undefined)
+                            serverProjectsStore?.projectMove(projectId, afterId);
+                        return;
+                    }
                     // A nested row still travels among its siblings, as before.
                     if (move.parentId) {
                         const workspace =
@@ -9305,7 +9312,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
 
         // The inbox belongs to the addressed machine, so it is shown only while that
         // machine has stores to answer through.
-        if (experimental.inbox && props.inboxOpen && active?.session?.inbox)
+        if (inboxOffered && props.inboxOpen && active?.session?.inbox)
             return (
                 <>
                     {desktop ? <WindowDragRegion /> : null}

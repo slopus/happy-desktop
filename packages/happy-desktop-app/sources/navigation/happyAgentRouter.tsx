@@ -43,6 +43,7 @@ import {
     happyMessageLinkParse,
     happyAgentSpaceIdValid,
     happyAgentSidebarItemKeyRead,
+    type HappyAgentPeekTarget,
     happyAgentSurfaceCatalogStoreNoop,
     formatHappyReferenceUrl,
     happyNetworkExplain,
@@ -1769,22 +1770,39 @@ export function happyAgentRouterCreate(history: HappyAgentRouterHistory = defaul
     // Every place the person arrives at, however it was opened (the sidebar,
     // search, ⌘K, a link, a notification), is a visit: its server puts it in
     // the sidebar where it is missing, and a share of it is no longer new.
-    router.subscribe("onResolved", (event) => {
-        if (!event.pathChanged) return;
+    const visit = (route: HappyAgentRoute | undefined): void => {
         const context = router.options.context as HappyAgentRouterContext | undefined;
-        const route = happyAgentRoutePathParse(event.toLocation.pathname);
         if (!context?.happyAgents || !route) return;
         const directory = context.happyAgents.get();
         // Settings is the shown server's.
         const happyAgentId =
             "happyAgentId" in route ? route.happyAgentId : directory.activeHappyAgentId;
         const happyAgent = directory.happyAgents.find((entry) => entry.id === happyAgentId);
-        const visit = happyAgent && happyAgentRouteVisit(route, happyAgent);
-        if (!happyAgent || visit === undefined) return;
+        const key = happyAgent && happyAgentRouteVisit(route, happyAgent);
+        if (!happyAgent || key === undefined) return;
         const sidebarLayout = happyAgent.session?.sidebarLayout?.();
-        sidebarLayout?.itemVisited(visit);
-        const item = happyAgentSidebarItemKeyRead(visit);
+        sidebarLayout?.itemVisited(key);
+        const item = happyAgentSidebarItemKeyRead(key);
         if (item !== undefined) sidebarLayout?.itemSeen(item);
+    };
+    router.subscribe("onResolved", (event) => {
+        if (event.pathChanged) visit(happyAgentRoutePathParse(event.toLocation.pathname));
+    });
+    // A conversation peeked over the page is opened too. An artifact's viewer
+    // says so itself, wherever it shows it.
+    let peeked: HappyAgentPeekTarget | undefined;
+    history.workspacePlace.subscribe(() => {
+        const target = history.workspacePlace.get().peek?.target;
+        if (target === peeked) return;
+        peeked = target;
+        const shown = happyAgentRoutePathParse(history.location.pathname);
+        if (target?.kind !== "chat" || !shown || !("happyAgentId" in shown)) return;
+        visit({
+            kind: "chat",
+            happyAgentId: shown.happyAgentId,
+            groupId: target.groupId,
+            chatId: target.agentId,
+        });
     });
     return router;
 }

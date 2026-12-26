@@ -87,6 +87,41 @@ export function serverProjectsSections(
     ];
 }
 
+/** The row the new sidebar's Projects entry (`nav:projects`) heads its projects with. */
+export const SERVER_PROJECTS_ENTRY_ROW = "server-projects-entry";
+
+/**
+ * The Projects entry of the new sidebar, where the server placed `nav:projects`:
+ * a heading row with every project nested under it, in the order the person
+ * arranged it on this device, which they drag to change. Nothing while the
+ * server's `projects` flag is off.
+ */
+export function serverProjectsEntryRows(
+    snapshot: HappyAgentServerProjectsSnapshot,
+): SidebarItem[] | undefined {
+    if (!snapshot.enabled) return undefined;
+    return [
+        {
+            id: SERVER_PROJECTS_ENTRY_ROW,
+            kind: "project",
+            label: t().app.serverProjects.projects,
+            icon: "folder",
+            tint: "blue",
+            reorderable: false,
+        },
+        ...snapshot.ordered.map(
+            (project): SidebarItem => ({
+                id: serverProjectSectionRowId(project.id),
+                kind: "project",
+                label: project.name,
+                ...faceOf(project),
+                depth: 1,
+                reorderable: true,
+            }),
+        ),
+    ];
+}
+
 /** One project as its page draws it, with its owner under the name the team knows them by. */
 export function serverProjectView(
     project: HappyAgentServerProject,

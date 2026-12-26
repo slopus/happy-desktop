@@ -1954,6 +1954,8 @@ export function happyAgentWorkspaceClientCreate(
                     if (disposed) return;
                     feedOf().subjectSeen({ type: "artifact", id: artifactId });
                     memory.recentTabRemember({ type: "artifact", artifactId });
+                    // Wherever it is shown (its page, the side pane, a peek), it is a visit.
+                    workspace.sidebarLayout()?.itemVisited(`artifact:${artifactId}`);
                 },
                 // Memory, and an app's consent to change it, is Happy Cloud's.
                 ...(deps.cloudRequest

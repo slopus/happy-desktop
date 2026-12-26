@@ -530,6 +530,8 @@ export interface HappyAgentPanelDeps {
     readonly terminalOpen: (sessionId: HappyAgentSessionId) => HappyAgentTerminalHandle;
     /** Reads one conversation for a chat tab; the panel owns the returned lease. */
     readonly chatOpen?: (agentId: HappyAgentSessionId) => HappyAgentPanelChatHandle;
+    /** The reader opened a conversation in a chat tab, as `chatTabOpen` does. */
+    readonly chatOpened?: (agentId: HappyAgentSessionId) => void;
     /**
      * How one group's arrangement survives the window. Both are optional so the
      * same store works standalone in a blueprint and in tests, where nothing is
@@ -1763,6 +1765,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                     chat: deps.chatOpen!(agentId),
                 }),
             );
+            deps.chatOpened?.(agentId);
         },
         filesSelectOnArrival(group) {
             if (disposed) return;

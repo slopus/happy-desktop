@@ -2949,8 +2949,12 @@ export function happyAgentWorkspaceStoreCreate(
         chatOpen: (agentId) => happyAgentPanelChatOpen(() => client.chat(agentId)),
         memoryRead: (groupId) => client.memory.groupRead(groupId)?.panel,
         memoryWrite: (groupId, memory) => client.memory.groupPanelWrite(groupId, memory),
-        artifactOpened: (artifactId) =>
-            client.memory.recentTabRemember({ type: "artifact", artifactId }),
+        // What the reader opens beside the conversation is a visit, as a page is.
+        chatOpened: (agentId) => client.sidebarLayout()?.itemVisited(`agent:${agentId}`),
+        artifactOpened: (artifactId) => {
+            client.memory.recentTabRemember({ type: "artifact", artifactId });
+            client.sidebarLayout()?.itemVisited(`artifact:${artifactId}`);
+        },
         // A file or its changes opened beside the conversation of a checkout
         // nobody has sized takes half the room, kept from then on; a size
         // already set is the reader's and stays, and a file moved across by

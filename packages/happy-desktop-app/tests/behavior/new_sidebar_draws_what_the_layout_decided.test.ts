@@ -74,13 +74,13 @@ const entries = (listed: readonly HappyAgentSidebarItemKey[]): SidebarLayoutEntr
 
 const ids = (items: readonly SidebarItem[]) => items.map((item) => item.id);
 
-it("draws a thread or draft the server has not placed on top of the recents", () => {
+it("draws only what the server placed, leaving a thread or draft it has not placed out", () => {
     const view = sidebarLayoutView(
         space({}),
         entries(["bot:b1", "task:t1", "task:t2", "task:t3", "task:new", "task:draft"]),
     );
     const recents = view.sections.find((section) => section.id === SIDEBAR_LAYOUT_RECENTS_SECTION)!;
-    expect(ids(recents.items)).toEqual(["new", "draft", "t2", "c1", "t3"]);
+    expect(ids(recents.items)).toEqual(["t2", "c1", "t3"]);
 });
 
 it("keeps an entry taken out of the sidebar out, though the server lists it", () => {

@@ -108,11 +108,15 @@ export function happyAgentBesideCreate(
         const router = routing.routerCreate(history);
         const workspaceOf = (session: AppHappyAgentSession): HappyAgentWorkspaceStore | undefined =>
             session.workspaceBeside?.((event) => routing.outputApply(router, happyAgentId, event));
-        // Another item's place is not this pane's to show: the window goes there.
+        // What is opened in the pane opens there, a link to another item
+        // included; only the item the window shows goes to the window, so
+        // nothing is shown twice.
         history.placeClaimUpdate((asked) => {
             const current = entryOf(source, happyAgentId);
             const owner = current && happyAgentRouteItem(asked, current);
-            if (owner === item) return false;
+            const shownThere = placeParse(window.history.location.pathname);
+            const windowItem = current && shownThere && happyAgentRouteItem(shownThere, current);
+            if (owner === undefined || owner === item || owner !== windowItem) return false;
             focus.focusUpdate("window");
             window.history.push(happyAgentRoutePath(asked));
             return true;

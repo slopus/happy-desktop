@@ -634,6 +634,8 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
             });
         },
         itemVisited(item) {
+            // One opening seen from two places (its page and its viewer) is one visit.
+            if (queue.some(({ op }) => op.kind === "itemVisit" && op.item === item)) return;
             enqueue({ kind: "itemVisit", item });
         },
         splitCreate(item, onto, side) {

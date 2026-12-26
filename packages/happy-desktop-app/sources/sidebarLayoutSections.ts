@@ -26,23 +26,10 @@ export interface SidebarLayoutEntries {
     readonly blocks: ReadonlyMap<HappyAgentSidebarItemKey, readonly SidebarItem[]>;
     /**
      * The entries the server keeps in recents on its own: bots, tasks,
-     * channels and direct messages, in that order. One the server has not
-     * placed yet, such as a thread or draft made a moment ago, is drawn at the
-     * top of the recents until it has, where the server will put it.
+     * channels and direct messages. Each is drawn only once the server has
+     * placed it; the server is the one say on what the sidebar holds.
      */
     readonly listed: readonly HappyAgentSidebarItemKey[];
-    /**
-     * Those of `listed` the reader did not make themselves. The server puts
-     * them under the unbroken run of channels and direct messages the recents
-     * begin with, so one it has not placed yet is drawn there.
-     */
-    readonly automatic?: ReadonlySet<HappyAgentSidebarItemKey>;
-    /**
-     * The app's own pages no space starts with pinned, such as Widgets: each
-     * is drawn after the first pinned list's rows until the space places it
-     * somewhere or takes it out.
-     */
-    readonly navShown?: readonly HappyAgentSidebarItemKey[];
 }
 
 /** The sidebar as one space draws it, and how its rows are told back apart. */
@@ -205,12 +192,6 @@ export function sidebarLayoutView(
 ): SidebarLayoutView {
     const keyOfRow = new Map<string, HappyAgentSidebarItemKey>();
     for (const [key, block] of entries.blocks) for (const row of block) keyOfRow.set(row.id, key);
-    const placedAnywhere = new Set([
-        ...happyAgentSidebarItemsPlaced(layout.space),
-        ...layout.space.hidden,
-    ]);
-    const navUnplaced = (entries.navShown ?? []).filter((key) => !placedAnywhere.has(key));
-    const firstList = layout.space.widgets.find((widget) => widget.kind === "list");
     const tileOfRow = new Map<string, string>();
     /**
      * An entry's rows. A split is one row for the two entries it joins, or the
@@ -234,8 +215,7 @@ export function sidebarLayoutView(
         return [row];
     };
     const sections: SidebarSection[] = layout.space.widgets.map((widget): SidebarSection => {
-        const keys = widget === firstList ? [...widget.items, ...navUnplaced] : widget.items;
-        const blocks = keys.flatMap((key) => {
+        const blocks = widget.items.flatMap((key) => {
             const block = blockOf(key);
             return block ? [block] : [];
         });
@@ -266,33 +246,11 @@ export function sidebarLayoutView(
             items: blocks.flat(),
         };
     });
-    const recents = layout.space.recents.flatMap((key) => {
+    // Only what the server placed is drawn: nothing stands outside its layout.
+    const recentsShown = layout.space.recents.flatMap((key) => {
         const block = blockOf(key);
         return block ? [{ key, block }] : [];
     });
-    // What the server has not placed yet is new: it goes on top, or under the
-    // channels that are first when the reader did not make it, as the server
-    // will put it once it answers.
-    const unplaced = entries.listed.flatMap((key) => {
-        const block = placedAnywhere.has(key) ? undefined : blockOf(key);
-        return block ? [{ key, block }] : [];
-    });
-    const channelHolds = (key: HappyAgentSidebarItemKey): boolean => {
-        const splitId = happyAgentSidebarSplitIdOf(key);
-        if (splitId === undefined) return key.startsWith("channel:");
-        const split = layout.space.splits.find((entry) => entry.id === splitId);
-        return split?.items.some((item) => item.startsWith("channel:")) ?? false;
-    };
-    const own = unplaced.filter(({ key }) => !entries.automatic?.has(key));
-    const runEnd = recents.findIndex(({ key }) => !channelHolds(key));
-    // One of the reader's own on top leaves no channel first.
-    const underChannels = own.length > 0 ? 0 : runEnd < 0 ? recents.length : runEnd;
-    const recentsShown = [
-        ...own,
-        ...recents.slice(0, underChannels),
-        ...unplaced.filter(({ key }) => entries.automatic?.has(key)),
-        ...recents.slice(underChannels),
-    ];
     sections.push({
         id: SIDEBAR_LAYOUT_RECENTS_SECTION,
         acceptsDrops: true,
@@ -387,7 +345,7 @@ export function sidebarLayoutMenuItems(
     const split = splitOfKey(layout, key);
     const place = split ? happyAgentSidebarSplitKey(split.id) : key;
     const widget = happyAgentSidebarWidgetOf(layout.space, place);
-    const listed = entries.listed.includes(key) || (entries.navShown ?? []).includes(key);
+    const listed = entries.listed.includes(key);
     // Anything can be pinned large while the space's avatars have room, or it has none yet.
     const avatars = layout.space.widgets.find((entry) => entry.kind === "avatars");
     const avatarPinnable = !avatars || happyAgentSidebarWidgetAccepts(avatars, key);
