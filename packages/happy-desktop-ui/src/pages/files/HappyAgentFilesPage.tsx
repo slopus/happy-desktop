@@ -3,6 +3,7 @@ import { t } from "happy-desktop-i18n";
 import type { HappyAgentFilesVaultContents } from "happy-desktop-state";
 import { Banner } from "../../Banner";
 import { EmptyState } from "../../EmptyState";
+import { EntityEditMenu } from "../../EntityEdit";
 import { Icon } from "../../Icon";
 import { PanelHeader } from "../../PanelHeader";
 import { ScrollArea } from "../../Scrollbar";
@@ -168,31 +169,42 @@ export function HappyAgentFilesPage(props: HappyAgentFilesPageProps) {
                             const contents = contentsText(vault, vault.id === props.selectedId);
                             return (
                                 <div className="happy-files__item" key={vault.id} role="listitem">
-                                    <button
-                                        aria-current={
-                                            vault.id === props.selectedId ? "page" : undefined
-                                        }
-                                        className="happy-files__vault"
-                                        data-vault-id={vault.id}
-                                        onClick={() => props.onVaultSelect(vault.id)}
-                                        title={contents ? `${vault.name}\n${contents}` : vault.name}
-                                        type="button"
-                                    >
-                                        <FilesVaultTile
-                                            {...(vault.image ? { image: vault.image } : {})}
-                                        />
-                                        <span className="happy-files__vault-text">
-                                            <span className="happy-files__vault-name">
-                                                {vault.name}
-                                            </span>
-                                            <span
-                                                className="happy-files__vault-contents"
-                                                data-status={vault.contents.status}
+                                    <EntityEditMenu subject={{ kind: "vault", id: vault.id }}>
+                                        {(onContextMenu) => (
+                                            <button
+                                                aria-current={
+                                                    vault.id === props.selectedId
+                                                        ? "page"
+                                                        : undefined
+                                                }
+                                                className="happy-files__vault"
+                                                data-vault-id={vault.id}
+                                                onClick={() => props.onVaultSelect(vault.id)}
+                                                onContextMenu={onContextMenu}
+                                                title={
+                                                    contents
+                                                        ? `${vault.name}\n${contents}`
+                                                        : vault.name
+                                                }
+                                                type="button"
                                             >
-                                                {contents}
-                                            </span>
-                                        </span>
-                                    </button>
+                                                <FilesVaultTile
+                                                    {...(vault.image ? { image: vault.image } : {})}
+                                                />
+                                                <span className="happy-files__vault-text">
+                                                    <span className="happy-files__vault-name">
+                                                        {vault.name}
+                                                    </span>
+                                                    <span
+                                                        className="happy-files__vault-contents"
+                                                        data-status={vault.contents.status}
+                                                    >
+                                                        {contents}
+                                                    </span>
+                                                </span>
+                                            </button>
+                                        )}
+                                    </EntityEditMenu>
                                 </div>
                             );
                         })}

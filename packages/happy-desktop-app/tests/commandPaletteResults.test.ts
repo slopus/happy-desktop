@@ -170,6 +170,7 @@ it("opens on the chats, tasks and artifacts visited last, newest first, each onc
                         summary: null,
                         background: null,
                         live: null,
+                        image: null,
                     },
                 ],
                 ["art_gone" as HappyAgentArtifactId, { type: "missing" }],

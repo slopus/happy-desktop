@@ -456,6 +456,12 @@ import {
     markdownDiffCompute,
     MarkdownDocument,
     ConfirmPopover,
+    ENTITY_EDIT_MENU_ID,
+    type EntityEdit,
+    EntityEditButton,
+    EntityEditContext,
+    entityEditMenuItem,
+    type EntityEditSubject,
     EntityIconPicker,
     type EntityIconPickerFace,
     ProfilePhotoCropDialog,
@@ -2384,17 +2390,11 @@ const ROW_MENU_LEAVE = "leave";
  * (`HappyAgentEntityAvatarsStore`): the one item for renaming it, giving it
  * an icon or a picture, and taking that away.
  */
-const ROW_MENU_EDIT = "edit";
+const ROW_MENU_EDIT = ENTITY_EDIT_MENU_ID;
 
-/** Opens the picker; shown greyed out, never hidden, to someone who may not change it. */
-function editMenuItem(disabled = false): MenuItem {
-    return {
-        kind: "item",
-        id: ROW_MENU_EDIT,
-        label: t().app.menu.edit,
-        icon: "edit",
-        ...(disabled ? { disabled: true } : {}),
-    };
+/** Whether the reader may not change a bot's name or its picture. */
+function botEditRefused(bot: HappyAgentBot): boolean {
+    return bot.kind !== undefined && bot.canRename !== true && bot.canEdit !== true;
 }
 /** Mutes or unmutes a bot: its unread stops counting anywhere but its own row. */
 const ROW_MENU_MUTE = "mute";
@@ -2560,6 +2560,8 @@ export function rowMenuItems(
      * the server refuses whoever may not, and says why.
      */
     iconsOffered = false,
+    /** The task open in the window that the reader has not joined, which `tasks` lists too. */
+    taskVisitingId?: string,
 ): MenuItem[] {
     // A subtask's title is the daemon's to write, so archiving is all its row
     // offers. The task stops and leaves its bot; its history and its worktree
@@ -2578,12 +2580,16 @@ export function rowMenuItems(
     // Archiving ends it for every member, so it is offered only to the people
     // the host says may do that — its owner and the team's owner.
     const task = tasks.find((entry) => entry.workspaceId === item.id);
+    // One only being looked at is not the reader's to leave, but its name and
+    // picture may still be theirs to change.
+    if (task && task.id === taskVisitingId)
+        return iconsOffered ? [entityEditMenuItem(task.canEdit === false)] : [];
     // A draft is the reader's alone: there is nobody to leave it to, so it is
     // discarded rather than left, which archives it.
     if (task?.draft === true)
         return [
             ...(iconsOffered
-                ? ([editMenuItem(task.canEdit === false), { kind: "separator" }] as const)
+                ? ([entityEditMenuItem(task.canEdit === false), { kind: "separator" }] as const)
                 : taskRenamable
                   ? ([
                         {
@@ -2606,7 +2612,7 @@ export function rowMenuItems(
     if (task)
         return [
             ...(iconsOffered
-                ? [editMenuItem(task.canEdit === false)]
+                ? [entityEditMenuItem(task.canEdit === false)]
                 : taskRenamable
                   ? ([
                         {
@@ -2652,7 +2658,7 @@ export function rowMenuItems(
                 // Where icons are kept, Edit is there for every bot, the Chief
                 // of Staff too, and greyed out for whoever may not change it.
                 ...(iconsOffered
-                    ? [editMenuItem(!renamable && bot.canEdit !== true)]
+                    ? [entityEditMenuItem(botEditRefused(bot))]
                     : renamable
                       ? ([
                             {
@@ -5386,8 +5392,17 @@ function sidebarLayoutPlacesAdd(
                     id: key,
                     kind: "project",
                     label: artifact.title || t().app.references.untitledArtifact,
-                    icon: artifactGlyph(artifact.artifactType),
-                    tint: "purple",
+                    ...(artifact.image
+                        ? {
+                              imageUrl: artifact.image.url,
+                              ...(artifact.image.icon
+                                  ? { imageTile: happyAgentEntityTile(artifact.image.icon) }
+                                  : {}),
+                          }
+                        : {
+                              icon: artifactGlyph(artifact.artifactType),
+                              tint: "purple" as const,
+                          }),
                 };
             }
             case "surface": {
@@ -6382,7 +6397,123 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       messageId,
                       errors,
                   });
-    // The picker a row's "Edit" opens, hung where its menu stood. Its
+    /**
+     * How anything drawn in this window is edited: whether the reader may, and
+     * the picker of its name and picture. The sidebar's rows and every open
+     * screen ask here, so they always agree. Nothing for what the server keeps
+     * no such picture of, or what this window does not know.
+     */
+    const entityEditOf = (subject: EntityEditSubject): EntityEdit | undefined => {
+        if (!active || !entityAvatars) return undefined;
+        const offline = active.status !== "connected";
+        const editOf = (
+            disabled: boolean,
+            target: import("happy-desktop-state").HappyAgentEntityIconPickerTarget,
+            current: import("happy-desktop-state").HappyAgentEntityIcon | boolean,
+        ): EntityEdit => ({
+            disabled: offline || disabled,
+            open: (at) => entityIconChange(entityAvatars, target, at, current),
+        });
+        switch (subject.kind) {
+            case "task": {
+                const task = tasksShown(active).find((entry) => entry.id === subject.id);
+                return (
+                    task &&
+                    editOf(
+                        task.canEdit === false,
+                        { kind: "task", taskId: task.id, name: task.name },
+                        task.avatar?.icon ?? task.avatar !== undefined,
+                    )
+                );
+            }
+            case "bot": {
+                const bot = active.bots.find((entry) => entry.id === subject.id);
+                return (
+                    bot &&
+                    editOf(
+                        botEditRefused(bot),
+                        { kind: "bot", botId: bot.id, name: bot.name },
+                        bot.avatar?.icon ?? bot.avatar !== undefined,
+                    )
+                );
+            }
+            // An automaton is its owner's or the server owner's to change,
+            // where the server does not say.
+            case "automaton": {
+                const automaton = automata.automata.find((entry) => entry.id === subject.id);
+                if (!automaton || !entityAvatars.everywhereOffered()) return undefined;
+                return editOf(
+                    typeof automaton.canEdit === "boolean" ||
+                        typeof automaton.canRename === "boolean"
+                        ? automaton.canEdit !== true && automaton.canRename !== true
+                        : !messaging.owner &&
+                              (automaton.owner === null || automaton.owner !== messaging.viewerId),
+                    {
+                        kind: "automaton",
+                        automatonId: automaton.id,
+                        name: automaton.name,
+                        avatar: automaton.avatar,
+                    },
+                    automaton.avatar?.icon ?? automaton.avatar !== null,
+                );
+            }
+            case "vault": {
+                const vault = surfaceCatalog.surfaces.find((entry) => entry.id === subject.id);
+                if (vault?.type.kind !== "vault") return undefined;
+                return editOf(
+                    // One still being made has nothing on the server to change yet.
+                    vault.access === "read" || vault.version === "",
+                    {
+                        kind: "vault",
+                        surfaceId: vault.id,
+                        name: vault.name,
+                        ...(vault.policyVault ? { renameable: false } : {}),
+                    },
+                    vault.image !== null,
+                );
+            }
+            // The server refuses whoever may not change it, and says why,
+            // where it has not said so before.
+            case "space": {
+                const { space } = subject;
+                const worn = spaces?.avatarOf(space);
+                const edit = editOf(
+                    space.canEdit === false || navigation.locked.has(space.id),
+                    {
+                        kind: "space",
+                        spaceId: space.id,
+                        name: navigation.titles.get(space.id) || space.title,
+                    },
+                    navigation.icons.get(space.id) ??
+                        worn?.icon ??
+                        (navigation.avatars.has(space.id) || worn !== undefined),
+                );
+                return {
+                    ...edit,
+                    // Its picker draws what is read of it, wherever it was opened from.
+                    open: (at) => {
+                        spaces?.detailsRequest([space.id]);
+                        edit.open(at);
+                    },
+                };
+            }
+            case "artifact": {
+                const { artifact } = subject;
+                if (!entityAvatars.everywhereOffered()) return undefined;
+                return editOf(
+                    artifact.canEdit === false,
+                    {
+                        kind: "artifact",
+                        artifactId: artifact.id,
+                        name: artifact.title || t().content.untitled,
+                        renameable: artifact.canEdit !== false,
+                    },
+                    artifact.image?.icon ?? artifact.image !== null,
+                );
+            }
+        }
+    };
+    // The picker an "Edit" opens, hung where its menu or button stood. Its
     // name and picture are read live, so the server's answer redraws them.
     const iconPicker = entityAvatarsSnapshot.picker;
     const iconPickerFace = (():
@@ -6397,7 +6528,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         const target = iconPicker?.target;
         switch (target?.kind) {
             case "task": {
-                const task = active?.tasks?.find((entry) => entry.id === target.taskId);
+                const task =
+                    active && tasksShown(active).find((entry) => entry.id === target.taskId);
                 const workspace = active?.session?.workspace;
                 return {
                     key: `task:${target.taskId}`,
@@ -6512,6 +6644,27 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             : undefined,
                 };
             }
+            // A vault wears a picture of its own or its glyph, and its server
+            // keeps the Policy vault's name.
+            case "vault": {
+                const vault = surfaceCatalog.surfaces.find(
+                    (entry) => entry.id === target.surfaceId,
+                );
+                return {
+                    key: `vault:${target.surfaceId}`,
+                    title: vault?.name ?? target.name,
+                    face: vault?.image
+                        ? { imageUrl: vault.image.url }
+                        : { icon: "vault", tint: "blue" },
+                    rename:
+                        entityAvatars &&
+                        vault?.policyVault !== true &&
+                        vault?.access !== "read" &&
+                        target.renameable !== false
+                            ? (name) => entityAvatars.vaultRename(target.surfaceId, name)
+                            : undefined,
+                };
+            }
             case "artifact":
                 return {
                     key: `artifact:${target.artifactId}`,
@@ -6590,6 +6743,16 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 source={entityPictureCrop.view}
             />
         ) : null;
+    // Edit is offered on open screens as well as in the sidebar, so its picker
+    // belongs to the window: a hidden sidebar, or a window without one, still
+    // shows it. The pane beside shares the window's stores and draws none.
+    const windowEntityPicker =
+        props.pane === "beside" ? null : (
+            <>
+                {entityIconPicker}
+                {entityCropDialog}
+            </>
+        );
     const sidebarFooter = (
         <SidebarFooter
             bugReport={
@@ -6689,8 +6852,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                     : sidebarLayoutStore.failureDismiss()
                         }
                     />
-                    {entityIconPicker}
-                    {entityCropDialog}
                     {announcement && !mutationFailure ? (
                         <SidebarAnnouncement
                             body={announcement.body}
@@ -6803,6 +6964,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         const artifactIds = sidebarIdsOf("artifact");
         if (artifactIds.length > 0)
             sidebarArtifactTitlesStore.request(artifactIds as HappyAgentArtifactId[]);
+        const spaceIds = sidebarIdsOf("space");
+        if (spaceIds.length > 0) spaces?.detailsRequest(spaceIds);
         const agentIds = sidebarIdsOf("agent");
         if (agentIds.length > 0) sidebarAgentTitlesStore?.request(agentIds);
     }
@@ -7056,6 +7219,36 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         const key = sidebarLayoutKeyOf(rowId) ?? rowId;
         return key.startsWith("space:") ? key.slice("space:".length) : undefined;
     };
+    /**
+     * What Edit changes on a row that stands for a Happy Space, an automaton,
+     * an artifact or a vault. A bot's and a task's Edit is among the items of
+     * `rowMenuItems`, and a channel's and a project's among their own.
+     */
+    const rowEditSubject = (rowId: string): EntityEditSubject | undefined => {
+        const spaceId = spaceIdOfRow(rowId);
+        if (spaceId !== undefined)
+            return {
+                kind: "space",
+                space: {
+                    id: spaceId,
+                    title:
+                        navigation.titles.get(spaceId) ||
+                        sidebarLayout.shared.get(`space:${spaceId}`)?.title ||
+                        t().app.spaces.space,
+                },
+            };
+        const automatonId = automatonRowParse(rowId);
+        if (automatonId !== undefined) return { kind: "automaton", id: automatonId };
+        const key = sidebarLayoutKeyOf(rowId);
+        if (key?.startsWith("surface:")) return { kind: "vault", id: key.slice("surface:".length) };
+        if (key?.startsWith("artifact:")) {
+            const id = key.slice("artifact:".length) as HappyAgentArtifactId;
+            const artifact = sidebarArtifactTitles.get(id);
+            if (artifact?.type === "ready" && artifact.status === "active")
+                return { kind: "artifact", artifact: { ...artifact, id } };
+        }
+        return undefined;
+    };
     const rowMenuItemsOf = (item: SidebarItem): MenuItem[] => {
         const entry = messagingEntryOf(item.id);
         if (entry)
@@ -7074,28 +7267,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         // A project's name and icon are its owner's alone; nobody else is offered them.
         const serverProject = serverProjectOfRow(item.id);
         if (serverProject !== undefined)
-            return entityAvatars && serverProjectOwned(serverProject) ? [editMenuItem()] : [];
-        // A Happy Space is offered an icon of its own; the server refuses
-        // whoever may not change it, and says why.
-        const spaceId = spaceIdOfRow(item.id);
-        if (spaceId !== undefined)
-            return entityAvatars ? [editMenuItem(navigation.locked.has(spaceId))] : [];
-        // An automaton's icon is its owner's or the server owner's to change.
-        const automatonId = automatonRowParse(item.id);
-        if (automatonId !== undefined) {
-            const automaton = automata.automata.find((entry) => entry.id === automatonId);
-            return automaton && entityAvatars?.everywhereOffered()
-                ? [
-                      editMenuItem(
-                          typeof automaton.canEdit === "boolean" ||
-                              typeof automaton.canRename === "boolean"
-                              ? automaton.canEdit !== true && automaton.canRename !== true
-                              : !messaging.owner &&
-                                    (automaton.owner === null ||
-                                        automaton.owner !== messaging.viewerId),
-                      ),
-                  ]
-                : [];
+            return entityAvatars && serverProjectOwned(serverProject) ? [entityEditMenuItem()] : [];
+        const subject = rowEditSubject(item.id);
+        if (subject !== undefined) {
+            const edit = entityEditOf(subject);
+            return edit ? [entityEditMenuItem(edit.disabled)] : [];
         }
         const row = happyAgentItemParse(item.id);
         const happyAgent = happyAgentOf(row.happyAgentId);
@@ -7114,7 +7290,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             rowMenuItems(
                 happyAgent.projects,
                 happyAgent.bots,
-                happyAgent.tasks ?? [],
+                tasksShown(happyAgent),
                 { ...item, id: row.id },
                 happyAgentTaskCreateSupported(happyAgent),
                 props.attention
@@ -7122,6 +7298,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     : undefined,
                 happyAgent.happyCloud === true,
                 happyAgent.session?.entityAvatars?.() !== undefined,
+                happyAgent.taskVisiting?.id,
             ),
             props.onChatWindowOpen !== undefined,
         );
@@ -7136,32 +7313,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             if (actionId === ROW_MENU_EDIT) serverProjectEdit(serverProject, at);
             return;
         }
-        const spaceId = spaceIdOfRow(item.id);
-        if (spaceId !== undefined && entityAvatars && actionId === ROW_MENU_EDIT)
-            return entityIconChange(
-                entityAvatars,
-                {
-                    kind: "space",
-                    spaceId,
-                    name: navigation.titles.get(spaceId) || t().app.spaces.space,
-                },
-                at,
-                navigation.icons.get(spaceId) ?? navigation.avatars.has(spaceId),
-            );
-        const automatonId = automatonRowParse(item.id);
-        const automaton = automata.automata.find((entry) => entry.id === automatonId);
-        if (automaton && entityAvatars && actionId === ROW_MENU_EDIT)
-            return entityIconChange(
-                entityAvatars,
-                {
-                    kind: "automaton",
-                    automatonId: automaton.id,
-                    name: automaton.name,
-                    avatar: automaton.avatar,
-                },
-                at,
-                automaton.avatar?.icon ?? automaton.avatar !== null,
-            );
+        const subject = rowEditSubject(item.id);
+        if (subject !== undefined && actionId === ROW_MENU_EDIT)
+            return entityEditOf(subject)?.open(at);
         const entry = messagingEntryOf(item.id);
         if (entry && active && actionId === MENU_CHAT_WINDOW_OPEN)
             return props.onChatWindowOpen?.({
@@ -7250,7 +7404,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     .catch(() => undefined);
             return;
         }
-        const task = happyAgent.tasks?.find((entry) => entry.workspaceId === row.id);
+        const task = tasksShown(happyAgent).find((entry) => entry.workspaceId === row.id);
         if (task) {
             // No navigation here either way: the row goes at once, and
             // the workspace reports that so the reader leaves with it.
@@ -7909,7 +8063,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     const happyAgent = happyAgentOf(row.happyAgentId);
                     const workspace = happyAgent?.session?.workspace;
                     if (happyAgent?.status !== "connected" || !workspace) return;
-                    const task = happyAgent.tasks?.find((entry) => entry.workspaceId === row.id);
+                    const task = tasksShown(happyAgent).find(
+                        (entry) => entry.workspaceId === row.id,
+                    );
                     if (task) {
                         void workspace.taskRename(task.id, name).catch(() => undefined);
                         return;
@@ -9789,8 +9945,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             ].join("\u0000")}
         >
             <ThisComputerContext value={thisComputer}>
-                {feedViews(feedRouted)}
-                {feedRouted ? null : pageSided(routed)}
+                <EntityEditContext value={entityEditOf}>
+                    {feedViews(feedRouted)}
+                    {feedRouted ? null : pageSided(routed)}
+                </EntityEditContext>
             </ThisComputerContext>
         </RenderErrorBoundary>
     );
@@ -10109,6 +10267,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                                                     {windowDialogs}
                                                                                     {
                                                                                         pictureCropDialogs
+                                                                                    }
+                                                                                    {
+                                                                                        windowEntityPicker
                                                                                     }
                                                                                     {/* Making a Surface is the sidebar's, so it belongs to the window
                 like the dialogs above, on whatever route is showing. */}
@@ -11658,6 +11819,7 @@ function HappyAgentSurfaceContent(props: {
                     clock={props.clock}
                     {...(props.artifactPage ? { artifactPage: props.artifactPage } : {})}
                     store={props.surfaces.vault(surface.id)}
+                    surfaceId={surface.id}
                     surface={view}
                     {...(catalog.viewer ? { viewer: catalog.viewer } : {})}
                 />
@@ -12008,6 +12170,7 @@ function HappyAgentFilesSurface(props: {
                             {...(props.artifactPage ? { artifactPage: props.artifactPage } : {})}
                             place={(itemId) => props.onPlaceOpen(shown.surface.id, itemId)}
                             store={props.surfaces.vault(shown.surface.id)}
+                            surfaceId={shown.surface.id}
                             surface={surfaceViewOf(catalog, shown.surface)}
                             {...(catalog.viewer ? { viewer: catalog.viewer } : {})}
                         />
@@ -12042,6 +12205,7 @@ function HappyAgentVaultSurface(props: {
     /** Who else is looking at it, for its header. */
     viewers?: ReactNode;
     store: HappyAgentVaultStore;
+    surfaceId: HappyAgentSurfaceId;
     surface: HappyAgentSurfaceView;
     viewer?: { readonly userId: string | null };
     artifactPage?: HtmlPreviewRenderer;
@@ -12138,6 +12302,7 @@ function HappyAgentVaultSurface(props: {
             onVersionRestore={store.versionRestore}
             now={now}
             surface={props.surface}
+            surfaceId={props.surfaceId}
             thumbnailOf={store.thumbnailOf}
             vault={vault}
         />
@@ -16213,6 +16378,17 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 }
             />
         ) : null;
+    /** Edit for the bot or task whose own chat the header stands over; a draft has nothing to edit yet. */
+    const chatEditSubject: EntityEditSubject | undefined =
+        openBot !== undefined && openBot.conversation.id === props.chatId
+            ? { kind: "bot", id: openBot.id }
+            : openTask !== undefined && openTask.draft !== true
+              ? { kind: "task", id: openTask.id }
+              : undefined;
+    const chatEdit =
+        chatEditSubject !== undefined && mainConversationShown ? (
+            <EntityEditButton subject={chatEditSubject} />
+        ) : null;
     const taskHeaderPeople = (
         <>
             {previewStore !== undefined && taskPanes !== undefined ? (
@@ -16230,6 +16406,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     variant={archiveStatus === "archived" ? "neutral" : "warning"}
                 />
             ) : null}
+            {chatEdit}
             {chatShare}
             {props.chatId !== undefined && mainConversationShown ? (
                 <HappyAgentViewersSlot
@@ -16672,6 +16849,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                         props.chatId !== undefined &&
                                         mainConversationShown ? (
                                             <>
+                                                {chatEdit}
                                                 {chatShare}
                                                 <HappyAgentViewersSlot
                                                     target={{

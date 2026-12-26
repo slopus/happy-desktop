@@ -1,5 +1,5 @@
 import { formatList, t } from "happy-desktop-i18n";
-import { useSyncExternalStore, type ReactNode } from "react";
+import { use, useSyncExternalStore, type ReactNode } from "react";
 import {
     HAPPY_AGENT_AUTOMATON_INSTRUCTIONS_MAX_BYTES,
     HAPPY_AGENT_CANVAS_BASE_ID,
@@ -34,6 +34,8 @@ import {
     Button,
     ComposerModelControl,
     EmptyState,
+    EntityEditButton,
+    EntityEditContext,
     HappyAgentAutomatonPage,
     HappyAgentAutomationsPage,
     HappyAgentBotSettingsDialog,
@@ -426,6 +428,8 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
         props.workspace.get,
     );
     const id = happyAgentAutomatonIdRead(props.automatonId);
+    const editable =
+        use(EntityEditContext)({ kind: "automaton", id: props.automatonId }) !== undefined;
     const automaton =
         id === undefined ? undefined : snapshot.automata.find((entry) => entry.id === id);
     // Its tree's open activities: its root agent's, and its subtasks' and helpers'.
@@ -675,13 +679,14 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
     const shares = props.shares;
     // Being on screen is what says the reader views it, and marks a share of it seen.
     const headerControls =
-        props.viewers || (shares && automaton.canShare) ? (
+        editable || props.viewers || (shares && automaton.canShare) ? (
             <>
                 <HappyAgentViewersSlot
                     compact
                     target={{ type: "automaton", id: automaton.id }}
                     viewers={props.viewers}
                 />
+                <EntityEditButton subject={{ kind: "automaton", id: automaton.id }} />
                 {shares ? (
                     <ShareButton
                         onClick={() => shares.shareOpen(happyAgentShareAutomatonTarget(automaton))}

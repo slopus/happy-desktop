@@ -3,6 +3,8 @@ import type { HappyAgentAutomatonStatus } from "happy-desktop-state";
 import { Avatar } from "../../Avatar";
 import { Banner } from "../../Banner";
 import { EmptyState } from "../../EmptyState";
+import { EntityEditMenu } from "../../EntityEdit";
+import type { EntityIconTile } from "../../EntityIconImage";
 import {
     HappyAgentActivityStatusPill,
     happyAgentActivityUpdatedText,
@@ -19,6 +21,8 @@ export interface HappyAgentAutomationsPageEntry {
     /** Its face: its picture, else the placeholder its id picks, else its initials. */
     readonly initials: string;
     readonly imageUrl?: string;
+    /** The tile an entity icon is drawn on, which is the whole face for an emoji. */
+    readonly imageTile?: EntityIconTile;
     readonly placeholderSeed?: string;
     /** Where it stands, as its agents last wrote it. */
     readonly status: HappyAgentAutomatonStatus;
@@ -126,53 +130,61 @@ function AutomationRow(props: {
     const status = automation.status;
     return (
         <div className="happy-automations__item" role="listitem">
-            <button
-                className="happy-automation-row"
-                data-happy-desktop-ui="automation-row"
-                data-state={status.state}
-                onClick={() => props.onOpen(automation.id)}
-                type="button"
-            >
-                <Avatar
-                    initials={automation.initials}
-                    size="sm"
-                    type="agent"
-                    {...(automation.imageUrl ? { imageUrl: automation.imageUrl } : {})}
-                    {...(automation.placeholderSeed
-                        ? { placeholderSeed: automation.placeholderSeed }
-                        : {})}
-                />
-                <span className="happy-automation-row__text">
-                    <span className="happy-automation-row__heading">
-                        <span className="happy-automation-row__name">{automation.name}</span>
-                        {automation.audience ? (
-                            <span
-                                aria-label={automation.audience.label}
-                                className="happy-automation-row__lock"
-                                title={t().surfaces.automations.audienceTitle({
-                                    label: automation.audience.label,
-                                    detail: automation.audience.detail,
-                                })}
-                            >
-                                <Icon name="lock" size={12} />
+            <EntityEditMenu subject={{ kind: "automaton", id: automation.id }}>
+                {(onContextMenu) => (
+                    <button
+                        className="happy-automation-row"
+                        data-happy-desktop-ui="automation-row"
+                        data-state={status.state}
+                        onClick={() => props.onOpen(automation.id)}
+                        onContextMenu={onContextMenu}
+                        type="button"
+                    >
+                        <Avatar
+                            initials={automation.initials}
+                            size="sm"
+                            type="agent"
+                            {...(automation.imageUrl ? { imageUrl: automation.imageUrl } : {})}
+                            {...(automation.imageTile ? { imageTile: automation.imageTile } : {})}
+                            {...(automation.placeholderSeed
+                                ? { placeholderSeed: automation.placeholderSeed }
+                                : {})}
+                        />
+                        <span className="happy-automation-row__text">
+                            <span className="happy-automation-row__heading">
+                                <span className="happy-automation-row__name">
+                                    {automation.name}
+                                </span>
+                                {automation.audience ? (
+                                    <span
+                                        aria-label={automation.audience.label}
+                                        className="happy-automation-row__lock"
+                                        title={t().surfaces.automations.audienceTitle({
+                                            label: automation.audience.label,
+                                            detail: automation.audience.detail,
+                                        })}
+                                    >
+                                        <Icon name="lock" size={12} />
+                                    </span>
+                                ) : null}
                             </span>
-                        ) : null}
-                    </span>
-                    <span className="happy-automation-row__status" title={status.summary}>
-                        {status.title}
-                    </span>
-                </span>
-                <span className="happy-automation-row__trailing">
-                    <HappyAgentActivityStatusPill
-                        outcome={status.outcome}
-                        state={status.state}
-                        status={status.status}
-                    />
-                    <span className="happy-automation-row__time">
-                        {happyAgentActivityUpdatedText(status.updatedAt, props.now)}
-                    </span>
-                </span>
-            </button>
+                            <span className="happy-automation-row__status" title={status.summary}>
+                                {status.title}
+                            </span>
+                        </span>
+                        <span className="happy-automation-row__trailing">
+                            <HappyAgentActivityStatusPill
+                                outcome={status.outcome}
+                                state={status.state}
+                                status={status.status}
+                            />
+                            <span className="happy-automation-row__time">
+                                {happyAgentActivityUpdatedText(status.updatedAt, props.now)}
+                            </span>
+                        </span>
+                    </button>
+                )}
+            </EntityEditMenu>
         </div>
     );
 }

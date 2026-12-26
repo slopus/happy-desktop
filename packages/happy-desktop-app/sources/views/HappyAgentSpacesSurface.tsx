@@ -21,6 +21,7 @@ import {
     HappyAgentSpaceViewer,
     SpaceManagement,
     ShareButton,
+    EntityEditButton,
 } from "happy-desktop-ui";
 import { HappyAgentViewersSlot } from "./HappyAgentViewersSlot";
 
@@ -93,6 +94,11 @@ function SpaceCatalog(props: SpacesProps) {
             <HappyAgentSpacesPage
                 catalog={catalog}
                 onManage={store.managementOpen}
+                faceOf={(space) => {
+                    const worn = props.spaces.avatarOf(space);
+                    const imageTile = happyAgentEntityTile(worn?.icon);
+                    return worn && { imageUrl: worn.url, ...(imageTile ? { imageTile } : {}) };
+                }}
                 onLibraryOpen={props.onLibraryOpen}
                 team={props.team}
                 time={props.time}
@@ -220,6 +226,7 @@ function SpaceViewer(props: SpacesProps & { store: HappyAgentSpaceViewerStore })
                             viewers={props.viewers}
                         />
                     ) : null}
+                    {space ? <EntityEditButton subject={{ kind: "space", space }} /> : null}
                     {link && !(shares && space) ? (
                         <CopyButton
                             glyph={(copied) => <Icon name={copied ? "check" : "link"} size={14} />}

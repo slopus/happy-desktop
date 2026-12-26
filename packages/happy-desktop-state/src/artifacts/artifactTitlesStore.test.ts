@@ -23,6 +23,7 @@ function artifact(latestVersion: number, extra: Record<string, unknown>): Artifa
 function open(options: { readonly covers: boolean; readonly answers: Artifact[] }) {
     const reads: number[] = [];
     const client = {
+        endpoint: "https://daemon",
         getArtifact: async () => {
             const answer = options.answers[Math.min(reads.length, options.answers.length - 1)]!;
             reads.push(answer.latestVersion);
@@ -88,6 +89,7 @@ it("reads the latest version's cover, summary, and background", async () => {
         summary: "Revenue up 18% QoQ.\n\nEnterprise seats led.",
         background: "#16171c",
         live: null,
+        image: null,
     });
 });
 
@@ -156,5 +158,63 @@ it("reads the artifact again when a new version may name another cover", async (
             aspect: "square",
             url: "https://daemon/v0/artifacts/artifact-1/versions/2/files/chart.png",
         },
+    });
+});
+
+it("keeps an artifact's own picture and whether the reader may change it", async () => {
+    const icon = {
+        kind: "icon",
+        source: "catalog",
+        name: "rocket",
+        color: "#4a90d9",
+        thumbhash: "icon-hash",
+    };
+    const store = open({
+        covers: false,
+        answers: [artifact(3, { image: { thumbhash: "first" }, canEdit: false, version: "v1" })],
+    });
+    await until(() => store.titles.get().has(ID));
+    expect(store.titles.get().get(ID)).toMatchObject({
+        image: { thumbhash: "first" },
+        canEdit: false,
+    });
+
+    const changes = {
+        latestVersion: 3,
+        title: "Q3 report",
+        entry: { path: "index.md", mimeType: "text/markdown", size: 10, sha256: "a".repeat(64) },
+        fileCount: 1,
+        size: 10,
+        updatedBy: { type: "user", userId: null },
+        updatedSource: null,
+        updatedAt: 2,
+    };
+    const updated = (version: string, extra: Record<string, unknown>) =>
+        store.sync.writer.updateReceived({
+            kind: "event",
+            event: {
+                type: "artifact.updated",
+                payload: {
+                    artifactId: ID,
+                    previousVersion: "v1",
+                    version,
+                    changes: { ...changes, ...extra },
+                },
+            },
+        } as never);
+    updated("v2", { image: { thumbhash: "icon-hash" }, avatar: icon });
+    await until(() => {
+        const held = store.titles.get().get(ID);
+        return held?.type === "ready" && held.title === "Q3 report";
+    });
+    // The new icon and name are drawn at once, and the right to change it is kept.
+    expect(store.titles.get().get(ID)).toMatchObject({
+        image: { icon: { kind: "icon", name: "rocket" } },
+        canEdit: false,
+    });
+    updated("v3", { image: null, avatar: null });
+    await until(() => {
+        const held = store.titles.get().get(ID);
+        return held?.type === "ready" && held.image === null;
     });
 });

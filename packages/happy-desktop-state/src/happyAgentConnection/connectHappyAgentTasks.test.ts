@@ -179,6 +179,38 @@ it("keeps tasks and memberships current from the realtime events", async () => {
     expect(taskIn(watch.tasks, "task_b")?.name).toBe("Beta");
 });
 
+it("says at once what the viewer may do with a task just created, whatever its event leaves out", async () => {
+    const daemon = fakeHappyAgentDaemonCreate();
+    daemon.profileSet({ userId: "usrme", name: "Me" });
+    const { watch } = harnessOpen(daemon);
+    await vi.waitFor(() => expect(daemon.streamLiveCount()).toBe(1));
+    // The read that settles it never answers here, so the event alone speaks.
+    daemon.pause("getTask");
+    const created = (id: string, ownerUserId: string, says: { readonly canEdit?: boolean }) => {
+        const { canArchive: _omitted, ...task } = daemon.taskSeed({ id, ownerUserId });
+        daemon.eventEmit("task.created", { task: { ...task, ...says } });
+        return vi.waitFor(() => expect(taskIn(watch.tasks, id)).toBeDefined());
+    };
+
+    await created("task_mine", "usrme", {});
+    expect(taskIn(watch.tasks, "task_mine")).toMatchObject({ canArchive: true, canEdit: true });
+
+    // Someone else's is not claimed for the viewer.
+    await created("task_theirs", "usrann", {});
+    expect(taskIn(watch.tasks, "task_theirs")?.canArchive).toBe(false);
+    expect(taskIn(watch.tasks, "task_theirs")?.canEdit).toBeUndefined();
+
+    // The server's own answer stands over any guess, and over a later silence.
+    await created("task_told", "usrme", { canEdit: false });
+    expect(taskIn(watch.tasks, "task_told")?.canEdit).toBe(false);
+    const { canArchive: _omitted, ...told } = daemon.taskGet("task_told");
+    daemon.eventEmit("task.created", {
+        task: { ...told, name: "Renamed", version: daemon.versionNext() },
+    });
+    await vi.waitFor(() => expect(taskIn(watch.tasks, "task_told")?.name).toBe("Renamed"));
+    expect(taskIn(watch.tasks, "task_told")?.canEdit).toBe(false);
+});
+
 it("stays read after opening a task the bootstrap listed as unread for the viewer", async () => {
     const daemon = fakeHappyAgentDaemonCreate();
     const task = daemon.taskSeed({

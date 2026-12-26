@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { EntityEditButton, EntityEditContext, EntityEditMenu } from "../../src/EntityEdit";
 import {
     EntityIconPicker,
     type EntityIconPickerEmoji,
@@ -395,6 +396,39 @@ export function EntityIconPickerPage() {
                     <div data-shot="channel-menu" style={{ display: "flex" }}>
                         <Menu items={channelMenu} width={232} />
                     </div>
+                </Specimen>
+                <Specimen
+                    detail="Small ghost control in a header · greyed out, never hidden, for who may not change it · small control with its name in a dialog"
+                    label="Edit on an open screen"
+                    number="EIP-10"
+                    stage="app"
+                >
+                    <div
+                        data-shot="edit-buttons"
+                        style={{ alignItems: "center", display: "flex", gap: "12px" }}
+                    >
+                        {[false, true].map((disabled) => (
+                            <EntityEditContext
+                                key={String(disabled)}
+                                value={() => ({ disabled, open: () => undefined })}
+                            >
+                                <EntityEditButton subject={{ kind: "bot", id: "bot-1" }} />
+                                <EntityEditButton subject={{ kind: "bot", id: "bot-1" }} text />
+                            </EntityEditContext>
+                        ))}
+                    </div>
+                </Specimen>
+                <Specimen
+                    detail="a list row's context menu · right-click the row"
+                    label="Edit on a list row"
+                    number="EIP-11"
+                    stage="app"
+                >
+                    <EntityEditContext value={() => ({ disabled: false, open: () => undefined })}>
+                        <EntityEditMenu subject={{ kind: "vault", id: "vault-1" }}>
+                            {(onContextMenu) => <div onContextMenu={onContextMenu}>Files</div>}
+                        </EntityEditMenu>
+                    </EntityEditContext>
                 </Specimen>
             </div>
         </ComponentPage>

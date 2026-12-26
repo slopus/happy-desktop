@@ -35,6 +35,7 @@ function title(overrides: Partial<Extract<HappyAgentArtifactTitle, { type: "read
         cover: null,
         summary: null,
         background: null,
+        image: null,
         live: null,
         ...overrides,
     } satisfies HappyAgentArtifactTitle;

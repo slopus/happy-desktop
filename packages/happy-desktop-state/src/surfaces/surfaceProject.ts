@@ -227,6 +227,8 @@ export function happyAgentSurfaceProject(endpoint: string, surface: Surface): Ha
         // A daemon from before creators leaves the field out; that credits nobody.
         creatorUserId: surface.creatorUserId ?? null,
         ...(surface.target === undefined ? {} : { target: targetProject(surface.target) }),
+        ...(surface.access === undefined ? {} : { access: surface.access }),
+        ...(surface.policyVault === true ? { policyVault: true as const } : {}),
         // A daemon from before Surface chats leaves the field out; that is no chat.
         chatAgentId: (surface.chatAgentId ?? null) as HappyAgentSessionId | null,
         version: surface.version,

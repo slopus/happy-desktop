@@ -97,6 +97,13 @@ export const surfacePromptDocumentSchema = Type.Object(
 export type SurfacePromptDocument = Static<typeof surfacePromptDocumentSchema>;
 
 export const surfaceSchema = Type.Object({
+    /**
+     * Vaults on Happy Cloud only: whether the caller may change what is in it. Resolved on read,
+     * so events omit it.
+     */
+    access: Type.Optional(Type.Union([Type.Literal("read"), Type.Literal("write")])),
+    /** The team's older Policy vault, whose name never changes; resolved on read, as `access` is. */
+    policyVault: Type.Optional(Type.Boolean()),
     /** One persistent contextual chat, or null before first open; older daemons omit it. */
     chatAgentId: Type.Optional(Nullable(cuid2Schema)),
     /** Immutable creator; null means unattributed or standalone. Older daemons omit it. */

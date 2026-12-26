@@ -8,6 +8,7 @@ import { ArtifactMemoryPrompt } from "../artifacts/HappyAgentArtifactViewer";
 import { Avatar } from "../../Avatar";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
+import { EntityEditButton } from "../../EntityEdit";
 import { ShareButton } from "../../shareMenu";
 import { Checkbox } from "../../Checkbox";
 import { CopyButton } from "../../CopyButton";
@@ -412,6 +413,12 @@ export function SpaceManagement(props: SpaceManagementProps) {
                                     </div>
                                 )}
                                 <div className="happy-space-dialog__tools">
+                                    {/* The picker opens over the window, so the dialog gives way. */}
+                                    <EntityEditButton
+                                        onOpen={onClose}
+                                        subject={{ kind: "space", space }}
+                                        text
+                                    />
                                     {props.onShare && <ShareButton onClick={props.onShare} text />}
                                     {space.sharing && (
                                         <Button

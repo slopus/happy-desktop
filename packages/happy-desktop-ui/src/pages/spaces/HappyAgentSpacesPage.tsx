@@ -13,6 +13,8 @@ import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import { ShareButton } from "../../shareMenu";
 import { EmptyState } from "../../EmptyState";
+import { EntityEditMenu } from "../../EntityEdit";
+import type { EntityIconTile } from "../../EntityIconImage";
 import { SegmentedControl } from "../../SegmentedControl";
 import { SearchField } from "../../TitleBar";
 import { ArtifactHeader } from "../artifacts/ArtifactHeader";
@@ -39,6 +41,10 @@ export interface HappyAgentSpacesPageProps {
      * share it into people's recents (`canShare`). Absent, no row offers it.
      */
     readonly onShare?: (id: string, title: string) => void;
+    /** The picture or icon a Space wears; absent, or for one with none, it wears the Space glyph. */
+    readonly faceOf?: (
+        space: HappyAgentSpace,
+    ) => { readonly imageUrl: string; readonly imageTile?: EntityIconTile } | undefined;
 }
 
 const ROW_HEIGHT = 60;
@@ -152,6 +158,7 @@ export function HappyAgentSpacesPage(props: HappyAgentSpacesPageProps) {
                                             ? words.you
                                             : members.get(space.ownerUserId);
                                     const preview = space.publishedVersion === null;
+                                    const face = props.faceOf?.(space);
                                     const facts = [
                                         owner,
                                         visibility(space),
@@ -160,119 +167,143 @@ export function HappyAgentSpacesPage(props: HappyAgentSpacesPageProps) {
                                         .filter(Boolean)
                                         .join(" · ");
                                     return (
-                                        <div
+                                        <EntityEditMenu
                                             key={space.id}
-                                            className="happy-spaces__row"
-                                            data-happy-desktop-ui="space-row"
-                                            style={{ height: row.size }}
+                                            subject={{ kind: "space", space }}
                                         >
-                                            <button
-                                                className="happy-agent-artifact-row"
-                                                type="button"
-                                                onClick={() => props.onOpen(space.id, preview)}
-                                                aria-label={
-                                                    preview
-                                                        ? words.previewNamed({ title: space.title })
-                                                        : words.openNamed({ title: space.title })
-                                                }
-                                            >
-                                                <Avatar
-                                                    initials=""
-                                                    icon="space"
-                                                    size="md"
-                                                    type="agent"
-                                                    tint="indigo"
-                                                />
-                                                <span className="happy-agent-artifact-row__text">
-                                                    <span className="happy-agent-artifact-row__headline">
-                                                        <span
-                                                            className="happy-agent-artifact-row__title"
-                                                            title={space.title}
-                                                        >
-                                                            {space.title}
-                                                        </span>
-                                                        {space.draftVersion !== null &&
-                                                            space.sharing && (
-                                                                <Badge
-                                                                    variant="neutral"
-                                                                    label={
-                                                                        preview
-                                                                            ? words.draft
-                                                                            : words.draftAvailable
-                                                                    }
-                                                                />
-                                                            )}
-                                                    </span>
-                                                    <span className="happy-agent-artifact-row__meta">
-                                                        <span
-                                                            className="happy-agent-artifact-row__meta-part"
-                                                            title={facts}
-                                                        >
-                                                            {facts}
-                                                        </span>
-                                                    </span>
-                                                </span>
-                                                <span className="happy-agent-artifact-row__version">
-                                                    {words.versionShort({
-                                                        version: String(
-                                                            space.publishedVersion ??
-                                                                space.draftVersion ??
-                                                                "",
-                                                        ),
-                                                    })}
-                                                </span>
-                                            </button>
-                                            {space.joined !== undefined && (
-                                                <Button
-                                                    size="small"
-                                                    width={84}
-                                                    icon={space.joined ? "check" : "plus"}
-                                                    variant={space.joined ? "ghost" : "secondary"}
-                                                    disabled={!props.online}
-                                                    aria-label={
-                                                        space.joined
-                                                            ? words.leaveNamed({
-                                                                  title: space.title,
-                                                              })
-                                                            : words.joinNamed({
-                                                                  title: space.title,
-                                                              })
-                                                    }
-                                                    title={
-                                                        space.joined
-                                                            ? words.leaveSpace
-                                                            : words.joinSpace
-                                                    }
-                                                    loading={catalog.changing.has(space.id)}
-                                                    onClick={() =>
-                                                        props.onMembershipChange(
-                                                            space.id,
-                                                            !space.joined,
-                                                        )
-                                                    }
+                                            {(onContextMenu) => (
+                                                <div
+                                                    className="happy-spaces__row"
+                                                    data-happy-desktop-ui="space-row"
+                                                    onContextMenu={onContextMenu}
+                                                    style={{ height: row.size }}
                                                 >
-                                                    {space.joined ? words.joined : words.join}
-                                                </Button>
+                                                    <button
+                                                        className="happy-agent-artifact-row"
+                                                        type="button"
+                                                        onClick={() =>
+                                                            props.onOpen(space.id, preview)
+                                                        }
+                                                        aria-label={
+                                                            preview
+                                                                ? words.previewNamed({
+                                                                      title: space.title,
+                                                                  })
+                                                                : words.openNamed({
+                                                                      title: space.title,
+                                                                  })
+                                                        }
+                                                    >
+                                                        <Avatar
+                                                            initials=""
+                                                            size="md"
+                                                            type="agent"
+                                                            {...(face ?? {
+                                                                icon: "space",
+                                                                tint: "indigo",
+                                                            })}
+                                                        />
+                                                        <span className="happy-agent-artifact-row__text">
+                                                            <span className="happy-agent-artifact-row__headline">
+                                                                <span
+                                                                    className="happy-agent-artifact-row__title"
+                                                                    title={space.title}
+                                                                >
+                                                                    {space.title}
+                                                                </span>
+                                                                {space.draftVersion !== null &&
+                                                                    space.sharing && (
+                                                                        <Badge
+                                                                            variant="neutral"
+                                                                            label={
+                                                                                preview
+                                                                                    ? words.draft
+                                                                                    : words.draftAvailable
+                                                                            }
+                                                                        />
+                                                                    )}
+                                                            </span>
+                                                            <span className="happy-agent-artifact-row__meta">
+                                                                <span
+                                                                    className="happy-agent-artifact-row__meta-part"
+                                                                    title={facts}
+                                                                >
+                                                                    {facts}
+                                                                </span>
+                                                            </span>
+                                                        </span>
+                                                        <span className="happy-agent-artifact-row__version">
+                                                            {words.versionShort({
+                                                                version: String(
+                                                                    space.publishedVersion ??
+                                                                        space.draftVersion ??
+                                                                        "",
+                                                                ),
+                                                            })}
+                                                        </span>
+                                                    </button>
+                                                    {space.joined !== undefined && (
+                                                        <Button
+                                                            size="small"
+                                                            width={84}
+                                                            icon={space.joined ? "check" : "plus"}
+                                                            variant={
+                                                                space.joined ? "ghost" : "secondary"
+                                                            }
+                                                            disabled={!props.online}
+                                                            aria-label={
+                                                                space.joined
+                                                                    ? words.leaveNamed({
+                                                                          title: space.title,
+                                                                      })
+                                                                    : words.joinNamed({
+                                                                          title: space.title,
+                                                                      })
+                                                            }
+                                                            title={
+                                                                space.joined
+                                                                    ? words.leaveSpace
+                                                                    : words.joinSpace
+                                                            }
+                                                            loading={catalog.changing.has(space.id)}
+                                                            onClick={() =>
+                                                                props.onMembershipChange(
+                                                                    space.id,
+                                                                    !space.joined,
+                                                                )
+                                                            }
+                                                        >
+                                                            {space.joined
+                                                                ? words.joined
+                                                                : words.join}
+                                                        </Button>
+                                                    )}
+                                                    {props.onShare && (
+                                                        <ShareButton
+                                                            onClick={() =>
+                                                                props.onShare?.(
+                                                                    space.id,
+                                                                    space.title,
+                                                                )
+                                                            }
+                                                        />
+                                                    )}
+                                                    <Button
+                                                        size="small"
+                                                        variant="ghost"
+                                                        icon="more"
+                                                        iconOnly
+                                                        aria-label={words.manageNamed({
+                                                            title: space.title,
+                                                        })}
+                                                        title={words.spaceOptions}
+                                                        onClick={() =>
+                                                            props.onManage(space.id, preview)
+                                                        }
+                                                    />
+                                                </div>
                                             )}
-                                            {props.onShare && (
-                                                <ShareButton
-                                                    onClick={() =>
-                                                        props.onShare?.(space.id, space.title)
-                                                    }
-                                                />
-                                            )}
-                                            <Button
-                                                size="small"
-                                                variant="ghost"
-                                                icon="more"
-                                                iconOnly
-                                                aria-label={words.manageNamed({
-                                                    title: space.title,
-                                                })}
-                                                title={words.spaceOptions}
-                                                onClick={() => props.onManage(space.id, preview)}
-                                            />
-                                        </div>
+                                        </EntityEditMenu>
                                     );
                                 })}
                             </div>

@@ -3565,16 +3565,21 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     ...event.payload.task,
                     agent: agentCarriedNewest(event.payload.task.agent),
                 };
-                // The event carries no `canArchive`: that answer is the caller's
-                // own and only the task route states it. The task is listed at
-                // once and read whole for the rest.
+                // What the caller may do is their own answer, which the event
+                // may leave out: the answer held stands, else the owner may do
+                // both. The task is listed at once and read whole for the rest.
+                const owned =
+                    task.ownerUserId != null && task.ownerUserId === currentUserId
+                        ? true
+                        : undefined;
+                const canArchive = task.canArchive ?? held?.canArchive ?? owned;
+                const canEdit = task.canEdit ?? held?.canEdit ?? owned;
                 groupsStore.setState((state) => ({
-                    tasks: replaceResource(
-                        state.tasks,
-                        held?.canArchive === undefined
-                            ? task
-                            : { ...task, canArchive: held.canArchive },
-                    ),
+                    tasks: replaceResource(state.tasks, {
+                        ...task,
+                        ...(canArchive === undefined ? {} : { canArchive }),
+                        ...(canEdit === undefined ? {} : { canEdit }),
+                    }),
                 }));
                 taskOwnersEnsure([task]);
                 publishGroups();
@@ -6454,8 +6459,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     archivedAt: null,
                 },
                 archivedAt: null,
-                // Its maker owns it, and an owner may archive their own task.
+                // Its maker owns it, and an owner may archive and edit their own task.
                 canArchive: true,
+                canEdit: true,
                 // Where the folder is, the host decides; nothing is placed
                 // in it before the host has answered.
                 compute: { type: "host", path: "" },

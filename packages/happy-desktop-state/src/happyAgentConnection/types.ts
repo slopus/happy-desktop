@@ -929,6 +929,8 @@ export interface BotGroup {
     kind?: "personal" | "shared";
     editable?: boolean;
     canRename?: boolean;
+    /** Whether the caller may change its picture; absent while the host has not said. */
+    canEdit?: boolean;
     instructions?: string;
     revision?: number;
     /** When the server's policies took the reader's conversation with it; absent while usable. */
@@ -998,9 +1000,11 @@ export interface TaskGroup {
     /**
      * Whether the caller may archive and unarchive it. False when the host has
      * not said: a task only known from `task.created` carries no answer until
-     * it is read whole.
+     * it is read whole, unless it is the caller's own.
      */
     canArchive: boolean;
+    /** Whether the caller may change its name and icon; absent while the host has not said. */
+    canEdit?: boolean;
     /**
      * Present while the task is a draft: the caller's own, unseen by anyone
      * else and not started, until their first message to it publishes it.

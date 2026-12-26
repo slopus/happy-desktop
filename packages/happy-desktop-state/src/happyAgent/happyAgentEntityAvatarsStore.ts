@@ -5,6 +5,8 @@ import type { HappyAgentConnection } from "../happyAgentConnection/types.js";
 import type { HappyMessagingChannelId } from "../messaging/messagingTypes.js";
 import { spacePath } from "../spaces/spaceRead.js";
 import { serverProjectPath } from "../serverProjects/serverProjectRead.js";
+import { happyAgentSurfaceNameOf } from "../surfaces/surfaceCatalogStore.js";
+import type { HappyAgentSurfaceId } from "../surfaces/surfaceTypes.js";
 import type { UserError } from "../types.js";
 import {
     HappyCloudRequestRefusal,
@@ -62,6 +64,16 @@ export type HappyAgentEntityAvatarTarget =
           readonly repositoryId: string;
           readonly name: string;
           readonly avatar: HappyAgentEntityIconPickerWorn | null;
+      }
+    /**
+     * A vault, which its server gives a name and a picture but no icons. The
+     * team's Policy vault keeps its name (`renameable: false`).
+     */
+    | {
+          readonly kind: "vault";
+          readonly surfaceId: HappyAgentSurfaceId;
+          readonly name: string;
+          readonly renameable?: boolean;
       }
     /** The server's own picture. */
     | {
@@ -210,6 +222,8 @@ export interface HappyAgentEntityAvatarsStore {
     everywhereOffered(): boolean;
     /** Renames an artifact at its current version, as the picker's name field does. */
     artifactRename(artifactId: HappyAgentArtifactId, name: string): void;
+    /** Renames a vault, as the picker's name field does. */
+    vaultRename(surfaceId: HappyAgentSurfaceId, name: string): void;
     pickerOpen(
         target: HappyAgentEntityIconPickerTarget,
         at: { readonly x: number; readonly y: number },
@@ -260,7 +274,11 @@ export interface HappyAgentEntityAvatarsDeps {
     readonly everywhereOffered: () => boolean;
     readonly client: Pick<
         HappyAgentClient,
-        "getArtifact" | "setArtifactImage" | "removeArtifactImage" | "updateArtifact"
+        | "getArtifact"
+        | "setArtifactImage"
+        | "removeArtifactImage"
+        | "updateArtifact"
+        | "updateSurface"
     >;
     readonly connectActions: Pick<
         HappyAgentConnection,
@@ -292,6 +310,8 @@ function targetKey(
             return `automaton:${target.automatonId}`;
         case "repository":
             return `repository:${target.repositoryId}`;
+        case "vault":
+            return `vault:${target.surfaceId}`;
         case "node":
             return "node";
     }
@@ -534,6 +554,14 @@ export function happyAgentEntityAvatarsStoreCreate(
             }
             case "repository":
                 return await repositorySend(target.repositoryId, image);
+            case "vault":
+                if (image !== null && "icon" in image)
+                    throw new Error("A vault wears a picture, not an icon.");
+                await deps.client.updateSurface(target.surfaceId, {
+                    image: image === null ? null : { data: base64Of(image.data) },
+                    mutationId: globalThis.crypto.randomUUID(),
+                });
+                return;
         }
     };
 
@@ -589,6 +617,7 @@ export function happyAgentEntityAvatarsStoreCreate(
 
     /** The tabs a target is offered: each kind its server keeps; a bot's only with `entityPictures`. */
     const tabsOf = (target: HappyAgentEntityIconPickerTarget): HappyAgentEntityIconPickerTab[] => {
+        if (target.kind === "vault") return [];
         if (target.kind === "bot" && !deps.picturesOffered()) return [];
         if (
             (target.kind === "automaton" ||
@@ -807,6 +836,24 @@ export function happyAgentEntityAvatarsStoreCreate(
                 .catch((error: unknown) => {
                     if (!(error instanceof HappyAgentApiError) || error.status !== 409) throw error;
                     return attempt();
+                })
+                .catch((error: unknown) => {
+                    if (disposed) return;
+                    publish(
+                        snapshotWith(
+                            { name: title, error: happyAgentUserError(error) },
+                            snapshot.picker,
+                        ),
+                    );
+                });
+        },
+        vaultRename(surfaceId, name) {
+            const title = happyAgentSurfaceNameOf(name);
+            if (disposed || title === "") return;
+            void deps.client
+                .updateSurface(surfaceId, {
+                    name: title,
+                    mutationId: globalThis.crypto.randomUUID(),
                 })
                 .catch((error: unknown) => {
                     if (disposed) return;

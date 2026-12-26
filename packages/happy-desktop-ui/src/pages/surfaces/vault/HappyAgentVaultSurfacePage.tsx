@@ -22,6 +22,7 @@ import { Banner } from "../../../Banner";
 import { Button } from "../../../Button";
 import { ContextMenu } from "../../../ContextMenu";
 import { EmptyState } from "../../../EmptyState";
+import { EntityEditButton } from "../../../EntityEdit";
 import { fileMenuItems, fileMenuTextual } from "../../../FileMenu";
 import type { HtmlPreviewRenderer } from "../../../htmlPreview";
 import { Icon } from "../../../Icon";
@@ -51,6 +52,8 @@ export interface HappyAgentVaultSurfacePageProps {
     /** Who else is looking at the Surface, for its header; see `HappyAgentSurfaceHeader`. */
     viewers?: ReactNode;
     surface: HappyAgentSurfaceView;
+    /** The vault's Surface, whose name and picture the header's Edit changes; absent, it has none. */
+    surfaceId?: string;
     /** The vault as its store holds it, with this window's own changes applied. */
     vault: HappyAgentVaultSnapshot;
     /** The Surface's shared chat, toggled from the header. */
@@ -547,6 +550,11 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                                 title={inTrash ? words.leaveTrash : words.showTrash}
                                 variant="ghost"
                             />
+                            {props.surfaceId === undefined ? null : (
+                                <EntityEditButton
+                                    subject={{ kind: "vault", id: props.surfaceId }}
+                                />
+                            )}
                             <Button
                                 aria-label={words.settings}
                                 icon="settings"

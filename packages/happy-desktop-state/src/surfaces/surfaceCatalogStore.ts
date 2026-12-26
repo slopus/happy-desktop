@@ -68,6 +68,11 @@ const NAME_LIMIT = 256;
 // eslint-disable-next-line no-control-regex
 const NAME_FORBIDDEN = /[\u0000-\u001f\u007f]/gu;
 
+/** A name as the daemon takes one for a Surface; empty when nothing of it is left. */
+export function happyAgentSurfaceNameOf(name: string): string {
+    return name.replace(NAME_FORBIDDEN, " ").trim().slice(0, NAME_LIMIT);
+}
+
 /** A membership act on one Surface, as the sidebar reports it back when it fails. */
 export type HappyAgentSurfaceMembershipAction = "join" | "leave";
 
@@ -792,11 +797,20 @@ export function happyAgentSurfaceCatalogStoreCreate(
             authoritative = next;
             return true;
         }
-        // An event carries no resolution; the one held stays until a read.
-        next[index] =
-            surface.target === undefined && current.target !== undefined
-                ? { ...surface, target: current.target }
-                : surface;
+        // An event carries no resolution, nor what the reader may do; what is
+        // held stays until a read.
+        next[index] = {
+            ...surface,
+            ...(surface.target === undefined && current.target !== undefined
+                ? { target: current.target }
+                : {}),
+            ...(surface.access === undefined && current.access !== undefined
+                ? {
+                      access: current.access,
+                      ...(current.policyVault ? { policyVault: true as const } : {}),
+                  }
+                : {}),
+        };
         authoritative = next;
         return true;
     };
@@ -1196,7 +1210,7 @@ export function happyAgentSurfaceCatalogStoreCreate(
             publish({ create: CREATE_CLOSED });
         },
         surfaceCreate(input) {
-            const name = input.name.replace(NAME_FORBIDDEN, " ").trim().slice(0, NAME_LIMIT);
+            const name = happyAgentSurfaceNameOf(input.name);
             if (disposed || name.length === 0) return undefined;
             const surfaceId = idCreate() as HappyAgentSurfaceId;
             const mutationId = idCreate();

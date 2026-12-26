@@ -2166,5 +2166,15 @@ export {
 } from "./pages/memory/HappyAgentMemoryPage";
 export { conversationWidget, type ConversationWidgets } from "./conversationWidget";
 
+export {
+    ENTITY_EDIT_MENU_ID,
+    type EntityEdit,
+    EntityEditButton,
+    EntityEditContext,
+    EntityEditMenu,
+    entityEditMenuItem,
+    type EntityEditPoint,
+    type EntityEditSubject,
+} from "./EntityEdit";
 export { ShareOpenContext } from "./ShareOpenContext";
 export { SHARE_MENU_ID, ShareButton, shareMenuItem } from "./shareMenu";

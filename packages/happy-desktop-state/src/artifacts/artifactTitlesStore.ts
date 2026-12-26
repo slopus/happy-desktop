@@ -1,4 +1,5 @@
 import { HappyAgentApiError, type HappyAgentClient } from "happy-desktop-client";
+import { happyAgentEntityIconEqual } from "../happyAgent/happyAgentEntityIcon.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import {
@@ -10,6 +11,7 @@ import {
     happyAgentArtifactBackground,
     happyAgentArtifactCoverProject,
     happyAgentArtifactCoverSame,
+    happyAgentArtifactImageProject,
     happyAgentArtifactLinksCreate,
     happyAgentArtifactSummaryProject,
     happyAgentArtifactTypeProject,
@@ -17,6 +19,7 @@ import {
 import type {
     HappyAgentArtifactCover,
     HappyAgentArtifactId,
+    HappyAgentArtifactImage,
     HappyAgentArtifactLive,
     HappyAgentArtifactType,
 } from "./artifactTypes.js";
@@ -45,6 +48,10 @@ export type HappyAgentArtifactTitle =
            * page, or `null`: opening it opens that page in a browser tab.
            */
           readonly live: HappyAgentArtifactLive | null;
+          /** The artifact's own picture or icon, or `null` for none. */
+          readonly image: HappyAgentArtifactImage | null;
+          /** Whether the reader may change its name and icon (`capabilities.entityCanEdit`). */
+          readonly canEdit?: boolean;
       }
     /** No artifact has this id on this Happy Agent, or this reader cannot see it. */
     | { readonly type: "missing" };
@@ -107,12 +114,16 @@ const sameTitle = (left: HappyAgentArtifactTitle, right: HappyAgentArtifactTitle
           left.latestVersion === right.latestVersion &&
           happyAgentArtifactCoverSame(left.cover, right.cover) &&
           left.summary === right.summary &&
-          left.background === right.background;
+          left.background === right.background &&
+          left.image?.url === right.image?.url &&
+          happyAgentEntityIconEqual(left.image?.icon, right.image?.icon) &&
+          left.canEdit === right.canEdit;
 
 export function happyAgentArtifactTitlesStoreCreate(
     deps: HappyAgentArtifactTitlesDeps,
 ): HappyAgentArtifactTitlesStore {
     const listeners = new Set<() => void>();
+    const links = happyAgentArtifactLinksCreate(deps.client, true);
     let snapshot = EMPTY;
     /** Everything asked for, read or not. */
     const wanted = new Set<HappyAgentArtifactId>();
@@ -163,10 +174,7 @@ export function happyAgentArtifactTitlesStoreCreate(
                     return;
                 }
                 const cover = happyAgentHealthCapability(deps.sync.health(), "artifactCovers")
-                    ? happyAgentArtifactCoverProject(
-                          artifact,
-                          happyAgentArtifactLinksCreate(deps.client, true),
-                      )
+                    ? happyAgentArtifactCoverProject(artifact, links)
                     : null;
                 artifactSet(artifactId, {
                     type: "ready",
@@ -180,6 +188,13 @@ export function happyAgentArtifactTitlesStoreCreate(
                     live: artifact.live
                         ? { url: artifact.live.url, networkId: artifact.live.networkId }
                         : null,
+                    image: happyAgentArtifactImageProject(
+                        artifactId,
+                        artifact.image,
+                        links,
+                        artifact.avatar,
+                    ),
+                    ...(typeof artifact.canEdit === "boolean" ? { canEdit: artifact.canEdit } : {}),
                 });
             })
             .catch(() => undefined)
@@ -217,7 +232,7 @@ export function happyAgentArtifactTitlesStoreCreate(
                     continue;
                 }
                 if (input.kind !== "update" || input.update.kind !== "event") continue;
-                const event = happyAgentArtifactEventProject(input.update.event);
+                const event = happyAgentArtifactEventProject(input.update.event, links);
                 if (event === undefined) continue;
                 // A new artifact is read rather than taken from its event, which
                 // does not carry its cover: it shows once, with everything.
@@ -234,7 +249,11 @@ export function happyAgentArtifactTitlesStoreCreate(
                     artifactSet(event.artifactId, { ...held, status: "deleted" });
                     continue;
                 }
-                artifactSet(event.artifactId, { ...held, title: event.changes.title });
+                artifactSet(event.artifactId, {
+                    ...held,
+                    title: event.changes.title,
+                    ...(event.changes.image === undefined ? {} : { image: event.changes.image }),
+                });
                 // A new version may name another cover or summary, which the
                 // event does not carry; the old ones stay until it is read.
                 if (event.changes.latestVersion !== held.latestVersion)

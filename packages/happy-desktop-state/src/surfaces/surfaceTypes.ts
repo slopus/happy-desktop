@@ -172,6 +172,14 @@ export interface HappyAgentSurface {
      */
     readonly target?: HappyAgentSurfaceTarget;
     /**
+     * What the reader may do in a Happy Cloud vault, as its catalog says.
+     * Absent for anything else, and for one heard of by event until the
+     * catalog is read.
+     */
+    readonly access?: "read" | "write";
+    /** Present for a team's older Policy vault, which cannot be renamed. */
+    readonly policyVault?: true;
+    /**
      * The agent holding the Surface's one shared chat, which everyone in it
      * reads and writes. `null` until somebody first opens the chat, which is
      * when the daemon makes it.
