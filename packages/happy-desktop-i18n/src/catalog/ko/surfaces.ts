@@ -69,6 +69,7 @@ export default translation<"ko", typeof en>()({
             bot: "봇",
             artifact: "아티팩트",
             surface: "서피스",
+            vault: "보관함",
             activity: "활동",
             unknown: "업데이트",
         },

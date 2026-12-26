@@ -50,8 +50,8 @@ export function happyAgentRouteItem(
             return groupItem(happyAgent, route.groupId, undefined);
         case "messagingChannel":
             return `channel:${route.channelId}`;
-        case "surface":
-            return `surface:${route.surfaceId}`;
+        case "vault":
+            return `vault:${route.vaultId}`;
         case "inbox":
             return "nav:inbox";
         case "serverProject":
@@ -115,8 +115,8 @@ export function happyAgentItemRoute(
             return { kind: "serverProject", happyAgentId, projectId: id };
         case "artifact":
             return { kind: "artifact", happyAgentId, artifactId: id };
-        case "surface":
-            return { kind: "surface", happyAgentId, surfaceId: id };
+        case "vault":
+            return { kind: "vault", happyAgentId, vaultId: id };
         case "agent": {
             const subtask = happyAgentBotSubtasks([
                 ...happyAgent.bots,
@@ -157,7 +157,7 @@ export function happyAgentItemRoute(
 
 /**
  * What a visit to a place names (happy-cluster `docs/sidebar-layout.md`):
- * the entry it stands as, the artifact, Surface or subtask's conversation
+ * the entry it stands as, the artifact, vault or subtask's conversation
  * included. Undefined for a place nothing stands for, such as a profile,
  * Settings but its Plugins, or a Happy Agent's own project.
  */
@@ -176,7 +176,7 @@ export function happyAgentRouteVisit(
         case "artifact":
             return `artifact:${route.artifactId}`;
         case "files":
-            return route.surfaceId === undefined ? "nav:files" : `surface:${route.surfaceId}`;
+            return route.surfaceId === undefined ? "nav:files" : `vault:${route.surfaceId}`;
         case "chat":
         case "file": {
             if (route.chatId === undefined) break;

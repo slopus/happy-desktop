@@ -27,8 +27,12 @@
  * message, `happy://agents/<agentId>/messages/<messageId>` in an agent's conversation or
  * `happy://channels/<channelId>/messages/<messageId>` in a channel or direct message (a photo,
  * video, or document attached to a message is shared as its message's link); and a file in a
- * vault, `happy://surfaces/<vaultId>/files/<path>`. All three have an instance form and a share
+ * vault, `happy://vaults/<vaultId>/files/<path>`. All three have an instance form and a share
  * form on link.happy.page, which reads the same grammar.
+ *
+ * A vault is `happy://vaults/<id>`. Vaults were once Surfaces, so `happy://surfaces/<id>`, with the
+ * same file suffix, names one too: a Happy Agent's vaults have no other form, link.happy.page reads
+ * no other, and older apps open no other.
  *
  * A sidebar folder, `happy://folders/<folderId>`, names a group of tabs that everyone who has the
  * link may add to their sidebar; its ID is unguessable, so the link is the only way to it. It has
@@ -48,6 +52,7 @@ export const HAPPY_REFERENCE_KINDS = [
     "project",
     "service",
     "surface",
+    "vault",
     "user",
     "channel",
 ] as const;
@@ -152,10 +157,12 @@ export interface HappyMessageLinkTarget {
     messageId: string;
 }
 
-/** One file in a vault (a shared surface), by its decoded path from the vault's root. */
+/** One file in a vault, by its decoded path from the vault's root. */
 export interface HappyVaultFileLink {
-    surfaceId: string;
+    vaultId: string;
     path: string;
+    /** The form the link is written in: `happy://vaults/…`, or the older `happy://surfaces/…`. */
+    host: "vaults" | "surfaces";
 }
 
 /**
@@ -179,12 +186,13 @@ const HOSTS: Record<HappyReferenceKind, string> = {
     project: "projects",
     service: "services",
     surface: "surfaces",
+    vault: "vaults",
     user: "users",
     channel: "channels",
 };
 
 const ENTITY_URL = new RegExp(
-    `^happy://(artifacts|agents|workspaces|projects|surfaces|users|channels)/(${ID_PATTERN})` +
+    `^happy://(artifacts|agents|workspaces|projects|surfaces|vaults|users|channels)/(${ID_PATTERN})` +
         `(?:\\?version=(${VERSION_PATTERN}))?$`,
 );
 const SERVICE_URL = new RegExp(`^happy://workspaces/(${ID_PATTERN})/services/(${ID_PATTERN})$`);
@@ -202,7 +210,7 @@ const MESSAGE_URL = new RegExp(
     `^happy://(agents|channels)/(${ID_PATTERN})/messages/(${ID_PATTERN})$`,
 );
 const VAULT_FILE_URL = new RegExp(
-    `^happy://surfaces/(${ID_PATTERN})/files/(${ENCODED_PATH_PATTERN})$`,
+    `^happy://(vaults|surfaces)/(${ID_PATTERN})/files/(${ENCODED_PATH_PATTERN})$`,
 );
 const HAPPY_URL = /^happy(?:-file)?:/i;
 /** An instance link: an installation's health `instanceId` in front of a `happy://` URL. */
@@ -251,8 +259,13 @@ function parseInstanceFreeUrl(url: string): HappyLink | undefined {
     }
     const vaultFile = VAULT_FILE_URL.exec(url);
     if (vaultFile !== null) {
-        const path = decodePath(vaultFile[2] ?? "");
-        const link: HappyVaultFileLink = { surfaceId: vaultFile[1] ?? "", path: path ?? "" };
+        const [, host, vaultId = "", encodedPath = ""] = vaultFile;
+        const path = decodePath(encodedPath);
+        const link: HappyVaultFileLink = {
+            vaultId,
+            path: path ?? "",
+            host: host === "vaults" ? "vaults" : "surfaces",
+        };
         return path !== undefined && isValidVaultFileLink(link)
             ? { type: "vaultFile", vaultFile: link }
             : undefined;
@@ -341,7 +354,7 @@ export function formatHappyMessageUrl(message: HappyMessageLinkTarget): string {
     return `happy://${message.kind}s/${message.ownerId}/messages/${message.messageId}`;
 }
 
-/** The URL for a file in a vault, `happy://surfaces/<vaultId>/files/<path>`, encoded as file links are. */
+/** The URL for a file in a vault, `happy://vaults/<vaultId>/files/<path>`, encoded as file links are. */
 export function formatHappyVaultFileUrl(file: HappyVaultFileLink): string {
     if (!isValidVaultFileLink(file)) throw new TypeError("The Happy vault file link is invalid.");
     let path: string;
@@ -350,7 +363,7 @@ export function formatHappyVaultFileUrl(file: HappyVaultFileLink): string {
     } catch {
         throw new TypeError("The Happy vault file link is invalid.");
     }
-    const url = `happy://surfaces/${file.surfaceId}/files/${path}`;
+    const url = `happy://${file.host}/${file.vaultId}/files/${path}`;
     if (url.length > MAX_HAPPY_URL_LENGTH)
         throw new TypeError("The Happy vault file link is too long.");
     return url;
@@ -462,7 +475,7 @@ const vaultPathSchema = Type.String({
 });
 
 function isValidVaultFileLink(link: HappyVaultFileLink): boolean {
-    return Value.Check(idSchema, link.surfaceId) && Value.Check(vaultPathSchema, link.path);
+    return Value.Check(idSchema, link.vaultId) && Value.Check(vaultPathSchema, link.path);
 }
 
 function isValidFileLink(link: HappyFileLink): boolean {

@@ -388,6 +388,8 @@ export interface CommandPaletteSurfaceSources {
     readonly surfaces: readonly HappyAgentSurface[];
     /** The ones in the reader's sidebar. */
     readonly joined: ReadonlySet<HappyAgentSurfaceId>;
+    /** A Happy Cloud server's vaults, which are vaults and no Surfaces. */
+    readonly vaultsOnly?: boolean;
 }
 
 export interface CommandPaletteInput extends CommandPaletteContext {
@@ -1217,6 +1219,8 @@ function surfaceRows(input: CommandPaletteInput): Ranked[] {
     const shared: Ranked[] = [];
     const sources = input.surfaces;
     if (sources === undefined) return shared;
+    // The key the server's own search gives it, which folds the two into one row.
+    const prefix = sources.vaultsOnly ? "vault" : "surface";
     for (const surface of sources.surfaces) {
         const kind = surface.type.kind;
         if (kind === "artifact" || kind === "bot" || kind === "task" || kind === "unsupported")
@@ -1228,12 +1232,12 @@ function surfaceRows(input: CommandPaletteInput): Ranked[] {
         if (rank === undefined) continue;
         shared.push({
             rank,
-            key: `surface:${surface.id}`,
+            key: `${prefix}:${surface.id}`,
             tier: joined ? 0 : 1,
             updatedAt: surface.updatedAt,
             row: {
                 kind: "command",
-                id: `surface:${surface.id}`,
+                id: `${prefix}:${surface.id}`,
                 title: surface.name,
                 meta: joined ? type : t().app.palette.typeNotJoined({ type }),
                 glyph: surfaceGlyph(surface),
@@ -2310,6 +2314,19 @@ function remoteRow(
                         kind: "messagingChannelOpen",
                         channelId: hit.channelId as HappyMessagingChannelId,
                     },
+                },
+            };
+        }
+        case "vault": {
+            const vault = surfaceOf(hit.surfaceId);
+            return {
+                row: {
+                    kind: "command",
+                    id: hit.key,
+                    title: hit.name,
+                    meta: surfaceTypeLabel({ kind: "vault" }),
+                    glyph: vault ? surfaceGlyph(vault) : { kind: "icon", name: "vault" },
+                    command: { kind: "surfaceOpen", happyAgentId, surfaceId: hit.surfaceId },
                 },
             };
         }

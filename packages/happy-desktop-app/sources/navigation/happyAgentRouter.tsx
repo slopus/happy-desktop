@@ -81,6 +81,7 @@ import type {
     HappyMessagingChannelId,
     HappyMessagingMessageId,
     HappyMessagingSideStore,
+    HappyMessagingSnapshot,
     HappyNetworkExplanation,
 } from "happy-desktop-state";
 import {
@@ -102,6 +103,7 @@ import { messageReferenceEntities, messageReferenceSurfaceNames } from "../messa
 import {
     AppHappyAgentView,
     fileTabKind,
+    HappyAgentNotAvailablePage,
     happyAgentSignInEmpty,
     type AppBuildIdentity,
     type AppHappyAgentDirectoryStore,
@@ -453,6 +455,17 @@ function happyAgentWorkspace(
     return context.happyAgents
         .get()
         .happyAgents.find((happyAgent) => happyAgent.id === happyAgentId)?.session?.workspace;
+}
+
+/** Whether a Happy Agent is a Happy Cloud server, which has vaults and no Surfaces. */
+function happyAgentCloud(
+    context: HappyAgentRouterContext,
+    happyAgentId: string | undefined,
+): boolean {
+    return (
+        context.happyAgents.get().happyAgents.find((happyAgent) => happyAgent.id === happyAgentId)
+            ?.happyCloud === true
+    );
 }
 
 /** One machine's Surfaces, once it has stores to answer through. */
@@ -893,14 +906,51 @@ const messagingChannelRoute = createRoute({
     path: "/messaging/$happyAgentId/$channelId",
 });
 
+/** Opening a vault is seeing what is new in it. */
+function vaultSeen(context: HappyAgentRouterContext, happyAgentId: string, vaultId: string): void {
+    context.happyAgents
+        .get()
+        .happyAgents.find((happyAgent) => happyAgent.id === happyAgentId)
+        ?.session?.feed?.subjectSeen({ type: "vault", id: vaultId });
+}
+
+/**
+ * One vault on a Happy Cloud server, as its own tab. Arriving shows its root
+ * in the vault's store, so Back from a folder or a file comes out here.
+ */
+const vaultRoute = createRoute({
+    getParentRoute: () => workspaceRoute,
+    loader: ({ context, params }) => {
+        vaultSeen(context, params.happyAgentId, params.vaultId);
+        happyAgentSurfaces(context, params.happyAgentId)
+            ?.vault(params.vaultId as HappyAgentSurfaceId)
+            .folderOpen(null);
+    },
+    path: "/vaults/$happyAgentId/$vaultId",
+});
+
+/** A vault's tab on a folder or a file in it, waiting for its tree if it has not been read. */
+const vaultItemRoute = createRoute({
+    getParentRoute: () => workspaceRoute,
+    loader: ({ context, params }) => {
+        vaultSeen(context, params.happyAgentId, params.vaultId);
+        happyAgentSurfaces(context, params.happyAgentId)
+            ?.vault(params.vaultId as HappyAgentSurfaceId)
+            .itemOpen(params.itemId as HappyAgentVaultItemId);
+    },
+    path: "/vaults/$happyAgentId/$vaultId/$itemId",
+});
+
 const surfaceRoute = createRoute({
     getParentRoute: () => workspaceRoute,
     // Opening a Surface is seeing what is new in it.
     loader: ({ context, params }) => {
-        context.happyAgents
+        const entry = context.happyAgents
             .get()
-            .happyAgents.find((happyAgent) => happyAgent.id === params.happyAgentId)
-            ?.session?.feed?.subjectSeen({ type: "surface", id: params.surfaceId });
+            .happyAgents.find((happyAgent) => happyAgent.id === params.happyAgentId);
+        // On Happy Cloud this is an older address, and what it leaves for is what is seen.
+        if (entry?.happyCloud !== true)
+            entry?.session?.feed?.subjectSeen({ type: "surface", id: params.surfaceId });
     },
     path: "/surfaces/$happyAgentId/$surfaceId",
 });
@@ -1070,6 +1120,8 @@ const routeTree = rootRoute.addChildren([
         userProfileRoute,
         serverProjectRoute,
         messagingChannelRoute,
+        vaultRoute,
+        vaultItemRoute,
         surfaceRoute.addChildren([surfaceChatRoute]),
         botCreateRoute,
         taskCreateRoute,
@@ -1140,6 +1192,108 @@ function SurfaceMigratedLeave(props: {
             to="/artifacts/$happyAgentId/$artifactId"
         />
     ) : null;
+}
+
+const ADDRESS_STORE_NONE = { get: () => undefined, subscribe: () => () => undefined };
+
+/**
+ * An older `happy://surfaces/<id>` address on a Happy Cloud server, which has
+ * no Surfaces: it opens, in its own place in the history, the vault it names;
+ * else the channel or direct message the reader is in; else the artifact,
+ * since documents, todo lists and calendars kept their ids; else what the
+ * server says the link is. One that names none of these is not available.
+ */
+function CloudSurfaceAddress(props: {
+    readonly happyAgents: AppHappyAgentDirectoryStore;
+    readonly happyAgentId: string;
+    readonly surfaceId: string;
+}) {
+    const { happyAgentId, surfaceId } = props;
+    const directory = useSyncExternalStore(
+        props.happyAgents.subscribe,
+        props.happyAgents.get,
+        props.happyAgents.get,
+    );
+    const session = directory.happyAgents.find((entry) => entry.id === happyAgentId)?.session;
+    const vaultStore = session?.surfaces?.catalog() ?? happyAgentSurfaceCatalogStoreNoop;
+    const vaults = useSyncExternalStore(vaultStore.subscribe, vaultStore.get, vaultStore.get);
+    const messagingStore = session?.messaging?.() ?? ADDRESS_STORE_NONE;
+    const messaging = useSyncExternalStore(
+        messagingStore.subscribe,
+        messagingStore.get,
+        messagingStore.get,
+    );
+    const titlesStore = session?.artifacts?.titles();
+    const titles = useSyncExternalStore(
+        titlesStore?.subscribe ?? ADDRESS_STORE_NONE.subscribe,
+        titlesStore?.get ?? ADDRESS_STORE_NONE.get,
+        titlesStore?.get ?? ADDRESS_STORE_NONE.get,
+    );
+    const previewsStore = session?.linkPreviews?.();
+    const previews = useSyncExternalStore(
+        previewsStore?.subscribe ?? ADDRESS_STORE_NONE.subscribe,
+        previewsStore?.get ?? ADDRESS_STORE_NONE.get,
+        previewsStore?.get ?? ADDRESS_STORE_NONE.get,
+    );
+    const channel = (
+        <Navigate
+            params={{ channelId: surfaceId, happyAgentId }}
+            replace
+            to="/messaging/$happyAgentId/$channelId"
+        />
+    );
+    if (vaults.surfaces.some((vault) => vault.id === surfaceId))
+        return (
+            <Navigate
+                params={{ happyAgentId, vaultId: surfaceId }}
+                replace
+                to="/vaults/$happyAgentId/$vaultId"
+            />
+        );
+    if (messaging && messagingHolds(messaging, surfaceId)) return channel;
+    // Nothing is said until everything that could name it has been read.
+    if (
+        session === undefined ||
+        vaults.availability === "checking" ||
+        messaging?.status === "loading"
+    )
+        return <WindowDragRegion />;
+    const artifactId = surfaceId as HappyAgentArtifactId;
+    const artifact = titles?.get(artifactId);
+    if (titlesStore && artifact === undefined) {
+        titlesStore.request([artifactId]);
+        return <WindowDragRegion />;
+    }
+    if (artifact?.type === "ready")
+        return (
+            <Navigate
+                params={{ artifactId: surfaceId, happyAgentId }}
+                replace
+                to="/artifacts/$happyAgentId/$artifactId"
+            />
+        );
+    const url = `happy://surfaces/${surfaceId}`;
+    const preview = previews?.get(url);
+    // Asked once however often this renders, and after it, since asking publishes.
+    if (previewsStore && preview === undefined)
+        queueMicrotask(() => previewsStore.previewRequest(url));
+    if (preview?.status === "loading") return <WindowDragRegion />;
+    if (
+        preview?.status === "happy" &&
+        preview.preview.access &&
+        preview.preview.type === "channel" &&
+        messaging !== undefined &&
+        messaging.status !== "unavailable"
+    )
+        return channel;
+    return <HappyAgentNotAvailablePage />;
+}
+
+/** Whether the reader is in the channel or direct message `channelId` names. */
+function messagingHolds(messaging: HappyMessagingSnapshot, channelId: string): boolean {
+    return [...messaging.channels, ...messaging.dms, ...messaging.hidden].some(
+        (joined) => joined.channel.id === channelId,
+    );
 }
 
 /** Whether a catalog that has been read holds no Surface by this id, nor one being made. */
@@ -1213,6 +1367,7 @@ function HappyAgentWorkspaceLayout() {
             matched.has(filesVaultRoute.id) ||
             matched.has(filesItemRoute.id),
         messagingChannel: matched.has(messagingChannelRoute.id),
+        vault: matched.has(vaultRoute.id) || matched.has(vaultItemRoute.id),
         surface: matched.has(surfaceRoute.id),
         taskCreate: matched.has(taskCreateRoute.id),
         bugReportCreate: matched.has(bugReportCreateRoute.id),
@@ -1442,8 +1597,21 @@ function HappyAgentWorkspaceLayout() {
                     to: "/messaging/$happyAgentId/$channelId",
                 })
             }
+            {...(shows.vault && params.vaultId !== undefined ? { vaultId: params.vaultId } : {})}
+            onVaultOpen={(happyAgentId, vaultId, itemId) =>
+                happyAgentRouterVaultOpen(router, happyAgentId, vaultId, itemId)
+            }
             {...(shows.surface && params.surfaceId !== undefined
-                ? { surfaceId: params.surfaceId }
+                ? {
+                      surfaceId: params.surfaceId,
+                      surfaceAddress: (
+                          <CloudSurfaceAddress
+                              happyAgentId={params.happyAgentId ?? happyAgentDefaultId(context)}
+                              happyAgents={context.happyAgents}
+                              surfaceId={params.surfaceId}
+                          />
+                      ),
+                  }
                 : {})}
             {...(shows.surface &&
             params.chatGroupId !== undefined &&
@@ -1610,7 +1778,9 @@ function HappyAgentWorkspaceLayout() {
                     happyAgents={context.happyAgents}
                 />
             ) : null}
-            {shows.surface && params.surfaceId !== undefined ? (
+            {shows.surface &&
+            params.surfaceId !== undefined &&
+            !happyAgentCloud(context, params.happyAgentId) ? (
                 <SurfaceMigratedLeave
                     happyAgentId={params.happyAgentId ?? happyAgentDefaultId(context)}
                     happyAgents={context.happyAgents}
@@ -1955,13 +2125,32 @@ function surfaceChatShow(
     );
 }
 
+/** Opens a Happy Cloud server's vault as its tab, on a folder or file in it when one is named. */
+function happyAgentRouterVaultOpen(
+    router: HappyAgentRouter,
+    happyAgentId: string,
+    vaultId: string,
+    itemId?: string,
+): void {
+    void (itemId === undefined
+        ? router.navigate({
+              params: { happyAgentId, vaultId },
+              to: "/vaults/$happyAgentId/$vaultId",
+          })
+        : router.navigate({
+              params: { happyAgentId, itemId, vaultId },
+              to: "/vaults/$happyAgentId/$vaultId/$itemId",
+          }));
+}
+
 /**
  * Opens one Surface, as its sidebar row does: with its chat beside it if the
  * reader left it open. Every way of opening one — its row, ⌘K, a reference in
  * a message, a link in a page — comes here, and opening one the reader has not
  * joined joins it: it opens at once and takes its place in the sidebar while
  * the join goes to the Happy Agent behind it. A refused join is stated under
- * the sidebar's Surfaces, and the Surface stays open.
+ * the sidebar's Surfaces, and the Surface stays open. On Happy Cloud it is a
+ * vault, which opens as its tab and is never joined.
  */
 export function happyAgentRouterSurfaceOpen(
     router: HappyAgentRouter,
@@ -1969,6 +2158,10 @@ export function happyAgentRouterSurfaceOpen(
     happyAgentId: string,
     surfaceId: string,
 ): void {
+    if (happyAgentCloud(context, happyAgentId)) {
+        happyAgentRouterVaultOpen(router, happyAgentId, surfaceId);
+        return;
+    }
     const catalog = happyAgentSurfaces(context, happyAgentId)?.catalog();
     const surfaceJoin = () => {
         const snapshot = catalog?.get();
@@ -2154,21 +2347,27 @@ export function happyAgentRouterHappyLinkOpen(
         happyAgentSettingsPageOpen(session, link.page);
         return LINK_OPENED;
     }
-    // A file in a vault opens on the Files page, in its vault, once its tree
-    // has been read and its path names an item there.
+    // A file in a vault opens in its vault's tab on Happy Cloud, and on the
+    // Files page elsewhere, once the vault's tree has been read and its path
+    // names an item there.
     if (link.type === "vaultFile") {
-        const { surfaceId, path } = link.vaultFile;
+        const { vaultId: surfaceId, path } = link.vaultFile;
         // After the vault's page has opened it on its root, which would close the file.
-        void router
-            .navigate({
-                params: { happyAgentId, surfaceId },
-                to: "/files/$happyAgentId/$surfaceId",
-            })
-            .then(() =>
-                happyAgentSurfaces(context, happyAgentId)
-                    ?.vault(surfaceId as HappyAgentSurfaceId)
-                    .pathOpen(path),
-            );
+        void (
+            target?.happyCloud === true
+                ? router.navigate({
+                      params: { happyAgentId, vaultId: surfaceId },
+                      to: "/vaults/$happyAgentId/$vaultId",
+                  })
+                : router.navigate({
+                      params: { happyAgentId, surfaceId },
+                      to: "/files/$happyAgentId/$surfaceId",
+                  })
+        ).then(() =>
+            happyAgentSurfaces(context, happyAgentId)
+                ?.vault(surfaceId as HappyAgentSurfaceId)
+                .pathOpen(path),
+        );
         return LINK_OPENED;
     }
     // A sidebar folder joins the reader's sidebar, on top of the recents of
@@ -2223,6 +2422,24 @@ export function happyAgentRouterHappyLinkOpen(
                     to: "/artifacts/$happyAgentId/$artifactId",
                 });
             return LINK_OPENED;
+        case "vault":
+            if (session.surfaces === undefined) return linkRefused("unsupported");
+            // A Happy Agent's vaults are Surfaces, linked to as such; one named so still opens.
+            if (
+                target?.happyCloud !== true &&
+                !messageReferenceSurfaceNames(session.surfaces.catalog().get()).has(reference.id)
+            )
+                return linkRefused("notFound");
+            happyAgentRouterSurfaceOpen(router, context, happyAgentId, reference.id);
+            return LINK_OPENED;
+        case "channel":
+            if ((session.messaging?.()?.get().status ?? "unavailable") === "unavailable")
+                return linkRefused("unsupported");
+            void router.navigate({
+                params: { channelId: reference.id, happyAgentId },
+                to: "/messaging/$happyAgentId/$channelId",
+            });
+            return LINK_OPENED;
         case "surface": {
             const surfaces = session.surfaces?.catalog();
             const catalog = surfaces?.get();
@@ -2240,6 +2457,20 @@ export function happyAgentRouterHappyLinkOpen(
                 });
             if (catalog && messageReferenceSurfaceNames(catalog).has(reference.id)) {
                 happyAgentRouterSurfaceOpen(router, context, happyAgentId, reference.id);
+                return LINK_OPENED;
+            }
+            // On Happy Cloud the address itself finds what the older link names.
+            if (target?.happyCloud === true) {
+                const channels = session.messaging?.()?.get();
+                void (channels && messagingHolds(channels, reference.id)
+                    ? router.navigate({
+                          params: { channelId: reference.id, happyAgentId },
+                          to: "/messaging/$happyAgentId/$channelId",
+                      })
+                    : router.navigate({
+                          params: { happyAgentId, surfaceId: reference.id },
+                          to: "/surfaces/$happyAgentId/$surfaceId",
+                      }));
                 return LINK_OPENED;
             }
             // A channel or a direct message is shared as its surface; it opens
@@ -2472,6 +2703,8 @@ function pageSideKeyOf(matched: Iterable<string>): string | undefined {
         [filesRoute.id, "files"],
         [filesVaultRoute.id, "files"],
         [filesItemRoute.id, "files"],
+        [vaultRoute.id, "vault"],
+        [vaultItemRoute.id, "vault"],
         [automationsRoute.id, "automations"],
         [widgetsRoute.id, "widgets"],
         [widgetRoute.id, "widgets"],

@@ -1177,6 +1177,7 @@ export default translation<"ko", typeof en>()({
             kind: select("kind", {
                 agent: "에이전트",
                 surface: "공유됨",
+                vault: "보관함",
                 user: "사람",
                 artifact: "아티팩트",
                 space: "Space",

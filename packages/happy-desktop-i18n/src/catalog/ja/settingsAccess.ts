@@ -486,7 +486,7 @@ export default translation<"ja", typeof en>()({
         noSubagents: "サブエージェントなし",
         noneYet: "まだありません",
         hiddenGrants: plural({
-            other: "閲覧できない Surface 内の{count}件の付与",
+            other: "閲覧できない場所の{count}件の付与",
         }),
         canUse: "実行で使用する",
         canManage: "変更・削除する",

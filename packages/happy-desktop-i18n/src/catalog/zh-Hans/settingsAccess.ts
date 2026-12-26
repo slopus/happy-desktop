@@ -457,7 +457,7 @@ export default translation<"zh-Hans", typeof en>()({
         noSubagents: "无子智能体",
         noneYet: "暂无",
         hiddenGrants: plural({
-            other: "你看不到的 Surface 中有 {count} 项授权",
+            other: "你看不到的位置中有 {count} 项授权",
         }),
         canUse: "在你的运行中使用",
         canManage: "更改和删除",

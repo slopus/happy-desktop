@@ -77,6 +77,7 @@ export default source({
             bot: "Bot",
             artifact: "Artifact",
             surface: "Surface",
+            vault: "Vault",
             activity: "Activity",
             unknown: "Update",
         },

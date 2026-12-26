@@ -19,20 +19,24 @@ import {
     HAPPY_AGENT_SURFACE_EVENT_TYPES,
     happyAgentSurfaceEventProject,
     happyAgentSurfaceProject,
-    happyAgentVersionNewer,
     type HappyAgentSurfaceEvent,
 } from "./surfaceProject.js";
-import { happyAgentSurfacePeopleReaderCreate, happyAgentSurfacePersonOf } from "./surfacePeople.js";
+import { happyAgentVersionNewer } from "../utils/versionNewer.js";
 import {
-    type HappyAgentSurface,
-    type HappyAgentSurfaceId,
-    type HappyAgentSurfaceMember,
-    type HappyAgentSurfacePerson,
-    type HappyAgentSurfaceReferenceKind,
-    type HappyAgentSurfaceTarget,
-    type HappyAgentSurfaceType,
-    type HappyAgentSurfacesAvailability,
+    happyAgentSurfacePeopleReaderCreate,
+    happyAgentSurfacePersonOf,
+} from "../people/namedPeople.js";
+import type {
+    HappyAgentSurface,
+    HappyAgentSurfaceId,
+    HappyAgentSurfaceMember,
+    HappyAgentSurfaceReferenceKind,
+    HappyAgentSurfaceTarget,
+    HappyAgentSurfaceType,
+    HappyAgentSurfacesAvailability,
 } from "./surfaceTypes.js";
+import type { HappyAgentSurfacePerson } from "../people/namedPeople.js";
+import type { HappyAgentVaultLinkHost } from "../vaults/vaultLink.js";
 import { t } from "happy-desktop-i18n";
 
 /** The events that can change what a reference Surface resolves to. */
@@ -148,6 +152,10 @@ export interface HappyAgentSurfaceCatalogSnapshot {
         readonly error: UserError;
     };
     readonly create: HappyAgentSurfaceCreateState;
+    /** A Happy Cloud server's vaults, which are vaults and no Surfaces. */
+    readonly vaultsOnly?: true;
+    /** How a link to a vault is written where other people read it. */
+    readonly vaultLinkHost: HappyAgentVaultLinkHost;
     /**
      * Surfaces this window asked for and the Happy Agent turned down, by the ID
      * they were asked under, so a page opened on one can say why it is not
@@ -295,6 +303,7 @@ const UNSUPPORTED: HappyAgentSurfaceCatalogSnapshot = {
     users: NO_USERS,
     membershipPending: NO_PENDING,
     create: CREATE_CLOSED,
+    vaultLinkHost: "surfaces",
     createsRefused: NO_CREATES_REFUSED,
     chatsOpening: NO_CHATS_OPENING,
     chats: NO_CHATS,
@@ -512,6 +521,7 @@ export function happyAgentSurfaceCatalogStoreCreate(
         users: NO_USERS,
         membershipPending: NO_PENDING,
         create: CREATE_CLOSED,
+        vaultLinkHost: "surfaces",
         createsRefused: NO_CREATES_REFUSED,
         chatsOpening: NO_CHATS_OPENING,
         chats: NO_CHATS,

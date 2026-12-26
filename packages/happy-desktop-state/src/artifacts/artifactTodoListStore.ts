@@ -11,19 +11,19 @@ import {
     happyAgentTodoChangesApply,
     happyAgentTodoEventProject,
     happyAgentTodoProject,
-    happyAgentVersionNewer,
     type HappyAgentTodoEvent,
-} from "./surfaceProject.js";
-import { happyAgentSurfacePeopleReaderCreate } from "./surfacePeople.js";
+} from "./artifactContentProject.js";
+import { happyAgentVersionNewer } from "../utils/versionNewer.js";
+import { happyAgentSurfacePeopleReaderCreate } from "../people/namedPeople.js";
 import {
     happyAgentTodoHeading,
     type HappyAgentSurfaceActiveTodo,
     type HappyAgentSurfaceCompletedTodo,
-    type HappyAgentSurfaceId,
-    type HappyAgentSurfacePerson,
     type HappyAgentSurfaceTodo,
     type HappyAgentSurfaceTodoId,
-} from "./surfaceTypes.js";
+} from "./artifactContentTypes.js";
+import type { HappyAgentSurfaceId } from "../surfaces/surfaceTypes.js";
+import type { HappyAgentSurfacePerson } from "../people/namedPeople.js";
 
 const NO_AUTHORS: ReadonlyMap<string, HappyAgentSurfacePerson> = new Map();
 

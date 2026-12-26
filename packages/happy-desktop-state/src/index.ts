@@ -157,6 +157,8 @@ export type {
     HappyAgentInlineArtifactsStore,
 } from "./artifacts/artifactInlineStore.js";
 export * from "./surfaces/surfaceTypes.js";
+export * from "./artifacts/artifactContentTypes.js";
+export type { HappyAgentSurfaceImage, HappyAgentSurfacePerson } from "./people/namedPeople.js";
 export {
     happyAgentSurfaceCatalogStoreNoop,
     type HappyAgentSurfaceCatalogSnapshot,
@@ -175,14 +177,14 @@ export {
     type HappyAgentTodoEditing,
     type HappyAgentTodoListSnapshot,
     type HappyAgentTodoListStore,
-} from "./surfaces/surfaceTodoListStore.js";
+} from "./artifacts/artifactTodoListStore.js";
 export type {
     HappyAgentSurfaceDocumentPresence,
     HappyAgentSurfaceDocumentPresencePayload,
     HappyAgentSurfaceDocumentSnapshot,
     HappyAgentSurfaceDocumentStore,
     HappyAgentSurfaceDocumentSync,
-} from "./surfaces/surfaceDocumentStore.js";
+} from "./artifacts/artifactDocumentStore.js";
 export {
     happyAgentSurfaceSupportStoreNone,
     type HappyAgentSurfaceSupport,
@@ -203,8 +205,8 @@ export {
     type HappyAgentCalendarSnapshot,
     type HappyAgentCalendarStore,
     type HappyAgentCalendarView,
-} from "./surfaces/surfaceCalendarStore.js";
-export * from "./surfaces/calendarTime.js";
+} from "./artifacts/artifactCalendarStore.js";
+export * from "./artifacts/calendarTime.js";
 export type { HappyAgentSystemMonitorStore } from "./surfaces/surfaceSystemMonitorStore.js";
 export {
     HAPPY_AGENT_SYSTEM_MONITOR_PROCESS_SORT,
@@ -222,9 +224,10 @@ export type {
     HappyAgentSystemMonitorSample,
     HappyAgentSystemMonitorSnapshot,
 } from "./surfaces/surfaceSystemMonitorTypes.js";
-export * from "./surfaces/surfaceVaultTypes.js";
-export * from "./surfaces/surfaceVaultRetention.js";
-export type { HappyAgentVaultStore } from "./surfaces/surfaceVaultStore.js";
+export * from "./vaults/vaultTypes.js";
+export * from "./vaults/vaultRetention.js";
+export type { HappyAgentVaultStore } from "./vaults/vaultStore.js";
+export { happyAgentVaultUrl, type HappyAgentVaultLinkHost } from "./vaults/vaultLink.js";
 export {
     happyAgentVaultArtifactNamed,
     happyAgentVaultNameProblem,
@@ -232,7 +235,7 @@ export {
     happyAgentVaultNameStored,
     happyAgentVaultPathShown,
     happyAgentVaultRows,
-} from "./surfaces/surfaceVaultTree.js";
+} from "./vaults/vaultTree.js";
 export type { HappyAgentSurfaces } from "./surfaces/surfaces.js";
 export {
     happyAgentFilesVaultDefault,
@@ -241,7 +244,7 @@ export {
     type HappyAgentFilesStore,
     type HappyAgentFilesVault,
     type HappyAgentFilesVaultContents,
-} from "./surfaces/surfaceFilesStore.js";
+} from "./vaults/filesStore.js";
 export * from "./viewers/viewersList.js";
 export * from "./viewers/viewersStore.js";
 export * from "./clientTools/clientToolsAllowedStore.js";

@@ -15,14 +15,14 @@ import type {
 } from "../happyAgent/happyAgentTypes.js";
 import type {
     HappyAgentCalendarEventId,
-    HappyAgentSurfaceId,
     HappyAgentSurfaceTodoId,
-} from "../surfaces/surfaceTypes.js";
+} from "../artifacts/artifactContentTypes.js";
+import type { HappyAgentSurfaceId } from "../surfaces/surfaceTypes.js";
 import type {
     HappyMessagingChannelId,
     HappyMessagingMessageId,
 } from "../messaging/messagingTypes.js";
-import type { HappyAgentVaultItemId } from "../surfaces/surfaceVaultTypes.js";
+import type { HappyAgentVaultItemId } from "../vaults/vaultTypes.js";
 import type { CommandPaletteScope } from "./commandPaletteStore.js";
 
 interface HappyAgentSearchHitFields {
@@ -155,6 +155,12 @@ export type HappyAgentSearchHit =
           readonly artifactType: string;
           readonly match: "name" | "content";
           readonly snippet: string | null;
+      })
+    /** A vault of a Happy Cloud server, which has no Surfaces; a Happy Agent's is a `surface`. */
+    | (HappyAgentSearchHitFields & {
+          readonly type: "vault";
+          readonly surfaceId: HappyAgentSurfaceId;
+          readonly name: string;
       })
     | (HappyAgentSearchHitFields & {
           readonly type: "surface";

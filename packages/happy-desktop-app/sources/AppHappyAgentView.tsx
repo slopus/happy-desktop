@@ -393,6 +393,9 @@ import {
     type HappyAgentVaultItemId,
     type HappyAgentSearchStore,
     type HappyAgentSurfaces,
+    happyAgentVaultUrl,
+    type HappyAgentVaultLinkHost,
+    type HappyAgentShareTarget,
     type HappyAgentViewers,
     type HappyAgentTodoListStore,
     type HappyAgentSurfaceDocumentStore,
@@ -1906,6 +1909,15 @@ export interface AppHappyAgentViewProps {
     feedOpen?: boolean;
     /** Addresses that feed. */
     onFeedOpen?(): void;
+    /** The vault the URL opens as its own tab, on a Happy Cloud server. */
+    vaultId?: string;
+    /** Opens a Happy Cloud server's vault as its tab, on a folder or file in it when named. */
+    onVaultOpen?(happyAgentId: string, vaultId: string, itemId?: string): void;
+    /**
+     * What stands at a Surface's address on a Happy Cloud server, which has
+     * none: it leaves for what the id names there, or says it is not available.
+     */
+    surfaceAddress?: ReactNode;
     /** The shared Surface the URL opens, on the addressed Happy Agent. */
     surfaceId?: string;
     messagingChannelId?: string;
@@ -5416,7 +5428,7 @@ interface SidebarLayoutPlaceSources {
 
 /**
  * The entries a space holds that no list of the window draws on its own: an
- * artifact, a Surface, a subtask's or helper's conversation, and the Inbox
+ * artifact, a vault, a subtask's or helper's conversation, and the Inbox
  * and Spaces pages, each drawn as the window draws it elsewhere. One whose
  * data is not read yet, or is gone, is not drawn.
  */
@@ -5452,9 +5464,9 @@ function sidebarLayoutPlacesAdd(
                           }),
                 };
             }
-            case "surface": {
+            case "vault": {
                 const surface = sources.surfaces.surfaces.find((entry) => entry.id === id);
-                if (!surface) return undefined;
+                if (surface?.type.kind !== "vault") return undefined;
                 return {
                     id: key,
                     kind: "project",
@@ -6215,6 +6227,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         ? {
               names: messageReferenceSurfaceNames(surfaceCatalog),
               open: (surfaceId) => props.onSurfaceOpen?.(active.id, surfaceId),
+              ...(active.happyCloud ? { vaultsOnly: true } : {}),
               channels: {
                   names: messageReferenceChannelNames(messaging),
                   open: messagingChannelOpen,
@@ -6409,6 +6422,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         const bugReportStartedFrom = bugReportPlaceLink({
             ...(props.chatId === undefined ? {} : { chatId: props.chatId }),
             ...(props.surfaceId === undefined ? {} : { surfaceId: props.surfaceId }),
+            ...(props.vaultId === undefined
+                ? {}
+                : { vaultUrl: happyAgentVaultUrl(props.vaultId, surfaceCatalog.vaultLinkHost) }),
             ...(props.artifactId === undefined ? {} : { artifactId: props.artifactId }),
         });
         const draft = bugReportDraft({
@@ -7125,7 +7141,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         });
     };
     /**
-     * Opens the Share sheet for an entry: an automaton, a Happy Space, or a
+     * Opens the Share sheet for an entry: an automaton, a Happy Space, a vault, or a
      * folder where the server shares folders, under the title its row shows.
      * A bot's, a task's, and a channel's row offer it among their own items,
      * and a page of the sidebar has no link. Undefined otherwise.
@@ -7143,6 +7159,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             const automaton = automata.automata.find((entry) => `automaton:${entry.id}` === key);
             return automaton
                 ? () => sharesStore?.shareOpen(happyAgentShareAutomatonTarget(automaton))
+                : undefined;
+        }
+        if (key.startsWith("vault:")) {
+            const vault = surfaceCatalog.surfaces.find((entry) => `vault:${entry.id}` === key);
+            return vault
+                ? () =>
+                      sharesStore?.shareOpen(vaultShareTarget(vault, surfaceCatalog.vaultLinkHost))
                 : undefined;
         }
         if (key.startsWith("space:")) {
@@ -7324,7 +7347,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         const automatonId = automatonRowParse(rowId);
         if (automatonId !== undefined) return { kind: "automaton", id: automatonId };
         const key = sidebarLayoutKeyOf(rowId);
-        if (key?.startsWith("surface:")) return { kind: "vault", id: key.slice("surface:".length) };
+        if (key?.startsWith("vault:")) return { kind: "vault", id: key.slice("vault:".length) };
         const folderId = key && happyAgentSidebarFolderIdOf(key);
         if (folderId !== undefined) return { kind: "folder", id: folderId };
         if (key?.startsWith("artifact:")) {
@@ -7628,7 +7651,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 held(serverProjectRowId(props.serverProjectId)) ??
                 held(serverProjectSectionRowId(props.serverProjectId))
             );
-        if (props.surfaceId !== undefined) return held(`surface:${props.surfaceId}`);
+        if (props.vaultId !== undefined) return held(`vault:${props.vaultId}`);
         if (inboxOffered && props.inboxOpen) return held(INBOX_TAB_ITEM);
         if (props.spacesOpen && !props.spaceId) return held(SPACES_ITEM);
         return undefined;
@@ -7755,8 +7778,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             (artifactOpen ?? props.onArtifactOpen)?.(active.id, id.slice("artifact:".length));
             return;
         }
-        if (id.startsWith("surface:") && active) {
-            props.onSurfaceOpen?.(active.id, id.slice("surface:".length));
+        if (id.startsWith("vault:") && active) {
+            props.onVaultOpen?.(active.id, id.slice("vault:".length));
             return;
         }
         if (id.startsWith("agent:") && active) {
@@ -8699,6 +8722,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         ...(props.onSurfaceOpen && active?.session?.surfaces
             ? {
                   onVaultItemOpen: (happyAgentId: string, surfaceId: string, itemId: string) => {
+                      if (active.happyCloud) {
+                          props.onVaultOpen?.(happyAgentId, surfaceId, itemId);
+                          return;
+                      }
                       // The vault opens on the item, waiting for its tree if it has not been read.
                       active.session?.surfaces
                           ?.vault(surfaceId as HappyAgentSurfaceId)
@@ -9571,6 +9598,27 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             return FEED_ROUTED;
         }
 
+        // A vault on a Happy Cloud server is a tab of its own.
+        if (props.vaultId !== undefined && active?.session?.surfaces) {
+            const session = active.session;
+            const vaultId = props.vaultId as HappyAgentSurfaceId;
+            return (
+                <HappyAgentVaultTab
+                    key={vaultId}
+                    {...(session.viewers ? { viewers: session.viewers } : {})}
+                    {...(props.artifactPage ? { artifactPage: props.artifactPage } : {})}
+                    clock={session.clock}
+                    onPlaceOpen={(itemId) => props.onVaultOpen?.(active.id, vaultId, itemId)}
+                    vaultId={vaultId}
+                    vaults={active.session.surfaces}
+                />
+            );
+        }
+
+        // A Happy Cloud server has no Surfaces: an address that names one
+        // leaves for what its id names there.
+        if (props.surfaceId !== undefined && active?.happyCloud) return props.surfaceAddress;
+
         // A Surface belongs to the addressed machine, like its artifacts. Its
         // header carries Leave or Join, so the header is the window's drag
         // band rather than an overlay on top of it.
@@ -9918,6 +9966,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                         case "artifact":
                                             artifactOpen?.(active.id, subject.id);
                                             return;
+                                        case "vault":
                                         case "surface":
                                             props.onSurfaceOpen?.(active.id, subject.id);
                                             return;
@@ -10098,6 +10147,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 props.groupId,
                 props.chatId,
                 props.surfaceId,
+                props.vaultId,
                 props.messagingChannelId,
                 props.artifactId,
                 props.pipelineId,
@@ -10926,6 +10976,7 @@ function HappyAgentCommandPalette(
                   surfaces: {
                       surfaces: surfaceCatalog.surfaces,
                       joined: new Set(surfaceCatalog.joined.map((surface) => surface.id)),
+                      ...(surfaceCatalog.vaultsOnly ? { vaultsOnly: true } : {}),
                   },
               }
             : {}),
@@ -11844,6 +11895,88 @@ function HappyAgentArtifactViewerSurface(props: {
     );
 }
 
+/** Stands where the page of something the reader cannot open would be. */
+export function HappyAgentNotAvailablePage() {
+    return (
+        <>
+            <WindowDragRegion />
+            <EmptyState
+                description={t().app.view.notAvailableDescription}
+                icon="lock"
+                size="panel"
+                title={t().app.view.notAvailable}
+            />
+        </>
+    );
+}
+
+/** What Share opens for a vault of a Happy Cloud server. */
+function vaultShareTarget(
+    vault: HappyAgentSurface,
+    linkHost: HappyAgentVaultLinkHost,
+): HappyAgentShareTarget {
+    return { kind: "vault", title: vault.name, url: happyAgentVaultUrl(vault.id, linkHost) };
+}
+
+/**
+ * One vault of a Happy Cloud server, as a tab like any other: its name, who
+ * else is looking at it, and Share, over its files. Until the server has said
+ * which vaults the reader may read the page is empty; one it does not list, or
+ * that is gone, is not available.
+ */
+function HappyAgentVaultTab(props: {
+    vaults: HappyAgentSurfaces;
+    vaultId: HappyAgentSurfaceId;
+    /** Who else is looking at the vault, for its header. */
+    viewers?: HappyAgentViewers;
+    clock: HappyAgentClockStore;
+    artifactPage?: HtmlPreviewRenderer;
+    /** Shows a folder or file in it, or its root, by navigating. */
+    onPlaceOpen: (itemId?: string) => void;
+}) {
+    const catalogStore = props.vaults.catalog();
+    const catalog = useSyncExternalStore(
+        catalogStore.subscribe,
+        catalogStore.get,
+        catalogStore.get,
+    );
+    const shares = use(AppSharesContext);
+    const vault = catalog.surfaces.find((entry) => entry.id === props.vaultId);
+    if (vault === undefined)
+        return catalog.availability === "checking" ? (
+            <WindowDragRegion />
+        ) : (
+            <HappyAgentNotAvailablePage />
+        );
+    return (
+        <HappyAgentVaultSurface
+            {...(props.artifactPage ? { artifactPage: props.artifactPage } : {})}
+            clock={props.clock}
+            linkHost={catalog.vaultLinkHost}
+            place={props.onPlaceOpen}
+            store={props.vaults.vault(vault.id)}
+            surface={surfaceViewOf(catalog, vault)}
+            surfaceId={vault.id}
+            viewers={
+                <>
+                    {shares ? (
+                        <ShareButton
+                            onClick={() =>
+                                shares.shareOpen(vaultShareTarget(vault, catalog.vaultLinkHost))
+                            }
+                        />
+                    ) : null}
+                    <HappyAgentViewersSlot
+                        target={{ type: "vault", id: vault.id }}
+                        viewers={props.viewers}
+                    />
+                </>
+            }
+            {...(catalog.viewer ? { viewer: catalog.viewer } : {})}
+        />
+    );
+}
+
 /** How wide a Surface's shared chat opens: a conversation needs more than a file tree does. */
 const SURFACE_CHAT_PANEL_WIDTH = 420;
 
@@ -11904,18 +12037,7 @@ function HappyAgentSurfaceContent(props: {
     }
     // Chat Surfaces are retired for Happy Messaging, and the machine's monitor is
     // in Settings: a link to one says only that it is not available.
-    if (!happyAgentSurfaceShown(surface.type))
-        return (
-            <>
-                <WindowDragRegion />
-                <EmptyState
-                    description={t().app.view.notAvailableDescription}
-                    icon="lock"
-                    size="panel"
-                    title={t().app.view.notAvailable}
-                />
-            </>
-        );
+    if (!happyAgentSurfaceShown(surface.type)) return <HappyAgentNotAvailablePage />;
     const view = surfaceViewOf(catalog, surface);
     const opening = catalog.chatsOpening.get(surface.id);
     // Shown from the moment it is asked for, so the reader sees it being made.
@@ -12346,6 +12468,7 @@ function HappyAgentFilesSurface(props: {
                             store={props.surfaces.vault(shown.surface.id)}
                             surfaceId={shown.surface.id}
                             surface={surfaceViewOf(catalog, shown.surface)}
+                            {...(catalog.vaultsOnly ? { linkHost: catalog.vaultLinkHost } : {})}
                             {...(catalog.viewer ? { viewer: catalog.viewer } : {})}
                         />
                     ),
@@ -12384,6 +12507,8 @@ function HappyAgentVaultSurface(props: {
     viewer?: { readonly userId: string | null };
     artifactPage?: HtmlPreviewRenderer;
     chat?: HappyAgentSurfaceChatToggle;
+    /** On Happy Cloud, how a link to a vault is written. */
+    linkHost?: HappyAgentVaultLinkHost;
     clock: HappyAgentClockStore;
     /**
      * Where folders and files open when the address says where the vault is:
@@ -12407,6 +12532,7 @@ function HappyAgentVaultSurface(props: {
         <HappyAgentVaultSurfacePage
             viewers={props.viewers}
             {...(props.chat ? { chat: props.chat } : {})}
+            {...(props.linkHost ? { linkHost: props.linkHost } : {})}
             genUi={genUiViewerHost}
             {...(props.artifactPage ? { renderPage: props.artifactPage } : {})}
             {...(props.viewer ? { viewer: props.viewer } : {})}

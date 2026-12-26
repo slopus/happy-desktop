@@ -1171,6 +1171,7 @@ export default translation<"zh-Hant", typeof en>()({
             kind: select("kind", {
                 agent: "代理",
                 surface: "共享",
+                vault: "保管庫",
                 user: "成員",
                 artifact: "成果物",
                 space: "Space",

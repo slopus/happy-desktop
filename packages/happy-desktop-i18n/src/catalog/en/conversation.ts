@@ -1184,6 +1184,7 @@ export default source({
             kind: select("kind", {
                 agent: "Agent",
                 surface: "Shared",
+                vault: "Vault",
                 user: "Person",
                 artifact: "Artifact",
                 space: "Space",

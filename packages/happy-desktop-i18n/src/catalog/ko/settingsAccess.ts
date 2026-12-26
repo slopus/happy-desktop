@@ -473,7 +473,7 @@ export default translation<"ko", typeof en>()({
         noSubagents: "하위 에이전트 없음",
         noneYet: "아직 없음",
         hiddenGrants: plural({
-            other: "볼 수 없는 서피스의 권한 부여 {count}건",
+            other: "볼 수 없는 곳의 권한 부여 {count}건",
         }),
         canUse: "내 실행에서 사용",
         canManage: "변경 및 삭제",

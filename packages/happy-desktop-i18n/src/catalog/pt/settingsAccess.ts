@@ -511,9 +511,9 @@ export default translation<"pt", typeof en>()({
         noSubagents: "Nenhum subagente",
         noneYet: "Nenhum ainda",
         hiddenGrants: plural({
-            one: "{count} concessão em Surfaces que você não pode ver",
-            many: "{count} de concessões em Surfaces que você não pode ver",
-            other: "{count} concessões em Surfaces que você não pode ver",
+            one: "{count} concessão em lugares que você não pode ver",
+            many: "{count} de concessões em lugares que você não pode ver",
+            other: "{count} concessões em lugares que você não pode ver",
         }),
         canUse: "usá-lo nas suas execuções",
         canManage: "alterá-lo e excluí-lo",

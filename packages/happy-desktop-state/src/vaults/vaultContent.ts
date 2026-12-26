@@ -4,8 +4,8 @@ import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import { happyAgentArtifactPageModeRead } from "../artifacts/artifactPageMode.js";
 import type { HappyAgentArtifactStaticReason } from "../artifacts/artifactViewerStore.js";
 import { UserError } from "../types.js";
-import type { HappyAgentSurfaceId } from "./surfaceTypes.js";
-import type { HappyAgentVaultContent, HappyAgentVaultFile } from "./surfaceVaultTypes.js";
+import type { HappyAgentSurfaceId } from "../surfaces/surfaceTypes.js";
+import type { HappyAgentVaultContent, HappyAgentVaultFile } from "./vaultTypes.js";
 import { t } from "happy-desktop-i18n";
 
 /** The largest file read whole to be shown as text. */

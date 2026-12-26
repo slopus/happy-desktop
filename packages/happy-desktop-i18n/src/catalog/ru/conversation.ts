@@ -1334,6 +1334,7 @@ export default translation<"ru", typeof en>()({
             kind: select("kind", {
                 agent: "Агент",
                 surface: "Общий доступ",
+                vault: "Хранилище",
                 user: "Человек",
                 artifact: "Артефакт",
                 space: "Space",

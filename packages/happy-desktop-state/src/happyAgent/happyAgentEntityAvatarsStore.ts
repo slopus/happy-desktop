@@ -281,7 +281,7 @@ export interface HappyAgentEntityAvatarsDeps {
         | "setArtifactImage"
         | "removeArtifactImage"
         | "updateArtifact"
-        | "updateSurface"
+        | "updateVault"
     >;
     readonly connectActions: Pick<
         HappyAgentConnection,
@@ -565,7 +565,7 @@ export function happyAgentEntityAvatarsStoreCreate(
             case "vault":
                 if (image !== null && "icon" in image)
                     throw new Error("A vault wears a picture, not an icon.");
-                await deps.client.updateSurface(target.surfaceId, {
+                await deps.client.updateVault(target.surfaceId, {
                     image: image === null ? null : { data: base64Of(image.data) },
                     mutationId: globalThis.crypto.randomUUID(),
                 });
@@ -859,7 +859,7 @@ export function happyAgentEntityAvatarsStoreCreate(
             const title = happyAgentSurfaceNameOf(name);
             if (disposed || title === "") return;
             void deps.client
-                .updateSurface(surfaceId, {
+                .updateVault(surfaceId, {
                     name: title,
                     mutationId: globalThis.crypto.randomUUID(),
                 })

@@ -1286,6 +1286,7 @@ export default translation<"es", typeof en>()({
             kind: select("kind", {
                 agent: "Agente",
                 surface: "Compartido",
+                vault: "Bóveda",
                 user: "Persona",
                 artifact: "Artefacto",
                 space: "Space",

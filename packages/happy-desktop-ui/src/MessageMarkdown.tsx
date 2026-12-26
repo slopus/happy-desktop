@@ -185,6 +185,7 @@ const CHIP_KINDS: ReadonlySet<MessageLinkReference["kind"]> = new Set([
     "artifact",
     "space",
     "surface",
+    "vault",
 ]);
 
 export const MessageReferenceLink = ({

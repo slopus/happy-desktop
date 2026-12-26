@@ -82,6 +82,11 @@ import {
     todoTextSchema,
     type SurfaceDocumentLiveFrame,
 } from "./surfaces.js";
+import type {
+    VaultCreatedPayload,
+    VaultRemovedPayload,
+    VaultUpdatedPayload,
+} from "./vaultCatalog.js";
 import { Nullable } from "./common.js";
 import {
     vaultArtifactSummarySchema,
@@ -90,6 +95,7 @@ import {
     vaultFileSchema,
     vaultFolderSchema,
     vaultNameSchema,
+    vaultReferenceFields,
 } from "./vaults.js";
 import { vaultRetentionSchema } from "./vaultRetention.js";
 import type { Terminal } from "./terminals.js";
@@ -467,7 +473,7 @@ export const vaultFolderUpdatedPayloadSchema = Type.Object({
     folderId: cuid2Schema,
     mutationId: Type.Optional(mutationIdSchema),
     previousVersion: resourceVersionSchema,
-    surfaceId: surfaceIdSchema,
+    ...vaultReferenceFields,
     version: resourceVersionSchema,
 });
 export type VaultFolderUpdatedPayload = Static<typeof vaultFolderUpdatedPayloadSchema>;
@@ -475,7 +481,7 @@ export type VaultFolderUpdatedPayload = Static<typeof vaultFolderUpdatedPayloadS
 /** A folder in the Trash was removed for good, with everything inside it; drop all of it. */
 export const vaultFolderRemovedPayloadSchema = Type.Object({
     folderId: cuid2Schema,
-    surfaceId: surfaceIdSchema,
+    ...vaultReferenceFields,
 });
 export type VaultFolderRemovedPayload = Static<typeof vaultFolderRemovedPayloadSchema>;
 
@@ -506,7 +512,7 @@ export const vaultFileUpdatedPayloadSchema = Type.Object({
     fileId: cuid2Schema,
     mutationId: Type.Optional(mutationIdSchema),
     previousVersion: resourceVersionSchema,
-    surfaceId: surfaceIdSchema,
+    ...vaultReferenceFields,
     version: resourceVersionSchema,
 });
 export type VaultFileUpdatedPayload = Static<typeof vaultFileUpdatedPayloadSchema>;
@@ -514,7 +520,7 @@ export type VaultFileUpdatedPayload = Static<typeof vaultFileUpdatedPayloadSchem
 /** A file in the Trash was removed for good, with its versions. */
 export const vaultFileRemovedPayloadSchema = Type.Object({
     fileId: cuid2Schema,
-    surfaceId: surfaceIdSchema,
+    ...vaultReferenceFields,
 });
 export type VaultFileRemovedPayload = Static<typeof vaultFileRemovedPayloadSchema>;
 
@@ -524,7 +530,7 @@ export const vaultVersionUpdatedPayloadSchema = Type.Object({
     mutationId: Type.Optional(mutationIdSchema),
     number: Type.Integer({ minimum: 1 }),
     pinned: Type.Boolean(),
-    surfaceId: surfaceIdSchema,
+    ...vaultReferenceFields,
 });
 export type VaultVersionUpdatedPayload = Static<typeof vaultVersionUpdatedPayloadSchema>;
 
@@ -532,7 +538,7 @@ export const vaultSettingsUpdatedPayloadSchema = Type.Object({
     changes: Type.Object({ retention: vaultRetentionSchema, updatedAt: timestampSchema }),
     mutationId: Type.Optional(mutationIdSchema),
     previousVersion: resourceVersionSchema,
-    surfaceId: surfaceIdSchema,
+    ...vaultReferenceFields,
     version: resourceVersionSchema,
 });
 export type VaultSettingsUpdatedPayload = Static<typeof vaultSettingsUpdatedPayloadSchema>;
@@ -879,6 +885,9 @@ export type HappyAgentEvent =
     | EventEnvelope<"task.membership.updated", TaskMembershipPayload>
     | EventEnvelope<"surface.updated", SurfaceUpdatedPayload>
     | EventEnvelope<"surface.created", SurfaceCreatedPayload>
+    | EventEnvelope<"vault.created", VaultCreatedPayload>
+    | EventEnvelope<"vault.updated", VaultUpdatedPayload>
+    | EventEnvelope<"vault.removed", VaultRemovedPayload>
     | EventEnvelope<"todo.created", TodoCreatedPayload>
     | EventEnvelope<"todo.updated", TodoUpdatedPayload>
     | EventEnvelope<"calendar_event.created", CalendarEventCreatedPayload>

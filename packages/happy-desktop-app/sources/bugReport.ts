@@ -76,14 +76,17 @@ function invalidMessageLines(message: BugReportInvalidMessage): string[] {
 
 /**
  * The `happy://` link to what was on screen — the open chat, else the open
- * Surface, else the open artifact — or nothing when none was open or its
+ * vault or Surface, else the open artifact — or nothing when none was open or its
  * address is not one a link can name.
  */
 export function bugReportPlaceLink(place: {
     readonly chatId?: string;
     readonly surfaceId?: string;
+    /** The open vault of a Happy Cloud server, as a link the server's apps read. */
+    readonly vaultUrl?: string;
     readonly artifactId?: string;
 }): string | undefined {
+    if (place.chatId === undefined && place.vaultUrl !== undefined) return place.vaultUrl;
     const reference =
         place.chatId !== undefined
             ? ({ kind: "agent", id: place.chatId } as const)

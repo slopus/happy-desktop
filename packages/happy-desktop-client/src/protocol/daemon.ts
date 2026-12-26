@@ -158,6 +158,16 @@ export const healthResponseSchema = Type.Object({
             /** True when the daemon serves vault Surfaces and `/v0/vault-uploads`. */
             vaults: Type.Optional(Type.Boolean()),
             /**
+             * True on a Happy Cloud server that serves `/v0/vaults`, the `vault.*` catalog events,
+             * `vault:` sidebar items, and `happy://vaults/` links.
+             */
+            vaultsApi: Type.Optional(Type.Boolean()),
+            /**
+             * True once every current app opens `happy://vaults/<id>`, so links other people read
+             * are written that way; until then they are written `happy://surfaces/<id>`.
+             */
+            vaultLinks: Type.Optional(Type.Boolean()),
+            /**
              * True when the daemon serves `/v0/agents/:agentId/attachments` and accepts `file`
              * blocks in `send`, under Attachments.
              */

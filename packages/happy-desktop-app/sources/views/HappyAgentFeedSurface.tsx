@@ -302,11 +302,12 @@ function feedSubjectOf(subject: FeedSubject, world: FeedWorld): FeedSubjectShown
                 }
             );
         }
+        case "vault":
         case "surface": {
             const surface = world.surfaces.find((each) => each.id === id);
             if (!surface || !happyAgentSurfaceShown(surface.type)) return undefined;
             return {
-                kind: "surface",
+                kind: subject.type === "vault" ? "vault" : "surface",
                 title: surface.name,
                 ...(surface.image
                     ? {

@@ -1833,7 +1833,10 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         {...entryUnavailable(entry)}
                     >
                         <AppHappyAgentAutoJoinSettings entry={entry} entity="task" />
-                        <AppHappyAgentAutoJoinSettings entry={entry} entity="surface" />
+                        {/* Nobody joins a Happy Cloud server's vaults. */}
+                        {entry.happyCloud ? null : (
+                            <AppHappyAgentAutoJoinSettings entry={entry} entity="surface" />
+                        )}
                     </HappyAgentConnectionSettingsSection>
                 ))
             ) : section === "account" ? (

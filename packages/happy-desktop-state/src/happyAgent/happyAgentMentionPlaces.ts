@@ -174,6 +174,8 @@ export function happyAgentMentionPlaces(input: {
                   }
                 : undefined,
     );
+    // A catalog of vaults alone is a Happy Cloud server's, which has no Surfaces.
+    const vaults = lists.catalog?.vaultsOnly === true ? lists.catalog.vaultLinkHost : undefined;
     const surfaces = group(
         // An artifact, bot, or task kept among the Surfaces is mentioned as
         // itself, not as the Surface pointing at it.
@@ -182,11 +184,15 @@ export function happyAgentMentionPlaces(input: {
         ),
         (surface) => surface.name,
         (surface, label) => ({
-            id: `surface:${surface.id}`,
+            id: `${vaults === undefined ? "surface" : "vault"}:${surface.id}`,
             label,
-            subject: { kind: "surface", type: surface.type },
+            subject:
+                vaults === undefined ? { kind: "surface", type: surface.type } : { kind: "vault" },
             insertion: formatHappyMarkdownLink(
-                { type: "reference", reference: { kind: "surface", id: surface.id } },
+                {
+                    type: "reference",
+                    reference: { kind: vaults === "vaults" ? "vault" : "surface", id: surface.id },
+                },
                 label,
             ),
         }),

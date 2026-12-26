@@ -104,6 +104,7 @@ export default translation<"pl", typeof en>()({
             bot: "Bot",
             artifact: "Artefakt",
             surface: "Przestrzeń",
+            vault: "Sejf",
             activity: "Aktywność",
             unknown: "Aktualizacja",
         },

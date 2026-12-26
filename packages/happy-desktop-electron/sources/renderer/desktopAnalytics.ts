@@ -1062,6 +1062,8 @@ export function desktopScreenOf(
             return "settings_secret";
         case "userProfile":
             return "member_profile";
+        case "vault":
+            return "vault";
         case "surface":
             return surfaceKind?.(route.surfaceId) === "vault" ? "vault" : undefined;
         default:

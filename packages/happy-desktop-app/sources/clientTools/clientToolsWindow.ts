@@ -4,6 +4,7 @@ import {
     formatHappyReferenceUrl,
     happyAgentDraftAppended,
     happyAgentHandbookLinkFormat,
+    happyAgentVaultUrl,
     happyMessageLinkParse,
     parseHappyUrl,
     type HappyAgentArtifactId,
@@ -179,7 +180,7 @@ export function appClientToolsWindowCreate(host: AppClientToolsHost): HappyAgent
         const channelId =
             message?.kind === "channel"
                 ? message.channelId
-                : reference?.kind === "surface"
+                : reference?.kind === "surface" || reference?.kind === "channel"
                   ? reference.id
                   : undefined;
         const messaging = current.messaging?.()?.get();
@@ -512,13 +513,15 @@ function viewOf(route: HappyAgentRoute, session: AppHappyAgentSession): HappyAge
                 catalog && messageReferenceSurfaceNames(catalog).get(route.surfaceId),
             );
         }
+        case "vault":
         case "files": {
-            if (route.surfaceId === undefined) return view("files");
+            const vaultId = route.kind === "vault" ? route.vaultId : route.surfaceId;
+            if (vaultId === undefined) return view("files");
             const catalog = session.surfaces?.catalog().get();
             return view(
                 "vault",
-                formatHappyReferenceUrl({ kind: "surface", id: route.surfaceId }),
-                catalog && messageReferenceSurfaceNames(catalog).get(route.surfaceId),
+                happyAgentVaultUrl(vaultId, catalog?.vaultLinkHost ?? "surfaces"),
+                catalog && messageReferenceSurfaceNames(catalog).get(vaultId),
             );
         }
         case "artifact": {

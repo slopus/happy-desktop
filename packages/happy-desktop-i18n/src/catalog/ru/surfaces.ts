@@ -104,6 +104,7 @@ export default translation<"ru", typeof en>()({
             bot: "Бот",
             artifact: "Артефакт",
             surface: "Пространство",
+            vault: "Хранилище",
             activity: "Активность",
             unknown: "Обновление",
         },

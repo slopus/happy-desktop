@@ -150,6 +150,11 @@ import type {
     UpdateTodoRequest,
 } from "./protocol/surfaces.js";
 import type {
+    UpdateVaultRequest,
+    VaultListResponse,
+    VaultResponse,
+} from "./protocol/vaultCatalog.js";
+import type {
     CreateVaultFileRequest,
     CreateVaultFolderRequest,
     CreateVaultUploadRequest,
@@ -462,12 +467,19 @@ export interface HappyAgentClientOptions {
      * nothing else in this package knows how the bytes travel.
      */
     fetch?: typeof globalThis.fetch;
+    /**
+     * Whether this is a Happy Cloud server, whose vaults are served under `/v0/vaults`. A Happy
+     * Agent serves them under `/v0/surfaces/vault`.
+     */
+    vaultsApi?: boolean;
 }
 
 /** Options for `HappyAgentClient.connection`. */
 export interface ConnectionClientOptions {
     /** The person's access token for a server connection by URL, as `HappyAgentClientOptions.remoteToken`. */
     remoteToken?: HappyAgentClientOptions["remoteToken"];
+    /** Whether the server is a Happy Cloud one, as `HappyAgentClientOptions.vaultsApi`. */
+    vaultsApi?: HappyAgentClientOptions["vaultsApi"];
 }
 
 /** One request, before it becomes a `fetch` call. */
@@ -515,12 +527,14 @@ export class HappyAgentClient {
     readonly #token: HappyAgentClientOptions["token"];
     readonly #remoteToken: HappyAgentClientOptions["remoteToken"];
     readonly #fetch: typeof globalThis.fetch;
+    readonly #vaultRoot: VaultRoot;
 
     constructor(options: HappyAgentClientOptions) {
         this.#endpoint = options.endpoint.toString();
         this.#token = options.token;
         this.#remoteToken = options.remoteToken;
         this.#fetch = options.fetch ?? globalThis.fetch.bind(globalThis);
+        this.#vaultRoot = options.vaultsApi === true ? "v0/vaults" : "v0/surfaces/vault";
     }
 
     /** Where this client talks, as it was given. */
@@ -569,6 +583,7 @@ export class HappyAgentClient {
             token: this.#token,
             ...(options.remoteToken === undefined ? {} : { remoteToken: options.remoteToken }),
             fetch: this.#fetch,
+            ...(options.vaultsApi === undefined ? {} : { vaultsApi: options.vaultsApi }),
         });
     }
 
@@ -3010,14 +3025,33 @@ export class HappyAgentClient {
 
     // Vaults
 
-    /** `GET /v0/surfaces/vault/:surfaceId/settings` — the retention policy, with an event cursor. */
+    /** `GET /v0/vaults` — every vault the caller may read. Happy Cloud with `capabilities.vaultsApi`. */
+    async listVaults(options: RequestOptions = {}): Promise<VaultListResponse> {
+        return await this.#json({ method: "GET", path: "v0/vaults", signal: options.signal });
+    }
+
+    /** Renames a vault or replaces its image; `image: null` removes it. The latest edit wins. */
+    async updateVault(
+        vaultId: Cuid2,
+        request: UpdateVaultRequest,
+        options: RequestOptions = {},
+    ): Promise<VaultResponse> {
+        return await this.#json({
+            method: "PATCH",
+            path: `v0/vaults/${encodeURIComponent(vaultId)}`,
+            json: request,
+            signal: options.signal,
+        });
+    }
+
+    /** `GET …/settings` — the retention policy, with an event cursor. */
     async getVaultSettings(
         surfaceId: SurfaceId,
         options: RequestOptions = {},
     ): Promise<VaultSettingsSnapshotResponse> {
         return await this.#json({
             method: "GET",
-            path: vaultPath(surfaceId, "settings"),
+            path: vaultPath(this.#vaultRoot, surfaceId, "settings"),
             signal: options.signal,
         });
     }
@@ -3030,7 +3064,7 @@ export class HappyAgentClient {
     ): Promise<VaultSettingsResponse> {
         return await this.#json({
             method: "PATCH",
-            path: vaultPath(surfaceId, "settings"),
+            path: vaultPath(this.#vaultRoot, surfaceId, "settings"),
             json: request,
             signal: options.signal,
         });
@@ -3044,7 +3078,7 @@ export class HappyAgentClient {
     ): Promise<VaultItemPageResponse> {
         return await this.#json({
             method: "GET",
-            path: vaultPath(surfaceId, "items"),
+            path: vaultPath(this.#vaultRoot, surfaceId, "items"),
             query: { ...query },
             signal: options.signal,
         });
@@ -3058,7 +3092,7 @@ export class HappyAgentClient {
     ): Promise<VaultFolderLocationResponse> {
         return await this.#json({
             method: "GET",
-            path: vaultFolderPath(surfaceId, folderId),
+            path: vaultFolderPath(this.#vaultRoot, surfaceId, folderId),
             signal: options.signal,
         });
     }
@@ -3071,7 +3105,7 @@ export class HappyAgentClient {
     ): Promise<VaultFileLocationResponse> {
         return await this.#json({
             method: "GET",
-            path: vaultFilePath(surfaceId, fileId),
+            path: vaultFilePath(this.#vaultRoot, surfaceId, fileId),
             signal: options.signal,
         });
     }
@@ -3087,7 +3121,7 @@ export class HappyAgentClient {
     ): Promise<VaultResolveResponse> {
         return await this.#json({
             method: "GET",
-            path: vaultPath(surfaceId, "resolve"),
+            path: vaultPath(this.#vaultRoot, surfaceId, "resolve"),
             query: { path },
             signal: options.signal,
         });
@@ -3101,7 +3135,7 @@ export class HappyAgentClient {
     ): Promise<VaultItemPageResponse> {
         return await this.#json({
             method: "GET",
-            path: vaultPath(surfaceId, "tree"),
+            path: vaultPath(this.#vaultRoot, surfaceId, "tree"),
             query: { ...query },
             signal: options.signal,
         });
@@ -3140,7 +3174,7 @@ export class HappyAgentClient {
     ): Promise<VaultTrashPageResponse> {
         return await this.#json({
             method: "GET",
-            path: vaultPath(surfaceId, "trash"),
+            path: vaultPath(this.#vaultRoot, surfaceId, "trash"),
             query: { ...query },
             signal: options.signal,
         });
@@ -3154,7 +3188,7 @@ export class HappyAgentClient {
     ): Promise<VaultFolderResponse> {
         return await this.#json({
             method: "POST",
-            path: vaultPath(surfaceId, "folders"),
+            path: vaultPath(this.#vaultRoot, surfaceId, "folders"),
             json: request,
             signal: options.signal,
         });
@@ -3171,7 +3205,7 @@ export class HappyAgentClient {
     ): Promise<VaultFileResponse> {
         return await this.#json({
             method: "POST",
-            path: vaultPath(surfaceId, "files"),
+            path: vaultPath(this.#vaultRoot, surfaceId, "files"),
             json: request,
             signal: options.signal,
         });
@@ -3186,7 +3220,7 @@ export class HappyAgentClient {
     ): Promise<VaultFolderResponse> {
         return await this.#json({
             method: "PATCH",
-            path: vaultFolderPath(surfaceId, folderId),
+            path: vaultFolderPath(this.#vaultRoot, surfaceId, folderId),
             json: request,
             ifMatch: options.ifMatch,
             signal: options.signal,
@@ -3202,7 +3236,7 @@ export class HappyAgentClient {
     ): Promise<VaultFileResponse> {
         return await this.#json({
             method: "PATCH",
-            path: vaultFilePath(surfaceId, fileId),
+            path: vaultFilePath(this.#vaultRoot, surfaceId, fileId),
             json: request,
             ifMatch: options.ifMatch,
             signal: options.signal,
@@ -3217,7 +3251,7 @@ export class HappyAgentClient {
     ): Promise<VaultFolderResponse> {
         return await this.#json({
             method: "POST",
-            path: `${vaultFolderPath(surfaceId, folderId)}/delete`,
+            path: `${vaultFolderPath(this.#vaultRoot, surfaceId, folderId)}/delete`,
             json: bodyOf(options),
             ifMatch: options.ifMatch,
             signal: options.signal,
@@ -3232,7 +3266,7 @@ export class HappyAgentClient {
     ): Promise<VaultFileResponse> {
         return await this.#json({
             method: "POST",
-            path: `${vaultFilePath(surfaceId, fileId)}/delete`,
+            path: `${vaultFilePath(this.#vaultRoot, surfaceId, fileId)}/delete`,
             json: bodyOf(options),
             ifMatch: options.ifMatch,
             signal: options.signal,
@@ -3248,7 +3282,7 @@ export class HappyAgentClient {
     ): Promise<VaultFolderResponse> {
         return await this.#json({
             method: "POST",
-            path: `${vaultFolderPath(surfaceId, folderId)}/restore`,
+            path: `${vaultFolderPath(this.#vaultRoot, surfaceId, folderId)}/restore`,
             json: request,
             ifMatch: options.ifMatch,
             signal: options.signal,
@@ -3264,7 +3298,7 @@ export class HappyAgentClient {
     ): Promise<VaultFileResponse> {
         return await this.#json({
             method: "POST",
-            path: `${vaultFilePath(surfaceId, fileId)}/restore`,
+            path: `${vaultFilePath(this.#vaultRoot, surfaceId, fileId)}/restore`,
             json: request,
             ifMatch: options.ifMatch,
             signal: options.signal,
@@ -3280,7 +3314,7 @@ export class HappyAgentClient {
     ): Promise<VaultVersionPageResponse> {
         return await this.#json({
             method: "GET",
-            path: `${vaultFilePath(surfaceId, fileId)}/versions`,
+            path: `${vaultFilePath(this.#vaultRoot, surfaceId, fileId)}/versions`,
             query: { ...query },
             signal: options.signal,
         });
@@ -3295,7 +3329,7 @@ export class HappyAgentClient {
     ): Promise<VaultVersionDetailResponse> {
         return await this.#json({
             method: "GET",
-            path: vaultVersionPath(surfaceId, fileId, version),
+            path: vaultVersionPath(this.#vaultRoot, surfaceId, fileId, version),
             signal: options.signal,
         });
     }
@@ -3313,7 +3347,7 @@ export class HappyAgentClient {
     ): Promise<CreateVaultVersionResponse> {
         return await this.#json({
             method: "POST",
-            path: `${vaultFilePath(surfaceId, fileId)}/versions`,
+            path: `${vaultFilePath(this.#vaultRoot, surfaceId, fileId)}/versions`,
             json: request,
             ifMatch: options.ifMatch,
             signal: options.signal,
@@ -3329,7 +3363,7 @@ export class HappyAgentClient {
     ): Promise<VaultVersionResponse> {
         return await this.#json({
             method: "POST",
-            path: `${vaultVersionPath(surfaceId, fileId, version)}/pin`,
+            path: `${vaultVersionPath(this.#vaultRoot, surfaceId, fileId, version)}/pin`,
             json: bodyOf(options),
             signal: options.signal,
         });
@@ -3343,7 +3377,7 @@ export class HappyAgentClient {
     ): Promise<VaultVersionResponse> {
         return await this.#json({
             method: "POST",
-            path: `${vaultVersionPath(surfaceId, fileId, version)}/unpin`,
+            path: `${vaultVersionPath(this.#vaultRoot, surfaceId, fileId, version)}/unpin`,
             json: bodyOf(options),
             signal: options.signal,
         });
@@ -3358,7 +3392,7 @@ export class HappyAgentClient {
     ): Promise<VaultActivityPageResponse> {
         return await this.#json({
             method: "GET",
-            path: `${vaultFolderPath(surfaceId, folderId)}/activity`,
+            path: `${vaultFolderPath(this.#vaultRoot, surfaceId, folderId)}/activity`,
             query: { ...query },
             signal: options.signal,
         });
@@ -3373,7 +3407,7 @@ export class HappyAgentClient {
     ): Promise<VaultActivityPageResponse> {
         return await this.#json({
             method: "GET",
-            path: `${vaultFilePath(surfaceId, fileId)}/activity`,
+            path: `${vaultFilePath(this.#vaultRoot, surfaceId, fileId)}/activity`,
             query: { ...query },
             signal: options.signal,
         });
@@ -3387,7 +3421,7 @@ export class HappyAgentClient {
         options: VaultFileRequestOptions = {},
     ): Promise<VaultFileContent | null> {
         return await this.#fileContent(
-            `${vaultVersionPath(surfaceId, fileId, version)}/content`,
+            `${vaultVersionPath(this.#vaultRoot, surfaceId, fileId, version)}/content`,
             options,
         );
     }
@@ -3404,7 +3438,7 @@ export class HappyAgentClient {
     ): string {
         return endpointUrl(
             this.#endpoint,
-            `${vaultVersionPath(surfaceId, fileId, version)}/content`,
+            `${vaultVersionPath(this.#vaultRoot, surfaceId, fileId, version)}/content`,
             { download: options.download === true ? true : undefined },
         );
     }
@@ -3418,7 +3452,7 @@ export class HappyAgentClient {
         options: VaultFileRequestOptions = {},
     ): Promise<VaultFileContent | null> {
         return await this.#fileContent(
-            vaultArtifactFilePath(surfaceId, fileId, version, path),
+            vaultArtifactFilePath(this.#vaultRoot, surfaceId, fileId, version, path),
             options,
         );
     }
@@ -3433,7 +3467,10 @@ export class HappyAgentClient {
         version: VaultVersionSelector,
         path: ArtifactPath,
     ): string {
-        return endpointUrl(this.#endpoint, vaultArtifactFilePath(surfaceId, fileId, version, path));
+        return endpointUrl(
+            this.#endpoint,
+            vaultArtifactFilePath(this.#vaultRoot, surfaceId, fileId, version, path),
+        );
     }
 
     /**
@@ -3445,7 +3482,10 @@ export class HappyAgentClient {
         fileId: Cuid2,
         version: VaultVersionSelector,
     ): string {
-        return endpointUrl(this.#endpoint, `${vaultVersionPath(surfaceId, fileId, version)}/zip`);
+        return endpointUrl(
+            this.#endpoint,
+            `${vaultVersionPath(this.#vaultRoot, surfaceId, fileId, version)}/zip`,
+        );
     }
 
     /** The URL of a live folder as a streamed zip, or of the whole vault without `folderId`. */
@@ -3453,8 +3493,8 @@ export class HappyAgentClient {
         return endpointUrl(
             this.#endpoint,
             folderId === undefined
-                ? vaultPath(surfaceId, "zip")
-                : `${vaultFolderPath(surfaceId, folderId)}/zip`,
+                ? vaultPath(this.#vaultRoot, surfaceId, "zip")
+                : `${vaultFolderPath(this.#vaultRoot, surfaceId, folderId)}/zip`,
         );
     }
 
@@ -5499,35 +5539,40 @@ function artifactPreviewPath(
     return `${artifactVersionPath(artifactId, version)}/previews/${encoded}`;
 }
 
-function vaultPath(surfaceId: SurfaceId, rest: string): string {
-    return `v0/surfaces/vault/${encodeURIComponent(surfaceId)}/${rest}`;
+/** Where a connection serves a vault's files: `/v0/vaults` on Happy Cloud, its Surface elsewhere. */
+type VaultRoot = "v0/vaults" | "v0/surfaces/vault";
+
+function vaultPath(root: VaultRoot, vaultId: Cuid2, rest: string): string {
+    return `${root}/${encodeURIComponent(vaultId)}/${rest}`;
 }
 
-function vaultFolderPath(surfaceId: SurfaceId, folderId: Cuid2): string {
-    return vaultPath(surfaceId, `folders/${encodeURIComponent(folderId)}`);
+function vaultFolderPath(root: VaultRoot, vaultId: Cuid2, folderId: Cuid2): string {
+    return vaultPath(root, vaultId, `folders/${encodeURIComponent(folderId)}`);
 }
 
-function vaultFilePath(surfaceId: SurfaceId, fileId: Cuid2): string {
-    return vaultPath(surfaceId, `files/${encodeURIComponent(fileId)}`);
+function vaultFilePath(root: VaultRoot, vaultId: Cuid2, fileId: Cuid2): string {
+    return vaultPath(root, vaultId, `files/${encodeURIComponent(fileId)}`);
 }
 
 function vaultVersionPath(
-    surfaceId: SurfaceId,
+    root: VaultRoot,
+    vaultId: Cuid2,
     fileId: Cuid2,
     version: VaultVersionSelector,
 ): string {
-    return `${vaultFilePath(surfaceId, fileId)}/versions/${String(version)}`;
+    return `${vaultFilePath(root, vaultId, fileId)}/versions/${String(version)}`;
 }
 
 /** An artifact's inner-file route, with each segment of its path percent-encoded. */
 function vaultArtifactFilePath(
-    surfaceId: SurfaceId,
+    root: VaultRoot,
+    vaultId: Cuid2,
     fileId: Cuid2,
     version: VaultVersionSelector,
     path: ArtifactPath,
 ): string {
     const encoded = path.split("/").map(encodeURIComponent).join("/");
-    return `${vaultVersionPath(surfaceId, fileId, version)}/artifact/${encoded}`;
+    return `${vaultVersionPath(root, vaultId, fileId, version)}/artifact/${encoded}`;
 }
 
 function vaultUploadPath(uploadId: Cuid2): string {

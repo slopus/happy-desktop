@@ -16,15 +16,15 @@ import {
 import {
     happyAgentCalendarStoreCreate,
     type HappyAgentCalendarStore,
-} from "../surfaces/surfaceCalendarStore.js";
+} from "./artifactCalendarStore.js";
 import {
     happyAgentSurfaceDocumentStoreCreate,
     type HappyAgentSurfaceDocumentStore,
-} from "../surfaces/surfaceDocumentStore.js";
+} from "./artifactDocumentStore.js";
 import {
     happyAgentTodoListStoreCreate,
     type HappyAgentTodoListStore,
-} from "../surfaces/surfaceTodoListStore.js";
+} from "./artifactTodoListStore.js";
 import type { HappyAgentSurfaceId } from "../surfaces/surfaceTypes.js";
 import {
     happyAgentArtifactCalendarClient,

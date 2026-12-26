@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
 import { UserError } from "../types.js";
-import type { HappyAgentSurfaceId } from "./surfaceTypes.js";
-import { happyAgentVaultRows, vaultChildren } from "./surfaceVaultTree.js";
+import type { HappyAgentSurfaceId } from "../surfaces/surfaceTypes.js";
+import { happyAgentVaultRows, vaultChildren } from "./vaultTree.js";
 import type {
     HappyAgentVaultItem,
     HappyAgentVaultItemId,
     HappyAgentVaultUpload,
-} from "./surfaceVaultTypes.js";
+} from "./vaultTypes.js";
 
 const SURFACE = "surface-1" as HappyAgentSurfaceId;
 const id = (value: string) => value as HappyAgentVaultItemId;

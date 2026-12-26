@@ -1,5 +1,5 @@
 import { DEFAULT_VAULT_RETENTION } from "happy-desktop-client";
-import type { HappyAgentVaultRetention } from "./surfaceVaultTypes.js";
+import type { HappyAgentVaultRetention } from "./vaultTypes.js";
 import { t } from "happy-desktop-i18n";
 
 /** The named policies the settings offer, in order; any other policy is `custom`. */

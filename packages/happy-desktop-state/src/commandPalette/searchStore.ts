@@ -4,7 +4,12 @@ import type {
 } from "../messaging/messagingTypes.js";
 import { Type, type Static } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
-import { searchResultSchema, type HappyAgentClient, type SearchResult } from "happy-desktop-client";
+import {
+    searchResultSchema,
+    vaultIdOf,
+    type HappyAgentClient,
+    type SearchResult,
+} from "happy-desktop-client";
 import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredentials.js";
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import { happyAgentSpaceIdValid } from "../spaces/spaceLink.js";
@@ -23,11 +28,13 @@ import { happyAgentSurfaceTypeProject } from "../surfaces/surfaceProject.js";
 import {
     HAPPY_AGENT_SURFACE_VAULTS_ENABLED,
     happyAgentSurfaceShown,
-    type HappyAgentCalendarEventId,
     type HappyAgentSurfaceId,
-    type HappyAgentSurfaceTodoId,
 } from "../surfaces/surfaceTypes.js";
-import type { HappyAgentVaultItemId } from "../surfaces/surfaceVaultTypes.js";
+import type {
+    HappyAgentCalendarEventId,
+    HappyAgentSurfaceTodoId,
+} from "../artifacts/artifactContentTypes.js";
+import type { HappyAgentVaultItemId } from "../vaults/vaultTypes.js";
 import type { CommandPaletteScope } from "./commandPaletteStore.js";
 import {
     HAPPY_AGENT_SEARCH_PAGE_IDS,
@@ -61,6 +68,8 @@ export interface HappyAgentSearchDeps {
      * projects asked for and shown. Absent, they never are.
      */
     readonly serverProjectsEnabled?: () => boolean;
+    /** A Happy Cloud server, whose vaults are found as vaults and which has no Surfaces. */
+    readonly happyCloud?: boolean;
     /** Where the server serves avatars from, for a project found. */
     readonly endpoint?: string;
 }
@@ -199,7 +208,7 @@ const V2_TYPES = [
     "calendar_event",
     "artifact",
     "space",
-    "surface",
+    "vault",
     "agent",
     "user",
     "task",
@@ -247,28 +256,53 @@ async function search(
                 : V2_TYPES
             : SCOPE_TYPES[scope];
     const body = v2 ? { q: query, limit: LIMIT, types: [...types] } : { q: query, limit: LIMIT };
+    const hits = (results: readonly WireHit[]) =>
+        deps.happyCloud === true
+            ? vaultsStated(results, happyAgentHealthCapability(health, "vaultsApi"))
+            : results;
     if (!deps.spaceRequest || (!v2 && !happyAgentHealthCapability(health, "spaces"))) {
-        return deps.client.search(body, { signal });
+        const answer = await deps.client.search(body, { signal });
+        return { ...answer, results: hits(answer.results) };
     }
     const answer = await deps.spaceRequest("POST", "v0/search", body, undefined, signal);
     if (!Value.Check(searchAnswer, answer)) throw new Error("Invalid search response");
     return {
-        results: answer.results.map(workspaceStated).flatMap((hit): WireHit[] => {
-            // Read before the protocol's own `project`, which is a Happy Agent's.
-            if (projects && Value.Check(serverProjectHit, hit))
-                return [{ ...hit, serverProject: true }];
-            if (
-                (hit as { readonly type?: unknown }).type !== "project" &&
-                (Value.Check(searchResultSchema, hit) ||
-                    Value.Check(spaceHit, hit) ||
-                    (v2 && Value.Check(v2Hit, hit)))
-            )
-                return [hit as WireHit];
-            return [];
-        }),
+        results: hits(
+            answer.results.map(workspaceStated).flatMap((hit): WireHit[] => {
+                // Read before the protocol's own `project`, which is a Happy Agent's.
+                if (projects && Value.Check(serverProjectHit, hit))
+                    return [{ ...hit, serverProject: true }];
+                if (
+                    (hit as { readonly type?: unknown }).type !== "project" &&
+                    (Value.Check(searchResultSchema, hit) ||
+                        Value.Check(spaceHit, hit) ||
+                        (v2 && Value.Check(v2Hit, hit)))
+                )
+                    return [hit as WireHit];
+                return [];
+            }),
+        ),
         partial: answer.partial,
         openable: v2,
     };
+}
+
+/**
+ * A Happy Cloud server's results with each vault named as one. It may still name a vault as a
+ * `surface` with a `vaultId`; one without is a shortcut to something found as itself, so it is left
+ * out, as every vault and its files are where the server has no vaults to open (`offered`).
+ */
+function vaultsStated(results: readonly WireHit[], offered: boolean): readonly WireHit[] {
+    const seen = new Set<string>();
+    return results.flatMap((hit): readonly WireHit[] => {
+        if (hit.type === "vault_file" || hit.type === "vault_folder") return offered ? [hit] : [];
+        if (hit.type !== "vault" && hit.type !== "surface") return [hit];
+        const vaultId = hit.vaultId;
+        if (!offered || vaultId === undefined || seen.has(vaultId)) return [];
+        seen.add(vaultId);
+        const { rank, name } = hit;
+        return [{ type: "vault", key: `vault:${vaultId}`, rank, vaultId, name }];
+    });
 }
 
 /**
@@ -293,6 +327,7 @@ function resultShown(result: WireHit): boolean {
             return happyAgentSpaceIdValid(result.spaceId);
         case "vault_file":
         case "vault_folder":
+        case "vault":
             return HAPPY_AGENT_SURFACE_VAULTS_ENABLED;
         case "surface":
             return happyAgentSurfaceShown(happyAgentSurfaceTypeProject(result.surfaceType));
@@ -334,7 +369,7 @@ function hitProject(
             return {
                 ...base,
                 type: "vault_file",
-                surfaceId: result.surfaceId as HappyAgentSurfaceId,
+                surfaceId: vaultIdOf(result) as HappyAgentSurfaceId,
                 fileId: result.fileId as HappyAgentVaultItemId,
                 name: result.name,
                 path: result.path,
@@ -348,7 +383,7 @@ function hitProject(
             return {
                 ...base,
                 type: "vault_folder",
-                surfaceId: result.surfaceId as HappyAgentSurfaceId,
+                surfaceId: vaultIdOf(result) as HappyAgentSurfaceId,
                 folderId: result.folderId as HappyAgentVaultItemId,
                 name: result.name,
                 path: result.path,
@@ -445,6 +480,13 @@ function hitProject(
                 artifactType: result.artifactType,
                 match: result.match,
                 snippet: result.snippet,
+            };
+        case "vault":
+            return {
+                ...base,
+                type: "vault",
+                surfaceId: result.vaultId as HappyAgentSurfaceId,
+                name: result.name,
             };
         case "surface":
             return {

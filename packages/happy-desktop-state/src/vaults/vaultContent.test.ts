@@ -1,11 +1,8 @@
 import { GEN_UI_RENDER_PATH } from "happy-desktop-client";
 import { expect, it } from "vitest";
-import type { HappyAgentSurfaceId } from "./surfaceTypes.js";
-import {
-    happyAgentVaultContentRead,
-    type HappyAgentVaultContentDeps,
-} from "./surfaceVaultContent.js";
-import type { HappyAgentVaultFile, HappyAgentVaultItemId } from "./surfaceVaultTypes.js";
+import type { HappyAgentSurfaceId } from "../surfaces/surfaceTypes.js";
+import { happyAgentVaultContentRead, type HappyAgentVaultContentDeps } from "./vaultContent.js";
+import type { HappyAgentVaultFile, HappyAgentVaultItemId } from "./vaultTypes.js";
 
 const SURFACE = "surface-1" as HappyAgentSurfaceId;
 const RENDER = '{"genuiRender":1,"root":"t","elements":{}}';

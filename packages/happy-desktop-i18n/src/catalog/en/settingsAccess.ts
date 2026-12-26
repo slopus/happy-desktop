@@ -471,8 +471,8 @@ export default source({
         noSubagents: "No subagents",
         noneYet: "None yet",
         hiddenGrants: plural({
-            one: "{count} grant in Surfaces you can’t see",
-            other: "{count} grants in Surfaces you can’t see",
+            one: "{count} grant in places you can’t see",
+            other: "{count} grants in places you can’t see",
         }),
         canUse: "use it in your runs",
         canManage: "change and delete it",

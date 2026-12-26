@@ -9,7 +9,8 @@
 import type { HappyAgentArtifactPage } from "../artifacts/artifactViewerStore.js";
 import type { HappyAgentArtifactPageMode } from "../artifacts/artifactPageMode.js";
 import type { UserError } from "../types.js";
-import type { HappyAgentSurfaceId, HappyAgentSurfacePerson } from "./surfaceTypes.js";
+import type { HappyAgentSurfaceId } from "../surfaces/surfaceTypes.js";
+import type { HappyAgentSurfacePerson } from "../people/namedPeople.js";
 
 declare const happyAgentVaultItemIdBrand: unique symbol;
 
