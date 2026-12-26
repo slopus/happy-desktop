@@ -4,12 +4,11 @@ import type { HappyAgentFilesVaultContents } from "happy-desktop-state";
 import { Banner } from "../../Banner";
 import { EmptyState } from "../../EmptyState";
 import { EntityEditMenu } from "../../EntityEdit";
-import { Icon } from "../../Icon";
 import { PanelHeader } from "../../PanelHeader";
 import { ScrollArea } from "../../Scrollbar";
-import { thumbhashDataUrl } from "../../thumbhashDataUrl";
 import type { HappyAgentSurfacePicture } from "../surfaces/surfacePresentation";
 import { vaultSizeText } from "../surfaces/vault/vaultPresentation";
+import { FilesVaultTile } from "./FilesVaultTile";
 
 /** One vault in the Files page's column. */
 export interface HappyAgentFilesVaultView {
@@ -93,35 +92,74 @@ function rowsKeyDown(event: KeyboardEvent<HTMLElement>): void {
     rows[next].focus();
 }
 
-/**
- * A vault's mark: its own picture, with its ThumbHash standing in until the
- * picture loads, or the vault glyph on the blue of a vault's folders.
- */
-function FilesVaultTile(props: { image?: HappyAgentSurfacePicture }) {
-    const placeholder = props.image ? thumbhashDataUrl(props.image.thumbhash) : undefined;
+/** The band that names the page and says how many vaults it lists. */
+function FilesHeader(props: { count: number }) {
+    const words = t().surfaces.files;
     return (
-        <span
-            aria-hidden="true"
-            className="happy-files__tile"
-            data-image={props.image ? "" : undefined}
-            style={placeholder ? { backgroundImage: `url("${placeholder}")` } : undefined}
-        >
-            {props.image ? (
-                <img
-                    alt=""
-                    className="happy-files__tile-image"
-                    draggable={false}
-                    key={props.image.url}
-                    onError={(event) => {
-                        // The placeholder stays rather than a broken-image glyph.
-                        event.currentTarget.hidden = true;
-                    }}
-                    src={props.image.url}
-                />
-            ) : (
-                <Icon name="vault" size={18} />
-            )}
-        </span>
+        <PanelHeader className="happy-files__column-header">
+            <h1 className="happy-files__title">{words.title}</h1>
+            {props.count > 0 ? (
+                <span className="happy-files__count">
+                    {words.vaultCount({ count: props.count })}
+                </span>
+            ) : null}
+        </PanelHeader>
+    );
+}
+
+/** The vaults, a row each: its mark, its name, and what it holds. */
+function FilesRows(props: {
+    vaults: readonly HappyAgentFilesVaultView[];
+    selectedId?: string;
+    stale?: boolean;
+    onVaultSelect: (id: string) => void;
+}) {
+    const words = t().surfaces.files;
+    return (
+        <div className="happy-files__rows" onKeyDown={rowsKeyDown} role="list">
+            {props.stale ? (
+                <Banner className="happy-files__stale" icon="clock" tone="neutral">
+                    {words.stale}
+                </Banner>
+            ) : null}
+            {props.vaults.map((vault) => {
+                const contents = contentsText(vault, vault.id === props.selectedId);
+                return (
+                    <div className="happy-files__item" key={vault.id} role="listitem">
+                        <EntityEditMenu subject={{ kind: "vault", id: vault.id }}>
+                            {(onContextMenu) => (
+                                <button
+                                    aria-current={
+                                        vault.id === props.selectedId ? "page" : undefined
+                                    }
+                                    className="happy-files__vault"
+                                    data-vault-id={vault.id}
+                                    onClick={() => props.onVaultSelect(vault.id)}
+                                    onContextMenu={onContextMenu}
+                                    title={contents ? `${vault.name}\n${contents}` : vault.name}
+                                    type="button"
+                                >
+                                    <FilesVaultTile
+                                        {...(vault.image ? { image: vault.image } : {})}
+                                    />
+                                    <span className="happy-files__vault-text">
+                                        <span className="happy-files__vault-name">
+                                            {vault.name}
+                                        </span>
+                                        <span
+                                            className="happy-files__vault-contents"
+                                            data-status={vault.contents.status}
+                                        >
+                                            {contents}
+                                        </span>
+                                    </span>
+                                </button>
+                            )}
+                        </EntityEditMenu>
+                    </div>
+                );
+            })}
+        </div>
     );
 }
 
@@ -147,68 +185,17 @@ export function HappyAgentFilesPage(props: HappyAgentFilesPageProps) {
             style={props.style}
         >
             <nav aria-label={words.vaults} className="happy-files__column">
-                <PanelHeader className="happy-files__column-header">
-                    <h1 className="happy-files__title">{words.title}</h1>
-                    {props.vaults.length > 0 ? (
-                        <span className="happy-files__count">
-                            {words.vaultCount({ count: props.vaults.length })}
-                        </span>
-                    ) : null}
-                </PanelHeader>
+                <FilesHeader count={props.vaults.length} />
                 <ScrollArea
                     className="happy-files__scroll"
                     viewportClassName="happy-files__viewport"
                 >
-                    <div className="happy-files__rows" onKeyDown={rowsKeyDown} role="list">
-                        {props.stale ? (
-                            <Banner className="happy-files__stale" icon="clock" tone="neutral">
-                                {words.stale}
-                            </Banner>
-                        ) : null}
-                        {props.vaults.map((vault) => {
-                            const contents = contentsText(vault, vault.id === props.selectedId);
-                            return (
-                                <div className="happy-files__item" key={vault.id} role="listitem">
-                                    <EntityEditMenu subject={{ kind: "vault", id: vault.id }}>
-                                        {(onContextMenu) => (
-                                            <button
-                                                aria-current={
-                                                    vault.id === props.selectedId
-                                                        ? "page"
-                                                        : undefined
-                                                }
-                                                className="happy-files__vault"
-                                                data-vault-id={vault.id}
-                                                onClick={() => props.onVaultSelect(vault.id)}
-                                                onContextMenu={onContextMenu}
-                                                title={
-                                                    contents
-                                                        ? `${vault.name}\n${contents}`
-                                                        : vault.name
-                                                }
-                                                type="button"
-                                            >
-                                                <FilesVaultTile
-                                                    {...(vault.image ? { image: vault.image } : {})}
-                                                />
-                                                <span className="happy-files__vault-text">
-                                                    <span className="happy-files__vault-name">
-                                                        {vault.name}
-                                                    </span>
-                                                    <span
-                                                        className="happy-files__vault-contents"
-                                                        data-status={vault.contents.status}
-                                                    >
-                                                        {contents}
-                                                    </span>
-                                                </span>
-                                            </button>
-                                        )}
-                                    </EntityEditMenu>
-                                </div>
-                            );
-                        })}
-                    </div>
+                    <FilesRows
+                        onVaultSelect={props.onVaultSelect}
+                        selectedId={props.selectedId}
+                        stale={props.stale}
+                        vaults={props.vaults}
+                    />
                 </ScrollArea>
             </nav>
             <div className="happy-files__main">
@@ -220,6 +207,55 @@ export function HappyAgentFilesPage(props: HappyAgentFilesPageProps) {
                         <PanelHeader />
                         <FilesMainState kind={main.kind} />
                     </>
+                )}
+            </div>
+        </div>
+    );
+}
+
+export interface HappyAgentFilesListPageProps {
+    /** Every vault the reader can see, in the order they are listed. */
+    readonly vaults: readonly HappyAgentFilesVaultView[];
+    /** The list's last read failed; what it held stays listed. */
+    readonly stale?: boolean;
+    /** What an empty list says instead of rows. */
+    readonly empty: "loading" | "none" | "unsupported";
+    /** Opens a vault, which is a tab of its own. */
+    readonly onVaultSelect: (id: string) => void;
+    readonly className?: string;
+    readonly "data-testid"?: string;
+    readonly style?: CSSProperties;
+}
+
+/**
+ * HappyAgentFilesListPage — Files where each vault is a tab of its own, as on
+ * Happy Cloud: the vaults alone, on the window's reading column, none of them
+ * open here. The rows are the column's of `HappyAgentFilesPage`.
+ */
+export function HappyAgentFilesListPage(props: HappyAgentFilesListPageProps) {
+    return (
+        <div
+            className={["happy-files", props.className].filter(Boolean).join(" ")}
+            data-happy-desktop-ui="happy-agent-files-list"
+            data-layout="list"
+            data-testid={props["data-testid"]}
+            style={props.style}
+        >
+            <div className="happy-files__main">
+                <FilesHeader count={props.vaults.length} />
+                {props.vaults.length === 0 ? (
+                    <FilesMainState kind={props.empty} />
+                ) : (
+                    <ScrollArea
+                        className="happy-files__scroll"
+                        viewportClassName="happy-files__viewport"
+                    >
+                        <FilesRows
+                            onVaultSelect={props.onVaultSelect}
+                            stale={props.stale}
+                            vaults={props.vaults}
+                        />
+                    </ScrollArea>
                 )}
             </div>
         </div>

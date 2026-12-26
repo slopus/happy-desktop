@@ -40,6 +40,7 @@ import type { HappyAgentSurfaceView } from "../surfacePresentation";
 import type { GenUiInlineHost } from "../../artifacts/genUiInlineHost";
 import { VaultMoveDialog, VaultNameDialog, VaultSettingsDialog } from "./VaultDialogs";
 import { VaultItemList } from "./VaultItemList";
+import { FilesVaultTile } from "../../files/FilesVaultTile";
 import { VaultPreviewPane } from "./VaultPreviewPane";
 import {
     VAULT_ENTRY_DRAG_TYPE,
@@ -589,6 +590,16 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                     )
                 }
                 {...(props.chat ? { chat: props.chat } : {})}
+                {...(props.linkHost
+                    ? {
+                          mark: (
+                              <FilesVaultTile
+                                  {...(props.surface.image ? { image: props.surface.image } : {})}
+                                  size="header"
+                              />
+                          ),
+                      }
+                    : {})}
                 {...(vault.settings.status === "ready" && vault.settings.defaultVault
                     ? { marker: words.defaultMarker }
                     : {})}

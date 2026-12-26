@@ -55,6 +55,7 @@ function vaultProject(endpoint: string, vault: Vault): HappyAgentSurface {
         creatorUserId: vault.creatorUserId ?? null,
         ...(vault.access === undefined ? {} : { access: vault.access }),
         ...(vault.policyVault === true ? { policyVault: true as const } : {}),
+        ...(vault.defaultVault === true ? { defaultVault: true as const } : {}),
         chatAgentId: null,
         version: vault.version,
         updatedAt: vault.updatedAt,
@@ -148,7 +149,8 @@ export function happyAgentVaultCatalogStoreCreate(
                         const before = held.get(vault.id);
                         return before?.version === vault.version &&
                             before.access === vault.access &&
-                            before.policyVault === vault.policyVault
+                            before.policyVault === vault.policyVault &&
+                            before.defaultVault === vault.defaultVault
                             ? before
                             : vault;
                     })

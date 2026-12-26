@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+    HappyAgentFilesListPage,
     HappyAgentFilesPage,
     type HappyAgentFilesPageMain,
     type HappyAgentFilesVaultView,
@@ -207,6 +208,55 @@ export function HappyAgentFilesBlueprintPage() {
                     selectedId="studio"
                     vaults={VAULTS}
                 />
+            </FullScreenSpecimen>
+
+            <FullScreenSpecimen
+                detail="On Happy Cloud each vault is a tab of its own: Files is the list alone, on the reading column, and none is open in it."
+                label="The list alone"
+                number="07"
+                screen="07-list-1100x760"
+                window={WINDOW}
+            >
+                <div style={FRAME}>
+                    <HappyAgentFilesListPage
+                        empty="none"
+                        onVaultSelect={() => undefined}
+                        vaults={VAULTS}
+                    />
+                </div>
+            </FullScreenSpecimen>
+
+            <FullScreenSpecimen
+                detail="The list alone in a narrow page keeps its names, and says when its last read failed."
+                label="The list alone, narrow and out of date"
+                number="08"
+                screen="08-list-narrow-640x600"
+                window={NARROW}
+            >
+                <div style={FRAME}>
+                    <HappyAgentFilesListPage
+                        empty="none"
+                        onVaultSelect={() => undefined}
+                        stale
+                        vaults={VAULTS}
+                    />
+                </div>
+            </FullScreenSpecimen>
+
+            <FullScreenSpecimen
+                detail="The list alone for a reader who can see no vault yet."
+                label="The list alone, no vaults"
+                number="09"
+                screen="09-list-none-1100x760"
+                window={WINDOW}
+            >
+                <div style={FRAME}>
+                    <HappyAgentFilesListPage
+                        empty="none"
+                        onVaultSelect={() => undefined}
+                        vaults={[]}
+                    />
+                </div>
             </FullScreenSpecimen>
         </ComponentPage>
     );

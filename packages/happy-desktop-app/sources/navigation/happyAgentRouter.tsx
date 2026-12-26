@@ -1502,7 +1502,32 @@ function HappyAgentWorkspaceLayout() {
             }
             filesOpen={shows.files}
             {...(shows.files && params.surfaceId !== undefined
-                ? { filesVaultId: params.surfaceId }
+                ? {
+                      filesVaultId: params.surfaceId,
+                      filesVaultAddress:
+                          params.itemId === undefined ? (
+                              <Navigate
+                                  params={{
+                                      happyAgentId:
+                                          params.happyAgentId ?? happyAgentDefaultId(context),
+                                      vaultId: params.surfaceId,
+                                  }}
+                                  replace
+                                  to="/vaults/$happyAgentId/$vaultId"
+                              />
+                          ) : (
+                              <Navigate
+                                  params={{
+                                      happyAgentId:
+                                          params.happyAgentId ?? happyAgentDefaultId(context),
+                                      itemId: params.itemId,
+                                      vaultId: params.surfaceId,
+                                  }}
+                                  replace
+                                  to="/vaults/$happyAgentId/$vaultId/$itemId"
+                              />
+                          ),
+                  }
                 : {})}
             onFilesOpen={(happyAgentId, surfaceId, itemId) =>
                 void (surfaceId === undefined

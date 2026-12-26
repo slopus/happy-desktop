@@ -164,6 +164,8 @@ export interface HappyAgentSurface {
     readonly access?: "read" | "write";
     /** Present for a team's older Policy vault, which cannot be renamed. */
     readonly policyVault?: true;
+    /** Present for a Happy Cloud organization's default vault, as its vault list says. */
+    readonly defaultVault?: true;
     /**
      * The agent holding the Surface's one shared chat, which everyone in it
      * reads and writes. `null` until somebody first opens the chat, which is
