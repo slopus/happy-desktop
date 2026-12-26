@@ -96,6 +96,14 @@ const ARTIFACTS: HappyAgentArtifactCatalogSnapshot = {
     artifacts: [DECK],
 };
 
+const AGENT_TITLES_EMPTY = new Map();
+const AGENT_TITLES = {
+    get: () => AGENT_TITLES_EMPTY,
+    subscribe: () => () => undefined,
+    request: () => undefined,
+    [Symbol.dispose]: () => undefined,
+};
+
 function workspace(): HappyAgentWorkspaceStore {
     const snapshot = {
         list: {
@@ -127,6 +135,7 @@ function workspace(): HappyAgentWorkspaceStore {
         get: () => snapshot,
         deviceBridgeSupport: () => undefined,
         conversationsRetained: HAPPY_AGENT_RETAINED_CONVERSATIONS_NONE,
+        agentTitles: () => AGENT_TITLES,
         panel: {
             get: () => PANEL_CLOSED,
             subscribe: () => () => undefined,

@@ -359,7 +359,7 @@ it("edits a Happy Space from its row in the list, under the Space's own name", (
     fireEvent.contextMenu(rows[1]!, { clientX: 20, clientY: 20 });
     expect(editItem().getAttribute("aria-disabled") ?? String(editItem().disabled)).toBe("true");
     // A press anywhere else puts the menu away, as it does before the next right-click.
-    fireEvent.pointerDown(document.body);
+    fireEvent.click(document.querySelector('[data-happy-desktop-ui="context-menu-backdrop"]')!);
 
     fireEvent.contextMenu(rows[0]!, { clientX: 20, clientY: 20 });
     act(() => void fireEvent.click(editItem()));
