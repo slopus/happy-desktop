@@ -2908,6 +2908,7 @@ export function happyAgentWorkspaceClientCreate(
                 return undefined;
             sidebarLayoutStore ??= happyAgentSidebarLayoutStoreCreate({
                 request,
+                endpoint: deps.client.endpoint,
                 sync: deps.connection.sync,
                 idCreate: () => globalThis.crypto.randomUUID(),
                 splitsOffered: () =>
@@ -2918,6 +2919,11 @@ export function happyAgentWorkspaceClientCreate(
                     happyAgentHealthCapability(
                         deps.connection.sync.health(),
                         "sidebarFolderShares",
+                    ),
+                folderAvatarsOffered: () =>
+                    happyAgentHealthCapability(
+                        deps.connection.sync.health(),
+                        "sidebarFolderAvatars",
                     ),
             });
             return sidebarLayoutStore;

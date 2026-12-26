@@ -21,6 +21,7 @@ import {
     type HappyAgentProfilePhotoCropSource,
 } from "./happyAgentProfilePhoto.js";
 import type { HappyAgentProfilePhotoCropView } from "./happyAgentProfileStore.js";
+import { happyAgentSidebarFolderPath } from "./happyAgentSidebarLayout.js";
 import { happyAgentUserError } from "./happyAgentSupport.js";
 import type {
     HappyAgentAvatarImage,
@@ -39,6 +40,8 @@ export type HappyAgentEntityAvatarTarget =
     | { readonly kind: "space"; readonly spaceId: string; readonly name: string }
     /** A Happy Cloud server's project (`features.projects`), which only its owner changes. */
     | { readonly kind: "project"; readonly projectId: string; readonly name: string }
+    /** A folder of the sidebar, which anyone who has it changes, as they rename it. */
+    | { readonly kind: "folder"; readonly folderId: string; readonly name: string }
     | {
           readonly kind: "channel";
           readonly channelId: HappyMessagingChannelId;
@@ -302,6 +305,8 @@ function targetKey(
             return `space:${target.spaceId}`;
         case "project":
             return `project:${target.projectId}`;
+        case "folder":
+            return `folder:${target.folderId}`;
         case "channel":
             return `channel:${target.channelId}`;
         case "artifact":
@@ -517,13 +522,16 @@ export function happyAgentEntityAvatarsStoreCreate(
                 );
             case "space":
             case "project":
+            case "folder":
             case "channel": {
                 const path =
                     target.kind === "space"
                         ? `${spacePath(target.spaceId)}/avatar`
                         : target.kind === "project"
                           ? `${serverProjectPath(target.projectId)}/avatar`
-                          : `v0/messaging/channels/${encodeURIComponent(target.channelId)}/avatar`;
+                          : target.kind === "folder"
+                            ? `${happyAgentSidebarFolderPath(target.folderId)}/avatar`
+                            : `v0/messaging/channels/${encodeURIComponent(target.channelId)}/avatar`;
                 if (image === null) await deps.request("DELETE", path);
                 else if ("icon" in image) await deps.request("PUT", path, image.icon);
                 else

@@ -1,6 +1,7 @@
 import { t } from "happy-desktop-i18n";
 import {
     HAPPY_AGENT_SIDEBAR_LIMITS,
+    happyAgentEntityTile,
     happyAgentSidebarFolderIdOf,
     happyAgentSidebarFolderOf,
     happyAgentSidebarFoldersIn,
@@ -9,6 +10,7 @@ import {
     happyAgentSidebarSplitOf,
     happyAgentSidebarWidgetAccepts,
     happyAgentSidebarWidgetOf,
+    type HappyAgentSidebarFolder,
     type HappyAgentSidebarItemKey,
     type HappyAgentSidebarShared,
     type HappyAgentSidebarLayoutSnapshot,
@@ -36,7 +38,7 @@ export interface SidebarLayoutEntries {
     /**
      * The picture each entry wears that it was given, rather than one drawn
      * for it: a bot's avatar, a task's, channel's or Space's icon. A folder
-     * wears its first item's.
+     * without a picture of its own wears its first item's.
      */
     readonly faces?: ReadonlyMap<HappyAgentSidebarItemKey, SidebarLayoutFace>;
     /**
@@ -53,6 +55,22 @@ export interface SidebarLayoutEntries {
 export interface SidebarLayoutFace {
     readonly imageUrl: string;
     readonly imageTile?: EntityIconTile;
+}
+
+/**
+ * The picture a folder wears wherever it is drawn: its own, else that of the
+ * first item in it this window holds; undefined for the folder glyph.
+ */
+export function sidebarLayoutFolderFace(
+    folder: HappyAgentSidebarFolder,
+    entries: SidebarLayoutEntries,
+): SidebarLayoutFace | undefined {
+    if (folder.avatar !== null) {
+        const imageTile = happyAgentEntityTile(folder.avatar.icon);
+        return { imageUrl: folder.avatar.url, ...(imageTile ? { imageTile } : {}) };
+    }
+    const first = folder.items.find((item) => entries.blocks.get(item)?.[0] !== undefined);
+    return first && entries.faces?.get(first);
 }
 
 /** The sidebar as one space draws it, and how its rows are told back apart. */
@@ -253,7 +271,7 @@ export function sidebarLayoutView(
     /**
      * A folder's row, named by its key, and under it, one level in, the rows
      * of the items in it that this window holds, in the folder's order. It
-     * wears its first item's own picture, else a folder.
+     * wears its picture (`sidebarLayoutFolderFace`), else a folder.
      */
     const folderBlock = (
         key: HappyAgentSidebarItemKey,
@@ -265,18 +283,13 @@ export function sidebarLayoutView(
             const block = entries.blocks.get(item);
             return block?.[0] ? [{ item, block }] : [];
         });
-        const face = held[0] && entries.faces?.get(held[0].item);
+        const face = sidebarLayoutFolderFace(folder, entries);
         keyOfRow.set(key, key);
         const row: SidebarItem = {
             id: key,
             kind: "folder",
             label: folder.name,
-            ...(face
-                ? {
-                      imageUrl: face.imageUrl,
-                      ...(face.imageTile ? { imageTile: face.imageTile } : {}),
-                  }
-                : { icon: folded.has(key) && held.length > 0 ? "folder" : "folder-open" }),
+            ...(face ?? { icon: folded.has(key) && held.length > 0 ? "folder" : "folder-open" }),
             action: { icon: "close", label: t().app.sidebar.remove, reveal: "hover" },
             ...entries.sharedRows?.get(key),
         };
@@ -535,6 +548,8 @@ export function sidebarLayoutMenuSelect(
     return true;
 }
 
+/** Opens the picker of the folder's name and picture. */
+export const SIDEBAR_LAYOUT_MENU_FOLDER_PICTURE = "layout:folder-picture";
 /** Puts the folder's link on the clipboard. */
 export const SIDEBAR_LAYOUT_MENU_FOLDER_LINK = "layout:folder-link";
 const MENU_FOLDER_UNGROUP = "layout:folder-ungroup";
@@ -544,23 +559,36 @@ const MENU_FOLDER_ADD_PREFIX = "layout:folder-add:";
 
 /**
  * What a row's menu offers about folders, before the rest. A folder's own row
- * offers to rename it, copy its link, share it and ungroup it; any other entry, to go
+ * offers to rename it, change its picture, copy its link, share it and ungroup it; any other entry, to go
  * into one of the folders this space holds or a new one, and to leave the one
  * it is in. A split stands whole in no folder. Nothing where the server keeps
  * no folders.
  */
 export function sidebarLayoutFolderMenuItems(
     layout: HappyAgentSidebarLayoutSnapshot,
+    entries: SidebarLayoutEntries,
     key: HappyAgentSidebarItemKey,
     /** The action that renames a row in place. */
     renameActionId: string,
     /** Whether the reader may share the folder with people, which offers Share. */
     shareable = false,
+    /** Whether the folder can be given a picture, which offers its picker. */
+    picturable = false,
 ): MenuItem[] {
     if (!layout.foldersOffered || happyAgentSidebarSplitIdOf(key) !== undefined) return [];
     if (happyAgentSidebarFolderIdOf(key) !== undefined)
         return [
             { kind: "item", id: renameActionId, label: t().common.action.rename, icon: "edit" },
+            ...(picturable
+                ? ([
+                      {
+                          kind: "item",
+                          id: SIDEBAR_LAYOUT_MENU_FOLDER_PICTURE,
+                          label: t().app.menu.changePicture,
+                          icon: "image",
+                      },
+                  ] as const)
+                : []),
             {
                 kind: "item",
                 id: SIDEBAR_LAYOUT_MENU_FOLDER_LINK,
@@ -592,14 +620,15 @@ export function sidebarLayoutFolderMenuItems(
               ] as const)
             : []),
         { kind: "label", label: t().app.sidebar.addToFolder },
-        ...others.map(
-            (folder): MenuItem => ({
+        ...others.map((folder): MenuItem => {
+            const avatar = sidebarLayoutFolderFace(folder, entries);
+            return {
                 kind: "item",
                 id: `${MENU_FOLDER_ADD_PREFIX}${folder.id}`,
                 label: folder.name,
-                icon: "folder",
-            }),
-        ),
+                ...(avatar ? { avatar } : { icon: "folder" }),
+            };
+        }),
         { kind: "item", id: MENU_FOLDER_NEW, label: t().app.sidebar.newFolder, icon: "plus" },
         { kind: "separator" },
     ];

@@ -2980,8 +2980,9 @@ function SidebarRow({
                     ) : !showsLeadingSlot(item()) ? null : item().kind === "person" ||
                       item().kind === "agent" ||
                       item().kind === "project" ||
-                      // A folder wears its first item's own picture, when it has one.
-                      (item().kind === "folder" && item().imageUrl !== undefined) ? (
+                      // A folder wears a picture, its own or its first item's, when it has one.
+                      (item().kind === "folder" &&
+                          (item().imageUrl !== undefined || item().imageTile !== undefined)) ? (
                         identityMark()
                     ) : item().emoji !== undefined ? (
                         /* The character the reader chose, in a fixed square the

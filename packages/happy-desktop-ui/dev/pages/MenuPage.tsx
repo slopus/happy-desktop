@@ -84,6 +84,38 @@ const taskRow: MenuItem[] = [
     { kind: "item", id: "archive", label: "Archive task", icon: "archive", danger: true },
 ];
 
+/** Rows that stand for entities: each wears what its own row wears, or its glyph. */
+const foldersToAdd: MenuItem[] = [
+    { kind: "label", label: "Add to folder" },
+    {
+        kind: "item",
+        id: "launch",
+        label: "Launch",
+        avatar: { imageUrl: new URL("../assets/profile-photo.webp", import.meta.url).href },
+    },
+    {
+        kind: "item",
+        id: "bugs",
+        label: "Bugs",
+        avatar: {
+            imageUrl: "/__entity-icons/entity-avatars/bug.png",
+            imageTile: { color: "#d93025", darkColor: "#f28b82" },
+        },
+    },
+    {
+        kind: "item",
+        id: "ideas",
+        label: "Ideas",
+        avatar: {
+            imageUrl: "/__entity-icons/entity-avatars/art-bulb.png",
+            imageTile: "neutral",
+        },
+    },
+    { kind: "item", id: "party", label: "Party", avatar: { imageTile: { emoji: "🎉" } } },
+    { kind: "item", id: "people", label: "People", icon: "folder" },
+    { kind: "item", id: "new", label: "New folder", icon: "plus" },
+];
+
 /* Starting something and changing something are two glyphs: the pencil leaving
    its frame says new, the bare pencil says modify what is already there. */
 const createAndModify: MenuItem[] = [
@@ -283,6 +315,17 @@ export function MenuPage() {
                     <div style={{ padding: "28px" }}>
                         <Menu items={dated} label="Chats" width={300} />
                         <DimensionRule label="width 300 · detail flush 8 from the row's edge" />
+                    </div>
+                </Specimen>
+
+                <Specimen
+                    detail="16px picture, tinted icon, art or emoji in the glyph's slot · a row without one keeps its glyph"
+                    label="Rows with a picture"
+                    number="M-10"
+                    stage="app"
+                >
+                    <div style={{ padding: "28px" }}>
+                        <Menu items={foldersToAdd} width={220} />
                     </div>
                 </Specimen>
             </div>
