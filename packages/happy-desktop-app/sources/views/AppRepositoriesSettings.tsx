@@ -58,12 +58,7 @@ export function AppRepositoriesSettings(props: {
                         ...(repository.defaultBranch
                             ? { defaultBranch: repository.defaultBranch }
                             : {}),
-                        ...appPolicyNoticeField(
-                            props.policies,
-                            "repository",
-                            repository.id,
-                            repository.policy,
-                        ),
+                        ...appPolicyNoticeField(props.policies, repository.policy),
                         access:
                             repository.lastCheck === null
                                 ? "unchecked"
@@ -194,7 +189,7 @@ export function AppRepositoryDialog(props: {
                 onDefaultBranchChange={(branch) => store.repositoryDefaultBranchUpdate(branch)}
                 onDelete={() => store.repositoryDelete()}
                 onNameSave={(name) => store.repositoryNameSave(name)}
-                {...appPolicyNoticeField(props.policies, "repository", opened.id, opened.policy)}
+                {...appPolicyNoticeField(props.policies, opened.policy)}
                 {...(managedBy ? { plugin: managedBy } : {})}
                 saving={open.saving}
                 ssh={opened.transport === "ssh"}

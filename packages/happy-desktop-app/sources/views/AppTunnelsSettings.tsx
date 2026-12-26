@@ -1,6 +1,5 @@
 import { formatDate, t } from "happy-desktop-i18n";
 import {
-    happyAgentPoliciesFor,
     type HappyAgentPoliciesSnapshot,
     type HappyAgentTunnel,
     type HappyAgentTunnelAdd,
@@ -14,7 +13,6 @@ import {
     HappyAgentTunnelRouteAddDialog,
     HappyAgentTunnelRouteRemoveDialog,
     HappyAgentTunnelsSettings,
-    type HappyAgentPolicyNotice,
     type HappyAgentTunnelAddStage,
     type HappyAgentTunnelRow,
 } from "happy-desktop-ui";
@@ -34,7 +32,11 @@ export function AppTunnelsSettings(props: {
     const removal = snapshot.tunnelRemoval;
     const routeAdd = snapshot.routeAdd;
     const routeRemoval = snapshot.routeRemoval;
-    const kindPolicy = policyNotice(props.policies, undefined);
+    // Which tunnels a policy covers is the server's to say, and its tunnels do
+    // not carry it, so those in force stand once over the page.
+    const tunnelPolicies = props.policies.policies.filter(
+        (policy) => policy.category === "tunnel" && policy.enabled && policy.ignoredReason === null,
+    );
     const routeTunnel = routeAdd
         ? snapshot.tunnels.find((tunnel) => tunnel.id === routeAdd.tunnelId)
         : undefined;
@@ -43,7 +45,7 @@ export function AppTunnelsSettings(props: {
             <HappyAgentTunnelsSettings
                 {...(snapshot.error ? { error: snapshot.error.message } : {})}
                 {...(snapshot.actionNotice ? { actionNotice: snapshot.actionNotice } : {})}
-                {...(kindPolicy ? { policy: kindPolicy } : {})}
+                policies={tunnelPolicies}
                 add={snapshot.access === "manage"}
                 loading={snapshot.loading}
                 onRouteAdd={(tunnelId) => store.routeAddOpen(tunnelId)}
@@ -53,7 +55,7 @@ export function AppTunnelsSettings(props: {
                 onTunnelRemove={(tunnelId) => store.tunnelRemoveOpen(tunnelId)}
                 onTunnelRename={(tunnelId) => store.tunnelRenameOpen(tunnelId)}
                 routes={snapshot.routeOwners.length > 0}
-                tunnels={snapshot.tunnels.map((tunnel) => tunnelRow(tunnel, props.policies))}
+                tunnels={snapshot.tunnels.map((tunnel) => tunnelRow(tunnel))}
             />
             {add ? (
                 <HappyAgentTunnelAddDialog
@@ -141,28 +143,7 @@ const OS_NAMES: Readonly<Record<string, string>> = {
     windows: "Windows",
 };
 
-/**
- * The tunnel policies a page or one tunnel shows: those covering every tunnel
- * once at the top of the page, and those naming a tunnel on its card, so a
- * policy for all of them is not repeated on each.
- */
-function policyNotice(
-    policies: HappyAgentPoliciesSnapshot,
-    tunnelId: string | undefined,
-): HappyAgentPolicyNotice | undefined {
-    const applying = happyAgentPoliciesFor(policies.policies, "tunnel", tunnelId ?? "").filter(
-        (policy) => "all" in policy.targets === (tunnelId === undefined),
-    );
-    return applying.length === 0
-        ? undefined
-        : { actions: [], policies: applying, names: policies.targetNames };
-}
-
-function tunnelRow(
-    tunnel: HappyAgentTunnel,
-    policies: HappyAgentPoliciesSnapshot,
-): HappyAgentTunnelRow {
-    const policy = policyNotice(policies, tunnel.id);
+function tunnelRow(tunnel: HappyAgentTunnel): HappyAgentTunnelRow {
     const info = tunnel.info;
     const platform = info
         ? [info.os ? (OS_NAMES[info.os] ?? info.os) : undefined, info.arch || undefined]
@@ -188,7 +169,6 @@ function tunnelRow(
         allow: info?.allow ?? [],
         manage: tunnel.access.manage,
         use: tunnel.access.use,
-        ...(policy ? { policy } : {}),
         routes: tunnel.routes.map((route) => ({
             secretId: route.secretId,
             name: route.name,

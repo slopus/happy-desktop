@@ -6,10 +6,13 @@ import {
     type HappyAgentGenUiActionResultsStore,
     type HappyAgentPluginsStore,
     type HappyAgentPoliciesSnapshot,
+    type HappyAgentPoliciesStore,
+    type HappyAgentPolicyStatus,
 } from "happy-desktop-state";
 import {
     HappyAgentPluginPage,
     HappyAgentPluginsPage,
+    HappyAgentPolicyCheckDialog,
     type HappyAgentPolicyNotice,
     type PluginPerson,
 } from "happy-desktop-ui";
@@ -19,14 +22,14 @@ import { appPolicyNotice } from "./appPolicyNotice";
 function installationPolicies(
     installations: readonly {
         readonly id: string;
-        readonly policy?: Parameters<typeof appPolicyNotice>[3];
+        readonly policy?: HappyAgentPolicyStatus;
     }[],
     policies: HappyAgentPoliciesSnapshot | undefined,
 ): ReadonlyMap<string, HappyAgentPolicyNotice> {
     const notices = new Map<string, HappyAgentPolicyNotice>();
     if (!policies) return notices;
     for (const installation of installations) {
-        const notice = appPolicyNotice(policies, "plugin", installation.id, installation.policy);
+        const notice = appPolicyNotice(policies, installation.policy);
         if (notice) notices.set(installation.id, notice);
     }
     return notices;
@@ -49,6 +52,8 @@ export function HappyAgentPluginsSurface(props: {
     readonly people?: readonly PluginPerson[];
     /** The server's policies, for the ones covering each installation. */
     readonly policies?: HappyAgentPoliciesSnapshot;
+    /** Reads which policies apply to an installation and its tools. */
+    readonly policiesStore?: HappyAgentPoliciesStore;
 }) {
     const store = props.store;
     const snapshot = useSyncExternalStore(store.subscribe, store.get, store.get);
@@ -90,41 +95,62 @@ export function HappyAgentPluginsSurface(props: {
         onDisconnect: store.installationDisconnect,
         onLinkOpen: props.onExternalLinkOpen,
     };
+    const { policies, policiesStore } = props;
+    // A server too old to answer what applies to an installation offers no way in.
+    const policiesOpen =
+        policies?.documents && policiesStore ? { onPoliciesOpen: policiesStore.checkOpen } : {};
+    const check =
+        policies?.check && policiesStore ? (
+            <HappyAgentPolicyCheckDialog
+                check={policies.check}
+                key={policies.check.installationId}
+                onClose={policiesStore.checkClose}
+                onToolSelect={policiesStore.checkToolSelect}
+            />
+        ) : null;
     if (pluginId === undefined)
         return (
-            <HappyAgentPluginsPage
-                {...(props.embedded ? { embedded: true } : {})}
-                onPluginInstall={store.pluginInstall}
-                onPluginOpen={props.onPluginOpen}
-                plugins={snapshot}
-                setup={setup}
-            />
+            <>
+                <HappyAgentPluginsPage
+                    {...(props.embedded ? { embedded: true } : {})}
+                    onPluginInstall={store.pluginInstall}
+                    onPluginOpen={props.onPluginOpen}
+                    {...policiesOpen}
+                    plugins={snapshot}
+                    setup={setup}
+                />
+                {check}
+            </>
         );
     return (
-        <HappyAgentPluginPage
-            {...(props.embedded ? { embedded: true } : {})}
-            {...setup}
-            onDefaultToolsChange={store.installationDefaultToolsUpdate}
-            onEnabledChange={store.installationEnabledUpdate}
-            onLabelChange={store.installationLabelUpdate}
-            onInstall={store.pluginInstall}
-            onRemove={store.installationRemove}
-            {...(props.people ? { people: props.people } : {})}
-            pluginId={pluginId}
-            {...(props.installationId === undefined
-                ? {}
-                : { configureInstallationId: props.installationId })}
-            policies={installationPolicies(snapshot.installations, props.policies)}
-            {...(reports
-                ? {
-                      ref: (element: HTMLDivElement | null) => {
-                          if (!element) return;
-                          reports.pluginPageShow(pluginId);
-                          return () => reports.pluginPageHide(pluginId);
-                      },
-                  }
-                : {})}
-            plugins={snapshot}
-        />
+        <>
+            <HappyAgentPluginPage
+                {...(props.embedded ? { embedded: true } : {})}
+                {...setup}
+                {...policiesOpen}
+                onDefaultToolsChange={store.installationDefaultToolsUpdate}
+                onEnabledChange={store.installationEnabledUpdate}
+                onLabelChange={store.installationLabelUpdate}
+                onInstall={store.pluginInstall}
+                onRemove={store.installationRemove}
+                {...(props.people ? { people: props.people } : {})}
+                pluginId={pluginId}
+                {...(props.installationId === undefined
+                    ? {}
+                    : { configureInstallationId: props.installationId })}
+                policies={installationPolicies(snapshot.installations, props.policies)}
+                {...(reports
+                    ? {
+                          ref: (element: HTMLDivElement | null) => {
+                              if (!element) return;
+                              reports.pluginPageShow(pluginId);
+                              return () => reports.pluginPageHide(pluginId);
+                          },
+                      }
+                    : {})}
+                plugins={snapshot}
+            />
+            {check}
+        </>
     );
 }

@@ -224,7 +224,7 @@ function machineRow(
         concurrency: machine.concurrency,
         ...(machine.boundary.available ? {} : { boundary: { reason: machine.boundary.reason } }),
         manageable: machine.manageable,
-        ...appPolicyNoticeField(policies, "compute", machine.id, machine.policy),
+        ...appPolicyNoticeField(policies, machine.policy),
     };
 }
 

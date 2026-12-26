@@ -84,7 +84,7 @@ export function clusterSecretRow(
     } = secret;
     return {
         ...rest,
-        ...(policies ? appPolicyNoticeField(policies, "secret", secret.id, policy) : {}),
+        ...(policies ? appPolicyNoticeField(policies, policy) : {}),
         updatedAt: formatDate(secret.updatedAt, { dateStyle: "medium" }),
         ...(expiresAt === null ? {} : { expiresAt: expiresAt - serverClockOffset }),
         reach: {

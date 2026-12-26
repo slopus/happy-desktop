@@ -2248,6 +2248,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                   ],
                         )}
                         policies={policies}
+                        {...(policiesShown ? { policiesStore: policiesShown } : {})}
                         onExternalLinkOpen={props.externalLinkOpen ?? openExternalLink}
                         onPluginOpen={(pluginId) => props.onPluginOpen?.(pluginId)}
                         {...(pluginOpen === undefined ? {} : { pluginId: pluginOpen })}
