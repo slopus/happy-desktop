@@ -8,7 +8,7 @@ import {
     type EntityIconTile,
 } from "./EntityIconImage";
 import { Icon, type IconName } from "./Icon";
-export type AvatarSize = "xs" | "sm" | "md" | "lg";
+export type AvatarSize = "xxs" | "xs" | "sm" | "md" | "lg";
 export type AvatarType = "human" | "agent";
 export type ToneName = "violet" | "ember" | "mint" | "ocean" | "rose" | "amber" | "slate" | "brand";
 /**
@@ -64,9 +64,15 @@ export type AvatarProps = Omit<HTMLAttributes<HTMLSpanElement>, "style"> & {
     type?: AvatarType;
 };
 /** Glyph size per avatar box, leaving the tile's ink inset on every size. */
-const iconSize = { xs: 12, sm: 16, md: 18, lg: 20 } as const satisfies Record<AvatarSize, number>;
+const iconSize = { xxs: 12, xs: 12, sm: 16, md: 18, lg: 20 } as const satisfies Record<
+    AvatarSize,
+    number
+>;
 /** Each size's box in CSS pixels, as avatar.css draws it. */
-const boxSize = { xs: 20, sm: 28, md: 36, lg: 44 } as const satisfies Record<AvatarSize, number>;
+const boxSize = { xxs: 16, xs: 20, sm: 28, md: 36, lg: 44 } as const satisfies Record<
+    AvatarSize,
+    number
+>;
 export function Avatar(props: AvatarProps) {
     const [local, rest] = partitionComponentProps(props, [
         "children",

@@ -1,6 +1,6 @@
 /*
  * Avatar — identity mark for humans (circle) and agents (rounded square).
- * Sizes: xs 20 / sm 28 / md 36 / lg 44. Tones use Happy's direct color roles.
+ * Sizes: xxs 16 / xs 20 / sm 28 / md 36 / lg 44. Tones use Happy's direct color roles.
  */
 
 .happy-avatar,
@@ -37,6 +37,13 @@
     user-select: none;
 }
 
+.happy-avatar[data-size="xxs"] {
+    width: 16px;
+    height: 16px;
+    font-size: 7px;
+    line-height: 7px;
+}
+
 .happy-avatar[data-size="xs"] {
     width: 20px;
     height: 20px;
@@ -63,6 +70,10 @@
     height: 44px;
     font-size: 14px;
     line-height: 14px;
+}
+
+.happy-avatar[data-type="agent"][data-size="xxs"] {
+    border-radius: 5px;
 }
 
 .happy-avatar[data-type="agent"][data-size="xs"] {

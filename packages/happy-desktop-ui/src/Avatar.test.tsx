@@ -13,7 +13,7 @@ type SizeCase = {
     agentRadius: number;
     dimension: number;
     fontSize: number;
-    size: AvatarSize;
+    size: Exclude<AvatarSize, "xxs">;
 };
 
 const SIZE_CASES: SizeCase[] = [
@@ -83,7 +83,7 @@ it(
         }
         await view.ready();
 
-        const baselineBySize = new Map<AvatarSize, number>();
+        const baselineBySize = new Map<SizeCase["size"], number>();
         for (const { size, dimension, fontSize, agentRadius } of SIZE_CASES) {
             for (const [index, content] of CONTENT_CASES.entries()) {
                 const id = `${size}-${content.type}-${content.initials}`;

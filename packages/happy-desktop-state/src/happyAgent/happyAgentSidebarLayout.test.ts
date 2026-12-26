@@ -126,7 +126,7 @@ it("moves a draft the server has not placed, anywhere, and keeps the place it is
 });
 
 it("reads what the server says is hidden, per space", () => {
-    const read = happyAgentSidebarLayoutRead({
+    const read = happyAgentSidebarLayoutRead("https://team.example", {
         revision: 9,
         spaces: [
             { id: "home", name: "Home", orderKey: "a", widgets: [] },
@@ -144,7 +144,7 @@ it("reads what the server says is hidden, per space", () => {
         ["work", [], ["task:a"]],
     ]);
     // A server that says nothing about hidden entries hides nothing.
-    const older = happyAgentSidebarLayoutRead({
+    const older = happyAgentSidebarLayoutRead("https://team.example", {
         revision: 1,
         spaces: [{ id: "home", name: "Home", orderKey: "a", widgets: [] }],
         entries: [],

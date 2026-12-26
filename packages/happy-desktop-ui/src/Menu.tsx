@@ -1,4 +1,5 @@
 import { type CSSProperties } from "react";
+import { Avatar, type AvatarProps } from "./Avatar";
 import { KeyCap } from "./Badge";
 import { Icon, type IconName } from "./Icon";
 export type MenuItem =
@@ -13,6 +14,11 @@ export type MenuItem =
            * instance, which brings its own artwork.
            */
           iconUrl?: string;
+          /**
+           * The picture or icon an entity wears, drawn as its own rows draw
+           * it, for a row that stands for that entity, such as a folder.
+           */
+          avatar?: Pick<AvatarProps, "imageUrl" | "imageTile">;
           danger?: boolean;
           disabled?: boolean;
           checked?: boolean;
@@ -62,6 +68,7 @@ export function Menu(props: MenuProps) {
             item.kind === "item" &&
             (item.icon !== undefined ||
                 item.iconUrl !== undefined ||
+                item.avatar !== undefined ||
                 (item.checked !== undefined && item.toggle !== true)),
     );
     return (
@@ -129,6 +136,14 @@ export function Menu(props: MenuProps) {
                                     >
                                         {item.checked && item.toggle !== true ? (
                                             <Icon name="check" size={16} />
+                                        ) : item.avatar ? (
+                                            <Avatar
+                                                imageTile={item.avatar.imageTile}
+                                                imageUrl={item.avatar.imageUrl}
+                                                initials=""
+                                                size="xxs"
+                                                type="agent"
+                                            />
                                         ) : item.iconUrl ? (
                                             <img
                                                 alt=""

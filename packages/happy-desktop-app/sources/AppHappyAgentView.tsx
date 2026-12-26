@@ -40,6 +40,7 @@ import {
     happyAgentSidebarSplitKey,
     happyAgentSidebarSplitOf,
     happyAgentSidebarFolderIdOf,
+    happyAgentSidebarFolderSaved,
     type HappyAgentSplitFocusStore,
     type HappyAgentSidebarItemKey,
     type HappyAgentEntityIcon,
@@ -723,8 +724,10 @@ import { sidebarReadAheadRows } from "./sidebarReadAhead";
 import {
     SIDEBAR_LAYOUT_MENU_CLOSE_SIDE,
     SIDEBAR_LAYOUT_MENU_FOLDER_LINK,
+    SIDEBAR_LAYOUT_MENU_FOLDER_PICTURE,
     SIDEBAR_LAYOUT_MENU_REMOVE,
     SPACE_MENU_FOLDER_ADD,
+    sidebarLayoutFolderFace,
     sidebarLayoutFolderMenuItems,
     sidebarLayoutFolderMenuSelect,
     SIDEBAR_LAYOUT_RECENTS_SECTION,
@@ -6557,6 +6560,83 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             }
         }
     };
+    // The new sidebar's rows, read before the picker below: a folder without a
+    // picture of its own wears its first item's there too.
+    const sidebarLayoutTop = happyAgentTopSection(
+        active?.id ?? props.happyAgentId,
+        active,
+        surfaceCatalog,
+        inboxUnread ?? feedUnread,
+        activitiesLive,
+        pipelinesAvailable,
+        automata,
+        false,
+        widgetsAvailable,
+        sidebarPlaces,
+    );
+    const sidebarTeam = active?.session?.team?.();
+    const sidebarPlaced =
+        sidebarLayoutStore !== happyAgentSidebarLayoutStoreNone
+            ? happyAgentSidebarItemsPlaced(sidebarLayout.space, sidebarLayout.folders)
+            : [];
+    // What a space holds that only a read by id names is asked for as it is drawn.
+    const sidebarIdsOf = (kind: string): string[] =>
+        sidebarPlaced.flatMap((key) =>
+            key.startsWith(`${kind}:`) ? [key.slice(kind.length + 1)] : [],
+        );
+    if (sidebarPlaced.length > 0) {
+        const artifactIds = sidebarIdsOf("artifact");
+        if (artifactIds.length > 0)
+            sidebarArtifactTitlesStore.request(artifactIds as HappyAgentArtifactId[]);
+        const spaceIds = sidebarIdsOf("space");
+        if (spaceIds.length > 0) spaces?.detailsRequest(spaceIds);
+        const agentIds = sidebarIdsOf("agent");
+        if (agentIds.length > 0) sidebarAgentTitlesStore?.request(agentIds);
+    }
+    const sidebarLayoutEntries =
+        sidebarLayoutStore !== happyAgentSidebarLayoutStoreNone && active
+            ? sidebarLayoutEntriesShared(
+                  sidebarLayoutPlacesAdd(
+                      sidebarLayoutEntriesOf(
+                          active,
+                          titleShimmerEnabled,
+                          projectsVisibility,
+                          attention,
+                          subtaskRows(active.id),
+                          sidebarLayoutTop,
+                          messaging,
+                          automata,
+                          navigation,
+                          happyAgentSidebarItemsPlaced(sidebarLayout.space, sidebarLayout.folders),
+                          sidebarLayout.shared,
+                          widgetsSnapshot?.items ?? WIDGETS_NONE,
+                          serverProjects,
+                      ),
+                      sidebarPlaced,
+                      active,
+                      {
+                          artifacts: sidebarArtifactTitles,
+                          agents: sidebarAgentTitles,
+                          surfaces: surfaceCatalog,
+                          inbox: inboxOffered
+                              ? {
+                                    badge: inboxPending,
+                                    icon: "bell",
+                                    tint: "red",
+                                    id: INBOX_TAB_ITEM,
+                                    kind: "project",
+                                    label: t().app.view.inbox,
+                                }
+                              : undefined,
+                          spaces: props.onSpacesOpen !== undefined && spaces !== undefined,
+                      },
+                  ),
+                  sidebarLayout.shared,
+                  (userId) =>
+                      sidebarTeam?.members.find((member) => member.id === userId)?.name ??
+                      t().app.who.someone,
+              )
+            : undefined;
     // The picker an "Edit" opens, hung where its menu or button stood. Its
     // name and picture are read live, so the server's answer redraws them.
     const iconPicker = entityAvatarsSnapshot.picker;
@@ -6670,6 +6750,23 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                       .projectRename(target.projectId, name)
                                       .catch(() => undefined)
                             : undefined,
+                };
+            }
+            // A folder is everyone's who has it: any of them renames it, as its
+            // menu does, and its picture is read live from the sidebar.
+            case "folder": {
+                const folder = sidebarLayout.folders.get(target.folderId);
+                return {
+                    key: `folder:${target.folderId}`,
+                    title: folder?.name ?? target.name,
+                    face: (folder &&
+                        sidebarLayoutEntries &&
+                        sidebarLayoutFolderFace(folder, sidebarLayoutEntries)) ?? {
+                        icon: "folder",
+                    },
+                    rename: folder
+                        ? (name) => sidebarLayoutStore.folderRename(target.folderId, name)
+                        : undefined,
                 };
             }
             // Under `capabilities.entityAvatarsEverywhere`, where the picker is
@@ -6982,81 +7079,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             ...(projectsFolded ? [projectsId] : []),
         ]);
     };
-    const sidebarLayoutTop = happyAgentTopSection(
-        active?.id ?? props.happyAgentId,
-        active,
-        surfaceCatalog,
-        inboxUnread ?? feedUnread,
-        activitiesLive,
-        pipelinesAvailable,
-        automata,
-        false,
-        widgetsAvailable,
-        sidebarPlaces,
-    );
-    const sidebarTeam = active?.session?.team?.();
-    const sidebarPlaced =
-        sidebarLayoutStore !== happyAgentSidebarLayoutStoreNone
-            ? happyAgentSidebarItemsPlaced(sidebarLayout.space, sidebarLayout.folders)
-            : [];
-    // What a space holds that only a read by id names is asked for as it is drawn.
-    const sidebarIdsOf = (kind: string): string[] =>
-        sidebarPlaced.flatMap((key) =>
-            key.startsWith(`${kind}:`) ? [key.slice(kind.length + 1)] : [],
-        );
-    if (sidebarPlaced.length > 0) {
-        const artifactIds = sidebarIdsOf("artifact");
-        if (artifactIds.length > 0)
-            sidebarArtifactTitlesStore.request(artifactIds as HappyAgentArtifactId[]);
-        const spaceIds = sidebarIdsOf("space");
-        if (spaceIds.length > 0) spaces?.detailsRequest(spaceIds);
-        const agentIds = sidebarIdsOf("agent");
-        if (agentIds.length > 0) sidebarAgentTitlesStore?.request(agentIds);
-    }
-    const sidebarLayoutEntries =
-        sidebarLayoutStore !== happyAgentSidebarLayoutStoreNone && active
-            ? sidebarLayoutEntriesShared(
-                  sidebarLayoutPlacesAdd(
-                      sidebarLayoutEntriesOf(
-                          active,
-                          titleShimmerEnabled,
-                          projectsVisibility,
-                          attention,
-                          subtaskRows(active.id),
-                          sidebarLayoutTop,
-                          messaging,
-                          automata,
-                          navigation,
-                          happyAgentSidebarItemsPlaced(sidebarLayout.space, sidebarLayout.folders),
-                          sidebarLayout.shared,
-                          widgetsSnapshot?.items ?? WIDGETS_NONE,
-                          serverProjects,
-                      ),
-                      sidebarPlaced,
-                      active,
-                      {
-                          artifacts: sidebarArtifactTitles,
-                          agents: sidebarAgentTitles,
-                          surfaces: surfaceCatalog,
-                          inbox: inboxOffered
-                              ? {
-                                    badge: inboxPending,
-                                    icon: "bell",
-                                    tint: "red",
-                                    id: INBOX_TAB_ITEM,
-                                    kind: "project",
-                                    label: t().app.view.inbox,
-                                }
-                              : undefined,
-                          spaces: props.onSpacesOpen !== undefined && spaces !== undefined,
-                      },
-                  ),
-                  sidebarLayout.shared,
-                  (userId) =>
-                      sidebarTeam?.members.find((member) => member.id === userId)?.name ??
-                      t().app.who.someone,
-              )
-            : undefined;
     const sidebarLayoutShown = sidebarLayoutEntries
         ? sidebarLayoutView(sidebarLayout, sidebarLayoutEntries, sidebarCollapse.collapsed)
         : undefined;
@@ -7123,6 +7145,31 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 );
         }
         return undefined;
+    };
+    /**
+     * Opens the picker of a folder's name and picture, for anyone who has it,
+     * as anyone may rename it. Undefined where the server keeps no such
+     * pictures, or has not named a folder just made here.
+     */
+    const sidebarFolderPictureOf = (
+        key: HappyAgentSidebarItemKey,
+    ): ((at: { readonly x: number; readonly y: number }) => void) | undefined => {
+        const folderId = happyAgentSidebarFolderIdOf(key);
+        const folder = folderId === undefined ? undefined : sidebarLayout.folders.get(folderId);
+        if (
+            !entityAvatars ||
+            !folder ||
+            !sidebarLayout.folderAvatarsOffered ||
+            !happyAgentSidebarFolderSaved(folder.id)
+        )
+            return undefined;
+        return (at) =>
+            entityIconChange(
+                entityAvatars,
+                { kind: "folder", folderId: folder.id, name: folder.name },
+                at,
+                folder.avatar?.icon ?? folder.avatar !== null,
+            );
     };
     // In the new sidebar Search is a field at its top that filters the rows in
     // place; ⌘K focuses it while the sidebar is open, and the palette is one
@@ -8046,9 +8093,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         ? [
                               ...sidebarLayoutFolderMenuItems(
                                   sidebarLayout,
+                                  sidebarLayoutEntries,
                                   layoutKey,
                                   ROW_MENU_RENAME,
                                   sidebarShareOf(layoutKey) !== undefined,
+                                  sidebarFolderPictureOf(layoutKey) !== undefined,
                               ),
                               ...sidebarLayoutMenuItems(
                                   sidebarLayout,
@@ -8195,6 +8244,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 }
                 if (layoutKey && actionId === SIDEBAR_LAYOUT_MENU_CLOSE_SIDE) {
                     sidebarEntryClose(layoutKey);
+                    return;
+                }
+                if (layoutKey && actionId === SIDEBAR_LAYOUT_MENU_FOLDER_PICTURE) {
+                    sidebarFolderPictureOf(layoutKey)?.(at);
                     return;
                 }
                 // A folder's link is how anyone else adds it to their sidebar.

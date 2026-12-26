@@ -1005,8 +1005,8 @@ as a group, then test them in their real component containers.
 ## Entity icons
 
 Every entity with a picture (tasks, bots and the Chief of Staff, Spaces,
-channels, automata, artifacts, repositories and the server itself) wears one
-of four avatar kinds:
+channels, automata, artifacts, repositories, sidebar folders and the server
+itself) wears one of four avatar kinds:
 
 - **Picture**: an uploaded square image.
 - **Minimal**: a tinted icon in one of the server's colours.
@@ -1049,6 +1049,10 @@ and mark included, until something is picked. Picks are sent at once, and the
 server's answer redraws the entity.
 
 Edit is greyed out, never hidden, for someone who may not change the entity.
+
+A sidebar folder keeps its in-place **Rename**, and opens the same picker from
+**Change picture…** beside it. Without a picture of its own it wears its first
+item's, else the folder glyph, on its row and in every menu that lists it.
 
 How the artwork is generated, and the contract agents use, are in
 `/docs/happy/entity-icons.md`.

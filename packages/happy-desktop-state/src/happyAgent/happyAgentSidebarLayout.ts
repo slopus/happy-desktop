@@ -1,3 +1,6 @@
+import { happyAgentEntityAvatarProject } from "./happyAgentEntityIcon.js";
+import type { HappyAgentEntityIcon } from "./happyAgentTypes.js";
+
 /**
  * The new sidebar's layout as the server keeps it (happy-cluster
  * `docs/sidebar-layout.md`): each member's spaces, their widgets of pinned
@@ -166,6 +169,15 @@ export function happyAgentSidebarSplitIdOf(key: HappyAgentSidebarItemKey): strin
 export interface HappyAgentSidebarFolder {
     readonly id: string;
     readonly name: string;
+    /**
+     * The picture the folder was given, everyone's as its name is: its
+     * address, and which icon it is when it is one; null without one.
+     */
+    readonly avatar: {
+        readonly url: string;
+        readonly thumbhash: string;
+        readonly icon?: HappyAgentEntityIcon;
+    } | null;
     /** In the folder's order, only the ones the reader sees. */
     readonly items: readonly HappyAgentSidebarItemKey[];
     readonly createdBy: string;
@@ -182,6 +194,11 @@ export function happyAgentSidebarFolderKey(folderId: string): HappyAgentSidebarF
 /** The ID of the folder a key names, or undefined for any other item. */
 export function happyAgentSidebarFolderIdOf(key: HappyAgentSidebarItemKey): string | undefined {
     return key.startsWith("folder:") ? key.slice("folder:".length) : undefined;
+}
+
+/** A folder's own route, which its picture's hangs from. */
+export function happyAgentSidebarFolderPath(folderId: string): string {
+    return `v0/sidebar/folders/${encodeURIComponent(folderId)}`;
 }
 
 /** What a folder is called when nobody named it, as the server names it. */
@@ -307,8 +324,8 @@ function splitRead(
     };
 }
 
-/** A folder as the server lists it, refusing one that holds a split or a folder. */
-function folderRead(value: unknown): HappyAgentSidebarFolder | undefined {
+/** A folder as the server at `endpoint` lists it, refusing one that holds a split or a folder. */
+function folderRead(endpoint: string, value: unknown): HappyAgentSidebarFolder | undefined {
     const folder = recordOf(value);
     if (
         typeof folder?.id !== "string" ||
@@ -334,6 +351,11 @@ function folderRead(value: unknown): HappyAgentSidebarFolder | undefined {
     return {
         id: folder.id,
         name: folder.name,
+        avatar: happyAgentEntityAvatarProject(
+            endpoint,
+            `/${happyAgentSidebarFolderPath(folder.id)}/avatar`,
+            folder.avatar,
+        ),
         items,
         createdBy: folder.createdBy,
         revision: folder.revision,
@@ -344,8 +366,14 @@ function folderRead(value: unknown): HappyAgentSidebarFolder | undefined {
 const byKey = <T extends { readonly orderKey: string }>(a: T, b: T): number =>
     a.orderKey < b.orderKey ? -1 : a.orderKey > b.orderKey ? 1 : 0;
 
-/** The `Sidebar` a read or an answer carries, as far as it can be read. */
-export function happyAgentSidebarLayoutRead(value: unknown): HappyAgentSidebarLayout | undefined {
+/**
+ * The `Sidebar` a read or an answer carries, as far as it can be read, with its
+ * folders' pictures addressed at `endpoint`, the server it came from.
+ */
+export function happyAgentSidebarLayoutRead(
+    endpoint: string,
+    value: unknown,
+): HappyAgentSidebarLayout | undefined {
     const record = recordOf(value);
     if (!Array.isArray(record?.spaces) || !Array.isArray(record.entries)) return undefined;
     if (typeof record.revision !== "number") return undefined;
@@ -398,7 +426,7 @@ export function happyAgentSidebarLayoutRead(value: unknown): HappyAgentSidebarLa
     // A server without folders lists none.
     const folders = new Map<string, HappyAgentSidebarFolder>();
     for (const candidate of Array.isArray(record.folders) ? record.folders : []) {
-        const folder = folderRead(candidate);
+        const folder = folderRead(endpoint, candidate);
         if (folder) folders.set(folder.id, folder);
     }
     const placed = new Map<string, { item: HappyAgentSidebarItemKey; orderKey: string }[]>();
@@ -897,6 +925,7 @@ function folderOpApply(
             folders.set(op.folderId, {
                 id: op.folderId,
                 name: op.name,
+                avatar: null,
                 items: op.items,
                 createdBy: "",
                 revision: 0,
@@ -1235,7 +1264,7 @@ export function happyAgentSidebarOpRequest(
     const space = (id: string) => `v0/sidebar/spaces/${encodeURIComponent(idOf(id))}`;
     const widget = (id: string) => `v0/sidebar/widgets/${encodeURIComponent(idOf(id))}`;
     const split = (id: string) => `v0/sidebar/splits/${encodeURIComponent(idOf(id))}`;
-    const folder = (id: string) => `v0/sidebar/folders/${encodeURIComponent(idOf(id))}`;
+    const folder = (id: string) => happyAgentSidebarFolderPath(idOf(id));
     const itemKey = (key: HappyAgentSidebarItemKey) => happyAgentSidebarItemRenamed(key, idOf);
     switch (op.kind) {
         case "spaceCreate":

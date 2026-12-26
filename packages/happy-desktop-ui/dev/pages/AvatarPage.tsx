@@ -12,6 +12,7 @@ const SIZES: Array<{
     initials: string;
     size: AvatarSize;
 }> = [
+    { size: "xxs", dimension: 16, initials: "J" },
     { size: "xs", dimension: 20, initials: "MJ" },
     { size: "sm", dimension: 28, initials: "SK" },
     { size: "md", dimension: 36, initials: "ST" },
@@ -49,7 +50,7 @@ export function AvatarPage() {
             <Specimen
                 number="01"
                 label="Human sizes"
-                detail="Circle · 20 / 28 / 36 / 44 · initials 8 / 10 / 12 / 14 px, 700"
+                detail="Circle · 16 / 20 / 28 / 36 / 44 · initials 7 / 8 / 10 / 12 / 14 px, 700"
                 stage="app"
             >
                 <div style={row}>

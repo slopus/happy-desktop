@@ -58,6 +58,8 @@ export interface HappyAgentSidebarLayoutSnapshot {
     readonly foldersOffered: boolean;
     /** Whether a folder can be shared with people; without it no folder offers Share. */
     readonly folderSharesOffered: boolean;
+    /** Whether a folder takes a picture of its own; without it no folder offers one. */
+    readonly folderAvatarsOffered: boolean;
     /** The last change the server refused or could not be reached for. */
     readonly failure?: UserError;
 }
@@ -173,6 +175,11 @@ const EVENTS = ["sidebar.updated"] as const;
 const RETRIES = 3;
 /** IDs given to a space, widget or split made here, until the server names it. */
 const LOCAL_PREFIX = "local-";
+
+/** Whether the server has named a folder: one just made here has no route of its own yet. */
+export function happyAgentSidebarFolderSaved(folderId: string): boolean {
+    return !folderId.startsWith(LOCAL_PREFIX);
+}
 const noop = () => undefined;
 
 /** What is drawn before the server has answered: the Home every member starts with. */
@@ -331,6 +338,8 @@ const sharedSame = (
  */
 export function happyAgentSidebarLayoutStoreCreate(deps: {
     readonly request: HappyCloudRequest;
+    /** Where the server serves folders' pictures from. */
+    readonly endpoint: string;
     readonly sync: HappyAgentSync;
     readonly idCreate: () => string;
     /** Whether the server joins items into splits (`capabilities.sidebarSplits`). */
@@ -339,6 +348,8 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
     readonly foldersOffered: () => boolean;
     /** Whether the server shares folders with people (`capabilities.sidebarFolderShares`). */
     readonly folderSharesOffered: () => boolean;
+    /** Whether the server keeps folders' pictures (`capabilities.sidebarFolderAvatars`). */
+    readonly folderAvatarsOffered: () => boolean;
 }): HappyAgentSidebarLayoutStore {
     const { request, sync } = deps;
     const listeners = new Set<() => void>();
@@ -379,6 +390,7 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
         folders: FOLDERS_NONE,
         foldersOffered: deps.foldersOffered(),
         folderSharesOffered: deps.folderSharesOffered(),
+        folderAvatarsOffered: deps.folderAvatarsOffered(),
     };
 
     /** Recomputes the snapshot; spaces that did not change keep their identity, so nothing showing them redraws. */
@@ -403,6 +415,7 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
         const splitsOffered = deps.splitsOffered();
         const foldersOffered = deps.foldersOffered();
         const folderSharesOffered = deps.folderSharesOffered();
+        const folderAvatarsOffered = deps.folderAvatarsOffered();
         if (
             spaces === snapshot.spaces &&
             space === snapshot.space &&
@@ -412,6 +425,7 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
             splitsOffered === snapshot.splitsOffered &&
             foldersOffered === snapshot.foldersOffered &&
             folderSharesOffered === snapshot.folderSharesOffered &&
+            folderAvatarsOffered === snapshot.folderAvatarsOffered &&
             failure === snapshot.failure
         )
             return;
@@ -424,6 +438,7 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
             folders,
             foldersOffered,
             folderSharesOffered,
+            folderAvatarsOffered,
             ...(failure ? { failure } : {}),
         };
         for (const listener of listeners) listener();
@@ -458,6 +473,7 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
                         signal,
                         async () =>
                             happyAgentSidebarLayoutRead(
+                                deps.endpoint,
                                 await request("GET", "v0/sidebar", undefined, undefined, signal),
                             ),
                         noop,
@@ -510,7 +526,7 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
                     }
                 }
                 if (life.signal.aborted) return;
-                const held = happyAgentSidebarLayoutRead(answer);
+                const held = happyAgentSidebarLayoutRead(deps.endpoint, answer);
                 if (held !== undefined) adopt(held);
                 // A creation answers with what the server named it; later changes follow it.
                 const answered = answer as {
@@ -875,6 +891,7 @@ export const happyAgentSidebarLayoutStoreNone: HappyAgentSidebarLayoutStore = ((
         folders: FOLDERS_NONE,
         foldersOffered: false,
         folderSharesOffered: false,
+        folderAvatarsOffered: false,
     };
     return {
         get: () => snapshot,

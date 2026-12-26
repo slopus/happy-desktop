@@ -389,8 +389,10 @@ const folderPicture = new URL("../assets/cloud-web-server-picture.webp", import.
 interface BlueprintFolder {
     readonly id: string;
     readonly name: string;
-    /** Its first item's own picture, which the folder wears. */
+    /** The picture the folder wears: its own, else its first item's. */
     readonly imageUrl?: string;
+    /** Says it wears an icon, art or an emoji. */
+    readonly imageTile?: SidebarItem["imageTile"];
     readonly items: readonly SidebarItem[];
     /** Someone shared it with the reader, who has not opened it since. */
     readonly sharedBy?: string;
@@ -416,6 +418,12 @@ function FolderSidebar(props: { readonly folded?: readonly string[] }) {
             items: [splitAnna, splitBuild].map(removable),
             sharedBy: "Anna",
         },
+        {
+            id: "folder:party",
+            name: "Party",
+            imageTile: { emoji: "🎉" },
+            items: [],
+        },
         ...splitRest.map(removable),
     ]);
     const [folded, setFolded] = useState<ReadonlySet<string>>(new Set(props.folded));
@@ -429,8 +437,8 @@ function FolderSidebar(props: { readonly folded?: readonly string[] }) {
                 id: folder.id,
                 kind: "folder",
                 label: folder.name,
-                ...(folder.imageUrl
-                    ? { imageUrl: folder.imageUrl }
+                ...(folder.imageUrl || folder.imageTile
+                    ? { imageUrl: folder.imageUrl, imageTile: folder.imageTile }
                     : { icon: folded.has(folder.id) ? "folder" : "folder-open" }),
                 ...(folded.has(folder.id) ? { collapsed: true } : {}),
                 ...(folder.sharedBy
