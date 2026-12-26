@@ -402,6 +402,7 @@ import {
     type HappyAgentCalendarStore,
     type HappyAgentVaultStore,
     type HappyAgentFilesStore,
+    type HappyAgentFilesVault,
 } from "happy-desktop-state";
 import {
     type AgentWaitStatus,
@@ -517,7 +518,9 @@ import {
     HappyAgentDocumentSurfacePage,
     HappyAgentCalendarSurfacePage,
     HappyAgentVaultSurfacePage,
+    HappyAgentFilesListPage,
     HappyAgentFilesPage,
+    type HappyAgentFilesVaultView,
     type HappyAgentFilesPageMain,
     type HappyAgentDocumentSurfaceContent,
     type DocumentEditorUser,
@@ -1867,6 +1870,8 @@ export interface AppHappyAgentViewProps {
     filesOpen?: boolean;
     /** The vault the URL opens on that page. */
     filesVaultId?: string;
+    /** On Happy Cloud, what an address naming a vault inside Files leaves for: that vault's tab. */
+    filesVaultAddress?: ReactNode;
     /** Addresses one server's Files page, with one vault open, on one of its folders or files. */
     onFilesOpen?(happyAgentId: string, surfaceId?: string, itemId?: string): void;
     /** Whether the URL addresses the addressed Happy Cloud server's pipelines. */
@@ -9310,6 +9315,16 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         title={t().surfaces.files.unsupportedTitle}
                     />
                 );
+            // On Happy Cloud a vault is a tab of its own, and Files lists them.
+            if (active.happyCloud)
+                return props.filesVaultId === undefined ? (
+                    <HappyAgentFilesList
+                        onVaultOpen={(vaultId) => props.onVaultOpen?.(active.id, vaultId)}
+                        vaults={surfaces}
+                    />
+                ) : (
+                    props.filesVaultAddress
+                );
             return (
                 <HappyAgentFilesSurface
                     {...(props.artifactPage ? { artifactPage: props.artifactPage } : {})}
@@ -12468,7 +12483,6 @@ function HappyAgentFilesSurface(props: {
                             store={props.surfaces.vault(shown.surface.id)}
                             surfaceId={shown.surface.id}
                             surface={surfaceViewOf(catalog, shown.surface)}
-                            {...(catalog.vaultsOnly ? { linkHost: catalog.vaultLinkHost } : {})}
                             {...(catalog.viewer ? { viewer: catalog.viewer } : {})}
                         />
                     ),
@@ -12486,13 +12500,41 @@ function HappyAgentFilesSurface(props: {
             }}
             {...(shownId === undefined ? {} : { selectedId: shownId })}
             stale={files.error !== undefined}
-            vaults={files.vaults.map((entry) => ({
-                id: entry.surface.id,
-                name: surfaceLabel(entry.surface),
-                ...(entry.surface.image ? { image: entry.surface.image } : {}),
-                contents: entry.contents,
-                defaultVault: entry.defaultVault,
-            }))}
+            vaults={files.vaults.map(filesVaultViewOf)}
+        />
+    );
+}
+
+/** One vault as a row of the Files page draws it. */
+function filesVaultViewOf(entry: HappyAgentFilesVault): HappyAgentFilesVaultView {
+    return {
+        id: entry.surface.id,
+        name: surfaceLabel(entry.surface),
+        ...(entry.surface.image ? { image: entry.surface.image } : {}),
+        contents: entry.contents,
+        defaultVault: entry.defaultVault,
+    };
+}
+
+/** Every vault on a Happy Cloud server the reader may read; choosing one opens its tab. */
+function HappyAgentFilesList(props: {
+    vaults: HappyAgentSurfaces;
+    onVaultOpen: (vaultId: string) => void;
+}) {
+    const filesStore: HappyAgentFilesStore = props.vaults.files();
+    const files = useSyncExternalStore(filesStore.subscribe, filesStore.get, filesStore.get);
+    return (
+        <HappyAgentFilesListPage
+            empty={
+                files.availability === "unsupported"
+                    ? "unsupported"
+                    : files.availability === "checking"
+                      ? "loading"
+                      : "none"
+            }
+            onVaultSelect={props.onVaultOpen}
+            stale={files.error !== undefined}
+            vaults={files.vaults.map(filesVaultViewOf)}
         />
     );
 }

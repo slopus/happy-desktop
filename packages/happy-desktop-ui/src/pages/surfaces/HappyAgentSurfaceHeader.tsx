@@ -8,6 +8,8 @@ import { t } from "happy-desktop-i18n";
 
 export interface HappyAgentSurfaceHeaderProps {
     surface: HappyAgentSurfaceView;
+    /** The picture that stands before the name, where the page shows one. */
+    mark?: ReactNode;
     /** What the Surface's own page offers in its header, before the faces. */
     actions?: ReactNode;
     /** The Surface's shared chat, opened beside it; absent for a type that has none. */
@@ -71,6 +73,7 @@ export function HappyAgentSurfaceHeader(props: HappyAgentSurfaceHeaderProps) {
             className="happy-agent-surface-header"
             title={
                 <div className="happy-agent-surface-header__lead">
+                    {props.mark}
                     <h1 className="happy-agent-surface-header__title">{props.surface.name}</h1>
                     {props.marker ? (
                         <Badge

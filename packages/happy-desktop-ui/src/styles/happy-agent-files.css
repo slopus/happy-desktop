@@ -9,6 +9,9 @@
  * it, whose line is held from the first frame so a count arriving moves
  * nothing. The chosen row wears the same quiet selected fill as a file row.
  *
+ * On Happy Cloud each vault is a tab of its own, and the page is the list
+ * alone (`data-layout="list"`).
+ *
  * A page narrower than the column and a usable vault folds the column to its
  * tiles alone; the name is the row's tooltip and accessible name then.
  *
@@ -148,6 +151,13 @@
     color: var(--happy-tile-blue);
 }
 
+/* Beside a vault's name in the header band of its own tab. */
+.happy-files__tile[data-size="header"] {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+}
+
 .happy-files__tile[data-image] {
     background-color: var(--surface-ripple);
 }
@@ -207,6 +217,17 @@
     min-height: 0;
 }
 
+/* ---- The list alone ----------------------------------------------------- */
+
+/* Where a vault is a tab of its own the page is the rows and nothing beside
+   them, on the main lane's reading column. */
+.happy-files[data-layout="list"] .happy-files__rows {
+    width: 100%;
+    max-width: var(--happy-content-measure);
+    margin: 0 auto;
+    padding: 8px 8px 24px;
+}
+
 /* ---- Narrow ------------------------------------------------------------- */
 
 /* Too narrow for the column and a vault side by side: the column keeps the
@@ -216,14 +237,14 @@
         width: 64px;
     }
 
-    .happy-files__title,
-    .happy-files__count,
-    .happy-files__vault-text,
-    .happy-files__stale {
+    .happy-files__column .happy-files__title,
+    .happy-files__column .happy-files__count,
+    .happy-files__column .happy-files__vault-text,
+    .happy-files__column .happy-files__stale {
         display: none;
     }
 
-    .happy-files__vault {
+    .happy-files__column .happy-files__vault {
         justify-content: center;
         padding: 0;
     }

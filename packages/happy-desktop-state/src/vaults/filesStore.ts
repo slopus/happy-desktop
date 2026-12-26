@@ -169,7 +169,10 @@ export function happyAgentFilesStoreCreate(deps: HappyAgentFilesDeps): HappyAgen
         const vaults = ordered.vaults.map((surface, index) => {
             const contents = contentsFor(surface.id);
             const settings = deps.vault(surface.id).get().settings;
-            const defaultVault = settings.status === "ready" && settings.defaultVault;
+            // A Happy Cloud list says it itself; elsewhere the vault's settings do, once read.
+            const defaultVault =
+                surface.defaultVault === true ||
+                (settings.status === "ready" && settings.defaultVault);
             const before = previous.get(surface.id);
             const entry =
                 before !== undefined &&

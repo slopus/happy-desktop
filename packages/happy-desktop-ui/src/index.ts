@@ -1523,6 +1523,8 @@ export {
     type HappyAgentVaultSurfacePageProps,
 } from "./pages/surfaces/vault/HappyAgentVaultSurfacePage";
 export {
+    HappyAgentFilesListPage,
+    type HappyAgentFilesListPageProps,
     HappyAgentFilesPage,
     type HappyAgentFilesPageMain,
     type HappyAgentFilesPageProps,
