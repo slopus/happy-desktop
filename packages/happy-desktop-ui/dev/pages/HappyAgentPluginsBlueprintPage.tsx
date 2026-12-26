@@ -4,7 +4,9 @@ import type {
     HappyAgentPlugin,
     HappyAgentPluginInstallation,
     HappyAgentPluginsSnapshot,
+    HappyAgentPolicy,
 } from "happy-desktop-state";
+import type { HappyAgentPolicyNotice } from "../../src/pages/settings/HappyAgentPolicyNotices";
 import { HappyAgentPluginPage } from "../../src/pages/plugins/HappyAgentPluginPage";
 import { HappyAgentPluginsPage } from "../../src/pages/plugins/HappyAgentPluginsPage";
 import { PluginConfigureDialog } from "../../src/pages/plugins/PluginConfigureDialog";
@@ -323,6 +325,7 @@ const daemon: HappyAgentPluginsSnapshot = {
 /* Custom plugins agents made: one of the member's own, one shared, one with docs and no skills. */
 const happySkills: HappyAgentCustomPlugin = {
     id: "happy-skills",
+    installationId: "custom-happy-skills",
     name: "Happy Skills",
     description:
         "Instruction skills for Happy Agent: code walkthroughs, blast-radius checks, TypeScript practices, prose cleanup, sync-to-main and visuals.",
@@ -359,6 +362,7 @@ const happySkills: HappyAgentCustomPlugin = {
 
 const releaseChecklist: HappyAgentCustomPlugin = {
     id: "release-checklist",
+    installationId: "custom-release-checklist",
     name: "Release checklist",
     description: "The steps the team follows before every desktop release.",
     image: null,
@@ -373,6 +377,7 @@ const releaseChecklist: HappyAgentCustomPlugin = {
 
 const styleGuide: HappyAgentCustomPlugin = {
     id: "style-guide",
+    installationId: "custom-style-guide",
     name: "Style guide",
     description: "",
     image: null,
@@ -397,7 +402,40 @@ const settle = (): Promise<void> => Promise.resolve();
 /** A blueprint's list never gains the installation, so no setup dialog follows. */
 const installSettle = (): Promise<string> => Promise.resolve("blueprint-installation");
 
+/** The policies applying to each installation, as the server names them beside it. */
+function policiesOf(
+    snapshot: HappyAgentPluginsSnapshot,
+): ReadonlyMap<string, HappyAgentPolicyNotice> {
+    const policy: HappyAgentPolicy = {
+        id: "default-plugin",
+        category: "plugin",
+        description: "Default: everyone sees plugins and calls their read, safe and paid tools.",
+        mode: "allow",
+        document: '{\n  "mode": "allow",\n  "targets": {\n    "all": true\n  }\n}',
+        enabled: true,
+        ignoredReason: null,
+        version: "1",
+        createdBy: null,
+        updatedBy: null,
+        createdAt: 0,
+        updatedAt: 0,
+    };
+    const merges: HappyAgentPolicy = {
+        ...policy,
+        id: "p_merges",
+        description: "Only an owner's own assistant merges.",
+        mode: "deny",
+    };
+    return new Map(
+        snapshot.installations.map((installation) => [
+            installation.id,
+            { actions: [], policies: [policy, merges] },
+        ]),
+    );
+}
+
 const detailHandlers = {
+    onPoliciesOpen: () => undefined,
     onDefaultToolGroupsChange: settle,
     onLinkOpen: () => undefined,
     onConfigure: async (_id: string, _method: string, values: ReadonlyMap<string, string>) =>
@@ -727,6 +765,7 @@ export function HappyAgentPluginsBlueprintPage() {
                     {...detailHandlers}
                     pluginId="github"
                     plugins={storeSnapshot}
+                    policies={policiesOf(storeSnapshot)}
                 />
             </FullScreenSpecimen>
             <FullScreenSpecimen
@@ -992,7 +1031,12 @@ export function HappyAgentPluginsBlueprintPage() {
                 screen="04b-plugin-defaults-1100x1400"
                 window={{ width: 1100, height: 1400 }}
             >
-                <HappyAgentPluginPage {...detailHandlers} pluginId="github" plugins={manager} />
+                <HappyAgentPluginPage
+                    {...detailHandlers}
+                    pluginId="github"
+                    plugins={manager}
+                    policies={policiesOf(manager)}
+                />
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="A plugin nobody installed yet, as a member sees it."

@@ -574,6 +574,7 @@ export const storeSnapshot: HappyAgentPluginsSnapshot = {
     customPlugins: [
         {
             id: "release-checklist",
+            installationId: "custom-release-checklist",
             name: "Release checklist",
             description: "The steps the team follows before every desktop release.",
             image: null,
@@ -587,6 +588,7 @@ export const storeSnapshot: HappyAgentPluginsSnapshot = {
         },
         {
             id: "happy-skills",
+            installationId: "custom-happy-skills",
             name: "Happy Skills",
             description: "Code walkthroughs, blast-radius checks, prose cleanup and sync-to-main.",
             image: null,
