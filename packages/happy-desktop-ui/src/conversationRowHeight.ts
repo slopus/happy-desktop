@@ -116,6 +116,7 @@ import {
     linkPreviewCardLayout,
     linkPreviewSignature,
     LINK_PREVIEW_ARTIFACT_MIN_MEASURE,
+    LINK_PREVIEW_GAP,
     LINK_PREVIEW_PADDING,
     type LinkPreviewCardLayout,
     type LinkPreviewContent,
@@ -1125,6 +1126,13 @@ function conversationMessageHeightInput(
     const time = conversationMessageTime(message) ?? "";
     const references = conversationMessageReferences(message, context.references);
     const layouts = context.messageLayouts;
+    const treatment: MessageTreatment = agent
+        ? context.agentMessages === "bubbles"
+            ? "agentBubble"
+            : "agent"
+        : own
+          ? "own"
+          : "incoming";
     return {
         body: message.deleted
             ? conversationDeletedMessage()
@@ -1149,23 +1157,17 @@ function conversationMessageHeightInput(
         time: people === undefined ? time : "",
         trailingExtraWidth:
             people !== undefined
-                ? timeOnCard
+                ? timeOnCard || message.reactions.length > 0
                     ? 0
                     : peopleTrailingTimeWidth(time, cache?.text, own)
-                : grouped && !own
+                : grouped && !own && (treatment === "agent" || message.reactions.length === 0)
                   ? groupedTrailingMetaWidth(
                         time,
                         traceCollapsible ? trace : undefined,
                         cache?.text,
                     )
                   : 0,
-        treatment: agent
-            ? context.agentMessages === "bubbles"
-                ? "agentBubble"
-                : "agent"
-            : own
-              ? "own"
-              : "incoming",
+        treatment,
         width:
             contentWidth(context.width) -
             (people?.lane ? PEOPLE_FACE_LANE : 0) -
@@ -1302,9 +1304,13 @@ export function conversationMessagePeerBodyWidth(
         _fontGeneration,
     );
     const cardWidth = card === undefined ? 0 : card.width - 2 * LINK_PREVIEW_PADDING;
+    const reactions = conversationMessageBubbleReactions(entry, grouped, context, input);
     /* A pixel over the widest line: lines that fit the measure fit this too,
        and no line gains a word, since none fitted at the wider measure. */
-    return Math.min(measure, Math.max(Math.ceil(width) + 1, cardWidth)) + PEOPLE_BUBBLE_PADDING;
+    return (
+        Math.min(measure, Math.max(Math.ceil(width) + 1, cardWidth, reactions?.width ?? 0)) +
+        PEOPLE_BUBBLE_PADDING
+    );
 }
 
 /**
@@ -1342,10 +1348,27 @@ function peerWordsWidth(
  * Whether a person's bubble shows its time in its artifact card's lower
  * trailing corner instead of after its last word, so the words keep no room
  * for it and the card closes the bubble with no line of its own for the time.
+ * With reactions under the card the time stands beside them instead.
+ */
+export function conversationMessageTimeOnCard(
+    entry: Extract<ConversationEntry, { kind: "message" }>,
+    grouped: boolean,
+    context: ConversationRowContext,
+    cache: MessageTextLayoutCache | undefined,
+    people: ConversationMessagePeople | undefined,
+): boolean {
+    return (
+        entry.message.reactions.length === 0 &&
+        conversationMessageCardFills(entry, grouped, context, cache, people)
+    );
+}
+
+/**
+ * Whether a person's bubble closes with an artifact card as wide as itself.
  * Only among people, where every bubble shows its time, and only while the
  * card is drawn: not on a long send folded to its first lines.
  */
-export function conversationMessageTimeOnCard(
+function conversationMessageCardFills(
     entry: Extract<ConversationEntry, { kind: "message" }>,
     grouped: boolean,
     context: ConversationRowContext,
@@ -1406,22 +1429,33 @@ export function conversationMessageLinkPreviewLayout(
         input.textCache,
         input.people !== undefined,
     );
-    if (!timeOnCard || people === undefined)
+    if (
+        people === undefined ||
+        !conversationMessageCardFills(entry, grouped, context, cache, people)
+    )
         return linkPreviewCardLayout(preview, measure, input.textCache);
-    /* Among people an artifact's card spans the bubble its words make, as
-       wide as their widest line, and keeps the bubble's time in its corner. */
+    /* Among people an artifact's card spans the bubble its words and reactions
+       make, as wide as their widest line, and keeps the bubble's time in its
+       corner unless the reactions carry it. */
     const words = peerWordsWidth(input, people, message.sender?.displayName ?? "");
+    const reactions = conversationMessageBubbleReactions(entry, grouped, context, input);
     const column = Math.min(
         measure,
-        Math.max(LINK_PREVIEW_ARTIFACT_MIN_MEASURE, Math.ceil(words?.width ?? measure) + 1),
+        Math.max(
+            LINK_PREVIEW_ARTIFACT_MIN_MEASURE,
+            Math.ceil(words?.width ?? measure) + 1,
+            reactions?.width ?? 0,
+        ),
     );
     return linkPreviewCardLayout(preview, column, input.textCache, undefined, {
         fill: true,
-        trailingWidth: peopleTrailingTimeWidth(
-            conversationMessageTime(message) ?? "",
-            input.textCache,
-            message.sender?.id === context.viewerId,
-        ),
+        trailingWidth: timeOnCard
+            ? peopleTrailingTimeWidth(
+                  conversationMessageTime(message) ?? "",
+                  input.textCache,
+                  message.sender?.id === context.viewerId,
+              )
+            : 0,
     });
 }
 
@@ -1569,6 +1603,25 @@ export function conversationMessageAttachmentTime(
         : "file";
 }
 
+/**
+ * The width a bubble among people gives its time beside its reactions, whole
+ * pixels, which the renderer sets and the row model wraps the line at.
+ */
+export function conversationMessagePeerTimeWidth(
+    time: string,
+    cache: MessageTextLayoutCache | undefined,
+    own: boolean,
+    /** Which fonts the time is measured in; see `conversationMessagePeerBodyWidth`. */
+    _fontGeneration?: number,
+): number {
+    if (!time) return 0;
+    return (
+        REACTIONS_BUBBLE_TIME_PADDING +
+        Math.ceil(uiTextNaturalWidth(time, 11, cache)) +
+        (own ? MESSAGE_RECEIPT_WIDTH : 0)
+    );
+}
+
 /** Width of the one non-wrapping run Message appends to a grouped reply. */
 function groupedTrailingMetaWidth(
     time: string,
@@ -1576,7 +1629,17 @@ function groupedTrailingMetaWidth(
     cache: MessageTextLayoutCache | undefined,
 ): number {
     if (!time && !trace) return 0;
-    let width = GROUPED_TRAILING_META_PADDING + uiTextNaturalWidth("\u00a0", 16, cache);
+    return uiTextNaturalWidth("\u00a0", 16, cache) + groupedMetaWidth(time, trace, cache);
+}
+
+/** The same run on its own, `.happy-message__hover-meta`, as it stands beside reactions. */
+function groupedMetaWidth(
+    time: string,
+    trace: AgentTurnTraceSummary | undefined,
+    cache: MessageTextLayoutCache | undefined,
+): number {
+    if (!time && !trace) return 0;
+    let width = GROUPED_TRAILING_META_PADDING;
     if (trace) {
         width += Math.max(
             monoTextNaturalWidth(agentTraceMetaTitle(false), 11, cache),
@@ -2253,16 +2316,15 @@ export function conversationRowHeight(
             .join(",") + (context.reactionAdd ? "+" : ""),
     ].join(":");
     return rowHeightCached(cache, entry, cacheKey, () => {
-        let height = messageRowHeight(
-            conversationMessageHeightInput(
-                entry,
-                grouped,
-                context,
-                cache,
-                people,
-                conversationMessageTimeOnCard(entry, grouped, context, cache?.text, people),
-            ),
+        const input = conversationMessageHeightInput(
+            entry,
+            grouped,
+            context,
+            cache,
+            people,
+            conversationMessageTimeOnCard(entry, grouped, context, cache?.text, people),
         );
+        let height = messageRowHeight(input);
         const card = conversationMessageLinkPreviewLayout(
             entry,
             grouped,
@@ -2340,7 +2402,16 @@ export function conversationRowHeight(
         if (contextNoted) height += 21;
         if (replyLined) height += MESSAGE_REPLY_TO_HEIGHT;
         if (forwardLined) height += MESSAGE_FORWARDED_HEIGHT;
-        if (message.reactions.length > 0)
+        const reactions = conversationMessageBubbleReactions(entry, grouped, context, input);
+        if (reactions) {
+            height += reactions.height;
+            /* Under a card, the lower padding the card takes when it closes the bubble. */
+            if (card)
+                height +=
+                    LINK_PREVIEW_GAP +
+                    card.height -
+                    linkPreviewBlockHeight(card, people !== undefined);
+        } else if (message.reactions.length > 0)
             height += messageReactionsHeight(
                 message.reactions.map((reaction) => reaction.count),
                 context.reactionAdd === true,
@@ -2364,8 +2435,28 @@ const REACTION_CHIP_HEIGHT = 24;
 const REACTION_CHIP_CHROME = 41;
 const REACTION_COUNT_DIGIT = 7;
 const REACTION_ADD_WIDTH = 32;
+/** `.happy-reaction-chip[data-bubble]`: the same of a chip in a bubble. */
+const REACTION_BUBBLE_CHROME = 35;
+const REACTION_BUBBLE_COUNT_DIGIT = 8;
+/** `.happy-message__body > .happy-message__reactions`: the gap, and the room under the chips. */
+const REACTIONS_BUBBLE_GAP = 4;
+const REACTIONS_BUBBLE_MARGIN_BOTTOM = { people: 6, other: 2 } as const;
+/** `.happy-message__reactions > .happy-message__peer-time`: its padding, and a line of its own. */
+const REACTIONS_BUBBLE_TIME_PADDING = 8;
+const REACTIONS_BUBBLE_TIME_HEIGHT = 16;
 
-/** Height of a message's reaction chips, wrapped at the message's measure. */
+/** Where boxes of these widths break into lines at `measure`: each line's width. */
+function reactionLines(widths: readonly number[], gap: number, measure: number): number[] {
+    const lines: number[] = [];
+    for (const width of widths) {
+        const used = lines.at(-1);
+        if (used === undefined || used + gap + width > measure) lines.push(width);
+        else lines[lines.length - 1] = used + gap + width;
+    }
+    return lines;
+}
+
+/** Height of a message's reaction chips under it, wrapped at the message's measure. */
 export function messageReactionsHeight(
     counts: readonly number[],
     add: boolean,
@@ -2375,14 +2466,66 @@ export function messageReactionsHeight(
         (count) => REACTION_CHIP_CHROME + String(count).length * REACTION_COUNT_DIGIT,
     );
     if (add) widths.push(REACTION_ADD_WIDTH);
-    let lines = 1;
-    let used = 0;
-    for (const width of widths) {
-        const next = used === 0 ? width : used + REACTIONS_GAP + width;
-        if (used > 0 && next > measure) {
-            lines += 1;
-            used = width;
-        } else used = next;
-    }
+    const lines = reactionLines(widths, REACTIONS_GAP, measure).length;
     return REACTIONS_MARGIN_TOP + lines * REACTION_CHIP_HEIGHT + (lines - 1) * REACTIONS_GAP;
+}
+
+/**
+ * The reactions a bubble closes with: the widest of their lines, and what they
+ * add to the bubble's height. The time, or a grouped agent bubble's run of
+ * trace control and time, ends their last line, or stands on one of its own.
+ * `undefined` where the message has none, or no bubble to hold them, which
+ * keeps them under it (`messageReactionsHeight`).
+ */
+function conversationMessageBubbleReactions(
+    entry: Extract<ConversationEntry, { kind: "message" }>,
+    grouped: boolean,
+    context: ConversationRowContext,
+    input: MessageRowHeightInput,
+): { readonly width: number; readonly height: number } | undefined {
+    const message = entry.message;
+    if (message.reactions.length === 0 || !input.bodyVisible || input.treatment === "agent")
+        return undefined;
+    const people = input.people !== undefined;
+    const own = input.treatment === "own";
+    const time = conversationMessageTime(message) ?? "";
+    const trace = message.agentTrace;
+    const foot = people
+        ? conversationMessagePeerTimeWidth(time, input.textCache, own)
+        : grouped && !own
+          ? groupedMetaWidth(
+                time,
+                trace !== undefined &&
+                    trace.status !== "pending" &&
+                    trace.status !== "running" &&
+                    trace.entryCount > 0 &&
+                    trace.quiet !== true
+                    ? trace
+                    : undefined,
+                input.textCache,
+            )
+          : 0;
+    const chips = message.reactions.map(
+        (reaction) =>
+            REACTION_BUBBLE_CHROME + String(reaction.count).length * REACTION_BUBBLE_COUNT_DIGIT,
+    );
+    if (context.reactionAdd === true) chips.push(REACTION_ADD_WIDTH);
+    const measure = messageBodyMeasure(
+        input.width,
+        input.treatment,
+        input.time,
+        input.textCache,
+        people,
+    );
+    const chipLines = reactionLines(chips, REACTIONS_BUBBLE_GAP, measure).length;
+    const lines = reactionLines(foot > 0 ? [...chips, foot] : chips, REACTIONS_BUBBLE_GAP, measure);
+    return {
+        width: Math.max(...lines),
+        height:
+            REACTIONS_MARGIN_TOP +
+            chipLines * REACTION_CHIP_HEIGHT +
+            (lines.length - chipLines) * REACTIONS_BUBBLE_TIME_HEIGHT +
+            (lines.length - 1) * REACTIONS_BUBBLE_GAP +
+            REACTIONS_BUBBLE_MARGIN_BOTTOM[people ? "people" : "other"],
+    };
 }

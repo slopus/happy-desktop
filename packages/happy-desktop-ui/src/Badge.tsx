@@ -71,17 +71,28 @@ export function CountBadge(props: CountBadgeProps) {
 }
 export type ReactionChipProps = {
     active?: boolean;
+    /**
+     * The chip stands inside a message's bubble, tinted for whose it is: the
+     * reader's own filled one, or anyone else's. Absent, it stands on the page.
+     */
+    bubble?: "own" | "other";
     className?: string;
     count: number;
     emoji: string;
     onSelect?: () => void;
     /** Only says who reacted, where the reader can't react: no button. */
     readOnly?: boolean;
+    /** Told of the chip's element as it comes and goes. */
+    onMounted?: (chip: HTMLElement | null) => void;
 };
+/** The set width of one digit of a chip's count, on the page and in a bubble. */
+const REACTION_DIGIT_WIDTH = { page: 7, bubble: 8 } as const;
 /**
- * Emoji reaction pill under a message: 24px, toggles an accent active state.
+ * Emoji reaction pill of a message, in its bubble or under it: 24px, toggles
+ * an accent active state.
  */
 export function ReactionChip(props: ReactionChipProps) {
+    const { onMounted } = props;
     const className = ["happy-reaction-chip", props.className].filter(Boolean).join(" ");
     const content = (
         <>
@@ -100,7 +111,9 @@ export function ReactionChip(props: ReactionChipProps) {
             <span
                 className="happy-reaction-chip__count"
                 data-happy-desktop-ui="reaction-chip-count"
-                style={{ width: `${String(String(props.count).length * 7)}px` }}
+                style={{
+                    width: `${String(String(props.count).length * REACTION_DIGIT_WIDTH[props.bubble === undefined ? "page" : "bubble"])}px`,
+                }}
             >
                 {props.count}
             </span>
@@ -112,8 +125,10 @@ export function ReactionChip(props: ReactionChipProps) {
                 aria-label={`${props.emoji} ${props.count}`}
                 className={className}
                 data-active={props.active ? "" : undefined}
+                data-bubble={props.bubble}
                 data-happy-desktop-ui="reaction-chip"
                 data-readonly=""
+                ref={onMounted}
                 role="img"
             >
                 {content}
@@ -125,7 +140,9 @@ export function ReactionChip(props: ReactionChipProps) {
             aria-pressed={props.active ? "true" : "false"}
             className={className}
             data-active={props.active ? "" : undefined}
+            data-bubble={props.bubble}
             data-happy-desktop-ui="reaction-chip"
+            ref={onMounted}
             onClick={() => props.onSelect?.()}
             type="button"
         >

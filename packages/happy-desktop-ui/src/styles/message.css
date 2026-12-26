@@ -1927,7 +1927,9 @@ button.happy-message__forwarded:focus-visible {
  * same bar activity labels wear while typing. It sits after the last rendered
  * block so partial markdown keeps its normal layout, and it occupies no width
  * of its own. */
-.happy-message[data-streaming-caret] .happy-message__body > :last-child::after {
+.happy-message[data-streaming-caret]
+    .happy-message__body
+    > :nth-last-child(1 of :not(.happy-message__reactions))::after {
     display: inline-flex;
     width: 2px;
     height: 1em;
@@ -1945,7 +1947,9 @@ button.happy-message__forwarded:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .happy-message[data-streaming-caret] .happy-message__body > :last-child::after {
+    .happy-message[data-streaming-caret]
+        .happy-message__body
+        > :nth-last-child(1 of :not(.happy-message__reactions))::after {
         animation: none;
     }
 }
@@ -2183,6 +2187,55 @@ button.happy-message__forwarded:focus-visible {
     flex-wrap: wrap;
     gap: 6px;
     margin-top: 6px;
+}
+
+/*
+ * In a bubble the chips are its last content: from its leading content edge,
+ * 6px under the words and as far from its lower edge as from its sides, 4px
+ * apart. The time follows the last of them on the same line, at the bubble's
+ * trailing edge, or takes a line of its own where it doesn't fit. Mirrored by
+ * `REACTIONS_BUBBLE_*` in `conversationRowHeight.ts`.
+ */
+.happy-message__body > .happy-message__reactions {
+    gap: 4px;
+    margin: 6px 0 2px;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.happy-message[data-peer]:not([data-agent]) .happy-message__body > .happy-message__reactions {
+    margin-bottom: 6px;
+}
+
+/* A folded body's 8px gap, less the 2px that makes it the chips' 6px. */
+.happy-message__body[data-body-fold] > .happy-message__reactions {
+    margin-top: -2px;
+}
+
+/* A card gives back the lower padding it takes when it closes the bubble. */
+.happy-message__body > .happy-link-preview-card + .happy-message__reactions {
+    margin-top: 12px;
+}
+
+.happy-message[data-peer]:not([data-agent])
+    .happy-message__body
+    > .happy-link-preview-card
+    + .happy-message__reactions {
+    margin-top: 8px;
+}
+
+.happy-message__reactions > .happy-message__peer-time {
+    position: static;
+    flex: none;
+    justify-content: flex-end;
+    box-sizing: border-box;
+    margin-left: auto;
+    padding-left: 8px;
+}
+
+.happy-message__reactions > .happy-message__hover-meta {
+    flex: none;
+    margin-left: auto;
 }
 
 .happy-message__replies {

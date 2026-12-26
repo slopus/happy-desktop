@@ -1564,6 +1564,7 @@ export function ConversationView(props: ConversationViewProps) {
                                         props.revealEntryKey !== undefined &&
                                             entryKey(entry) === props.revealEntryKey,
                                     )}
+                                    bubbles={props.people ?? "agent"}
                                     {...((people) => (people ? { people } : {}))(
                                         conversationMessagePeople(source, index, {
                                             people: props.people ?? "agent",

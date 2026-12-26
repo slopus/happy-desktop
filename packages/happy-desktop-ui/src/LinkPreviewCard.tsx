@@ -82,6 +82,12 @@ export function linkPreviewHostShown(element: HTMLElement | null): void {
     if (element) hostsShown.add(element);
 }
 
+/** Whether an element stands in a message body already on screen (`linkPreviewHostShown`). */
+export function linkPreviewHostIsShown(element: Element): boolean {
+    const host = element.closest(".happy-message__body");
+    return host !== null && hostsShown.has(host);
+}
+
 /**
  * A card arriving in a bubble already on screen, as the reader's own send's
  * does once its link has been read: the bubble grows down to take it in its

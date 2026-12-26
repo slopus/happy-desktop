@@ -228,6 +228,104 @@
     color: var(--text);
 }
 
+/*
+ * In a message's bubble a chip has no border and is tinted for whose bubble it
+ * is: the messenger's blue on someone else's, the bubble's own ink on the
+ * reader's. One the reader put on is that colour solid. Its geometry is
+ * mirrored by `REACTION_BUBBLE_*` in `conversationRowHeight.ts`.
+ */
+.happy-reaction-chip[data-bubble] {
+    gap: 4px;
+    padding: 0 8px 0 5px;
+    border: 0;
+    background: color-mix(in srgb, var(--happy-messaging-own-background) 12%, transparent);
+}
+
+.happy-reaction-chip[data-bubble]:not([data-readonly]):hover {
+    background: color-mix(in srgb, var(--happy-messaging-own-background) 22%, transparent);
+}
+
+.happy-reaction-chip[data-bubble][data-active] {
+    background: var(--happy-messaging-own-background);
+}
+
+.happy-reaction-chip[data-bubble][data-active]:not([data-readonly]):hover {
+    background: color-mix(in srgb, var(--happy-messaging-own-background) 85%, var(--text));
+}
+
+.happy-reaction-chip[data-bubble="own"] {
+    background: color-mix(in srgb, var(--user-message-text) 18%, transparent);
+}
+
+.happy-reaction-chip[data-bubble="own"]:not([data-readonly]):hover {
+    background: color-mix(in srgb, var(--user-message-text) 30%, transparent);
+}
+
+.happy-reaction-chip[data-bubble="own"][data-active] {
+    background: var(--user-message-text);
+}
+
+.happy-reaction-chip[data-bubble="own"][data-active]:not([data-readonly]):hover {
+    background: color-mix(in srgb, var(--user-message-text) 88%, var(--user-message-background));
+}
+
+.happy-reaction-chip[data-bubble="own"]:focus-visible {
+    outline-color: var(--user-message-text);
+}
+
+.happy-reaction-chip[data-bubble] .happy-reaction-chip__emoji {
+    font-size: 14px;
+}
+
+/* The blue is mixed towards the text until a count reads on its own tint. */
+.happy-reaction-chip[data-bubble] .happy-reaction-chip__count,
+.happy-reaction-chip--add[data-bubble],
+.happy-reaction-chip--add[data-bubble]:hover {
+    color: light-dark(
+        color-mix(in srgb, var(--happy-messaging-own-background) 80%, var(--text)),
+        color-mix(in srgb, var(--happy-messaging-own-background) 55%, var(--text))
+    );
+}
+
+.happy-reaction-chip[data-bubble] .happy-reaction-chip__count {
+    font-family: var(--happy-font-ui);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 24px;
+}
+
+.happy-reaction-chip[data-bubble][data-active] .happy-reaction-chip__count {
+    color: var(--happy-messaging-own-text);
+}
+
+.happy-reaction-chip[data-bubble="own"] .happy-reaction-chip__count,
+.happy-reaction-chip--add[data-bubble="own"],
+.happy-reaction-chip--add[data-bubble="own"]:hover {
+    color: var(--user-message-text);
+}
+
+.happy-reaction-chip[data-bubble="own"][data-active] .happy-reaction-chip__count {
+    color: var(--user-message-background);
+}
+
+.happy-reaction-chip--add[data-bubble] {
+    padding: 0;
+}
+
+/* A reaction put on a bubble already on screen: once, in place. */
+@keyframes happy-reaction-chip-arrive {
+    from {
+        opacity: 0;
+        transform: scale(0.5);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .happy-reaction-chip[data-arriving] {
+        animation: happy-reaction-chip-arrive 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+}
+
 /* ---- KeyCap ---------------------------------------------------------- */
 
 .happy-key-cap {

@@ -240,6 +240,14 @@
     --happy-link-preview-radius-br: calc(var(--happy-peer-radius-bottom) - 3px);
 }
 
+/* With reactions under it the card is clear of the bubble's lower corners. */
+.happy-message[data-peer]:not([data-agent])
+    .happy-message__body
+    > .happy-link-preview-card:has(+ .happy-message__reactions) {
+    --happy-link-preview-radius-bl: var(--happy-link-preview-radius);
+    --happy-link-preview-radius-br: var(--happy-link-preview-radius);
+}
+
 /* On the reader's own accent bubble every ink derives from its text colour. */
 .happy-message[data-own] .happy-message__body > .happy-link-preview-card {
     background: color-mix(in srgb, var(--user-message-text) 16%, transparent);
@@ -307,7 +315,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .happy-message__body[data-link-preview-arriving] {
+    .happy-message__body[data-link-preview-arriving]:not(:has(> .happy-message__reactions)) {
         animation: happy-link-preview-bubble-grow 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
     }
 

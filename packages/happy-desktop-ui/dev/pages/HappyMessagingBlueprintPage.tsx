@@ -59,6 +59,7 @@ import { ComponentPage, FullScreenSpecimen } from "../kit";
 import type { CommandPaletteResultsSection } from "../../src/CommandPaletteResults";
 import { MentionPicker } from "../../src/Composer";
 import type { ConversationInlinePages } from "../../src/conversationInlinePages";
+import { ReactionsTranscript } from "./messageReactionFixtures";
 
 export const componentNumber = "P-066";
 
@@ -2337,6 +2338,48 @@ export function HappyMessagingBlueprintPage() {
                     }}
                 />
             </FullScreenSpecimen>
+            {(["light", "dark"] as const).flatMap((mode) => [
+                <FullScreenSpecimen
+                    detail="A message's reactions are its bubble's last content: 24px chips 4px apart from the leading edge, 6px under the words. The time ends their last line, or takes one of its own. One the reader put on is solid. The bubble widens to hold them, up to its cap."
+                    key={`short-${mode}`}
+                    label={`Reactions in bubbles, ${mode}`}
+                    number="09b"
+                    screen={`reactions-${mode}`}
+                    window={{ width: 760, height: 1160 }}
+                >
+                    <ReactionsTranscript mode={mode} people="group" scene="short" />
+                </FullScreenSpecimen>,
+                <FullScreenSpecimen
+                    detail="Under an artifact's card, which gives them its time, a page's card, a list, and a long send's fold. A message of only pictures or files has no bubble and keeps its reactions under it."
+                    key={`rich-${mode}`}
+                    label={`Reactions with cards and media, ${mode}`}
+                    number="09c"
+                    screen={`reactions-rich-${mode}`}
+                    window={{ width: 760, height: 2000 }}
+                >
+                    <ReactionsTranscript mode={mode} people="group" scene="rich" />
+                </FullScreenSpecimen>,
+                <FullScreenSpecimen
+                    detail="In an agent's conversation its answers in bubbles carry them inside."
+                    key={`agent-${mode}`}
+                    label={`Reactions on an agent's bubbles, ${mode}`}
+                    number="09d"
+                    screen={`reactions-agent-${mode}`}
+                    window={{ width: 760, height: 900 }}
+                >
+                    <ReactionsTranscript agentBubbles mode={mode} scene="agent" />
+                </FullScreenSpecimen>,
+                <FullScreenSpecimen
+                    detail="An agent's prose has no bubble: its reactions stay under it."
+                    key={`prose-${mode}`}
+                    label={`Reactions on an agent's prose, ${mode}`}
+                    number="09e"
+                    screen={`reactions-prose-${mode}`}
+                    window={{ width: 760, height: 900 }}
+                >
+                    <ReactionsTranscript mode={mode} scene="agent" />
+                </FullScreenSpecimen>,
+            ])}
             <FullScreenSpecimen
                 detail="Photos, a recording, and a file, with and without text. A message with no text carries its author's name in a bar over what it shows."
                 label="Message attachments"
