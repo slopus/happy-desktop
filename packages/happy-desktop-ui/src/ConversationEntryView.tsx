@@ -10,6 +10,7 @@ import {
     conversationMessageTimeOnCard,
     conversationMessagePeerBarWidth,
     conversationMessagePeerBodyWidth,
+    conversationMessagePeerTimeWidth,
     conversationMessageAttachmentTime,
     type ConversationMessagePeople,
 } from "./conversationRowHeight";
@@ -33,6 +34,7 @@ import type {
     LinkPreviewImageDigest,
     UserError,
 } from "happy-desktop-state";
+import type { ConversationBubbles } from "./conversationMessageGrouped";
 import { LinkPreviewCard } from "./LinkPreviewCard";
 import type { MessageArtifactLinkPreview } from "./messageArtifactLinkPreview";
 import { linkPreviewBlockHeight } from "./linkPreviewLayout";
@@ -171,6 +173,12 @@ export type ConversationEntryViewProps = {
      * stands in it: the same value its row was sized from. See `MessagePeer`.
      */
     people?: ConversationMessagePeople;
+    /**
+     * Whose bubbles the transcript draws, as its rows are sized with it: the
+     * reader's own stand further in in an agent's conversation, so a bubble's
+     * width depends on it. Absent, an agent's conversation.
+     */
+    bubbles?: ConversationBubbles;
     /**
      * How the transcript draws the lines between its days and before what is
      * unread: among people, as pills on the wallpaper.
@@ -1062,6 +1070,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                   {
                       width: rowWidth,
                       surface: "conversation",
+                      people: props.bubbles,
                       viewerId: props.viewerId,
                       references: props.references,
                       messageExpanded: props.messageExpanded,
@@ -1078,9 +1087,11 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
             : {
                   width: rowWidth,
                   surface: "conversation" as const,
+                  people: props.bubbles,
                   viewerId: props.viewerId,
                   references: props.references,
                   messageExpanded: props.messageExpanded,
+                  reactionAdd: props.onReactionSet !== undefined,
                   linkPreview,
               };
     const card =
@@ -1122,9 +1133,11 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                   {
                       width: rowWidth,
                       surface: "conversation",
+                      people: props.bubbles,
                       viewerId: props.viewerId,
                       references: props.references,
                       messageExpanded: props.messageExpanded,
+                      reactionAdd: props.onReactionSet !== undefined,
                       ...(linkPreview ? { linkPreview } : {}),
                   },
                   textCache,
@@ -1145,6 +1158,16 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                   ...(people.leads ? { leads: true } : {}),
                   ...(barWidth === undefined ? {} : { barWidth }),
                   ...(bodyWidth === undefined ? {} : { bodyWidth }),
+                  ...(message.reactions.length === 0
+                      ? {}
+                      : {
+                            timeWidth: conversationMessagePeerTimeWidth(
+                                conversationMessageTime(message) ?? "",
+                                textCache,
+                                own,
+                                props.textLayoutGeneration,
+                            ),
+                        }),
                   ...((attachmentTime) => (attachmentTime ? { attachmentTime } : {}))(
                       conversationMessageAttachmentTime(entry),
                   ),

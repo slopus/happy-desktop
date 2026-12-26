@@ -62,7 +62,7 @@ import {
 } from "./messageListDisclosureAnchor";
 import { messageListRowHeightCheckRef } from "./messageListRowHeightCheck";
 import { MessageListRevealHoldProvider, messageListRevealCreate } from "./messageListRevealHold";
-import { linkPreviewHostShown } from "./LinkPreviewCard";
+import { linkPreviewHostIsShown, linkPreviewHostShown } from "./LinkPreviewCard";
 import {
     markdownTablesSolve,
     MessageReferenceLink,
@@ -256,6 +256,11 @@ export type MessagePeer = {
      * line and its padding. Without it the bubble is as wide as its content takes.
      */
     readonly bodyWidth?: number;
+    /**
+     * The width of the time beside the reactions in the bubble, as the
+     * transcript measured it, so they wrap where it worked out.
+     */
+    readonly timeWidth?: number;
     /**
      * The message is only recordings and files, and its last one carries the
      * message's time: a recording as a picture does, a file card in its lower
@@ -454,7 +459,7 @@ export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
      *  follow-ups intentionally carry no profile affordance. */
     onAuthorSelect?: () => void;
     initials?: string;
-    /** Selects one of the existing reaction chips rendered below the message. */
+    /** Selects one of the message's reaction chips. */
     onReactionSelect?: (emoji: string) => void;
     /**
      * Offers a trailing "+" after the reactions, which asks for another at the
@@ -595,6 +600,19 @@ function renderMessagePlainText(
                 </>
             )}
         </p>
+    );
+}
+
+/** A chip put on a bubble already on screen comes in, once; one drawn with its bubble doesn't. */
+function reactionChipMounted(chip: HTMLElement | null): void {
+    if (!chip || !linkPreviewHostIsShown(chip)) return;
+    chip.dataset.arriving = "";
+    chip.addEventListener(
+        "animationend",
+        () => {
+            delete chip.dataset.arriving;
+        },
+        { once: true },
     );
 }
 
@@ -758,6 +776,7 @@ export function Message(props: MessageProps) {
             for (let node = textNodes.nextNode(); node; node = textNodes.nextNode()) {
                 const text = node as Text;
                 if (!text.textContent?.trim()) continue;
+                if (text.parentElement?.closest(".happy-message__reactions")) continue;
                 const range = document.createRange();
                 range.setStart(text, Math.max(0, text.length - 1));
                 range.setEnd(text, text.length);
@@ -851,19 +870,79 @@ export function Message(props: MessageProps) {
     const inlineIncomingHoverMeta = showIncomingIdentity()
         ? null
         : renderIncomingHoverMeta("inline");
-    /* The room the words keep after their last one: none when the time sits on a card. */
+    /* Reactions are the last content of the bubble that holds the words. A
+       message with no bubble, only pictures or files or an agent's prose,
+       carries them under it. */
+    const reactionsShown = local.reactions !== undefined && local.reactions.length > 0;
+    const reactionsInBubble =
+        reactionsShown &&
+        (!local.agent || local.agentBubble === true) &&
+        (Boolean(local.body) ||
+            local.emptyText !== undefined ||
+            local.generationStatus !== undefined);
+    /* The room the words keep after their last one: none when the time sits on
+       a card or beside the reactions. */
     const bodyTrailingMeta =
-        peerMode && local.linkPreview?.timeOnCard === true ? null : inlineIncomingHoverMeta;
+        reactionsInBubble || (peerMode && local.linkPreview?.timeOnCard === true)
+            ? null
+            : inlineIncomingHoverMeta;
     const receiptTicks = receiptShown ? (
         <MessageReceiptTicks receipt={local.receipt} state={receiptState()} />
     ) : null;
     const peerTime =
         peerMode && local.time ? (
-            <span className="happy-message__peer-time" data-happy-desktop-ui="message-peer-time">
+            <span
+                className="happy-message__peer-time"
+                data-happy-desktop-ui="message-peer-time"
+                style={
+                    reactionsInBubble && local.peer?.timeWidth !== undefined
+                        ? { width: `${String(local.peer.timeWidth)}px` }
+                        : undefined
+                }
+            >
                 {local.time}
                 {receiptTicks}
             </span>
         ) : null;
+    const chipBubble = reactionsInBubble ? (local.own ? "own" : "other") : undefined;
+    const reactions = reactionsShown ? (
+        <div className="happy-message__reactions" data-happy-desktop-ui="message-reactions">
+            {local.reactions?.map((reaction) => (
+                // Keyed by emoji alone, so one going leaves the others' nodes.
+                <Tooltip key={reaction.emoji} label={reaction.label}>
+                    <ReactionChip
+                        active={reaction.active}
+                        bubble={chipBubble}
+                        count={reaction.count}
+                        emoji={reaction.emoji}
+                        onMounted={reactionChipMounted}
+                        {...(local.onReactionSelect
+                            ? { onSelect: () => local.onReactionSelect?.(reaction.emoji) }
+                            : { readOnly: true })}
+                    />
+                </Tooltip>
+            ))}
+            {local.onReactionAdd ? (
+                <button
+                    aria-label={t().conversation.message.addReaction}
+                    className="happy-reaction-chip happy-reaction-chip--add"
+                    data-bubble={chipBubble}
+                    data-happy-desktop-ui="reaction-chip-add"
+                    onClick={(event) => {
+                        const bounds = event.currentTarget.getBoundingClientRect();
+                        local.onReactionAdd?.({ x: bounds.left, y: bounds.bottom + 4 });
+                    }}
+                    ref={reactionChipMounted}
+                    type="button"
+                >
+                    <Icon name="smile" size={14} />
+                </button>
+            ) : null}
+            {reactionsInBubble ? (peerMode ? peerTime : inlineIncomingHoverMeta) : null}
+        </div>
+    ) : null;
+    /* What closes a bubble under its words. */
+    const bubbleEnd = reactionsInBubble ? reactions : peerTime;
     const bodyNode =
         !local.body &&
         local.emptyText === undefined &&
@@ -965,10 +1044,10 @@ export function Message(props: MessageProps) {
                         data-happy-desktop-ui="message-empty-text"
                     >
                         {local.emptyText}
-                        {peerMode && inlineIncomingHoverMeta ? (
+                        {peerMode && bodyTrailingMeta ? (
                             <>
                                 {"\u200b"}
-                                {inlineIncomingHoverMeta}
+                                {bodyTrailingMeta}
                             </>
                         ) : null}
                     </p>
@@ -989,7 +1068,7 @@ export function Message(props: MessageProps) {
                     />
                 ) : null}
                 {local.linkPreview?.card}
-                {peerTime}
+                {bubbleEnd}
             </div>
         ) : (
             <div className="happy-message__body" data-happy-desktop-ui="message-body">
@@ -998,13 +1077,13 @@ export function Message(props: MessageProps) {
                 {segments().map((segment, index) => (
                     <span key={`${segment.kind}-${index}`}>{renderSegment(segment)}</span>
                 ))}
-                {inlineIncomingHoverMeta ? (
+                {bodyTrailingMeta ? (
                     <>
                         {"\u00a0"}
-                        {inlineIncomingHoverMeta}
+                        {bodyTrailingMeta}
                     </>
                 ) : null}
-                {peerTime}
+                {bubbleEnd}
             </div>
         );
     // An own attachment/image-only automated message still needs the durable
@@ -1261,43 +1340,7 @@ export function Message(props: MessageProps) {
                         ) : null}
                     </div>
                 ) : null}
-                {local.reactions && local.reactions.length > 0 ? (
-                    <div
-                        className="happy-message__reactions"
-                        data-happy-desktop-ui="message-reactions"
-                    >
-                        {local.reactions.map((reaction) => (
-                            // Keyed by emoji alone, so one going leaves the others' nodes.
-                            <Tooltip key={reaction.emoji} label={reaction.label}>
-                                <ReactionChip
-                                    active={reaction.active}
-                                    count={reaction.count}
-                                    emoji={reaction.emoji}
-                                    {...(local.onReactionSelect
-                                        ? {
-                                              onSelect: () =>
-                                                  local.onReactionSelect?.(reaction.emoji),
-                                          }
-                                        : { readOnly: true })}
-                                />
-                            </Tooltip>
-                        ))}
-                        {local.onReactionAdd ? (
-                            <button
-                                aria-label={t().conversation.message.addReaction}
-                                className="happy-reaction-chip happy-reaction-chip--add"
-                                data-happy-desktop-ui="reaction-chip-add"
-                                onClick={(event) => {
-                                    const bounds = event.currentTarget.getBoundingClientRect();
-                                    local.onReactionAdd?.({ x: bounds.left, y: bounds.bottom + 4 });
-                                }}
-                                type="button"
-                            >
-                                <Icon name="smile" size={14} />
-                            </button>
-                        ) : null}
-                    </div>
-                ) : null}
+                {reactionsInBubble ? null : reactions}
                 {ownActions ? (
                     <div
                         className="happy-message__own-actions"

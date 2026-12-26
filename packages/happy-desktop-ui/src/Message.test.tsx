@@ -578,8 +578,8 @@ it("holds Message anatomy, segment styling, and affordances", async () => {
                     tone="amber"
                 />,
             ),
-        /* Taller stage: the human body now wraps in a padded bubble, pushing
-           the reactions and reply rows further down. */
+        /* Taller stage: the human body wraps in a padded bubble, which holds
+           the reactions under its words. */
         { width: 560, height: 150 },
     );
     view.render(
@@ -820,11 +820,17 @@ it("holds Message anatomy, segment styling, and affordances", async () => {
     /* ---- Reactions row --------------------------------------------------- */
     const reactions = view.$('[data-testid="m1"] [data-happy-desktop-ui="message-reactions"]');
     expect(reactions.computedStyle("margin-top")).toBe("6px");
-    /* Gecko's measured -0.5px body baseline correction shifts the body rect,
-       so the visual gap reads 6.5 there; assert the rhythm with tolerance. */
+    /* The bubble's last content, as far from its lower edge as from its sides. */
+    expect(reactions.element.parentElement).toBe(body.element);
+    expect(reactions.bounds().x - body.bounds().x).toBe(12);
     expect(
-        Math.abs(reactions.bounds().y - (body.bounds().y + body.bounds().height) - 6),
-    ).toBeLessThanOrEqual(0.5);
+        Math.abs(
+            body.bounds().y +
+                body.bounds().height -
+                (reactions.bounds().y + reactions.bounds().height) -
+                12,
+        ),
+    ).toBeLessThanOrEqual(0.001);
     const chips = view.container.querySelectorAll(
         '[data-testid="m1"] [data-happy-desktop-ui="reaction-chip"]',
     );
@@ -845,12 +851,12 @@ it("holds Message anatomy, segment styling, and affordances", async () => {
     expect(chipB.bounds().y).toBe(chipA.bounds().y);
     expect(chipC.bounds().y).toBe(chipA.bounds().y);
     /* `bounds()` resolves to 0.001px; retain that full precision when subtracting
-     * independently rounded chip edges around the exact 6px flex gap. */
+     * independently rounded chip edges around the exact 4px flex gap. */
     expect(
-        Math.abs(chipB.bounds().x - (chipA.bounds().x + chipA.bounds().width) - 6),
+        Math.abs(chipB.bounds().x - (chipA.bounds().x + chipA.bounds().width) - 4),
     ).toBeLessThanOrEqual(0.001);
     expect(
-        Math.abs(chipC.bounds().x - (chipB.bounds().x + chipB.bounds().width) - 6),
+        Math.abs(chipC.bounds().x - (chipB.bounds().x + chipB.bounds().width) - 4),
     ).toBeLessThanOrEqual(0.001);
     expect(chipB.element.getAttribute("aria-pressed")).toBe("true");
     (chipA.element as HTMLButtonElement).click();

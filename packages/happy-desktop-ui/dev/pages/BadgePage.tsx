@@ -19,6 +19,25 @@ const column: Record<string, string> = {
     flexDirection: "column",
     gap: "14px",
 };
+/* A bubble's fill and ink, as a message sets them for the chips it holds. */
+const bubbleStyle: Record<"other" | "own", Record<string, string>> = {
+    other: {
+        ...row,
+        gap: "4px",
+        padding: "11px",
+        borderRadius: "16px",
+        background: "var(--surface-pressed)",
+    },
+    own: {
+        ...row,
+        gap: "4px",
+        padding: "11px",
+        borderRadius: "16px",
+        background: "var(--user-message-background)",
+        "--user-message-background": "var(--happy-messaging-own-background)",
+        "--user-message-text": "var(--happy-messaging-own-text)",
+    },
+};
 const variants: Array<{
     label: string;
     variant: BadgeVariant;
@@ -117,6 +136,25 @@ export function BadgePage() {
                     </div>
                     <DimensionRule label="readOnly · no button, default cursor" />
                     <DimensionRule label="24 px high · 8 px x-pad" />
+                </div>
+            </Specimen>
+
+            <Specimen
+                detail="in a message's bubble: 24px pill, no border · 18px emoji slot + 12/600 tabular count · tinted on someone else's bubble and on the reader's own · one the reader put on is solid"
+                label="ReactionChip, in a bubble"
+                number="04b"
+                stage="app"
+            >
+                <div style={column}>
+                    {(["other", "own"] as const).map((bubble) => (
+                        <div key={bubble} style={bubbleStyle[bubble]}>
+                            <ReactionChip bubble={bubble} count={2} emoji="👍" />
+                            <ReactionChip active bubble={bubble} count={5} emoji="✅" />
+                            <ReactionChip bubble={bubble} count={128} emoji="🎉" />
+                            <ReactionChip bubble={bubble} count={2} emoji="🚀" readOnly />
+                        </div>
+                    ))}
+                    <DimensionRule label="24 px high · 5 px and 8 px x-pad" />
                 </div>
             </Specimen>
 
