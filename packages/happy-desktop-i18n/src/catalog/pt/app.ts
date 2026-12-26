@@ -631,7 +631,6 @@ export default translation<"pt", typeof en>()({
         pending: "{amount} a caminho pela Stripe",
     },
     policies: {
-        unfinished: "Esta política ainda não está concluída.",
         changedBy: "Alteração de {who}",
         personAgent: "Agente de {person}",
         anAgent: "um agente",

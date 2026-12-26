@@ -579,7 +579,6 @@ export default translation<"zh-Hant", typeof en>()({
         pending: "{amount} 正從 Stripe 入帳中",
     },
     policies: {
-        unfinished: "此原則尚未完成。",
         changedBy: "變更者：{who}",
         personAgent: "代理程式（{person}）",
         anAgent: "一個代理程式",

@@ -635,7 +635,6 @@ export default translation<"it", typeof en>()({
         pending: "{amount} in arrivo da Stripe",
     },
     policies: {
-        unfinished: "Questo criterio non è ancora completo.",
         changedBy: "Modifica di {who}",
         personAgent: "Agente di {person}",
         anAgent: "un agente",

@@ -2,15 +2,17 @@ import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
 import {
+    happyAgentPolicyApplicableRead,
+    happyAgentPolicyDocumentParse,
+    happyAgentPolicyDocumentRead,
     happyAgentPolicyRead,
-    happyAgentPolicyRuleJson,
     type HappyAgentPolicy,
-    type HappyAgentPolicyBody,
-    type HappyAgentPolicyKind,
-    type HappyAgentPolicyKindInfo,
-    type HappyAgentPolicyMode,
-    type HappyAgentPolicySchema,
-    type HappyAgentPolicyTargets,
+    type HappyAgentPolicyApplicable,
+    type HappyAgentPolicyCategory,
+    type HappyAgentPolicyCategoryInfo,
+    type HappyAgentPolicyDocument,
+    type HappyAgentPolicyOutcome,
+    type HappyAgentPolicyTool,
 } from "./happyAgentPolicies.js";
 import {
     HappyCloudRequestRefusal,
@@ -19,46 +21,50 @@ import {
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
 import { t } from "happy-desktop-i18n";
 
-/** One object a policy may target, as the editor offers it. */
-export interface HappyAgentPolicyObject {
-    readonly id: string;
-    /** Its name, or its ID where the cluster names none. */
-    readonly name: string;
+/** A new policy; the document is sent as it was written. */
+export interface HappyAgentPolicyCreateInput {
+    readonly category: HappyAgentPolicyCategory;
+    readonly description: string;
+    readonly document: HappyAgentPolicyDocument;
+}
+
+/** What an edit replaces; the category cannot change. */
+export interface HappyAgentPolicyUpdateInput {
+    readonly description: string;
+    readonly document: HappyAgentPolicyDocument;
 }
 
 /**
- * The names a memory policy's rules may pick from: the classes and predicates
- * the reader may see. Absent until asked for with `memoryNamesLoad`.
+ * Which policies apply to one plugin installation, and what calling one of its
+ * tools comes to, both as the cluster answered.
  */
-export type HappyAgentPolicyMemoryNames =
-    | { readonly phase: "loading" }
-    | {
-          readonly phase: "ready";
-          /** Class names, such as `Person`, in name order. */
-          readonly classes: readonly string[];
-          /** Predicate names, such as `crm/salary`, in name order. */
-          readonly predicates: readonly string[];
-      }
-    /** The reader may not read memory: a policy refused it, in these words. */
-    | { readonly phase: "refused"; readonly message: string }
-    /** Memory could not be read here; the rules take typed patterns alone. */
-    | { readonly phase: "unavailable" };
-
-/** A new policy: its targets and mode, its description, and its decision. */
-export interface HappyAgentPolicyCreateInput {
-    readonly targets: HappyAgentPolicyTargets;
-    readonly mode: HappyAgentPolicyMode;
-    readonly description: string;
-    readonly body: HappyAgentPolicyBody;
-    readonly enabled?: boolean;
-}
-
-/** What an edit replaces; the kind and the format cannot change. */
-export interface HappyAgentPolicyUpdateInput {
-    readonly targets: HappyAgentPolicyTargets;
-    readonly mode: HappyAgentPolicyMode;
-    readonly description: string;
-    readonly body: HappyAgentPolicyBody;
+export interface HappyAgentPolicyCheck {
+    readonly installationId: string;
+    /** What the installation is called, as whoever opened the check named it. */
+    readonly name: string;
+    /** The installation's tools, kept while one of them is read. */
+    readonly tools: readonly HappyAgentPolicyTool[];
+    /** The tool asked about, or null for the whole installation. */
+    readonly tool: string | null;
+    /**
+     * `unlisted` is a plugin that cannot list its tools at the moment, so
+     * nothing can be said of one; it carries the installation's own policies,
+     * and is asked again until it can. `refused`
+     * carries the cluster's own words.
+     */
+    readonly answer:
+        | { readonly phase: "reading" }
+        | {
+              readonly phase: "ready";
+              readonly policies: readonly HappyAgentPolicyApplicable[];
+              /** Empty for the whole installation. */
+              readonly outcomes: readonly HappyAgentPolicyOutcome[];
+          }
+        | {
+              readonly phase: "unlisted";
+              readonly policies: readonly HappyAgentPolicyApplicable[];
+          }
+        | { readonly phase: "refused"; readonly message: string };
 }
 
 export interface HappyAgentPoliciesSnapshot {
@@ -66,64 +72,39 @@ export interface HappyAgentPoliciesSnapshot {
     readonly loading: boolean;
     /** Why the first read failed. A later successful read clears it. */
     readonly error?: UserError;
-    /** Every policy the reader may see, newest change first. */
+    /** Every policy the reader may see, those the cluster ignores last. */
     readonly policies: readonly HappyAgentPolicy[];
     /**
-     * Whether the reader may change some policy, as the `policy` kind's rules
-     * decide: an owner in person always, anyone else as those rules let them.
-     * A change they may not make is refused with the server's own words.
+     * Whether the reader may change some policy, as the cluster decides. A
+     * change they may not make is refused with the cluster's own words.
      */
     readonly canChange: boolean;
     /**
-     * Every kind a policy may be on, in the order the cluster lists them. A
-     * cluster too old to list them is read for the kinds its policies are on.
+     * Whether the cluster gives policies as documents: it can then take a
+     * written one, and say what applies to a plugin's tool. An older one does
+     * neither.
      */
-    readonly kinds: readonly HappyAgentPolicyKindInfo[];
-    /** What each kind lets a policy say, for the kinds asked for with `schemaLoad`. */
-    readonly schemas: ReadonlyMap<HappyAgentPolicyKind, HappyAgentPolicySchema>;
+    readonly documents: boolean;
     /**
-     * The objects of each kind asked for with `objectsLoad`, and of each kind
-     * the listed policies target, so a policy's targets are named and the
-     * editor can offer them. A kind not read yet is absent.
+     * Every category a policy may be of, in the order the cluster lists them.
+     * A cluster too old to list them is read for those its policies are of.
      */
-    readonly objects: ReadonlyMap<HappyAgentPolicyKind, readonly HappyAgentPolicyObject[]>;
-    /**
-     * The name of a targeted object, by its ID, across every kind read. An
-     * object whose name is not known is shown by its ID.
-     */
-    readonly targetNames: ReadonlyMap<string, string>;
-    /** What a memory policy's rules may name, once asked for. */
-    readonly memoryNames?: HappyAgentPolicyMemoryNames;
+    readonly categories: readonly HappyAgentPolicyCategoryInfo[];
+    /** The installation being checked, while a page asks. */
+    readonly check?: HappyAgentPolicyCheck;
 }
 
 /**
- * Settings › Policies on Happy Cloud: who may do what with every kind of
- * object the cluster names, and who may change the policies themselves.
+ * Happy Cloud's access policies: who may do what on this server, and who may
+ * change the policies themselves.
  *
- * The kinds are read once while the page is watched. The list is read while the page is watched, again on every
+ * The categories are read once while the page is watched. The list, and the
+ * check while one is open, are read while the page is watched, again on every
  * `policies.changed`, and after each change this store makes.
  */
 export interface HappyAgentPoliciesStore {
     get(): HappyAgentPoliciesSnapshot;
     subscribe(listener: () => void): () => void;
-    /**
-     * Reads one kind's actions, conditions, teams and code stub into
-     * `schemas`, for the editor. Read once per kind; a failed read is tried
-     * again on the next ask.
-     */
-    schemaLoad(kind: HappyAgentPolicyKind): void;
-    /**
-     * Reads one kind's objects into `objects`, for naming targets and picking
-     * them in the editor. Read once per kind while the page is watched.
-     */
-    objectsLoad(kind: HappyAgentPolicyKind): void;
-    /**
-     * Reads the class and predicate names the reader may see into
-     * `memoryNames`, for the pickers of a memory policy's rules. Read once
-     * while the page is watched, and again when the policies change, since
-     * they decide what is shown.
-     */
-    memoryNamesLoad(): void;
     /** Creates one policy; rejects with the cluster's own words, which may be several lines. */
     policyCreate(input: HappyAgentPolicyCreateInput): Promise<void>;
     /**
@@ -139,12 +120,18 @@ export interface HappyAgentPoliciesStore {
     policyEnabledUpdate(policyId: string, version: string, enabled: boolean): Promise<void>;
     /** Deletes one policy at `version`; one already gone counts as deleted. */
     policyDelete(policyId: string, version: string): Promise<void>;
+    /** Starts reading what applies to one installation into `check`. */
+    checkOpen(installationId: string, name: string): void;
+    /** Asks about one tool of the installation, or about all of it with null. */
+    checkToolSelect(tool: string | null): void;
+    checkClose(): void;
     [Symbol.dispose](): void;
 }
 
 /**
  * Policy writes stream `policies.changed`; the reader's own permission, which
- * says whether they may change one, has no event of its own.
+ * says whether they may change one, and a plugin able to list its tools again
+ * have no event of their own.
  */
 const POLL_INTERVAL_MS = 10_000;
 
@@ -152,40 +139,11 @@ const EMPTY: HappyAgentPoliciesSnapshot = {
     loading: true,
     policies: [],
     canChange: false,
-    kinds: [],
-    schemas: new Map(),
-    objects: new Map(),
-    targetNames: new Map(),
+    documents: false,
+    categories: [],
 };
 
-/** Where the names of a kind's objects are read, and what each entry is named by. */
-interface NameRoute {
-    readonly path: string;
-    readonly list: string;
-}
-
-/**
- * Where the kinds whose objects this page can list are listed; a kind read
- * from several routes lists them together. Any other kind's objects are
- * named by their IDs.
- */
-const NAME_ROUTES: Readonly<Partial<Record<HappyAgentPolicyKind, readonly NameRoute[]>>> = {
-    compute: [{ path: "v0/computers", list: "computers" }],
-    repository: [{ path: "v0/repositories", list: "repositories" }],
-    plugin: [{ path: "v0/plugins/installations", list: "installations" }],
-    secret: [{ path: "v0/cluster/secrets", list: "secrets" }],
-    tunnel: [{ path: "v0/tunnels", list: "tunnels" }],
-    // A task and a bot are both agents, named by their IDs in one namespace.
-    agent: [
-        { path: "v0/tasks", list: "tasks" },
-        { path: "v0/bots", list: "bots" },
-    ],
-};
-
-/** Whether this page lists a kind's objects to pick from, rather than taking their IDs. */
-export function happyAgentPolicyKindListable(kind: HappyAgentPolicyKind): boolean {
-    return (NAME_ROUTES[kind] ?? []).length > 0;
-}
+const CHECK_READING: HappyAgentPolicyCheck["answer"] = { phase: "reading" };
 
 function recordOf(value: unknown): Record<string, unknown> | undefined {
     return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -197,83 +155,43 @@ function textOrNull(value: unknown): string | null {
     return typeof value === "string" && value !== "" ? value : null;
 }
 
-/** The names of the definitions one list of the memory graph holds, in name order. */
-function definitionNames(value: unknown): readonly string[] {
-    const names = new Set<string>();
-    for (const entry of Array.isArray(value) ? value : []) {
-        const name = textOrNull(recordOf(entry)?.name);
-        if (name !== null) names.add(name);
-    }
-    return [...names].sort((left, right) => left.localeCompare(right));
+/** The value read before while it says the same, so what is unchanged keeps its reference. */
+function same<T>(before: T | undefined, next: T): T {
+    return before !== undefined && JSON.stringify(before) === JSON.stringify(next) ? before : next;
 }
 
-function textsOf(value: unknown): readonly string[] {
-    return Array.isArray(value)
-        ? value.filter((item): item is string => typeof item === "string")
-        : [];
-}
-
-function kindInfoRead(kind: HappyAgentPolicyKind, value: unknown): HappyAgentPolicyKindInfo {
-    const info = recordOf(value);
-    return {
-        kind,
-        label: textOrNull(info?.label) ?? kind,
-        description: textOrNull(info?.description) ?? "",
-        actions: textsOf(info?.actions),
-        conditions: textsOf(info?.conditions),
-        onlyId: textOrNull(info?.onlyId),
-    };
-}
-
-/** The kinds the schema route lists, in its order; one without a name is left out. */
-function kindsRead(value: unknown): readonly HappyAgentPolicyKindInfo[] {
+/** The categories the schema route lists, in its order; one without a name is left out. */
+function categoriesRead(value: unknown): readonly HappyAgentPolicyCategoryInfo[] {
     const listed = recordOf(value)?.kinds;
     return (Array.isArray(listed) ? listed : []).flatMap((entry: unknown) => {
-        const kind = textOrNull(recordOf(entry)?.kind);
-        return kind === null ? [] : [kindInfoRead(kind, entry)];
+        const info = recordOf(entry);
+        const category = textOrNull(info?.kind);
+        return category === null
+            ? []
+            : [
+                  {
+                      category,
+                      label: textOrNull(info?.label) ?? category,
+                      description: textOrNull(info?.description) ?? "",
+                      example: happyAgentPolicyDocumentRead(info?.example),
+                  },
+              ];
     });
 }
 
 /**
- * The kinds a cluster too old to list them is read for: those its policies
- * are on, in the order they first appear, each named by itself.
+ * The categories a cluster too old to list them is read for: those its
+ * policies are of, in the order they first appear, each named by itself.
  */
-function kindsListed(policies: readonly HappyAgentPolicy[]): readonly HappyAgentPolicyKindInfo[] {
-    const kinds = [...new Set(policies.map((policy) => policy.targets.kind))];
-    return kinds.map((kind) => kindInfoRead(kind, undefined));
-}
-
-/** The kinds listed policies are on, the same array while they are the same kinds. */
-function kindsKeep(
-    current: readonly HappyAgentPolicyKindInfo[],
+function categoriesListed(
     policies: readonly HappyAgentPolicy[],
-): readonly HappyAgentPolicyKindInfo[] {
-    const kinds = kindsListed(policies);
-    return JSON.stringify(kinds) === JSON.stringify(current) ? current : kinds;
-}
-
-function schemaRead(kind: HappyAgentPolicyKind, value: unknown): HappyAgentPolicySchema {
-    const schema = recordOf(value);
-    return {
-        ...kindInfoRead(kind, schema),
-        teams: textsOf(schema?.teams),
-        stub: typeof schema?.stub === "string" ? schema.stub : "",
-    };
-}
-
-/** The body a create or an edit sends: its format's own field, as the cluster takes it. */
-function bodySend(body: HappyAgentPolicyBody): Record<string, unknown> {
-    return body.format === "code"
-        ? { code: body.code }
-        : {
-              rules: { rules: body.rules.map(happyAgentPolicyRuleJson) },
-          };
-}
-
-function targetsSend(targets: HappyAgentPolicyTargets): Record<string, unknown> {
-    return "all" in targets
-        ? { kind: targets.kind, all: true }
-        : { kind: targets.kind, ids: [...targets.ids] };
+): readonly HappyAgentPolicyCategoryInfo[] {
+    return [...new Set(policies.map((policy) => policy.category))].map((category) => ({
+        category,
+        label: category,
+        description: "",
+        example: null,
+    }));
 }
 
 export interface HappyAgentPoliciesStoreDeps {
@@ -292,19 +210,13 @@ export function happyAgentPoliciesStoreCreate(
     let readAgain = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let follower: AbortController | undefined;
-    /** The kinds whose schema is being read, so one ask does not start two reads. */
-    const schemasReading = new Set<HappyAgentPolicyKind>();
-    /** The kinds whose objects have been read; each is read once per watch. */
-    const objectsRead = new Set<HappyAgentPolicyKind>();
+    /** The check's read in flight, so a newer question supersedes an older answer. */
+    let checkReading: AbortController | undefined;
     /**
-     * Where the kinds come from: not read yet this watch, being read, the
+     * Where the categories come from: not read yet this watch, being read, the
      * cluster's list, or the listed policies for a cluster too old to list them.
      */
-    let kindsSource: "unread" | "reading" | "cluster" | "policies" = "unread";
-    /** Whether the memory names were asked for while the page is watched. */
-    let memoryNamesAsked = false;
-    /** The memory read in flight, so a newer read supersedes an older answer. */
-    let memoryNamesReading: AbortController | undefined;
+    let categoriesSource: "unread" | "reading" | "cluster" | "policies" = "unread";
     const path = (policyId: string): string => `v0/policies/${encodeURIComponent(policyId)}`;
 
     const schedule = (): void => {
@@ -321,131 +233,106 @@ export function happyAgentPoliciesStoreCreate(
     };
 
     /**
-     * Reads one kind's objects, for naming a policy's targets and offering
-     * them in the editor. A kind with no listing here keeps its IDs.
+     * Reads every category a policy may be of, once per watch. A cluster too
+     * old to list them refuses the read; its categories are then those its
+     * policies are of. Any other failure is tried again on the next list read.
      */
-    const objectsLoad = (kind: HappyAgentPolicyKind): void => {
-        const routes = NAME_ROUTES[kind] ?? [];
-        if (disposed || routes.length === 0 || objectsRead.has(kind)) return;
-        objectsRead.add(kind);
-        void Promise.all(
-            routes.map((route) =>
-                deps.request("GET", route.path).then((answer) => {
-                    const entries = recordOf(answer)?.[route.list];
-                    return Array.isArray(entries) ? entries : [];
-                }),
-            ),
-        ).then(
-            (lists) => {
-                if (disposed) return;
-                const read: HappyAgentPolicyObject[] = [];
-                for (const entry of lists.flat()) {
-                    const object = recordOf(entry);
-                    const id = textOrNull(object?.id);
-                    if (id === null || !object) continue;
-                    read.push({
-                        id,
-                        name:
-                            textOrNull(object.name) ??
-                            textOrNull(object.label) ??
-                            textOrNull(object.pluginName) ??
-                            textOrNull(object.hostname) ??
-                            id,
-                    });
-                }
-                read.sort((left, right) => left.name.localeCompare(right.name));
-                const current = store.getState();
-                const objects = new Map(current.objects);
-                objects.set(kind, read);
-                const targetNames = new Map(current.targetNames);
-                for (const object of read) targetNames.set(object.id, object.name);
-                store.setState({ objects, targetNames }, false);
-            },
-            () => {
-                // A kind that could not be read is asked for again on the next
-                // list read or ask; its IDs stand meanwhile.
-                objectsRead.delete(kind);
-            },
-        );
-    };
-
-    /**
-     * Reads the memory graph for the names of its classes and predicates. The
-     * graph is the one read of memory a member has; its other lists are left.
-     */
-    const memoryNamesRead = (): void => {
-        if (disposed) return;
-        memoryNamesReading?.abort();
-        const active = new AbortController();
-        memoryNamesReading = active;
-        if (store.getState().memoryNames === undefined)
-            store.setState({ memoryNames: { phase: "loading" } }, false);
-        void deps.request("GET", "v0/memory/graph", undefined, undefined, active.signal).then(
-            (answer) => {
-                if (disposed || active.signal.aborted) return;
-                memoryNamesReading = undefined;
-                const graph = recordOf(answer);
-                store.setState(
-                    {
-                        memoryNames: {
-                            phase: "ready",
-                            classes: definitionNames(graph?.classes),
-                            predicates: definitionNames(graph?.predicates),
-                        },
-                    },
-                    false,
-                );
-            },
-            (error: unknown) => {
-                if (disposed || active.signal.aborted) return;
-                memoryNamesReading = undefined;
-                store.setState(
-                    {
-                        memoryNames:
-                            // A policy's refusal is `forbidden`; an uninstalled
-                            // Memory feature is refused with a code of its own.
-                            error instanceof HappyCloudRequestRefusal &&
-                            error.status === 403 &&
-                            error.code === "forbidden"
-                                ? { phase: "refused", message: error.message }
-                                : { phase: "unavailable" },
-                    },
-                    false,
-                );
-            },
-        );
-    };
-
-    /** Names the targets of every listed policy, by reading each kind once. */
-    const targetsName = (policies: readonly HappyAgentPolicy[]): void => {
-        for (const kind of new Set(policies.map((policy) => policy.targets.kind)))
-            objectsLoad(kind);
-    };
-
-    /**
-     * Reads every kind a policy may be on, once per watch. A cluster too old
-     * to list them refuses the read; its kinds are then those its policies
-     * are on. Any other failure is tried again on the next list read.
-     */
-    const kindsLoad = (): void => {
-        if (disposed || kindsSource !== "unread") return;
-        kindsSource = "reading";
+    const categoriesLoad = (): void => {
+        if (disposed || categoriesSource !== "unread") return;
+        categoriesSource = "reading";
         void deps.request("GET", "v0/policies/schema").then(
             (answer) => {
-                if (disposed || kindsSource !== "reading") return;
-                kindsSource = "cluster";
-                store.setState({ kinds: kindsRead(answer) }, false);
+                if (disposed || categoriesSource !== "reading") return;
+                categoriesSource = "cluster";
+                const categories = categoriesRead(answer);
+                store.setState(
+                    {
+                        categories,
+                        documents: categories.some((info) => info.example !== null),
+                    },
+                    false,
+                );
             },
             (error: unknown) => {
-                if (disposed || kindsSource !== "reading") return;
+                if (disposed || categoriesSource !== "reading") return;
                 if (!(error instanceof HappyCloudRequestRefusal && error.status === 400)) {
-                    kindsSource = "unread";
+                    categoriesSource = "unread";
                     return;
                 }
-                kindsSource = "policies";
-                store.setState({ kinds: kindsListed(store.getState().policies) }, false);
+                categoriesSource = "policies";
+                store.setState({ categories: categoriesListed(store.getState().policies) }, false);
             },
         );
+    };
+
+    /** Reads what applies to the installation or tool being checked. */
+    const checkLoad = (): void => {
+        const asked = store.getState().check;
+        if (disposed || !asked) return;
+        checkReading?.abort();
+        const active = new AbortController();
+        checkReading = active;
+        const read = async (tool: string | null) =>
+            happyAgentPolicyApplicableRead(
+                await deps.request(
+                    "GET",
+                    `v0/policies/applicable?${[
+                        "kind=plugin",
+                        `id=${encodeURIComponent(asked.installationId)}`,
+                        ...(tool === null ? [] : [`tool=${encodeURIComponent(tool)}`]),
+                    ].join("&")}`,
+                    undefined,
+                    undefined,
+                    active.signal,
+                ),
+            );
+        const settle = (part: Partial<HappyAgentPolicyCheck>): void => {
+            checkReading = undefined;
+            const current = store.getState().check;
+            if (!current) return;
+            const next = same(current, { ...current, ...part });
+            if (next !== current) store.setState({ check: next }, false);
+        };
+        const unavailable = (error: unknown): boolean =>
+            error instanceof HappyCloudRequestRefusal && error.code === "provider_unavailable";
+        const answered = async (): Promise<Partial<HappyAgentPolicyCheck>> => {
+            try {
+                const { tools, policies, outcomes } = await read(asked.tool);
+                return { tools, answer: { phase: "ready", policies, outcomes } };
+            } catch (error) {
+                if (asked.tool === null || !unavailable(error)) throw error;
+                // The installation's own policies are known without its tools.
+                const { policies } = await read(null);
+                return { answer: { phase: "unlisted", policies } };
+            }
+        };
+        void answered().then(
+            (part) => {
+                if (!disposed && !active.signal.aborted) settle(part);
+            },
+            (error: unknown) => {
+                if (disposed || active.signal.aborted) return;
+                // A read that merely failed leaves the last answer, and is tried again.
+                const phase = store.getState().check?.answer.phase;
+                if (
+                    !(error instanceof HappyCloudRequestRefusal && error.status < 500) &&
+                    (phase === "ready" || phase === "unlisted")
+                ) {
+                    checkReading = undefined;
+                    return;
+                }
+                settle({
+                    answer: { phase: "refused", message: happyAgentUserError(error).message },
+                });
+            },
+        );
+    };
+
+    const checkClear = (): void => {
+        checkReading?.abort();
+        checkReading = undefined;
+        const { check, ...rest } = store.getState();
+        if (check) store.setState(rest, true);
     };
 
     function load(): void {
@@ -456,41 +343,45 @@ export function happyAgentPoliciesStoreCreate(
         }
         timerCancel();
         reading = true;
-        kindsLoad();
+        categoriesLoad();
+        checkLoad();
         void deps.request("GET", "v0/policies").then(
             (answer) => {
                 reading = false;
                 if (disposed) return;
-                const listed = recordOf(answer)?.policies;
-                const policies = (Array.isArray(listed) ? listed : []).flatMap((entry: unknown) => {
-                    const read = happyAgentPolicyRead(entry);
-                    return read ? [read] : [];
-                });
+                const listed = recordOf(answer);
+                const policies = [listed?.policies, listed?.ignored]
+                    .flatMap((entries): readonly unknown[] =>
+                        Array.isArray(entries) ? entries : [],
+                    )
+                    .flatMap((entry) => {
+                        const read = happyAgentPolicyRead(entry);
+                        return read ? [read] : [];
+                    });
                 const current = store.getState();
                 const { error: _cleared, ...rest } = current;
                 store.setState(
                     {
                         ...rest,
                         loading: false,
-                        canChange: recordOf(answer)?.canChange === true,
-                        ...(kindsSource === "policies"
-                            ? { kinds: kindsKeep(current.kinds, policies) }
+                        canChange: listed?.canChange === true,
+                        ...(categoriesSource === "policies"
+                            ? { categories: same(current.categories, categoriesListed(policies)) }
                             : {}),
                         policies: referencesPreserve(
                             current.policies,
-                            policies.map((policy) => {
-                                const before = current.policies.find(
-                                    (candidate) => candidate.id === policy.id,
-                                );
-                                return before && JSON.stringify(before) === JSON.stringify(policy)
-                                    ? before
-                                    : policy;
-                            }),
+                            policies.map((policy) =>
+                                same(
+                                    current.policies.find(
+                                        (candidate) => candidate.id === policy.id,
+                                    ),
+                                    policy,
+                                ),
+                            ),
                         ),
                     },
                     true,
                 );
-                targetsName(policies);
                 settled();
             },
             (error: unknown) => {
@@ -524,8 +415,6 @@ export function happyAgentPoliciesStoreCreate(
             })) {
                 if (input.kind !== "update" && input.kind !== "bootstrap") continue;
                 load();
-                // The policies decide which classes and predicates are shown.
-                if (memoryNamesAsked) memoryNamesRead();
             }
         })()
             .catch(() => undefined)
@@ -538,11 +427,8 @@ export function happyAgentPoliciesStoreCreate(
         follower?.abort();
         follower = undefined;
         timerCancel();
-        objectsRead.clear();
-        if (kindsSource === "reading") kindsSource = "unread";
-        memoryNamesAsked = false;
-        memoryNamesReading?.abort();
-        memoryNamesReading = undefined;
+        if (categoriesSource === "reading") categoriesSource = "unread";
+        checkClear();
     };
 
     /** Runs one change, then reads the list again whatever its outcome. */
@@ -560,6 +446,13 @@ export function happyAgentPoliciesStoreCreate(
         if (error instanceof HappyCloudRequestRefusal && error.status === 409)
             return new UserError(t().desktop.policies.stale, "stale", error);
         return happyAgentUserError(error);
+    };
+
+    /** The object a written document holds; text that is no JSON object is never sent. */
+    const documentSend = (text: HappyAgentPolicyDocument): Readonly<Record<string, unknown>> => {
+        const document = happyAgentPolicyDocumentParse(text);
+        if (!document) throw new UserError(t().settingsAccess.policyEditor.jsonInvalid);
+        return document;
     };
 
     const policyForget = (policyId: string): void => {
@@ -589,37 +482,13 @@ export function happyAgentPoliciesStoreCreate(
                 if (listeners.size === 0) stop();
             };
         },
-        objectsLoad,
-        memoryNamesLoad() {
-            if (disposed || memoryNamesAsked) return;
-            memoryNamesAsked = true;
-            memoryNamesRead();
-        },
-        schemaLoad(kind) {
-            if (disposed || schemasReading.has(kind) || store.getState().schemas.has(kind)) return;
-            schemasReading.add(kind);
-            void deps
-                .request("GET", `v0/policies/schema?kind=${encodeURIComponent(kind)}`)
-                .then(
-                    (answer) => {
-                        if (disposed) return;
-                        const schemas = new Map(store.getState().schemas);
-                        schemas.set(kind, schemaRead(kind, answer));
-                        store.setState({ schemas }, false);
-                    },
-                    () => undefined,
-                )
-                .finally(() => schemasReading.delete(kind));
-        },
         policyCreate: (input) =>
             mutate(async () => {
                 try {
                     await deps.request("POST", "v0/policies", {
-                        targets: targetsSend(input.targets),
-                        mode: input.mode,
+                        category: input.category,
                         description: input.description,
-                        ...bodySend(input.body),
-                        ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
+                        document: documentSend(input.document),
                     });
                 } catch (error) {
                     throw refusal(error);
@@ -629,10 +498,8 @@ export function happyAgentPoliciesStoreCreate(
             mutate(async () => {
                 try {
                     await deps.request("PUT", path(policyId), {
-                        targets: targetsSend(input.targets),
-                        mode: input.mode,
                         description: input.description,
-                        ...bodySend(input.body),
+                        document: documentSend(input.document),
                         version,
                     });
                 } catch (error) {
@@ -663,6 +530,23 @@ export function happyAgentPoliciesStoreCreate(
                     throw refusal(error);
                 }
             }),
+        checkOpen(installationId, name) {
+            if (disposed) return;
+            store.setState(
+                { check: { installationId, name, tools: [], tool: null, answer: CHECK_READING } },
+                false,
+            );
+            checkLoad();
+        },
+        checkToolSelect(tool) {
+            const check = store.getState().check;
+            if (disposed || !check || check.tool === tool) return;
+            store.setState({ check: { ...check, tool, answer: CHECK_READING } }, false);
+            checkLoad();
+        },
+        checkClose() {
+            if (!disposed) checkClear();
+        },
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;
@@ -676,22 +560,20 @@ const UNAVAILABLE: HappyAgentPoliciesSnapshot = {
     loading: false,
     policies: [],
     canChange: false,
-    kinds: [],
-    schemas: new Map(),
-    objects: new Map(),
-    targetNames: new Map(),
+    documents: false,
+    categories: [],
 };
 
 /** A settled stand-in where no Happy Cloud policies are shown. */
 export const happyAgentPoliciesStoreNoop: HappyAgentPoliciesStore = {
     get: () => UNAVAILABLE,
     subscribe: () => () => undefined,
-    schemaLoad: () => undefined,
-    objectsLoad: () => undefined,
-    memoryNamesLoad: () => undefined,
     policyCreate: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
     policyUpdate: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
     policyEnabledUpdate: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
     policyDelete: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
+    checkOpen: () => undefined,
+    checkToolSelect: () => undefined,
+    checkClose: () => undefined,
     [Symbol.dispose]: () => undefined,
 };

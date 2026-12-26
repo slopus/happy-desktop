@@ -641,7 +641,6 @@ export default translation<"fr", typeof en>()({
         pending: "{amount} en cours de versement par Stripe",
     },
     policies: {
-        unfinished: "Cette règle n’est pas encore terminée.",
         changedBy: "Modifiée par {who}",
         personAgent: "Agent de {person}",
         anAgent: "un agent",

@@ -586,7 +586,6 @@ export default translation<"ko", typeof en>()({
         pending: "Stripe에서 {amount} 처리 중",
     },
     policies: {
-        unfinished: "이 정책은 아직 완성되지 않았어요.",
         changedBy: "{who}이(가) 변경함",
         personAgent: "{person}의 에이전트",
         anAgent: "에이전트",

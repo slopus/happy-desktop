@@ -656,7 +656,6 @@ export default translation<"ru", typeof en>()({
         pending: "{amount} поступает от Stripe",
     },
     policies: {
-        unfinished: "Эта политика ещё не готова.",
         changedBy: "Изменено: {who}",
         personAgent: "агент пользователя {person}",
         anAgent: "агент",

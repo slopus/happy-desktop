@@ -586,7 +586,6 @@ export default source({
         pending: "{amount} on its way from Stripe",
     },
     policies: {
-        unfinished: "This policy is not finished yet.",
         changedBy: "Changed by {who}",
         personAgent: "{person}’s agent",
         anAgent: "an agent",

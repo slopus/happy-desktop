@@ -635,7 +635,6 @@ export default translation<"ca", typeof en>()({
         pending: "{amount} en camí des de Stripe",
     },
     policies: {
-        unfinished: "Aquesta política encara no està acabada.",
         changedBy: "Canviada per {who}",
         personAgent: "l'agent de {person}",
         anAgent: "un agent",

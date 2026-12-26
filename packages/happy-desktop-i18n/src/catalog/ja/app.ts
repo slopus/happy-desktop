@@ -595,7 +595,6 @@ export default translation<"ja", typeof en>()({
         pending: "{amount} を Stripe から入金中",
     },
     policies: {
-        unfinished: "このポリシーはまだ完成していません。",
         changedBy: "変更者：{who}",
         personAgent: "エージェント（{person}）",
         anAgent: "エージェント",

@@ -233,6 +233,8 @@ export interface HappyAgentCustomPluginSkill {
  */
 export interface HappyAgentCustomPlugin {
     readonly id: string;
+    /** What policies know it by; null on a server that doesn't say. */
+    readonly installationId: string | null;
     readonly name: string;
     readonly description: string;
     readonly image: HappyAgentPluginImage | null;
@@ -806,6 +808,7 @@ export function happyAgentPluginsStoreCreate(deps: {
         if (!plugin || id === null || (owner !== "team" && owner !== "me")) return undefined;
         return {
             id,
+            installationId: textOrNull(plugin.installationId),
             name: textOrNull(plugin.name) ?? id,
             description: text(plugin.description),
             image: imageRead(plugin.image),

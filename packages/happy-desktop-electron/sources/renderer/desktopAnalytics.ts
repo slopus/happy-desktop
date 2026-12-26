@@ -2887,6 +2887,11 @@ export function desktopAnalyticsCreate(options: {
                     config: "policy_save",
                 }),
                 policyDelete: () => ({ control: "remove", config: "policy_save" }),
+                checkOpen: () => ({ control: "open" }),
+                checkToolSelect: (_snapshot, tool) => ({
+                    control: tool === null ? "back" : "open",
+                }),
+                checkClose: () => ({ control: "close" }),
             },
         },
         payments: {

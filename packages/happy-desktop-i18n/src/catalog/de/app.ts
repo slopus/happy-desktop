@@ -610,7 +610,6 @@ export default translation<"de", typeof en>()({
         pending: "{amount} von Stripe unterwegs",
     },
     policies: {
-        unfinished: "Diese Richtlinie ist noch nicht fertig.",
         changedBy: "Geändert durch {who}",
         personAgent: "den Agenten von {person}",
         anAgent: "einen Agenten",
