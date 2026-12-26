@@ -99,12 +99,13 @@ const KIND_GLYPHS: Record<HappyReferenceKind, IconName> = {
     project: "folder",
     service: "globe",
     surface: "list",
+    vault: "vault",
     channel: "hash",
     user: "users",
 };
 
 /** What a card says a thing is, under its title. */
-type CardKind = "agent" | "surface" | "user" | "artifact" | "space" | "message" | "file";
+type CardKind = "agent" | "surface" | "vault" | "user" | "artifact" | "space" | "message" | "file";
 
 /** Cards already made, by everything they show, so a row is handed the same card while nothing changed. */
 const cards = new Map<string, MessageArtifactLinkPreview>();
@@ -191,6 +192,7 @@ const SERVER_GLYPHS: Record<HappyLinkPreviewType, IconName> = {
     message: "chat",
     channel: "hash",
     surface: "list",
+    vault: "vault",
     vaultFile: "doc",
     user: "users",
     artifact: "spark",
@@ -252,6 +254,7 @@ function cardOf(link: HappyLink, href: string, references: MessageReferences): C
             const kind: CardKind =
                 reference.kind === "agent" ||
                 reference.kind === "surface" ||
+                reference.kind === "vault" ||
                 reference.kind === "user" ||
                 reference.kind === "artifact"
                     ? reference.kind
@@ -290,7 +293,10 @@ function cardOf(link: HappyLink, href: string, references: MessageReferences): C
         }
         case "vaultFile": {
             const path = link.vaultFile.path;
-            const place = within({ kind: "surface", id: link.vaultFile.surfaceId });
+            const place = within({
+                kind: link.vaultFile.host === "vaults" ? "vault" : "surface",
+                id: link.vaultFile.vaultId,
+            });
             return {
                 title: path.slice(path.lastIndexOf("/") + 1),
                 description: place ?? kindWord("file"),

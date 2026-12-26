@@ -9,13 +9,17 @@ import {
     type HappyAgentSurfaceSupportDeps,
     type HappyAgentSurfaceSupportStore,
 } from "./surfaceSupportStore.js";
-import { happyAgentFilesStoreCreate, type HappyAgentFilesStore } from "./surfaceFilesStore.js";
+import { happyAgentFilesStoreCreate, type HappyAgentFilesStore } from "../vaults/filesStore.js";
 import type { HappyAgentSurfaceId } from "./surfaceTypes.js";
 import {
     happyAgentVaultStoreCreate,
     type HappyAgentVaultDeps,
     type HappyAgentVaultStore,
-} from "./surfaceVaultStore.js";
+} from "../vaults/vaultStore.js";
+import {
+    happyAgentVaultCatalogStoreCreate,
+    type HappyAgentVaultCatalogDeps,
+} from "../vaults/vaultCatalogStore.js";
 import {
     happyAgentSystemMonitorStoreCreate,
     type HappyAgentSystemMonitorStore,
@@ -23,7 +27,7 @@ import {
 } from "./surfaceSystemMonitorStore.js";
 
 /**
- * One Happy Agent's Surfaces. Each store is materialized on first access and
+ * One Happy Agent's Surfaces, or on a Happy Cloud server its vaults, which are all it has. Each store is materialized on first access and
  * opens nothing until something subscribes to it, so a window that never
  * shows a Surface costs this connection nothing.
  */
@@ -49,7 +53,13 @@ export interface HappyAgentSurfacesDeps {
     readonly client: HappyAgentSurfaceCatalogDeps["client"] &
         HappyAgentSystemMonitorDeps["client"] &
         HappyAgentVaultDeps["client"] &
-        HappyAgentSurfaceSupportDeps["client"];
+        HappyAgentSurfaceSupportDeps["client"] &
+        HappyAgentVaultCatalogDeps["client"];
+    /**
+     * Whether this is a Happy Cloud server. It has vaults, not Surfaces: its catalog is
+     * `/v0/vaults`, and nothing here asks for `/v0/surfaces`.
+     */
+    readonly happyCloud?: boolean;
     readonly sync: HappyAgentSync;
     /** Told of the workspace each Surface chat is held in, once the daemon has said. */
     readonly chatFound?: HappyAgentSurfaceCatalogDeps["chatFound"];
@@ -83,6 +93,10 @@ export function happyAgentSurfacesCreate(deps: HappyAgentSurfacesDeps): HappyAge
     };
     const surfaces: HappyAgentSurfaces = {
         catalog() {
+            if (deps.happyCloud)
+                return (catalog ??= inert(
+                    happyAgentVaultCatalogStoreCreate({ client: deps.client, sync: deps.sync }),
+                ));
             return (catalog ??= inert(
                 happyAgentSurfaceCatalogStoreCreate({
                     client: deps.client,
@@ -126,7 +140,8 @@ export function happyAgentSurfacesCreate(deps: HappyAgentSurfacesDeps): HappyAge
                     source: {
                         kind: "machine",
                         support: surfaces.support(),
-                        catalog: surfaces.catalog(),
+                        // Only a Happy Agent has a System Monitor Surface to read through.
+                        ...(deps.happyCloud ? {} : { catalog: surfaces.catalog() }),
                     },
                 }),
             );
@@ -163,6 +178,7 @@ export function happyAgentSurfacesCreate(deps: HappyAgentSurfacesDeps): HappyAge
                 happyAgentSurfaceSupportStoreCreate({
                     client: deps.client,
                     sync: deps.sync,
+                    ...(deps.happyCloud ? { happyCloud: true } : {}),
                 }),
             ));
         },

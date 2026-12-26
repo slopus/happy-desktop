@@ -69,6 +69,7 @@ export default translation<"zh-Hans", typeof en>()({
             bot: "机器人",
             artifact: "产物",
             surface: "共享区",
+            vault: "保险库",
             activity: "活动",
             unknown: "更新",
         },

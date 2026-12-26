@@ -30,6 +30,8 @@ export type ComposerMentionSubject =
     | { readonly kind: "file" }
     /** A Surface: a document, todo list, calendar, chat among people, and so on. */
     | { readonly kind: "surface"; readonly type: HappyAgentSurfaceType }
+    /** A vault of a Happy Cloud server, which has no Surfaces. */
+    | { readonly kind: "vault" }
     /**
      * A chat with an agent: a bot's, a task's, or a project's conversation;
      * or, in a channel, the reader's own @happy agent there, which choosing

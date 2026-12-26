@@ -2115,6 +2115,7 @@ export function happyAgentDirectoryStoreCreate(
                         new HappyAgentClient({
                             endpoint: client.endpoint,
                             token: LOCAL_CAPABILITY,
+                            vaultsApi: happyCloudServerNameOf(item.remoteId) !== undefined,
                             // A Happy Cloud server's every request is watched for
                             // its refusal of the member, through the same transport.
                             fetch: apiFetchOf(

@@ -14,9 +14,10 @@ import {
     HAPPY_AGENT_SURFACE_DOCUMENT_EVENT_TYPES,
     happyAgentSurfaceDocumentEventProject,
     happyAgentSurfaceDocumentProject,
-    happyAgentVersionNewer,
-} from "./surfaceProject.js";
-import type { HappyAgentSurfaceDocument, HappyAgentSurfaceId } from "./surfaceTypes.js";
+} from "./artifactContentProject.js";
+import { happyAgentVersionNewer } from "../utils/versionNewer.js";
+import type { HappyAgentSurfaceDocument } from "./artifactContentTypes.js";
+import type { HappyAgentSurfaceId } from "../surfaces/surfaceTypes.js";
 
 /** Whether the reader's changes have reached the Happy Agent. */
 export type HappyAgentSurfaceDocumentSync = CollaborativeDocumentSyncState;

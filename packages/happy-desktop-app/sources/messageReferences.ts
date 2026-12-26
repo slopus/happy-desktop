@@ -173,6 +173,11 @@ export function messageReferenceEntities(
 export interface MessageReferenceSurfaces {
     readonly names: ReadonlyMap<string, string>;
     readonly open: (surfaceId: HappyAgentSurfaceId) => void;
+    /**
+     * They are a Happy Cloud server's vaults, and it has no Surfaces: an older
+     * link that names none of them may name an artifact, which kept its id.
+     */
+    readonly vaultsOnly?: boolean;
     /** The channels a reference can name beside them; absent, every one reads as its words. */
     readonly channels?: MessageReferenceChannels;
 }
@@ -487,10 +492,22 @@ export function messageReferencesCreate(input: {
                 if (name === undefined) return inert(reference);
                 return { type: "link", label: `#${name}`, busy: false };
             }
-            if (reference.kind === "surface") {
+            if (reference.kind === "surface" || reference.kind === "vault") {
                 const name =
                     input.surfaces?.names.get(reference.id) ??
-                    input.channelNames?.get(reference.id);
+                    (reference.kind === "surface"
+                        ? input.channelNames?.get(reference.id)
+                        : undefined);
+                if (name === undefined && input.surfaces?.vaultsOnly) {
+                    const artifact =
+                        reference.kind === "vault" || input.onArtifactOpen === undefined
+                            ? undefined
+                            : artifactView(reference, input.titles, input.titlesStore);
+                    // Nothing here calls it a Surface, nor can say what it was.
+                    return artifact === undefined || artifact.type === "text"
+                        ? { type: "text", label: t().app.view.notAvailable }
+                        : artifact;
+                }
                 if (name === undefined) return inert(reference);
                 return {
                     type: "link",
@@ -538,11 +555,14 @@ export function messageReferencesCreate(input: {
                     input.surfaces.channels.open(reference.id as HappyMessagingChannelId);
                 return;
             }
-            if (reference.kind === "surface") {
+            if (reference.kind === "surface" || reference.kind === "vault") {
                 if (input.surfaces?.names.has(reference.id))
                     input.surfaces.open(reference.id as HappyAgentSurfaceId);
+                else if (reference.kind === "vault") return;
                 else if (input.channelNames?.has(reference.id))
                     input.onMessageLinkOpen?.(`happy://surfaces/${reference.id}`);
+                else if (input.surfaces?.vaultsOnly)
+                    input.onArtifactOpen?.(reference.id as HappyAgentArtifactId);
                 return;
             }
             if (reference.kind === "artifact") {

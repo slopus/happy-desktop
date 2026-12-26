@@ -241,6 +241,11 @@ function mentionSubjectOf(subject: ComposerMentionSubject): {
                 icon: surfaceTypeIcon(subject.type),
                 description: surfaceTypeLabel(subject.type),
             };
+        case "vault":
+            return {
+                icon: surfaceTypeIcon({ kind: "vault" }),
+                description: surfaceTypeLabel({ kind: "vault" }),
+            };
         case "everyone":
             return { icon: "users" };
         case "channel":

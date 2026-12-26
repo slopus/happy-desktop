@@ -24,6 +24,7 @@ export const SEARCH_TYPES = [
     "todo",
     "calendar_event",
     "artifact",
+    "vault",
     "surface",
     "agent",
     "project",
@@ -90,7 +91,9 @@ export const searchPageSchema = variant("page", {
     name: searchTextSchema,
 });
 export const searchVaultFileSchema = variant("vault_file", {
-    surfaceId: searchIdSchema,
+    surfaceId: Type.Optional(searchIdSchema),
+    /** On Happy Cloud; a Happy Agent names the vault by `surfaceId` alone. */
+    vaultId: Type.Optional(searchIdSchema),
     fileId: searchIdSchema,
     name: searchTextSchema,
     path: searchTextSchema,
@@ -102,7 +105,9 @@ export const searchVaultFileSchema = variant("vault_file", {
     snippet: snippetSchema,
 });
 export const searchVaultFolderSchema = variant("vault_folder", {
-    surfaceId: searchIdSchema,
+    surfaceId: Type.Optional(searchIdSchema),
+    /** On Happy Cloud; a Happy Agent names the vault by `surfaceId` alone. */
+    vaultId: Type.Optional(searchIdSchema),
     folderId: searchIdSchema,
     name: searchTextSchema,
     path: searchTextSchema,
@@ -158,8 +163,15 @@ export const searchArtifactSchema = variant("artifact", {
     match: nameOrContent,
     snippet: snippetSchema,
 });
+/** A vault, on a Happy Cloud server that names it so. */
+export const searchVaultSchema = variant("vault", {
+    vaultId: searchIdSchema,
+    name: searchTextSchema,
+});
 export const searchSurfaceSchema = variant("surface", {
     surfaceId: searchIdSchema,
+    /** Present on Happy Cloud when it is a vault. */
+    vaultId: Type.Optional(searchIdSchema),
     /** The catalog's Surface type; the set grows. */
     surfaceType: Type.String({ minLength: 1, maxLength: 64 }),
     name: searchTextSchema,
@@ -213,6 +225,7 @@ export const searchResultSchema = Type.Union([
     searchTodoSchema,
     searchCalendarEventSchema,
     searchArtifactSchema,
+    searchVaultSchema,
     searchSurfaceSchema,
     searchAgentSchema,
     searchProjectSchema,

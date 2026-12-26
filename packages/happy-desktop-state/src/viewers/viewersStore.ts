@@ -8,8 +8,8 @@ import {
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { HappyAgentTeamRoster } from "../happyAgentConnection/types.js";
-import { happyAgentSurfacePeopleReaderCreate } from "../surfaces/surfacePeople.js";
-import type { HappyAgentSurfacePerson } from "../surfaces/surfaceTypes.js";
+import { happyAgentSurfacePeopleReaderCreate } from "../people/namedPeople.js";
+import type { HappyAgentSurfacePerson } from "../people/namedPeople.js";
 import {
     viewerTargetKey,
     viewerTierOf,
@@ -115,11 +115,19 @@ interface Shown {
 
 const UNAVAILABLE: HappyAgentTargetViewersSnapshot = { status: "unavailable" };
 
+/** A Happy Cloud server may answer a vault as the `surface` it was, saying which vault it is. */
+function targetStated(target: ViewerRequestTarget): ViewerRequestTarget {
+    return target.type === "surface" && "vaultId" in target && target.vaultId !== undefined
+        ? { type: "vault", id: target.vaultId }
+        : target;
+}
+
 /** An answer may echo a target of a type a newer client sent; this one names none. */
 function targetKnown(target: ViewerRequestTarget): target is HappyAgentViewerTarget {
     return (
         target.type === "agent" ||
         target.type === "surface" ||
+        target.type === "vault" ||
         target.type === "artifact" ||
         target.type === "channel" ||
         target.type === "space" ||
@@ -388,7 +396,8 @@ export function happyAgentViewersCreate(deps: HappyAgentViewersDeps): HappyAgent
         inflight = undefined;
         accepted = saying;
         let changed = false;
-        for (const { target, viewers } of answer.targets) {
+        for (const { target: answered, viewers } of answer.targets) {
+            const target = targetStated(answered);
             if (!targetKnown(target)) continue;
             const key = viewerTargetKey(target);
             if (!shown.has(key)) continue;
@@ -441,7 +450,9 @@ export function happyAgentViewersCreate(deps: HappyAgentViewersDeps): HappyAgent
                     continue;
                 }
                 if (update.kind !== "viewers") continue;
-                const key = viewerTargetKey(update.frame.target);
+                const target = targetStated(update.frame.target);
+                if (!targetKnown(target)) continue;
+                const key = viewerTargetKey(target);
                 const previous = lists.get(key);
                 // Before this stream's answer there is nothing to change; the
                 // answer itself will name them.

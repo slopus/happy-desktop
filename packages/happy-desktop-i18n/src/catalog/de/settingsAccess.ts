@@ -499,8 +499,8 @@ export default translation<"de", typeof en>()({
         noSubagents: "Keine Subagenten",
         noneYet: "Noch keine",
         hiddenGrants: plural({
-            one: "{count} Freigabe in Surfaces, die du nicht sehen kannst",
-            other: "{count} Freigaben in Surfaces, die du nicht sehen kannst",
+            one: "{count} Freigabe an Orten, die du nicht sehen kannst",
+            other: "{count} Freigaben an Orten, die du nicht sehen kannst",
         }),
         canUse: "es in deinen Läufen nutzen",
         canManage: "es ändern und löschen",

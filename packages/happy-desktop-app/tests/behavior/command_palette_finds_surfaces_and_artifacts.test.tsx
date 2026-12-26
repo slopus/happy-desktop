@@ -77,6 +77,7 @@ const CATALOG: HappyAgentSurfaceCatalogSnapshot = {
     chatsOpening: new Map(),
     chats: new Map(),
     chatActivity: new Map(),
+    vaultLinkHost: "surfaces",
     chatsShown: new Set(),
     expanded: new Set(),
 };

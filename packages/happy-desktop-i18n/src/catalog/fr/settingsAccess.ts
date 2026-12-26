@@ -532,9 +532,9 @@ export default translation<"fr", typeof en>()({
         noSubagents: "Aucun sous-agent",
         noneYet: "Aucun pour l’instant",
         hiddenGrants: plural({
-            one: "{count} attribution dans des Surfaces que vous ne voyez pas",
-            many: "{count} d’attributions dans des Surfaces que vous ne voyez pas",
-            other: "{count} attributions dans des Surfaces que vous ne voyez pas",
+            one: "{count} attribution à des endroits que vous ne voyez pas",
+            many: "{count} d’attributions à des endroits que vous ne voyez pas",
+            other: "{count} attributions à des endroits que vous ne voyez pas",
         }),
         canUse: "l’utiliser dans vos exécutions",
         canManage: "le modifier et le supprimer",

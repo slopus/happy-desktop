@@ -6,7 +6,7 @@ import type {
     HappyAgentVaultRow,
     HappyAgentVaultRowUploads,
     HappyAgentVaultUpload,
-} from "./surfaceVaultTypes.js";
+} from "./vaultTypes.js";
 import { compareText, t } from "happy-desktop-i18n";
 
 type Entries = ReadonlyMap<HappyAgentVaultItemId, HappyAgentVaultItem>;

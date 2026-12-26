@@ -30,7 +30,7 @@ export type HappyAgentSidebarNavItem =
 /**
  * What one sidebar entry stands for, by the server's own ID for it: a bot, a
  * task, a channel or direct message, an automaton, a Happy Space, a widget
- * (drawn as its live card), a project, an artifact, a Surface, a subtask's
+ * (drawn as its live card), a project, an artifact, a vault, a subtask's
  * conversation, one of the app's own pages, a split of two of them, or a
  * folder of several.
  */
@@ -46,8 +46,8 @@ export type HappyAgentSidebarItemKey =
     | `project:${string}`
     /** An artifact: a document, todo list, calendar, page, image, … */
     | `artifact:${string}`
-    /** A Surface: a vault, a chat, … */
-    | `surface:${string}`
+    /** A vault. A server may still list one by its older key, `surface:<id>`. */
+    | `vault:${string}`
     /** A conversation that is no bot's, task's or other entry's own: a subtask's or a helper's. */
     | `agent:${string}`
     | HappyAgentSidebarSplitKey
@@ -79,7 +79,7 @@ const ITEM_KEY_KINDS = [
     "widget",
     "project",
     "artifact",
-    "surface",
+    "vault",
     "agent",
     "split",
     "folder",
@@ -99,12 +99,16 @@ const NAV_ITEMS: readonly HappyAgentSidebarNavItem[] = [
     "widgets",
 ];
 
-/** Reads an item key the server sent, refusing one this app cannot name. */
+/**
+ * Reads an item key the server sent, refusing one this app cannot name. A vault's older key,
+ * `surface:<id>`, reads as `vault:<id>`; where that is no vault, nothing draws it.
+ */
 export function happyAgentSidebarItemKeyRead(value: unknown): HappyAgentSidebarItemKey | undefined {
     if (typeof value !== "string") return undefined;
     const at = value.indexOf(":");
     if (at <= 0 || at === value.length - 1) return undefined;
     const kind = value.slice(0, at);
+    if (kind === "surface") return `vault:${value.slice(at + 1)}`;
     if (!(ITEM_KEY_KINDS as readonly string[]).includes(kind)) return undefined;
     if (kind === "nav" && !(NAV_ITEMS as readonly string[]).includes(value.slice(at + 1)))
         return undefined;
@@ -459,6 +463,8 @@ export function happyAgentSidebarLayoutRead(
         if (entry.widgetId !== null && widgetSpaces.get(entry.widgetId) !== entry.spaceId) continue;
         const place = `${entry.spaceId}\u0000${entry.widgetId ?? ""}`;
         const list = placed.get(place) ?? [];
+        // A vault listed by both its keys is one entry.
+        if (list.some((held) => held.item === item)) continue;
         list.push({ item, orderKey: entry.orderKey });
         placed.set(place, list);
     }

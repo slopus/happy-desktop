@@ -34,6 +34,7 @@ export type HappyLinkPreviewType =
     | "message"
     | "channel"
     | "surface"
+    | "vault"
     | "vaultFile"
     | "user"
     | "artifact"
@@ -48,6 +49,7 @@ const HAPPY_LINK_PREVIEW_TYPES: readonly HappyLinkPreviewType[] = [
     "message",
     "channel",
     "surface",
+    "vault",
     "vaultFile",
     "user",
     "artifact",

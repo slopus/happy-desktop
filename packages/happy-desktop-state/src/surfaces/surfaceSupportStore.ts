@@ -1,4 +1,5 @@
 import type { HappyAgentClient } from "happy-desktop-client";
+import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import type { HappyAgentHealth, HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 
 /** Whether one kind of Surface can be made here. */
@@ -26,6 +27,8 @@ export interface HappyAgentSurfaceSupportStore {
 export interface HappyAgentSurfaceSupportDeps {
     readonly client: Pick<HappyAgentClient, "getHealth">;
     readonly sync: HappyAgentSync;
+    /** On Happy Cloud, whose vaults have an API of their own (`vaultsApi`). */
+    readonly happyCloud?: boolean;
 }
 
 const CHECKING: HappyAgentSurfaceSupportSnapshot = {
@@ -76,9 +79,15 @@ export function happyAgentSurfaceSupportStoreCreate(
 
     const adopt = (health: HappyAgentHealth): void =>
         set({
-            systemMonitors: supportOf(health.capabilities?.systemMonitorSurfaces === true),
-            chats: supportOf(health.capabilities?.chatSurfaces === true),
-            vaults: supportOf(health.capabilities?.vaults === true),
+            systemMonitors: supportOf(
+                !deps.happyCloud && health.capabilities?.systemMonitorSurfaces === true,
+            ),
+            chats: supportOf(!deps.happyCloud && health.capabilities?.chatSurfaces === true),
+            vaults: supportOf(
+                deps.happyCloud === true
+                    ? happyAgentHealthCapability(health, "vaultsApi")
+                    : health.capabilities?.vaults === true,
+            ),
             hostSystemMonitor: supportOf(health.capabilities?.hostSystemMonitor === true),
         });
 

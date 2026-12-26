@@ -16,6 +16,8 @@ import {
     type HappyAgentVaultSnapshot,
     type HappyAgentVaultUploadFile,
     formatHappyVaultFileUrl,
+    happyAgentVaultUrl,
+    type HappyAgentVaultLinkHost,
     type HappyAgentShareTarget,
 } from "happy-desktop-state";
 import { Banner } from "../../../Banner";
@@ -52,6 +54,8 @@ export interface HappyAgentVaultSurfacePageProps {
     /** Who else is looking at the Surface, for its header; see `HappyAgentSurfaceHeader`. */
     viewers?: ReactNode;
     surface: HappyAgentSurfaceView;
+    /** On Happy Cloud, how the server's apps read a link to a vault; absent on a Happy Agent. */
+    linkHost?: HappyAgentVaultLinkHost;
     /** The vault's Surface, whose name and picture the header's Edit changes; absent, it has none. */
     surfaceId?: string;
     /** The vault as its store holds it, with this window's own changes applied. */
@@ -284,7 +288,7 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
         setMenu(undefined);
         if (!entry) return;
         if (id === SHARE_MENU_ID) {
-            shareOpen?.(vaultItemShareTarget(vault, entry));
+            shareOpen?.(vaultItemShareTarget(vault, entry, props.linkHost));
             return;
         }
         switch (id) {
@@ -803,6 +807,7 @@ function CrumbSeparator() {
 function vaultItemShareTarget(
     vault: HappyAgentVaultSnapshot,
     entry: HappyAgentVaultItem,
+    linkHost: HappyAgentVaultLinkHost | undefined,
 ): HappyAgentShareTarget {
     const names: string[] = [];
     for (
@@ -817,10 +822,16 @@ function vaultItemShareTarget(
             return {
                 kind: "file",
                 title,
-                url: formatHappyVaultFileUrl({ surfaceId: vault.surfaceId, path: names.join("/") }),
+                url: formatHappyVaultFileUrl({
+                    vaultId: vault.surfaceId,
+                    path: names.join("/"),
+                    host: linkHost ?? "surfaces",
+                }),
             };
         } catch {
             // A name the link grammar cannot write shares its vault instead.
         }
-    return { kind: "surface", title, url: `happy://surfaces/${vault.surfaceId}` };
+    return linkHost === undefined
+        ? { kind: "surface", title, url: `happy://surfaces/${vault.surfaceId}` }
+        : { kind: "vault", title, url: happyAgentVaultUrl(vault.surfaceId, linkHost) };
 }

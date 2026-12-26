@@ -1,5 +1,6 @@
 import { formatHappyUrl, parseHappyUrl, type HappyLink } from "happy-desktop-client";
 import { happyAgentSpaceLinkParse } from "../spaces/spaceLink.js";
+import { happyAgentVaultUrlShared } from "../vaults/vaultLink.js";
 import { markdownOutsideCodeMap } from "./markdownOutsideCode.js";
 import { t } from "happy-desktop-i18n";
 
@@ -62,7 +63,8 @@ export function happyCloudWebOrigin(name: string): string {
  * that names an instance, a malformed one, or one that is not a Happy link.
  */
 export function happyCloudWebLinkFormat(webOrigin: string, happyUrl: string): string | undefined {
-    const link = parseHappyUrl(happyUrl);
+    // A vault is written `surfaces/<id>`, the form every app opens.
+    const link = parseHappyUrl(happyAgentVaultUrlShared(happyUrl));
     if (link === undefined || link.instanceId !== undefined) return undefined;
     let canonical: string;
     try {
@@ -130,6 +132,7 @@ export type HappyCloudWebLinkKind =
     | "project"
     | "service"
     | "surface"
+    | "vault"
     | "user"
     | "channel"
     | "file"

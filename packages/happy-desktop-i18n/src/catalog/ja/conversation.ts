@@ -1178,6 +1178,7 @@ export default translation<"ja", typeof en>()({
             kind: select("kind", {
                 agent: "エージェント",
                 surface: "共有",
+                vault: "ボールト",
                 user: "メンバー",
                 artifact: "アーティファクト",
                 space: "Space",

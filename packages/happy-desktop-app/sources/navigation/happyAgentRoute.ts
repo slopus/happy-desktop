@@ -78,6 +78,13 @@ export type HappyAgentRoute =
           readonly surfaceId?: string;
           readonly itemId?: string;
       }
+    /** One vault on a Happy Cloud server as its own tab, on the folder or file `itemId` names in it. */
+    | {
+          readonly kind: "vault";
+          readonly happyAgentId: string;
+          readonly vaultId: string;
+          readonly itemId?: string;
+      }
     /** One pipeline on one server: its graph and history. */
     | { readonly kind: "pipeline"; readonly happyAgentId: string; readonly pipelineId: string }
     /** One run of a pipeline on one server, live. A run is addressed alone, as a child run's parent links to it. */
@@ -112,7 +119,9 @@ export type HappyAgentRoute =
     | { readonly kind: "settingsClusterSecret"; readonly secretId: string }
     /**
      * One shared Surface on one machine, such as a todo list — with its shared
-     * chat open beside it when `chat` names the conversation the chat is.
+     * chat open beside it when `chat` names the conversation the chat is. A Happy
+     * Cloud server has none: there it is an older address, which leaves for the
+     * vault, channel or artifact its ID names.
      */
     | {
           readonly kind: "surface";
@@ -201,6 +210,10 @@ export function happyAgentRoutePath(route: HappyAgentRoute): string {
                 : route.itemId === undefined
                   ? `/files/${part(route.happyAgentId)}/${part(route.surfaceId)}`
                   : `/files/${part(route.happyAgentId)}/${part(route.surfaceId)}/${part(route.itemId)}`;
+        case "vault":
+            return route.itemId === undefined
+                ? `/vaults/${part(route.happyAgentId)}/${part(route.vaultId)}`
+                : `/vaults/${part(route.happyAgentId)}/${part(route.vaultId)}/${part(route.itemId)}`;
         case "pipeline":
             return `/pipelines/${part(route.happyAgentId)}/${part(route.pipelineId)}`;
         case "pipelineRun":
@@ -372,6 +385,12 @@ export function happyAgentRoutePathParse(pathname: string): HappyAgentRoute | un
                 : third === undefined
                   ? { kind: "files", happyAgentId: first, surfaceId: second }
                   : { kind: "files", happyAgentId: first, surfaceId: second, itemId: third };
+        case "vaults":
+            if (first === undefined || second === undefined || segments.length > 4)
+                return undefined;
+            return third === undefined
+                ? { kind: "vault", happyAgentId: first, vaultId: second }
+                : { kind: "vault", happyAgentId: first, vaultId: second, itemId: third };
         case "automata":
             if (first === undefined || segments.length > 3) return undefined;
             return second === undefined
@@ -540,6 +559,14 @@ export function happyAgentRouteParse(value: unknown): HappyAgentRoute | undefine
             return surfaceId
                 ? { kind: "files", happyAgentId, surfaceId, ...(itemId ? { itemId } : {}) }
                 : { kind: "files", happyAgentId };
+        }
+        case "vault": {
+            const happyAgentId = fieldOf(record, "happyAgentId");
+            const vaultId = fieldOf(record, "vaultId");
+            const itemId = fieldOf(record, "itemId");
+            return happyAgentId && vaultId
+                ? { kind: "vault", happyAgentId, vaultId, ...(itemId ? { itemId } : {}) }
+                : undefined;
         }
         case "automations": {
             const happyAgentId = fieldOf(record, "happyAgentId");

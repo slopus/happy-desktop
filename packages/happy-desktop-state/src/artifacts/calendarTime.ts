@@ -12,7 +12,7 @@ import {
     HAPPY_AGENT_CALENDAR_WEEKDAYS,
     type HappyAgentCalendarTiming,
     type HappyAgentCalendarWeekday,
-} from "./surfaceTypes.js";
+} from "./artifactContentTypes.js";
 
 const DAY_MS = 86_400_000;
 const MINUTE_MS = 60_000;

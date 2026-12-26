@@ -1,6 +1,18 @@
 import type { HappyAgentClient } from "happy-desktop-client";
-import type { HappyAgentSurfacePerson } from "./surfaceTypes.js";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
+
+/** A picture the server keeps: its address, and the ThumbHash that stands in until it loads. */
+export interface HappyAgentSurfaceImage {
+    readonly url: string;
+    readonly thumbhash: string;
+}
+
+/** A person something names, as far as this connection could learn about them. */
+export interface HappyAgentSurfacePerson {
+    /** `null` when the person never gave a name. */
+    readonly name: string | null;
+    readonly photo: HappyAgentSurfaceImage | null;
+}
 
 /** The daemon's bound on one user lookup. */
 const USERS_BATCH_LIMIT = 100;

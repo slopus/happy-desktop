@@ -12,8 +12,8 @@ import {
 } from "happy-desktop-client";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
-import { happyAgentSurfacePersonOf } from "../surfaces/surfacePeople.js";
-import type { HappyAgentSurfacePerson } from "../surfaces/surfaceTypes.js";
+import { happyAgentSurfacePersonOf } from "../people/namedPeople.js";
+import type { HappyAgentSurfacePerson } from "../people/namedPeople.js";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 
 /**

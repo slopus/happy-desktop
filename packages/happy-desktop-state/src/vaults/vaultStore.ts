@@ -11,13 +11,11 @@ import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.j
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import { UserError } from "../types.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
-import { happyAgentVersionNewer } from "./surfaceProject.js";
-import { happyAgentSurfacePeopleReaderCreate } from "./surfacePeople.js";
-import type { HappyAgentSurfaceId, HappyAgentSurfacePerson } from "./surfaceTypes.js";
-import {
-    happyAgentVaultContentRead,
-    type HappyAgentVaultContentDeps,
-} from "./surfaceVaultContent.js";
+import { happyAgentVersionNewer } from "../utils/versionNewer.js";
+import { happyAgentSurfacePeopleReaderCreate } from "../people/namedPeople.js";
+import type { HappyAgentSurfaceId } from "../surfaces/surfaceTypes.js";
+import type { HappyAgentSurfacePerson } from "../people/namedPeople.js";
+import { happyAgentVaultContentRead, type HappyAgentVaultContentDeps } from "./vaultContent.js";
 import {
     HAPPY_AGENT_VAULT_EVENT_TYPES,
     happyAgentVaultActivityProject,
@@ -31,8 +29,8 @@ import {
     happyAgentVaultRetentionWire,
     happyAgentVaultVersionProject,
     type HappyAgentVaultEvent,
-} from "./surfaceVaultProject.js";
-import { happyAgentVaultRetentionEqual } from "./surfaceVaultRetention.js";
+} from "./vaultProject.js";
+import { happyAgentVaultRetentionEqual } from "./vaultRetention.js";
 import {
     vaultChildren,
     vaultContains,
@@ -46,8 +44,8 @@ import {
     vaultNameKey,
     vaultPath,
     happyAgentVaultRows,
-} from "./surfaceVaultTree.js";
-import { happyAgentVaultUploadSend } from "./happyAgentVaultUploadSend.js";
+} from "./vaultTree.js";
+import { happyAgentVaultUploadSend } from "./vaultUploadSend.js";
 import type {
     HappyAgentVaultFolderRole,
     HappyAgentVaultActivity,
@@ -61,7 +59,7 @@ import type {
     HappyAgentVaultUpload,
     HappyAgentVaultUploadFile,
     HappyAgentVaultVersion,
-} from "./surfaceVaultTypes.js";
+} from "./vaultTypes.js";
 import { t } from "happy-desktop-i18n";
 
 export interface HappyAgentVaultStore {
@@ -308,6 +306,11 @@ const UNREAD_LINGER_MS = 2_000;
 
 function notFound(error: unknown): boolean {
     return error instanceof HappyAgentApiError && error.status === 404;
+}
+
+/** A vault that is gone, or one the reader may not read: neither can be shown. */
+function unavailable(error: unknown): boolean {
+    return notFound(error) || (error instanceof HappyAgentApiError && error.status === 403);
 }
 
 function refused(error: unknown): boolean {
@@ -1137,7 +1140,7 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                         pageCursor = page.nextPageCursor;
                     }
                 } catch (error) {
-                    if (notFound(error)) return undefined;
+                    if (unavailable(error)) return undefined;
                     throw error;
                 }
             },

@@ -1,7 +1,7 @@
 import type { HappyAgentClient } from "happy-desktop-client";
-import type { HappyAgentSurfaceDocumentDeps } from "../surfaces/surfaceDocumentStore.js";
-import type { HappyAgentCalendarDeps } from "../surfaces/surfaceCalendarStore.js";
-import type { HappyAgentTodoListDeps } from "../surfaces/surfaceTodoListStore.js";
+import type { HappyAgentSurfaceDocumentDeps } from "./artifactDocumentStore.js";
+import type { HappyAgentCalendarDeps } from "./artifactCalendarStore.js";
+import type { HappyAgentTodoListDeps } from "./artifactTodoListStore.js";
 
 /*
  * A document, todo list, or calendar artifact keeps the content a Surface of

@@ -1,4 +1,4 @@
-import type { Surface, UpdateSurfaceRequest } from "happy-desktop-client";
+import type { Surface, UpdateVaultRequest } from "happy-desktop-client";
 import { expect, it, vi } from "vitest";
 import { happyAgentSurfaceProject } from "../surfaces/surfaceProject.js";
 import type { HappyAgentSurfaceId } from "../surfaces/surfaceTypes.js";
@@ -9,7 +9,7 @@ import { happyAgentEntityAvatarsStoreCreate } from "./happyAgentEntityAvatarsSto
 const VAULT = "v".repeat(24) as HappyAgentSurfaceId;
 
 function open(refusal?: Error) {
-    const sent: { id: string; request: UpdateSurfaceRequest }[] = [];
+    const sent: { id: string; request: UpdateVaultRequest }[] = [];
     const store = happyAgentEntityAvatarsStoreCreate({
         request: async () => {
             throw new Error("A vault's picker reads no icons.");
@@ -21,7 +21,7 @@ function open(refusal?: Error) {
         emojiOffered: () => true,
         everywhereOffered: () => true,
         client: {
-            updateSurface: async (id: string, request: UpdateSurfaceRequest) => {
+            updateVault: async (id: string, request: UpdateVaultRequest) => {
                 sent.push({ id, request });
                 if (refusal) throw refusal;
                 return {} as never;

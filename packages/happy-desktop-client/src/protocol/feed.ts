@@ -25,6 +25,8 @@ export const FEED_SUBJECT_TYPES = ["task", "bot", "surface", "artifact"] as cons
 export const feedSubjectSchema = Type.Object({
     type: feedSubjectTypeSchema,
     id: Type.String({ minLength: 1, maxLength: 96 }),
+    /** On Happy Cloud, when the subject is a vault, whatever `type` calls it. */
+    vaultId: Type.Optional(Type.String({ minLength: 1, maxLength: 96 })),
 });
 export type FeedSubject = Static<typeof feedSubjectSchema>;
 

@@ -517,9 +517,9 @@ export default translation<"ca", typeof en>()({
         noSubagents: "Cap subagent",
         noneYet: "Encara cap",
         hiddenGrants: plural({
-            one: "{count} concessió en Surfaces que no pots veure",
-            many: "{count} de concessions en Surfaces que no pots veure",
-            other: "{count} concessions en Surfaces que no pots veure",
+            one: "{count} concessió en llocs que no pots veure",
+            many: "{count} de concessions en llocs que no pots veure",
+            other: "{count} concessions en llocs que no pots veure",
         }),
         canUse: "fer-lo servir a les teves execucions",
         canManage: "canviar-lo i eliminar-lo",

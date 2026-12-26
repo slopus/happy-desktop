@@ -722,6 +722,7 @@ export function happyAgentConnectionOpen(input: {
             endpoint: input.happyAgentHttpUrl,
             token: "happy-local-capability",
             fetch: apiFetch,
+            vaultsApi: input.happyCloud === true,
         });
     const mutationListeners = new Set<(rejection: MutationRejectedDelta) => void>();
     // The Electron window has the desktop bridge; any other renderer is a browser tab.

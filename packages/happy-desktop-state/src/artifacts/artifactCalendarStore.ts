@@ -33,8 +33,8 @@ import {
     happyAgentCalendarOccurrenceProject,
     happyAgentCalendarRecurrenceWire,
     happyAgentCalendarTimingWire,
-    happyAgentVersionNewer,
-} from "./surfaceProject.js";
+} from "./artifactContentProject.js";
+import { happyAgentVersionNewer } from "../utils/versionNewer.js";
 import {
     HAPPY_AGENT_CALENDAR_WEEKDAYS,
     type HappyAgentCalendarEvent,
@@ -42,8 +42,8 @@ import {
     type HappyAgentCalendarOccurrence,
     type HappyAgentCalendarRecurrence,
     type HappyAgentCalendarTiming,
-    type HappyAgentSurfaceId,
-} from "./surfaceTypes.js";
+} from "./artifactContentTypes.js";
+import type { HappyAgentSurfaceId } from "../surfaces/surfaceTypes.js";
 import { t } from "happy-desktop-i18n";
 
 /** The daemon's bounds on an event's text. */

@@ -34,6 +34,7 @@ export type HappyAgentShareKind =
     | "space"
     | "channel"
     | "surface"
+    | "vault"
     | "user"
     | "artifact"
     | "message"

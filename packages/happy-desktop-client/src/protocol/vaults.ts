@@ -106,6 +106,24 @@ export function vaultArtifactDownloadName(file: { readonly name: string }): stri
     return isVaultArtifactName(file.name) ? file.name : `${file.name}${VAULT_ARTIFACT_SUFFIX}`;
 }
 
+/**
+ * Which vault something is in. Happy Cloud names it `vaultId`; a Happy Agent, whose vaults are
+ * Surfaces, `surfaceId`; and a payload both kinds of client read may carry both, equal. Read it
+ * with `vaultIdOf`.
+ */
+export const vaultReferenceFields = {
+    surfaceId: Type.Optional(surfaceIdSchema),
+    vaultId: Type.Optional(cuid2Schema),
+};
+
+/** The vault a payload names, whichever way it names it. */
+export function vaultIdOf(reference: {
+    readonly vaultId?: string;
+    readonly surfaceId?: string;
+}): string | undefined {
+    return reference.vaultId ?? reference.surfaceId;
+}
+
 const vaultItemFields = {
     createdAt: timestampSchema,
     createdBy: vaultActorSchema,
@@ -116,7 +134,7 @@ const vaultItemFields = {
     name: vaultNameSchema,
     /** `null` at the vault's root, which is not a folder. */
     parentId: Nullable(cuid2Schema),
-    surfaceId: surfaceIdSchema,
+    ...vaultReferenceFields,
     /** The latest change of any kind: content, rename, move, Trash, or restore. */
     updatedAt: timestampSchema,
     updatedBy: vaultActorSchema,
@@ -269,7 +287,7 @@ const vaultVersionFields = {
     /** The version whose content this one copied, or `null`. */
     restoredFrom: Nullable(Type.Integer({ minimum: 1 })),
     source: vaultChangeSourceSchema,
-    surfaceId: surfaceIdSchema,
+    ...vaultReferenceFields,
 };
 
 /** One immutable content version, as history pages list it. */
@@ -387,7 +405,7 @@ export const vaultSettingsSchema = Type.Object({
     /** The organization's default vault; Happy Agent omits it, and missing means `false`. */
     defaultVault: Type.Optional(Type.Boolean()),
     retention: vaultRetentionSchema,
-    surfaceId: surfaceIdSchema,
+    ...vaultReferenceFields,
     updatedAt: timestampSchema,
     version: resourceVersionSchema,
 });

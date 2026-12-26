@@ -44,7 +44,8 @@ export type HappyAgentSystemMonitorSource =
     | {
           readonly kind: "machine";
           readonly support: Pick<HappyAgentSurfaceSupportStore, "get" | "subscribe">;
-          readonly catalog: Pick<HappyAgentSurfaceCatalogStore, "get" | "subscribe">;
+          /** Absent on Happy Cloud, which has no System Monitor Surface to read through. */
+          readonly catalog?: Pick<HappyAgentSurfaceCatalogStore, "get" | "subscribe">;
       };
 
 export interface HappyAgentSystemMonitorDeps {
@@ -62,6 +63,7 @@ function machineSourceOf(
     const host = source.support.get().hostSystemMonitor;
     if (host === "supported") return "host";
     if (host === "checking") return "checking";
+    if (source.catalog === undefined) return "unsupported";
     const snapshot = source.catalog.get();
     if (snapshot.availability === "checking") return "checking";
     if (snapshot.availability === "unsupported") return "unsupported";
@@ -268,7 +270,7 @@ function happyAgentSystemMonitorReaderCreate(
                   watch: (changed: () => void) => {
                       const releases = [
                           source.support.subscribe(changed),
-                          source.catalog.subscribe(changed),
+                          ...(source.catalog ? [source.catalog.subscribe(changed)] : []),
                       ];
                       return () => releases.forEach((release) => release());
                   },

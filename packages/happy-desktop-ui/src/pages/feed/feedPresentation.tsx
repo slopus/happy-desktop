@@ -22,6 +22,7 @@ export type HappyAgentFeedSubjectKind =
     | "bot"
     | "artifact"
     | "surface"
+    | "vault"
     | "activity"
     | "unknown";
 
@@ -133,6 +134,8 @@ export function FeedSubjectGlyph(props: {
             return <ArtifactTypeGlyph size={props.size} type={props.artifactType ?? "unknown"} />;
         case "surface":
             return <Icon name="files" size={props.size} />;
+        case "vault":
+            return <Icon name="vault" size={props.size} />;
         case "activity":
             return <Icon name="pulse" size={props.size} />;
         case "unknown":
@@ -218,6 +221,8 @@ export function feedSubjectLabel(subject: HappyAgentFeedSubjectKind): string {
             return words.artifact;
         case "surface":
             return words.surface;
+        case "vault":
+            return words.vault;
         case "activity":
             return words.activity;
         case "unknown":

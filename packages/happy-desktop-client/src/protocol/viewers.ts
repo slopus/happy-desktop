@@ -21,7 +21,14 @@ export const viewerTargetSchema = Type.Union([
         type: Type.Literal("agent"),
         id: Type.String({ minLength: 2, maxLength: 32, pattern: "^[a-z][a-z0-9]*$" }),
     }),
-    Type.Object({ type: Type.Literal("surface"), id: surfaceIdSchema }),
+    Type.Object({
+        type: Type.Literal("surface"),
+        id: surfaceIdSchema,
+        /** On Happy Cloud, in what the server says, when the target is a vault. */
+        vaultId: Type.Optional(Type.String()),
+    }),
+    /** A vault, as a Happy Cloud server with `capabilities.vaultsApi` takes one. */
+    Type.Object({ type: Type.Literal("vault"), id: surfaceIdSchema }),
     Type.Object({
         type: Type.Literal("artifact"),
         id: Type.String({ minLength: 2, maxLength: 96, pattern: "^[a-z][a-z0-9]+$" }),
@@ -37,7 +44,12 @@ export const otherViewerTargetSchema = Type.Object({
     type: Type.Intersect([
         Type.String(),
         Type.Not(
-            Type.Union([Type.Literal("agent"), Type.Literal("surface"), Type.Literal("artifact")]),
+            Type.Union([
+                Type.Literal("agent"),
+                Type.Literal("surface"),
+                Type.Literal("vault"),
+                Type.Literal("artifact"),
+            ]),
         ),
     ]),
     id: Type.String(),

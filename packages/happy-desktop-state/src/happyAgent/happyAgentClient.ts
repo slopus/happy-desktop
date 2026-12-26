@@ -391,6 +391,7 @@ import { conversationReadsStoreCreate } from "../conversationReads/conversationR
 import type { HappyAgentConversationReadsStore } from "../conversationReads/conversationReadTypes.js";
 import type { HappyAgentAutomata } from "../automata/automatonTypes.js";
 import { happyAgentSurfaceChatGroupsCreate } from "../surfaces/surfaceChatGroups.js";
+import { happyAgentVaultUrlShared } from "../vaults/vaultLink.js";
 import { happyAgentSurfacesCreate, type HappyAgentSurfaces } from "../surfaces/surfaces.js";
 import {
     happyAgentViewersCreate,
@@ -1670,6 +1671,7 @@ export function happyAgentWorkspaceClientCreate(
         (feed ??= happyAgentFeedCreate({
             client: deps.client,
             sync: deps.connection.sync,
+            ...(deps.cloudRequest ? { happyCloud: true } : {}),
             // Activity entries are named by the activities they are about.
             activityReferences: () => activitiesOf()?.references(),
             // Artifact entries are named by their live titles, which the artifacts own.
@@ -2058,6 +2060,7 @@ export function happyAgentWorkspaceClientCreate(
                 // connection, as their own stores are.
                 kept: (target) =>
                     target.type === "surface" ||
+                    target.type === "vault" ||
                     target.type === "channel" ||
                     target.type === "space" ||
                     target.type === "automaton" ||
@@ -2106,6 +2109,7 @@ export function happyAgentWorkspaceClientCreate(
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             surfaces ??= happyAgentSurfacesCreate({
                 client: deps.client,
+                ...(deps.cloudRequest ? { happyCloud: true } : {}),
                 sync: deps.connection.sync,
                 chatFound: surfaceChatGroups.add,
                 chatsShownMemory: {
@@ -2131,6 +2135,7 @@ export function happyAgentWorkspaceClientCreate(
                 team: () => deps.connection.team(),
                 ...(deps.cloudRequest
                     ? {
+                          happyCloud: true,
                           serverProjectsEnabled: () => serverProjectsStore?.get().enabled === true,
                           endpoint: deps.client.endpoint,
                       }
@@ -2977,7 +2982,8 @@ export function happyAgentWorkspaceClientCreate(
             const request = deps.cloudRequest;
             sharesStore ??= happyAgentSharesStoreCreate({
                 // A Happy Cloud server's links go into its web app; elsewhere, a share link.
-                linkFormat: (url, as) => {
+                linkFormat: (shared, as) => {
+                    const url = happyAgentVaultUrlShared(shared);
                     const cloud = deps.cloudServer;
                     if (cloud !== undefined)
                         return happyCloudWebLinkFormat(happyCloudWebOrigin(cloud.serverName), url);

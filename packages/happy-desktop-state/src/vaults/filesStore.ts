@@ -2,15 +2,15 @@ import type { UserError } from "../types.js";
 import type {
     HappyAgentSurfaceCatalogSnapshot,
     HappyAgentSurfaceCatalogStore,
-} from "./surfaceCatalogStore.js";
+} from "../surfaces/surfaceCatalogStore.js";
 import {
     happyAgentSurfaceShown,
     type HappyAgentSurface,
     type HappyAgentSurfaceId,
     type HappyAgentSurfacesAvailability,
-} from "./surfaceTypes.js";
-import type { HappyAgentVaultStore } from "./surfaceVaultStore.js";
-import type { HappyAgentVaultSnapshot } from "./surfaceVaultTypes.js";
+} from "../surfaces/surfaceTypes.js";
+import type { HappyAgentVaultStore } from "./vaultStore.js";
+import type { HappyAgentVaultSnapshot } from "./vaultTypes.js";
 
 /** What one vault holds, as the Files page counts it once its tree has been read. */
 export type HappyAgentFilesVaultContents =

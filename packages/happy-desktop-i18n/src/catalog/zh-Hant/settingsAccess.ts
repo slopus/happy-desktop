@@ -458,7 +458,7 @@ export default translation<"zh-Hant", typeof en>()({
         noSubagents: "無子代理程式",
         noneYet: "暫無",
         hiddenGrants: plural({
-            other: "你看不到的 Surface 中有 {count} 項授權",
+            other: "你看不到的位置中有 {count} 項授權",
         }),
         canUse: "在你的執行中使用",
         canManage: "更改和刪除",

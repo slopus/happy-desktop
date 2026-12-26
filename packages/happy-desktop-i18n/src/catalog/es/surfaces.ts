@@ -97,6 +97,7 @@ export default translation<"es", typeof en>()({
             bot: "Bot",
             artifact: "Artefacto",
             surface: "Surface",
+            vault: "Bóveda",
             activity: "Actividad",
             unknown: "Actualización",
         },

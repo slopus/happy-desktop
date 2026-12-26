@@ -1,3 +1,4 @@
+import { vaultIdOf } from "happy-desktop-client";
 import type {
     HappyAgentEvent,
     VaultActivity,
@@ -9,7 +10,7 @@ import type {
     VaultRetention,
     VaultVersion,
 } from "happy-desktop-client";
-import type { HappyAgentSurfaceId } from "./surfaceTypes.js";
+import type { HappyAgentSurfaceId } from "../surfaces/surfaceTypes.js";
 import type {
     HappyAgentVaultActivity,
     HappyAgentVaultFile,
@@ -18,7 +19,7 @@ import type {
     HappyAgentVaultItemId,
     HappyAgentVaultRetention,
     HappyAgentVaultVersion,
-} from "./surfaceVaultTypes.js";
+} from "./vaultTypes.js";
 
 /** The events an open vault follows. */
 export const HAPPY_AGENT_VAULT_EVENT_TYPES = [
@@ -41,16 +42,16 @@ export type HappyAgentVaultEvent = Extract<
 export function happyAgentVaultEventSurface(event: HappyAgentEvent): string | undefined {
     switch (event.type) {
         case "vault.folder.created":
-            return event.payload.folder.surfaceId;
+            return vaultIdOf(event.payload.folder);
         case "vault.file.created":
-            return event.payload.file.surfaceId;
+            return vaultIdOf(event.payload.file);
         case "vault.folder.updated":
         case "vault.folder.removed":
         case "vault.file.updated":
         case "vault.file.removed":
         case "vault.version.updated":
         case "vault.settings.updated":
-            return event.payload.surfaceId;
+            return vaultIdOf(event.payload);
         default:
             return undefined;
     }
@@ -65,7 +66,7 @@ export function happyAgentVaultItemProject(item: VaultItem): HappyAgentVaultItem
 function happyAgentVaultItemFields(item: VaultItem) {
     return {
         id: item.id as HappyAgentVaultItemId,
-        surfaceId: item.surfaceId as HappyAgentSurfaceId,
+        surfaceId: vaultIdOf(item) as HappyAgentSurfaceId,
         parentId: item.parentId as HappyAgentVaultItemId | null,
         name: item.name,
         createdAt: item.createdAt,

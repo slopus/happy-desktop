@@ -69,6 +69,7 @@ export default translation<"zh-Hant", typeof en>()({
             bot: "機器人",
             artifact: "產物",
             surface: "共享區",
+            vault: "保管庫",
             activity: "活動",
             unknown: "更新",
         },

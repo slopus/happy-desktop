@@ -64,13 +64,20 @@ function feedTodoOf(item: FeedItem): HappyAgentFeedTodoReference | undefined {
         : { artifactId: item.subject.id, todoId: latest.todoId };
 }
 
+/** A vault is a `vault`, however the server names it: a `surface` with a `vaultId` is one too. */
+function feedSubjectOf(subject: FeedSubject): FeedSubject {
+    return subject.vaultId === undefined
+        ? { type: subject.type, id: subject.id }
+        : { type: "vault", id: subject.vaultId };
+}
+
 function feedItemOf(item: FeedItem): HappyAgentFeedItem {
     const todo = feedTodoOf(item);
     return {
         id: item.id,
         version: item.version,
         cursor: item.cursor,
-        subject: { type: item.subject.type, id: item.subject.id },
+        subject: feedSubjectOf(item.subject),
         cluster: item.cluster,
         created: item.created,
         updates: item.updates,
@@ -213,6 +220,11 @@ export interface HappyAgentFeedDeps {
     /** The live titles of artifacts by id, which artifact entries are named by. */
     readonly artifactTitles: () => HappyAgentArtifactTitlesStore;
     /**
+     * On Happy Cloud, which has no Surfaces: an entry about one that is no
+     * vault, a shortcut to something else, is not shown.
+     */
+    readonly happyCloud?: boolean;
+    /**
      * Activities by id, which entries about completed activities are named
      * by; undefined where the server keeps none, and such entries are not
      * waited on.
@@ -277,6 +289,13 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
         if (artifactIds.length > 0) deps.artifactTitles().request(artifactIds);
         if (activityIds.length > 0) deps.activityReferences?.()?.request(activityIds);
     };
+    /** The entries this window has a page for. They stay held, since pages are read after them. */
+    const entriesShowable = (
+        entries: readonly HappyAgentFeedItem[],
+    ): readonly HappyAgentFeedItem[] =>
+        deps.happyCloud === true
+            ? entries.filter((entry) => entry.subject.type !== "surface")
+            : entries;
     /** Whether everything an entry names that is read by id has been read. */
     const entrySettled = (entry: HappyAgentFeedItem): boolean => {
         const held = references.get();
@@ -477,7 +496,7 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
         let since: FeedEntryEvent[] = [];
         const publish = (next: Partial<HappyAgentFeedPageSnapshot>): void => {
             const merged = { ...snapshot, ...next };
-            const shown = artifactLatest(held);
+            const shown = artifactLatest(entriesShowable(held));
             const settled = shown.filter(entrySettled);
             // The first page shows at once, with every name it needs.
             if (firstSettling && firstAnswered && settled.length === shown.length)
@@ -493,7 +512,7 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
         };
         /** Something an entry names was read: the entries it held back may show now. */
         const referencesChanged = (): void => {
-            const shown = artifactLatest(held);
+            const shown = artifactLatest(entriesShowable(held));
             const settled = shown.filter(entrySettled);
             if (sameEntries(settled, snapshot.items) && !firstSettling) return;
             publish({});

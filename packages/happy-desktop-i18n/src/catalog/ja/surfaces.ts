@@ -69,6 +69,7 @@ export default translation<"ja", typeof en>()({
             bot: "ボット",
             artifact: "アーティファクト",
             surface: "サーフェス",
+            vault: "ボールト",
             activity: "アクティビティ",
             unknown: "更新",
         },

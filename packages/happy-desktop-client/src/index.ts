@@ -73,6 +73,7 @@ export * from "./protocol/bridges.js";
 export * from "./protocol/tasks.js";
 export * from "./protocol/surfaces.js";
 export * from "./protocol/search.js";
+export * from "./protocol/vaultCatalog.js";
 export * from "./protocol/vaultRetention.js";
 export * from "./protocol/vaults.js";
 export * from "./protocol/cloud.js";

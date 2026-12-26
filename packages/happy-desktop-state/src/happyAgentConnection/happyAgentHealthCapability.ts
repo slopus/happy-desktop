@@ -12,7 +12,7 @@ import type { HappyAgentHealth } from "./happyAgentSync.js";
  * their own on tasks, Happy Spaces, channels, and artifacts (`entityAvatars`), the server's
  * built-in icons for tasks, Spaces and channels (`entityIcons`), answering
  * and forwarding messages in Happy Messaging, forwarding them to an agent (`agentForwards`),
- * forwarding the messages of agents' conversations (`agentMessageForwards`), answering one of them (`agentReplies`), and stickers.
+ * forwarding the messages of agents' conversations (`agentMessageForwards`), answering one of them (`agentReplies`), stickers, vaults of their own (`vaultsApi`), and links that name a vault as one (`vaultLinks`).
  */
 export type HappyAgentHealthCapabilityName =
     | "artifactCovers"
@@ -77,7 +77,9 @@ export type HappyAgentHealthCapabilityName =
     | "agentMessageForwards"
     | "agentReplies"
     | "happyLinkPreviews"
-    | "stickers";
+    | "stickers"
+    | "vaultsApi"
+    | "vaultLinks";
 
 /** Whether this daemon said it can; a daemon that has not said, or has not answered yet, cannot. */
 export function happyAgentHealthCapability(
