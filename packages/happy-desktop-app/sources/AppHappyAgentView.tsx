@@ -724,7 +724,6 @@ import { sidebarReadAheadRows } from "./sidebarReadAhead";
 import {
     SIDEBAR_LAYOUT_MENU_CLOSE_SIDE,
     SIDEBAR_LAYOUT_MENU_FOLDER_LINK,
-    SIDEBAR_LAYOUT_MENU_FOLDER_PICTURE,
     SIDEBAR_LAYOUT_MENU_REMOVE,
     SPACE_MENU_FOLDER_ADD,
     sidebarLayoutFolderFace,
@@ -6519,6 +6518,17 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     vault.image !== null,
                 );
             }
+            // Anyone who has a folder may change it, once the server has named
+            // one just made here.
+            case "folder": {
+                const folder = sidebarLayout.folders.get(subject.id);
+                if (!folder || !sidebarLayout.folderAvatarsOffered) return undefined;
+                return editOf(
+                    !happyAgentSidebarFolderSaved(folder.id),
+                    { kind: "folder", folderId: folder.id, name: folder.name },
+                    folder.avatar?.icon ?? folder.avatar !== null,
+                );
+            }
             // The server refuses whoever may not change it, and says why,
             // where it has not said so before.
             case "space": {
@@ -6752,8 +6762,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             : undefined,
                 };
             }
-            // A folder is everyone's who has it: any of them renames it, as its
-            // menu does, and its picture is read live from the sidebar.
+            // A folder is everyone's who has it: any of them renames it, and its
+            // picture is read live from the sidebar.
             case "folder": {
                 const folder = sidebarLayout.folders.get(target.folderId);
                 return {
@@ -7146,31 +7156,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         }
         return undefined;
     };
-    /**
-     * Opens the picker of a folder's name and picture, for anyone who has it,
-     * as anyone may rename it. Undefined where the server keeps no such
-     * pictures, or has not named a folder just made here.
-     */
-    const sidebarFolderPictureOf = (
-        key: HappyAgentSidebarItemKey,
-    ): ((at: { readonly x: number; readonly y: number }) => void) | undefined => {
-        const folderId = happyAgentSidebarFolderIdOf(key);
-        const folder = folderId === undefined ? undefined : sidebarLayout.folders.get(folderId);
-        if (
-            !entityAvatars ||
-            !folder ||
-            !sidebarLayout.folderAvatarsOffered ||
-            !happyAgentSidebarFolderSaved(folder.id)
-        )
-            return undefined;
-        return (at) =>
-            entityIconChange(
-                entityAvatars,
-                { kind: "folder", folderId: folder.id, name: folder.name },
-                at,
-                folder.avatar?.icon ?? folder.avatar !== null,
-            );
-    };
     // In the new sidebar Search is a field at its top that filters the rows in
     // place; ⌘K focuses it while the sidebar is open, and the palette is one
     // Enter away for anything it cannot find. Entries taken out of the sidebar
@@ -7319,7 +7304,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     };
     /**
      * What Edit changes on a row that stands for a Happy Space, an automaton,
-     * an artifact or a vault. A bot's and a task's Edit is among the items of
+     * an artifact, a vault or a folder. A bot's and a task's Edit is among the items of
      * `rowMenuItems`, and a channel's and a project's among their own.
      */
     const rowEditSubject = (rowId: string): EntityEditSubject | undefined => {
@@ -7339,6 +7324,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         if (automatonId !== undefined) return { kind: "automaton", id: automatonId };
         const key = sidebarLayoutKeyOf(rowId);
         if (key?.startsWith("surface:")) return { kind: "vault", id: key.slice("surface:".length) };
+        const folderId = key && happyAgentSidebarFolderIdOf(key);
+        if (folderId !== undefined) return { kind: "folder", id: folderId };
         if (key?.startsWith("artifact:")) {
             const id = key.slice("artifact:".length) as HappyAgentArtifactId;
             const artifact = sidebarArtifactTitles.get(id);
@@ -7369,7 +7356,18 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         const subject = rowEditSubject(item.id);
         if (subject !== undefined) {
             const edit = entityEditOf(subject);
-            return edit ? [entityEditMenuItem(edit.disabled)] : [];
+            if (edit) return [entityEditMenuItem(edit.disabled)];
+            // Without pictures of its own, a folder is renamed in place.
+            return subject.kind === "folder"
+                ? [
+                      {
+                          kind: "item",
+                          id: ROW_MENU_RENAME,
+                          label: t().common.action.rename,
+                          icon: "edit",
+                      },
+                  ]
+                : [];
         }
         const row = happyAgentItemParse(item.id);
         const happyAgent = happyAgentOf(row.happyAgentId);
@@ -8095,9 +8093,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                   sidebarLayout,
                                   sidebarLayoutEntries,
                                   layoutKey,
-                                  ROW_MENU_RENAME,
                                   sidebarShareOf(layoutKey) !== undefined,
-                                  sidebarFolderPictureOf(layoutKey) !== undefined,
                               ),
                               ...sidebarLayoutMenuItems(
                                   sidebarLayout,
@@ -8137,6 +8133,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             danger: true,
                         },
                     );
+                // A folder is only ever a place in the sidebar: its Edit leads.
+                if (layoutKey && happyAgentSidebarFolderIdOf(layoutKey) !== undefined)
+                    return [...own, ...layoutItems];
                 return layoutItems.length === 0
                     ? own
                     : [
@@ -8244,10 +8243,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 }
                 if (layoutKey && actionId === SIDEBAR_LAYOUT_MENU_CLOSE_SIDE) {
                     sidebarEntryClose(layoutKey);
-                    return;
-                }
-                if (layoutKey && actionId === SIDEBAR_LAYOUT_MENU_FOLDER_PICTURE) {
-                    sidebarFolderPictureOf(layoutKey)?.(at);
                     return;
                 }
                 // A folder's link is how anyone else adds it to their sidebar.
