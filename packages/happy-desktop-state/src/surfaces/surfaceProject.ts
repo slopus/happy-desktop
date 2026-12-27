@@ -1,34 +1,10 @@
-import type {
-    CalendarEvent,
-    CalendarOccurrence,
-    CalendarRecurrence,
-    CalendarRecurrenceInput,
-    CalendarTiming,
-    CalendarTimingInput,
-    HappyAgentEvent,
-    Surface,
-    SurfaceDocument,
-    SurfaceMember,
-    SurfaceTarget,
-    Todo,
-} from "happy-desktop-client";
+import type { HappyAgentEvent, Surface, SurfaceMember, SurfaceTarget } from "happy-desktop-client";
 import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import type {
     HappyAgentBotId,
     HappyAgentSessionId,
     HappyAgentTaskId,
 } from "../happyAgent/happyAgentTypes.js";
-import { stringCompare } from "../utils/orderKeyDecimal.js";
-import type {
-    HappyAgentCalendarEvent,
-    HappyAgentCalendarEventId,
-    HappyAgentCalendarOccurrence,
-    HappyAgentCalendarRecurrence,
-    HappyAgentCalendarTiming,
-    HappyAgentSurfaceDocument,
-    HappyAgentSurfaceTodo,
-    HappyAgentSurfaceTodoId,
-} from "../artifacts/artifactContentTypes.js";
 import type {
     HappyAgentSurface,
     HappyAgentSurfaceId,
