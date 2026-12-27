@@ -1,8 +1,6 @@
 /**
- * Files: read-mostly access to a workspace's folder.
- *
- * Every path is relative to the workspace root; absolute paths, `..`, and
- * symlinks escaping the root are rejected by the daemon.
+ * Workspace paths are relative to the checkout. Cloud agents can also read
+ * absolute paths under their task's /context, independently of compute.
  */
 
 /** One result from ranked fuzzy workspace-file search. */
@@ -42,11 +40,21 @@ export interface FileTreeQuery {
     limit?: number;
 }
 
-/** `GET /v0/agents/:agentId/file-tree` query parameters: the agent's files on one computer. */
-export interface AgentFileTreeQuery extends FileTreeQuery {
-    /** The computer the agent is on now; required. */
-    computerId: string;
+/** Already decoded. A literal percent sign in a file name stays literal. */
+export function agentContextFilePathValid(path: string): path is `/context/${string}` {
+    return (
+        path.startsWith("/context/") &&
+        !/[\\\p{Cc}]/u.test(path) &&
+        path
+            .slice("/context/".length)
+            .split("/")
+            .every((part) => part !== "" && part !== "." && part !== "..")
+    );
 }
+
+/** `GET /v0/agents/:agentId/file-tree` query parameters. */
+export type AgentFileTreeQuery = FileTreeQuery &
+    ({ computerId: string } | { computerId?: never; path: "/context" | `/context/${string}` });
 
 /** `GET /v0/workspaces/:workspaceId/file-tree` and `GET /v0/agents/:agentId/file-tree` */
 export interface FileTreeResponse {
@@ -55,10 +63,22 @@ export interface FileTreeResponse {
 }
 
 /** `GET /v0/agents/:agentId/file` query parameters. */
-export interface AgentFileQuery {
-    /** The computer the agent is on now; required. */
-    computerId: string;
-    path: string;
+export type AgentFileQuery =
+    | { computerId: string; path: string }
+    | { computerId?: never; path: `/context/${string}` };
+
+/** A computer query can never address the task's mount, even on a failed read. */
+export function agentFileQueryCheck(
+    query: AgentFileTreeQuery | AgentFileQuery,
+    tree: boolean,
+): void {
+    const path = query.path ?? "";
+    if (query.computerId === undefined) {
+        if ((tree && path === "/context") || agentContextFilePathValid(path)) return;
+    } else if (path !== "/context" && !path.startsWith("/context/")) {
+        return;
+    }
+    throw new Error("Invalid agent file query.");
 }
 
 /** `GET /v0/workspaces/:workspaceId/file` and `GET /v0/agents/:agentId/file` */

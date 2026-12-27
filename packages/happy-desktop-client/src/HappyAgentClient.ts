@@ -248,6 +248,7 @@ import type {
     EventStreamFrame,
     EventStreamOptions,
 } from "./protocol/events.js";
+import { agentFileQueryCheck } from "./protocol/files.js";
 import type {
     AgentFileQuery,
     AgentFileRevisionQuery,
@@ -4528,14 +4529,14 @@ export class HappyAgentClient {
     }
 
     /**
-     * `GET /v0/agents/:agentId/file-tree` — one directory level of the agent's files on
-     * `computerId`, paginated. A cluster route; `404` when the agent is not on that computer now.
+     * `GET /v0/agents/:agentId/file-tree` — one page from the agent's computer or task context.
      */
     async getAgentFileTree(
         agentId: Cuid2,
         query: AgentFileTreeQuery,
         options: RequestOptions = {},
     ): Promise<FileTreeResponse> {
+        agentFileQueryCheck(query, true);
         return await this.#json({
             method: "GET",
             path: `v0/agents/${encodeURIComponent(agentId)}/file-tree`,
@@ -4549,17 +4550,28 @@ export class HappyAgentClient {
         });
     }
 
-    /** `GET /v0/agents/:agentId/file` — base64 content and its sha256, read on `computerId`. */
+    /** `GET /v0/agents/:agentId/file` — base64 content and its sha256. */
     async readAgentFile(
         agentId: Cuid2,
         query: AgentFileQuery,
         options: RequestOptions = {},
     ): Promise<FileContentResponse> {
+        agentFileQueryCheck(query, false);
         return await this.#json({
             method: "GET",
             path: `v0/agents/${encodeURIComponent(agentId)}/file`,
             query: { computerId: query.computerId, path: query.path },
             signal: options.signal,
+        });
+    }
+
+    /** The same file as a range-capable attachment, through the existing endpoint. */
+    agentFileDownloadUrl(agentId: Cuid2, query: AgentFileQuery): string {
+        agentFileQueryCheck(query, false);
+        return endpointUrl(this.#endpoint, `v0/agents/${encodeURIComponent(agentId)}/file`, {
+            computerId: query.computerId,
+            path: query.path,
+            download: true,
         });
     }
 
@@ -4569,6 +4581,7 @@ export class HappyAgentClient {
         query: AgentFileRevisionQuery,
         options: RequestOptions = {},
     ): Promise<FileRevisionResponse> {
+        agentFileQueryCheck(query, false);
         return await this.#json({
             method: "GET",
             path: `v0/agents/${encodeURIComponent(agentId)}/file-revision`,
