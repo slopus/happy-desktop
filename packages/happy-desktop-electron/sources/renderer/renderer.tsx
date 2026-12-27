@@ -36,6 +36,7 @@ import {
     happyAgentRouterGroupForget,
     happyAgentRouterPlaceForget,
     happyAgentRouterHappyLinkOpen,
+    happyAgentRouterStartLinkOpen,
     happyAgentRouterWebLinkOpen,
     happyAgentRouterSubtasksForget,
     happyAgentRouterCreate,
@@ -98,7 +99,6 @@ import {
     happyAgentAttentionStoreOwnedCreate,
     happyAgentClockStoreCreate,
     happyLinkInboxStoreCreate,
-    happyCloudWebLinkFormat,
     happyCloudWebLinkKind,
     happyCloudWebLinkNoun,
     type HappyCloudInviteClosedCode,
@@ -2754,8 +2754,18 @@ if (cloudWebJoinOpened) {
             // cloud web app follows it; the desktop window has no address bar.
             browser: cloudWeb,
             persistence: desktopHistoryPersistence(),
+            // Opened at a link, the window goes there rather than to its last place.
+            ...(cloudWebLinkOpened ? { initialEntries: [{ kind: "home" as const }] } : {}),
         });
         const happyAgentRouter = happyAgentRouterCreate(happyAgentHistory);
+        if (cloudWebLinkOpened)
+            appDisposers.push(
+                happyAgentRouterStartLinkOpen(
+                    happyAgentRouter,
+                    cloudWebLinkOpened.url,
+                    LOCAL_HAPPY_AGENT_ID,
+                ),
+            );
         // The shell's Back and Forward arrive as a direction and are walked here.
         desktopNavigationStep = (step) => {
             const { history } = happyAgentRouterStepping(activeRouter(), step);
@@ -3668,13 +3678,6 @@ if (cloudWebJoinOpened) {
         });
         appDisposers.push(() => happyLinkInbox[Symbol.dispose]());
         appDisposers.push(happyAgents.subscribe(happyLinkInbox.targetsChange));
-        if (cloudWebLinkOpened) {
-            const webUrl = happyCloudWebLinkFormat(
-                cloudWebLinkOpened.webOrigin,
-                cloudWebLinkOpened.url,
-            );
-            if (webUrl !== undefined) happyLinkInbox.linkReceive(webUrl);
-        }
         const cloudWebOpenInApp = cloudWebLinkOpened ? cloudWebOpenInAppStoreCreate() : undefined;
         // The cloud web app's tab wears its server's picture.
         if (cloudWeb) appDisposers.push(cloudWebTabFollow(happyAgents));

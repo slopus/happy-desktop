@@ -75,6 +75,7 @@ export {
     happyAgentRouterStepping,
     happyAgentRouterGroupOpen,
     happyAgentRouterHappyLinkOpen,
+    happyAgentRouterStartLinkOpen,
     happyAgentRouterWebLinkOpen,
     happyAgentRouterWebLinkBeside,
     happyAgentRouterWorkspaceVisible,

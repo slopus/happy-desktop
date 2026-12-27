@@ -2043,14 +2043,18 @@ function linkRefused(
  * `happyAgentId` names the Happy Agent the link belongs to, as for a link from
  * outside the app; absent, it is the one on screen. A link that names an
  * instance opens only on the Happy Agent that is that instance.
+ *
+ * `asPage` opens the link as a page of its own, whatever is on screen, for a
+ * link that is where the window is going rather than one followed from there.
  */
 export function happyAgentRouterHappyLinkOpen(
     router: HappyAgentRouter,
     url: string,
     happyAgentId: string | undefined = router.options.context?.happyAgents?.get()
         .activeHappyAgentId,
+    asPage = false,
 ): HappyAgentLinkOpening {
-    agentReadToken += 1;
+    linkReadToken += 1;
     const context = router.options.context;
     const directory = context?.happyAgents?.get();
     const target = directory?.happyAgents.find((entry) => entry.id === happyAgentId);
@@ -2071,6 +2075,7 @@ export function happyAgentRouterHappyLinkOpen(
             router,
             `happy://agents/${message.agentId}`,
             happyAgentId,
+            asPage,
         );
         void session.workspace
             .messageReveal(message.agentId as HappyAgentSessionId, message.messageId)
@@ -2119,11 +2124,11 @@ export function happyAgentRouterHappyLinkOpen(
             file.target.type === "agent"
                 ? `happy://agents/${file.target.agentId}`
                 : `happy://workspaces/${file.target.workspaceId}`;
-        if (happyAgentRouterWorkspaceBeside(router)) {
+        if (!asPage && happyAgentRouterWorkspaceBeside(router)) {
             fileOpen();
             return LINK_OPENED;
         }
-        const opening = happyAgentRouterHappyLinkOpen(router, owner, happyAgentId);
+        const opening = happyAgentRouterHappyLinkOpen(router, owner, happyAgentId, asPage);
         const opened = async (result: HappyAgentLinkOpened): Promise<HappyAgentLinkOpened> => {
             if (result.kind !== "opened") return result;
             await router.load();
@@ -2202,10 +2207,10 @@ export function happyAgentRouterHappyLinkOpen(
             // would open out of sight, so the artifact opens in the viewer as
             // a step of its own, and Back returns to the page it was followed
             // from. The viewer's address names no version; it shows the latest.
-            if (side?.happyAgentId === happyAgentId) {
+            if (!asPage && side?.happyAgentId === happyAgentId) {
                 side.side.artifactOpen(reference.id as HappyAgentArtifactId, reference.version);
                 side.side.itemSelect(`artifact:${reference.id}`);
-            } else if (happyAgentRouterWorkspaceBeside(router))
+            } else if (!asPage && happyAgentRouterWorkspaceBeside(router))
                 artifactBesideOpen({
                     artifacts: session.artifacts,
                     panel: session.workspace.panel,
@@ -2219,7 +2224,20 @@ export function happyAgentRouterHappyLinkOpen(
                 });
             return LINK_OPENED;
         case "surface": {
-            const catalog = session.surfaces?.catalog().get();
+            const surfaces = session.surfaces?.catalog();
+            const catalog = surfaces?.get();
+            // Until the Surfaces are read, one of them would pass for a channel.
+            if (surfaces && catalog?.availability === "checking")
+                return linkWait(router, surfaces.subscribe, () => {
+                    if (surfaces.get().availability === "checking") return undefined;
+                    const opening = happyAgentRouterHappyLinkOpen(
+                        router,
+                        url,
+                        happyAgentId,
+                        asPage,
+                    );
+                    return opening.kind === "pending" ? undefined : opening;
+                });
             if (catalog && messageReferenceSurfaceNames(catalog).has(reference.id)) {
                 happyAgentRouterSurfaceOpen(router, context, happyAgentId, reference.id);
                 return LINK_OPENED;
@@ -2290,29 +2308,9 @@ export function happyAgentRouterHappyLinkOpen(
                 };
                 const known = open();
                 if (known) return known;
-                // Not read yet: it opens once it is, or not at all when the read
-                // fails, which the store does not say, so the wait is bounded.
-                // Anything opened meanwhile, by a link or any other way, wins.
-                const token = ++agentReadToken;
-                const from = router.state.location.href;
-                const superseded = (): boolean =>
-                    token !== agentReadToken || router.state.location.href !== from;
-                let settle: (opened: HappyAgentLinkOpened) => void = () => undefined;
-                const settled = new Promise<HappyAgentLinkOpened>((resolve) => {
-                    settle = resolve;
-                });
-                const stop = (opened: HappyAgentLinkOpened): void => {
-                    clearTimeout(timer);
-                    unsubscribe();
-                    settle(opened);
-                };
-                const unsubscribe = titles.subscribe(() => {
-                    const opened = superseded() ? linkRefused("superseded") : open();
-                    if (opened) stop(opened);
-                });
-                const timer = setTimeout(() => stop(linkRefused("notFound")), AGENT_READ_WAIT_MS);
+                const opening = linkWait(router, titles.subscribe, open);
                 titles.request([reference.id]);
-                return { kind: "pending", settled };
+                return opening;
             }
             // A bot the reader hid is put back in the sidebar when it is opened.
             const bot = workspace.list.bots.find(
@@ -2343,10 +2341,72 @@ export function happyAgentRouterHappyLinkOpen(
     }
 }
 
-/** How long a link to an agent no listing holds waits for its read. */
-const AGENT_READ_WAIT_MS = 10_000;
+/**
+ * Opens the Happy link this window was opened at, as a page of its own. Called
+ * before the window is first drawn, it waits as long as that takes: through a
+ * welcome or a setup, until the router has its context, its first address has
+ * settled, and the Happy Agent has a session. Opened any earlier the link is
+ * refused, or the first address's own redirect replaces it. Returns a stop.
+ */
+export function happyAgentRouterStartLinkOpen(
+    router: HappyAgentRouter,
+    url: string,
+    happyAgentId: string,
+): () => void {
+    let waiting = true;
+    const stop = router.subscribe("onResolved", () =>
+        // The router marks the address settled only after it says so.
+        queueMicrotask(() => {
+            if (!waiting) return;
+            const opening = happyAgentRouterHappyLinkOpen(router, url, happyAgentId, true);
+            // A session arriving loads the address again, which asks again.
+            if (opening.kind === "refused" && opening.reason === "notReady") return;
+            waiting = false;
+            stop();
+        }),
+    );
+    return () => {
+        waiting = false;
+        stop();
+    };
+}
+
+/** How long a link waits for what it names to be read. */
+const LINK_READ_WAIT_MS = 10_000;
 /** Counts links opened, so a link still waiting on its read gives way to a later one. */
-let agentReadToken = 0;
+let linkReadToken = 0;
+
+/**
+ * A link whose target is not read yet: `open` is asked at each change until it
+ * answers, or not at all when the read fails, which the stores do not say, so
+ * the wait is bounded. Anything opened meanwhile, by a link or any other way,
+ * wins.
+ */
+function linkWait(
+    router: HappyAgentRouter,
+    subscribe: (listener: () => void) => () => void,
+    open: () => HappyAgentLinkOpened | undefined,
+): HappyAgentLinkOpening {
+    const token = ++linkReadToken;
+    const from = router.state.location.href;
+    const superseded = (): boolean =>
+        token !== linkReadToken || router.state.location.href !== from;
+    let settle: (opened: HappyAgentLinkOpened) => void = () => undefined;
+    const settled = new Promise<HappyAgentLinkOpened>((resolve) => {
+        settle = resolve;
+    });
+    const stop = (opened: HappyAgentLinkOpened): void => {
+        clearTimeout(timer);
+        unsubscribe();
+        settle(opened);
+    };
+    const unsubscribe = subscribe(() => {
+        const opened = superseded() ? linkRefused("superseded") : open();
+        if (opened) stop(opened);
+    });
+    const timer = setTimeout(() => stop(linkRefused("notFound")), LINK_READ_WAIT_MS);
+    return { kind: "pending", settled };
+}
 
 /**
  * Addresses one local session: the single place that turns a session's location
