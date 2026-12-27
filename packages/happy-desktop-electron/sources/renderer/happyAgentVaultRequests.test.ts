@@ -82,8 +82,11 @@ const launch = {
     artifact: { type: "html", entry: "index.html", fileCount: 1 },
 };
 
-/** A server that answers over HTTP from a fake daemon, and lists what it was asked. */
-function serverCreate() {
+/**
+ * A server that answers over HTTP from a fake daemon, and lists what it was asked. One from before
+ * vaults had routes of their own does not say `vaultsApi`, and keeps its vaults as Surfaces.
+ */
+function serverCreate({ vaultsApi = true }: { readonly vaultsApi?: boolean } = {}) {
     const daemon = fakeHappyAgentDaemonCreate();
     const requests: string[] = [];
     /** What was sent to change the vault itself. */
@@ -125,7 +128,7 @@ function serverCreate() {
         const url = new URL(request.url);
         requests.push(`${request.method} ${url.pathname}`);
         const capabilities = {
-            vaultsApi: true,
+            ...(vaultsApi ? { vaultsApi } : {}),
             vaults: true,
             chatSurfaces: true,
             entityAvatars: true,
@@ -288,7 +291,7 @@ async function open(server: ReturnType<typeof serverCreate>, happyCloud: boolean
     for (const store of [catalog, files, surfaces.support(), surfaces.machineMonitor()])
         releases.push(store.subscribe(() => undefined));
     releases.push(surfaces.vault(STUDIO).subscribe(() => undefined));
-    await vi.waitFor(() => expect(catalog.get().availability).toBe("available"));
+    await vi.waitFor(() => expect(catalog.get().availability).not.toBe("checking"));
     return { catalog, files, surfaces, viewers, feed, entityAvatars };
 }
 
@@ -339,6 +342,32 @@ it("asks a Happy Cloud server for vaults and never for Surfaces, whose events it
     catalog.surfaceLeave(STUDIO);
     await catalog.chatOpen(STUDIO).catch(() => undefined);
     await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(askedUnder(server.requests, "/v0/surfaces")).toEqual([]);
+});
+
+it("shows no vaults on a Happy Cloud server that does not say it has their routes, and asks for none", async () => {
+    const server = serverCreate({ vaultsApi: false });
+    const { catalog, files, surfaces } = await open(server, true);
+
+    expect(catalog.get()).toMatchObject({
+        availability: "unsupported",
+        vaultsOnly: true,
+        surfaces: [],
+    });
+    expect(catalog.get().error).toBeUndefined();
+    expect(files.get()).toMatchObject({ availability: "unsupported", vaults: [] });
+    await vi.waitFor(() => expect(surfaces.support().get().vaults).toBe("unsupported"));
+
+    // Its vaults are not looked for among its Surfaces, now or when one changes.
+    server.daemon.eventEmit("surface.updated", {
+        surfaceId: STUDIO,
+        version: "2",
+        previousVersion: "1",
+        changes: { name: "Atelier", members: [], updatedAt: 2 },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(catalog.get().surfaces).toEqual([]);
+    expect(server.requests).not.toContain("GET /v0/vaults");
     expect(askedUnder(server.requests, "/v0/surfaces")).toEqual([]);
 });
 
