@@ -2590,7 +2590,7 @@ if (cloudWebJoinOpened) {
                 store={cloudWebJoinStoreCreate({
                     opened: cloudWebJoinOpened,
                     fetch: cloudWebFetch,
-                    sessionRead: cloudWebSessionRead,
+                    sessionRead: async () => (await cloudWebSessionRead()) === true,
                 })}
             />
         </DesktopAppearance>,

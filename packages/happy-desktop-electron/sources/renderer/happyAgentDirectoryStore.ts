@@ -1,4 +1,4 @@
-import { desktopCloudStreamWatch } from "./desktopCloudNetwork";
+import { desktopCloudFetchCreate } from "./desktopCloudNetwork";
 import type { CloudNetworkEvent } from "happy-desktop-state";
 import {
     HappyAgentClient,
@@ -1162,6 +1162,9 @@ export function happyAgentDirectoryStoreCreate(
         return false;
     };
 
+    /** The page's own transport, with every read of a Happy Cloud server bounded. */
+    const cloudFetch = desktopCloudFetchCreate((input, init) => fetch(input, init));
+
     /**
      * A Happy Cloud server's own refusal for its state, met on any request its
      * connection makes, the event stream's included: the server says so at once
@@ -1170,8 +1173,8 @@ export function happyAgentDirectoryStoreCreate(
     const accessWatchedFetch =
         (remote: LocalHappyAgent): typeof globalThis.fetch =>
         async (input, init) => {
-            const response = await fetch(input, init);
-            if (response.status !== 403) return desktopCloudStreamWatch(response);
+            const response = await cloudFetch(input, init);
+            if (response.status !== 403) return response;
             const refusal = serverAccessRefusal(
                 response.status,
                 response.headers.get("content-type"),
@@ -2033,7 +2036,7 @@ export function happyAgentDirectoryStoreCreate(
             const client = new HappyAgentClient({
                 endpoint: base,
                 token: LOCAL_CAPABILITY,
-                fetch: apiFetchOf(happyAgent, base),
+                fetch: apiFetchOf(happyAgent, base, deps.localHappyCloud ? cloudFetch : undefined),
                 vaultsApi: deps.localHappyCloud === true,
             });
             connectionOpen(happyAgent, client, base);

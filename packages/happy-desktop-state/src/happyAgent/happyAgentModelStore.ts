@@ -222,10 +222,16 @@ export interface HappyAgentModelStoreOptions {
 }
 
 /**
- * Waits before each re-read of a catalog or its connections whose last read failed. Bounded: past
+ * Waits before each re-read of a catalog whose last read failed. Bounded: past
  * the last one, the next reconnect or configuration announcement asks again.
  */
 const CATALOG_RETRY_MS: readonly number[] = [1_000, 2_000, 4_000, 8_000, 16_000];
+
+/**
+ * How long the first catalog waits for Happy Cloud's connections. The whole window waits for that
+ * catalog, and one lost answer must not hold it: past this the connections join when they come.
+ */
+const CONNECTIONS_FIRST_MS = 3_000;
 
 /**
  * The catalog read's failure as something a surface can show, without losing
@@ -360,14 +366,10 @@ export function happyAgentModelStoreCreate(
     // Only the newest connections read may land, as for the catalog.
     let connectionsGeneration = 0;
     let connectionsRetry: ReturnType<typeof setTimeout> | undefined;
-    const connectionsRetryCancel = (): void => {
-        if (connectionsRetry !== undefined) clearTimeout(connectionsRetry);
-        connectionsRetry = undefined;
-    };
     const connectionsReload = async (attempt = 0): Promise<void> => {
+        clearTimeout(connectionsRetry);
         const read = options.connectionsRead;
         if (!read) return;
-        connectionsRetryCancel();
         const generation = ++connectionsGeneration;
         try {
             const answer = await read();
@@ -375,15 +377,11 @@ export function happyAgentModelStoreCreate(
             connections = answer;
             if (configured) catalogAdopt(configured);
         } catch {
-            if (disposed || generation !== connectionsGeneration) return;
-            // The configuration's providers keep working meanwhile. Past the last
-            // wait, the next `config.updated` or reconnect asks again.
+            // The configuration's providers keep working. Past the last retry the
+            // next `config.updated` or reconnect asks again.
             const delay = CATALOG_RETRY_MS[attempt];
-            if (delay === undefined) return;
-            connectionsRetry = setTimeout(() => {
-                connectionsRetry = undefined;
-                void connectionsReload(attempt + 1);
-            }, delay);
+            if (disposed || generation !== connectionsGeneration || delay === undefined) return;
+            connectionsRetry = setTimeout(() => void connectionsReload(attempt + 1), delay);
         }
     };
 
@@ -473,7 +471,13 @@ export function happyAgentModelStoreCreate(
             if (loadPromise) return loadPromise;
             if (snapshot.type === "error") publish({ type: "loading" });
             followStart();
-            const connectionsFirst = connectionsReload();
+            let connectionsLate: ReturnType<typeof setTimeout> | undefined;
+            const connectionsFirst = Promise.race([
+                connectionsReload(),
+                new Promise<void>((resolve) => {
+                    connectionsLate = setTimeout(resolve, CONNECTIONS_FIRST_MS);
+                }),
+            ]).finally(() => clearTimeout(connectionsLate));
             const current = options.catalogCurrent?.();
             if (current !== undefined && !options.connectionsRead) {
                 ++catalogGeneration;
@@ -482,8 +486,8 @@ export function happyAgentModelStoreCreate(
             const generation = ++catalogGeneration;
             const catalogFirst =
                 current === undefined ? options.catalogRead() : Promise.resolve(current);
-            // On Happy Cloud the first catalog waits for the connections, so a
-            // picker never opens on the configuration's providers first.
+            // On Happy Cloud the first catalog waits a moment for the connections, so a
+            // picker does not open on the configuration's providers first.
             loadPromise = Promise.all([catalogFirst, connectionsFirst])
                 .then(([catalog]) => catalog)
                 .then(
@@ -618,7 +622,7 @@ export function happyAgentModelStoreCreate(
         [Symbol.dispose]() {
             disposed = true;
             catalogRetryCancel();
-            connectionsRetryCancel();
+            clearTimeout(connectionsRetry);
             follow?.abort();
             follow = undefined;
             preferenceUnsubscribe?.();

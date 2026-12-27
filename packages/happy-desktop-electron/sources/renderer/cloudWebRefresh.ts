@@ -11,7 +11,10 @@ export const CLOUD_WEB_REFRESHED_KEY = "happy.cloud-web.refreshed-at";
  * request again on the new cookies instead.
  */
 export function cloudWebRefreshCreate(deps: {
-    /** Sends the refresh; true when the edge issued new cookies. */
+    /**
+     * Sends the refresh: true when the edge issued new cookies, false when it refused. Rejects
+     * when the edge could not say, which ends nothing.
+     */
     readonly post: () => Promise<boolean>;
     /** Runs `task` while holding the lock every tab of this origin shares. */
     readonly locked: <T>(task: () => Promise<T>) => Promise<T>;
@@ -31,7 +34,7 @@ export function cloudWebRefreshCreate(deps: {
             .locked(async () => {
                 // Another tab refreshed after this request was refused.
                 if (refreshedAt() >= refusedAt) return true;
-                const refreshed = await deps.post().catch(() => false);
+                const refreshed = await deps.post();
                 if (refreshed)
                     try {
                         deps.storage.setItem(CLOUD_WEB_REFRESHED_KEY, String(deps.now()));

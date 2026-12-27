@@ -137,17 +137,30 @@ export function cloudWebPaymentsReturn(): void {
     }).catch(() => undefined);
 }
 
-/** Whether the edge holds a session for this page; never a token. */
-export async function cloudWebSessionRead(): Promise<boolean> {
-    const response = await originalFetch(SESSION_PATH, {
-        credentials: "same-origin",
-        headers: { accept: "application/json" },
-    });
-    if (!response.ok) return false;
-    const body = (await response.json().catch(() => undefined)) as
-        | { readonly signedIn?: unknown }
-        | undefined;
-    return body?.signedIn === true;
+/** Whether the edge itself answered, rather than a fault or a network on the way to it. */
+function edgeAnswered(response: Response): boolean {
+    return response.status < 500 && response.status !== 408 && response.status !== 429;
+}
+
+/**
+ * Whether the edge holds a session for this page; never a token. Nothing when the edge could not
+ * be asked: a signed-out page erases everything it stored, so only the edge's own word counts.
+ */
+export async function cloudWebSessionRead(): Promise<boolean | undefined> {
+    try {
+        const response = await originalFetch(SESSION_PATH, {
+            credentials: "same-origin",
+            headers: { accept: "application/json" },
+            signal: AbortSignal.timeout(5_000),
+        });
+        if (!edgeAnswered(response)) return undefined;
+        if (!response.ok) return false;
+        // A sign-in page some network puts in the way is no JSON.
+        const body = (await response.json()) as { readonly signedIn?: unknown } | null;
+        return body?.signedIn === true;
+    } catch {
+        return undefined;
+    }
 }
 
 const originalFetch: typeof globalThis.fetch = globalThis.fetch.bind(globalThis);
@@ -203,9 +216,16 @@ function pictureUrl(value: string | undefined): string | undefined {
 
 const refresh = cloudWebRefreshCreate({
     post: () =>
-        originalFetch(REFRESH_PATH, { method: "POST", credentials: "same-origin" }).then(
-            (response) => response.ok,
-        ),
+        originalFetch(REFRESH_PATH, {
+            method: "POST",
+            credentials: "same-origin",
+            // Longer than a read: a refresh given up on may still have spent its token.
+            signal: AbortSignal.timeout(60_000),
+        }).then((response) => {
+            if (!edgeAnswered(response))
+                throw new TypeError(`The session refresh answered ${String(response.status)}.`);
+            return response.ok;
+        }),
     locked: cloudWebLocked,
     storage: globalThis.localStorage,
     now: () => Date.now(),
@@ -249,8 +269,10 @@ function sameOriginApi(input: RequestInfo | URL): boolean {
 
 /**
  * A request to the page's own `/v0/*` refused with 401 refreshes the edge's
- * cookies once and is sent again; refused again, the session has ended. Every
- * other request goes out untouched.
+ * cookies once and is sent again; refused again, the session has ended. A
+ * refresh the edge never answered ends nothing: the request fails as any other
+ * on a bad network does, and its sender asks again. Every other request goes
+ * out untouched.
  */
 if (cloudWeb)
     globalThis.fetch = async (input, init) => {

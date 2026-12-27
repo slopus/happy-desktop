@@ -28,18 +28,6 @@ function configWrite(config: DesktopConfig): void {
     window.localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
 }
 
-/** The server's Happy Agent version, as its own health says. */
-async function versionRead(): Promise<string> {
-    const response = await fetch("/v0/health", { headers: { accept: "application/json" } });
-    const body = (await response.json().catch(() => ({}))) as {
-        readonly version?: { readonly daemon?: unknown } | string;
-        readonly daemon?: unknown;
-    };
-    const version =
-        typeof body.version === "object" ? body.version.daemon : (body.version ?? body.daemon);
-    return typeof version === "string" ? version : "0.0.0";
-}
-
 /**
  * The bridge for the cloud web app. The page's own server stands where the
  * local Happy Agent stands in the desktop: its address is the page's origin,
@@ -55,7 +43,9 @@ export function cloudWebBridgeCreate(): HappyDesktopBridge {
         desktopConfigWrite: async (config) => configWrite(config),
         desktopConfigUpdate: async (_previous, next) => configWrite(next),
         runtimeGet: async () => {
-            if (!(await cloudWebSessionRead())) {
+            // Not knowing, the window opens: it says the network is down, and a
+            // request the server refuses ends the session if there is none.
+            if ((await cloudWebSessionRead()) === false) {
                 cloudWebSessionEnd("start");
                 // The page shows only Sign in now; nothing here is ever ready.
                 return new Promise<never>(() => undefined);
@@ -69,7 +59,9 @@ export function cloudWebBridgeCreate(): HappyDesktopBridge {
                     kind: "local",
                     label: host.split(".")[0] ?? host,
                     mode: "local",
-                    happyAgentVersion: await versionRead(),
+                    // The connection says it once the server has answered; the
+                    // window does not wait for it first.
+                    happyAgentVersion: "",
                     happyAgentHttpUrl: window.location.origin,
                 },
                 activeTargetId: "cloud-web",

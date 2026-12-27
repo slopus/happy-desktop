@@ -781,7 +781,8 @@ export function happyAgentConnectionOpen(input: {
             ? desktopCloudNetworkWatch(
                   window,
                   () => sessionConnection?.live() === true,
-                  () => agentConnection.retry(),
+                  (attempt) =>
+                      attempt === "restart" ? agentConnection.retry() : agentConnection.resume(),
               )
             : undefined;
     const environmentUnwatch = desktopEnvironmentWatch(window, agentConnection.environmentCheck);

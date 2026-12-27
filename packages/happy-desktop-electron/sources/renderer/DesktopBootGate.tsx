@@ -31,6 +31,7 @@ let booted = false;
  */
 export function desktopBootForget(): void {
     booted = false;
+    cloudCoverSpent = false;
 }
 
 /**
@@ -43,6 +44,23 @@ export function desktopBootForget(): void {
  */
 export function desktopBootSkip(): void {
     booted = true;
+}
+
+/** How long a window showing a Happy Cloud server may stay on the mark alone. */
+const CLOUD_COVER_MS = 5_000;
+let cloudCoverSpent = false;
+
+/**
+ * Whether the mark has stood long enough. A clock rather than component state for the reason
+ * `booted` is one, and it runs only while a cover that is still up watches it.
+ */
+function cloudCoverSubscribe(listener: () => void): () => void {
+    if (cloudCoverSpent || booted) return () => undefined;
+    const timer = setTimeout(() => {
+        cloudCoverSpent = true;
+        listener();
+    }, CLOUD_COVER_MS);
+    return () => clearTimeout(timer);
 }
 
 /** A Happy Agent that has said something conclusive about what it holds. */
@@ -125,10 +143,11 @@ function bootReady(
  * that one. `booted` latches on the first complete boot, so no later disconnect,
  * reconnect, or navigation can bring it back.
  *
- * Nothing here has a timeout, because nothing here waits on silence: a Happy Agent that
- * cannot be reached resolves to `disconnected` or `error` on its own and counts
- * as settled, so the window opens onto a truthful failure rather than being held
- * by a machine that is never going to answer.
+ * A Happy Agent on this computer needs no timeout here: one that cannot be reached
+ * resolves to `disconnected` or `error` on its own and counts as settled. Happy Cloud
+ * is reached over a network that may answer late or not at all, so with a Cloud server
+ * on screen the mark gives way after `CLOUD_COVER_MS` to the app, which says that
+ * it is connecting and lets the person switch servers or open Settings meanwhile.
  */
 export function DesktopBootGate(props: {
     children: ReactNode;
@@ -155,7 +174,17 @@ export function DesktopBootGate(props: {
     // never remounts the app below it.
     const uncovered = booted;
     const local = directory.happyAgents.filter((entry) => entry.id === "local");
-    const ready = booted || bootReady(runtime, local, setup.onboarding);
+    const coverSpent = useSyncExternalStore(
+        cloudCoverSubscribe,
+        () => cloudCoverSpent,
+        () => cloudCoverSpent,
+    );
+    const ready =
+        booted ||
+        bootReady(runtime, local, setup.onboarding) ||
+        (coverSpent &&
+            directory.happyAgents.find((entry) => entry.id === directory.activeHappyAgentId)
+                ?.happyCloud === true);
     if (ready) booted = true;
     return (
         <SplashCover ready={ready} uncovered={uncovered}>

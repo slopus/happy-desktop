@@ -1491,6 +1491,8 @@ export interface HappyAgentConnection {
     config: () => DaemonConfig | undefined;
     /** Interrupts the managed update feed or startup wait so reconnection starts immediately. */
     retry: () => void;
+    /** Ends the wait before the next attempt, as `retry` does, but leaves one under way alone. */
+    resume: () => void;
     /**
      * Reads the device's environment again and reports it when it differs from what this server
      * last stored, as the window does whenever it comes back to the front or its languages change.

@@ -7041,6 +7041,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         historyArtifacts,
         historyLinkPreviews,
         retry: retryUpdates,
+        resume: () => {
+            // A wait that can be woken is the only sign that no attempt is under way.
+            if (retryWake) retryUpdates();
+        },
         environmentCheck: environmentReport,
         connectGroups(subscription) {
             if (closed) throw new Error("This Happy Agent connection is closed.");
