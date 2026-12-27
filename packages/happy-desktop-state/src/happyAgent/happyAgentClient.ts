@@ -23,7 +23,9 @@ import { happyExternalLinkFormat } from "../happyLinks/happyInstanceLink.js";
 import { happyCloudWebLinkFormat, happyCloudWebOrigin } from "../happyLinks/happyCloudWebLink.js";
 import { happyShareLinkFormat } from "../happyLinks/happyShareLink.js";
 import {
-    endpointUrl,
+    agentContextFilePathValid,
+    type AgentFileQuery,
+    type AgentFileTreeQuery,
     HappyAgentApiError,
     type HappyAgentClient,
     type UserDeviceKind,
@@ -896,6 +898,7 @@ export interface HappyAgentWorkspaceClient {
         groupId: HappyAgentGroupId,
         path: string,
         cursor?: string,
+        contextAgent?: HappyAgentSessionId,
     ): Promise<HappyAgentWorkspaceFileTreeRead>;
     /**
      * Searches one checkout for `@`-mention candidates. A pure query: the result
@@ -915,6 +918,7 @@ export interface HappyAgentWorkspaceClient {
         groupId: HappyAgentGroupId,
         path: string,
         signal?: AbortSignal,
+        contextAgent?: HappyAgentSessionId,
     ): Promise<HappyAgentWorkspaceFileDocument>;
     /** Follows file-change hints only while a workspace surface is materialized. */
     workspaceFilesSubscribe(
@@ -936,11 +940,16 @@ export interface HappyAgentWorkspaceClient {
      * computer through the server, which answers it as an attachment; a local
      * one, from the host as its preview reads it.
      */
-    workspaceFileDownloadUrl(groupId: HappyAgentGroupId, path: string): Promise<string>;
+    workspaceFileDownloadUrl(
+        groupId: HappyAgentGroupId,
+        path: string,
+        contextAgent?: HappyAgentSessionId,
+    ): Promise<string>;
     workspaceFileBytesRead(
         groupId: HappyAgentGroupId,
         path: string,
         signal?: AbortSignal,
+        contextAgent?: HappyAgentSessionId,
     ): Promise<HappyAgentWorkspaceFileBytes>;
     /**
      * The workspace a `happy://` or `happy-file://` file link reads from, after the host has said
@@ -1218,31 +1227,59 @@ export async function happyAgentWorkspaceFileTreeRead(
     };
 }
 
-/** A Happy Cloud conversation's files: its root agent's, on the computer they are on. */
+/** A Cloud chat always has an agent, even when it has no computer. */
 export interface HappyAgentCloudFilesAt {
     readonly agentId: string;
-    readonly computerId: string;
+    readonly computerId: string | null;
 }
 
-/**
- * Reads one page of a Happy Cloud conversation's folder through the agent's own route; the
- * cloud has no workspaces. A conversation with no compute has no folder to list yet.
- */
+function cloudFileQuery(at: HappyAgentCloudFilesAt, path: string): AgentFileQuery {
+    if (agentContextFilePathValid(path)) return { path };
+    if (path.startsWith("/") && !path.startsWith("/computer/"))
+        throw new UserError(t().desktop.fileLink.noSuchFile);
+    if (at.computerId === null) throw new UserError(t().desktop.files.noComputer);
+    return { computerId: at.computerId, path };
+}
+
+function cloudDirectoryQuery(at: HappyAgentCloudFilesAt, path: string): AgentFileTreeQuery {
+    if (path === "/context") return { path };
+    const query = cloudFileQuery(at, path);
+    return query.computerId !== undefined && path === "" ? { computerId: query.computerId } : query;
+}
+
+/** Reads one page of a Cloud directory. Only computer directories require compute. */
 export async function happyAgentCloudFileTreeRead(
     client: Pick<HappyAgentClient, "getAgentFileTree">,
     at: HappyAgentCloudFilesAt | null,
     path: string,
     cursor?: string,
 ): Promise<HappyAgentWorkspaceFileTreeRead> {
-    if (at === null) return { kind: "unavailable", reason: "noCompute" };
+    if (
+        at === null ||
+        (at.computerId === null && path !== "/context" && !agentContextFilePathValid(path))
+    )
+        return { kind: "unavailable", reason: "noCompute" };
+    const directory = cloudDirectoryQuery(at, path);
     return happyAgentWorkspaceFileTreeRead(
         {
-            getFileTree: (_groupId, query, options) =>
-                client.getAgentFileTree(
+            getFileTree: async (_groupId, query, options) => {
+                const page = await client.getAgentFileTree(
                     at.agentId,
-                    { ...query, computerId: at.computerId },
+                    { ...query, ...directory },
                     options,
-                ),
+                );
+                if (directory.computerId !== undefined) return page;
+                return {
+                    ...page,
+                    entries: page.entries.filter(
+                        (entry) =>
+                            (entry.type === "file" || entry.type === "directory") &&
+                            !entry.name.includes("/") &&
+                            entry.path === `${path}/${entry.name}` &&
+                            agentContextFilePathValid(entry.path),
+                    ),
+                };
+            },
         },
         at.agentId as HappyAgentGroupId,
         path,
@@ -1289,12 +1326,13 @@ const CLOUD_PREVIEW_CONTENT_TYPE: Readonly<Record<string, string>> = {
  * and a changed file gets a new address, so the preview fetches it again.
  */
 export async function happyAgentCloudFileBytesRead(
-    client: Pick<HappyAgentClient, "endpoint" | "getAgentFileTree">,
+    client: Pick<HappyAgentClient, "agentFileDownloadUrl" | "getAgentFileTree">,
     at: HappyAgentCloudFilesAt | null,
     path: string,
     signal?: AbortSignal,
 ): Promise<HappyAgentWorkspaceFileBytes> {
     if (at === null) throw new UserError(t().desktop.files.noComputer);
+    const file = cloudFileQuery(at, path);
     const slash = path.lastIndexOf("/");
     const folder = slash < 0 ? "" : path.slice(0, slash);
     const name = path.slice(slash + 1);
@@ -1303,14 +1341,17 @@ export async function happyAgentCloudFileBytesRead(
         const page = await client.getAgentFileTree(
             at.agentId,
             {
-                computerId: at.computerId,
-                ...(folder === "" ? {} : { path: folder }),
+                ...cloudDirectoryQuery(at, folder),
                 ...(cursor === undefined ? {} : { cursor }),
                 limit: 500,
             },
             { signal },
         );
-        const entry = page.entries.find((candidate) => candidate.name === name);
+        const entry = page.entries.find(
+            (candidate) =>
+                candidate.name === name &&
+                (file.computerId !== undefined || candidate.path === path),
+        );
         if (entry !== undefined) {
             if (entry.type === "directory")
                 throw new UserError(t().desktop.files.isFolder({ name }));
@@ -1319,11 +1360,7 @@ export async function happyAgentCloudFileBytesRead(
             const version = `${entry.size ?? ""}:${entry.modified ?? ""}`;
             const dot = name.lastIndexOf(".");
             const extension = dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
-            const url = endpointUrl(
-                client.endpoint,
-                `v0/agents/${encodeURIComponent(at.agentId)}/file`,
-                { computerId: at.computerId, path, download: true },
-            );
+            const url = client.agentFileDownloadUrl(at.agentId, file);
             return {
                 path,
                 contentType: CLOUD_PREVIEW_CONTENT_TYPE[extension] ?? "application/octet-stream",
@@ -1746,32 +1783,31 @@ export function happyAgentWorkspaceClientCreate(
 
     /**
      * Where a Happy Cloud conversation's files are read: undefined anywhere but Happy Cloud, and
-     * null while the conversation has no compute attached, so no folder to read.
+     * null when the requested agent is unknown.
      */
     const cloudFilesAt = (
         groupId: HappyAgentGroupId,
+        contextAgent?: HappyAgentSessionId,
     ): HappyAgentCloudFilesAt | null | undefined => {
         if (!deps.connection.happyCloud) return undefined;
-        const at = deps.connection.conversationAt(groupId);
-        return at?.computerId == null ? null : { agentId: at.agentId, computerId: at.computerId };
+        // The transcript can be on screen before the computer catalog knows its agent.
+        if (contextAgent !== undefined) return { agentId: contextAgent, computerId: null };
+        return deps.connection.conversationAt(groupId) ?? null;
     };
     /** The cloud's agent file routes in the shape the workspace reads take. */
     const cloudFilesClient = (
         at: HappyAgentCloudFilesAt | null,
     ): Pick<HappyAgentClient, "readFile" | "readFileRevision"> => {
-        if (at === null) {
+        if (at?.computerId == null) {
             const refuse = () => Promise.reject(new UserError(t().desktop.files.noComputer));
             return { readFile: refuse, readFileRevision: refuse };
         }
+        const computerId = at.computerId;
         return {
             readFile: (_groupId, path, options) =>
-                deps.client.readAgentFile(at.agentId, { computerId: at.computerId, path }, options),
+                deps.client.readAgentFile(at.agentId, { computerId, path }, options),
             readFileRevision: (_groupId, query, options) =>
-                deps.client.readAgentFileRevision(
-                    at.agentId,
-                    { ...query, computerId: at.computerId },
-                    options,
-                ),
+                deps.client.readAgentFileRevision(at.agentId, { ...query, computerId }, options),
         };
     };
 
@@ -1790,8 +1826,8 @@ export function happyAgentWorkspaceClientCreate(
                 signal,
             );
         },
-        workspaceFileTreeRead: (groupId, path, cursor) => {
-            const cloud = cloudFilesAt(groupId);
+        workspaceFileTreeRead: (groupId, path, cursor, contextAgent) => {
+            const cloud = cloudFilesAt(groupId, contextAgent);
             return cloud === undefined
                 ? happyAgentWorkspaceFileTreeRead(deps.client, groupId, path, cursor)
                 : happyAgentCloudFileTreeRead(deps.client, cloud, path, cursor);
@@ -1806,11 +1842,15 @@ export function happyAgentWorkspaceClientCreate(
                           ...(limit === undefined ? {} : { limit }),
                       })
                   ).files.map((file) => ({ fileName: file.fileName, path: file.path })),
-        workspaceFileRead: async (groupId, path, signal) => {
-            const cloud = cloudFilesAt(groupId);
-            const file = await (
-                cloud === undefined ? deps.client : cloudFilesClient(cloud)
-            ).readFile(groupId, path, { signal });
+        workspaceFileRead: async (groupId, path, signal, contextAgent) => {
+            const cloud = cloudFilesAt(groupId, contextAgent);
+            if (cloud === null) throw new UserError(t().desktop.files.noComputer);
+            const file =
+                cloud === undefined
+                    ? await deps.client.readFile(groupId, path, { signal })
+                    : await deps.client.readAgentFile(cloud.agentId, cloudFileQuery(cloud, path), {
+                          signal,
+                      });
             return { path, content: happyAgentTextDecodeBase64(file.content), hash: file.hash };
         },
         workspaceFilesSubscribe(listener) {
@@ -1844,23 +1884,19 @@ export function happyAgentWorkspaceClientCreate(
             })();
             return () => follow.abort();
         },
-        workspaceFileBytesRead: (groupId, path, signal) => {
+        workspaceFileBytesRead: (groupId, path, signal, contextAgent) => {
             // Happy Cloud's files are on its own server, not the desktop host's.
-            const cloud = cloudFilesAt(groupId);
+            const cloud = cloudFilesAt(groupId, contextAgent);
             return cloud === undefined
                 ? deps.hostServices.workspaceFileBytesRead(groupId, path, signal)
                 : happyAgentCloudFileBytesRead(deps.client, cloud, path, signal);
         },
-        workspaceFileDownloadUrl: async (groupId, path) => {
-            const cloud = cloudFilesAt(groupId);
+        workspaceFileDownloadUrl: async (groupId, path, contextAgent) => {
+            const cloud = cloudFilesAt(groupId, contextAgent);
             if (cloud === undefined)
                 return (await deps.hostServices.workspaceFileBytesRead(groupId, path)).url;
             if (cloud === null) throw new UserError(t().desktop.files.noComputer);
-            return endpointUrl(
-                deps.client.endpoint,
-                `v0/agents/${encodeURIComponent(cloud.agentId)}/file`,
-                { computerId: cloud.computerId, path, download: true },
-            );
+            return deps.client.agentFileDownloadUrl(cloud.agentId, cloudFileQuery(cloud, path));
         },
         fileLinkWorkspaceResolve: (target) =>
             happyAgentFileLinkWorkspaceResolve(

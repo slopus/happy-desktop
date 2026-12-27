@@ -1,3 +1,4 @@
+import { agentContextFilePathValid } from "happy-desktop-client";
 import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import { happyAgentPreviewIdRead } from "../previews/previewRead.js";
 import type { HappyAgentPreviewId } from "../previews/previewTypes.js";
@@ -61,7 +62,7 @@ export type HappyAgentTaskLayoutTab =
           readonly id: HappyAgentTaskLayoutTabId;
           readonly kind: "file";
           readonly agentId: HappyAgentSessionId;
-          /** Relative to the agent's folder. */
+          /** Relative to the agent's folder or an absolute task context path. */
           readonly path: string;
           readonly view: HappyAgentTaskLayoutFileView;
       };
@@ -147,14 +148,17 @@ export function happyAgentLayoutOwnerEntry(
 
 /**
  * Whether `path` names a file the way a file tab may: relative to the agent's
- * folder, 1-4096 bytes, without an empty, `.` or `..` segment.
+ * folder or within /context, 1-4096 bytes, without an empty, `.` or `..` segment.
  */
 export function happyAgentTaskLayoutFilePathValid(path: string): boolean {
     const bytes = new TextEncoder().encode(path).length;
     return (
         bytes >= 1 &&
         bytes <= FILE_PATH_MAX_BYTES &&
-        path.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..")
+        (agentContextFilePathValid(path) ||
+            path
+                .split("/")
+                .every((segment) => segment !== "" && segment !== "." && segment !== ".."))
     );
 }
 

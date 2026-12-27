@@ -1,3 +1,4 @@
+import { agentContextFilePathValid } from "happy-desktop-client";
 import type {
     HappyMessagingForwarding,
     HappyMessagingReplying,
@@ -561,6 +562,8 @@ export interface HappyAgentFileTabSnapshot {
      * file of the checkout being read, including one a link named in it.
      */
     readonly linked?: HappyAgentFileLinkOrigin;
+    /** A task's shared files can be viewed and downloaded, never edited. */
+    readonly taskContext?: true;
     readonly revision: string;
     readonly document: Loadable<
         | HappyAgentWorkspaceFileDocument
@@ -3305,6 +3308,7 @@ export function happyAgentWorkspaceStoreCreate(
     let workspaceFiles: HappyAgentWorkspaceFiles | undefined;
     let workspaceFilesLoading = false;
     let workspaceFilesGroupId: HappyAgentGroupId | undefined;
+    let workspaceContextAgent: HappyAgentSessionId | undefined;
     let workspaceFilesGeneration = 0;
     /** Most-recent intent first; a repeated hover moves its pending read back to the front. */
     let workspaceFileTreeLoadQueue: HappyAgentWorkspaceFileTreeLoadRequest[] = [];
@@ -4589,10 +4593,26 @@ export function happyAgentWorkspaceStoreCreate(
         return undefined;
     };
 
+    const taskContextFile = (path: string): boolean =>
+        client.happyCloud === true && agentContextFilePathValid(path);
+
+    // A subtask shares the group with its owner. Its own file and download
+    // requests must still use the agent of the chat where the link was read.
+    const contextAgentOf = (
+        groupId: HappyAgentGroupId,
+        path: string,
+    ): HappyAgentSessionId | undefined => {
+        if (!taskContextFile(path)) return undefined;
+        return groupId === addressedGroupId
+            ? address.conversationId
+            : (groupId as string as HappyAgentSessionId);
+    };
+
     const fileChangeFind = (
         groupId: HappyAgentGroupId,
         path: string,
     ): HappyAgentGitChangedFile | undefined => {
+        if (taskContextFile(path)) return undefined;
         const projects = list.get().projects;
         if (projects.type !== "ready") return undefined;
         for (const project of projects.value) {
@@ -4630,6 +4650,8 @@ export function happyAgentWorkspaceStoreCreate(
         path: string,
         requestedKind: HappyAgentFileTabKind,
     ): HappyAgentFileTabKind => {
+        // Context HTML is source. The host's HTML server serves a computer checkout only.
+        if (taskContextFile(path)) return requestedKind === "media" ? "media" : "file";
         if (requestedKind === "media" || requestedKind === "document") return requestedKind;
         const change = fileChangeFind(groupId, path);
         if (change === undefined || change.status === "added" || change.status === "untracked")
@@ -4644,9 +4666,11 @@ export function happyAgentWorkspaceStoreCreate(
         change?: HappyAgentGitChangedFile,
     ): ((signal: AbortSignal) => Promise<HappyAgentFileDocument>) => {
         if (kind === "file" || kind === "document")
-            return (signal) => client.workspaceFileRead(groupId, path, signal);
+            return (signal) =>
+                client.workspaceFileRead(groupId, path, signal, contextAgentOf(groupId, path));
         if (kind === "media")
-            return (signal) => client.workspaceFileBytesRead(groupId, path, signal);
+            return (signal) =>
+                client.workspaceFileBytesRead(groupId, path, signal, contextAgentOf(groupId, path));
         return (signal) =>
             change === undefined
                 ? Promise.reject(new Error("That file is no longer changed."))
@@ -5438,6 +5462,7 @@ export function happyAgentWorkspaceStoreCreate(
             kind,
             placement,
             preview,
+            ...(taskContextFile(path) ? { taskContext: true as const } : {}),
             ...(reveal === undefined ? {} : { reveal }),
             revision,
             presentationId,
@@ -5581,6 +5606,7 @@ export function happyAgentWorkspaceStoreCreate(
         path: string,
         kind: HappyAgentFileTabKind,
     ): string => {
+        if (taskContextFile(path)) kind = fileKindResolve(groupId, path, kind);
         const id = taskFileTabIdOf(groupId, path);
         taskFileHolds.set(id, (taskFileHolds.get(id) ?? 0) + 1);
         const revision = fileChangeFind(groupId, path)?.revision ?? "";
@@ -5611,6 +5637,7 @@ export function happyAgentWorkspaceStoreCreate(
                 path,
                 kind,
                 placement: "task",
+                ...(taskContextFile(path) ? { taskContext: true as const } : {}),
                 preview: false,
                 ...(reveal === undefined ? {} : { reveal }),
                 revision,
@@ -8461,13 +8488,18 @@ export function happyAgentWorkspaceStoreCreate(
         );
     };
 
+    const contextRoot = { kind: "directory", path: "/context", name: "/context" } as const;
+
     const workspaceFilesDirectorySet = (
         path: string,
         directory: HappyAgentWorkspaceFileTreeDirectory,
     ): void => {
         const directories = new Map(workspaceFiles?.directories ?? []);
-        directories.set(path, directory);
-        workspaceFiles = { directories };
+        if (workspaceContextAgent !== undefined && path === "") {
+            const entries = directory.entries.filter((entry) => entry.path !== contextRoot.path);
+            directories.set(path, { ...directory, entries: [contextRoot, ...entries] });
+        } else directories.set(path, directory);
+        workspaceFiles = { ...workspaceFiles, directories };
     };
 
     /**
@@ -8546,12 +8578,20 @@ export function happyAgentWorkspaceStoreCreate(
 
         void (async (): Promise<HappyAgentWorkspaceFilesUnavailable | undefined> => {
             do {
+                const context =
+                    workspaceContextAgent !== undefined &&
+                    (request.path === contextRoot.path || taskContextFile(request.path));
                 const read = await client.workspaceFileTreeRead(
                     request.groupId,
                     request.path,
                     nextCursor,
+                    context ? workspaceContextAgent : undefined,
                 );
-                if (read.kind === "unavailable") return read.reason;
+                if (read.kind === "unavailable") {
+                    // An unavailable context directory must not reset the computer tree.
+                    if (context) throw new UserError(t().desktop.fileLink.noSuchFile);
+                    return read.reason;
+                }
                 entries = [...entries, ...read.page.entries];
                 nextCursor = read.page.nextCursor;
             } while (request.path === "" && nextCursor !== undefined);
@@ -8731,6 +8771,15 @@ export function happyAgentWorkspaceStoreCreate(
         workspaceFilesRefreshPending = new Set();
         workspaceFilesGeneration += 1;
         workspaceFilesLoading = false;
+        // The computer's availability never hides the task's own mount.
+        if (
+            unavailable !== undefined &&
+            workspaceContextAgent !== undefined &&
+            workspaceFilesGroupId !== undefined
+        ) {
+            workspaceFilesDirectorySet("", { entries: [], loading: false });
+            workspaceFilesOpenedEnsure(workspaceFilesGroupId);
+        }
     }
 
     /**
@@ -8752,22 +8801,29 @@ export function happyAgentWorkspaceStoreCreate(
      * listed is still walked for open folders, because which ones stand open can
      * change while the panel shows only the changes.
      *
-     * A Happy Cloud conversation with no compute has no folder to list, so it is
-     * not asked; its compute attaching is what reads the root.
+     * With no compute, only the task context can be listed. Attaching a
+     * computer adds its files alongside that directory.
      */
     const workspaceFilesEnsure = (groupId: HappyAgentGroupId): void => {
+        const chatId = address.conversationId;
+        const contextAgent =
+            client.happyCloud === true &&
+            chatId !== undefined &&
+            layoutOwnerFind(chatId, groupId) !== undefined
+                ? chatId
+                : undefined;
+        if (workspaceFilesGroupId !== groupId || contextAgent !== workspaceContextAgent) {
+            workspaceFilesGroupId = groupId;
+            workspaceContextAgent = contextAgent;
+            workspaceFilesReset();
+        }
         const root = workspaceFiles?.directories.get("");
-        if (workspaceFilesGroupId === groupId && root !== undefined && root.error !== true) {
+        if (root !== undefined && root.error !== true) {
             workspaceFilesOpenedEnsure(groupId);
             return;
         }
         // A server without the route will not grow one by asking again.
-        if (workspaceFilesGroupId === groupId && workspaceFiles?.unavailable === "unsupported")
-            return;
-        if (workspaceFilesGroupId !== groupId) {
-            workspaceFilesGroupId = groupId;
-            workspaceFilesReset();
-        }
+        if (workspaceFiles?.unavailable === "unsupported") return;
         if (addressedComputeOf()?.kind === "none") {
             if (workspaceFiles?.unavailable !== "noCompute") {
                 workspaceFilesReset("noCompute");
@@ -9080,6 +9136,16 @@ export function happyAgentWorkspaceStoreCreate(
             sessionCreateFailureApply();
             openConversationReadApply();
             workspaceFilesCheckoutReconcile();
+            // A restored Files panel can be addressed before the task catalog arrives.
+            if (
+                client.happyCloud === true &&
+                addressedGroupId !== undefined &&
+                workspaceContextAgent === undefined &&
+                fileScopeOf(addressedGroupId) === "all" &&
+                address.conversationId !== undefined &&
+                layoutOwnerFind(address.conversationId, addressedGroupId)
+            )
+                workspaceFilesEnsure(addressedGroupId);
             catalogAuthoritativeApply();
             subtasksRemovedApply();
             retainedListApply();
@@ -9533,8 +9599,13 @@ export function happyAgentWorkspaceStoreCreate(
         // whether there is anything there to read.
         const probe =
             kind === "media"
-                ? client.workspaceFileBytesRead(groupId, path)
-                : client.workspaceFileRead(groupId, path);
+                ? client.workspaceFileBytesRead(
+                      groupId,
+                      path,
+                      undefined,
+                      contextAgentOf(groupId, path),
+                  )
+                : client.workspaceFileRead(groupId, path, undefined, contextAgentOf(groupId, path));
         void probe.then(
             () => {
                 if (disposed || generation !== fileReferenceGeneration) return;
@@ -10486,13 +10557,15 @@ export function happyAgentWorkspaceStoreCreate(
                 });
         },
         fileDownloadUrl(groupId, path) {
-            return client.workspaceFileDownloadUrl(groupId, path).catch((error: unknown) => {
-                if (!disposed) {
-                    fileOpenFailure = { path, message: happyAgentUserError(error).message };
-                    recompute();
-                }
-                throw error;
-            });
+            return client
+                .workspaceFileDownloadUrl(groupId, path, contextAgentOf(groupId, path))
+                .catch((error: unknown) => {
+                    if (!disposed) {
+                        fileOpenFailure = { path, message: happyAgentUserError(error).message };
+                        recompute();
+                    }
+                    throw error;
+                });
         },
         fileLinkDownloadUrl(link) {
             return client
@@ -10892,7 +10965,13 @@ export function happyAgentWorkspaceStoreCreate(
             // An edit that could never be saved is not an edit; the editor is
             // read-only while the checkout cannot take a write.
             const tab = fileTabs.find((candidate) => candidate.id === tabId);
-            if (!tab || tab.linked || !writeAllowed(groupWorkRefusalFind(tab.groupId))) return;
+            if (
+                !tab ||
+                tab.taskContext ||
+                tab.linked ||
+                !writeAllowed(groupWorkRefusalFind(tab.groupId))
+            )
+                return;
             fileTabs = fileTabs.map((candidate) =>
                 candidate.id === tabId && !candidate.saving
                     ? { ...candidate, draft, preview: false }
@@ -10917,7 +10996,7 @@ export function happyAgentWorkspaceStoreCreate(
         },
         async fileDraftSave(tabId) {
             const tab = fileTabs.find((candidate) => candidate.id === tabId);
-            if (!tab || tab.saving || tab.draft === undefined) return;
+            if (!tab || tab.taskContext || tab.saving || tab.draft === undefined) return;
             const refusal = tab.linked
                 ? happyAgentFileLinkReadOnlyRefusal()
                 : groupWorkRefusalFind(tab.groupId);
@@ -11208,6 +11287,7 @@ export function happyAgentWorkspaceStoreCreate(
         subtaskLayoutUpdate: (sessionId, layout) => list.subtaskLayoutUpdate(sessionId, layout),
         taskFileOpen(chatId, groupId, path, kind, selection) {
             if (disposed || !happyAgentTaskLayoutFilePathValid(path)) return false;
+            if (path.startsWith("/") && !taskContextFile(path)) return false;
             const owner = layoutOwnerFind(chatId);
             if (owner === undefined) return false;
             const owned = happyAgentLayoutOwnerEntry(owner);
@@ -11227,7 +11307,10 @@ export function happyAgentWorkspaceStoreCreate(
                 // Changes asked for are shown, as the conversation's
                 // edits where Git keeps none; otherwise the file shows
                 // its changes where it has some.
-                view: kind === "diff" ? kind : fileKindResolve(groupId, path, kind),
+                view:
+                    kind === "diff" && !taskContextFile(path)
+                        ? kind
+                        : fileKindResolve(groupId, path, kind),
             });
             if (owner.kind === "task") list.taskLayoutUpdate(owner.task.id, layout);
             else list.subtaskLayoutUpdate(own, layout);

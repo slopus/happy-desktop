@@ -73,9 +73,9 @@ export function agentFileQueryCheck(
     tree: boolean,
 ): void {
     const path = query.path ?? "";
-    if (query.computerId === undefined) {
+    if (query.computerId === undefined && !("revision" in query)) {
         if ((tree && path === "/context") || agentContextFilePathValid(path)) return;
-    } else if (path !== "/context" && !path.startsWith("/context/")) {
+    } else if (query.computerId && path !== "/context" && !path.startsWith("/context/")) {
         return;
     }
     throw new Error("Invalid agent file query.");

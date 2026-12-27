@@ -163,13 +163,25 @@ function store(
     disk: ReturnType<typeof checkout>,
     viewPreferences: HappyAgentViewPreferencesPersistence = storage(),
     chat?: ReturnType<typeof cloudChat>,
+    task?: HappyAgentSessionId,
 ) {
     const loading = { type: "loading" } as const;
     const list = new Proxy(
         {
             projects: loading,
             bots: [],
-            tasks: [],
+            tasks:
+                task === undefined
+                    ? []
+                    : [
+                          {
+                              id: GROUP,
+                              workspaceId: GROUP,
+                              conversation: { id: task },
+                              subtasks: [],
+                              layout: null,
+                          },
+                      ],
             botsCreating: [],
             archivedSessions: [],
             revision: 0,
@@ -178,6 +190,7 @@ function store(
     );
     const client = new Proxy(
         {
+            happyCloud: task !== undefined,
             models: {
                 get: () => loading,
                 load: () => new Promise(() => undefined),
@@ -198,7 +211,25 @@ function store(
                 get: () => ({ skills: [] }),
                 subscribe: () => () => undefined,
             }),
-            workspaceFileTreeRead: (_group: HappyAgentGroupId, path: string) => disk.read(path),
+            workspaceFileRead: async (
+                _group: HappyAgentGroupId,
+                path: string,
+                _signal: AbortSignal | undefined,
+                agentId?: HappyAgentSessionId,
+            ) => ({
+                path,
+                content: agentId,
+                hash: "abc",
+            }),
+            workspaceFileTreeRead: (
+                _group: HappyAgentGroupId,
+                path: string,
+                _cursor?: string,
+                agentId?: HappyAgentSessionId,
+            ) => {
+                if (task && path.startsWith("/context")) expect(agentId).toBe(task);
+                return disk.read(path);
+            },
             workspaceFilesSubscribe: (
                 listener: (change: HappyAgentWorkspaceFilesChanged) => void,
             ) => disk.subscribe(listener),
@@ -434,6 +465,54 @@ describe("All files reads the folders it shows open", () => {
 describe("All files on a Happy Cloud conversation follows its compute", () => {
     const SESSION = "ses_cloud" as HappyAgentSessionId;
     const COMPUTER: HappyAgentCompute = { kind: "computer", computerId: "node_1", online: true };
+
+    it("binds a context reference to the addressed agent and blocks editing even outside a layout tab", async () => {
+        const { workspace, unsubscribe } = store(
+            checkout(),
+            storage(),
+            cloudChat({ kind: "none" }),
+            SESSION,
+        );
+        workspace.conversationOpen(SESSION, GROUP);
+        await settle();
+        workspace.fileReferenceOpen(GROUP, "/context/output.html", "document");
+        await settle();
+        const tab = workspace.get().fileTabs[0]!;
+        expect(tab).toMatchObject({
+            taskContext: true,
+            kind: "file",
+            document: { type: "ready", value: { content: SESSION } },
+        });
+        workspace.fileDraftUpdate(tab.id, "modified");
+        expect(workspace.get().fileTabs[0]?.draft).toBeUndefined();
+        unsubscribe();
+    });
+
+    it("keeps the task context browsable while its computer joins and leaves", async () => {
+        const disk = checkout();
+        disk.add("src", "directory");
+        disk.add("/context", "directory");
+        disk.add("/context/report one.pdf");
+        const chat = cloudChat({ kind: "none" });
+        const { workspace, names, unsubscribe } = store(disk, storage(), chat, SESSION);
+        workspace.conversationOpen(SESSION, GROUP);
+        await settle();
+        workspace.fileScopeUpdate(GROUP, "all");
+        expect(names()).toEqual(["/context"]);
+        expect(disk.reads).toEqual([]);
+        workspace.fileTreeExpandedUpdate("/context", true);
+        await settle();
+        expect(names("/context")).toEqual(["/context/report one.pdf"]);
+        expect(disk.reads).toEqual(["/context"]);
+        chat.computeUpdate(COMPUTER);
+        await settle();
+        expect(names()).toEqual(["/context", "src"]);
+        chat.computeUpdate({ kind: "none" });
+        await settle();
+        expect(names()).toEqual(["/context"]);
+        expect(names("/context")).toEqual(["/context/report one.pdf"]);
+        unsubscribe();
+    });
 
     it("says no compute is attached, without asking the server", async () => {
         const disk = checkout();

@@ -17548,6 +17548,7 @@ function HappyAgentFileBody(props: {
      */
     const linkedFileOpen: FileOpenHandler = (target, selection): void => {
         if (!props.happyAgentOnline()) return;
+        if (file.taskContext && !target.startsWith("/context/")) return;
         const kind = fileTabKind(target);
         // A file read through a link into another workspace names its
         // neighbours in that workspace, so they are followed there too.
@@ -17572,7 +17573,7 @@ function HappyAgentFileBody(props: {
     // Typing into a document that could never be written back is worse than not
     // offering the editor at all: the reader loses what they typed and learns
     // why only when they try to save it.
-    const writable = props.writeRefusal === undefined;
+    const writable = !file.taskContext && props.writeRefusal === undefined;
     const saveDisabled = !writable || props.saveRefusal !== undefined;
     if (file.kind === "media")
         return framed(
