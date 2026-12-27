@@ -45,7 +45,7 @@ import {
     vaultPath,
     happyAgentVaultRows,
 } from "./vaultTree.js";
-import { happyAgentVaultUploadSend } from "./vaultUploadSend.js";
+import { happyAgentVaultUploadSend } from "./vaultUploads.js";
 import type {
     HappyAgentVaultFolderRole,
     HappyAgentVaultActivity,
