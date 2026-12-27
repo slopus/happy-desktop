@@ -60,6 +60,8 @@ const vault = (name: string, version: string) => ({
 function serverCreate() {
     const daemon = fakeHappyAgentDaemonCreate();
     const requests: string[] = [];
+    /** What was sent to change the vault itself. */
+    const patches: { readonly name?: string }[] = [];
     let name = "Studio";
     let version = "1";
     const events = (after: string | null): Response => {
@@ -96,7 +98,25 @@ function serverCreate() {
         const request = new Request(target, init);
         const url = new URL(request.url);
         requests.push(`${request.method} ${url.pathname}`);
-        const capabilities = { vaultsApi: true, vaults: true, chatSurfaces: true };
+        const capabilities = {
+            vaultsApi: true,
+            vaults: true,
+            chatSurfaces: true,
+            entityAvatars: true,
+        };
+        if (request.method === "PATCH" && url.pathname === `/v0/vaults/${STUDIO}`) {
+            const change = (await request.json()) as { name: string };
+            patches.push(change);
+            name = change.name;
+            version = "2";
+            daemon.eventEmit("vault.updated", {
+                vaultId: STUDIO,
+                version: "2",
+                previousVersion: "1",
+                changes: { name, updatedAt: 2 },
+            });
+            return answer(200, { vault: vault(name, version) });
+        }
         switch (url.pathname) {
             case "/v0/bootstrap/desktop": {
                 const bootstrap = await daemon.client.getDesktopBootstrap();
@@ -136,6 +156,7 @@ function serverCreate() {
     return {
         daemon,
         requests,
+        patches,
         apiFetch,
         rename(next: string, nextVersion: string) {
             name = next;
@@ -173,14 +194,14 @@ async function open(server: ReturnType<typeof serverCreate>, happyCloud: boolean
     });
     handles.push(handle);
     await vi.waitFor(() => expect(handle.get()).toBeDefined());
-    const { surfaces, viewers, feed } = handle.get()!;
+    const { surfaces, viewers, feed, entityAvatars } = handle.get()!;
     const catalog = surfaces.catalog();
     const files = surfaces.files();
     for (const store of [catalog, files, surfaces.support(), surfaces.machineMonitor()])
         releases.push(store.subscribe(() => undefined));
     releases.push(surfaces.vault(STUDIO).subscribe(() => undefined));
     await vi.waitFor(() => expect(catalog.get().availability).toBe("available"));
-    return { catalog, files, surfaces, viewers, feed };
+    return { catalog, files, surfaces, viewers, feed, entityAvatars };
 }
 
 const askedUnder = (requests: readonly string[], path: string): readonly string[] =>
@@ -230,6 +251,17 @@ it("asks a Happy Cloud server for vaults and never for Surfaces, whose events it
     catalog.surfaceLeave(STUDIO);
     await catalog.chatOpen(STUDIO).catch(() => undefined);
     await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(askedUnder(server.requests, "/v0/surfaces")).toEqual([]);
+});
+
+it("renames a Happy Cloud vault through its own route, and shows the new name", async () => {
+    const server = serverCreate();
+    const { catalog, files, entityAvatars } = await open(server, true);
+    entityAvatars()!.vaultRename(STUDIO, "  Atelier ");
+    await vi.waitFor(() => expect(catalog.get().surfaces[0]?.name).toBe("Atelier"));
+    expect(files.get().vaults[0]?.surface.name).toBe("Atelier");
+    expect(server.patches).toEqual([{ name: "Atelier", mutationId: expect.any(String) }]);
+    expect(server.requests).toContain(`PATCH /v0/vaults/${STUDIO}`);
     expect(askedUnder(server.requests, "/v0/surfaces")).toEqual([]);
 });
 

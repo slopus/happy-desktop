@@ -12,6 +12,7 @@ import type {
     HappyAgentEntityIconPickerTarget,
     HappyAgentModelStore,
     HappyAgentPanelStore,
+    HappyAgentSidebarLayoutSnapshot,
     HappyAgentSpaces,
     HappyAgentSurface,
     HappyAgentSurfaceCatalogStore,
@@ -27,6 +28,7 @@ import {
     HAPPY_AGENT_RETAINED_CONVERSATIONS_NONE,
     happyAgentGroupAccessRefused,
     happyAgentHostNoop,
+    happyAgentSidebarLayoutStoreNone,
     happyAgentSurfaceCatalogStoreNoop,
     happyAgentSurfaceSupportStoreNone,
 } from "happy-desktop-state";
@@ -163,6 +165,8 @@ function view(
         readonly vault?: Partial<HappyAgentSurface>;
         readonly spaces?: HappyAgentSpaces;
         readonly chatWindow?: boolean;
+        /** Shows Files, the list of vaults, rather than the vault's own tab. */
+        readonly files?: boolean;
     } = {},
 ) {
     const vault: HappyAgentSurface = {
@@ -181,7 +185,22 @@ function view(
         ...happyAgentSurfaceCatalogStoreNoop.get(),
         availability: "available" as const,
         surfaces: [vault],
+        vaultsOnly: true as const,
     };
+    const files = {
+        availability: "available" as const,
+        vaults: [{ surface: vault, contents: { status: "loading" }, defaultVault: true }],
+    };
+    const layout: HappyAgentSidebarLayoutSnapshot = {
+        ...happyAgentSidebarLayoutStoreNone.get(),
+        status: "ready",
+    };
+    const space = {
+        ...layout.space,
+        widgets: [],
+        recents: [`vault:${VAULT}` as const],
+    };
+    const placed = { ...layout, space, spaces: [space] };
     const vaultSnapshot = {
         surfaceId: VAULT,
         status: "ready",
@@ -204,6 +223,7 @@ function view(
                 get: () => catalog,
             }) as HappyAgentSurfaceCatalogStore,
         support: () => happyAgentSurfaceSupportStoreNone,
+        files: () => ({ get: () => files, subscribe: NONE, ...DISPOSE }),
         vault: () =>
             ({
                 get: () => vaultSnapshot,
@@ -221,6 +241,7 @@ function view(
                 bots: [],
                 id: "cloud",
                 label: "Cloud",
+                happyCloud: true,
                 projects: [],
                 projectsStatus: "ready",
                 session: {
@@ -243,6 +264,11 @@ function view(
                     workspace: workspace(),
                     surfaces,
                     entityAvatars: () => picker.store,
+                    sidebarLayoutOffered: () => true,
+                    sidebarLayout: () => ({
+                        ...happyAgentSidebarLayoutStoreNone,
+                        get: () => placed,
+                    }),
                     ...(options.spaces ? { spaces: () => options.spaces } : {}),
                 },
                 status: "connected",
@@ -257,7 +283,11 @@ function view(
             onFileSelect={() => undefined}
             onSettingsOpen={() => undefined}
             onSpaceOpen={() => undefined}
-            {...(options.spaces ? { spacesOpen: true } : { surfaceId: VAULT })}
+            {...(options.spaces
+                ? { spacesOpen: true }
+                : options.files
+                  ? { filesOpen: true }
+                  : { vaultId: VAULT })}
             {...(options.chatWindow ? { chatWindow: { close: () => undefined } } : {})}
             happyAgentId="cloud"
             happyAgents={{
@@ -275,21 +305,48 @@ const editButton = () =>
 const pickers = () =>
     document.querySelectorAll<HTMLElement>('[data-happy-desktop-ui="entity-icon-picker"]');
 
+/** Types a new name in the one picker open, and says what was asked of the store. */
+const vaultRenamed = (vaultRename: ReturnType<typeof avatars>["vaultRename"]) => {
+    // One picker, whatever else the window draws.
+    expect(pickers()).toHaveLength(1);
+    const name = pickers()[0]!.querySelector("input")!;
+    expect(name.value).toBe("Files");
+    expect(name.readOnly).toBe(false);
+    fireEvent.input(name, { target: { value: "Design specs" } });
+    fireEvent.keyDown(name, { key: "Enter" });
+    expect(vaultRename).toHaveBeenCalledExactlyOnceWith(VAULT, "Design specs");
+};
+const editChoose = () =>
+    fireEvent.click(document.querySelector('[role="menuitem"][data-item-id="edit"]')!);
+
 it.each([false, true])(
-    "renames a vault from its own page, in a window without a sidebar too (%s)",
+    "renames a Happy Cloud vault from its own tab, in a window without a sidebar too (%s)",
     (chatWindow) => {
         const { vaultRename } = view({ vault: { access: "write" }, chatWindow });
         expect(editButton().disabled).toBe(false);
         fireEvent.click(editButton());
-        // One picker, whatever else the window draws.
-        expect(pickers()).toHaveLength(1);
-        const name = pickers()[0]!.querySelector("input")!;
-        expect(name.value).toBe("Files");
-        fireEvent.input(name, { target: { value: "Design specs" } });
-        fireEvent.keyDown(name, { key: "Enter" });
-        expect(vaultRename).toHaveBeenCalledExactlyOnceWith(VAULT, "Design specs");
+        vaultRenamed(vaultRename);
     },
 );
+
+it("renames a Happy Cloud vault from its row in Files", () => {
+    const { vaultRename } = view({ vault: { access: "write" }, files: true });
+    fireEvent.contextMenu(document.querySelector(`[data-vault-id="${VAULT}"]`)!);
+    editChoose();
+    vaultRenamed(vaultRename);
+});
+
+it("renames a Happy Cloud vault from its sidebar row", () => {
+    const { vaultRename } = view({ vault: { access: "write" } });
+    fireEvent.contextMenu(
+        document.querySelector(
+            `[data-happy-desktop-ui="sidebar-item"][data-item-id="vault:${VAULT}"]`,
+        )!,
+        { clientX: 20, clientY: 20 },
+    );
+    editChoose();
+    vaultRenamed(vaultRename);
+});
 
 it("greys Edit out on a vault the reader may only read", () => {
     view({ vault: { access: "read" } });
