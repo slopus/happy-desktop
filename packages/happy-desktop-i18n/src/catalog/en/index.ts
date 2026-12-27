@@ -8,6 +8,7 @@ import content from "./content.js";
 import surfaces from "./surfaces.js";
 import app from "./app.js";
 import desktop from "./desktop.js";
+import documents from "./documents.js";
 
 /** English, the source every other catalog is checked against. */
 export default {
@@ -21,4 +22,5 @@ export default {
     surfaces,
     app,
     desktop,
+    documents,
 };

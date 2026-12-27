@@ -48,6 +48,8 @@ export type HappyAgentDocumentSurfaceContent =
 
 export interface HappyAgentDocumentSurfacePageProps {
     content: HappyAgentDocumentSurfaceContent;
+    /** The reader may only look at the document; what others write still arrives. */
+    readOnly?: boolean;
     /**
      * Whether the document is the window's place to type: a character typed
      * while no other control wants it lands at the caret. On unless something
@@ -127,6 +129,7 @@ export function HappyAgentDocumentSurfacePage(props: HappyAgentDocumentSurfacePa
                         >
                             <DocumentEditor
                                 data-testid="happy-agent-document-editor"
+                                editable={props.readOnly !== true}
                                 focusOnType={props.focusOnType !== false}
                                 {...(props.focusKey === undefined
                                     ? {}

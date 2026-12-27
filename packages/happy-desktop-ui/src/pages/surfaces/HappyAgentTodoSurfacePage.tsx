@@ -46,6 +46,8 @@ const ROW_GAP = 4;
 export interface HappyAgentTodoSurfacePageProps {
     /** The list as its store holds it, with this window's own changes applied. */
     list: HappyAgentTodoListSnapshot;
+    /** The reader may only look at the list: no field, checkbox, drag, edit or delete. */
+    readOnly?: boolean;
     onDraftChange: (text: string) => void;
     onDraftSubmit: () => void;
     onTodoCompletedChange: (todoId: HappyAgentSurfaceTodoId, completed: boolean) => void;
@@ -63,6 +65,11 @@ export interface HappyAgentTodoSurfacePageProps {
      * other control wants it lands in it. Give it to the one list on screen.
      */
     focusOnType?: boolean;
+    /**
+     * What the cards lie on: the list's own picture, as an artifact's does, or
+     * the wallpaper of a chat among people. Defaults to the picture.
+     */
+    backdrop?: "picture" | "wallpaper";
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
@@ -73,7 +80,7 @@ export interface HappyAgentTodoSurfacePageProps {
  * content under the artifact viewer's header: a field that
  * adds to the top of the list, the active todos in the order everyone in the
  * list shares, and the completed ones folded away beneath them. The list is
- * one centred column of cards laid over the list's picture.
+ * one centred column of cards laid over the list's `backdrop`.
  *
  * It never stands in for the list with a loader or an error: it shows what is
  * held, every change applies at once, and the store carries changes to the
@@ -87,22 +94,25 @@ export interface HappyAgentTodoSurfacePageProps {
  */
 export function HappyAgentTodoSurfacePage(props: HappyAgentTodoSurfacePageProps) {
     const list = props.list;
+    const readOnly = props.readOnly === true;
     const editing = list.editing;
     const row = (todo: HappyAgentSurfaceActiveTodo | HappyAgentSurfaceCompletedTodo) => (
         <HappyAgentTodoRow
             {...authorOf(list, todo)}
             {...headingOf(todo.text)}
             completed={todo.status === "completed"}
-            editing={editing?.todoId === todo.id ? editing.text : undefined}
+            editing={!readOnly && editing?.todoId === todo.id ? editing.text : undefined}
             onCompletedChange={(completed) => props.onTodoCompletedChange(todo.id, completed)}
             onDelete={() => props.onTodoDelete(todo.id)}
             onEditCancel={props.onTodoEditCancel}
             onEditCommit={props.onTodoEditCommit}
             onEditStart={() => props.onTodoEditStart(todo.id)}
             onEditTextChange={props.onTodoEditTextChange}
+            {...(readOnly ? { readOnly: true } : {})}
             text={todo.text}
         />
     );
+    const wallpaper = props.backdrop === "wallpaper";
     const completedCount = list.completed.length;
     const words = t().surfaces.todo;
     const completed =
@@ -138,7 +148,14 @@ export function HappyAgentTodoSurfacePage(props: HappyAgentTodoSurfacePageProps)
         );
     return (
         <div
-            className={["happy-agent-todo-surface", props.className].filter(Boolean).join(" ")}
+            className={[
+                "happy-agent-todo-surface",
+                wallpaper ? "happy-chat-wallpaper" : undefined,
+                props.className,
+            ]
+                .filter(Boolean)
+                .join(" ")}
+            data-backdrop={wallpaper ? "wallpaper" : undefined}
             data-happy-desktop-ui="happy-agent-todo-surface"
             data-testid={props["data-testid"]}
             style={props.style}
@@ -149,23 +166,27 @@ export function HappyAgentTodoSurfacePage(props: HappyAgentTodoSurfacePageProps)
                 viewportClassName="happy-agent-todo-surface__scroll-viewport"
             >
                 <div className="happy-agent-todo-surface__content">
-                    <TextField
-                        aria-label={words.add}
-                        className="happy-agent-todo-surface__add"
-                        data-testid="happy-agent-todo-add"
-                        {...(props.focusOnType
-                            ? { focusKey: list.surfaceId, focusOnType: true }
-                            : {})}
-                        fullWidth
-                        leadingIcon="plus"
-                        onSubmit={props.onDraftSubmit}
-                        onValueChange={props.onDraftChange}
-                        placeholder={words.add}
-                        size="large"
-                        value={list.draft}
-                    />
+                    {readOnly ? null : (
+                        <TextField
+                            aria-label={words.add}
+                            className="happy-agent-todo-surface__add"
+                            data-testid="happy-agent-todo-add"
+                            {...(props.focusOnType
+                                ? { focusKey: list.surfaceId, focusOnType: true }
+                                : {})}
+                            fullWidth
+                            leadingIcon="plus"
+                            onSubmit={props.onDraftSubmit}
+                            onValueChange={props.onDraftChange}
+                            placeholder={words.add}
+                            size="large"
+                            value={list.draft}
+                        />
+                    )}
                     {list.status === "ready" && list.active.length === 0 && completedCount === 0 ? (
-                        <p className="happy-agent-todo-surface__empty">{words.empty}</p>
+                        <p className="happy-agent-todo-surface__empty">
+                            {readOnly ? words.emptyReadOnly : words.empty}
+                        </p>
                     ) : null}
                     <ReorderingList
                         aria-label={words.listLabel}
@@ -176,10 +197,14 @@ export function HappyAgentTodoSurfacePage(props: HappyAgentTodoSurfacePageProps)
                         itemHeight={ROW_HEIGHT}
                         itemKey={(todo) => todo.id}
                         items={list.active}
-                        onMove={(key, toIndex) => {
-                            const todo = list.active.find((entry) => entry.id === key);
-                            if (todo) props.onTodoMove(todo.id, toIndex);
-                        }}
+                        {...(readOnly
+                            ? {}
+                            : {
+                                  onMove: (key: string, toIndex: number) => {
+                                      const todo = list.active.find((entry) => entry.id === key);
+                                      if (todo) props.onTodoMove(todo.id, toIndex);
+                                  },
+                              })}
                         renderItem={row}
                     />
                 </div>

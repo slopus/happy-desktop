@@ -390,6 +390,11 @@ import { happyAgentAutomataCreate } from "../automata/automata.js";
 import { conversationReadsStoreCreate } from "../conversationReads/conversationReadsStore.js";
 import type { HappyAgentConversationReadsStore } from "../conversationReads/conversationReadTypes.js";
 import type { HappyAgentAutomata } from "../automata/automatonTypes.js";
+import {
+    happyAgentTaskContentsCreate,
+    type HappyAgentTaskContents,
+    type HappyAgentTaskContentsWriter,
+} from "../taskContent/taskContents.js";
 import { happyAgentSurfaceChatGroupsCreate } from "../surfaces/surfaceChatGroups.js";
 import { happyAgentVaultUrlShared } from "../vaults/vaultLink.js";
 import { happyAgentSurfacesCreate, type HappyAgentSurfaces } from "../surfaces/surfaces.js";
@@ -619,6 +624,13 @@ export interface HappyAgentWorkspaceClient {
      * a Happy Agent daemon's own projects, its folders and repositories.
      */
     serverProjects(): HappyAgentServerProjectsStore | undefined;
+    /**
+     * The documents and todo lists that tasks of a Happy Cloud server hold,
+     * and whether it shows them; undefined anywhere else.
+     */
+    taskContents(): HappyAgentTaskContents | undefined;
+    /** What the workspace store tells it as it makes tasks. */
+    taskContentsWriter(): HappyAgentTaskContentsWriter | undefined;
     /**
      * Previews of the links in people's messages, one cache for every
      * transcript on this server; undefined anywhere but Happy Cloud.
@@ -1498,6 +1510,17 @@ export function happyAgentWorkspaceClientCreate(
     let tunnelsStore: HappyAgentTunnelsStore | undefined;
     let sandboxesStore: HappyAgentSandboxesStore | undefined;
     let serverProjectsStore: HappyAgentServerProjectsStore | undefined;
+    let taskContents: ReturnType<typeof happyAgentTaskContentsCreate> | undefined;
+    const taskContentsHost = () => {
+        if (disposed) throw new Error("The Happy Agent client is disposed.");
+        const request = deps.cloudRequest;
+        if (!request) return undefined;
+        return (taskContents ??= happyAgentTaskContentsCreate({
+            request,
+            client: deps.client,
+            sync: deps.connection.sync,
+        }));
+    };
     let cloudDevicesStore: HappyCloudDevicesStore | undefined;
     const computerMonitors = new Map<string, HappyAgentSystemMonitorStore>();
     let featureAvailability:
@@ -2509,6 +2532,8 @@ export function happyAgentWorkspaceClientCreate(
             });
             return serverProjectsStore;
         },
+        taskContents: () => taskContentsHost()?.store,
+        taskContentsWriter: () => taskContentsHost()?.writer,
         cloudDevices() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
@@ -3352,6 +3377,8 @@ export function happyAgentWorkspaceClientCreate(
             sandboxesStore = undefined;
             serverProjectsStore?.[Symbol.dispose]();
             serverProjectsStore = undefined;
+            taskContents?.store[Symbol.dispose]();
+            taskContents = undefined;
             cloudDevicesStore?.[Symbol.dispose]();
             cloudDevicesStore = undefined;
             for (const store of computerMonitors.values()) store[Symbol.dispose]();

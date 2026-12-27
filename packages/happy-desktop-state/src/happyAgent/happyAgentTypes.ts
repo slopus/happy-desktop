@@ -187,6 +187,18 @@ export interface HappyAgentTaskOwner {
 }
 
 /**
+ * What a Happy Cloud task holds besides its conversation: a document, a todo
+ * list, or something of a kind this app may not know, when it is a plain task.
+ */
+export interface HappyAgentTaskAbout {
+    readonly kind: string;
+    /** The ID of the task's own agent. */
+    readonly id: string;
+    /** The version of that kind's content format; one this app does not know is a plain task too. */
+    readonly format?: number;
+}
+
+/**
  * A task: one piece of work with one permanent conversation, like a bot, but
  * with an owner and a place in each member's own list.
  *
@@ -197,6 +209,8 @@ export interface HappyAgentTaskOwner {
  */
 export interface HappyAgentTask {
     readonly id: HappyAgentTaskId;
+    /** What it holds besides its conversation; absent for a plain task. */
+    readonly about?: HappyAgentTaskAbout;
     readonly workspaceId: HappyAgentWorktreeId;
     readonly name: string;
     /** A generated short name; absent until there is one. */

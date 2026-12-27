@@ -85,6 +85,13 @@ const outgoingSchema = Type.Union([
             kind: Type.Literal("task"),
             name: Type.Optional(Type.String()),
             draft: Type.Optional(Type.Boolean()),
+            content: Type.Optional(
+                Type.Object({
+                    kind: Type.String({ minLength: 1 }),
+                    format: Type.Number(),
+                    private: Type.Boolean(),
+                }),
+            ),
             mode: Type.Optional(Type.Object({})),
         },
         { additionalProperties: false },

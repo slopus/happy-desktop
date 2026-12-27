@@ -2,7 +2,7 @@
 
 import { type Static, Type } from "@sinclair/typebox";
 
-import { agentSchema } from "./agents.js";
+import { agentSchema, taskAboutSchema } from "./agents.js";
 import {
     computeSchema,
     cuid2Schema,
@@ -33,6 +33,8 @@ export type TaskFolderName = Static<typeof taskFolderNameSchema>;
 
 /** A task and its one independently versioned agent. Tasks have no order. */
 export const taskSchema = Type.Object({
+    /** What the task holds besides its conversation, once and for good. Happy Cloud only. */
+    about: Type.Optional(Nullable(taskAboutSchema)),
     /** The task's one agent, embedded in full for list rendering. */
     agent: agentSchema,
     /**
@@ -161,6 +163,8 @@ export type TaskResponse = Static<typeof taskResponseSchema>;
 
 /** `POST /v0/tasks` — a person creates a task, which they own and join. */
 export const createTaskRequestSchema = Type.Object({
+    /** Makes it with empty content of this kind. Happy Cloud only, of the kinds its config offers. */
+    about: Type.Optional(Type.Object({ kind: Type.String({ minLength: 1 }) })),
     /** The workspace and agent IDs name the new task's own, not existing entities. */
     agentId: Type.Optional(cuid2Schema),
     /**

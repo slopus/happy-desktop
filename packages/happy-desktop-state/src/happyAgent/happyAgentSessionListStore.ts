@@ -1,5 +1,6 @@
 import type {
     CloudFirstMessage,
+    CreateTaskContent,
     MutationRejectedDelta,
     HappyAgentConnection,
 } from "../happyAgentConnection/index.js";
@@ -345,6 +346,11 @@ export interface HappyAgentTaskCreateInput {
      * message to its agent publishes it.
      */
     readonly draft?: true;
+    /**
+     * Makes it hold empty content of this kind, private from the start or not.
+     * Whoever asks says why one was not made, rather than the sidebar.
+     */
+    readonly content?: CreateTaskContent;
     /**
      * Starts it from this home card of the server's: the server makes it,
      * named `name`, and gives its agent the card's hidden context and prompt
@@ -4067,19 +4073,22 @@ export function happyAgentSessionListStoreCreate(
             store.setState({ ...store.getState(), mutationError: undefined });
             const name = input.name?.trim();
             const selection = input.selection;
+            const { createTask, startHomeCard } = deps.connectActions;
+            const named = name === undefined || name.length === 0 ? undefined : name;
+            const draft = input.draft === true;
             const request =
                 input.homeCardId !== undefined
-                    ? deps.connectActions.startHomeCard(input.homeCardId, name ?? "", selection)
-                    : deps.connectActions.createTask(
-                          name === undefined || name.length === 0 ? undefined : name,
-                          selection,
-                          input.draft === true,
-                          ...(input.first ? ([input.first] as const) : []),
-                      );
+                    ? startHomeCard(input.homeCardId, name ?? "", selection)
+                    : input.content
+                      ? createTask(named, selection, draft, input.first, input.content)
+                      : input.first
+                        ? createTask(named, selection, draft, input.first)
+                        : createTask(named, selection, draft);
             const taskId = request.taskId as HappyAgentTaskId;
 
             const failed = (failure: UserError): UserError => {
-                if (!disposed) store.setState({ ...store.getState(), mutationError: failure });
+                if (!disposed && input.content === undefined)
+                    store.setState({ ...store.getState(), mutationError: failure });
                 return failure;
             };
             const created = request.task.then(

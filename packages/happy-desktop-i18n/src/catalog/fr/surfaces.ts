@@ -634,6 +634,7 @@ export default translation<"fr", typeof en>()({
         completedLabel: "Tâches terminées",
         add: "Ajouter une tâche",
         empty: "Rien pour l’instant. Que faut-il faire\u00a0?",
+        emptyReadOnly: "Rien ici pour l’instant.",
         listLabel: "Tâches",
     },
     calendar: {

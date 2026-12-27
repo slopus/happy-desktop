@@ -229,8 +229,13 @@ export interface HappyAgentPanelSnapshot {
 export interface HappyAgentTaskSideSnapshot {
     readonly owner: HappyAgentSessionId;
     readonly shown: boolean;
-    /** Activity, the new tab, one of this viewer's own views, or the layout's side tab. */
-    readonly front: "activity" | "start" | "local" | "shared";
+    /**
+     * Activity, the new tab, one of this viewer's own views, the layout's side
+     * tab, or, beside a task's content, the task's own conversation.
+     */
+    readonly front: "activity" | "start" | "local" | "shared" | "conversation";
+    /** Main shows what the task holds, and its conversation stands in this pane. */
+    readonly content: boolean;
     /** Whether the new tab, which offers what can be started, is in the strip. */
     readonly startOpen: boolean;
     /** Where the page the new tab becomes is browsed from. */
@@ -269,6 +274,8 @@ export interface HappyAgentPanelStore {
     taskSideStartPlaceUpdate(place: HappyAgentBrowserPlace): void;
     taskSideShownSet(shown: boolean): void;
     taskSideSharedSelect(): void;
+    /** Shows the conversation of a task whose content main shows. */
+    taskSideConversationShow(): void;
     taskSideSizeUpdate(size: HappyAgentTaskLayoutSize): void;
     /** Selects the workspace-files tab, bringing it back if closed, and opens the panel. */
     filesSelect(): void;
@@ -494,6 +501,8 @@ export interface HappyAgentPanelStore {
         terminalRefusal?: string,
         /** Undefined outside a Cloud layout; null for a task without a shared split. */
         taskSide?: SharedTaskSide | null,
+        /** Whether main shows what the task holds, its conversation standing in the pane. */
+        taskContent?: boolean,
     ): void;
 
     /**
@@ -682,6 +691,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             taskSide?.owner === next.owner &&
             taskSide.shown === next.shown &&
             taskSide.front === next.front &&
+            taskSide.content === next.content &&
             taskSide.startOpen === next.startOpen &&
             taskSide.startPlace === next.startPlace &&
             happyAgentTaskLayoutSizeSame(taskSide.size, next.size)
@@ -693,6 +703,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
     const taskSideApply = (
         owner: HappyAgentSessionId | undefined,
         shared: SharedTaskSide | null | undefined,
+        content: boolean,
     ): void => {
         if (owner === undefined || shared === undefined) {
             taskSide = undefined;
@@ -705,15 +716,25 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         // A new layout selection takes precedence over this window's own views,
         // but a fold, resize, or the same selection again does not.
         const size = shared?.size ?? left?.size;
+        // Main gives way to what the task holds, so its conversation comes to
+        // the pane, which opens for it; a fold kept from before holds when the
+        // task is first shown, never when it turns into one on screen.
+        const arriving = content && left?.content !== true;
         taskSideSet({
             owner,
+            content,
             shown:
-                shared !== null && shared.collapsed !== before?.collapsed
-                    ? !shared.collapsed
-                    : (left?.shown ?? false),
-            front:
-                shared !== null && shared.active !== before?.active
-                    ? "shared"
+                arriving && left !== undefined
+                    ? true
+                    : shared !== null && shared.collapsed !== before?.collapsed
+                      ? !shared.collapsed
+                      : (left?.shown ?? content),
+            front: arriving
+                ? "conversation"
+                : shared !== null && shared.active !== before?.active
+                  ? "shared"
+                  : left?.front === "conversation" && !content
+                    ? "activity"
                     : (left?.front ?? "activity"),
             startOpen: left?.startOpen ?? false,
             startPlace: left?.startPlace ?? "local",
@@ -1318,7 +1339,12 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                 ...taskSide,
                 startOpen: false,
                 startPlace: "local",
-                front: taskSide.front === "start" ? "activity" : taskSide.front,
+                front:
+                    taskSide.front !== "start"
+                        ? taskSide.front
+                        : taskSide.content
+                          ? "conversation"
+                          : "activity",
             });
             recompute();
         },
@@ -1335,6 +1361,11 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         taskSideSharedSelect() {
             if (disposed || !taskSide) return;
             taskSideSet({ ...taskSide, front: "shared" });
+            recompute();
+        },
+        taskSideConversationShow() {
+            if (disposed || !taskSide?.content) return;
+            taskSideSet({ ...taskSide, shown: true, front: "conversation" });
             recompute();
         },
         taskSideSizeUpdate(size) {
@@ -1779,10 +1810,16 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             recompute();
         },
 
-        scopeApply(nextGroupId, nextConversationId, nextTerminalRefusal, sharedTaskSide) {
+        scopeApply(
+            nextGroupId,
+            nextConversationId,
+            nextTerminalRefusal,
+            sharedTaskSide,
+            taskContent = false,
+        ) {
             if (disposed) return;
             terminalRefusal = nextTerminalRefusal;
-            taskSideApply(nextConversationId, sharedTaskSide);
+            taskSideApply(nextConversationId, sharedTaskSide, taskContent);
             const conversationChanged = conversationId !== nextConversationId;
             conversationId = nextConversationId;
             if (conversationChanged) {

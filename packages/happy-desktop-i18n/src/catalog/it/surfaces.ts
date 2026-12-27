@@ -629,6 +629,7 @@ export default translation<"it", typeof en>()({
         completedLabel: "Voci completate",
         add: "Aggiungi una cosa da fare",
         empty: "Ancora niente qui. Cosa c’è da fare?",
+        emptyReadOnly: "Ancora niente qui.",
         listLabel: "Cose da fare",
     },
     calendar: {

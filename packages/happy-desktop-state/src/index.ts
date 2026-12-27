@@ -317,6 +317,18 @@ export {
 export type { HappyAgentSpace, HappyAgentSpaceSharing } from "./spaces/spaceRead.js";
 export * from "./serverProjects/serverProjectRead.js";
 export * from "./serverProjects/serverProjectsStore.js";
+export {
+    HAPPY_AGENT_TASK_CONTENT_FEATURE_FLAG,
+    HAPPY_AGENT_TASK_UNNAMED,
+    happyAgentTaskContentConfigRead,
+    happyAgentTaskContentRead,
+    type HappyAgentTaskContent,
+    type HappyAgentTaskContentKind,
+} from "./taskContent/taskContentRead.js";
+export type {
+    HappyAgentTaskContents,
+    HappyAgentTaskContentsSnapshot,
+} from "./taskContent/taskContents.js";
 export type {
     SpaceCatalogSnapshot,
     SpaceFilter,

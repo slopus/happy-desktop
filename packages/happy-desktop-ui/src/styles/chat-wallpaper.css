@@ -1,0 +1,23 @@
+/*
+ * The wallpaper of a chat among people, and of a page that asks for the same
+ * one, such as a shared todo list: one 320px tile of line doodles, masked out
+ * of the theme's ink over the theme's channel ground. It belongs to the page,
+ * not to a scrollport, so content scrolls over it and it never repaints; a
+ * scroll area inside must be transparent.
+ */
+.happy-chat-wallpaper {
+    position: relative;
+    isolation: isolate;
+    background: var(--channel-background);
+}
+
+.happy-chat-wallpaper::before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--happy-messaging-wallpaper-ink);
+    content: "";
+    pointer-events: none;
+    -webkit-mask: url("../assets/messaging/wallpaper-tile.svg") 0 0 / 320px 320px repeat;
+    mask: url("../assets/messaging/wallpaper-tile.svg") 0 0 / 320px 320px repeat;
+}

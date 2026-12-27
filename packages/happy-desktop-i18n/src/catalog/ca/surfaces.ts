@@ -628,6 +628,7 @@ export default translation<"ca", typeof en>()({
         completedLabel: "Tasques completades",
         add: "Afegeix una tasca",
         empty: "Encara no hi ha res. Què cal fer?",
+        emptyReadOnly: "Encara no hi ha res.",
         listLabel: "Tasques",
     },
     calendar: {

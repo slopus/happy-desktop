@@ -211,6 +211,15 @@
     min-height: 40px;
 }
 
+/* Why a document or todo list was not made, in the lede's own two lines. */
+.happy-agent-create-task[data-new-tab] .happy-agent-create-task__lede[data-error] {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--text-destructive);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
 /* In the Thread slot, under the places to go: the rest of the slot, where an
    open list scrolls. */
 .happy-new-tab__go > .happy-agent-create-task__home-cards {

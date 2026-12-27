@@ -9,7 +9,7 @@ import type {
 } from "happy-desktop-client";
 import type { MessageForwardedSend } from "./messageForwarded.js";
 import type { MessageRepliedSend } from "./messageReplied.js";
-import type { CreateTaskMode } from "./types.js";
+import type { CreateTaskContent, CreateTaskMode } from "./types.js";
 import { CLOUD_RETRY_MS, cloudRequest, cloudRetryable } from "./cloudRequest.js";
 
 /** Keep the bytes even after the upload completes. Cloud can expire an unreferenced file. */
@@ -35,6 +35,7 @@ export type CloudOutgoing = {
           readonly name?: string;
           readonly mode?: CreateTaskMode;
           readonly draft?: boolean;
+          readonly content?: CreateTaskContent;
       }
     | {
           readonly kind: "message";

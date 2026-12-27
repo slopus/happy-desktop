@@ -1,0 +1,189 @@
+import * as Y from "yjs";
+import type { HappyAgentSurfaceTodoId, HappyAgentTodoListSnapshot } from "happy-desktop-state";
+import { t } from "happy-desktop-i18n";
+import { HappyAgentTaskContentChatEmpty } from "../../src/pages/taskContent/HappyAgentTaskContentChatEmpty";
+import {
+    HappyAgentTaskContentPage,
+    type HappyAgentTaskContentPageProps,
+} from "../../src/pages/taskContent/HappyAgentTaskContentPage";
+import { HappyAgentDocumentSurfacePage } from "../../src/pages/surfaces/HappyAgentDocumentSurfacePage";
+import { HappyAgentTodoSurfacePage } from "../../src/pages/surfaces/HappyAgentTodoSurfacePage";
+import { TaskLayout } from "../../src/TaskLayout";
+import { ComponentPage, FullScreenSpecimen } from "../kit";
+
+/** The component plan this page documents. The selector and the page header read the same value. */
+export const componentNumber = "P-073";
+
+const noop = () => undefined;
+const WINDOW = { width: 1100, height: 640 } as const;
+const WIDE = { width: 1280, height: 720 } as const;
+
+/** An empty shared document; the specimen draws the frame around it. */
+const ydoc = new Y.Doc();
+
+const document = (readOnly: boolean) => (
+    <HappyAgentDocumentSurfacePage
+        content={{
+            kind: "live",
+            ydoc,
+            user: { name: "Maya Okafor", tone: "violet" },
+            presence: [],
+            onPresence: noop,
+            sync: "saved",
+        }}
+        focusOnType={false}
+        readOnly={readOnly}
+    />
+);
+
+const todo = (id: string, text: string) => ({
+    id: id as HappyAgentSurfaceTodoId,
+    text,
+    authorUserId: null,
+});
+const LIST = {
+    surfaceId: "list",
+    status: "ready",
+    active: [
+        { ...todo("1", "Book the venue"), status: "active" },
+        { ...todo("2", "Send the invitations"), status: "active" },
+        { ...todo("3", "Order the badges"), status: "active" },
+    ],
+    completed: [{ ...todo("4", "Agree on a date"), status: "completed" }],
+    completedShown: true,
+    draft: "",
+    authors: new Map(),
+} as unknown as HappyAgentTodoListSnapshot;
+
+const list = (readOnly: boolean) => (
+    <HappyAgentTodoSurfacePage
+        backdrop="wallpaper"
+        list={LIST}
+        onCompletedShownChange={noop}
+        onDraftChange={noop}
+        onDraftSubmit={noop}
+        onTodoCompletedChange={noop}
+        onTodoDelete={noop}
+        onTodoEditCancel={noop}
+        onTodoEditCommit={noop}
+        onTodoEditStart={noop}
+        onTodoEditTextChange={noop}
+        onTodoMove={noop}
+        readOnly={readOnly}
+    />
+);
+
+const editable: Partial<HappyAgentTaskContentPageProps> = {
+    onTitleCommit: noop,
+    onPictureEdit: noop,
+};
+const KINDS = {
+    document: { icon: "doc", titlePlaceholder: "Untitled document" },
+    todoList: { icon: "tasks", titlePlaceholder: "Untitled list" },
+} as const;
+
+export function HappyAgentTaskContentBlueprintPage() {
+    const chat = t().documents.chat;
+    return (
+        <ComponentPage
+            contract="Props only"
+            number={componentNumber}
+            summary="What a task holds besides its conversation, a document or a todo list, as the main content of its page: its face and name, changed in place by whoever may edit it, the task's conversation beside it, and the view-only reading of it."
+            title="HappyAgentTaskContentPage"
+        >
+            <FullScreenSpecimen
+                detail="A document with a picture of its own."
+                label="Document"
+                number="01"
+                screen="01-document-1100x640"
+                window={WINDOW}
+            >
+                <HappyAgentTaskContentPage
+                    {...editable}
+                    {...KINDS.document}
+                    imageTile={{ emoji: "🚀" }}
+                    title="Launch plan"
+                >
+                    {document(false)}
+                </HappyAgentTaskContentPage>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A todo list without a picture of its own wears its kind's mark."
+                label="Todo list"
+                number="02"
+                screen="02-todo-list-1100x640"
+                window={WINDOW}
+            >
+                <HappyAgentTaskContentPage {...editable} {...KINDS.todoList} title="Offsite">
+                    {list(false)}
+                </HappyAgentTaskContentPage>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Not named yet: a placeholder stands in until someone types a name or the server gives it one."
+                label="No name yet"
+                number="03"
+                screen="03-unnamed-1100x640"
+                window={WINDOW}
+            >
+                <HappyAgentTaskContentPage {...editable} {...KINDS.document}>
+                    {document(false)}
+                </HappyAgentTaskContentPage>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Someone who may only view it: no field, checkbox, drag or delete, and nothing to rename."
+                label="View only"
+                number="04"
+                screen="04-view-only-1100x640"
+                window={WINDOW}
+            >
+                <HappyAgentTaskContentPage {...KINDS.todoList} title="Offsite">
+                    {list(true)}
+                </HappyAgentTaskContentPage>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The task's conversation beside it, before its first message."
+                label="Conversation beside it"
+                number="05"
+                screen="05-conversation-1280x720"
+                window={WIDE}
+            >
+                <TaskLayout
+                    defaultSize={{ kind: "ratio", main: 2, side: 1 }}
+                    main={
+                        <HappyAgentTaskContentPage
+                            {...editable}
+                            {...KINDS.todoList}
+                            title="Offsite"
+                        >
+                            {list(false)}
+                        </HappyAgentTaskContentPage>
+                    }
+                    onSideCollapsedChange={noop}
+                    side={
+                        <HappyAgentTaskContentChatEmpty
+                            onSuggestionChoose={noop}
+                            suggestions={[chat.todoList.first, chat.todoList.breakDown]}
+                            suggestionsLabel={chat.suggestions}
+                            text={chat.todoList.emptyWrite}
+                        />
+                    }
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="What the server refused is said over the content; what was written can be copied."
+                label="Not saved"
+                number="06"
+                screen="06-not-saved-1100x640"
+                window={WINDOW}
+            >
+                <HappyAgentTaskContentPage
+                    {...KINDS.document}
+                    title="Launch plan"
+                    unsaved={{ onCopy: noop, onDismiss: noop }}
+                >
+                    {document(true)}
+                </HappyAgentTaskContentPage>
+            </FullScreenSpecimen>
+        </ComponentPage>
+    );
+}

@@ -197,6 +197,7 @@
 @import "./styles/happy-agent-artifacts.css";
 @import "./styles/happy-agent-spaces.css";
 @import "./styles/happy-server-projects.css";
+@import "./styles/happy-task-content.css";
 @import "./pages/spaces/space-frame.css";
 @import "./styles/happy-agent-plugins.css";
 @import "./styles/team-computers-dialog.css";
@@ -242,6 +243,7 @@
 @import "./styles/happy-agent-surfaces.css";
 @import "./styles/composer-message-bar.css";
 @import "./styles/happy-messaging.css";
+@import "./styles/chat-wallpaper.css";
 @import "./styles/happy-agent-calendar.css";
 @import "./styles/happy-agent-vault.css";
 @import "./styles/happy-agent-files.css";

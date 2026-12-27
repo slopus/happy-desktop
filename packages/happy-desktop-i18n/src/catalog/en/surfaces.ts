@@ -561,6 +561,7 @@ export default source({
         completedLabel: "Completed todos",
         add: "Add a todo",
         empty: "Nothing here yet. What needs doing?",
+        emptyReadOnly: "Nothing here yet.",
         listLabel: "Todos",
     },
     calendar: {

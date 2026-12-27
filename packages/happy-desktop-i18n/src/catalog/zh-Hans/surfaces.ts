@@ -537,6 +537,7 @@ export default translation<"zh-Hans", typeof en>()({
         completedLabel: "已完成的待办",
         add: "添加待办",
         empty: "这里还没有内容。有什么要做的？",
+        emptyReadOnly: "这里还没有内容。",
         listLabel: "待办",
     },
     calendar: {

@@ -169,6 +169,12 @@
     background-size: cover;
 }
 
+/* On the chat wallpaper (chat-wallpaper.css) the page draws it, still, and the
+   cards scroll over it. */
+.happy-agent-todo-surface[data-backdrop="wallpaper"] .happy-agent-todo-surface__scroll {
+    background: none;
+}
+
 .happy-agent-todo-surface__scroll-viewport {
     display: flex;
     flex-direction: column;
@@ -388,6 +394,11 @@
 .happy-agent-todo-row[data-completed] .happy-agent-todo-row__heading-label {
     color: var(--text-secondary);
     font-weight: 500;
+}
+
+/* A todo that can only be read answers to nothing under the pointer. */
+.happy-agent-todo-row[data-read-only]:not([data-kind="heading"]):hover {
+    background: var(--surface);
 }
 
 /* The delete control keeps its lane and appears with the row's hover or focus. */

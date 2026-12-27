@@ -6,12 +6,13 @@ import {
     type HappyAgentNewTabDocument,
     type HappyAgentNewTabSnapshot,
     type HappyAgentNewTabStore,
+    type HappyAgentTaskContentKind,
     type HappyMessagingChannelId,
     type HappyMessagingChannelStore,
     type HappyMessagingSnapshot,
     type HappyMessagingStore,
 } from "happy-desktop-state";
-import type { NewTabFinderProps, NewTabFinderRow } from "happy-desktop-ui";
+import type { NewTabFinderProps, NewTabFinderRow, NewTabCreate } from "happy-desktop-ui";
 import type { CommandPalettePlace } from "./commandPaletteResults";
 
 const NEW_TAB_KEY = "happy.newTab.v1";
@@ -39,6 +40,11 @@ export const newTabStore: HappyAgentNewTabStore = happyAgentNewTabStoreCreate({
     },
 });
 
+/** One thing a New Tab makes: a task that holds content of a kind. */
+export interface NewTabHostCreate extends Omit<NewTabCreate, "onCreate" | "id"> {
+    readonly id: HappyAgentTaskContentKind;
+}
+
 /** What a New Tab needs from the window around it to send and to go somewhere. */
 export interface NewTabHost {
     readonly messaging: HappyMessagingStore;
@@ -51,6 +57,11 @@ export interface NewTabHost {
      * such as a server that keeps no handbook, has its card dimmed.
      */
     readonly places: Partial<Record<CommandPalettePlace, () => void>>;
+    /** What it offers to make besides a conversation, with Thread, Channel and DM. */
+    readonly create?: readonly NewTabHostCreate[];
+    /** Why the last of those was not made, and the draft it was asked from. */
+    readonly createFailure?: { readonly scope: string; readonly message: string };
+    readonly createFailureDismiss?: () => void;
 }
 
 /** How many recent conversations a finder lists before anything is typed. */

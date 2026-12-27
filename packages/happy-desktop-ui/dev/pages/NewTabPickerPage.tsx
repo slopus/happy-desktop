@@ -8,6 +8,7 @@ import { HappyAgentSessionControls } from "../../src/HappyAgentSessionControls";
 import {
     NewTabComposerTarget,
     NewTabPicker,
+    type NewTabCreate,
     type NewTabFinderProps,
     type NewTabFinderRow,
     type NewTabGoTo,
@@ -74,6 +75,34 @@ const GO_TO: readonly NewTabGoTo[] = [
         icon: "feed",
         onOpen: noop,
     },
+];
+
+const CREATE: readonly NewTabCreate[] = [
+    {
+        id: "document",
+        animation: "hatching-chick",
+        label: "Document",
+        detail: "Write together",
+        onCreate: noop,
+    },
+    {
+        id: "todo-list",
+        animation: "confetti-ball",
+        label: "Todo list",
+        detail: "Tick off together",
+        onCreate: noop,
+    },
+];
+
+/** Made-up kinds, to see the group with one more than a row holds and with three rows of them. */
+const CREATE_MORE: readonly NewTabCreate[] = [
+    ...CREATE,
+    { ...CREATE[0]!, id: "made-up-3", animation: "owl", label: "Third kind", detail: "Made up" },
+    { ...CREATE[0]!, id: "made-up-4", animation: "tickets", label: "Fourth kind" },
+    { ...CREATE[0]!, id: "made-up-5", animation: "llama", label: "A kind with a long name" },
+    { ...CREATE[0]!, id: "made-up-6", animation: "sparkles", label: "Sixth kind" },
+    { ...CREATE[0]!, id: "made-up-7", animation: "magic-wand", label: "Seventh kind" },
+    { ...CREATE[0]!, id: "made-up-8", animation: "cloud-variation", label: "Eighth kind" },
 ];
 
 const CHANNELS: readonly NewTabFinderRow[] = [
@@ -349,6 +378,59 @@ export function NewTabPickerPage() {
                     {region(newTabScreen(picker("thread"), {}), mode)}
                 </Specimen>
             ))}
+            {(["light", "dark"] as const).map((mode) => (
+                <Specimen
+                    detail={`${mode} · a server with documents and todo lists · two cards that make one at once, on every kind, never chosen`}
+                    key={`create-${mode}`}
+                    label={`With things to make · ${mode}`}
+                    number={next()}
+                    stage="app"
+                >
+                    {region(newTabScreen({ ...picker("thread"), create: CREATE }, {}), mode, {
+                        width: 1000,
+                        height: 760,
+                    })}
+                </Specimen>
+            ))}
+            {([3, 8] as const).flatMap((count) =>
+                (["light", "dark"] as const).map((mode) => (
+                    <Specimen
+                        detail={`${mode} · ${String(count)} things to make, all but two made up · they wrap in the three columns the kinds and the places stand in`}
+                        key={`create-${String(count)}-${mode}`}
+                        label={`${String(count)} things to make · ${mode}`}
+                        number={next()}
+                        stage="app"
+                    >
+                        {region(
+                            newTabScreen(
+                                { ...picker("thread"), create: CREATE_MORE.slice(0, count) },
+                                {},
+                            ),
+                            mode,
+                            { width: 1000, height: 880 },
+                        )}
+                    </Specimen>
+                )),
+            )}
+            <Specimen
+                detail="light · Channel · a document that was not made · the reason in the lede's own two lines"
+                label="Not made · light"
+                number={next()}
+                stage="app"
+            >
+                {region(
+                    newTabScreen(
+                        {
+                            ...picker("channel"),
+                            create: CREATE,
+                            createError: "You may not make documents on this server.",
+                        },
+                        {},
+                    ),
+                    "light",
+                    { width: 1000, height: 760 },
+                )}
+            </Specimen>
             <Specimen
                 detail="light · Channel · nothing typed · New channel, then recent channels · nothing picked yet"
                 label="Channel · recents · light"

@@ -290,6 +290,14 @@ export type SidebarItem = {
      */
     voiceFocus?: boolean;
     /**
+     * A small glyph right after the name for what kind of thing the row is,
+     * where its own picture does not say so. It stands before `mark`.
+     */
+    kindMark?: {
+        icon: IconName;
+        label: string;
+    };
+    /**
      * A small glyph after the name for something the row's place is, such as
      * a lock on an automaton only some people see, with what it means in a
      * tooltip: `label`, and `detail` quieter under it.
@@ -3050,7 +3058,8 @@ function SidebarRow({
                                so what it carries after it would be pushed to the far
                                edge beside the row's report. The name and its marks
                                share one run instead, and the run takes the space. */
-                            !lanes && (item().mark || item().tag || item().voiceFocus) ? (
+                            !lanes &&
+                            (item().kindMark || item().mark || item().tag || item().voiceFocus) ? (
                                 <span
                                     className="happy-sidebar__item-name"
                                     data-happy-desktop-ui="sidebar-item-name"
@@ -3170,6 +3179,18 @@ function SidebarRow({
                                         item().label
                                     )}
                                 </span>
+                                {item().kindMark ? (
+                                    <span
+                                        aria-label={item().kindMark!.label}
+                                        className="happy-sidebar__item-mark"
+                                        data-happy-desktop-ui="sidebar-item-kind-mark"
+                                        data-testid="sidebar-item-kind-mark"
+                                        role="img"
+                                        title={item().kindMark!.label}
+                                    >
+                                        <Icon name={item().kindMark!.icon} size={12} />
+                                    </span>
+                                ) : null}
                                 {item().mark ? (
                                     // The row's own `title` precedent: a bubble would be clipped
                                     // by the list's scrollport and drawn under the next row.

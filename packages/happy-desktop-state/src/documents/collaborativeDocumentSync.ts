@@ -149,6 +149,11 @@ export interface CollaborativeDocumentSyncDeps {
      * for it.
      */
     readonly created?: Promise<void>;
+    /**
+     * Told of the reader's changes the server refused, and those written over
+     * them, as they are dropped, and why: the last anyone here holds of them.
+     */
+    readonly refused?: (updates: readonly Uint8Array[], error: unknown) => void;
 }
 
 /** The origin of every change this driver applies to the document from elsewhere. */
@@ -450,6 +455,8 @@ export function collaborativeDocumentSyncCreate(
                     changed();
                 } catch (sendError) {
                     if (disposed || life.signal.aborted) return;
+                    if (refusal(sendError))
+                        deps.refused?.([base64Decode(request.update), ...pending], sendError);
                     if (notFound(sendError)) {
                         missing = true;
                         sending = undefined;

@@ -292,12 +292,25 @@ function NewTabPage(
                 >
                     {heading.title}
                 </h1>
-                <p
-                    className="happy-agent-create-task__lede"
-                    data-happy-desktop-ui="happy-agent-create-task-lede"
-                >
-                    {heading.lede}
-                </p>
+                {props.newTab.createError === undefined ? (
+                    <p
+                        className="happy-agent-create-task__lede"
+                        data-happy-desktop-ui="happy-agent-create-task-lede"
+                    >
+                        {heading.lede}
+                    </p>
+                ) : (
+                    // In the room every lede is given, so saying it moves nothing.
+                    <p
+                        className="happy-agent-create-task__lede"
+                        data-error=""
+                        data-happy-desktop-ui="happy-agent-create-task-lede"
+                        role="alert"
+                        title={props.newTab.createError}
+                    >
+                        {props.newTab.createError}
+                    </p>
+                )}
             </header>
             <NewTabPicker
                 {...props.newTab}

@@ -1,0 +1,40 @@
+import { translation } from "../../message.js";
+import type en from "../en/documents.js";
+
+export default translation<"fr", typeof en>()({
+    document: "Document",
+    todoList: "Liste de tâches",
+    newDocumentDetail: "Écrire à plusieurs",
+    newTodoListDetail: "Cocher à plusieurs",
+    untitledDocument: "Document sans titre",
+    untitledTodoList: "Liste sans titre",
+    titleLabel: "Titre",
+    changePicture: "Changer l’image",
+    viewOnly: "Lecture seule",
+    unsaved: {
+        message:
+            "Vos dernières modifications n’ont pas été enregistrées. Vous pouvez copier ce que vous avez écrit.",
+        copy: "Copier mon texte",
+    },
+    chat: {
+        title: "Agent",
+        suggestions: "Suggestions",
+        document: {
+            emptyWrite: "Posez une question sur ce document ou faites-le modifier pour vous.",
+            emptyRead: "Posez n’importe quelle question sur ce document.",
+            summarize: "Résume ce document",
+            proofread: "Corrige l’orthographe et la grammaire",
+            outline: "Propose un plan pour commencer",
+            questions: "Liste les questions ouvertes qu’il contient",
+            explain: "Explique simplement les points principaux",
+        },
+        todoList: {
+            emptyWrite: "Posez une question sur cette liste ou faites-la modifier pour vous.",
+            emptyRead: "Posez n’importe quelle question sur cette liste.",
+            first: "Que faut-il faire en premier ?",
+            breakDown: "Découpe la première tâche en étapes",
+            group: "Regroupe les tâches sous des titres",
+            left: "Résume ce qu’il reste à faire",
+        },
+    },
+});

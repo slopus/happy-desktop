@@ -88,6 +88,11 @@ export interface DocumentEditorProps {
      * host's own link handling. Absent, a link opens in a new browsing context.
      */
     onLinkOpen?: (url: string) => void;
+    /**
+     * Whether the reader may write in it. Turned off, it is the same document
+     * to read, with none of the menus and no invitation to write; it can be
+     * turned either way while the document is open.
+     */
     editable?: boolean;
     /**
      * Whether the editor is the window's place to type: a character typed
@@ -164,6 +169,7 @@ function placeholders() {
  */
 export function DocumentEditor(props: DocumentEditorProps) {
     const linkOpen = props.onLinkOpen ?? documentLinkOpenDefault;
+    const editable = props.editable ?? true;
     // Identity contract: the Awareness instance and editor must be recreated
     // exactly when the underlying Y.Doc changes, never on ordinary re-renders,
     // or carets and undo history would reset while typing.
@@ -273,7 +279,11 @@ export function DocumentEditor(props: DocumentEditorProps) {
 
     /** The editable element itself, for the window's place to type. */
     const writing = useRef<HTMLElement | null>(null);
-    useFocusOnType(writing, props.focusOnType === true, props.focusKey);
+    useFocusOnType(
+        writing,
+        editable && props.focusOnType === true,
+        editable ? props.focusKey : undefined,
+    );
     const containerAttach = (element: HTMLDivElement | null) => {
         writing.current = element?.querySelector<HTMLElement>(".bn-editor") ?? null;
     };
@@ -283,6 +293,7 @@ export function DocumentEditor(props: DocumentEditorProps) {
         <div
             className="happy-document-editor"
             data-happy-desktop-ui="document-editor"
+            data-read-only={editable ? undefined : ""}
             onClick={(event) => {
                 const link =
                     event.target instanceof Element
@@ -300,7 +311,7 @@ export function DocumentEditor(props: DocumentEditorProps) {
             <BlockNoteViewRaw
                 comments={false}
                 data-testid={props["data-testid"]}
-                editable={props.editable ?? true}
+                editable={editable}
                 editor={editor}
                 emojiPicker={false}
                 filePanel={false}
@@ -311,16 +322,22 @@ export function DocumentEditor(props: DocumentEditorProps) {
                 slashMenu={false}
                 tableHandles={false}
             >
-                <FormattingToolbarController formattingToolbar={DocumentFormattingToolbar} />
-                <DocumentLinkOpenContext value={linkOpen}>
-                    <LinkToolbarController linkToolbar={DocumentLinkToolbar} />
-                </DocumentLinkOpenContext>
-                <SideMenuController sideMenu={DocumentSideMenu} />
-                <SuggestionMenuController
-                    getItems={slashItems}
-                    suggestionMenuComponent={DocumentSlashMenu}
-                    triggerCharacter="/"
-                />
+                {editable ? (
+                    <>
+                        <FormattingToolbarController
+                            formattingToolbar={DocumentFormattingToolbar}
+                        />
+                        <DocumentLinkOpenContext value={linkOpen}>
+                            <LinkToolbarController linkToolbar={DocumentLinkToolbar} />
+                        </DocumentLinkOpenContext>
+                        <SideMenuController sideMenu={DocumentSideMenu} />
+                        <SuggestionMenuController
+                            getItems={slashItems}
+                            suggestionMenuComponent={DocumentSlashMenu}
+                            triggerCharacter="/"
+                        />
+                    </>
+                ) : null}
             </BlockNoteViewRaw>
         </div>
     );

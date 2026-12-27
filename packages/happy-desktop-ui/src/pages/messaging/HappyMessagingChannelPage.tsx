@@ -537,7 +537,9 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
               };
     return (
         <div
-            className={["happy-messaging-channel", props.className].filter(Boolean).join(" ")}
+            className={["happy-messaging-channel happy-chat-wallpaper", props.className]
+                .filter(Boolean)
+                .join(" ")}
             data-happy-desktop-ui="messaging-channel"
             data-testid={props["data-testid"]}
             onKeyDown={(event) => {

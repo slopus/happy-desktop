@@ -48,6 +48,7 @@ import {
     type LottieSceneName,
 } from "happy-desktop-ui";
 import { APP_SHORTCUTS } from "./appShortcuts";
+import { taskContentKindOf, taskNameShown } from "./taskContentKinds";
 import { happyAgentSettingsCategoryAvailable } from "./happyAgentSettingsCategoryAvailable";
 
 /**
@@ -778,6 +779,8 @@ function taskGlyph(task: HappyAgentTask): CommandPaletteGlyph {
             imageUrl: task.avatar.url,
             ...(task.avatar.icon ? { imageTile: happyAgentEntityTile(task.avatar.icon) } : {}),
         };
+    const content = taskContentKindOf(task);
+    if (content) return { kind: "icon", name: content.icon };
     const owner = task.owner;
     return {
         kind: "avatar",
@@ -913,8 +916,7 @@ function workOffers(context: CommandPaletteContext): WorkOffer[] {
             row: {
                 kind: "command",
                 id: `task:${task.id}`,
-                // A draft is a New Tab: its name is only a placeholder.
-                title: task.draft === true ? t().app.newTabFlow.title : task.name,
+                title: taskNameShown(task).label,
                 meta: task.archived
                     ? t().app.palette.archivedTask
                     : !joined.has(task.id)

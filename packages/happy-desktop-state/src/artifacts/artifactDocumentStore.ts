@@ -101,6 +101,8 @@ export interface HappyAgentSurfaceDocumentDeps {
      * writing at once, empty; sending and subscribing wait for it.
      */
     readonly surfaceCreated?: Promise<void>;
+    /** Told of the reader's changes the server refused, as they are dropped, and why. */
+    readonly refused?: (updates: readonly Uint8Array[], error: unknown) => void;
 }
 
 function notFound(error: unknown): boolean {
@@ -210,6 +212,7 @@ export function happyAgentSurfaceDocumentStoreCreate(
         changed: () => publish(),
         ...(deps.now === undefined ? {} : { now: deps.now }),
         ...(deps.surfaceCreated === undefined ? {} : { created: deps.surfaceCreated }),
+        ...(deps.refused === undefined ? {} : { refused: deps.refused }),
     });
     let snapshot = snapshotOf();
 

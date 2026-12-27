@@ -155,6 +155,7 @@ import type {
     ChatElement,
     ConnectHappyAgentOptions,
     CreateSessionInput,
+    CreateTaskContent,
     CreateTaskMode,
     DraftUpdate,
     GroupDelta,
@@ -6168,6 +6169,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                                       agentId: item.agentId,
                                       mutationId: item.id,
                                       ...(item.draft ? { draft: true } : {}),
+                                      ...(item.content
+                                          ? {
+                                                about: { kind: item.content.kind },
+                                                ...(item.content.private ? { private: true } : {}),
+                                            }
+                                          : {}),
                                       ...(item.name === undefined ? {} : { name: item.name }),
                                   },
                                   { signal },
@@ -6215,6 +6222,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                             item.mode,
                             item.draft,
                             undefined,
+                            item.content,
                             item,
                         ).task.catch(() => undefined);
                     return;
@@ -6421,6 +6429,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         mode?: CreateTaskMode,
         draft?: boolean,
         first?: CloudFirstMessage,
+        content?: CreateTaskContent,
         restored?: Extract<CloudOutgoing, { kind: "task" }>,
         homeCardId?: string,
     ): TaskCreationRequest => {
@@ -6436,6 +6445,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         const optimistic: TaskCreation = {
             membershipObserved: false,
             task: {
+                ...(content === undefined
+                    ? {}
+                    : { about: { kind: content.kind, id: agentId, format: content.format } }),
+                ...(content?.private === true ? { private: true } : {}),
                 agent: {
                     id: agentId,
                     workspaceId,
@@ -6510,6 +6523,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             ...(name === undefined ? {} : { name }),
             ...(mode === undefined ? {} : { mode }),
             ...(draft === undefined ? {} : { draft }),
+            ...(content === undefined ? {} : { content }),
         };
         let initial: CloudOutgoing | undefined;
         if (happyCloud && first && config) {
@@ -8180,7 +8194,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         },
         createTask,
         startHomeCard: (cardId, title, mode) =>
-            createTask(title, mode, false, undefined, undefined, cardId),
+            createTask(title, mode, false, undefined, undefined, undefined, cardId),
         renameTask(taskId, name) {
             const mutationId = nextId();
             return mutation(

@@ -650,6 +650,7 @@ export default translation<"pl", typeof en>()({
         completedLabel: "Ukończone zadania",
         add: "Dodaj zadanie",
         empty: "Na razie nic tu nie ma. Co trzeba zrobić?",
+        emptyReadOnly: "Nic tu jeszcze nie ma.",
         listLabel: "Zadania",
     },
     calendar: {

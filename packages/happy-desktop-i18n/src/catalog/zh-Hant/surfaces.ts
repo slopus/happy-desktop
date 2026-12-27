@@ -537,6 +537,7 @@ export default translation<"zh-Hant", typeof en>()({
         completedLabel: "已完成的待辦事項",
         add: "加入待辦事項",
         empty: "這裡還沒有內容。有什麼要做的？",
+        emptyReadOnly: "這裡還沒有內容。",
         listLabel: "待辦事項",
     },
     calendar: {

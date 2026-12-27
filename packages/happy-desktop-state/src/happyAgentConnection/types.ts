@@ -35,6 +35,7 @@ import type {
     Project,
     SlashCommand,
     Task,
+    TaskAbout,
 } from "happy-desktop-client";
 import type {
     ConversationGenUiCard,
@@ -983,6 +984,8 @@ export interface TaskOwner {
  */
 export interface TaskGroup {
     id: string;
+    /** What it holds besides its conversation; absent for a plain task. */
+    about?: TaskAbout;
     /** The task's dedicated workspace, which is what its conversation addresses. */
     workspaceId: string;
     name: string;
@@ -1441,6 +1444,13 @@ export interface HappyAgentTeamRoster {
     readonly members: readonly HappyAgentTeammate[];
 }
 
+/** The content a task is made with, and whether the task is private from the start. */
+export interface CreateTaskContent {
+    readonly kind: string;
+    readonly format: number;
+    readonly private: boolean;
+}
+
 export interface HappyAgentConnection {
     /** Shared authoritative transport input for this connection's feature stores. */
     readonly sync: HappyAgentSync;
@@ -1650,13 +1660,15 @@ export interface HappyAgentConnection {
      * Publishes the task, membership and agent synchronously. Writes wait for
      * creation and use `mode`; a refusal removes the placeholder before rejection.
      * A `draft` is made without being started and stays the caller's alone until
-     * their first message to its agent publishes it.
+     * their first message to its agent publishes it. `content` makes it hold
+     * empty content of a kind, whose first title or words publish it too.
      */
     createTask(
         name?: string,
         mode?: CreateTaskMode,
         draft?: boolean,
         first?: CloudFirstMessage,
+        content?: CreateTaskContent,
     ): TaskCreationRequest;
     /**
      * Starts a chat from one of the server's home cards, as `createTask` does

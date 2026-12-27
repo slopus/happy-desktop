@@ -71,6 +71,9 @@ export type HappyCloudEventType =
     | "spaces.changed"
     /** A Happy Cloud server project was made or its avatar changed (`features.projects`). */
     | "projects.changed"
+    /** A todo of a task's todo list was made or changed (`features.documents`). */
+    | "todoList.todo.created"
+    | "todoList.todo.updated"
     | "sidebar.updated"
     | "widget.updated"
     | "stickers.updated"

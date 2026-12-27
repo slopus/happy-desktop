@@ -22,6 +22,8 @@ export interface HappyAgentTodoRowProps {
     author?: HappyAgentSurfacePersonView;
     /** The text being typed while the todo is edited in place; absent otherwise. */
     editing?: string;
+    /** The todo can only be read: its text is words, and it carries no control. */
+    readOnly?: boolean;
     onCompletedChange: (completed: boolean) => void;
     onEditStart: () => void;
     onEditTextChange: (text: string) => void;
@@ -53,8 +55,9 @@ export function HappyAgentTodoRow(props: HappyAgentTodoRowProps) {
             data-editing={props.editing !== undefined ? "" : undefined}
             data-happy-desktop-ui="happy-agent-todo-row"
             data-kind={heading === undefined ? "todo" : "heading"}
+            data-read-only={props.readOnly ? "" : undefined}
         >
-            {heading === undefined ? (
+            {heading === undefined && !props.readOnly ? (
                 <span className="happy-agent-todo-row__check" {...REORDERING_LIST_STATIC}>
                     <Checkbox
                         aria-label={
@@ -90,6 +93,18 @@ export function HappyAgentTodoRow(props: HappyAgentTodoRowProps) {
                     type="text"
                     value={props.editing}
                 />
+            ) : props.readOnly ? (
+                heading === undefined ? (
+                    <span className="happy-agent-todo-row__text" title={props.text}>
+                        {props.text}
+                    </span>
+                ) : (
+                    <h2 className="happy-agent-todo-row__heading">
+                        <span className="happy-agent-todo-row__heading-label" title={heading}>
+                            {heading}
+                        </span>
+                    </h2>
+                )
             ) : heading === undefined ? (
                 <button
                     className="happy-agent-todo-row__text"
@@ -133,20 +148,22 @@ export function HappyAgentTodoRow(props: HappyAgentTodoRowProps) {
                     </PersonOpenButton>
                 </Tooltip>
             ) : null}
-            <Button
-                {...REORDERING_LIST_STATIC}
-                aria-label={
-                    heading === undefined
-                        ? words.delete({ text: props.text })
-                        : words.deleteHeading({ heading })
-                }
-                className="happy-agent-todo-row__delete"
-                icon="trash"
-                iconOnly
-                onClick={props.onDelete}
-                size="small"
-                variant="ghost"
-            />
+            {props.readOnly ? null : (
+                <Button
+                    {...REORDERING_LIST_STATIC}
+                    aria-label={
+                        heading === undefined
+                            ? words.delete({ text: props.text })
+                            : words.deleteHeading({ heading })
+                    }
+                    className="happy-agent-todo-row__delete"
+                    icon="trash"
+                    iconOnly
+                    onClick={props.onDelete}
+                    size="small"
+                    variant="ghost"
+                />
+            )}
         </div>
     );
 }

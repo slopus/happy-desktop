@@ -413,6 +413,7 @@ function taskProject(task: TaskGroup): HappyAgentTask {
     const value: HappyAgentTask = {
         id: task.id as HappyAgentTaskId,
         workspaceId: task.workspaceId as HappyAgentWorktreeId,
+        ...(task.about === undefined ? {} : { about: task.about }),
         name: task.name,
         ...(task.shortName === undefined ? {} : { shortName: task.shortName }),
         conversation: happyAgentConversationSummaryProject(conversation),

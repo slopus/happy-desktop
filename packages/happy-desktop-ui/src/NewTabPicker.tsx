@@ -25,6 +25,21 @@ export type NewTabGoTo = {
     readonly onOpen: () => void;
 };
 
+/**
+ * One thing a New Tab makes at once, such as a document. Its card stands with
+ * Thread, Channel and DM on every kind, but is a button and never chosen.
+ */
+export type NewTabCreate = {
+    readonly id: string;
+    readonly label: string;
+    readonly detail: string;
+    readonly animation: LottieSceneName;
+    /** Why this person may not make one: the card stays, dimmed and saying so. */
+    readonly unavailable?: string;
+    /** Makes it. `shown` says whether the page that asked is still on screen. */
+    readonly onCreate: (shown: () => boolean) => void;
+};
+
 /** One channel, direct message or person a finder lists. */
 export type NewTabFinderRow = {
     readonly id: string;
@@ -73,6 +88,10 @@ export type NewTabPickerProps = {
      * keeps its shape.
      */
     readonly messagingUnavailable?: string;
+    /** What else can be started here, made with one press; none, and no row for it. */
+    readonly create?: readonly NewTabCreate[];
+    /** Why the last of `create` was not made; the page says it in place of its lede. */
+    readonly createError?: string;
     /** The Thread page's places to go: Spaces, Plugins, Automations. */
     readonly goTo: readonly NewTabGoTo[];
     /** Held under the places on the Thread page, such as a private thread's timer. */
@@ -247,7 +266,9 @@ function NewTabFinder(props: NewTabFinderProps & { readonly kind: NewTabKind }) 
  * composer.
  *
  * Two groups. The first chooses what the composer below writes: a Thread with
- * an agent, a message in a Channel, or a DM. The second is one slot of fixed
+ * an agent, a message in a Channel, or a DM; under those three, on every kind,
+ * stand the things made with one press, a document or a todo list, where the
+ * server keeps them. The second is one slot of fixed
  * size under it: on Thread, the places a tab can turn into instead (Spaces,
  * Plugins, Automations); on Channel and DM, a finder whose pick is where the
  * message goes. Neither group changes size or position with the choice, so
@@ -264,44 +285,78 @@ export function NewTabPicker(props: NewTabPickerProps) {
             data-testid={props["data-testid"]}
             style={props.style}
         >
-            <div
-                aria-label={t().shell.newTabPicker.start}
-                className="happy-new-tab__kinds"
-                data-happy-desktop-ui="new-tab-kinds"
-                role="radiogroup"
-            >
-                {kinds().map((entry) => {
-                    const unavailable =
-                        entry.kind !== "thread" ? props.messagingUnavailable : undefined;
-                    return (
-                        <button
-                            aria-checked={props.kind === entry.kind}
-                            className="happy-new-tab__card"
-                            data-happy-desktop-ui="new-tab-kind"
-                            data-kind={entry.kind}
-                            data-selected={props.kind === entry.kind ? "" : undefined}
-                            disabled={unavailable !== undefined}
-                            key={entry.kind}
-                            onClick={() => props.onKindChange(entry.kind)}
-                            role="radio"
-                            title={unavailable}
-                            type="button"
-                        >
-                            <span className="happy-new-tab__card-mark" aria-hidden="true">
-                                <CardScene
-                                    chosen={props.kind === entry.kind}
-                                    name={entry.animation}
-                                />
-                            </span>
-                            <span className="happy-new-tab__card-lines">
-                                <span className="happy-new-tab__card-label">{entry.label}</span>
-                                <span className="happy-new-tab__card-detail">
-                                    {unavailable ?? entry.detail}
+            <div className="happy-new-tab__start">
+                <div
+                    aria-label={t().shell.newTabPicker.start}
+                    className="happy-new-tab__kinds"
+                    data-happy-desktop-ui="new-tab-kinds"
+                    role="radiogroup"
+                >
+                    {kinds().map((entry) => {
+                        const unavailable =
+                            entry.kind !== "thread" ? props.messagingUnavailable : undefined;
+                        return (
+                            <button
+                                aria-checked={props.kind === entry.kind}
+                                className="happy-new-tab__card"
+                                data-happy-desktop-ui="new-tab-kind"
+                                data-kind={entry.kind}
+                                data-selected={props.kind === entry.kind ? "" : undefined}
+                                disabled={unavailable !== undefined}
+                                key={entry.kind}
+                                onClick={() => props.onKindChange(entry.kind)}
+                                role="radio"
+                                title={unavailable}
+                                type="button"
+                            >
+                                <span className="happy-new-tab__card-mark" aria-hidden="true">
+                                    <CardScene
+                                        chosen={props.kind === entry.kind}
+                                        name={entry.animation}
+                                    />
                                 </span>
-                            </span>
-                        </button>
-                    );
-                })}
+                                <span className="happy-new-tab__card-lines">
+                                    <span className="happy-new-tab__card-label">{entry.label}</span>
+                                    <span className="happy-new-tab__card-detail">
+                                        {unavailable ?? entry.detail}
+                                    </span>
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+                {props.create && props.create.length > 0 ? (
+                    <div className="happy-new-tab__creates" data-happy-desktop-ui="new-tab-creates">
+                        {props.create.map((entry) => (
+                            <button
+                                className="happy-new-tab__card"
+                                data-create={entry.id}
+                                data-happy-desktop-ui="new-tab-create"
+                                disabled={entry.unavailable !== undefined}
+                                key={entry.id}
+                                onClick={(event) => {
+                                    const card = event.currentTarget;
+                                    entry.onCreate(() => card.isConnected);
+                                }}
+                                title={entry.unavailable}
+                                type="button"
+                            >
+                                <span className="happy-new-tab__card-mark" aria-hidden="true">
+                                    <CardScene name={entry.animation} />
+                                </span>
+                                <span className="happy-new-tab__card-lines">
+                                    <span className="happy-new-tab__card-label">{entry.label}</span>
+                                    <span className="happy-new-tab__card-detail">
+                                        {entry.unavailable ?? entry.detail}
+                                    </span>
+                                </span>
+                                <span className="happy-new-tab__card-arrow" aria-hidden="true">
+                                    <Icon name="plus" size={14} />
+                                </span>
+                            </button>
+                        ))}
+                    </div>
+                ) : null}
             </div>
             <div className="happy-new-tab__slot" data-happy-desktop-ui="new-tab-slot">
                 {props.kind === "thread" ? (

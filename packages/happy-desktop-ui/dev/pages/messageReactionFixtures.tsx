@@ -244,7 +244,9 @@ export function ReactionsTranscript(props: {
         <ThemeScope mode={props.mode}>
             <WindowOverlayHostContext value={overlays}>
                 <div
-                    className={props.people ? "happy-messaging-channel" : undefined}
+                    className={
+                        props.people ? "happy-messaging-channel happy-chat-wallpaper" : undefined
+                    }
                     style={{ display: "flex", flex: 1, width: "100%", height: "100%", minWidth: 0 }}
                 >
                     <ConversationView

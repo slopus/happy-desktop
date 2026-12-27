@@ -665,6 +665,7 @@ export {
     type NewTabComposerTargetProps,
     type NewTabFinderProps,
     type NewTabFinderRow,
+    type NewTabCreate,
     type NewTabGoTo,
     type NewTabKind,
     type NewTabPickerProps,
@@ -1430,6 +1431,14 @@ export {
     type HappyAgentServerProjectPageProps,
     type HappyAgentServerProjectView,
 } from "./pages/serverProjects/HappyAgentServerProjectPage";
+export {
+    HappyAgentTaskContentPage,
+    type HappyAgentTaskContentPageProps,
+} from "./pages/taskContent/HappyAgentTaskContentPage";
+export {
+    HappyAgentTaskContentChatEmpty,
+    type HappyAgentTaskContentChatEmptyProps,
+} from "./pages/taskContent/HappyAgentTaskContentChatEmpty";
 export { REORDERING_LIST_STATIC, ReorderingList, type ReorderingListProps } from "./ReorderingList";
 export {
     SurfaceAvatar,

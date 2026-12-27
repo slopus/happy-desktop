@@ -549,6 +549,7 @@ export default translation<"ja", typeof en>()({
         completedLabel: "完了済みのToDo",
         add: "ToDoを追加",
         empty: "まだ何もありません。やるべきことは？",
+        emptyReadOnly: "まだ何もありません。",
         listLabel: "ToDo",
     },
     calendar: {

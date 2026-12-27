@@ -576,6 +576,7 @@ export default translation<"de", typeof en>()({
         completedLabel: "Erledigte To-dos",
         add: "To-do hinzufügen",
         empty: "Hier ist noch nichts. Was steht an?",
+        emptyReadOnly: "Noch nichts hier.",
         listLabel: "To-dos",
     },
     calendar: {

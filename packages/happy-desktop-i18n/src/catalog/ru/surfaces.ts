@@ -650,6 +650,7 @@ export default translation<"ru", typeof en>()({
         completedLabel: "Выполненные пункты",
         add: "Добавить пункт",
         empty: "Здесь пока пусто. Что нужно сделать?",
+        emptyReadOnly: "Здесь пока ничего нет.",
         listLabel: "Список дел",
     },
     calendar: {

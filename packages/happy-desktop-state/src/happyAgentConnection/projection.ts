@@ -1297,6 +1297,7 @@ export function projectTasks(
                       }),
                 owner: ownerOf(task),
                 ...(task.creatorAgentId == null ? {} : { agentMade: true as const }),
+                ...(task.about == null ? {} : { about: task.about }),
                 // A host that predates owners leaving never says; its owners are all in.
                 ownerLeftAt: task.ownerLeftAt ?? null,
                 ...(task.avatar == null

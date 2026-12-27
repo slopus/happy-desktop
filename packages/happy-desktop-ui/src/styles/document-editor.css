@@ -460,3 +460,10 @@
 .happy-document-editor__side-button[draggable="true"] {
     cursor: grab;
 }
+
+/* A document only to be read says nothing where there is nothing: the
+   placeholders are an invitation to write. */
+.happy-document-editor[data-read-only]
+    .bn-block-content:has(.ProseMirror-trailingBreak:only-child)::after {
+    display: none;
+}

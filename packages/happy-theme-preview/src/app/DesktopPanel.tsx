@@ -211,7 +211,7 @@ export function DesktopPanel(props: { theme: Theme }) {
 function DesktopChannel() {
     const peer = { opens: true, closes: true, face: true, lane: true } as const;
     return (
-        <div className="happy-messaging-channel desktop-channel">
+        <div className="happy-messaging-channel happy-chat-wallpaper desktop-channel">
             <PanelHeader title="Design" />
             <div className="desktop-conversation__messages happy-conversation" data-people="group">
                 <Message

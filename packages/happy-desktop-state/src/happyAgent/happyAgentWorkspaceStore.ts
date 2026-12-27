@@ -1,4 +1,11 @@
 import { agentContextFilePathValid } from "happy-desktop-client";
+import {
+    HAPPY_AGENT_TASK_UNNAMED,
+    happyAgentTaskContentRead,
+    taskContentFormat,
+    type HappyAgentTaskContent,
+    type HappyAgentTaskContentKind,
+} from "../taskContent/taskContentRead.js";
 import type {
     HappyMessagingForwarding,
     HappyMessagingReplying,
@@ -867,6 +874,13 @@ export interface HappyAgentWorkspaceSnapshot {
      * folder a tab defaults to, names the right one.
      */
     readonly layoutOwner?: HappyAgentLayoutOwner;
+    /**
+     * What the open task holds besides its conversation, where its server shows
+     * content: main shows it, and the conversation stands in the side pane.
+     * Absent for a plain task, one of a kind or format this app does not know,
+     * and everything that is not a task's own chat.
+     */
+    readonly taskContent?: HappyAgentTaskContent;
     /** Materialization state for the open conversation; unloaded means none is open. */
     readonly conversation: Loadable<HappyAgentConversationSnapshot>;
     readonly fileTabs: readonly HappyAgentFileTabSnapshot[];
@@ -2478,6 +2492,17 @@ export interface HappyAgentWorkspaceStore {
      */
     taskDraftOpen(text?: string): void;
     /**
+     * Makes a draft task that holds empty content of a kind, or finds the
+     * reader's empty one, and says where to open it. Asked again from the same
+     * `scope`, a New Tab's own draft, before the server answered, it is the one
+     * being made; undefined when none was made, which `taskContents` says why.
+     * It has no name: its server names it from what is written in it.
+     */
+    taskContentMake(
+        kind: HappyAgentTaskContentKind,
+        options: { readonly private: boolean; readonly scope: string },
+    ): Promise<HappyAgentSessionLocation | undefined>;
+    /**
      * Starts a chat from one of the server's home cards: a task named with the
      * card's title, on the reader's default model, whose conversation is
      * reported through `conversationOpenRequested` at once. The server gives
@@ -2777,8 +2802,6 @@ function selectionCreateFields(
  * is owned by the host (the desktop connection loader) and read separately, so
  * this framework-free product store depends only on the injected `HappyAgentWorkspaceClient`.
  */
-/** What the host calls a task nobody has named and its first message has not named yet. */
-const HAPPY_AGENT_TASK_UNNAMED = "New Task";
 
 /** The composer scope of a bot being made; one per workspace, so one id. */
 const BOT_CREATE_COMPOSER_SCOPE = "bot-create";
@@ -2993,6 +3016,7 @@ export function happyAgentWorkspaceStoreCreate(
     let unsubscribeWorkspaceFiles: (() => void) | undefined;
     let unsubscribeComputeRunners: (() => void) | undefined;
     let unsubscribeModels: (() => void) | undefined;
+    let unsubscribeContents: (() => void) | undefined;
     /** True while the drafts re-derive from a catalog the daemon changed, which nobody chose. */
     let draftsCatalogApplying = false;
     /** Ready bytes may have changed while this store had no live file-hint subscription. */
@@ -4130,6 +4154,7 @@ export function happyAgentWorkspaceStoreCreate(
                 : layoutOwnerFind(openId, addressedGroupId),
         );
         panelScopeApply(openId, terminalRefusal, layoutOwner);
+        const taskContent = taskContentOpenOf(layoutOwner);
         // The panel's file is not a second thing to keep in step: it is the one
         // member of the strip placed there, found rather than mirrored.
         const panelFile = fileTabs.find((tab) => tab.placement === "panel");
@@ -4151,6 +4176,8 @@ export function happyAgentWorkspaceStoreCreate(
                 snapshot.list === listSnapshot &&
                 snapshot.conversationDelegated === conversationDelegated &&
                 snapshot.layoutOwner === layoutOwner &&
+                snapshot.taskContent?.kind === taskContent?.kind &&
+                snapshot.taskContent?.agentId === taskContent?.agentId &&
                 snapshot.conversation === conversation &&
                 snapshot.groupComposer === groupComposerDraft &&
                 snapshot.groupSessionDraft === groupSessionDraft &&
@@ -4196,6 +4223,7 @@ export function happyAgentWorkspaceStoreCreate(
                           conversation,
                           conversationDelegated,
                           ...(layoutOwner === undefined ? {} : { layoutOwner }),
+                          ...(taskContent === undefined ? {} : { taskContent }),
                           groupAccess,
                           ...(archiveStatus === undefined ? {} : { archiveStatus }),
                           ...(taskVisiting === undefined ? {} : { taskVisiting }),
@@ -6636,16 +6664,35 @@ export function happyAgentWorkspaceStoreCreate(
         chatId: HappyAgentSessionId,
         groupId?: HappyAgentGroupId,
     ): HappyAgentLayoutOwner | undefined => {
-        const { bots, tasks, taskDirectory } = list.get();
+        const { bots, tasks, taskDirectory, tasksArchived } = list.get();
         const owns = (entry: HappyAgentTask | HappyAgentBotSubtask): boolean =>
             entry.layout !== undefined &&
             entry.conversation.id === chatId &&
             (groupId === undefined || entry.workspaceId === groupId);
-        const task = [...tasks, ...taskDirectory].find(owns);
+        const task =
+            [...tasks, ...taskDirectory].find(owns) ??
+            // An archived task that holds something still shows it, its conversation beside it.
+            tasksArchived.find((entry) => owns(entry) && taskContentOf(entry) !== undefined);
         if (task !== undefined) return { kind: "task", task };
         const subtask = happyAgentBotSubtasks([...bots, ...tasks, ...taskDirectory]).find(owns);
         return subtask === undefined ? undefined : { kind: "subtask", subtask };
     };
+
+    const contents = client.taskContents();
+    /**
+     * What a task holds that is shown here. Until the server first says whether
+     * it shows content, what its tasks say is believed.
+     */
+    const taskContentOf = (task: HappyAgentTask): HappyAgentTaskContent | undefined => {
+        const state = contents?.get();
+        return state !== undefined && (state.enabled || state.loading)
+            ? happyAgentTaskContentRead(task.about)
+            : undefined;
+    };
+    const taskContentOpenOf = (
+        owner: HappyAgentLayoutOwner | undefined,
+    ): HappyAgentTaskContent | undefined =>
+        owner?.kind === "task" ? taskContentOf(owner.task) : undefined;
 
     const panelScopeApply = (
         conversationId: HappyAgentSessionId | undefined,
@@ -6662,6 +6709,7 @@ export function happyAgentWorkspaceStoreCreate(
                 : owner === undefined
                   ? undefined
                   : null,
+            taskContentOpenOf(owner) !== undefined,
         );
     };
 
@@ -7840,15 +7888,18 @@ export function happyAgentWorkspaceStoreCreate(
     /**
      * The reader's empty draft task, if they have one: nothing said in it,
      * nothing written in its composer, and never named. It is the one the host
-     * would answer a new draft with, so it is opened instead.
+     * would answer a new draft with, so it is opened instead. A draft that
+     * holds something is found only by its own `kind`: anything put in it would
+     * have published it.
      */
-    const taskDraftEmptyFind = (): HappyAgentTask | undefined => {
+    const taskDraftEmptyFind = (kind?: HappyAgentTaskContentKind): HappyAgentTask | undefined => {
         const snapshot = list.get();
         return snapshot.tasks.find((task) => {
             const conversationId = task.conversation.id as HappyAgentSessionId;
             return (
                 task.draft === true &&
                 !task.archived &&
+                task.about?.kind === kind &&
                 task.name === HAPPY_AGENT_TASK_UNNAMED &&
                 // A draft's agent has done nothing until its first message.
                 (task.conversation.lastActivityAt ?? task.createdAt) <= task.createdAt &&
@@ -7911,6 +7962,64 @@ export function happyAgentWorkspaceStoreCreate(
                 () => undefined,
             );
         output({ type: "conversationOpenRequested", location });
+    };
+
+    /** Content being made, by the draft it was asked for from and its kind: a second ask waits for it. */
+    const taskContentMakes = new Map<string, Promise<HappyAgentSessionLocation | undefined>>();
+    const taskContentMake = (
+        kind: HappyAgentTaskContentKind,
+        options: { readonly private: boolean; readonly scope: string },
+    ): Promise<HappyAgentSessionLocation | undefined> => {
+        const writer = client.taskContentsWriter();
+        if (disposed || contents === undefined || writer === undefined)
+            return Promise.resolve(undefined);
+        const key = `${options.scope}:${kind}`;
+        const making = taskContentMakes.get(key);
+        if (making !== undefined) return making;
+        contents.makeFailureDismiss();
+        const existing = taskDraftEmptyFind(kind);
+        if (existing !== undefined) {
+            if ((existing.private === true) !== options.private)
+                list.taskPrivateUpdate(existing.id, options.private);
+            writer.titleFocus(existing.conversation.id);
+            return Promise.resolve({
+                groupId: existing.workspaceId,
+                sessionId: existing.conversation.id as HappyAgentSessionId,
+            });
+        }
+        const models = client.models.get();
+        const selection = models.type === "ready" ? models.defaultSelection : undefined;
+        const creating = list.taskCreate({
+            draft: true,
+            content: { kind, format: taskContentFormat(kind), private: options.private },
+            ...(selection === undefined ? {} : { selection }),
+        });
+        const { location } = creating;
+        writer.making(location.sessionId, creating.created);
+        const made = creating.created
+            .then(
+                () => {
+                    writer.titleFocus(location.sessionId);
+                    activityRecord({
+                        kind: "taskCreated",
+                        source: "sidebar",
+                        result: HAPPY_AGENT_ACTION_OK,
+                    });
+                    return location;
+                },
+                (error: unknown) => {
+                    writer.makeFailed({ scope: options.scope, error: happyAgentUserError(error) });
+                    activityRecord({
+                        kind: "taskCreated",
+                        source: "sidebar",
+                        result: happyAgentActionFailed(error),
+                    });
+                    return undefined;
+                },
+            )
+            .finally(() => taskContentMakes.delete(key));
+        taskContentMakes.set(key, made);
+        return made;
     };
 
     const homeCardStart = (cardId: string, title: string): void => {
@@ -9199,6 +9308,8 @@ export function happyAgentWorkspaceStoreCreate(
         // switched on, or a restart onto another configuration — and the open
         // drafts and a conversation still showing the machine's defaults list
         // exactly that. A catalog that moved while nobody watched lands now.
+        // Whether the server shows what a task holds decides what main draws.
+        unsubscribeContents = contents?.subscribe(recompute);
         unsubscribeModels = client.models.subscribe(() => {
             draftsCatalogApply();
             recompute();
@@ -9221,6 +9332,8 @@ export function happyAgentWorkspaceStoreCreate(
         unsubscribeComputeRunners = undefined;
         unsubscribeModels?.();
         unsubscribeModels = undefined;
+        unsubscribeContents?.();
+        unsubscribeContents = undefined;
         fileDocumentsReconcileOnStart = true;
         // A workspace nobody is looking at does not go asking the host what is
         // installed; the next start reads it fresh anyway.
@@ -11224,6 +11337,7 @@ export function happyAgentWorkspaceStoreCreate(
             createDraftOpen("bugReport");
         },
         taskDraftOpen: (text) => taskDraftOpen(text),
+        taskContentMake: (kind, options) => taskContentMake(kind, options),
         homeCardStart,
         taskCreateNameUpdate(name) {
             if (createKindTask(createKind)) createDraftNameUpdate(name);

@@ -628,6 +628,7 @@ export default translation<"es", typeof en>()({
         completedLabel: "Pendientes completados",
         add: "Añadir un pendiente",
         empty: "Aún no hay nada. ¿Qué hay que hacer?",
+        emptyReadOnly: "Aún no hay nada aquí.",
         listLabel: "Pendientes",
     },
     calendar: {

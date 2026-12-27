@@ -540,6 +540,7 @@ export default translation<"ko", typeof en>()({
         completedLabel: "완료된 할 일",
         add: "할 일 추가",
         empty: "아직 아무것도 없어요. 무엇을 해야 하나요?",
+        emptyReadOnly: "아직 아무것도 없어요.",
         listLabel: "할 일",
     },
     calendar: {

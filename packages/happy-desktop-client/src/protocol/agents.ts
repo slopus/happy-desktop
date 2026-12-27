@@ -153,9 +153,25 @@ export const agentEnforcedComputeSchema = Type.Union([
 ]);
 export type AgentEnforcedCompute = Static<typeof agentEnforcedComputeSchema>;
 
+/**
+ * What a Happy Cloud task holds besides its conversation. Kinds are an open set, so a client
+ * takes any and shows a task of one it does not know as the plain task it is.
+ */
+export const taskAboutSchema = Type.Object({
+    /** Such as `document` or `todo_list`. */
+    kind: Type.String(),
+    /** The ID of the task's own agent, which its content is read and written by. */
+    id: Type.String(),
+    /** The version of the kind's content format, from 1: a client opens only those it knows. */
+    format: Type.Optional(Type.Number()),
+});
+export type TaskAbout = Static<typeof taskAboutSchema>;
+
 /** The agent object. */
 export const agentSchema = Type.Recursive((agent) =>
     Type.Object({
+        /** What the task whose own agent this is holds, as its task says it. Happy Cloud only. */
+        about: Type.Optional(Nullable(taskAboutSchema)),
         archivedAt: Nullable(timestampSchema),
         /**
          * When the agent's archive began while it cleans up after itself before it is archived;
