@@ -57,6 +57,8 @@ export type MessageReferenceView =
            * artifact had when a tool call published it, shows that instead.
            */
           readonly reading?: boolean;
+          /** What it names is a vault, though the link may be an older one that names a Surface. */
+          readonly vault?: boolean;
       }
     | { readonly type: "text"; readonly label: string }
     | {

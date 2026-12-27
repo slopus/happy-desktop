@@ -513,6 +513,9 @@ export function messageReferencesCreate(input: {
                     type: "link",
                     label: name.trim() || t().app.references.untitled,
                     busy: false,
+                    ...(input.surfaces?.vaultsOnly && input.surfaces.names.has(reference.id)
+                        ? { vault: true }
+                        : {}),
                 };
             }
             if (reference.kind === "project" && input.serverProjects) {

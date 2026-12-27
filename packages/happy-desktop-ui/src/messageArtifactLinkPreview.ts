@@ -227,9 +227,9 @@ function serverCard(
     return {
         title: preview.title ?? preview.subtitle ?? href,
         ...(description === undefined ? {} : { description }),
-        // The server previews a vault as the Surface it is stored as; its link says it is a vault.
+        // The server previews a vault as the Surface it is stored as.
         glyph:
-            link.type === "reference" && link.reference.kind === "vault"
+            link.type === "reference" && referenceVault(link.reference, references)
                 ? KIND_GLYPHS.vault
                 : SERVER_GLYPHS[preview.type],
         ...(preview.image === undefined
@@ -240,6 +240,14 @@ function serverCard(
               }),
         open,
     };
+}
+
+/** Whether a link names a vault, by its own form or by what the reader's server holds under its id. */
+function referenceVault(reference: HappyReference, references: MessageReferences): boolean {
+    if (reference.kind === "vault") return true;
+    if (reference.kind !== "surface") return false;
+    const view = references.view(reference);
+    return view.type === "link" && view.vault === true;
 }
 
 function cardOf(link: HappyLink, href: string, references: MessageReferences): Card | undefined {
@@ -255,14 +263,16 @@ function cardOf(link: HappyLink, href: string, references: MessageReferences): C
     switch (link.type) {
         case "reference": {
             const reference = link.reference;
-            const kind: CardKind =
-                reference.kind === "agent" ||
-                reference.kind === "surface" ||
-                reference.kind === "vault" ||
-                reference.kind === "user" ||
-                reference.kind === "artifact"
-                    ? reference.kind
-                    : "surface";
+            const vault = referenceVault(reference, references);
+            const kind: CardKind = vault
+                ? "vault"
+                : reference.kind === "agent" ||
+                    reference.kind === "surface" ||
+                    reference.kind === "vault" ||
+                    reference.kind === "user" ||
+                    reference.kind === "artifact"
+                  ? reference.kind
+                  : "surface";
             const view = references.view(reference);
             // A person is never kept from anyone: one not named yet reads as the words held for them.
             if (reference.kind === "user" && view.type === "text")
@@ -272,9 +282,8 @@ function cardOf(link: HappyLink, href: string, references: MessageReferences): C
                     glyph: "users",
                     open: () => references.open(reference),
                 };
-            return referenceCard(view, kindWord(kind), KIND_GLYPHS[reference.kind], () =>
-                references.open(reference),
-            );
+            const glyph = KIND_GLYPHS[vault ? "vault" : reference.kind];
+            return referenceCard(view, kindWord(kind), glyph, () => references.open(reference));
         }
         case "space":
             return {
