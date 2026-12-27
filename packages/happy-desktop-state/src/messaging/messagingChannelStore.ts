@@ -18,6 +18,7 @@ import {
     type ComposerMention,
     type ComposerMentionTrigger,
 } from "../modules/composer/composerState.js";
+import { happyAgentVersionNewer } from "../utils/versionNewer.js";
 import { UserError } from "../types.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
 import {
@@ -43,7 +44,7 @@ import {
     messagingRecordOf,
     type MessagingPage,
 } from "./messagingRead.js";
-import { messagingTextClean } from "./messagingText.js";
+import { messagingTextClean, HAPPY_MESSAGING_MESSAGE_TEXT_LIMIT } from "./messagingText.js";
 import {
     messagingUpload,
     messagingUploadPosterSend,
@@ -313,7 +314,7 @@ export interface HappyMessagingChannelStore {
     bottomVisibleUpdate(visible: boolean): void;
     messageEditStart(messageId: HappyMessagingMessageId): void;
     messageEditTextUpdate(text: string): void;
-    /** Saves the edit when it changed the text, and ends it either way. */
+    /** Saves the edit when it changed the text, and ends it either way; one too long stays open. */
     messageEditCommit(): void;
     messageEditCancel(): void;
     messageDelete(messageId: HappyMessagingMessageId): void;
@@ -413,6 +414,7 @@ interface QueuedOp {
     op: MessageOp;
     /** One idempotency key for every attempt of this change. */
     readonly mutationId: string;
+    /** It went, and the server has not said it did nothing: it may have taken it. */
     sent: boolean;
     conflicts: number;
     /** The server asked for a recording's poster once already. */
@@ -560,13 +562,16 @@ export function happyMessagingChannelStoreCreate(
     let reads = new AbortController();
     /** The read that brings the held run up to the newest, while one is going. */
     let forward: Promise<void> | undefined;
-    let forwardAgain = false;
+    /** What to read once that one ends: what is new, or the whole held run again. */
+    let forwardNext: "new" | "all" | undefined;
     let olderReading = false;
     /** The channel's own read, while one is going, and whether another was asked for. */
     let channelReading = false;
     let channelReadAgain = false;
     /** The newest message a read mark has been sent for this visit. */
     let readSent = 0;
+    /** Counts the read marks sent; only the latest is retried and heard. */
+    let readMark = 0;
     /** The reader marked something unread this visit, so reaching the bottom reads nothing. */
     let readHeld = false;
     /** The reader has the newest message on screen. */
@@ -878,6 +883,9 @@ export function happyMessagingChannelStoreCreate(
     const olderOf = (): HappyMessagingChannelSnapshot["older"] =>
         olderReading ? "loading" : (ordered[0]?.seq ?? 1) > 1 ? "more" : "none";
 
+    const deleteQueued = (messageId: HappyMessagingMessageId): boolean =>
+        queue.some(({ op }) => op.kind === "delete" && op.messageId === messageId);
+
     const republish = (next: Partial<HappyMessagingChannelSnapshot> = {}): void => {
         snapshot = { ...snapshot, ...next };
         let messages = ordered;
@@ -886,7 +894,7 @@ export function happyMessagingChannelStoreCreate(
             const changed = new Map<HappyMessagingMessageId, HappyMessagingMessage>();
             for (const { op } of queue) {
                 if (op.kind === "create") {
-                    if (!authoritative.has(op.messageId))
+                    if (!authoritative.has(op.messageId) && !deleteQueued(op.messageId))
                         sending.push({
                             id: op.messageId,
                             text: op.text,
@@ -979,7 +987,9 @@ export function happyMessagingChannelStoreCreate(
             if (message.channelId !== channelId) continue;
             if (message.agent !== null) ownAgentLearn(message.agent);
             const current = (next ?? authoritative).get(message.id);
-            if (current?.version === message.version) continue;
+            // A read answered late never takes back a change already shown.
+            if (current !== undefined && !happyAgentVersionNewer(message.version, current.version))
+                continue;
             next ??= new Map(authoritative);
             next.set(message.id, message);
         }
@@ -1119,13 +1129,16 @@ export function happyMessagingChannelStoreCreate(
             return;
         readSent = newest;
         const { firstMentionId: _mention, ...readOnly } = read;
-        readTake({
-            ...(newest >= read.lastSeq ? readOnly : read),
-            readSeq: Math.max(read.readSeq, newest),
-            markedUnread: false,
-            ...(newest >= read.lastSeq ? { unread: 0, mentions: 0 } : {}),
-        });
-        readMarkSend("read", { seq: newest });
+        readMarkSend(
+            "read",
+            { seq: newest },
+            {
+                ...(newest >= read.lastSeq ? readOnly : read),
+                readSeq: Math.max(read.readSeq, newest),
+                markedUnread: false,
+                ...(newest >= read.lastSeq ? { unread: 0, mentions: 0 } : {}),
+            },
+        );
     };
 
     /**
@@ -1236,9 +1249,19 @@ export function happyMessagingChannelStoreCreate(
                 if (membership && readState)
                     deps.list?.joinedReceived({ channel, membership, read: readState });
                 visitChannelRead = true;
+                // Shown again to a reader it was gone for: read as when it was opened.
+                const returned = snapshot.status === "missing";
+                if (returned) {
+                    snapshot = { ...snapshot, status: "loading" };
+                    visitPageRead = false;
+                    unreadDecided = false;
+                    arrivalsLive = false;
+                    readSent = 0;
+                }
                 unreadFromDecide();
                 peopleRefresh();
                 composerPublish({});
+                if (returned) forwardRead(false);
             })
             .catch(() => undefined)
             .finally(() => {
@@ -1256,7 +1279,8 @@ export function happyMessagingChannelStoreCreate(
     const forwardRead = (again: boolean): void => {
         if (following === undefined) return;
         if (forward !== undefined) {
-            forwardAgain ||= again;
+            // The one going may have been answered before what this one is for.
+            forwardNext = again || forwardNext === "all" ? "all" : "new";
             return;
         }
         const signal = reads.signal;
@@ -1300,14 +1324,15 @@ export function happyMessagingChannelStoreCreate(
             republish();
             arrivalsLive = true;
             const end = runEnd();
-            if (end !== undefined && end !== ordered.at(-1)) forwardAgain = true;
+            if (end !== undefined && end !== ordered.at(-1)) forwardNext ??= "new";
         })()
             .catch(() => undefined)
             .finally(() => {
                 forward = undefined;
-                if (signal.aborted || !forwardAgain) return;
-                forwardAgain = false;
-                forwardRead(false);
+                if (signal.aborted || forwardNext === undefined) return;
+                const next = forwardNext;
+                forwardNext = undefined;
+                forwardRead(next === "all");
             });
     };
 
@@ -1429,7 +1454,7 @@ export function happyMessagingChannelStoreCreate(
         reads.abort();
         reads = new AbortController();
         forward = undefined;
-        forwardAgain = false;
+        forwardNext = undefined;
         olderReading = false;
         channelReading = false;
         channelReadAgain = false;
@@ -1587,9 +1612,7 @@ export function happyMessagingChannelStoreCreate(
         op: Extract<MessageOp, { readonly kind: "create" }>,
         always: boolean,
     ): void => {
-        const typed = snapshot.draft !== "";
-        if (typed && !always) return;
-        const files = always || snapshot.draftAttachments.length === 0 ? op.attachments : [];
+        const files = op.attachments;
         for (const userId of op.mentions) draftMentions.add(userId);
         draftMentionsChannel ||= op.mentionsChannel;
         snapshot = {
@@ -1631,6 +1654,15 @@ export function happyMessagingChannelStoreCreate(
     const opRestore = (op: MessageOp, error: unknown): void => {
         if (op.kind === "forward")
             forwardingRestore(op.forwarding, forwardRefused(op, error)?.final === true);
+        if (
+            op.kind === "edit" &&
+            !snapshot.editing &&
+            authoritative.get(op.messageId)?.status === "active"
+        ) {
+            editMentions.clear();
+            for (const id of op.mentions) editMentions.add(id);
+            snapshot = { ...snapshot, editing: { messageId: op.messageId, text: op.text } };
+        }
         if (op.kind !== "create") return;
         const forward =
             op.commentOnId === undefined
@@ -1641,6 +1673,30 @@ export function happyMessagingChannelStoreCreate(
         // Without its comment the forward waits too: both are sent again together.
         queue = queue.filter((queued) => queued !== forward);
         forwardingRestore(forward.op.forwarding, false);
+    };
+
+    /**
+     * Settles a post the reader deleted before the server's answer to it was
+     * heard: held if the server took it, so the deletion can go, and let go
+     * of if it did not, without posting it again only to delete it.
+     */
+    const deletedPostSettle = async (entry: QueuedOp): Promise<void> => {
+        let page: MessagingPage | undefined;
+        try {
+            page = messagingPageRead(
+                await deps.request(
+                    "GET",
+                    `${path}/messages?aroundId=${encodeURIComponent(entry.op.messageId)}&limit=1`,
+                ),
+            );
+        } catch (error) {
+            if (!happyMessagingMissing(error)) throw error;
+        }
+        if (disposed) return;
+        const posted = page?.messages.filter((message) => message.id === entry.op.messageId) ?? [];
+        messagesAdopt(posted);
+        queue = queue.filter((queued) => queued !== entry);
+        republish();
     };
 
     const queueRun = async (): Promise<void> => {
@@ -1655,8 +1711,17 @@ export function happyMessagingChannelStoreCreate(
                     republish();
                     continue;
                 }
-                entry.sent = true;
                 try {
+                    if (
+                        entry.sent &&
+                        entry.op.kind === "create" &&
+                        deleteQueued(entry.op.messageId)
+                    ) {
+                        await deletedPostSettle(entry);
+                        if (disposed) return;
+                        continue;
+                    }
+                    entry.sent = true;
                     const answer = await opSend(entry);
                     const message = messagingMessageRead(messagingRecordOf(answer)?.message);
                     if (disposed) return;
@@ -1726,7 +1791,7 @@ export function happyMessagingChannelStoreCreate(
                         // and send the change once more if it still changes it.
                         const held = authoritative.get(entry.op.messageId);
                         if (held) messageReread(held.seq, held.id);
-                        entry.sent = false;
+                        if (entry.op.kind !== "create") entry.sent = false;
                         entry.conflicts += 1;
                         // A sticker whose picture went under it goes once more, no oftener.
                         const retries =
@@ -1739,13 +1804,14 @@ export function happyMessagingChannelStoreCreate(
                     if (status !== undefined && status >= 400 && status < 500) {
                         if (stickerRefusalOf(error) === "sticker_not_found") deps.stickerGone?.();
                         queue = queue.filter((queued) => queued !== entry);
-                        opRestore(entry.op, error);
+                        if (!queue.some((queued) => queued.op.messageId === entry.op.messageId))
+                            opRestore(entry.op, error);
                         republish({ failure: refusal(entry.op, error) });
                         continue;
                     }
                     // Never arrived, or the server failed: the same change, under
-                    // the same mutation ID, once it can be heard again.
-                    entry.sent = false;
+                    // the same mutation ID, once it can be heard again. It stays
+                    // `sent`: the server may have taken it and the answer been lost.
                     await waitFor(delay, life.signal);
                     delay = Math.min(delay * 2, 10_000);
                 }
@@ -1789,26 +1855,52 @@ export function happyMessagingChannelStoreCreate(
         void queueRun();
     };
 
+    /** Why a text is too long to send, when it is: it is never cut to fit. */
+    const textTooLong = (text: string): string | undefined =>
+        text.length <= HAPPY_MESSAGING_MESSAGE_TEXT_LIMIT
+            ? undefined
+            : t().settingsAccess.secretErrors.charactersMax({
+                  max: String(HAPPY_MESSAGING_MESSAGE_TEXT_LIMIT),
+              });
+
     const editEnd = (): void => {
         const { editing: _editing, ...rest } = snapshot;
         snapshot = rest;
     };
 
     /** Sends one read mark and takes the server's answer as how far the reader read. */
-    const readMarkSend = (route: "read" | "unread", body: { readonly seq?: number }): void => {
-        void deps.request("POST", `${path}/${route}`, body).then(
-            (answer) => {
-                const read = messagingReadStateRead(messagingRecordOf(answer)?.read);
-                if (disposed || read === undefined) return;
-                readTake(read);
-                republish();
-            },
-            (error: unknown) => {
-                if (disposed) return;
-                if (route === "read") readSent = 0;
-                republish({ failure: happyMessagingRefusal(error) });
-            },
-        );
+    const readMarkSend = (
+        route: "read" | "unread",
+        body: { readonly seq?: number },
+        shown: HappyMessagingReadState,
+    ): void => {
+        const before = snapshot.read;
+        const mark = ++readMark;
+        const current = (): boolean => !disposed && mark === readMark;
+        readTake(shown);
+        void (async () => {
+            for (let delay = 1_000; current(); delay = Math.min(delay * 2, 10_000)) {
+                try {
+                    const answer = await deps.request("POST", `${path}/${route}`, body);
+                    const read = messagingReadStateRead(messagingRecordOf(answer)?.read);
+                    if (!current() || read === undefined) return;
+                    readTake(read);
+                    republish();
+                    return;
+                } catch (error) {
+                    if (!current()) return;
+                    if (error instanceof HappyCloudRequestRefusal && error.status < 500) {
+                        // Refused: nothing was read, so it stands as it did.
+                        if (route === "read") readSent = 0;
+                        if (before !== null && snapshot.read === shown) readTake(before);
+                        republish({ failure: happyMessagingRefusal(error) });
+                        return;
+                    }
+                    // Never arrived: the same mark again, which changes nothing twice.
+                    await waitFor(delay, life.signal);
+                }
+            }
+        })();
     };
 
     const settingsUpdate = (next: HappyMessagingSettings | undefined): void => {
@@ -1997,6 +2089,11 @@ export function happyMessagingChannelStoreCreate(
                 attachments.push(attachment.file);
             }
             const text = messagingTextClean(snapshot.draft) ?? "";
+            const long = textTooLong(text);
+            if (long !== undefined)
+                return publish({
+                    failure: new UserError(t().desktop.messaging.sendFailed({ reason: long })),
+                });
             const { forwarding } = snapshot;
             const forward: MessageOp | undefined = forwarding && {
                 kind: "forward",
@@ -2125,6 +2222,11 @@ export function happyMessagingChannelStoreCreate(
             const text = messagingTextClean(editing.text);
             // A message is never edited down to nothing; that is a deletion.
             if (text === undefined) return;
+            const long = textTooLong(text);
+            if (long !== undefined)
+                return publish({
+                    failure: new UserError(t().desktop.messaging.editFailed({ reason: long })),
+                });
             editEnd();
             composerPublish({});
             if (message === undefined || message.status === "deleted" || text === message.text)
@@ -2166,19 +2268,22 @@ export function happyMessagingChannelStoreCreate(
                     entry.service === null &&
                     (entry.agent !== null || entry.authorUserId !== viewerId),
             );
-            readTake({
-                ...read,
-                readSeq: message.seq - 1,
-                unread: unread.length,
-                mentions: unread.filter(
-                    (entry) =>
-                        entry.mentionsChannel ||
-                        (viewerId !== undefined && entry.mentions.includes(viewerId)),
-                ).length,
-                markedUnread: false,
-            });
+            readMarkSend(
+                "unread",
+                { seq: message.seq },
+                {
+                    ...read,
+                    readSeq: message.seq - 1,
+                    unread: unread.length,
+                    mentions: unread.filter(
+                        (entry) =>
+                            entry.mentionsChannel ||
+                            (viewerId !== undefined && entry.mentions.includes(viewerId)),
+                    ).length,
+                    markedUnread: false,
+                },
+            );
             republish({ unreadFromSeq: message.seq });
-            readMarkSend("unread", { seq: message.seq });
         },
         async channelJoin() {
             if (disposed || snapshot.membership !== null) return;

@@ -120,6 +120,8 @@ export function happyCallsHistoryStoreCreate(
     /** The cursor of the page before the oldest held, while there is one. */
     let olderCursor: string | undefined;
     let follow: AbortController | undefined;
+    /** Whether the newest page was read, which gives the cursor of the page before it. */
+    let headHeld = false;
     let headReading = false;
     let headAgain = false;
     const callReading = new Map<HappyCallId, { again: boolean }>();
@@ -191,11 +193,15 @@ export function happyCallsHistoryStoreCreate(
             });
     };
 
-    /** Whether a recording held may still change: not read yet, missing, or not settled. */
+    /**
+     * Whether a recording held may still change: not read yet, its read
+     * failed, missing, or not settled.
+     */
     const recordingOpen = (callId: HappyCallId): boolean => {
         const state = snapshot.recordings.get(callId);
         return (
             state === undefined ||
+            (state.status === "loading" && !recordingReading.has(callId)) ||
             state.status === "missing" ||
             (state.status === "loaded" &&
                 state.recording.status !== "ready" &&
@@ -245,12 +251,12 @@ export function happyCallsHistoryStoreCreate(
         }
         headReading = true;
         headAgain = false;
-        const first = snapshot.status === "loading";
         void pageRead(undefined)
             .then(
                 ({ calls, next }) => {
                     if (disposed) return;
-                    if (first) {
+                    if (!headHeld) {
+                        headHeld = true;
                         olderCursor = next;
                         publish({ older: next === undefined ? "none" : "more" });
                     }
@@ -291,6 +297,7 @@ export function happyCallsHistoryStoreCreate(
                     if (disposed || call === undefined || call.channelId !== channelId) return;
                     callsMerge([call]);
                     recordingsFollow([call]);
+                    if (!headHeld && !headReading) headRead();
                 },
                 () => undefined,
             )

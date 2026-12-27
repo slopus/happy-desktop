@@ -56,6 +56,7 @@ import {
     type HappyAgentPreviewId,
     type HappyAgentPreviewsAgentSnapshot,
     happyAgentEntityTile,
+    UserError,
 } from "happy-desktop-state";
 import {
     HappyMessagingDialogs,
@@ -184,6 +185,7 @@ import {
 } from "happy-desktop-state";
 import { AppGptLiveCallBar, AppGptLivePhone } from "./gptLive/AppGptLivePhone";
 import { artifactBesideOpen } from "./artifactOpen";
+import { WindowPlaceContext, windowPlaceHold } from "./windowPlace";
 import { activityIsRoot } from "./activityPresentation";
 import {
     artifactLiveRendererCreate,
@@ -226,6 +228,7 @@ import type {
     HappyAgentArtifactTitlesStore,
     HappyAgentArtifactViewerStore,
     ConversationEntry,
+    ComposerSnapshot,
     ComposerSource,
     ExperimentsStore,
     GptLiveStore,
@@ -633,7 +636,10 @@ import {
     artifactGlyph,
     commandPaletteResults,
     commandPaletteScopeLabel,
+    commandPaletteHighlightIndex,
     commandPaletteRowAt,
+    commandPaletteRowKeys,
+    type CommandPaletteHighlight,
     type CommandPaletteCommand,
     type CommandPaletteContext,
     type CommandPalettePlace,
@@ -1059,6 +1065,8 @@ export interface AppHappyAgentEntry {
         string,
         { readonly action: "archive" | "picture"; readonly error: { readonly message: string } }
     >;
+    /** Why the last act was refused, when no row, page or dialog says it. Absent reads as none. */
+    readonly actionFailure?: { readonly message: string };
     /**
      * The tasks the reader has joined on this Happy Agent, in the reader's own
      * order. They are listed under a heading of their own below the bots, and a
@@ -4802,7 +4810,7 @@ function rowDestination(
 /**
  * The one sidebar act the host refused that the footer's error notice states:
  * a task's leave, move, archive, unarchive, or rename, a subtask's archive or
- * move, or a bot's archive. A refused row is back where the host keeps it, so
+ * move, a bot's archive, or any other act nothing else on screen answers for. A refused row is back where the host keeps it, so
  * only the reason is left to say, and only while the row is still listed. A
  * refused join names a task that is not listed here at all, and is said in the
  * browse dialog that asked for it instead.
@@ -4860,8 +4868,43 @@ function sidebarMutationFailure(
                     dismiss: () => workspace?.botFailureDismiss(bot.id as HappyAgentBotId),
                 };
         }
+        if (happyAgent.actionFailure !== undefined)
+            return {
+                message: happyAgent.actionFailure.message,
+                dismiss: () => workspace?.actionFailureDismiss(),
+            };
     }
     return undefined;
+}
+
+/** States a refused act in the sidebar footer's notice, for a control with nowhere to say it. */
+function refusalReport(
+    workspace: Pick<HappyAgentWorkspaceStore, "actionFailureReport">,
+): (error: unknown) => void {
+    return (error) =>
+        workspace.actionFailureReport(
+            error instanceof UserError
+                ? error
+                : new UserError(error instanceof Error ? error.message : String(error)),
+        );
+}
+
+/**
+ * Archives a project or worktree from its row, which has no dialog to say why
+ * the host refused: the row comes back and the footer's notice gives the reason.
+ */
+function rowGroupArchive(
+    workspace: HappyAgentWorkspaceStore,
+    projectId: HappyAgentProjectId,
+    worktreeId: HappyAgentWorktreeId | undefined,
+): void {
+    void (
+        worktreeId
+            ? workspace.worktreeArchive(projectId, worktreeId)
+            : workspace.projectArchive(projectId)
+    ).then((result) => {
+        if (result.type === "failed") workspace.actionFailureReport(result.error);
+    }, refusalReport(workspace));
 }
 
 function happyAgentProjectsSection(
@@ -5616,6 +5659,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // for its whole mounted lifetime, as a stack would.
     const ownPlace = useMemo(() => happyAgentWorkspacePlaceStoreCreate(), []);
     const workspacePlace = props.workspacePlace ?? ownPlace;
+    const windowPlace = use(WindowPlaceContext);
     const directory = useSyncExternalStore(
         props.happyAgents.subscribe,
         props.happyAgents.get,
@@ -5832,6 +5876,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   return;
               }
               artifactBesideOpen({
+                  place: windowPlace,
                   artifacts: session.artifacts,
                   panel: session.workspace.panel,
                   artifactId: artifactId as HappyAgentArtifactId,
@@ -7239,7 +7284,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         props.commandPalette && sidebarLayoutShown
             ? {
                   placeholder: t().common.action.search,
-                  ...(sidebarVisibility.hidden ? {} : { shortcut: APP_SHORTCUTS.paletteOpen }),
+                  // Only a field on screen answers it: a chat's own window has no
+                  // sidebar, and one still being read draws no field yet.
+                  ...(sidebarVisibility.hidden || props.chatWindow || sidebarHolding
+                      ? {}
+                      : { shortcut: APP_SHORTCUTS.paletteOpen }),
                   shortcutCaps: APP_SHORTCUTS.paletteOpen.caps,
                   // The field always searches everywhere: it opens the palette.
                   onOpen: () => commandPaletteStore.paletteOpen(),
@@ -7627,7 +7676,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             if (group?.create)
                 void workspace
                     .conversationCreate(group.id, group.create, "workspace")
-                    .catch(() => undefined);
+                    .catch(refusalReport(workspace));
             return;
         }
         if (actionId === ROW_MENU_SETTINGS) {
@@ -7640,11 +7689,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         // leaves with it; a project stays until the host's catalog no
         // longer holds it, which is reported the same way as an
         // archive performed from another window or machine.
-        void (
-            owner.worktreeId
-                ? workspace.worktreeArchive(owner.project.id, owner.worktreeId)
-                : workspace.projectArchive(owner.project.id)
-        ).catch(() => undefined);
+        rowGroupArchive(workspace, owner.project.id, owner.worktreeId);
     };
     // The row standing for what is on screen, which the sidebar marks open.
     const sidebarActiveRowListed =
@@ -8048,7 +8093,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                       else if (active.happyCloud)
                                           void workspace
                                               .chiefOfStaffDraftAppend({ kind: "botCreate" })
-                                              .catch(() => undefined);
+                                              .catch(refusalReport(workspace));
                                       else props.onBotCreateOpen?.(active.id);
                                   }
                               }}
@@ -8260,7 +8305,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     if (happyAgent.happyCloud)
                         void workspace
                             .chiefOfStaffDraftAppend({ kind: "botCreate" })
-                            .catch(() => undefined);
+                            .catch(refusalReport(workspace));
                     else props.onBotCreateOpen?.(happyAgent.id);
                 } else if (section.kind === "tasks") {
                     if (source !== "secondary" && happyAgentTaskCreateSupported(happyAgent))
@@ -8439,11 +8484,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 if (!owner || !workspace) return;
                 // The plus on a project adds a worktree; the control on a
                 // worktree archives it.
-                void (
-                    owner.worktreeId
-                        ? workspace.worktreeArchive(owner.project.id, owner.worktreeId)
-                        : workspace.worktreeCreate(owner.project.id)
-                ).catch(() => undefined);
+                if (owner.worktreeId)
+                    rowGroupArchive(workspace, owner.project.id, owner.worktreeId);
+                else
+                    void workspace.worktreeCreate(owner.project.id).catch(refusalReport(workspace));
             }}
             // The cog on a project row. Only project rows carry one, and the
             // settings surface is the same one the row's menu opens.
@@ -9408,7 +9452,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     onCreate={() =>
                         void session.workspace
                             .chiefOfStaffDraftAppend({ kind: "widgetCreate" })
-                            .catch(() => undefined)
+                            .catch(refusalReport(session.workspace))
                     }
                     {...(sidebarLayoutStore === happyAgentSidebarLayoutStoreNone
                         ? {}
@@ -9446,7 +9490,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     onAutomationCreate={() =>
                         void session.workspace
                             .chiefOfStaffDraftAppend({ kind: "automatonCreate" })
-                            .catch(() => undefined)
+                            .catch(refusalReport(session.workspace))
                     }
                 />
             );
@@ -10245,6 +10289,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 props.pipelinesOpen,
                 props.automationsOpen,
                 props.widgetsOpen,
+                props.widgetId,
+                props.automatonId,
+                props.handbookOpen,
+                props.handbookItemId,
+                props.memoryOpen,
+                props.memoryEntityId,
+                props.filesOpen,
+                props.filesVaultId,
                 props.botCreateOpen,
                 props.taskCreateOpen,
                 props.bugReportCreateOpen,
@@ -11130,8 +11182,33 @@ function HappyAgentCommandPalette(
     // A chat that stays highlighted for a moment is loaded ahead of Enter, as one whose sidebar
     // row the pointer rests on is, so committing it shows the conversation at once.
     const highlighted = useRef<CommandPaletteRow | undefined>(undefined);
+    // The row last drawn highlighted in this list. The rows move under an open
+    // palette as chats are written in and updates arrive; the highlight, which
+    // the reader may be about to press Enter on, goes with its row.
+    const drawn = useRef<(CommandPaletteHighlight & { readonly list: number }) | undefined>(
+        undefined,
+    );
+    const keys = commandPaletteRowKeys(results);
+    // eslint-disable-next-line react-hooks/refs -- what the last render highlighted is an input of this one, and no state changed to say so
+    const last = drawn.current?.list === palette.list ? drawn.current : undefined;
+    const highlight =
+        palette.activeKey === undefined || palette.activeKey === last?.key
+            ? last
+            : { key: palette.activeKey, index: last?.index ?? 0 };
+    // eslint-disable-next-line react-hooks/refs -- see above
+    const activeIndex = commandPaletteHighlightIndex(keys, highlight);
+    const activeKey = keys[activeIndex];
+    // eslint-disable-next-line react-hooks/refs -- see above
+    drawn.current =
+        activeKey === undefined
+            ? undefined
+            : { list: palette.list, key: activeKey, index: activeIndex };
+    const activeIndexUpdate = (index: number) => {
+        const key = keys[index];
+        if (key !== undefined) props.store.activeKeyUpdate(key);
+    };
     // eslint-disable-next-line react-hooks/refs -- the dwell timer reads the row highlighted when it fires: the latest render's, not the one that started it
-    highlighted.current = commandPaletteRowAt(results, palette.activeIndex);
+    highlighted.current = commandPaletteRowAt(results, activeIndex);
     const intentTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
     const highlightIntent = () => {
         clearTimeout(intentTimer.current);
@@ -11191,21 +11268,21 @@ function HappyAgentCommandPalette(
                         highlightIntent();
                     },
                 }}
-                onSelectionCommit={() => rowCommit(palette.activeIndex)}
+                onSelectionCommit={() => rowCommit(activeIndex)}
                 onNumberCommit={(number) => {
                     const index = results.numbered[number - 1];
                     if (index !== undefined) rowCommit(index);
                 }}
                 onSelectionMove={(direction) => {
-                    const index = commandPaletteIndexMove(palette.activeIndex, direction, length);
-                    props.store.activeIndexUpdate(index);
+                    const index = commandPaletteIndexMove(activeIndex, direction, length);
+                    activeIndexUpdate(index);
                     highlightIntent();
                 }}
                 placeholder={t().app.view.searchPlaceholder}
                 query={palette.query}
             >
                 <CommandPaletteResults
-                    activeIndex={palette.activeIndex}
+                    activeIndex={activeIndex}
                     {...(palette.query.trim()
                         ? {
                               emptyDescription: t().app.view.tryDifferentSearch,
@@ -11214,7 +11291,7 @@ function HappyAgentCommandPalette(
                         : { emptyLabel: t().app.view.nothingRecentYet })}
                     label={t().app.view.searchResults}
                     onActiveIndexChange={(index) => {
-                        props.store.activeIndexUpdate(index);
+                        activeIndexUpdate(index);
                         highlightIntent();
                     }}
                     onSelect={(_id, index) => rowCommit(index)}
@@ -11428,7 +11505,7 @@ function paletteCommandRun(
                 .then(() =>
                     props.onChatSelect(command.happyAgentId, command.groupId, command.chatId),
                 )
-                .catch(() => undefined);
+                .catch(refusalReport(workspace));
             return;
         }
         case "hiddenBotOpen":
@@ -11475,14 +11552,14 @@ function paletteCommandRun(
                 return;
             void workspace
                 .conversationCreate(group.id, group.create, "command_palette")
-                .catch(() => undefined);
+                .catch(refusalReport(workspace));
             return;
         }
         case "workspaceCreate": {
             const workspace = props.workspace;
             const projectId = props.workspaceCreateProjectId;
             if (!workspace || projectId === undefined || !props.happyAgentOnline()) return;
-            void workspace.worktreeCreate(projectId).catch(() => undefined);
+            void workspace.worktreeCreate(projectId).catch(refusalReport(workspace));
             return;
         }
         case "taskCreate":
@@ -11779,6 +11856,7 @@ function HappyAgentArtifactCatalogSurface(props: {
     onArtifactOpen(artifactId: string): void;
 }) {
     const spaceUi = use(SpaceOpenContext);
+    const windowPlace = use(WindowPlaceContext);
     const store = props.artifacts.catalog();
     const catalog = useSyncExternalStore(store.subscribe, store.get, store.get);
     const creationStore = props.artifacts.creation();
@@ -11832,8 +11910,11 @@ function HappyAgentArtifactCatalogSurface(props: {
                         // Opened once the Happy Agent has it, so the viewer
                         // never reads an artifact that is not there yet.
                         const made = creationStore.dialogSubmit(input.name, input.image);
+                        const stillHere = windowPlaceHold(windowPlace);
                         made?.created.then(
-                            () => props.onArtifactOpen(made.artifactId),
+                            () => {
+                                if (stillHere()) props.onArtifactOpen(made.artifactId);
+                            },
                             () => undefined,
                         );
                     }}
@@ -13780,7 +13861,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         if (!happyAgentOnline() || !group.create) return;
         void props.workspace
             .conversationCreate(group.id, group.create, source)
-            .catch(() => undefined);
+            .catch(refusalReport(props.workspace));
     };
 
     const projects = workspace.list.projects;
@@ -13795,6 +13876,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // this one, while file and terminal actions read the write refusal above it.
     const openGroupChatRefusal = access.conversationRefusal;
     const splitActions = use(SplitActionsContext);
+    const windowPlace = use(WindowPlaceContext);
     // The agents the list does not hold that were read by id, such as an
     // archived subtask a message links to: a reference names one, and opening
     // it shows its conversation.
@@ -13881,14 +13963,20 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // out of this window's history wherever it stood, pinned or not.
     const newTabHost =
         openTask?.draft === true && taskContent === undefined ? props.newTab : undefined;
-    const newTabComposerStore = () => {
+    /** The composer of the draft this page is, while it is the one still open. */
+    const newTabDraft = (): ComposerSnapshot | undefined => {
         const current = props.workspace.get().conversation;
-        return current.type === "ready" ? current.value.composer : undefined;
+        return current.type === "ready" &&
+            current.value.conversationId === openTask?.conversation.id
+            ? current.value.composer.get()
+            : undefined;
     };
     const newTabLeave = (go: () => void) => {
+        const draft = newTabDraft();
+        const empty =
+            draft === undefined || (draft.text.trim() === "" && draft.attachments.length === 0);
         go();
-        const written = (newTabComposerStore()?.get().text.trim() ?? "") !== "";
-        if (openTask && !written && happyAgentOnline())
+        if (openTask && empty && happyAgentOnline())
             void props.workspace.taskArchive(openTask.id).catch(() => undefined);
     };
     const newTabMessagingRefusal =
@@ -13991,24 +14079,43 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                       />
                   ),
                   submitDisabled: newTabTarget.value === undefined || newTab.sending,
-                  onSend: (text) => {
-                      if (text.trim() === "" || openTask === undefined) return;
+                  onSend: (composer) => {
+                      const sent = composer.get();
+                      if (openTask === undefined) return;
+                      if (sent.text.trim() === "" && sent.attachments.length === 0) return;
                       void newTabStore
-                          .messageSend(text, {
+                          .messageSend(sent, {
                               messaging: newTabHost.messaging,
                               channel: newTabHost.messagingChannel,
                           })
                           .then(
                               (channelId) => {
-                                  // The words went to the channel; the draft
-                                  // they were written in is let go with it.
-                                  const current = props.workspace.get().conversation;
-                                  if (current.type === "ready")
-                                      props.workspace.composerTextUpdate(
-                                          current.value.composer.get().scopeId,
-                                          "",
-                                      );
-                                  newTabLeave(() => newTabHost.onChannelOpen(channelId));
+                                  // What was sent went to the channel, and the
+                                  // draft it was written in is let go with it.
+                                  // The reader may have moved on while it was
+                                  // on its way: they stay where they are.
+                                  const draft = newTabDraft();
+                                  if (draft === undefined) {
+                                      const left = composer.get();
+                                      if (
+                                          left.text === sent.text &&
+                                          left.attachments.length === sent.attachments.length &&
+                                          happyAgentOnline()
+                                      )
+                                          void props.workspace
+                                              .taskArchive(openTask.id)
+                                              .catch(() => undefined);
+                                      return;
+                                  }
+                                  for (const { id } of sent.attachments)
+                                      props.workspace.composerAttachmentRemove(id);
+                                  // What was typed since is not in the message.
+                                  const rest = draft.text.startsWith(sent.text)
+                                      ? draft.text.slice(sent.text.length)
+                                      : draft.text;
+                                  props.workspace.composerTextUpdate(draft.scopeId, rest);
+                                  if (rest.trim() === "" && newTabDraft()?.attachments.length === 0)
+                                      newTabLeave(() => newTabHost.onChannelOpen(channelId));
                               },
                               () => undefined,
                           );
@@ -14379,7 +14486,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     };
     /** What is started from the new tab takes its place; from Activity it joins the strip. */
     const taskStartReplace = () => {
-        if (props.workspace.panel.get().taskSide?.front === "start")
+        const side = props.workspace.panel.get().taskSide;
+        // Another task's new tab may stand here by the time what was started is made.
+        if (side?.owner === taskOwnAgentId && side?.front === "start")
             props.workspace.panel.taskSideStartClose();
     };
     /** Whether a tab is one of the side pane's shared tabs. */
@@ -14931,6 +15040,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                         if (taskArtifactBeside) taskArtifactBeside(artifactId);
                         else if (props.artifacts)
                             artifactBesideOpen({
+                                place: windowPlace,
                                 artifacts: props.artifacts,
                                 panel: props.workspace.panel,
                                 artifactId,
@@ -15000,6 +15110,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         let selectedHistoryRepaired = false;
         for (const tabId of closeableIds) {
             if (fileIds.has(tabId)) {
+                // One with an unsaved edit stays until the reader says it may go.
+                if (!props.workspace.fileCloseAsk(tabId)) continue;
                 const file = current.fileTabs.find((tab) => tab.id === tabId);
                 if (file) props.onFileClose(file.groupId, file.path);
                 props.workspace.fileClose(tabId);
@@ -15225,6 +15337,14 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         props.workspace.conversationArchiveConfirmClose();
         if (target && happyAgentOnline()) conversationArchiveRun(target);
     };
+    const fileDiscardConfirmAnswer = () => {
+        const target = props.workspace.get().fileDiscardConfirm;
+        props.workspace.fileDiscardConfirmAccept();
+        if (!target) return;
+        const file = props.workspace.get().fileTabs.find((tab) => tab.id === target.tabId);
+        if (file?.placement === "panel") props.workspace.filePanelClose();
+        else groupTabsClose([target.tabId]);
+    };
     // The strip in the order it is drawn, without the detached subagent: it is
     // addressed rather than listed, so a sweep over "the tabs beside this one"
     // never reaches it.
@@ -15358,6 +15478,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                       taskArtifactBeside
                           ? taskArtifactBeside(artifactId, version)
                           : artifactBesideOpen({
+                                place: windowPlace,
                                 artifacts: props.artifacts!,
                                 panel: props.workspace.panel,
                                 artifactId,
@@ -15572,7 +15693,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                       }
                     : {})}
                 onCommentDraftSubmit={() => props.workspace.commentDraftSubmit()}
-                onCommentDraftUpdate={(text) => props.workspace.commentDraftUpdate(text)}
+                onCommentDraftUpdate={(text) =>
+                    reactFrameInputUpdate(props.workspace, () =>
+                        props.workspace.commentDraftUpdate(text),
+                    )
+                }
                 onCommentRemove={(commentId) =>
                     props.workspace.commentRemove(commentId as HappyAgentCommentId)
                 }
@@ -16654,6 +16779,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             if (taskArtifactBeside) taskArtifactBeside(target.artifactId, target.version);
             else if (props.artifacts)
                 artifactBesideOpen({
+                    place: windowPlace,
                     artifacts: props.artifacts,
                     panel: props.workspace.panel,
                     artifactId: target.artifactId,
@@ -17104,8 +17230,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                               .documentCreate(props.chatId as HappyAgentSessionId);
                                           // The new tab goes first: closing it after would
                                           // hand the panel's front to its neighbour.
+                                          const stillHere = windowPlaceHold(windowPlace);
                                           made?.created.then(
                                               () => {
+                                                  if (!stillHere()) return;
                                                   panelStore.tabClose(replacing);
                                                   panelStore.artifactViewOpen(made.artifactId);
                                               },
@@ -17288,6 +17416,26 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                         onConfirm={conversationArchiveConfirmAnswer}
                                         title={t().app.view.archiveConfirm}
                                         tone="warning"
+                                    />
+                                </ModalOverlay>
+                            ) : null}
+                            {workspace.fileDiscardConfirm ? (
+                                <ModalOverlay
+                                    backdrop="clear"
+                                    onDismiss={() => props.workspace.fileDiscardConfirmClose()}
+                                >
+                                    <ConfirmPopover
+                                        confirmLabel={t().app.rows.discardDraft}
+                                        key={workspace.fileDiscardConfirm.tabId}
+                                        onCancel={() => props.workspace.fileDiscardConfirmClose()}
+                                        onConfirm={fileDiscardConfirmAnswer}
+                                        title={t().shell.activity.unsaved({
+                                            name:
+                                                workspace.fileDiscardConfirm.path
+                                                    .split("/")
+                                                    .at(-1) ?? workspace.fileDiscardConfirm.path,
+                                        })}
+                                        tone="danger"
                                     />
                                 </ModalOverlay>
                             ) : null}
@@ -18126,7 +18274,9 @@ function HappyAgentFileBody(props: {
                                       ...(change.hash === undefined ? {} : { hash: change.hash }),
                                   }),
                               onCommentDraftUpdate: (text: string) =>
-                                  workspace.commentDraftUpdate(text),
+                                  reactFrameInputUpdate(workspace, () =>
+                                      workspace.commentDraftUpdate(text),
+                                  ),
                               onCommentDraftCancel: () => workspace.commentDraftCancel(),
                               onCommentDraftSubmit: () => workspace.commentDraftSubmit(),
                               onCommentRemove: (commentId: string) =>
@@ -18681,7 +18831,7 @@ type ComposerOverride = {
     readonly placeholder: string;
     readonly footer: ReactNode;
     readonly submitDisabled: boolean;
-    readonly onSend: (text: string) => void;
+    readonly onSend: (composer: ComposerSource) => void;
 };
 
 function HappyAgentConversationBody(props: {
@@ -19706,6 +19856,7 @@ function HappyAgentConversationSurface(props: {
 }) {
     const shares = use(AppSharesContext);
     const channelNames = use(AppChannelNamesContext);
+    const windowPlace = use(WindowPlaceContext);
     const accountsManage = use(AccountsManageContext);
     const modelPins = useModelPins(props.models);
     const widgets = useConversationWidgets();
@@ -19950,6 +20101,7 @@ function HappyAgentConversationSurface(props: {
                       if (props.onArtifactBeside) props.onArtifactBeside(artifactId, version);
                       else
                           artifactBesideOpen({
+                              place: windowPlace,
                               artifacts: props.artifacts!,
                               panel: workspace.panel,
                               artifactId,
@@ -19968,6 +20120,7 @@ function HappyAgentConversationSurface(props: {
                 ? props.onArtifactBeside(artifactId, version)
                 : props.artifacts
                   ? artifactBesideOpen({
+                        place: windowPlace,
                         artifacts: props.artifacts,
                         panel: workspace.panel,
                         artifactId,
@@ -20091,22 +20244,22 @@ function HappyAgentConversationSurface(props: {
                                             : delivery.status === "failed"
                                               ? t().app.view.messageRefused
                                               : t().app.view.deliveryWaiting}
-                                        {delivery.kind === "message" &&
-                                            delivery.status === "failed" &&
-                                            !props.readOnly && (
-                                                <Button
-                                                    size="small"
-                                                    variant="ghost"
-                                                    onClick={() =>
-                                                        workspace.deliveryAction?.(
-                                                            delivery.id,
-                                                            "discard",
-                                                        )
-                                                    }
-                                                >
-                                                    {t().app.view.discardMessage}
-                                                </Button>
-                                            )}
+                                        {delivery.status === "failed" && !props.readOnly && (
+                                            <Button
+                                                size="small"
+                                                variant="ghost"
+                                                onClick={() =>
+                                                    workspace.deliveryAction?.(
+                                                        delivery.id,
+                                                        "discard",
+                                                    )
+                                                }
+                                            >
+                                                {delivery.kind === "task"
+                                                    ? t().common.action.remove
+                                                    : t().app.view.discardMessage}
+                                            </Button>
+                                        )}
                                     </Banner>
                                 )}
                             </>
@@ -20228,7 +20381,7 @@ function HappyAgentConversationSurface(props: {
                         onComposerSend={() => {
                             if (props.composerOverride) {
                                 if (props.happyAgentOnline())
-                                    props.composerOverride.onSend(conversation.composer.get().text);
+                                    props.composerOverride.onSend(conversation.composer);
                                 return;
                             }
                             if (!modelsNotConfigured && props.happyAgentOnline()) {
@@ -20649,7 +20802,11 @@ function HappyAgentWindowDialogs(props: {
                     repository={workspace.projectClone.repository}
                     submitting={workspace.projectClone.submitting}
                     onClose={() => props.workspace.projectCloneCancel()}
-                    onRepositoryChange={(value) => props.workspace.projectRepositoryUpdate(value)}
+                    onRepositoryChange={(value) =>
+                        reactFrameInputUpdate(props.workspace, () =>
+                            props.workspace.projectRepositoryUpdate(value),
+                        )
+                    }
                     onSubmit={() => props.workspace.projectCloneSubmit()}
                     {...(workspace.projectClone.error === undefined
                         ? {}
@@ -20820,10 +20977,15 @@ function happyAgentBotSettingsDialog(
                 if (happyAgentOnline()) store.botAvatarRemove(settings.botId);
             }}
             onClose={() => store.botSettingsCancel()}
-            onInstructionsChange={(value) => store.botSettingsInstructionsUpdate(value)}
+            onInstructionsChange={(value) =>
+                reactFrameInputUpdate(store, () => store.botSettingsInstructionsUpdate(value))
+            }
             {...(nameInPicker
                 ? {}
-                : { onNameChange: (value: string) => store.botSettingsNameUpdate(value) })}
+                : {
+                      onNameChange: (value: string) =>
+                          reactFrameInputUpdate(store, () => store.botSettingsNameUpdate(value)),
+                  })}
             onSubmit={() => {
                 if (happyAgentOnline()) void store.botSettingsSubmit();
             }}
@@ -20888,7 +21050,9 @@ function happyAgentNamingDialog(
                             if (happyAgentOnline())
                                 void store.renameSubmit().catch(() => undefined);
                         }}
-                        onValueChange={(value) => store.renameDraftUpdate(value)}
+                        onValueChange={(value) =>
+                            reactFrameInputUpdate(store, () => store.renameDraftUpdate(value))
+                        }
                         value={rename.draft}
                     />
                 </Modal>
@@ -20983,13 +21147,19 @@ function happyAgentNamingDialog(
             }}
             onArchiveRequest={() => store.projectArchiveOpen(rename.projectId)}
             onClose={() => store.renameCancel()}
-            onComputeImageChange={(value) => store.projectComputeImageUpdate(value)}
+            onComputeImageChange={(value) =>
+                reactFrameInputUpdate(store, () => store.projectComputeImageUpdate(value))
+            }
             onComputeModeChange={(mode) => store.projectComputeModeUpdate(mode)}
             onComputeSubmit={() => {
                 if (happyAgentOnline()) void store.projectComputeSubmit().catch(() => undefined);
             }}
-            onDraftChange={(value) => store.renameDraftUpdate(value)}
-            onInitialPromptChange={(value) => store.projectInitialPromptUpdate(value)}
+            onDraftChange={(value) =>
+                reactFrameInputUpdate(store, () => store.renameDraftUpdate(value))
+            }
+            onInitialPromptChange={(value) =>
+                reactFrameInputUpdate(store, () => store.projectInitialPromptUpdate(value))
+            }
             onInitialPromptSubmit={() => {
                 if (happyAgentOnline())
                     void store.projectInitialPromptSubmit().catch(() => undefined);

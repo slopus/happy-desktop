@@ -373,6 +373,7 @@ async function callMediaOpenWith(
         await context.audioWorklet.addModule(workletUrl);
         if (closed) throw aborted();
         await context.resume().catch(() => undefined);
+        if (closed) throw aborted();
 
         // Playback: everyone else's voice, mixed.
         const playback = new AudioWorkletNode(context, "happy-call-playback", {

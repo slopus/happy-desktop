@@ -356,6 +356,8 @@ export function linkPreviewsStoreCreate(input: {
                     publish(url, stateRead(url, value, input.origin));
                 },
                 () => {
+                    // A message read may have brought it meanwhile; that stands.
+                    if (snapshot.get(url)?.status !== "loading") return;
                     // Quietly nothing: the card is an extra, never an error.
                     failures.set(url, { at: Date.now(), retried });
                     publish(url, { status: "none" });

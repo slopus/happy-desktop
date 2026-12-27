@@ -158,6 +158,13 @@ export interface HappyAgentSessionListSnapshot {
     /** Last failed create/fork/reset, surfaced without rejecting the action. */
     readonly mutationError?: UserError;
     /**
+     * Why the last act was refused, when nothing else on screen says so: a
+     * rename, a reorder, a closed conversation. A refusal kept beside its own
+     * row, page or dialog is left out. It stays until it is put away or the
+     * reader acts again.
+     */
+    readonly actionFailure?: UserError;
+    /**
      * How many times the host's own answer has actually changed what this list
      * describes, counting from zero. It is what tells an optimistic publication
      * apart from the host's own answer: a surface that must not act on a row this
@@ -583,6 +590,10 @@ export interface HappyAgentSessionListStore {
     subtaskFailureDismiss(sessionId: HappyAgentSessionId): void;
     /** Puts away the reason the bot's last archive was refused, without archiving it again. */
     botFailureDismiss(botId: HappyAgentBotId): void;
+    /** States a refusal its caller was handed and has nowhere of its own to show. */
+    actionFailureReport(error: UserError): void;
+    /** Puts away `actionFailure`, without acting again. */
+    actionFailureDismiss(): void;
     /** Starts one peer-owned managed project and returns its optimistic identity. */
     projectCloneGithub(repository: string, name: string): HappyAgentProjectId;
 
@@ -809,6 +820,7 @@ export interface HappyAgentSessionListDeps {
         | "setBotAvatar"
         | "deleteBotAvatar"
         | "avatarWait"
+        | "taskPrivacyWait"
         | "updateBot"
         | "setEffort"
         | "setPermissionMode"
@@ -1144,6 +1156,8 @@ export function happyAgentSessionListStoreCreate(
     // made; a refusal that arrives after this many later ones is not worth the
     // memory to attribute.
     const pendingMutationIds = new Set<string>();
+    /** Mutations whose own caller waits for the answer and shows a refusal itself. */
+    const answeredMutationIds = new Set<string>();
     const pendingMutationOrder: string[] = [];
     interface SessionArchiveIntent {
         readonly archived: boolean;
@@ -1152,10 +1166,15 @@ export function happyAgentSessionListStoreCreate(
     }
     const sessionArchiveIntents = new Map<HappyAgentSessionId, SessionArchiveIntent>();
     const sessionArchiveMutationIds = new Map<string, HappyAgentSessionId>();
+    /** One unread mark of the host's: when it was made, and how much it counts, where known. */
+    interface UnreadMark {
+        readonly since: number | undefined;
+        readonly count: number | undefined;
+    }
     interface SessionReadIntent {
         readonly mutationId: string;
-        /** What the host counted unread when the reader cleared it. */
-        readonly unreadCount: number | undefined;
+        /** The host's unread mark the reader cleared. */
+        readonly cleared: UnreadMark;
     }
     const sessionReadIntents = new Map<string, SessionReadIntent>();
     const sessionReadMutationIds = new Map<string, string>();
@@ -1591,9 +1610,38 @@ export function happyAgentSessionListStoreCreate(
      * Names this window gave tasks and bots that the host has not listed yet,
      * by the task's or bot's id. Each is laid over every catalog read until a
      * read carries it, so a read taken before the rename landed never puts the
-     * old name back for a frame; a refusal takes it off.
+     * old name back for a frame; a refusal takes it off. Once the host has
+     * answered, a read with neither this name nor the one before it carries a
+     * later rename, someone else's or the host's own spelling, and wins.
      */
-    const nameIntents = new Map<string, { readonly name: string; readonly mutationId: string }>();
+    interface NameIntent {
+        readonly name: string;
+        readonly mutationId: string;
+        /** The host's name when this one was given. */
+        readonly was: string | undefined;
+        readonly answered?: true;
+    }
+    const nameIntents = new Map<string, NameIntent>();
+    const nameIntentSet = (
+        kind: "tasks" | "bots",
+        id: string,
+        name: string,
+        mutationId: string,
+    ): void => {
+        const rows: readonly { readonly id: string; readonly name: string }[] =
+            internal.getState().catalog[kind];
+        const held = nameIntents.get(id);
+        const was = held === undefined ? rows.find((row) => row.id === id)?.name : held.was;
+        nameIntents.set(id, { name, mutationId, was });
+    };
+    /** The host took a rename, so what it lists from now on is no older than it. */
+    const nameIntentAnswered = (mutationId: string): void => {
+        for (const [id, intent] of nameIntents)
+            if (intent.mutationId === mutationId) {
+                nameIntents.set(id, { ...intent, answered: true });
+                if (!disposed) void reconcile();
+            }
+    };
     const nameIntentsApply = <Row extends { readonly id: string; readonly name: string }>(
         rows: readonly Row[],
     ): readonly Row[] => {
@@ -1602,7 +1650,7 @@ export function happyAgentSessionListStoreCreate(
         const applied = rows.map((row) => {
             const intent = nameIntents.get(row.id);
             if (intent === undefined) return row;
-            if (row.name === intent.name) {
+            if (row.name === intent.name || (intent.answered === true && row.name !== intent.was)) {
                 nameIntents.delete(row.id);
                 return row;
             }
@@ -1649,7 +1697,7 @@ export function happyAgentSessionListStoreCreate(
             if (!rows.some((row) => row.id === id)) return undefined;
             if (kind === "tasks") taskFailureWithdraw(id as HappyAgentTaskId);
             const sent = connectMutationTrack(send());
-            nameIntents.set(id, { name, mutationId: sent });
+            nameIntentSet(kind, id, name, sent);
             internal.setState((state) => ({
                 catalog:
                     kind === "tasks"
@@ -1661,7 +1709,10 @@ export function happyAgentSessionListStoreCreate(
         });
         if (mutationId === undefined) return false;
         return deps.connectActions.renameWait(mutationId).then(
-            () => true,
+            () => {
+                nameIntentAnswered(mutationId);
+                return true;
+            },
             () => false,
         );
     };
@@ -1755,17 +1806,17 @@ export function happyAgentSessionListStoreCreate(
         if (sessionReadIntents.get(sessionId)?.mutationId === mutationId)
             sessionReadIntents.delete(sessionId);
     };
-    /** Whether a pending read still covers what the host now counts unread. */
-    const sessionReadIntentHolds = (
-        sessionId: string,
-        unread: boolean,
-        unreadCount: number | undefined,
-    ): boolean => {
+    /** Whether a pending read still covers what the host now marks unread; `undefined` is read. */
+    const sessionReadIntentHolds = (sessionId: string, mark: UnreadMark | undefined): boolean => {
         const intent = sessionReadIntents.get(sessionId);
         if (intent === undefined) return false;
-        // Read on the host, or written to again since: either way the host's
-        // answer is the one to show.
-        if (!unread || (unreadCount ?? 0) > (intent.unreadCount ?? 0)) {
+        // Read on the host, or marked or written to again since: either way the
+        // host's answer is the one to show.
+        if (
+            mark === undefined ||
+            (mark.since ?? 0) > (intent.cleared.since ?? 0) ||
+            (mark.count ?? 0) > (intent.cleared.count ?? 0)
+        ) {
             sessionReadIntentWithdraw(intent.mutationId);
             return false;
         }
@@ -1777,14 +1828,7 @@ export function happyAgentSessionListStoreCreate(
         if (sessionReadIntents.size === 0) return sessions;
         let changed = false;
         const applied = sessions.map((session) => {
-            if (
-                !sessionReadIntentHolds(
-                    session.id,
-                    session.unreadReason !== undefined,
-                    session.unreadCount,
-                )
-            )
-                return session;
+            if (!sessionReadIntentHolds(session.id, sessionUnreadMark(session))) return session;
             changed = true;
             return sessionReadLocally(session);
         });
@@ -1799,11 +1843,7 @@ export function happyAgentSessionListStoreCreate(
     ): readonly Root[] => {
         if (sessionReadIntents.size === 0) return roots;
         const conversationApply = (conversation: ConversationSummary): ConversationSummary =>
-            sessionReadIntentHolds(
-                conversation.id,
-                conversation.unread === true,
-                conversation.unreadCount,
-            )
+            sessionReadIntentHolds(conversation.id, conversationUnreadMark(conversation))
                 ? conversationReadLocally(conversation)
                 : conversation;
         const tasksApply = (
@@ -1829,18 +1869,33 @@ export function happyAgentSessionListStoreCreate(
         });
         return changed ? next : roots;
     };
-    /** Marks a chat read on the host, holding it read here until the host agrees. */
+    const sessionUnreadMark = (session: HappyAgentSessionSummary): UnreadMark | undefined =>
+        session.unreadReason === undefined
+            ? undefined
+            : { since: session.unreadSince, count: session.unreadCount };
+    const conversationUnreadMark = (conversation: ConversationSummary): UnreadMark | undefined =>
+        conversation.unread === true
+            ? { since: conversation.unreadSince, count: conversation.unreadCount }
+            : undefined;
+    /**
+     * Marks a chat read on the host, holding the mark it clears read here until the host agrees.
+     * A read of a chat with no mark, which only says how far the reader is, holds nothing: it
+     * would hide the next mark the host makes.
+     */
     const sessionReadSend = (
         sessionId: string,
-        unreadCount: number | undefined,
+        mark: UnreadMark | undefined,
         readThrough?: string,
     ): void => {
         const mutationId = connectMutationTrack(
             deps.connectActions.markSessionRead(sessionId, readThrough),
         );
         const previous = sessionReadIntents.get(sessionId);
+        // A mark already cleared here shows read, and is still the one to hold.
+        const cleared = mark ?? previous?.cleared;
+        if (cleared === undefined) return;
         if (previous !== undefined) sessionReadMutationIds.delete(previous.mutationId);
-        sessionReadIntents.set(sessionId, { mutationId, unreadCount });
+        sessionReadIntents.set(sessionId, { mutationId, cleared });
         sessionReadMutationIds.set(mutationId, sessionId);
     };
 
@@ -1856,25 +1911,9 @@ export function happyAgentSessionListStoreCreate(
             let children = tasks;
             const pending = subtaskOrders.get(parentId);
             if (pending !== undefined) {
-                const listed = tasks.map((task) => task.conversation.id);
-                if (
-                    listed.length === pending.order.length &&
-                    listed.every((id, index) => id === pending.order[index])
-                ) {
-                    subtaskOrders.delete(parentId);
-                } else {
-                    const position = new Map(pending.order.map((id, index) => [id, index]));
-                    children = tasks
-                        .map((task, index) => ({ task, index }))
-                        .sort(
-                            (left, right) =>
-                                (position.get(left.task.conversation.id) ??
-                                    pending.order.length + left.index) -
-                                (position.get(right.task.conversation.id) ??
-                                    pending.order.length + right.index),
-                        )
-                        .map(({ task }) => task);
-                }
+                const listed = tasks.map((task) => ({ id: task.conversation.id, task }));
+                if (orderListed(listed, pending.order)) subtaskOrders.delete(parentId);
+                else children = orderWithin(listed, pending.order).map(({ task }) => task);
             }
             let changed = children !== tasks;
             const next = children.map((task) => {
@@ -1897,9 +1936,8 @@ export function happyAgentSessionListStoreCreate(
 
     const orderByIds = <T extends { readonly id: string }>(
         entries: readonly T[],
-        order: readonly string[] | undefined,
+        order: readonly string[],
     ): readonly T[] => {
-        if (order === undefined) return entries;
         const position = new Map(order.map((id, index) => [id, index]));
         return entries
             .map((entry, index) => ({ entry, index }))
@@ -1929,22 +1967,6 @@ export function happyAgentSessionListStoreCreate(
         return entries.map((entry) => (held.has(entry.id) ? arranged[next++]! : entry));
     };
 
-    const optimisticOrderApply = (
-        projected: readonly HappyAgentProjectGroup[],
-    ): readonly HappyAgentProjectGroup[] => {
-        const { optimisticProjectOrder, optimisticWorkspaceOrders } = internal.getState();
-        if (optimisticProjectOrder === undefined && optimisticWorkspaceOrders.size === 0)
-            return projected;
-        return orderByIds(
-            projected.map((project) => {
-                const order = optimisticWorkspaceOrders.get(project.id);
-                if (order === undefined) return project;
-                return { ...project, worktrees: orderByIds(project.worktrees, order) };
-            }),
-            optimisticProjectOrder,
-        );
-    };
-
     const orderMatches = (
         entries: readonly { readonly id: string }[],
         expected: readonly string[],
@@ -1952,13 +1974,46 @@ export function happyAgentSessionListStoreCreate(
         entries.length === expected.length &&
         entries.every((entry, index) => entry.id === expected[index]);
 
+    /**
+     * Whether the host lists what a move arranged in the move's order. Judged among the rows
+     * it arranged that are still there: one listed since is the host's to place, and one gone
+     * since has no place, so neither keeps the move from settling.
+     */
+    const orderListed = (
+        entries: readonly { readonly id: string }[],
+        order: readonly string[],
+    ): boolean => {
+        const arranged = new Set(order);
+        const present = new Set(entries.map((entry) => entry.id));
+        return orderMatches(
+            entries.filter((entry) => arranged.has(entry.id)),
+            order.filter((id) => present.has(id)),
+        );
+    };
+
+    const optimisticOrderApply = (
+        projected: readonly HappyAgentProjectGroup[],
+    ): readonly HappyAgentProjectGroup[] => {
+        const { optimisticProjectOrder, optimisticWorkspaceOrders } = internal.getState();
+        if (optimisticProjectOrder === undefined && optimisticWorkspaceOrders.size === 0)
+            return projected;
+        const arranged = projected.map((project) => {
+            const order = optimisticWorkspaceOrders.get(project.id);
+            if (order === undefined) return project;
+            return { ...project, worktrees: orderWithin(project.worktrees, order) };
+        });
+        return optimisticProjectOrder === undefined
+            ? arranged
+            : orderWithin(arranged, optimisticProjectOrder);
+    };
+
     const optimisticOrdersConfirm = (projected: readonly HappyAgentProjectGroup[]): void => {
         const { optimisticProjectOrder, optimisticWorkspaceOrders } = internal.getState();
         if (optimisticProjectOrder === undefined && optimisticWorkspaceOrders.size === 0) return;
         let nextProjectOrder = optimisticProjectOrder;
         if (
             optimisticProjectOrder !== undefined &&
-            orderMatches(projected, optimisticProjectOrder)
+            orderListed(projected, optimisticProjectOrder)
         ) {
             nextProjectOrder = undefined;
             for (const [mutationId, target] of reorderMutations)
@@ -1969,7 +2024,7 @@ export function happyAgentSessionListStoreCreate(
             | undefined;
         for (const project of projected) {
             const expected = optimisticWorkspaceOrders.get(project.id);
-            if (expected === undefined || !orderMatches(project.worktrees, expected)) continue;
+            if (expected === undefined || !orderListed(project.worktrees, expected)) continue;
             nextWorkspaceOrders ??= new Map(optimisticWorkspaceOrders);
             nextWorkspaceOrders.delete(project.id);
             for (const [mutationId, target] of reorderMutations)
@@ -2202,18 +2257,9 @@ export function happyAgentSessionListStoreCreate(
                   ),
         );
         if (taskOrder !== undefined) {
-            // Judged among the tasks the move arranged alone: one joined since
-            // (a task an agent made for the reader, say) is the host's to
-            // place, and must neither keep the move from settling nor be
-            // pushed below everything it arranged.
-            const arranged = new Set(taskOrder.order);
-            const present = new Set<string>(joined.map((task) => task.id));
-            if (
-                orderMatches(
-                    joined.filter((task) => arranged.has(task.id)),
-                    taskOrder.order.filter((id) => present.has(id)),
-                )
-            ) {
+            // One joined since the move (a task an agent made for the reader,
+            // say) must not be pushed below everything it arranged.
+            if (orderListed(joined, taskOrder.order)) {
                 taskMutations.delete(taskOrder.mutationId);
                 taskOrder = undefined;
             } else joined = orderWithin(joined, taskOrder.order);
@@ -2886,6 +2932,20 @@ export function happyAgentSessionListStoreCreate(
                       action: refusedSubtask.action,
                       error,
                   });
+        // Whatever has a row, a page or a waiting caller to say this keeps it
+        // there. Marking read is nothing the reader asked for by name.
+        const shownElsewhere =
+            answeredMutationIds.delete(rejection.mutationId) ||
+            refusedTask !== undefined ||
+            refusedSubtask !== undefined ||
+            botFailures !== previous.botFailures ||
+            projectArchiveWaiters.has(rejection.mutationId) ||
+            worktreeArchiveWaiters.has(rejection.mutationId) ||
+            sessionRestoreWaiters.has(rejection.mutationId) ||
+            rejection.action === "create_workspace" ||
+            rejection.action === "create_project" ||
+            rejection.action === "create_session" ||
+            rejection.action === "mark_session_read";
         projectArchiveSettle(rejection.mutationId, {
             type: "failed",
             error,
@@ -2902,6 +2962,7 @@ export function happyAgentSessionListStoreCreate(
             ...previous,
             botFailures,
             mutationError: error,
+            ...(shownElsewhere ? {} : { actionFailure: error }),
             projectCreateFailures,
             sessionCreateFailures,
             subtaskFailures,
@@ -3086,6 +3147,7 @@ export function happyAgentSessionListStoreCreate(
             const expired = pendingMutationOrder.shift();
             if (expired) {
                 pendingMutationIds.delete(expired);
+                answeredMutationIds.delete(expired);
                 subtaskMutations.delete(expired);
                 const expiredTask = taskMutations.get(expired);
                 if (expiredTask !== undefined) {
@@ -3114,13 +3176,23 @@ export function happyAgentSessionListStoreCreate(
         return mutationId;
     };
 
+    /** Records an act that never left this window, which nothing else reports. */
+    const actionRefused = (error: unknown): void => {
+        const failure = happyAgentUserError(error);
+        store.setState({ ...store.getState(), actionFailure: failure, mutationError: failure });
+    };
+
     const mutate = async <T>(run: () => Promise<T>): Promise<T | undefined> => {
         try {
-            store.setState({ ...store.getState(), mutationError: undefined });
+            store.setState({
+                ...store.getState(),
+                actionFailure: undefined,
+                mutationError: undefined,
+            });
             return await run();
         } catch (error) {
             if (!disposed) {
-                store.setState({ ...store.getState(), mutationError: happyAgentUserError(error) });
+                actionRefused(error);
             }
             return undefined;
         }
@@ -3135,13 +3207,12 @@ export function happyAgentSessionListStoreCreate(
      * longer carries the row as it was.
      */
     const removal = (send: () => string | boolean): Promise<boolean> => {
-        store.setState({ ...store.getState(), mutationError: undefined });
+        store.setState({ ...store.getState(), actionFailure: undefined, mutationError: undefined });
         let mutationId: string | boolean;
         try {
             mutationId = send();
         } catch (error) {
-            if (!disposed)
-                store.setState({ ...store.getState(), mutationError: happyAgentUserError(error) });
+            if (!disposed) actionRefused(error);
             return Promise.resolve(false);
         }
         if (typeof mutationId === "boolean") return Promise.resolve(mutationId);
@@ -3219,11 +3290,15 @@ export function happyAgentSessionListStoreCreate(
      */
     const mutateSync = <T>(run: () => T): T | undefined => {
         try {
-            store.setState({ ...store.getState(), mutationError: undefined });
+            store.setState({
+                ...store.getState(),
+                actionFailure: undefined,
+                mutationError: undefined,
+            });
             return run();
         } catch (error) {
             if (!disposed) {
-                store.setState({ ...store.getState(), mutationError: happyAgentUserError(error) });
+                actionRefused(error);
             }
             return undefined;
         }
@@ -3455,15 +3530,14 @@ export function happyAgentSessionListStoreCreate(
             const subtask = happyAgentBotSubtasks(subtaskRoots(catalog)).find(
                 (task) => task.conversation.id === sessionId,
             );
-            const unread =
-                session === undefined
-                    ? bot?.conversation.unread === true ||
-                      ownTask?.conversation.unread === true ||
-                      subtask?.conversation.unread === true
-                    : session.unreadReason !== undefined;
-            if (!unread && knownUnread !== true) return;
-            const unreadCount =
-                session?.unreadCount ?? (bot ?? ownTask ?? subtask)?.conversation.unreadCount;
+            const conversation = (bot ?? ownTask ?? subtask)?.conversation;
+            const mark =
+                session !== undefined
+                    ? sessionUnreadMark(session)
+                    : conversation !== undefined
+                      ? conversationUnreadMark(conversation)
+                      : undefined;
+            if (mark === undefined && knownUnread !== true) return;
             if (session?.unreadReason !== undefined) {
                 internal.setState({
                     sessionsLocal: sessionsOf().map((candidate) =>
@@ -3523,7 +3597,7 @@ export function happyAgentSessionListStoreCreate(
                 }));
                 publish();
             }
-            sessionReadSend(sessionId, unreadCount, readThrough);
+            sessionReadSend(sessionId, mark, readThrough);
         },
         sessionReadAll() {
             const { catalog } = internal.getState();
@@ -3601,16 +3675,16 @@ export function happyAgentSessionListStoreCreate(
                           },
             }));
             publish();
-            const unreadCounts = new Map<string, number | undefined>([
+            const marks = new Map<string, UnreadMark | undefined>([
                 ...sessions
                     .filter((session) => session.unreadReason !== undefined)
-                    .map((session) => [session.id, session.unreadCount] as const),
+                    .map((session) => [session.id, sessionUnreadMark(session)] as const),
                 ...unreadConversations.map(
-                    (conversation) => [conversation.id, conversation.unreadCount] as const,
+                    (conversation) =>
+                        [conversation.id, conversationUnreadMark(conversation)] as const,
                 ),
             ]);
-            for (const [sessionId, unreadCount] of unreadCounts)
-                sessionReadSend(sessionId, unreadCount);
+            for (const [sessionId, mark] of marks) sessionReadSend(sessionId, mark);
         },
         sessionCreationWait: (sessionId) =>
             deps.connectActions.sessionCreationWait(sessionId).then((catalog) =>
@@ -3669,7 +3743,11 @@ export function happyAgentSessionListStoreCreate(
             const state = internal.getState();
             if (sessionFind(sessionId) !== undefined) return { type: "restored" };
             const restoring = state.archivedSessions.find((existing) => existing.id === sessionId);
-            store.setState({ ...store.getState(), mutationError: undefined });
+            store.setState({
+                ...store.getState(),
+                actionFailure: undefined,
+                mutationError: undefined,
+            });
             internal.setState((current) => ({
                 archivedSessions: current.archivedSessions.filter(
                     (existing) => existing.id !== sessionId,
@@ -3762,7 +3840,11 @@ export function happyAgentSessionListStoreCreate(
                     .catalog.worktrees.some((worktree) => worktree.id === worktreeId)
             )
                 return { type: "archived" };
-            store.setState({ ...store.getState(), mutationError: undefined });
+            store.setState({
+                ...store.getState(),
+                actionFailure: undefined,
+                mutationError: undefined,
+            });
             // The row leaves immediately, but the promise below answers only
             // after the authoritative catalog confirms removal or the mutation
             // stream reports a refusal.
@@ -3842,7 +3924,11 @@ export function happyAgentSessionListStoreCreate(
                 reorderMutations.set(mutationId, { kind: "project", order });
             }),
         botCreate: async (input) => {
-            store.setState({ ...store.getState(), mutationError: undefined });
+            store.setState({
+                ...store.getState(),
+                actionFailure: undefined,
+                mutationError: undefined,
+            });
             const name = input.name?.trim();
             // The connection names the bot, its workspace, and its agent in
             // this call stack, so the row stands under the Bots heading before
@@ -3903,12 +3989,17 @@ export function happyAgentSessionListStoreCreate(
                 deps.connectActions.renameGroup({ kind: "bot", botId }, name),
             ),
         botUpdate: async (botId, update) => {
-            store.setState({ ...store.getState(), mutationError: undefined });
+            store.setState({
+                ...store.getState(),
+                actionFailure: undefined,
+                mutationError: undefined,
+            });
             if (!internal.getState().catalog.bots.some((bot) => bot.id === botId))
                 throw new UserError(t().desktop.sessions.botGone);
             const sent = connectMutationTrack(deps.connectActions.updateBot(botId, update));
+            answeredMutationIds.add(sent);
             if (update.name !== undefined) {
-                nameIntents.set(botId, { name: update.name, mutationId: sent });
+                nameIntentSet("bots", botId, update.name, sent);
                 internal.setState((state) => ({
                     catalog: { ...state.catalog, bots: nameIntentsApply(state.catalog.bots) },
                 }));
@@ -3916,6 +4007,7 @@ export function happyAgentSessionListStoreCreate(
             }
             try {
                 await deps.connectActions.renameWait(sent);
+                nameIntentAnswered(sent);
             } catch (error) {
                 throw happyAgentUserError(error);
             }
@@ -4072,7 +4164,11 @@ export function happyAgentSessionListStoreCreate(
                 connectMutationTrack(deps.connectActions.reorderBot(botId, afterId));
             }),
         taskCreate: (input) => {
-            store.setState({ ...store.getState(), mutationError: undefined });
+            store.setState({
+                ...store.getState(),
+                actionFailure: undefined,
+                mutationError: undefined,
+            });
             const name = input.name?.trim();
             const selection = input.selection;
             const { createTask, startHomeCard } = deps.connectActions;
@@ -4117,9 +4213,10 @@ export function happyAgentSessionListStoreCreate(
             const saved = Promise.all(
                 selection === undefined
                     ? []
-                    : botSelectionApply(request.agentId, selection).map((id) =>
-                          deps.connectActions.sessionModeSaveWait(id),
-                      ),
+                    : botSelectionApply(request.agentId, selection).map((id) => {
+                          answeredMutationIds.add(id);
+                          return deps.connectActions.sessionModeSaveWait(id);
+                      }),
             );
             void saved.catch(() => undefined);
             const ready = created.then(async () => {
@@ -4159,6 +4256,13 @@ export function happyAgentSessionListStoreCreate(
         taskFailureDismiss: taskFailureWithdraw,
         subtaskFailureDismiss: subtaskFailureWithdraw,
         botFailureDismiss: botFailureWithdraw,
+        actionFailureReport: (error) => {
+            if (!disposed) store.setState({ ...store.getState(), actionFailure: error });
+        },
+        actionFailureDismiss: () => {
+            if (!disposed && store.getState().actionFailure !== undefined)
+                store.setState({ ...store.getState(), actionFailure: undefined });
+        },
         taskRename: (taskId, name) =>
             nameSave("tasks", taskId, name, () => {
                 const mutationId = deps.connectActions.renameTask(taskId, name);
@@ -4264,6 +4368,19 @@ export function happyAgentSessionListStoreCreate(
             taskMutations.set(mutationId, { taskId, action: "privacy" });
             taskPrivacyIntents.set(taskId, { mutationId, private: isPrivate });
             publish();
+            // The connection adopts the host's task before this answers, so what it
+            // lists then, a change made since included, is what shows.
+            deps.connectActions.taskPrivacyWait?.(mutationId).then(
+                () => {
+                    if (disposed || taskPrivacyIntents.get(taskId)?.mutationId !== mutationId)
+                        return;
+                    taskPrivacyIntents.delete(taskId);
+                    taskMutations.delete(mutationId);
+                    pendingMutationIds.delete(mutationId);
+                    void reconcile();
+                },
+                () => undefined,
+            );
         },
         taskSelfDestructUpdate: (taskId, choice) => {
             if (disposed) return;
@@ -4494,6 +4611,7 @@ function sessionLocationOf(
 function sessionReadLocally(session: HappyAgentSessionSummary): HappyAgentSessionSummary {
     const {
         unreadReason: _reason,
+        unreadSince: _since,
         unreadCount: _count,
         unreadMentioned: _mentioned,
         unreadMentionAgentId: _mentionAgentId,
@@ -4505,6 +4623,7 @@ function sessionReadLocally(session: HappyAgentSessionSummary): HappyAgentSessio
 /** A bot's or task's chat the reader just opened: nothing in it is unread any more. */
 function conversationReadLocally(conversation: ConversationSummary): ConversationSummary {
     const {
+        unreadSince: _since,
         unreadCount: _count,
         unreadMentioned: _mentioned,
         unreadMentionAgentId: _mentionAgentId,

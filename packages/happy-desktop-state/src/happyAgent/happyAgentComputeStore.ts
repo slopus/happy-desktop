@@ -6,7 +6,7 @@ import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
-import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
+import { deepEqual, happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
 import { t } from "happy-desktop-i18n";
 
 /**
@@ -331,6 +331,15 @@ function concurrencyDraftOf(
     return { limited: max !== null, concurrency: concurrencyLimitSuggested(max) };
 }
 
+/** A machine's settings as its dialog edits them. */
+function machineDraftOf(machine: HappyAgentComputeMachine): HappyAgentComputeMachineEditDraft {
+    return {
+        name: machine.name,
+        description: machine.description ?? "",
+        ...concurrencyDraftOf(machine.concurrency, machine.maxConcurrency),
+    };
+}
+
 /** Choosing a limit keeps the number last typed while it is valid, or suggests one. */
 function concurrencyLimitedDraft(
     draft: HappyAgentComputeConcurrencyDraft,
@@ -556,6 +565,33 @@ export function happyAgentComputeStoreCreate(deps: {
 
     const reader = (): Reader => ({ userId, access: store.getState().access, names });
 
+    /** What the open machine's draft was last drawn from; a field unlike it is the reader's edit. */
+    let detailBase: HappyAgentComputeMachineEditDraft | undefined;
+
+    /** The open machine's dialog with each untouched field as the machine now says it. */
+    const detailFollow = (
+        detail: HappyAgentComputeMachineDetail,
+        machines: readonly HappyAgentComputeMachine[],
+    ): HappyAgentComputeMachineDetail => {
+        const machine = machines.find((entry) => entry.id === detail.machineId);
+        if (!machine || !detailBase || detail.step === "saving") return detail;
+        const latest = machineDraftOf(machine);
+        const { draft } = detail;
+        const limitKept =
+            draft.limited !== detailBase.limited || draft.concurrency !== detailBase.concurrency;
+        const next: HappyAgentComputeMachineEditDraft = {
+            name: draft.name === detailBase.name ? latest.name : draft.name,
+            description:
+                draft.description === detailBase.description
+                    ? latest.description
+                    : draft.description,
+            limited: limitKept ? draft.limited : latest.limited,
+            concurrency: limitKept ? draft.concurrency : latest.concurrency,
+        };
+        detailBase = latest;
+        return deepEqual(next, draft) ? detail : { ...detail, draft: next };
+    };
+
     const read = async (): Promise<void> => {
         const [permissions, profile] = await Promise.all([
             deps.request("GET", "v0/permissions"),
@@ -586,7 +622,7 @@ export function happyAgentComputeStoreCreate(deps: {
         store.setState(
             {
                 ...rest,
-                ...(detailKept ? { machineDetail } : {}),
+                ...(detailKept ? { machineDetail: detailFollow(machineDetail, machines) } : {}),
                 // A machine gone while its deletion is asked about takes the question with it.
                 ...(machineDeletion &&
                 (machineDeletion.step === "deleting" ||
@@ -806,15 +842,12 @@ export function happyAgentComputeStoreCreate(deps: {
             const snapshot = store.getState();
             const machine = snapshot.machines.find((entry) => entry.id === machineId);
             if (disposed || !machine || snapshot.machineDetail?.step === "saving") return;
+            detailBase = machineDraftOf(machine);
             set({
                 machineDetail: {
                     step: "editing",
                     machineId,
-                    draft: {
-                        name: machine.name,
-                        description: machine.description ?? "",
-                        ...concurrencyDraftOf(machine.concurrency, machine.maxConcurrency),
-                    },
+                    draft: detailBase,
                 },
             });
         },
@@ -862,12 +895,17 @@ export function happyAgentComputeStoreCreate(deps: {
                 refuse(concurrency);
                 return;
             }
+            // Only what was edited here is sent, so a change made elsewhere meanwhile stands.
+            const base = detailBase ?? machineDraftOf(machine);
+            const limitUntouched =
+                detail.draft.limited === base.limited &&
+                detail.draft.concurrency === base.concurrency;
             const changes = {
-                ...(name === machine.name ? {} : { name }),
-                ...(description === (machine.description ?? "")
+                ...(name === base.name ? {} : { name }),
+                ...(description === base.description
                     ? {}
                     : { description: description === "" ? null : description }),
-                ...(concurrency === machine.concurrency ? {} : { concurrency }),
+                ...(limitUntouched || concurrency === machine.concurrency ? {} : { concurrency }),
             };
             const close = (): void => {
                 const { machineDetail: _closed, ...rest } = store.getState();

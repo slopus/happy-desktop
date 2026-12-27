@@ -153,6 +153,12 @@ export const HAPPY_CALL_HEARTBEAT_MS = 15_000;
 const RENEW_RETRY_MIN_MS = 2_000;
 const RENEW_RETRY_MAX_MS = 30_000;
 
+/**
+ * The longest a join waits for the join or leave sent before it in the same
+ * channel, should the server never answer that one.
+ */
+const PLACE_WAIT_MS = 10_000;
+
 const MICROPHONE_OPENING: HappyCallMicrophone = { status: "opening" };
 
 /** Everyone in a call but the given place, who has not left it. */
@@ -170,6 +176,9 @@ function othersOf(
 /** The call this window is in, with everything it holds for it. */
 interface Attempt {
     readonly controller: AbortController;
+    readonly channelId: HappyMessagingChannelId;
+    /** Whether its start or join went out to the server. */
+    sent: boolean;
     callId?: HappyCallId;
     session?: HappyCallMediaSession;
     media?: HappyCallMedia;
@@ -191,6 +200,14 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
     /** Calls being read again, and whether another read was asked for meanwhile. */
     const reading = new Map<HappyCallId, { again: boolean }>();
     let attempt: Attempt | undefined;
+    /**
+     * The last start, join or leave sent in each channel, until it is
+     * answered. The server leaves every place the reader has in a call, so a
+     * leave must be over before the next join, or it would end that one.
+     */
+    const placing = new Map<HappyMessagingChannelId, Promise<void>>();
+    /** Counts what the reader asked for last, so a call read for a join yields to it. */
+    let asked = 0;
     let follow: AbortController | undefined;
     let ringTimer: ReturnType<typeof setTimeout> | undefined;
     /** Whether calls are offered here; see `availableUpdate`. */
@@ -297,7 +314,7 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
                 )
             ) {
                 attemptEnd(current);
-                leaveSend(call.id);
+                leaveSend(call.channelId, call.id);
                 return;
             }
             activeUpdate({ call });
@@ -383,8 +400,40 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
         })().catch(() => undefined);
     };
 
-    const leaveSend = (callId: HappyCallId): void => {
-        void deps.request("POST", `${happyCallPath(callId)}/leave`).then(
+    const placeHold = (channelId: HappyMessagingChannelId, sent: Promise<unknown>): void => {
+        const held = sent.then(
+            () => undefined,
+            () => undefined,
+        );
+        placing.set(channelId, held);
+        void held.then(() => {
+            if (placing.get(channelId) === held) placing.delete(channelId);
+        });
+    };
+
+    /** Waits until nothing sent in the channel is unanswered, for a while at most. */
+    const placeSettled = async (channelId: HappyMessagingChannelId): Promise<void> => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        let late = false;
+        const bound = new Promise<void>((resolve) => {
+            timer = setTimeout(() => {
+                late = true;
+                resolve();
+            }, PLACE_WAIT_MS);
+        });
+        for (
+            let held = placing.get(channelId);
+            held !== undefined && !late;
+            held = placing.get(channelId)
+        )
+            await Promise.race([held, bound]);
+        clearTimeout(timer);
+    };
+
+    const leaveSend = (channelId: HappyMessagingChannelId, callId: HappyCallId): void => {
+        const sent = deps.request("POST", `${happyCallPath(callId)}/leave`);
+        placeHold(channelId, sent);
+        void sent.then(
             (answer) => {
                 const call = callAnswerRead(answer);
                 if (call) callTake(call);
@@ -567,7 +616,13 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
         if (!available) throw new UserError(t().desktop.calls.turnedOff);
         if (attempt) store.callLeave();
         failureClear();
-        const current: Attempt = { controller: new AbortController(), retries: 0 };
+        asked += 1;
+        const current: Attempt = {
+            controller: new AbortController(),
+            channelId,
+            sent: false,
+            retries: 0,
+        };
         attempt = current;
         if (callId !== undefined) declined.delete(callId);
         publish({
@@ -583,8 +638,16 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
         });
         let call: HappyCall | undefined;
         let session: HappyCallMediaSession | undefined;
+        if (placing.has(channelId)) {
+            await placeSettled(channelId);
+            // Left, or replaced, before anything was sent.
+            if (attempt !== current) return;
+        }
         try {
-            const answer = await send();
+            current.sent = true;
+            const sent = send();
+            placeHold(channelId, sent);
+            const answer = await sent;
             call = callAnswerRead(answer);
             session = callSessionRead(messagingRecordOf(answer)?.session);
             if (call === undefined || session === undefined)
@@ -592,12 +655,13 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
         } catch (error) {
             const refusal = callUserError(error);
             attemptEnd(current, refusal);
-            if (call !== undefined) leaveSend(call.id);
+            if (call !== undefined) leaveSend(channelId, call.id);
             throw refusal;
         }
         if (attempt !== current) {
-            // Left, or replaced, while the server answered.
-            leaveSend(call.id);
+            // Left, or replaced, while the server answered. A later join already
+            // sent in this channel took the place over, and leaving would end it.
+            if (attempt?.channelId !== channelId || !attempt.sent) leaveSend(channelId, call.id);
             return;
         }
         current.callId = call.id;
@@ -617,7 +681,7 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
             const refusal = happyAgentUserError(error);
             if (attempt === current) {
                 attemptEnd(current, refusal);
-                leaveSend(call.id);
+                leaveSend(channelId, call.id);
             }
             throw refusal;
         }
@@ -654,10 +718,25 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
                 deps.request("POST", `${happyCallsChannelPath(channelId)}/call`),
             );
         },
-        callJoin(callId) {
-            const known = calls.get(callId);
-            if (known === undefined)
-                return Promise.reject(new UserError(t().desktop.calls.callGone));
+        async callJoin(callId) {
+            let known = calls.get(callId);
+            if (known === undefined && available && !disposed) {
+                // Begun before this window followed calls: no event named it, so it is read first.
+                const turn = ++asked;
+                try {
+                    known = callAnswerRead(await deps.request("GET", happyCallPath(callId)));
+                    if (known === undefined || known.status === "ended")
+                        throw new UserError(t().desktop.calls.callGone);
+                } catch (error) {
+                    const refusal = callUserError(error);
+                    if (turn === asked && !disposed) publish({ failure: refusal });
+                    throw refusal;
+                }
+                // Another call was asked for, or this one left, meanwhile.
+                if (turn !== asked) return;
+                callTake(known);
+            }
+            if (known === undefined) throw new UserError(t().desktop.calls.callGone);
             return join(known.channelId, callId, () =>
                 deps.request("POST", `${happyCallPath(callId)}/join`),
             );
@@ -666,9 +745,10 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
             const current = attempt;
             if (current === undefined) return;
             const callId = current.callId;
+            asked += 1;
             attemptEnd(current);
             // A join the server has not answered yet is left once it answers.
-            if (callId !== undefined) leaveSend(callId);
+            if (callId !== undefined) leaveSend(current.channelId, callId);
         },
         availableUpdate(next) {
             if (disposed || available === next) return;

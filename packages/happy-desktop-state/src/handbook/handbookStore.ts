@@ -4,6 +4,7 @@ import { happyAgentUserError, referencesPreserve } from "../happyAgent/happyAgen
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
+import { requestRetriable } from "../utils/requestRetriable.js";
 import { happyAgentHandbookDraftStoreCreate } from "./handbookDraftStore.js";
 import { happyAgentHandbookHistoryStoreCreate } from "./handbookHistoryStore.js";
 import {
@@ -292,6 +293,15 @@ export function happyAgentHandbookStoreCreate(
     let reviewTimer: ReturnType<typeof setTimeout> | undefined;
     /** The apply being tried, kept so a retry after no answer repeats its mutation ID. */
     let applyMutationId: string | undefined;
+    /** The last create that failed without an answer, for the same one asked for again. */
+    let createUnanswered:
+        | {
+              readonly title: string;
+              readonly folderId: HappyAgentHandbookFolderId | null;
+              readonly id: HappyAgentHandbookItemId;
+              readonly mutationId: string;
+          }
+        | undefined;
     /** The folder write and the move being tried, kept the same way. */
     let folderMutationId: string | undefined;
     let folderCreateId: HappyAgentHandbookFolderId | undefined;
@@ -815,16 +825,29 @@ export function happyAgentHandbookStoreCreate(
                     failureSet(new UserError(t().desktop.handbook.cantAdd, "forbidden")),
                 );
             failureSet(undefined);
-            const id = idCreate() as HappyAgentHandbookItemId;
+            // The same page asked for again after a create nobody answered is that
+            // one, which the server may have made already.
+            const create =
+                createUnanswered?.title === title && createUnanswered.folderId === folderId
+                    ? createUnanswered
+                    : {
+                          title,
+                          folderId,
+                          id: idCreate() as HappyAgentHandbookItemId,
+                          mutationId: idCreate(),
+                      };
+            createUnanswered = undefined;
+            const id = create.id;
             let answer: unknown;
             try {
                 answer = await deps.request("POST", "v0/handbook", {
                     id,
                     title,
                     ...(folderId === null ? {} : { folderId }),
-                    mutationId: idCreate(),
+                    mutationId: create.mutationId,
                 });
             } catch (error) {
+                if (requestRetriable(handbookStatus(error))) createUnanswered = create;
                 throw failureSet(
                     handbookStatus(error) === 404
                         ? folderRefusal(error)

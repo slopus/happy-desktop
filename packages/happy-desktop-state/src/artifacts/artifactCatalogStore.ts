@@ -258,6 +258,8 @@ export function happyAgentArtifactCatalogStoreCreate(
     let readsInFlight = 0;
     /** The newest first-page read; an older one finishing later is discarded. */
     let reloadLatest = 0;
+    /** Rises each time a first page replaces the list; a page read for the list before is discarded. */
+    let listed = 0;
     /** Events seen while any read was in flight, replayed onto each answer. */
     let journal: HappyAgentArtifactEvent[] = [];
     let nextPageCursor: string | null = null;
@@ -379,6 +381,7 @@ export function happyAgentArtifactCatalogStoreCreate(
                     });
                     return;
                 }
+                listed += 1;
                 nextPageCursor = response.nextPageCursor;
                 const complete = nextPageCursor === null;
                 const read = response.artifacts.map(project);
@@ -523,13 +526,14 @@ export function happyAgentArtifactCatalogStoreCreate(
             return;
         const filter = snapshot.filter;
         const pageCursor = nextPageCursor;
+        const list = listed;
         const { signal, mark, end } = readBegin();
         publish({ loadingMore: true });
         void deps.client
             .listArtifacts({ ...queryOf(filter, pageLimit), pageCursor }, { signal })
             .then(
                 (response) => {
-                    if (signal.aborted) return;
+                    if (signal.aborted || list !== listed) return;
                     nextPageCursor = response.nextPageCursor;
                     const complete = nextPageCursor === null;
                     const known = new Set(snapshot.artifacts.map((artifact) => artifact.id));
@@ -546,7 +550,7 @@ export function happyAgentArtifactCatalogStoreCreate(
                     pagesContinue();
                 },
                 (error: unknown) => {
-                    if (signal.aborted) return;
+                    if (signal.aborted || list !== listed) return;
                     publish({ loadingMore: false, error: happyAgentUserError(error) });
                 },
             )

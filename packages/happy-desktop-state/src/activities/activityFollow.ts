@@ -86,14 +86,18 @@ export function activityByIdReader(options: {
     readonly answered: (id: HappyAgentActivityId, activity: HappyAgentLiveActivity | null) => void;
     readonly failed: (error: unknown) => void;
 }) {
-    const reading = new Map<HappyAgentActivityId, { again: boolean }>();
+    const reading = new Map<
+        HappyAgentActivityId,
+        { again: boolean; readonly signal: AbortSignal }
+    >();
     const readOne = (id: HappyAgentActivityId, signal: AbortSignal): void => {
         const held = reading.get(id);
-        if (held) {
+        // One cut short by its last follower leaving answers nobody; it is read anew.
+        if (held && !held.signal.aborted) {
             held.again = true;
             return;
         }
-        const entry = { again: false };
+        const entry = { again: false, signal };
         reading.set(id, entry);
         void options
             .read(id, signal)
@@ -106,11 +110,15 @@ export function activityByIdReader(options: {
                 },
             )
             .finally(() => {
+                if (reading.get(id) !== entry) return;
                 reading.delete(id);
                 if (entry.again && !signal.aborted) readOne(id, signal);
             });
     };
-    return { read: readOne, has: (id: HappyAgentActivityId) => reading.has(id) };
+    return {
+        read: readOne,
+        has: (id: HappyAgentActivityId) => reading.get(id)?.signal.aborted === false,
+    };
 }
 
 /**

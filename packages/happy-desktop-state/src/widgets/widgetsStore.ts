@@ -77,7 +77,7 @@ export function widgetsStoreCreate(deps: {
     let listing = 0;
     let touched = new Set<HappyAgentWidgetId>();
     /** Reads by id on their way, and whether another hint came while each was. */
-    const reading = new Map<HappyAgentWidgetId, { again: boolean }>();
+    const reading = new Map<HappyAgentWidgetId, { again: boolean; readonly signal: AbortSignal }>();
     /** Ids asked for by `widgetsRequest` whose read has not started yet. */
     const requested = new Set<HappyAgentWidgetId>();
 
@@ -124,11 +124,12 @@ export function widgetsStoreCreate(deps: {
     /** Reads one widget again; one asked for while its read is on its way is read once more after. */
     const readOne = (id: HappyAgentWidgetId, signal: AbortSignal): void => {
         const held = reading.get(id);
-        if (held) {
+        // One cut short by its last follower leaving answers nobody; it is read anew.
+        if (held && !held.signal.aborted) {
             held.again = true;
             return;
         }
-        const entry = { again: false };
+        const entry = { again: false, signal };
         reading.set(id, entry);
         void api
             .read(id, signal)
@@ -141,6 +142,7 @@ export function widgetsStoreCreate(deps: {
                 },
             )
             .finally(() => {
+                if (reading.get(id) !== entry) return;
                 reading.delete(id);
                 if (entry.again && !signal.aborted) readOne(id, signal);
             });
@@ -158,6 +160,8 @@ export function widgetsStoreCreate(deps: {
             const items = new Map<HappyAgentWidgetId, HappyAgentWidget>();
             for (const widget of read) {
                 if (items.has(widget.id) || snapshot.deleting.has(widget.id)) continue;
+                // Deleted while the list was read; the read again below has the last word.
+                if (touched.has(widget.id) && snapshot.removed.has(widget.id)) continue;
                 const known = snapshot.items.get(widget.id);
                 items.set(widget.id, known?.version === widget.version ? known : widget);
             }
@@ -215,6 +219,7 @@ export function widgetsStoreCreate(deps: {
                 const hint = happyAgentWidgetEventRead(event.payload);
                 if (!hint) continue;
                 if (hint.deleted) {
+                    if (listing > 0) touched.add(hint.widgetId);
                     answered(hint.widgetId, null);
                     continue;
                 }

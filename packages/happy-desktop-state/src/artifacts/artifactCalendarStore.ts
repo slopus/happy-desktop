@@ -259,6 +259,8 @@ interface QueuedOp {
      * the daemon has not answered; it takes that change's version when it lands.
      */
     expectVersion: string | undefined;
+    /** Sent at least once without an answer, so the daemon may have taken it already. */
+    unanswered: boolean;
 }
 
 /** What the last range read held, and the range it was read for. */
@@ -464,6 +466,21 @@ function notesClean(notes: string): string | null {
         .replace(NOTES_FORBIDDEN, " ")
         .slice(0, HAPPY_AGENT_CALENDAR_NOTES_LIMIT);
     return clean.trim().length === 0 ? null : clean;
+}
+
+/** Whether an event already is what a change asked for. */
+function opTaken(op: CalendarOp, event: HappyAgentCalendarEvent): boolean {
+    if (op.kind === "create") return true;
+    if (op.kind === "delete") return event.status === "deleted";
+    const { title, notes, location, timing, recurrence } = op.changes;
+    return (
+        event.status !== "deleted" &&
+        (title === undefined || title === event.title) &&
+        (notes === undefined || notes === event.notes) &&
+        (location === undefined || location === event.location) &&
+        (timing === undefined || timingSame(timing, event.timing)) &&
+        (recurrence === undefined || recurrenceSame(recurrence, event.recurrence))
+    );
 }
 
 function conflictEvent(error: HappyAgentApiError): CalendarEvent | undefined {
@@ -922,6 +939,26 @@ export function happyAgentCalendarStoreCreate(
         queue = queue.filter((queued) => queued.op.eventId !== eventId);
     };
 
+    /** Takes the daemon's word that a change landed, as the event it made. */
+    const opLand = (entry: QueuedOp, event: HappyAgentCalendarEvent): void => {
+        const sentOver = entry.expectVersion;
+        eventAdopt(event);
+        queue = queue.filter((queued) => queued !== entry);
+        landed = [...landed, { op: entry.op, version: event.version }];
+        // Changes made over this one are now made over what it became.
+        for (const queued of queue)
+            if (
+                queued.op.eventId === event.id &&
+                (queued.expectVersion === undefined || queued.expectVersion === sentOver)
+            )
+                queued.expectVersion = event.version;
+        // So is what is being changed in a popover opened while it was on its way.
+        if (editorBase?.id === event.id && editorBase.version === (sentOver ?? ""))
+            editorBase = { ...editorBase, version: event.version };
+        republish();
+        rereadSoon();
+    };
+
     const queueRun = async (): Promise<void> => {
         if (queueRunning) return;
         queueRunning = true;
@@ -931,25 +968,11 @@ export function happyAgentCalendarStoreCreate(
             let delay = 1_000;
             while (!disposed && queue.length > 0) {
                 const entry = queue[0]!;
-                const sentOver = entry.expectVersion;
                 try {
                     const wire = await opSend(entry);
                     if (disposed) return;
                     delay = 1_000;
-                    const event = happyAgentCalendarEventProject(wire);
-                    eventAdopt(event);
-                    queue = queue.filter((queued) => queued !== entry);
-                    landed = [...landed, { op: entry.op, version: event.version }];
-                    // Changes made over this one are now made over what it became.
-                    for (const queued of queue)
-                        if (
-                            queued.op.eventId === event.id &&
-                            (queued.expectVersion === undefined ||
-                                queued.expectVersion === sentOver)
-                        )
-                            queued.expectVersion = event.version;
-                    republish();
-                    rereadSoon();
+                    opLand(entry, happyAgentCalendarEventProject(wire));
                 } catch (error) {
                     if (disposed || life.signal.aborted) return;
                     if (error instanceof HappyAgentApiError && error.status === 409) {
@@ -958,6 +981,12 @@ export function happyAgentCalendarStoreCreate(
                             current === undefined
                                 ? undefined
                                 : happyAgentCalendarEventProject(current);
+                        if (event !== undefined && entry.unanswered && opTaken(entry.op, event)) {
+                            // It landed the first time; only its answer was lost.
+                            delay = 1_000;
+                            opLand(entry, event);
+                            continue;
+                        }
                         if (event !== undefined) eventAdopt(event);
                         const before = snapshot.events.get(entry.op.eventId);
                         opsDrop(entry.op.eventId);
@@ -989,6 +1018,7 @@ export function happyAgentCalendarStoreCreate(
                     }
                     // Never arrived, or the daemon failed: the same change, under
                     // the same mutation ID, once it can be heard again.
+                    entry.unanswered = true;
                     await waitFor(delay, life.signal);
                     delay = Math.min(delay * 2, 10_000);
                 }
@@ -1017,6 +1047,7 @@ export function happyAgentCalendarStoreCreate(
                 expectVersion: pending
                     ? undefined
                     : (over ?? authoritative.get(op.eventId)?.version),
+                unanswered: false,
             },
         ];
         republish();

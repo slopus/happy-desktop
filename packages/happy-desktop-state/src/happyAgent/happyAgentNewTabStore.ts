@@ -1,11 +1,17 @@
 import { t } from "happy-desktop-i18n";
-import type { HappyMessagingChannelStore } from "../messaging/messagingChannelStore.js";
+import {
+    HAPPY_MESSAGING_MESSAGE_TEXT_LIMIT,
+    type HappyMessagingChannelStore,
+} from "../messaging/messagingChannelStore.js";
 import type { HappyMessagingStore } from "../messaging/messagingStore.js";
 import {
+    HAPPY_MESSAGING_ATTACHMENTS_LIMIT,
     happyMessagingChannelNameFinish,
     type HappyMessagingChannelId,
 } from "../messaging/messagingTypes.js";
+import type { ComposerAttachment } from "../modules/composer/composerState.js";
 import { UserError } from "../types.js";
+import { happyAgentMessageTextOf } from "./happyAgentComposerAttachment.js";
 
 /**
  * What a New Tab starts: a thread with an agent, a message in a channel, or a
@@ -73,14 +79,23 @@ export interface HappyAgentNewTabStore {
     /** Picks who the direct message is for, or clears it for `undefined`. */
     dmTargetUpdate(target: HappyAgentNewTabDmTarget | undefined): void;
     /**
-     * Posts `text` where the shown kind's target says: into the channel or
+     * Posts a draft, its files and quotes included, where the shown kind's target says: into the channel or
      * direct message picked, making it first when it is new. Resolves with
      * the conversation it went to once it is posted; on a refusal, the reason
      * stays in `failure` and the promise rejects with it. The finders and
      * picks are cleared on success, so the next New Tab starts empty.
      */
-    messageSend(text: string, deps: HappyAgentNewTabSendDeps): Promise<HappyMessagingChannelId>;
+    messageSend(
+        draft: HappyAgentNewTabDraft,
+        deps: HappyAgentNewTabSendDeps,
+    ): Promise<HappyMessagingChannelId>;
     failureDismiss(): void;
+}
+
+/** What a New Tab's composer holds when it is sent. */
+export interface HappyAgentNewTabDraft {
+    readonly text: string;
+    readonly attachments: readonly ComposerAttachment[];
 }
 
 /** The stores a message is posted through, given at send time by the owner. */
@@ -111,31 +126,82 @@ function documentParse(value: unknown): HappyAgentNewTabDocument | undefined {
 
 /**
  * Writes `text` into a channel's own draft and sends it from there once the
- * channel has been read and the reader is known to be in it, so the message
- * travels the channel's ordinary queue with its retries and mentions. Holds
- * the channel open until the message has left.
+ * channel has been read, the reader is known to be in it and `files` are
+ * uploaded, so the message travels the channel's ordinary queue with its
+ * retries and mentions. Words already waiting in that draft are put back after
+ * it, and a file that cannot be uploaded sends nothing. Holds the channel open
+ * until the message has left.
  */
-function channelPost(store: HappyMessagingChannelStore, text: string): Promise<void> {
+function channelPost(
+    store: HappyMessagingChannelStore,
+    text: string,
+    files: readonly File[],
+): Promise<void> {
     return new Promise((resolve, reject) => {
         let posted = false;
+        let adding = false;
+        /** The files as the channel's draft names them, once they are in it. */
+        let added: ReadonlySet<string> | undefined;
+        const refuse = (error: UserError) => {
+            clearTimeout(timer);
+            release();
+            for (const id of added ?? []) store.attachmentRemove(id);
+            reject(error);
+        };
         let release = () => undefined as void;
         const timer = setTimeout(() => {
-            release();
-            if (!posted) reject(new UserError(t().desktop.newTabSend.openFailed));
+            if (posted) release();
+            else refuse(new UserError(t().desktop.newTabSend.openFailed));
         }, CHANNEL_READY_TIMEOUT_MS);
         const check = () => {
+            if (adding) return;
             const snapshot = store.get();
             if (!posted) {
                 if (snapshot.status === "missing") {
-                    clearTimeout(timer);
-                    release();
-                    reject(new UserError(t().desktop.newTabSend.gone));
+                    refuse(new UserError(t().desktop.newTabSend.gone));
                     return;
                 }
                 if (snapshot.status !== "ready" || snapshot.membership === null) return;
+                if (files.length > 0 && added === undefined) {
+                    const waiting = new Set(snapshot.draftAttachments.map((item) => item.id));
+                    if (waiting.size + files.length > HAPPY_MESSAGING_ATTACHMENTS_LIMIT) {
+                        refuse(new UserError(t().desktop.messaging.attachmentsMax));
+                        return;
+                    }
+                    // The channel is open: an upload takes as long as its bytes do.
+                    clearTimeout(timer);
+                    adding = true;
+                    store.attachmentAdd(files);
+                    adding = false;
+                    added = new Set(
+                        store
+                            .get()
+                            .draftAttachments.map((item) => item.id)
+                            .filter((id) => !waiting.has(id)),
+                    );
+                    check();
+                    return;
+                }
+                if (added !== undefined) {
+                    const ours = snapshot.draftAttachments.filter((item) => added!.has(item.id));
+                    const failed = ours.find((item) => item.status === "failed");
+                    if (failed?.status === "failed" || ours.length !== files.length) {
+                        refuse(
+                            new UserError(
+                                failed?.status === "failed"
+                                    ? failed.message
+                                    : t().desktop.newTabSend.notSent,
+                            ),
+                        );
+                        return;
+                    }
+                }
+                // Nothing leaves while a file of the draft is still on its way.
+                if (snapshot.draftAttachments.some((item) => item.status !== "ready")) return;
                 posted = true;
                 store.draftUpdate(text);
                 store.draftSubmit();
+                if (snapshot.draft !== "") store.draftUpdate(snapshot.draft);
                 resolve();
             }
             // The channel's queue lets go once nobody holds it; it is held
@@ -212,7 +278,7 @@ export function happyAgentNewTabStoreCreate(
         dmTargetUpdate(target) {
             set(target === undefined ? without("dmTarget") : { ...snapshot, dmTarget: target });
         },
-        async messageSend(text, deps) {
+        async messageSend(draft, deps) {
             const kind = snapshot.kind;
             const channelTarget = snapshot.channelTarget;
             const dmTarget = snapshot.dmTarget;
@@ -227,6 +293,21 @@ export function happyAgentNewTabStoreCreate(
                 );
             set({ ...without("failure"), sending: true });
             try {
+                // Checked before a channel is made for a message it cannot hold.
+                const text = happyAgentMessageTextOf(draft.text, draft.attachments);
+                if (text.length > HAPPY_MESSAGING_MESSAGE_TEXT_LIMIT)
+                    throw new UserError(
+                        t().desktop.newTabSend.tooLong({
+                            max: String(HAPPY_MESSAGING_MESSAGE_TEXT_LIMIT),
+                        }),
+                    );
+                const files = draft.attachments.flatMap((attachment) =>
+                    attachment.kind === "inlineImage" || attachment.kind === "workspaceFile"
+                        ? [attachment.file]
+                        : [],
+                );
+                if (files.length > HAPPY_MESSAGING_ATTACHMENTS_LIMIT)
+                    throw new UserError(t().desktop.messaging.attachmentsMax);
                 let channelId: HappyMessagingChannelId;
                 if (target.kind === "existing") channelId = target.channelId;
                 else if (target.kind === "new")
@@ -237,9 +318,12 @@ export function happyAgentNewTabStoreCreate(
                         userIds: [],
                     });
                 else channelId = await deps.messaging.dmOpen(target.userIds);
+                // Made once: a send that fails after this is sent there again.
+                if (target.kind === "new" && snapshot.channelTarget === target)
+                    set({ ...snapshot, channelTarget: { kind: "existing", channelId } });
                 const channel = deps.channel(channelId);
                 if (!channel) throw new UserError(t().desktop.newTabSend.messagingUnavailable);
-                await channelPost(channel, text);
+                await channelPost(channel, text, files);
                 set({ kind: snapshot.kind, channelQuery: "", dmQuery: "", sending: false });
                 return channelId;
             } catch (error) {

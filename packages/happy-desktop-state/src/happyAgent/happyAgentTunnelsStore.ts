@@ -1,3 +1,4 @@
+import { happyAgentReadRetryCreate } from "./happyAgentReadRetry.js";
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
@@ -578,7 +579,8 @@ export function happyAgentTunnelsStoreCreate(deps: {
         reading = true;
         readAgain = false;
         void read()
-            .catch((error: unknown) => {
+            .then(retry.reset, (error: unknown) => {
+                if (!disposed && listeners.size > 0) retry.failed(error);
                 if (!disposed && store.getState().loading)
                     set({ loading: false, error: happyAgentUserError(error) });
             })
@@ -587,6 +589,8 @@ export function happyAgentTunnelsStoreCreate(deps: {
                 if (readAgain) load();
             });
     }
+
+    const retry = happyAgentReadRetryCreate(load);
 
     const followStart = (): void => {
         const sync = deps.sync;
@@ -613,6 +617,7 @@ export function happyAgentTunnelsStoreCreate(deps: {
     };
 
     const followStop = (): void => {
+        retry.reset();
         follow?.abort();
         follow = undefined;
     };

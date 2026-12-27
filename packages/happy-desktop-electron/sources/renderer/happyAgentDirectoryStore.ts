@@ -175,13 +175,13 @@ const selectedPersistence = {
 /**
  * The name each server's Chief of Staff last went by, by entry ID, so what is
  * shown before a server answers (onboarding, a sign-in notice) already calls it
- * by that name. Held in memory once read; written only when a name changes.
+ * by that name. Held in memory once read; written only when a name changes, over
+ * what storage holds by then, since every window writes the one record.
  */
 const chiefOfStaffNames = (() => {
     let names: Map<string, string> | undefined;
-    const held = (): Map<string, string> => {
-        if (names !== undefined) return names;
-        names = new Map();
+    const stored = (): Map<string, string> | undefined => {
+        const names = new Map<string, string>();
         try {
             const value: unknown = JSON.parse(
                 localStorage.getItem(CHIEF_OF_STAFF_NAMES_KEY) ?? "null",
@@ -191,16 +191,18 @@ const chiefOfStaffNames = (() => {
                     if (typeof name === "string" && name.trim() !== "") names.set(id, name);
         } catch {
             // Nothing remembered: the generic name stands until the server answers.
+            return undefined;
         }
         return names;
     };
+    const held = (): Map<string, string> => (names ??= stored() ?? new Map());
     return {
         read(id: string): string | undefined {
             return held().get(id);
         },
         write(id: string, name: string | undefined): void {
-            const current = held();
-            if (current.get(id) === name) return;
+            if (held().get(id) === name) return;
+            const current = (names = stored() ?? held());
             if (name === undefined) current.delete(id);
             else current.set(id, name);
             try {
@@ -214,6 +216,12 @@ const chiefOfStaffNames = (() => {
         },
     };
 })();
+
+/** Drops the name kept for a server whose record is being erased. */
+export function happyAgentDirectoryNameForget(id: string): void {
+    chiefOfStaffNames.write(id, undefined);
+}
+
 const PROJECT_ADD_IDLE: HappyAgentProjectAddSnapshot = { pending: false };
 const NO_SUBTASK_FAILURES: HappyAgentSessionListSnapshot["subtaskFailures"] = new Map();
 const NO_BOT_FAILURES: HappyAgentSessionListSnapshot["botFailures"] = new Map();
@@ -296,6 +304,8 @@ export interface HappyAgentDirectoryEntry {
     readonly subtaskFailures: HappyAgentSessionListSnapshot["subtaskFailures"];
     /** Bots whose archive the host refused, with the reason to show. */
     readonly botFailures: HappyAgentSessionListSnapshot["botFailures"];
+    /** Why the last act was refused, when no row, page or dialog says it. */
+    readonly actionFailure?: HappyAgentSessionListSnapshot["actionFailure"];
     /** This Happy Agent's tasks the reader has joined, in the reader's own order. */
     readonly tasks: HappyAgentSessionListSnapshot["tasks"];
     /**
@@ -657,6 +667,7 @@ function projectsRead(
     | "projectAdd"
     | "subtaskFailures"
     | "botFailures"
+    | "actionFailure"
     | "tasks"
     | "taskFailures"
     | "taskVisiting"
@@ -675,6 +686,7 @@ function projectsRead(
         projectAdd: workspace.projectAdd,
         subtaskFailures: workspace.list.subtaskFailures,
         botFailures: workspace.list.botFailures,
+        actionFailure: workspace.list.actionFailure,
         tasks: workspace.list.tasks,
         taskFailures: workspace.list.taskFailures,
         taskVisiting: workspace.taskVisiting,
@@ -693,6 +705,7 @@ function projectsMatch(
         | "projectAdd"
         | "subtaskFailures"
         | "botFailures"
+        | "actionFailure"
         | "tasks"
         | "taskFailures"
         | "taskVisiting"
@@ -707,6 +720,7 @@ function projectsMatch(
         entry.projectAdd === next.projectAdd &&
         entry.subtaskFailures === next.subtaskFailures &&
         entry.botFailures === next.botFailures &&
+        entry.actionFailure === next.actionFailure &&
         entry.tasks === next.tasks &&
         entry.taskFailures === next.taskFailures &&
         entry.taskVisiting === next.taskVisiting
@@ -1279,12 +1293,15 @@ export function happyAgentDirectoryStoreCreate(
                     remote.signInAbort = undefined;
                     // The connection's own retry brings the server's work in;
                     // until it answers the entry says it is connecting.
+                    // One that stayed connected throughout has no change left to report.
                     const { signIn: _signIn, ...entry } = remote.entry;
-                    remote.entry = {
-                        ...entry,
-                        status: "connecting",
-                        message: connectingMessage(entry),
-                    };
+                    remote.entry = entry.session
+                        ? { ...entry, ...connectionRead(remote, entry.session.connection.get()) }
+                        : {
+                              ...entry,
+                              status: "connecting",
+                              message: connectingMessage(entry),
+                          };
                     publish();
                     deps.signInEnded?.(remote.entry.id, { ok: true });
                     return undefined;
@@ -1440,6 +1457,7 @@ export function happyAgentDirectoryStoreCreate(
             projectAdd: PROJECT_ADD_IDLE,
             subtaskFailures: NO_SUBTASK_FAILURES,
             botFailures: NO_BOT_FAILURES,
+            actionFailure: undefined,
             tasks: NO_TASKS,
             taskFailures: NO_TASK_FAILURES,
             taskVisiting: undefined,

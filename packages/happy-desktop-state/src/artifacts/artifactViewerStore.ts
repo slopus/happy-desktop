@@ -2,8 +2,11 @@ import type { HappyAgentGenUiSource } from "../happyAgent/happyAgentGenUiActions
 import { HappyAgentApiError, type HappyAgentClient } from "happy-desktop-client";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { HappyAgentArtifactSiteOpening } from "../happyAgent/happyAgentHostServices.js";
+import { HappyCloudRequestRefusal } from "../happyAgent/happyAgentProviderCredentials.js";
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
+import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import { UserError } from "../types.js";
+import { requestRetriable } from "../utils/requestRetriable.js";
 import {
     HAPPY_AGENT_ARTIFACT_EVENT_TYPES,
     happyAgentArtifactEventApply,
@@ -414,6 +417,8 @@ export function happyAgentArtifactViewerStoreCreate(
      */
     let memoryGrant: HappyAgentArtifactMemoryGrant | null | undefined;
     let memoryGrantReading = false;
+    /** Rises with each answer the reader gives, so a read begun before it is not taken. */
+    let memoryAnswers = 0;
     /** The server keeps no consent here, or it could not be read this time the artifact opened. */
     let memoryUnavailable = false;
     /** The reader answered, or took their answer back, while the artifact is open. */
@@ -477,10 +482,22 @@ export function happyAgentArtifactViewerStoreCreate(
         if (!client || artifactId === undefined || memoryGrantReading || memoryUnavailable) return;
         memoryGrantReading = true;
         const signal = opened.signal;
-        void client.grantRead(artifactId, signal).then(
+        const answers = memoryAnswers;
+        void happyAgentSyncRead(
+            signal,
+            () => client.grantRead(artifactId, signal),
+            (error) => {
+                const status =
+                    error instanceof HappyCloudRequestRefusal || error instanceof HappyAgentApiError
+                        ? error.status
+                        : undefined;
+                if (!requestRetriable(status)) throw error;
+            },
+        ).then(
             (grant) => {
                 if (signal.aborted) return;
                 memoryGrantReading = false;
+                if (answers !== memoryAnswers) return;
                 memoryGrant =
                     memoryGrant !== undefined &&
                     memoryGrant !== null &&
@@ -519,6 +536,7 @@ export function happyAgentArtifactViewerStoreCreate(
             (grant) => {
                 if (signal.aborted) return;
                 memorySaving = false;
+                memoryAnswers += 1;
                 memoryGrant = grant;
                 memoryAnswered = true;
                 memoryAccessPublish();
@@ -794,7 +812,11 @@ export function happyAgentArtifactViewerStoreCreate(
         const controller = new AbortController();
         contentRead = { controller, number };
         const signal = AbortSignal.any([opened.signal, controller.signal]);
-        if (contentNumber !== number) publish({ content: LOADING });
+        if (contentNumber !== number) {
+            // Off the screen now, so going back to it reads it again.
+            contentNumber = undefined;
+            publish({ content: LOADING });
+        }
         void (async () => {
             const held = snapshot.versions.find((version) => version.number === number);
             const version =

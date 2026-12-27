@@ -49,7 +49,7 @@ export type HappyAgentHandbookEditorContent =
           readonly onPresence: (payload: DocumentEditorPresencePayload) => void;
           readonly onPointerPress?: (pressed: boolean) => void;
           readonly sync: HappyAgentHandbookDraftSync;
-          /** Why the server refused the last change, which was undone. */
+          /** Why the server refused what was written here, which stays in the draft unsaved. */
           readonly failure?: string;
       };
 
@@ -171,7 +171,7 @@ export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
                             </Banner>
                         )}
                         {content.kind === "live" && content.failure !== undefined ? (
-                            <Banner tone="danger" title={words.changeUndone}>
+                            <Banner tone="danger" title={t().common.state.notSaved}>
                                 {content.failure}
                             </Banner>
                         ) : null}

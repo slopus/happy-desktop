@@ -65,9 +65,14 @@ export function HappyMessagingChannelSettingsDialog(
     props: HappyMessagingChannelSettingsDialogProps,
 ) {
     const channel = props.channel;
-    const [name, setName] = useState(channel.name ?? "");
-    const [topic, setTopic] = useState(channel.topic);
-    const [visibility, setVisibility] = useState(channel.visibility);
+    // Only what the reader changed is held here. Every other field follows the
+    // channel, so saving one never puts back what someone else changed meanwhile.
+    const [draft, setDraft] = useState<HappyMessagingChannelSettingsChange>({});
+    const name = draft.name ?? channel.name ?? "";
+    const topic = draft.topic ?? channel.topic;
+    const visibility = draft.visibility ?? channel.visibility;
+    const edit = (change: HappyMessagingChannelSettingsChange) =>
+        setDraft((held) => ({ ...held, ...change }));
     const [archiving, setArchiving] = useState(false);
     const [query, setQuery] = useState("");
     const [selected, setSelected] = useState<readonly string[]>([]);
@@ -127,13 +132,17 @@ export function HappyMessagingChannelSettingsDialog(
                     hint={words.nameHint}
                     label={t().common.word.name}
                     leadingIcon={visibility === "private" ? "lock" : "hash"}
-                    onValueChange={(value) => setName(happyMessagingChannelNameNormalize(value))}
+                    onValueChange={(value) =>
+                        edit({ name: happyMessagingChannelNameNormalize(value) })
+                    }
                     value={name}
                 />
                 <TextField
                     disabled={!props.admin || props.saving}
                     label={words.topic}
-                    onValueChange={(value) => setTopic(value.slice(0, HAPPY_MESSAGING_TOPIC_LIMIT))}
+                    onValueChange={(value) =>
+                        edit({ topic: value.slice(0, HAPPY_MESSAGING_TOPIC_LIMIT) })
+                    }
                     placeholder={words.topicPlaceholder}
                     value={topic}
                 />
@@ -142,7 +151,9 @@ export function HappyMessagingChannelSettingsDialog(
                         aria-label={words.whoCanFind}
                         disabled={!props.admin || props.saving}
                         fullWidth
-                        onChange={(value) => setVisibility(value as HappyMessagingVisibility)}
+                        onChange={(value) =>
+                            edit({ visibility: value as HappyMessagingVisibility })
+                        }
                         segments={happyMessagingVisibilitySegments()}
                         size="small"
                         value={visibility}

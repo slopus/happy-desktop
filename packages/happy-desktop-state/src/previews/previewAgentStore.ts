@@ -5,6 +5,7 @@ import { previewByIdReader, previewFollow, previewsAvailability } from "./previe
 import type { HappyAgentPreviewsApi } from "./previewRead.js";
 import type {
     HappyAgentPreview,
+    HappyAgentPreviewId,
     HappyAgentPreviewsAgentSnapshot,
     HappyAgentPreviewsAgentStore,
 } from "./previewTypes.js";
@@ -48,6 +49,9 @@ export function previewAgentStoreCreate(deps: {
     };
     let following: AbortController | undefined;
     let disposed = false;
+    /** Lists on their way, and the ids hinted at meanwhile, read again once they answer. */
+    let listing = 0;
+    let touched = new Set<HappyAgentPreviewId>();
 
     const publish = (next: Partial<HappyAgentPreviewsAgentSnapshot>): void => {
         const merged = { ...snapshot, ...next };
@@ -81,6 +85,7 @@ export function previewAgentStoreCreate(deps: {
     const byId = previewByIdReader({
         read: (id, signal) => api.read(id, signal),
         answered: (id, preview) => {
+            if (listing > 0) touched.add(id);
             const rest = snapshot.items.filter((each) => each.id !== id);
             publish({
                 items: itemsTake(preview === null ? rest : [...rest, preview]),
@@ -91,13 +96,24 @@ export function previewAgentStoreCreate(deps: {
     });
 
     const listRead = async (signal: AbortSignal): Promise<void> => {
-        const read = await happyAgentSyncRead(
-            signal,
-            () => api.agentList(agentId, signal),
-            (error) => publish({ error: happyAgentUserError(error) }),
-        );
-        if (signal.aborted) return;
-        publish({ items: itemsTake(read), loading: false, error: null });
+        listing += 1;
+        try {
+            const read = await happyAgentSyncRead(
+                signal,
+                () => api.agentList(agentId, signal),
+                (error) => publish({ error: happyAgentUserError(error) }),
+            );
+            if (signal.aborted) return;
+            publish({ items: itemsTake(read), loading: false, error: null });
+        } finally {
+            listing -= 1;
+            // What changed while the list was read is read again, over it.
+            if (listing === 0 && following) {
+                const again = touched;
+                touched = new Set();
+                for (const id of again) byId(id, following.signal);
+            }
+        }
     };
 
     const followLoop = async (signal: AbortSignal): Promise<void> => {
@@ -113,7 +129,8 @@ export function previewAgentStoreCreate(deps: {
             },
             event(preview) {
                 if (snapshot.availability !== "available" || preview.agentId !== agentId) return;
-                byId(preview.id, signal);
+                if (listing > 0) touched.add(preview.id);
+                else byId(preview.id, signal);
             },
         });
     };
@@ -132,6 +149,7 @@ export function previewAgentStoreCreate(deps: {
                 if (listeners.size > 0) return;
                 following?.abort();
                 following = undefined;
+                touched = new Set();
             };
         },
         [Symbol.dispose]() {

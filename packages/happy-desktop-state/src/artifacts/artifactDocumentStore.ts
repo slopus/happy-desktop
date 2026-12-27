@@ -43,14 +43,14 @@ export type HappyAgentSurfaceDocumentSnapshot =
           /**
            * The shared document itself. It is the CRDT everyone's changes merge
            * in: the editor writes to it directly, and the store sends what is
-           * written and applies what arrives. It stays the same object until the
-           * Happy Agent refuses a change, when it is replaced by what it holds.
+           * written and applies what arrives. It stays the same object, with
+           * everything written in it, whatever the Happy Agent answers.
            */
           readonly ydoc: Y.Doc;
           readonly sync: HappyAgentSurfaceDocumentSync;
           /** Everyone else with the document open, by window. */
           readonly presence: readonly HappyAgentSurfaceDocumentPresence[];
-          /** The Happy Agent refused a change, which was undone; cleared by the next one. */
+          /** The Happy Agent refused what was written here, which stays in the document unsaved. */
           readonly failure?: UserError;
           /** Made in this window, so the reader is about to write its first line. */
           readonly madeHere: boolean;
@@ -242,6 +242,7 @@ export function happyAgentSurfaceDocumentStoreCreate(
                 !happyAgentVersionNewer(markdown.version, document.version)
             )
                 markdown = document;
+            missing = false;
             error = undefined;
             publish();
         } catch (readError) {
@@ -285,6 +286,7 @@ export function happyAgentSurfaceDocumentStoreCreate(
                 // read again in the form this one serves.
                 if (mode === "collaborative") collaborative.reset();
                 markdown = undefined;
+                missing = false;
                 mode = next;
                 publish();
             }

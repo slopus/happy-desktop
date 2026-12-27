@@ -1,14 +1,25 @@
 import { desktopChatWindowMemoryKey } from "./desktopChatWindowMemory";
 import { desktopCloudOnboardingChatCompletedKey } from "./desktopCloudOnboardingChatCompleted";
 import { desktopCloudServerCreatedKey } from "./desktopCloudServerCreated";
+import { desktopModelUsesKey } from "./desktopModelUses";
 import { desktopOnboardingStateKey } from "./desktopOnboardingState";
+import { desktopScrollMemoryKey } from "./desktopScrollMemory";
+import { desktopViewPreferencesKey } from "./desktopViewPreferences";
 
 /** What one connection keeps in this window's storage, by key, beside its stores' own records. */
 export function desktopConnectionStorageKeys(happyAgentId: string): readonly string[] {
+    // The conversation beside the window's own keeps its places apart.
+    const beside = `${happyAgentId}:beside`;
     return [
         `happy.connection-preferences.v1:${happyAgentId}`,
         `happy.model-settings.v1:${happyAgentId}`,
         `happy.connection-history.v1:${happyAgentId}`,
+        `happy.happy-agent.workspace-memory.v1:${happyAgentId}`,
+        desktopModelUsesKey(happyAgentId),
+        desktopViewPreferencesKey(happyAgentId),
+        desktopViewPreferencesKey(beside),
+        desktopScrollMemoryKey(happyAgentId),
+        desktopScrollMemoryKey(beside),
         desktopChatWindowMemoryKey(happyAgentId),
         `happy.welcome.v1:${happyAgentId}`,
         desktopOnboardingStateKey(happyAgentId),

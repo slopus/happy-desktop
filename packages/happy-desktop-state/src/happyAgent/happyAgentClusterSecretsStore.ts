@@ -425,6 +425,8 @@ const EMPTY: HappyAgentClusterSecretsSnapshot = {
  * removes the row lands a moment after the countdown reaches zero.
  */
 const EXPIRY_READ_DELAY_MS = 250;
+/** The longest a timer can wait; a later expiry is read once on the way and scheduled again. */
+const TIMER_MAX_MS = 2 ** 31 - 1;
 /**
  * A watched list is also read again this often: the reader's role, which says
  * what they may create, has no event, and a secret the role newly reveals or
@@ -520,7 +522,10 @@ export function happyAgentClusterSecretsStoreCreate(
             if (secret.expiresAt !== null && (soonest === undefined || secret.expiresAt < soonest))
                 soonest = secret.expiresAt;
         if (soonest === undefined) return;
-        const delay = Math.max(0, soonest - serverClockOffset - now()) + EXPIRY_READ_DELAY_MS;
+        const delay = Math.min(
+            TIMER_MAX_MS,
+            Math.max(0, soonest - serverClockOffset - now()) + EXPIRY_READ_DELAY_MS,
+        );
         expiryTimer = setTimeout(() => {
             expiryTimer = undefined;
             load();

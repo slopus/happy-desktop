@@ -192,18 +192,35 @@ export type GenUiFormCardProps = {
     style?: CSSProperties;
 };
 
+/** What the person has put into one form and not yet had recorded. */
+type FormDraft = { readonly local: HappyAgentGenUiFormLocal; readonly secret: string };
+
+const FORM_DRAFT_EMPTY: FormDraft = { local: HAPPY_AGENT_GEN_UI_FORM_EMPTY, secret: "" };
+
 /**
  * GenUiFormCard — one pending form, calm: a quiet label row, then the title,
  * a short body and the fields, and the form's `actions` with who raised it
  * and the time left pinned at the bottom. Past its height cap the middle
  * scrolls and the label row and the buttons stay. Nothing in it is red but a
- * countdown in its last seconds.
+ * countdown in its last seconds. On its own it keeps its own draft, until the
+ * server records the answer.
  */
 export function GenUiFormCard(props: GenUiFormCardProps) {
+    const [draft, setDraft] = useState(FORM_DRAFT_EMPTY);
+    return <FormCard {...props} draft={draft} onDraftUpdate={setDraft} />;
+}
+
+function FormCard(
+    props: GenUiFormCardProps & {
+        /** What was typed, held by whoever outlives the card: a tray drops the card as it pages. */
+        draft: FormDraft;
+        onDraftUpdate: (update: (draft: FormDraft) => FormDraft) => void;
+    },
+) {
     const form = props.form;
-    // What the person typed stays on this card until the server records the answer.
-    const [local, setLocal] = useState<HappyAgentGenUiFormLocal>(HAPPY_AGENT_GEN_UI_FORM_EMPTY);
-    const [secret, setSecret] = useState("");
+    const { local, secret } = props.draft;
+    const setLocal = (update: (local: HappyAgentGenUiFormLocal) => HappyAgentGenUiFormLocal) =>
+        props.onDraftUpdate((draft) => ({ ...draft, local: update(draft.local) }));
     const [changesShown, setChangesShown] = useState(props.defaultChangesShown ?? false);
     const writable = form.canAnswer && props.onAnswer !== undefined;
     const remaining = form.expiresAt === null ? undefined : form.expiresAt - props.now;
@@ -306,7 +323,9 @@ export function GenUiFormCard(props: GenUiFormCardProps) {
                         <SecretValueField
                             disabled={!writable || local.sending !== undefined}
                             label={t().conversation.formTray.value}
-                            onValueChange={setSecret}
+                            onValueChange={(value) =>
+                                props.onDraftUpdate((draft) => ({ ...draft, secret: value }))
+                            }
                             size="small"
                             value={secret}
                         />
@@ -335,6 +354,7 @@ export function GenUiFormCard(props: GenUiFormCardProps) {
                         disabled={!writable || host.state !== "open"}
                         form={form}
                         onAnswer={answer}
+                        {...(local.sending === undefined ? {} : { sending: local.sending })}
                     />
                     <FormFoot form={form} now={props.now} />
                 </div>
@@ -347,9 +367,12 @@ export function GenUiFormCard(props: GenUiFormCardProps) {
 function FormActions(props: {
     form: HappyAgentForm;
     disabled: boolean;
+    /** The action already on its way, known to a card paged back to while it is. */
+    sending?: string;
     onAnswer: (action: HappyAgentFormAction) => Promise<void>;
 }) {
-    const [pressed, setPressed] = useState<string>();
+    const [clicked, setPressed] = useState<string>();
+    const pressed = clicked ?? props.sending;
     return (
         <span className="happy-genui-form__actions">
             {props.form.actions.map((action) => (
@@ -526,6 +549,10 @@ export function GenUiFormTray(props: GenUiFormTrayProps) {
     const [shown, setShown] = useState<{ id?: HappyAgentFormId; index: number }>({
         index: props.defaultIndex ?? 0,
     });
+    // What was typed into each form, so it is there again when the reader pages
+    // back or a more pressing form has come and gone. In memory only: a draft
+    // can hold a secret.
+    const [drafts, setDrafts] = useState<ReadonlyMap<HappyAgentFormId, FormDraft>>(new Map());
     // The last form shown, kept only to draw it while the tray closes after it.
     const [held, setHeld] = useState<HappyAgentForm>();
     const [{ frame, content, enter, leave, travel }] = useState(() =>
@@ -541,7 +568,14 @@ export function GenUiFormTray(props: GenUiFormTrayProps) {
     const form = forms.length === 0 ? undefined : forms[index]!;
     if (form !== undefined && form !== held) setHeld(form);
     const leaving = form === undefined && !props.still ? held : undefined;
+    // A form that is settled takes its draft with it.
+    const kept = [...drafts].filter(([id]) => forms.some((entry) => entry.id === id));
+    if (kept.length !== drafts.size) setDrafts(new Map(kept));
     if (form === undefined && leaving === undefined) return null;
+    const draftUpdate = (id: HappyAgentFormId, update: (draft: FormDraft) => FormDraft) =>
+        setDrafts((current) =>
+            new Map(current).set(id, update(current.get(id) ?? FORM_DRAFT_EMPTY)),
+        );
     const go = (step: -1 | 1) => {
         const next = Math.min(forms.length - 1, Math.max(0, index + step));
         if (next === index) return;
@@ -593,9 +627,11 @@ export function GenUiFormTray(props: GenUiFormTrayProps) {
                 {form ? (
                     // A new form is a new card: what was typed into one never shows in another.
                     <div className="happy-genui-form-tray__slide" key={form.id} ref={enter}>
-                        <GenUiFormCard
+                        <FormCard
+                            draft={drafts.get(form.id) ?? FORM_DRAFT_EMPTY}
                             form={form}
                             now={props.now}
+                            onDraftUpdate={(update) => draftUpdate(form.id, update)}
                             {...(pager ? { headerEnd: pager } : {})}
                             {...(props.failures?.get(form.id)
                                 ? { failure: props.failures.get(form.id)! }

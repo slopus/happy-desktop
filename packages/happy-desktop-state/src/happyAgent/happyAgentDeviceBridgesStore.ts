@@ -167,6 +167,8 @@ export function happyAgentDeviceBridgesStoreCreate(
      * raced a close cannot bring one back.
      */
     const closedIds = new Set<string>();
+    /** Bridges events opened since the list read under way was sent. */
+    const openedSinceRead = new Set<string>();
     const closing = new Set<string>();
     const closeErrors = new Map<string, string>();
     let attaching: readonly string[] = NO_BUS_IDS;
@@ -305,7 +307,10 @@ export function happyAgentDeviceBridgesStoreCreate(
         support = "supported";
         readError = undefined;
         capabilities = capabilitiesProject(list.capabilities);
-        daemonBridges.clear();
+        // One opened while the read was out may be missing from it.
+        for (const id of daemonBridges.keys())
+            if (!openedSinceRead.has(id)) daemonBridges.delete(id);
+        openedSinceRead.clear();
         for (const bridge of list.bridges)
             if (bridge.status === "open" && !closedIds.has(bridge.id))
                 daemonBridges.set(bridge.id, bridge);
@@ -343,6 +348,7 @@ export function happyAgentDeviceBridgesStoreCreate(
 
     const reconcileRequest = (parent: AbortSignal): void => {
         pending?.abort();
+        openedSinceRead.clear();
         const own = new AbortController();
         pending = own;
         const signal = AbortSignal.any([parent, own.signal]);
@@ -377,6 +383,7 @@ export function happyAgentDeviceBridgesStoreCreate(
             )
                 return;
             daemonBridges.set(bridge.id, bridge);
+            if (pending) openedSinceRead.add(bridge.id);
             publish();
             return;
         }
@@ -384,6 +391,7 @@ export function happyAgentDeviceBridgesStoreCreate(
             const payload = message.payload;
             if (payload.workspaceId !== workspaceId || payload.changes.status !== "closed") return;
             closedRemember(payload.bridgeId);
+            openedSinceRead.delete(payload.bridgeId);
             closing.delete(payload.bridgeId);
             closeErrors.delete(payload.bridgeId);
             if (daemonBridges.delete(payload.bridgeId)) publish();

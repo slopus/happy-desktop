@@ -1255,6 +1255,7 @@ export default translation<"ru", typeof en>()({
         pickSomeone: "Выберите получателя.",
         messagingUnavailable: "Сообщения недоступны на этом сервере.",
         notSent: "Сообщение не отправлено. Попробуйте ещё раз.",
+        tooLong: "Сообщение — не более {max} символов.",
     },
     messagingAgent: {
         yourAgent: "Ваш агент",

@@ -35,7 +35,7 @@ import { ConversationFileActionsContext, type ConversationFileActions } from "..
 import { ComposerMessageBar, type ComposerMessageBarProps } from "../../ComposerMessageBar";
 import type { MessageListScrollPosition } from "../../Message";
 import type { LinkOpenHandler, LinkOpenPlacement } from "../../MessageMarkdown";
-import type { MessageReferences } from "../../messageReferences";
+import { messageReferencesPlainText, type MessageReferences } from "../../messageReferences";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
 import {
@@ -170,6 +170,7 @@ export interface HappyMessagingChannelPageProps {
      */
     onPersonOpen?: (userId: string) => void;
     onFailureDismiss: () => void;
+    /** Sends a refused message again, or puts it away. */
     /** Joins a public channel the reader is looking at from outside. */
     onJoin: () => void;
     /**
@@ -332,6 +333,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
             sourceOf,
         ],
     );
+    const photoIdOf = (messageId: string, attachmentId: string) => `${messageId}:${attachmentId}`;
     const photos = [...messages, ...sending].flatMap((message) =>
         message.attachments.flatMap((file, index) => {
             const url = file.kind === "photo" ? mediaSource?.(file.digest) : undefined;
@@ -341,7 +343,8 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
             const thumbhash = file.photo.preview?.thumbhash ?? file.photo.thumbhash;
             return [
                 {
-                    id: `${file.digest}:${String(index)}`,
+                    // Named by its message too: one picture sent twice is two photos.
+                    id: photoIdOf(message.id, `${file.digest}:${String(index)}`),
                     messageId: message.id,
                     file,
                     url,
@@ -445,6 +448,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
           : undefined;
     const aboveComposer =
         snapshot.failure === undefined &&
+        snapshot.refused === undefined &&
         editing === undefined &&
         carried === undefined &&
         callBanner === undefined &&
@@ -656,9 +660,9 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                             } else if (action === "edit") props.onMessageEditStart(message.id);
                             else setDeleting(message.id);
                         }}
-                        onImageOpen={(_messageId, attachmentId) => {
-                            if (photos.some((photo) => photo.id === attachmentId))
-                                openPhoto(attachmentId);
+                        onImageOpen={(messageId, attachmentId) => {
+                            const id = photoIdOf(messageId, attachmentId);
+                            if (photos.some((photo) => photo.id === id)) openPhoto(id);
                         }}
                         {...(props.linkPreviews ? { linkPreviews: props.linkPreviews } : {})}
                         {...(props.linkPreviewImageSource

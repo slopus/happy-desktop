@@ -1,4 +1,5 @@
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
+import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import { activitiesAvailability, activityByIdReader, activityFollow } from "./activityFollow.js";
 import type { HappyAgentActivitiesApi } from "./activityRead.js";
 import type {
@@ -24,6 +25,8 @@ export function activityReferencesStoreCreate(deps: {
     const { api, sync } = deps;
     const listeners = new Set<() => void>();
     let held: ReadonlyMap<HappyAgentActivityId, HappyAgentActivityReference> = new Map();
+    /** Every id asked for, read or not, so one whose read was cut short is asked for again. */
+    const wanted = new Set<HappyAgentActivityId>();
     let following: AbortController | undefined;
     /** Reads asked for outside a subscription, cancelled only when the store is disposed. */
     const lifetime = new AbortController();
@@ -41,10 +44,10 @@ export function activityReferencesStoreCreate(deps: {
         for (const listener of listeners) listener();
     };
     const byId = activityByIdReader({
-        read: (id, signal) => api.read(id, signal),
+        // Asked again until it answers: what names it waits to be shown.
+        read: (id, signal) => happyAgentSyncRead(signal, () => api.read(id, signal), noop),
         answered: (id, activity: HappyAgentLiveActivity | null) =>
             set(id, activity === null ? MISSING : { type: "ready", value: activity }),
-        // A failed read leaves the id unread; the next hint or request asks again.
         failed: noop,
     });
 
@@ -52,6 +55,7 @@ export function activityReferencesStoreCreate(deps: {
         if (lifetime.signal.aborted) return;
         const availability = activitiesAvailability(sync);
         for (const id of ids) {
+            wanted.add(id);
             if (held.has(id) || byId.has(id)) continue;
             if (availability === "unsupported") set(id, MISSING);
             else byId.read(id, following?.signal ?? lifetime.signal);
@@ -68,17 +72,20 @@ export function activityReferencesStoreCreate(deps: {
                 const signal = following.signal;
                 void activityFollow(sync, signal, {
                     reconcile() {
-                        if (activitiesAvailability(sync) !== "available") return;
+                        const availability = activitiesAvailability(sync);
+                        if (availability === "unsupported")
+                            for (const id of wanted) if (!held.has(id)) set(id, MISSING);
+                        if (availability !== "available") return;
                         // What is held may have changed while the stream was away.
-                        for (const id of held.keys()) byId.read(id, signal);
+                        for (const id of wanted) byId.read(id, signal);
                     },
                     event(event) {
                         const id = event.kind === "removed" ? event.activityId : event.activity.id;
+                        if (!wanted.has(id)) return;
                         const known = held.get(id);
-                        if (known === undefined) return;
                         if (
                             event.kind === "changed" &&
-                            known.type === "ready" &&
+                            known?.type === "ready" &&
                             known.value.version === event.activity.version
                         )
                             return;

@@ -135,15 +135,18 @@ export function HappyAgentCalendarMonthView(props: HappyAgentCalendarMonthViewPr
                 : { first: gesture.to, last: gesture.from }
             : undefined;
 
+    // The view itself holds the pointer through a gesture: an event is drawn
+    // again in each week it is dragged across, and one holding the pointer would
+    // take the rest of the drag, and its end, away with it.
     const dayPress = (event: ReactPointerEvent<HTMLDivElement>, date: string) => {
         if (event.button !== 0) return;
-        event.currentTarget.setPointerCapture(event.pointerId);
+        root?.setPointerCapture(event.pointerId);
         setGesture({ kind: "select", pointerId: event.pointerId, from: date, to: date });
     };
     const itemPress = (event: ReactPointerEvent<HTMLElement>, item: CalendarItem) => {
         if (event.button !== 0) return;
         event.stopPropagation();
-        event.currentTarget.setPointerCapture(event.pointerId);
+        root?.setPointerCapture(event.pointerId);
         const from = dateAt(event.clientX, event.clientY);
         if (from === undefined) return;
         setGesture({
@@ -217,6 +220,9 @@ export function HappyAgentCalendarMonthView(props: HappyAgentCalendarMonthViewPr
             className="happy-calendar-month"
             data-happy-desktop-ui="calendar-month"
             data-gesture={gesture?.kind === "move" && gesture.moved ? "move" : undefined}
+            onPointerCancel={pointerCancel}
+            onPointerMove={pointerMove}
+            onPointerUp={pointerUp}
             ref={setRoot}
         >
             <div className="happy-calendar-month__weekdays" aria-hidden="true">
@@ -256,10 +262,7 @@ export function HappyAgentCalendarMonthView(props: HappyAgentCalendarMonthViewPr
                                         }
                                         data-today={date === props.today ? "" : undefined}
                                         key={date}
-                                        onPointerCancel={pointerCancel}
                                         onPointerDown={(event) => dayPress(event, date)}
-                                        onPointerMove={pointerMove}
-                                        onPointerUp={pointerUp}
                                         role="gridcell"
                                     >
                                         <button
@@ -301,10 +304,7 @@ export function HappyAgentCalendarMonthView(props: HappyAgentCalendarMonthViewPr
                                         segment.item.occurrence.index,
                                     ) === movingKey
                                 }
-                                onPointerCancel={pointerCancel}
                                 onPointerDown={(event) => itemPress(event, segment.item)}
-                                onPointerMove={pointerMove}
-                                onPointerUp={pointerUp}
                                 segment={segment}
                                 selected={
                                     calendarItemKey(
@@ -332,9 +332,6 @@ function MonthLine(props: {
     selected: boolean;
     moving: boolean;
     onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
-    onPointerMove: (event: ReactPointerEvent<HTMLElement>) => void;
-    onPointerUp: (event: ReactPointerEvent<HTMLElement>) => void;
-    onPointerCancel: () => void;
 }) {
     const { segment } = props;
     const { event, occurrence } = segment.item;
@@ -358,10 +355,7 @@ function MonthLine(props: {
             data-moving={props.moving ? "" : undefined}
             data-selected={props.selected ? "" : undefined}
             data-untitled={event.title.trim().length === 0 ? "" : undefined}
-            onPointerCancel={props.onPointerCancel}
             onPointerDown={props.onPointerDown}
-            onPointerMove={props.onPointerMove}
-            onPointerUp={props.onPointerUp}
             style={{
                 left: `calc(${String((segment.startColumn / 7) * 100)}% + 4px)`,
                 width: `calc(${String(((segment.endColumn - segment.startColumn) / 7) * 100)}% - 8px)`,

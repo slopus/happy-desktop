@@ -1,3 +1,4 @@
+import { happyAgentReadRetryCreate } from "./happyAgentReadRetry.js";
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
@@ -451,7 +452,7 @@ export function happyAgentSandboxesStoreCreate(deps: {
     let clock: ReturnType<typeof setInterval> | undefined;
     /** The idle limit sent and not yet answered; a read keeps showing it. */
     let idlePending: number | undefined;
-    /** Actions answered since the last read began; the next read takes them off the rows. */
+    /** Actions answered and not yet read; the next read to land takes them off the rows. */
     const answered = new Set<string>();
 
     const set = (change: Partial<HappyAgentSandboxesSnapshot>): void => {
@@ -477,7 +478,6 @@ export function happyAgentSandboxesStoreCreate(deps: {
 
     const read = async (): Promise<void> => {
         const settled = [...answered];
-        answered.clear();
         const [answer, catalog, permissions, config] = await Promise.all([
             deps.request("GET", "v0/sandboxes"),
             deps.request("GET", "v0/sandboxes/tiers"),
@@ -486,6 +486,8 @@ export function happyAgentSandboxesStoreCreate(deps: {
             deps.request("GET", "v0/config").catch(() => undefined),
         ]);
         if (disposed) return;
+        // Kept until a read lands, so one that failed leaves no row under way for good.
+        for (const sandboxId of settled) answered.delete(sandboxId);
         const page = recordOf(answer);
         const available = happyAgentSandboxesAvailableRead(config, answer);
         const sandboxes = listRead(page?.sandboxes, happyAgentSandboxRead).sort(sandboxCompare);
@@ -531,7 +533,8 @@ export function happyAgentSandboxesStoreCreate(deps: {
         reading = true;
         readAgain = false;
         void read()
-            .catch((error: unknown) => {
+            .then(retry.reset, (error: unknown) => {
+                if (!disposed && listeners.size > 0) retry.failed(error);
                 if (!disposed && store.getState().loading)
                     set({ loading: false, error: happyAgentUserError(error) });
             })
@@ -540,6 +543,8 @@ export function happyAgentSandboxesStoreCreate(deps: {
                 if (readAgain) load();
             });
     }
+
+    const retry = happyAgentReadRetryCreate(load);
 
     const followStart = (): void => {
         const sync = deps.sync;
@@ -566,6 +571,7 @@ export function happyAgentSandboxesStoreCreate(deps: {
     };
 
     const watchStop = (): void => {
+        retry.reset();
         follow?.abort();
         follow = undefined;
         if (clock !== undefined) clearInterval(clock);

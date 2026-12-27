@@ -1,3 +1,4 @@
+import { happyAgentReadRetryCreate } from "./happyAgentReadRetry.js";
 import { UserError } from "../types.js";
 import type { HappyAgentOnboardingGate } from "./happyAgentOnboardingGates.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
@@ -104,6 +105,8 @@ export function happyAgentOnboardingComputerCreate(deps: {
     let disposed = false;
     let expiry: ReturnType<typeof setTimeout> | undefined;
     let minting: Promise<CommandReady> | undefined;
+    /** Asks again for a command that failed, while the step shows it. */
+    const retry = happyAgentReadRetryCreate(() => commandShow());
     /** "Use this Mac" was pressed, and the step has not moved on for it yet. */
     let used = false;
     /** The computer gate is the one on screen. */
@@ -137,6 +140,7 @@ export function happyAgentOnboardingComputerCreate(deps: {
             if (command.expiresAt <= Date.now())
                 throw new UserError(t().desktop.computerSetup.commandExpired);
             if (disposed) return command;
+            retry.reset();
             set({ command });
             if (expiry) clearTimeout(expiry);
             expiry = setTimeout(
@@ -149,7 +153,10 @@ export function happyAgentOnboardingComputerCreate(deps: {
             return command;
         } catch (error) {
             const refused = happyAgentUserError(error);
-            if (!disposed) set({ command: { step: "failed", error: refused.message } });
+            if (!disposed) {
+                set({ command: { step: "failed", error: refused.message } });
+                retry.failed(error);
+            }
             throw refused;
         }
     };
@@ -168,13 +175,15 @@ export function happyAgentOnboardingComputerCreate(deps: {
             .finally(() => {
                 minting = undefined;
             });
-        set({ command: { step: "minting" } });
+        // The reason stays up while a failed one is asked for again.
+        if (snapshot.command.step !== "failed") set({ command: { step: "minting" } });
         return minting;
     };
 
-    /** Mints the command once the step shows it and it has none; a refusal stays shown. */
+    /** Mints the command where the step shows it and has none, or only why the last one failed. */
     const commandShow = (): void => {
-        if (disposed || !commandShown() || snapshot.command.step !== "none") return;
+        const { step } = snapshot.command;
+        if (disposed || !commandShown() || (step !== "none" && step !== "failed")) return;
         void commandEnsure().catch(() => undefined);
     };
 
@@ -205,6 +214,7 @@ export function happyAgentOnboardingComputerCreate(deps: {
         },
         gateUpdate(gate, shown) {
             if (disposed || gate?.kind !== "computer") return;
+            const returned = shown && !current;
             current = shown;
             const access = gate.owner === true ? "shared" : "private";
             const listed = new Set(gate.computers.map((computer) => computer.id));
@@ -213,13 +223,16 @@ export function happyAgentOnboardingComputerCreate(deps: {
             if (access !== snapshot.access) {
                 set({ access });
                 // A command minted for the other access installs the wrong kind of computer.
-                if (snapshot.command.step === "ready") return commandDrop();
+                if (snapshot.command.step === "ready" || snapshot.command.step === "failed")
+                    return commandDrop();
             }
             if (arrived.length > 0 && snapshot.command.step === "ready") commandDrop();
-            else commandShow();
+            // A failed one waits its turn, except where the reader just came back to the step.
+            else if (returned || snapshot.command.step !== "failed") commandShow();
         },
         [Symbol.dispose]() {
             disposed = true;
+            retry.reset();
             if (expiry) clearTimeout(expiry);
             expiry = undefined;
             listeners.clear();

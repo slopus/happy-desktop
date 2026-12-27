@@ -476,10 +476,13 @@ export function happyAgentRepositoriesStoreCreate(deps: {
         const open = store.getState().open;
         if (open) store.setState({ open: { ...open, ...change } }, false);
     };
+    /** The add dialog's checks; one asked for a URL or credential since changed lands nothing. */
+    let addChecks = 0;
     /** The add dialog without its last check and refusal, after the URL or credential changed. */
     const addEdited = (change: Partial<HappyAgentRepositoryAdd>): void => {
         const add = store.getState().add;
         if (!add || add.submitting) return;
+        addChecks += 1;
         const { check: _check, error: _error, ...rest } = add;
         store.setState({ add: { ...rest, ...change, checking: false } }, false);
     };
@@ -569,6 +572,7 @@ export function happyAgentRepositoriesStoreCreate(deps: {
         },
         addOpen() {
             if (disposed) return;
+            addChecks += 1;
             store.setState(
                 {
                     add: {
@@ -601,12 +605,9 @@ export function happyAgentRepositoriesStoreCreate(deps: {
                 url,
                 (credentials) => {
                     const picked = store.getState().add?.credentialId ?? null;
-                    addUpdate({
-                        credentials,
-                        ...(picked !== null && !credentials.some((entry) => entry.id === picked)
-                            ? { credentialId: null }
-                            : {}),
-                    });
+                    addUpdate({ credentials });
+                    if (picked !== null && !credentials.some((entry) => entry.id === picked))
+                        addEdited({ credentialId: null });
                 },
                 CREDENTIALS_DELAY_MS,
             );
@@ -623,6 +624,7 @@ export function happyAgentRepositoriesStoreCreate(deps: {
             const { error: _cleared, check: _check, ...rest } = add;
             store.setState({ add: { ...rest, checking: true } }, false);
             const url = add.url.trim();
+            const ticket = ++addChecks;
             void deps
                 .request("POST", "v0/repositories/check", {
                     url,
@@ -630,13 +632,12 @@ export function happyAgentRepositoriesStoreCreate(deps: {
                 })
                 .then(
                     (answer) => {
-                        const latest = store.getState().add;
-                        if (disposed || latest?.url.trim() !== url) return;
+                        if (disposed || ticket !== addChecks) return;
                         const check = checkRead(recordOf(answer)?.check);
                         addUpdate({ checking: false, ...(check ? { check } : {}) });
                     },
                     (error: unknown) => {
-                        if (disposed || store.getState().add?.url.trim() !== url) return;
+                        if (disposed || ticket !== addChecks) return;
                         addUpdate({
                             checking: false,
                             error: credentialRefusal(error, add.credentialId),

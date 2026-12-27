@@ -1036,7 +1036,7 @@ export function HappyAgentSurfacesBlueprintPage() {
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
-                detail="The Happy Agent refused the last change. A shared document cannot keep what it will not hold, so the change was undone, and the page says why until the next one."
+                detail="The Happy Agent refused the last change. What was written stays in the document to be copied, and the page says it is not saved, and why, until it is."
                 label="Document, change refused"
                 number="08c3"
                 screen="08c3-document-refused-720x640"

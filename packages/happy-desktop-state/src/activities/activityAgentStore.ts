@@ -69,6 +69,9 @@ export function activityAgentStoreCreate(deps: {
     /** Reads of the tree on their way, and whether another is owed after the last. */
     let treeReading = false;
     let treeAgain = false;
+    /** Lists on their way, and the ids that changed meanwhile, read again once they answer. */
+    let listing = 0;
+    let touched = new Set<HappyAgentActivityId>();
 
     const publish = (next: Partial<HappyAgentActivitiesAgentSnapshot>): void => {
         const values = [...open.values()];
@@ -104,6 +107,7 @@ export function activityAgentStoreCreate(deps: {
     };
 
     const answered = (id: HappyAgentActivityId, activity: HappyAgentLiveActivity | null): void => {
+        if (listing > 0) touched.add(id);
         const held = open.get(id);
         if (activity === null) {
             if (held) {
@@ -176,6 +180,16 @@ export function activityAgentStoreCreate(deps: {
         if (!activitiesSame(next, open)) open = next;
     };
 
+    /** A list has answered: what changed while any was read is read again, over it. */
+    const listed = (): void => {
+        listing -= 1;
+        const signal = following?.signal;
+        if (listing > 0 || !signal) return;
+        const again = touched;
+        touched = new Set();
+        for (const id of again) byId.read(id, signal);
+    };
+
     /** Reads the open tree again, one read at a time and one more after it when asked again. */
     const treeRead = (signal: AbortSignal): void => {
         if (treeReading) {
@@ -183,6 +197,7 @@ export function activityAgentStoreCreate(deps: {
             return;
         }
         treeReading = true;
+        listing += 1;
         void treeOpenRead(signal)
             .then((read) => {
                 if (signal.aborted) return;
@@ -191,6 +206,7 @@ export function activityAgentStoreCreate(deps: {
             }, noop)
             .finally(() => {
                 treeReading = false;
+                listed();
                 if (!treeAgain || signal.aborted) return;
                 treeAgain = false;
                 treeRead(signal);
@@ -200,6 +216,7 @@ export function activityAgentStoreCreate(deps: {
     /** The first page of history and the open tree, laid over what is held. */
     const allRead = async (signal: AbortSignal): Promise<void> => {
         treeReading = true;
+        listing += 1;
         try {
             const [read, history] = await Promise.all([
                 treeOpenRead(signal),
@@ -242,6 +259,7 @@ export function activityAgentStoreCreate(deps: {
             });
         } finally {
             treeReading = false;
+            listed();
             if (treeAgain && !signal.aborted) {
                 treeAgain = false;
                 treeRead(signal);
@@ -265,12 +283,23 @@ export function activityAgentStoreCreate(deps: {
                 if (snapshot.availability !== "available") return;
                 if (event.kind === "removed") {
                     const id = event.activityId;
-                    if (open.has(id) || snapshot.history.some((each) => each.id === id))
+                    if (listing > 0) touched.add(id);
+                    else if (open.has(id) || snapshot.history.some((each) => each.id === id))
                         byId.read(id, signal);
                     return;
                 }
                 const activity = event.activity;
                 const held = open.get(activity.id);
+                // The list on its way may still hold it as it was.
+                if (
+                    listing > 0 &&
+                    (held || activity.agentId === agentId || roots.has(activity.rootAgentId))
+                ) {
+                    touched.add(activity.id);
+                    if (!held && activity.agentId !== agentId && activity.state !== "completed")
+                        treeRead(signal);
+                    return;
+                }
                 if (held) {
                     if (held.version !== activity.version) byId.read(activity.id, signal);
                     return;
@@ -335,6 +364,7 @@ export function activityAgentStoreCreate(deps: {
                 following?.abort();
                 following = undefined;
                 treeAgain = false;
+                touched = new Set();
                 snapshot = { ...snapshot, historyLoadingMore: false };
             };
         },

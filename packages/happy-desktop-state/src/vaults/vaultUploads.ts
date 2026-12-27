@@ -2,7 +2,7 @@ import { HappyAgentApiError, type HappyAgentClient, type VaultUpload } from "hap
 
 /** How many bytes one `PUT` carries: small enough to show progress and to resend cheaply. */
 const CHUNK_BYTES = 8 * 1024 * 1024;
-/** How often a chunk that never arrived is sent again before the upload fails. */
+/** How often in a row the Happy Agent may go unheard before the upload fails. */
 const ATTEMPTS = 5;
 
 export interface HappyAgentVaultUploadSendDeps {
@@ -44,18 +44,35 @@ export async function happyAgentVaultUploadSend(
     signal: AbortSignal,
 ): Promise<string> {
     const size = file.size;
+    let failures = 0;
+    /** Waits before trying again after a request that never arrived, or gives up. */
+    const failed = async (error: unknown): Promise<void> => {
+        if (signal.aborted) throw error;
+        if (error instanceof HappyAgentApiError && error.status < 500) throw error;
+        failures += 1;
+        if (failures >= ATTEMPTS) throw error;
+        await waitFor(1_000 * 2 ** failures, signal);
+        if (signal.aborted) throw error;
+    };
+    const reach = async <T>(request: () => Promise<T>): Promise<T> => {
+        for (;;) {
+            try {
+                return await request();
+            } catch (error) {
+                await failed(error);
+            }
+        }
+    };
     let upload: VaultUpload | undefined;
     if (uploadId !== undefined)
-        upload = await deps.client
-            .getVaultUpload(uploadId, { signal })
+        upload = await reach(() => deps.client.getVaultUpload(uploadId, { signal }))
             .then((response) => response.upload)
             .catch((error: unknown) => {
                 if (error instanceof HappyAgentApiError && error.status === 404) return undefined;
                 throw error;
             });
-    upload ??= (await deps.client.createVaultUpload({ size }, { signal })).upload;
+    upload ??= (await reach(() => deps.client.createVaultUpload({ size }, { signal }))).upload;
     progress(upload.id, upload.received);
-    let failures = 0;
     while (upload.status === "receiving") {
         const start: number = upload.received;
         const end = Math.min(size, start + CHUNK_BYTES);
@@ -69,12 +86,10 @@ export async function happyAgentVaultUploadSend(
             if (signal.aborted) throw error;
             const current = uploadOf(error);
             if (current !== undefined) upload = current;
-            else if (error instanceof HappyAgentApiError && error.status < 500) throw error;
             else {
-                failures += 1;
-                if (failures >= ATTEMPTS) throw error;
-                await waitFor(1_000 * 2 ** failures, signal);
-                upload = (await deps.client.getVaultUpload(upload.id, { signal })).upload;
+                await failed(error);
+                const id: string = upload.id;
+                upload = (await reach(() => deps.client.getVaultUpload(id, { signal }))).upload;
             }
         }
         progress(upload.id, upload.received);

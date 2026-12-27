@@ -225,8 +225,9 @@ function reviewStreamItem(file: ReviewStreamFile): ReviewStreamItem {
 }
 
 /**
- * A number for each distinct way a file has been annotated, so the renderer can
- * be told "this item changed" without being told how.
+ * A number for each distinct state of a file — its contents and how it has been
+ * annotated — so the renderer can be told "this item changed" without being
+ * told how.
  *
  * The renderer is controlled: it keeps what it last drew for an item unless the
  * item's version differs from the last one drawn. What matters is only that two
@@ -262,7 +263,7 @@ export function ReviewStream(props: ReviewStreamProps) {
     const draftSide = props.commentDraft?.side;
     const collapsedFiles = props.collapsed;
     const annotated = useMemo(() => {
-        return items.map((item) => {
+        return items.map((item, index) => {
             const collapsed = collapsedFiles?.has(item.id) === true;
             const held = !commenting
                 ? []
@@ -287,10 +288,12 @@ export function ReviewStream(props: ReviewStreamProps) {
                           },
                       ]
                     : held;
-            // What can change about a drawn file is which notes are on it and
-            // where — a note's characters are read where it is drawn — and
-            // whether the file is closed. So the file says exactly that, and its
-            // version is the number for that description.
+            // What can change about a drawn file is what it says, which notes are
+            // on it and where — a note's characters are read where it is drawn —
+            // and whether the file is closed. So the file says exactly that, and
+            // its version is the number for that description. The contents are
+            // named by their own number, as a side without an identity is keyed
+            // by its bytes.
             //
             // Written out rather than folded into a number: a note submitted on
             // the line its draft was on turns one annotation into another at the
@@ -299,6 +302,7 @@ export function ReviewStream(props: ReviewStreamProps) {
             // over a note that has already been kept.
             const signature = [
                 item.id,
+                `contents:${String(versionOf(parsedDiffKey(props.files[index]!)))}`,
                 collapsed ? "closed" : "open",
                 ...annotations.map((annotation) =>
                     annotation.metadata.type === "draft"
@@ -314,7 +318,16 @@ export function ReviewStream(props: ReviewStreamProps) {
                 version,
             };
         });
-    }, [collapsedFiles, commenting, draftLine, draftPath, draftSide, items, props.comments]);
+    }, [
+        collapsedFiles,
+        commenting,
+        draftLine,
+        draftPath,
+        draftSide,
+        items,
+        props.comments,
+        props.files,
+    ]);
 
     // Every hunk in the review, in reading order. The parsed diff knows where
     // its hunks begin, so this is read from it rather than from whichever rows

@@ -617,9 +617,10 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         if (problem.kind === "refused") return { refused: problem.message, fault };
         return { failed: problem.cause, fault };
     };
-    const expired = (): Step => {
+    /** Tried again like a failure: the sign-in may be refreshed while the chat still shows. */
+    const expired = (fault: HappyCloudOnboardingChatFault): Step => {
         output({ type: "sessionExpired" });
-        return "done";
+        return { failed: "server", fault };
     };
 
     /** Whatever the chat needs next, while the screen shows and nothing is under way. */
@@ -639,8 +640,9 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         const read = await happyCloudOnboardingChatRead(asking.host, serverId, cursor, wait);
         if (!live()) return "done";
         if (!read.ok) {
-            const problem = problemOf(read, asking.fault());
-            if (problem === "expired") return expired();
+            const fault = asking.fault();
+            const problem = problemOf(read, fault);
+            if (problem === "expired") return expired(fault);
             if (problem && "failed" in problem) return problem;
             // Do not repeat a refused read without an explicit retry.
             readRefused = true;
@@ -709,8 +711,9 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             if (read.status === "completed") finish(read.server);
             return "done";
         }
-        const problem = problemOf(sent, asking.fault());
-        if (problem === "expired") return expired();
+        const fault = asking.fault();
+        const problem = problemOf(sent, fault);
+        if (problem === "expired") return expired(fault);
         if (problem === undefined) return "done";
         if ("failed" in problem) {
             // The server may have taken it before failing: a read shows whether it did.
@@ -747,8 +750,9 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             finish(done.value);
             return "done";
         }
-        const problem = problemOf(done, asking.fault());
-        if (problem === "expired") return expired();
+        const fault = asking.fault();
+        const problem = problemOf(done, fault);
+        if (problem === "expired") return expired(fault);
         if (problem === undefined) return "done";
         if ("failed" in problem) return problem;
         set({ ...snapshot, completing: false, error: { message: problem.refused } });
