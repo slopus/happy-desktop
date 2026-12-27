@@ -857,6 +857,8 @@ export interface HappyAgentSessionListDeps {
         HappyAgentWorkspaceMemoryStore,
         "taskLayoutRead" | "taskLayoutWrite"
     >;
+    /** A task is being made here; `made` settles as the host makes it or refuses. */
+    readonly taskCreating?: (taskId: HappyAgentTaskId, made: Promise<unknown>) => void;
 }
 
 export interface HappyAgentSessionCatalogSnapshot {
@@ -4085,6 +4087,7 @@ export function happyAgentSessionListStoreCreate(
                         ? createTask(named, selection, draft, input.first)
                         : createTask(named, selection, draft);
             const taskId = request.taskId as HappyAgentTaskId;
+            deps.taskCreating?.(taskId, request.task);
 
             const failed = (failure: UserError): UserError => {
                 if (!disposed && input.content === undefined)

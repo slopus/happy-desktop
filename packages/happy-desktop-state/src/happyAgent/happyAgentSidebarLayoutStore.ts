@@ -107,6 +107,14 @@ export interface HappyAgentSidebarLayoutStore {
      */
     itemVisited(key: HappyAgentSidebarVisitKey): void;
     /**
+     * An item is being made here, and the server places it as it makes it. It
+     * stands on top of every space's recents at once, and stays until a layout
+     * from after `made` says where it is, or leaves when `made` rejects. The
+     * server knows nothing of it before then, so a visit to it is not sent and
+     * other changes naming it wait.
+     */
+    itemCreating(key: `task:${string}`, made: Promise<unknown>): void;
+    /**
      * Joins `key` onto `onto`: a split of the two stands where `onto` stood,
      * with `key` on `side`. Nothing on a server without splits.
      */
@@ -301,6 +309,32 @@ function opUnnamed(op: HappyAgentSidebarOp): boolean {
     return ids.some((id) => id.startsWith(LOCAL_PREFIX));
 }
 
+/**
+ * What an op names that another op's outcome can depend on: items, and the
+ * widgets, splits and folders they stand in, a split or folder by its bare ID.
+ */
+function opNames(op: HappyAgentSidebarOp): string[] {
+    const {
+        kind: _kind,
+        spaceId: _space,
+        name: _name,
+        ...named
+    } = { spaceId: "", name: "", ...op };
+    return Object.values(named)
+        .flat()
+        .flatMap((value) =>
+            typeof value === "string" ? [value.replace(/^(?:split|folder):/, "")] : [],
+        );
+}
+
+/** Whether a layout says where an item is, in any space: standing somewhere, or taken out. */
+const layoutHolds = (layout: HappyAgentSidebarLayout, item: HappyAgentSidebarItemKey): boolean =>
+    layout.spaces.some(
+        (space) =>
+            space.hidden.includes(item) ||
+            happyAgentSidebarItemsPlaced(space, layout.folders).includes(item),
+    );
+
 const spacesSame = (left: HappyAgentSidebarSpace, right: HappyAgentSidebarSpace): boolean =>
     JSON.stringify(left) === JSON.stringify(right);
 
@@ -371,11 +405,17 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
     const seen = new Map<HappyAgentSidebarItemKey, number>();
     /** Items seen before the server's layout was first read, to settle once it is. */
     const seenEarly = new Set<HappyAgentSidebarItemKey>();
+    /** Items made here that no layout held says the place of yet, and whether the server has made each. */
+    const creating = new Map<`task:${string}`, "making" | "made">();
 
+    /** The server's layout, the items being made on top of it, and the queued changes over both. */
     const layoutShown = (): HappyAgentSidebarLayout =>
         happyAgentSidebarSharesSeen(
-            queue.reduce(
-                (layout, { op }) => happyAgentSidebarOpApply(layout, op),
+            [
+                ...[...creating.keys()].map((item) => ({ kind: "itemVisit" as const, item })),
+                ...queue.map(({ op }) => op),
+            ].reduce(
+                (layout, op) => happyAgentSidebarOpApply(layout, op),
                 confirmed ?? LAYOUT_LOADING,
             ),
             seen,
@@ -447,6 +487,7 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
     const adopt = (held: HappyAgentSidebarLayout): void => {
         if (confirmed !== undefined && held.revision < confirmed.revision) return;
         confirmed = held;
+        for (const item of creating.keys()) if (layoutHolds(held, item)) creating.delete(item);
         // What was opened before the layout was known is seen now that it is.
         for (const item of seenEarly) {
             const share = held.shared.get(item);
@@ -469,6 +510,7 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
                 do {
                     refresh = false;
                     const before = confirmed?.revision ?? -1;
+                    const made = [...creating].filter(([, state]) => state === "made");
                     const held = await happyAgentSyncRead(
                         signal,
                         async () =>
@@ -479,7 +521,11 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
                         noop,
                     );
                     if (signal.aborted) return;
-                    if (held !== undefined) adopt(held);
+                    if (held !== undefined) {
+                        adopt(held);
+                        // Read after these were made, it has the last word on them.
+                        for (const [item] of made) creating.delete(item);
+                    }
                     publish();
                     // A read from before the change announced: once more, a little later.
                     if (
@@ -496,16 +542,33 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
         })().catch(noop);
     };
 
+    /**
+     * The first queued change that can go: not one naming an item still being
+     * made, nor one after it naming anything it does.
+     */
+    const queueNext = (): Queued | undefined => {
+        const waiting = new Set<string>(
+            [...creating].flatMap(([item, state]) => (state === "making" ? [item] : [])),
+        );
+        return queue.find(({ op }) => {
+            const names = opNames(op);
+            if (!names.some((name) => waiting.has(name))) return true;
+            for (const name of names) waiting.add(name);
+            return false;
+        });
+    };
+
     /** Sends the queued changes one at a time, in the order they were made. */
     const write = async (): Promise<void> => {
         if (writing) return;
         writing = true;
         try {
-            while (queue.length > 0 && !life.signal.aborted) {
-                const head = queue[0]!;
+            while (!life.signal.aborted) {
+                const head = queueNext();
+                if (head === undefined) return;
                 if (opUnnamed(head.op)) {
                     // It names a space, widget or split the server refused to make: nowhere to send it.
-                    queue = queue.slice(1);
+                    queue = queue.filter((entry) => entry !== head);
                     publish();
                     continue;
                 }
@@ -546,7 +609,7 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
                 if (head.op.kind === "folderCreate" && typeof answered?.folderId === "string")
                     named.set(head.op.folderId, answered.folderId);
                 queue = queue
-                    .slice(1)
+                    .filter((entry) => entry !== head)
                     .map((entry) => ({ ...entry, op: opRenamed(entry.op, idOf) }));
                 // A visit is the server's to place, and nothing the person asked to change.
                 if (error !== undefined && head.op.kind !== "itemVisit") {
@@ -741,9 +804,33 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
             });
         },
         itemVisited(item) {
+            // Its making places it; a visit before that is to nothing the server knows.
+            if (creating.has(item as `task:${string}`)) return;
             // One opening seen from two places (its page and its viewer) is one visit.
             if (queue.some(({ op }) => op.kind === "itemVisit" && op.item === item)) return;
             enqueue({ kind: "itemVisit", item });
+        },
+        itemCreating(item, made) {
+            if (life.signal.aborted || (confirmed && layoutHolds(confirmed, item))) return;
+            creating.set(item, "making");
+            publish();
+            made.then(
+                () => {
+                    if (life.signal.aborted) return;
+                    if (creating.has(item)) {
+                        creating.set(item, "made");
+                        if (following !== undefined) reread(following.signal);
+                    }
+                    void write();
+                },
+                () => {
+                    if (life.signal.aborted) return;
+                    creating.delete(item);
+                    queue = queue.filter(({ op }) => !opNames(op).includes(item));
+                    publish();
+                    void write();
+                },
+            );
         },
         folderOpen(folderId) {
             if (!deps.foldersOffered()) return;
@@ -910,6 +997,7 @@ export const happyAgentSidebarLayoutStoreNone: HappyAgentSidebarLayoutStore = ((
         itemRemove: noop,
         itemMove: noop,
         itemVisited: noop,
+        itemCreating: noop,
         splitCreate: noop,
         splitResize: noop,
         splitSwap: noop,

@@ -1992,6 +1992,8 @@ export function happyAgentWorkspaceClientCreate(
                     // A Happy Cloud task's and subtask's window each keep the
                     // reader's own layout, on this machine alone.
                     ...(deps.connection.happyCloud ? { taskLayouts: memory } : {}),
+                    taskCreating: (taskId, made) =>
+                        workspace.sidebarLayout()?.itemCreating(`task:${taskId}`, made),
                 });
             }
             return sessionListStore;
