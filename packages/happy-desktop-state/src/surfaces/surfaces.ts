@@ -95,7 +95,14 @@ export function happyAgentSurfacesCreate(deps: HappyAgentSurfacesDeps): HappyAge
         catalog() {
             if (deps.happyCloud)
                 return (catalog ??= inert(
-                    happyAgentVaultCatalogStoreCreate({ client: deps.client, sync: deps.sync }),
+                    happyAgentVaultCatalogStoreCreate({
+                        client: deps.client,
+                        sync: deps.sync,
+                        listed(vaultIds) {
+                            for (const [vaultId, store] of vaults)
+                                store.accessUpdate(vaultIds.has(vaultId));
+                        },
+                    }),
                 ));
             return (catalog ??= inert(
                 happyAgentSurfaceCatalogStoreCreate({

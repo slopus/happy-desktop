@@ -71,6 +71,12 @@ export interface HappyAgentVaultStore {
      * change made here brings in.
      */
     observe(listener: () => void): () => void;
+    /**
+     * Whether the reader may read the vault, as each read of a Happy Cloud server's list says.
+     * One lost lets go of everything read from it and is `missing`. Changes and uploads the
+     * server had not taken are kept, stated as `failure`, and not sent until it is read again.
+     */
+    accessUpdate(readable: boolean): void;
     /** Shows a folder's contents; `null` is the root. Closes the preview. */
     folderOpen(folderId: HappyAgentVaultItemId | null): void;
     /** Shows the Trash. */
@@ -249,6 +255,8 @@ interface UploadRecord {
      */
     readonly operationId: string;
     controller: AbortController;
+    /** It failed because the reader may not write here, which a lost vault explains. */
+    forbidden?: boolean;
 }
 
 function opApply(
@@ -300,6 +308,11 @@ function nameTakenItem(error: unknown): HappyAgentVaultItem | undefined {
 
 /** The longest wait before a tree that could not be read is asked for again. */
 const TREE_RETRY_LONGEST_MS = 60_000;
+/**
+ * How long a change refused for want of access is kept in case the whole vault turns out to be
+ * lost, which the server's list says only a moment later.
+ */
+const FORBIDDEN_KEPT_MS = 60_000;
 /** How long a vault nothing shows any more is still followed: once its tree was read, and before. */
 const READ_LINGER_MS = 5 * 60_000;
 const UNREAD_LINGER_MS = 2_000;
@@ -308,9 +321,22 @@ function notFound(error: unknown): boolean {
     return error instanceof HappyAgentApiError && error.status === 404;
 }
 
-/** A vault that is gone, or one the reader may not read: neither can be shown. */
-function unavailable(error: unknown): boolean {
-    return notFound(error) || (error instanceof HappyAgentApiError && error.status === 403);
+/** The reader may not do this; for a whole vault, may not read it. */
+function forbidden(error: unknown): boolean {
+    return error instanceof HappyAgentApiError && error.status === 403;
+}
+
+/** What `promise` gives, or a rejection as soon as `signal` ends the wait. */
+function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+    return new Promise((resolve, reject) => {
+        const end = (): void => reject(signal.reason as Error);
+        if (signal.aborted) {
+            end();
+            return;
+        }
+        signal.addEventListener("abort", end, { once: true });
+        promise.then(resolve, reject).finally(() => signal.removeEventListener("abort", end));
+    });
 }
 
 function refused(error: unknown): boolean {
@@ -432,6 +458,17 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
     let disposed = false;
     /** The content on screen, the version it is for, and what to let go of with it. */
     let contentKey: string | undefined;
+    /** The vault was lost to the reader: nothing is sent until its tree has been read again. */
+    let held = false;
+    /** What `failure` says of the changes kept meanwhile, cleared once they go on. */
+    let heldFailure: UserError | undefined;
+    /** Changes refused for want of access a moment ago. */
+    let refusedOps: { readonly entry: QueuedOp; readonly at: number }[] = [];
+    let refusedRetention:
+        | { readonly retention: HappyAgentVaultRetention; readonly at: number }
+        | undefined;
+    /** A retention the server had not taken when the vault was lost. */
+    let heldRetention: HappyAgentVaultRetention | undefined;
     let contentRead: AbortController | undefined;
     let contentRelease: (() => void) | undefined;
     let historyRead: AbortController | undefined;
@@ -895,9 +932,86 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                     },
                 };
                 notify();
+                if (heldRetention !== undefined) {
+                    const retention = heldRetention;
+                    heldRetention = undefined;
+                    store.retentionUpdate(retention);
+                }
             },
             () => undefined,
         );
+    };
+
+    // ---- Access ----------------------------------------------------------------------------
+
+    /** The reader lost the vault: lets go of what was read from it, and holds what was not sent. */
+    const accessDrop = (): void => {
+        held = true;
+        reads.abort();
+        reads = new AbortController();
+        reading = false;
+        readAgain = false;
+        journal = [];
+        if (trashTimer) clearTimeout(trashTimer);
+        trashTimer = undefined;
+        trashRead?.abort();
+        // Shown again where the reader was, if it comes back.
+        const place =
+            snapshot.preview?.itemId ??
+            (snapshot.location.kind === "folder" ? snapshot.location.folderId : null);
+        if (place !== null) openWaiting = place;
+        previewDrop();
+        authoritative = new Map();
+        contentsUnread.clear();
+        settingsVersion = undefined;
+
+        const recent = now() - FORBIDDEN_KEPT_MS;
+        const refusedLately = refusedOps.filter(({ at }) => at >= recent);
+        refusedOps = [];
+        for (const { entry } of refusedLately) entry.sent = false;
+        queue = [...refusedLately.map(({ entry }) => entry), ...queue];
+        heldRetention =
+            settingsPending?.retention ??
+            (refusedRetention !== undefined && refusedRetention.at >= recent
+                ? refusedRetention.retention
+                : heldRetention);
+        settingsPending = undefined;
+        refusedRetention = undefined;
+        const { selectedId: _selected, error: _error, failure: _failure, ...rest } = snapshot;
+        snapshot = rest;
+        if (queue.length > 0 || heldRetention !== undefined || uploads.length > 0) {
+            heldFailure = new UserError(t().desktop.vault.accessLost);
+            for (const record of uploads) {
+                if (record.view.phase === "failed" && !record.forbidden) continue;
+                record.controller.abort();
+                record.forbidden = false;
+                record.view = {
+                    ...record.view,
+                    phase: "failed",
+                    error: heldFailure,
+                    retryable: true,
+                };
+            }
+            snapshot = { ...snapshot, failure: heldFailure };
+        }
+        republish({
+            status: "missing",
+            location: { kind: "folder", folderId: null },
+            trash: { status: "loading" },
+            settings: { status: "loading" },
+        });
+    };
+
+    /** The tree of a lost vault was read: what was held goes on from it. */
+    const accessResume = (): void => {
+        if (!held) return;
+        held = false;
+        if (heldFailure !== undefined && snapshot.failure === heldFailure) {
+            const { failure: _failure, ...rest } = snapshot;
+            snapshot = rest;
+        }
+        heldFailure = undefined;
+        void queueRun();
     };
 
     // ---- Reading the tree and following events -------------------------------------------
@@ -911,7 +1025,8 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
     };
 
     const entryAdopt = (entry: HappyAgentVaultItem): boolean => {
-        if (entry.surfaceId !== surfaceId) return false;
+        // Nothing of a lost vault is kept; its tree is read whole if it comes back.
+        if (entry.surfaceId !== surfaceId || held) return false;
         const current = authoritative.get(entry.id);
         if (current !== undefined && !happyAgentVersionNewer(entry.version, current.version))
             return false;
@@ -1140,7 +1255,8 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                         pageCursor = page.nextPageCursor;
                     }
                 } catch (error) {
-                    if (unavailable(error)) return undefined;
+                    if (notFound(error)) return undefined;
+                    if (forbidden(error)) return "forbidden" as const;
                     throw error;
                 }
             },
@@ -1162,6 +1278,10 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                 failed = false;
                 const { error: _error, ...rest } = snapshot;
                 snapshot = rest;
+                if (items === "forbidden") {
+                    accessDrop();
+                    return;
+                }
                 if (items === undefined) {
                     authoritative = new Map();
                     republish({ status: "missing" });
@@ -1193,6 +1313,7 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                     }
                     eventApply(event);
                 }
+                accessResume();
                 republish({ status: "ready" });
                 if (openWaiting !== undefined) {
                     const itemId = openWaiting;
@@ -1412,7 +1533,7 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
         try {
             await deps.surfaceCreated?.catch(() => undefined);
             let delay = 1_000;
-            while (!disposed && queue.length > 0) {
+            while (!disposed && !held && queue.length > 0) {
                 const entry = queue[0]!;
                 if (!opNeeded(entry.op)) {
                     queue = queue.slice(1);
@@ -1432,6 +1553,11 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                     if (entry.op.kind === "delete") trashSchedule();
                 } catch (error) {
                     if (disposed || life.signal.aborted) return;
+                    if (held) {
+                        // The vault was lost while this was on its way: kept with the rest.
+                        entry.sent = false;
+                        return;
+                    }
                     const current = conflictItem(error);
                     if (current !== undefined) {
                         entryAdopt(current);
@@ -1444,6 +1570,7 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                     }
                     if (refused(error)) {
                         queue = queue.filter((queued) => queued !== entry);
+                        if (forbidden(error)) refusedOps = [...refusedOps, { entry, at: now() }];
                         entry.settle(false);
                         republish({ failure: refusalOf(entry.op, error) });
                         continue;
@@ -1672,14 +1799,14 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                     uploadView(record, { phase: "placing" });
                     let folderId = record.view.folderId;
                     if (
-                        !(await record.foldersMade) ||
+                        !(await untilAborted(record.foldersMade, signal)) ||
                         (folderId !== null && !snapshot.items.has(folderId))
                     ) {
                         // The folders made at the drop were refused or have gone: make them again.
                         const folders = foldersMake(record.dropFolderId, record.folders);
                         folderId = folders.folderId;
                         uploadView(record, { phase: "placing", folderId });
-                        if (!(await folders.made))
+                        if (!(await untilAborted(folders.made, signal)))
                             throw new UserError(
                                 t().desktop.vault.folderNotMade({ path: record.folders.join("/") }),
                             );
@@ -1693,6 +1820,7 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                     // An upload used up or expired is begun again on retry.
                     const expired = notFound(error) && record.view.phase === "sending";
                     if (expired) delete record.uploadId;
+                    record.forbidden = forbidden(error);
                     uploadView(record, {
                         phase: "failed",
                         error: happyAgentUserError(error),
@@ -1734,6 +1862,25 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
             return () => {
                 observers.delete(listener);
             };
+        },
+        accessUpdate(readable) {
+            if (disposed) return;
+            if (!readable) {
+                if (!held || snapshot.status !== "missing") accessDrop();
+                return;
+            }
+            if (snapshot.status !== "missing") return;
+            snapshot = { ...snapshot, status: "loading" };
+            notify();
+            if (following === undefined) return;
+            if (listeners.size === 0) {
+                // Read once something shows it.
+                stale = true;
+                unseen = true;
+                return;
+            }
+            reload();
+            settingsLoad(reads.signal);
         },
         folderOpen(folderId) {
             if (disposed) return;
@@ -2107,7 +2254,8 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
         },
         uploadRetry(uploadId) {
             const record = uploads.find((candidate) => candidate.view.id === uploadId);
-            if (disposed || record?.view.phase !== "failed" || !record.view.retryable) return;
+            if (disposed || held || record?.view.phase !== "failed" || !record.view.retryable)
+                return;
             record.controller = new AbortController();
             uploadView(record, { phase: "waiting" });
             void uploadsRun();
@@ -2163,6 +2311,7 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                         if (disposed || life.signal.aborted || settingsPending !== pending) return;
                         if (refused(error)) {
                             settingsPending = undefined;
+                            if (forbidden(error)) refusedRetention = { retention, at: now() };
                             snapshot = {
                                 ...snapshot,
                                 settings: { ...settings, retention: before },

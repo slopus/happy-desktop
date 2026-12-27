@@ -609,6 +609,8 @@ export default translation<"es", typeof en>()({
         appVersionUnreadable: "No se pudo leer esta versión de la app.",
         appFileUnreadable: "No se pudo leer el archivo de la app.",
         rootName: "Bóveda",
+        accessLost:
+            "Algunos de tus cambios en esta bóveda no se guardaron. Se conservan aquí por si vuelves a tener acceso.",
         versionGone: "Esta versión ya no se conserva.",
         skillsUnsupportedRevert:
             "Este servidor aún no puede volver a convertir una carpeta Skills en una normal.",

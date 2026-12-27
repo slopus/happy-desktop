@@ -602,6 +602,8 @@ export default translation<"pl", typeof en>()({
         appVersionUnreadable: "Nie udało się odczytać tej wersji aplikacji.",
         appFileUnreadable: "Nie udało się odczytać pliku aplikacji.",
         rootName: "Sejf",
+        accessLost:
+            "Niektóre Twoje zmiany w tym skarbcu nie zostały zapisane. Są tu przechowywane na wypadek odzyskania dostępu.",
         versionGone: "Ta wersja nie jest już przechowywana.",
         skillsUnsupportedRevert:
             "Ten serwer nie może jeszcze zmienić folderu umiejętności z powrotem w zwykły folder.",

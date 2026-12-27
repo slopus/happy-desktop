@@ -634,6 +634,8 @@ export default translation<"de", typeof en>()({
         appVersionUnreadable: "Diese Version der App konnte nicht gelesen werden.",
         appFileUnreadable: "Die Datei der App konnte nicht gelesen werden.",
         rootName: "Tresor",
+        accessLost:
+            "Einige deiner Änderungen an diesem Tresor wurden nicht gespeichert. Sie bleiben hier, falls du wieder Zugriff bekommst.",
         versionGone: "Diese Version wird nicht mehr aufbewahrt.",
         skillsUnsupportedRevert:
             "Dieser Server kann einen Skills-Ordner noch nicht wieder in einen normalen Ordner umwandeln.",

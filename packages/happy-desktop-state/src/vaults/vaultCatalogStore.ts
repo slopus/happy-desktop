@@ -1,6 +1,9 @@
 import type { HappyAgentClient, HappyAgentEvent, Profile, Vault } from "happy-desktop-client";
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
-import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
+import type {
+    HappyAgentSync,
+    HappyCloudEventType,
+} from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import {
@@ -26,12 +29,26 @@ const VAULT_CATALOG_EVENT_TYPES = [
     "vault.removed",
 ] as const satisfies readonly HappyAgentEvent["type"][];
 
+/**
+ * What may change which vaults the reader may read. A server says nothing of a vault to someone who
+ * has just lost it, so each of these asks for the list again.
+ */
+const VAULT_ACCESS_EVENT_TYPES = [
+    "policies.changed",
+    "member.updated",
+    "team.created",
+    "team.updated",
+    "team.removed",
+] as const satisfies readonly HappyCloudEventType[];
+
 /** How long changes arriving together wait before the one read they ask for. */
 const RELOAD_MS = 100;
 
 export interface HappyAgentVaultCatalogDeps {
     readonly client: Pick<HappyAgentClient, "endpoint" | "listVaults" | "getProfile" | "getUsers">;
     readonly sync: HappyAgentSync;
+    /** Told, before the list is published, which vaults each read of it says the reader may read. */
+    readonly listed?: (vaultIds: ReadonlySet<HappyAgentSurfaceId>) => void;
 }
 
 function vaultProject(endpoint: string, vault: Vault): HappyAgentSurface {
@@ -69,7 +86,8 @@ function vaultProject(endpoint: string, vault: Vault): HappyAgentSurface {
  * vault is not joined, made here, or given a chat, so those actions do nothing.
  *
  * The constructor opens nothing. While something subscribes, the list is read whenever the
- * connection starts afresh and again after a change to a vault, and each read replaces the last.
+ * connection starts afresh or comes back, and again after a change to a vault or to what the reader
+ * may read, and each read replaces the last. Changes arriving together ask for one read.
  * A server that does not say `capabilities.vaultsApi` has no vaults to show. The reader's own
  * profile is read either way, since a shared document signs their caret with it.
  */
@@ -89,6 +107,10 @@ export function happyAgentVaultCatalogStoreCreate(
     let reloadTimer: ReturnType<typeof setTimeout> | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let failed = false;
+    /** Something changed after the read in flight was asked for: the list is read once more after it. */
+    let readAgain = false;
+    /** The event stream went away, and what happened meanwhile may never be said. */
+    let interrupted = false;
     let disposed = false;
 
     const publish = (next: HappyAgentSurfaceCatalogSnapshot): void => {
@@ -118,6 +140,7 @@ export function happyAgentVaultCatalogStoreCreate(
         if (following === undefined) return;
         if (reloadTimer !== undefined) clearTimeout(reloadTimer);
         reloadTimer = undefined;
+        readAgain = false;
         reading?.abort();
         const own = new AbortController();
         reading = own;
@@ -160,6 +183,7 @@ export function happyAgentVaultCatalogStoreCreate(
                     vaults.every((vault, index) => vault === snapshot.surfaces[index]);
                 const surfaces = same ? snapshot.surfaces : vaults;
                 const { error: _error, ...rest } = snapshot;
+                if (offered) deps.listed?.(new Set(surfaces.map((vault) => vault.id)));
                 publish({
                     ...rest,
                     ...profileOf(read.profile),
@@ -175,7 +199,21 @@ export function happyAgentVaultCatalogStoreCreate(
                     ...vaults.map((vault) => vault.creatorUserId),
                 ]);
             })
-            .catch(() => undefined);
+            .catch(() => undefined)
+            .finally(() => {
+                if (reading !== own) return;
+                reading = undefined;
+                if (readAgain && !signal.aborted) reload();
+            });
+    };
+
+    /** Asks for one read a moment from now, however many changes ask for it. */
+    const reloadSchedule = (): void => {
+        reloadTimer ??= setTimeout(() => {
+            reloadTimer = undefined;
+            if (reading === undefined) reload();
+            else readAgain = true;
+        }, RELOAD_MS);
     };
 
     const start = (): void => {
@@ -185,7 +223,11 @@ export function happyAgentVaultCatalogStoreCreate(
         void (async () => {
             for await (const input of sync.follow({
                 signal: active.signal,
-                events: [...VAULT_CATALOG_EVENT_TYPES, "profile.updated"],
+                events: [
+                    ...VAULT_CATALOG_EVENT_TYPES,
+                    ...VAULT_ACCESS_EVENT_TYPES,
+                    "profile.updated",
+                ],
             })) {
                 if (input.kind === "error") {
                     failed = true;
@@ -196,10 +238,18 @@ export function happyAgentVaultCatalogStoreCreate(
                     input.kind === "reconcile" ||
                     (input.kind === "update" && input.update.kind === "connected" && failed)
                 ) {
+                    interrupted = false;
                     reload();
                     continue;
                 }
-                if (input.kind !== "update" || input.update.kind !== "event") continue;
+                if (input.kind !== "update") continue;
+                if (input.update.kind === "disconnected" || input.update.kind === "draining")
+                    interrupted = true;
+                else if (input.update.kind === "connected" && interrupted) {
+                    interrupted = false;
+                    reloadSchedule();
+                }
+                if (input.update.kind !== "event") continue;
                 const event = input.update.event;
                 if (event.type === "profile.updated") {
                     if (event.payload.profile !== undefined)
@@ -208,7 +258,7 @@ export function happyAgentVaultCatalogStoreCreate(
                         people.request([], event.payload.userId);
                     continue;
                 }
-                reloadTimer ??= setTimeout(reload, RELOAD_MS);
+                reloadSchedule();
             }
         })()
             .catch(() => {
@@ -225,6 +275,8 @@ export function happyAgentVaultCatalogStoreCreate(
         following?.abort();
         following = undefined;
         reading = undefined;
+        readAgain = false;
+        interrupted = false;
         if (reloadTimer !== undefined) clearTimeout(reloadTimer);
         reloadTimer = undefined;
         if (retry !== undefined) clearTimeout(retry);

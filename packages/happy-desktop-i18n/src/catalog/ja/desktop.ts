@@ -600,6 +600,8 @@ export default translation<"ja", typeof en>()({
         appVersionUnreadable: "このバージョンのアプリを読み取れませんでした。",
         appFileUnreadable: "アプリのファイルを読み取れませんでした。",
         rootName: "保管庫",
+        accessLost:
+            "このボールトへの変更の一部は保存されていません。再びアクセスできるようになった場合に備えて、ここに保持されています。",
         versionGone: "このバージョンはもう保持されていません。",
         skillsUnsupportedRevert:
             "このサーバーでは、スキルフォルダーを通常のフォルダーに戻すことはまだできません。",

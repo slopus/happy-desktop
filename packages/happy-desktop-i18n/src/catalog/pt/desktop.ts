@@ -601,6 +601,8 @@ export default translation<"pt", typeof en>()({
         appVersionUnreadable: "Não foi possível ler esta versão do app.",
         appFileUnreadable: "Não foi possível ler o arquivo do app.",
         rootName: "Cofre",
+        accessLost:
+            "Algumas das suas alterações neste cofre não foram salvas. Elas ficam guardadas aqui caso você volte a ter acesso.",
         versionGone: "Esta versão não é mais mantida.",
         skillsUnsupportedRevert:
             "Este servidor ainda não consegue transformar uma pasta Skills de volta em uma pasta comum.",

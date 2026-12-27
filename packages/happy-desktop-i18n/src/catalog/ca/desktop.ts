@@ -618,6 +618,8 @@ export default translation<"ca", typeof en>()({
         appVersionUnreadable: "No s'ha pogut llegir aquesta versió de l'app.",
         appFileUnreadable: "No s'ha pogut llegir el fitxer de l'app.",
         rootName: "Caixa forta",
+        accessLost:
+            "Alguns dels teus canvis en aquest cofre no s’han desat. Es conserven aquí per si hi tornes a tenir accés.",
         versionGone: "Aquesta versió ja no es conserva.",
         skillsUnsupportedRevert:
             "Aquest servidor encara no pot tornar a convertir una carpeta d'habilitats en una de normal.",

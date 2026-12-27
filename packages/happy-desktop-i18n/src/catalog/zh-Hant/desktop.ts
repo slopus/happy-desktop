@@ -545,6 +545,7 @@ export default translation<"zh-Hant", typeof en>()({
         appVersionUnreadable: "無法讀取此版本的 App。",
         appFileUnreadable: "無法讀取 App 的檔案。",
         rootName: "保管庫",
+        accessLost: "您對此保險庫的部分變更未儲存。它們會保留在這裡，以便您重新取得存取權時使用。",
         versionGone: "此版本已不再保留。",
         skillsUnsupportedRevert: "此伺服器暫時無法將技能資料夾改回一般資料夾。",
         skillsUnsupported: "此伺服器暫時無法將資料夾設為技能資料夾。",

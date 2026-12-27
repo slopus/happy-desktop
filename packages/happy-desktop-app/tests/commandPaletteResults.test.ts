@@ -735,3 +735,25 @@ it("keeps the sections and the highlighted row where they were when the Happy Ag
     expect(ids(answered).slice(0, before.rows.length)).toEqual(ids(before));
     expect(ids(answered).at(-1)).toBe("vault_file:vf_hide");
 });
+
+it("finds a Happy Cloud vault as a vault, and nothing of one the reader has lost", () => {
+    const remote: readonly HappyAgentSearchHit[] = [
+        ...REMOTE.slice(0, 1),
+        { type: "vault", key: "vault:srf_vault", rank: 0, surfaceId: VAULT.id, name: "Team vault" },
+    ];
+    const found = (surfaces: readonly (typeof VAULT)[]) =>
+        ids(
+            commandPaletteResults(
+                input({
+                    query: "budget",
+                    surfaces: { surfaces, joined: new Set(), vaultsOnly: true },
+                    remote,
+                }),
+            ),
+        );
+    expect(found([VAULT])).toEqual(
+        expect.arrayContaining(["vault:srf_vault", "vault_file:vf_budget"]),
+    );
+    // The answer came before the list said the vault was lost.
+    expect(found([])).toEqual([]);
+});
