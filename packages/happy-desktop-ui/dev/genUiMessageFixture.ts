@@ -100,6 +100,14 @@ export const genUiSecretCardEntry = {
     },
 } satisfies ConversationEntry;
 
+const coastPicture = {
+    file: "media/0",
+    width: 1200,
+    height: 900,
+    thumbhash: "1QcSHQRnh493V4dIh4eXh1h4kJUI",
+};
+const coastFigure = { ...coastPicture, alt: "Rocky coast at dusk" };
+
 /** A `gen_ui` card showing one of the agent's files, served as the call's `media/0`. */
 export const genUiPictureCardEntry = {
     kind: "agentActivity",
@@ -119,6 +127,7 @@ export const genUiPictureCardEntry = {
                     genuiRender: 1,
                     compiler: "1.0.0",
                     root: "root",
+                    viewers: { pic: [{ ...coastFigure, caption: "Coast survey, frame 12" }] },
                     elements: {
                         root: {
                             type: "box",
@@ -132,13 +141,10 @@ export const genUiPictureCardEntry = {
                         pic: {
                             type: "image",
                             props: {
-                                file: "media/0",
-                                width: 1200,
-                                height: 900,
-                                thumbhash: "1QcSHQRnh493V4dIh4eXh1h4kJUI",
-                                alt: "Rocky coast at dusk",
+                                ...coastFigure,
                                 shape: "landscape",
                                 role: "figure",
+                                viewer: { group: "pic", index: 0 },
                             },
                         },
                         caption: {
@@ -154,15 +160,7 @@ export const genUiPictureCardEntry = {
                         },
                     },
                 },
-                images: [
-                    {
-                        file: "media/0",
-                        url: coast,
-                        width: 1200,
-                        height: 900,
-                        thumbhash: "1QcSHQRnh493V4dIh4eXh1h4kJUI",
-                    },
-                ],
+                images: [{ ...coastPicture, url: coast }],
             },
         },
     },

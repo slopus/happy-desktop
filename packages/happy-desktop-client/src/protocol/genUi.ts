@@ -16,12 +16,23 @@ export const genUiRenderElementSchema = Type.Object({
 });
 export type GenUiRenderElement = Static<typeof genUiRenderElementSchema>;
 
+/** The ordered pictures an image's viewer reference opens, including off-grid gallery items. */
+const viewerItemSchema = Type.Object({
+    file: Type.String(),
+    width: Type.Number(),
+    height: Type.Number(),
+    thumbhash: Type.String(),
+    alt: Type.String(),
+    caption: Type.Optional(Type.String()),
+});
+
 /** The compiled envelope. Renderers also enforce byte/traversal bounds and validate used props. */
 export const genUiRenderDocumentSchema = Type.Object({
     genuiRender: Type.Literal(1),
     compiler: Type.String({ minLength: 1, maxLength: 128 }),
     fallback: Type.Optional(Type.String({ maxLength: 256 * 1024 })),
     root: elementKeySchema,
+    viewers: Type.Optional(Type.Record(elementKeySchema, Type.Array(viewerItemSchema))),
     elements: Type.Record(elementKeySchema, genUiRenderElementSchema, {
         minProperties: 1,
         maxProperties: MAX_GEN_UI_RENDER_ELEMENTS,
