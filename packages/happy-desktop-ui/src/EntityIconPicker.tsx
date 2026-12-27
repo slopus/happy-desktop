@@ -4,6 +4,7 @@ import { Avatar, type AvatarProps } from "./Avatar";
 import { Button } from "./Button";
 import { EntityEmoji, EntityIconImage, type EntityIconTile } from "./EntityIconImage";
 import { escapeLayerRegister } from "./escapeLayers";
+import { fixedBlockMeasure } from "./fixedBlock";
 import { SegmentedControl } from "./SegmentedControl";
 import { Spinner } from "./Spinner";
 import { TextField } from "./TextField";
@@ -159,8 +160,10 @@ export function EntityIconPicker(props: EntityIconPickerProps) {
         const view = node.ownerDocument.defaultView ?? window;
         const left = Math.max(EDGE, Math.min(props.at.x, view.innerWidth - bounds.width - EDGE));
         const top = Math.max(EDGE, Math.min(props.at.y, view.innerHeight - bounds.height - EDGE));
-        node.style.left = `${left}px`;
-        node.style.top = `${top}px`;
+        // The rail beside the connection is outside the box this is laid out against.
+        const block = fixedBlockMeasure(node.parentElement ?? node);
+        node.style.left = `${left - block.left}px`;
+        node.style.top = `${top - block.top}px`;
         node.style.visibility = "visible";
         const outside = (event: PointerEvent): void => {
             if (!node.contains(event.target as Node)) close();
