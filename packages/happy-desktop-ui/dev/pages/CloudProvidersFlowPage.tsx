@@ -12,6 +12,7 @@ import {
     type HappyAgentCloudWindowId,
     type IconTileProps,
     type MenuItem,
+    type HappyAgentPluginProviderDialogProps,
     type HappyAgentProviderAddDestination,
     type HappyAgentProviderAddDialogProps,
     type HappyAgentProviderAddFlow,
@@ -359,6 +360,7 @@ function AiProvidersSpecimen(props: {
     readonly add?: AiProvidersAdd;
     readonly detail?: AiProvidersDetail;
     readonly open?: AiProvidersOpen;
+    readonly plugin?: HappyAgentPluginProviderDialogProps;
 }) {
     const [add, addSet] = useState(props.add);
     const [to, toSet] = useState<"private" | "team">("team");
@@ -467,6 +469,7 @@ function AiProvidersSpecimen(props: {
                 title="Inference"
             >
                 <HappyAgentAiProviders
+                    {...(props.plugin ? { plugin: props.plugin } : {})}
                     groups={[...fixtures]
                         .sort((a, b) => (a.scope === "team" ? 0 : 1) - (b.scope === "team" ? 0 : 1))
                         .map(blockOf)}
@@ -534,6 +537,34 @@ function AiProvidersSpecimen(props: {
                 />
             </HappyAgentSettingsShell>
         </div>
+    );
+}
+
+/** A plugin's models on a server that has not paid yet. */
+function PluginTrialSpecimen() {
+    const [modelIds, modelIdsSet] = useState<readonly string[]>(["deepseek", "neon"]);
+    return (
+        <AiProvidersSpecimen
+            plugin={{
+                modelIds,
+                models: [
+                    { id: "astra", name: "GPT-6.3 Astra", locked: true },
+                    { id: "sol", name: "GPT-6.2 Sol", locked: true },
+                    { id: "deepseek", name: "DeepSeek V4.1 Flash" },
+                    { id: "neon", name: "Gemini 4 Neon" },
+                ],
+                name: "Happy Inference",
+                pluginName: "Happy Inference",
+                saving: false,
+                onClose: noop,
+                onModelChange: (id, selected) =>
+                    modelIdsSet(
+                        selected ? [...modelIds, id] : modelIds.filter((entry) => entry !== id),
+                    ),
+                onRemove: noop,
+                onSave: noop,
+            }}
+        />
     );
 }
 
@@ -858,6 +889,13 @@ export function CloudProvidersFlowPage() {
                         add={{ flow: { kind: "claude", setupToken: true }, phase: "idle" }}
                     />
                 )}
+            </Screens>
+            <Screens
+                detail="Happy Inference on trial: the models it has now, then the ones its first payment unlocks"
+                label="Plugin models on trial"
+                step="20-plugin-trial"
+            >
+                {() => <PluginTrialSpecimen />}
             </Screens>
             <Screens
                 detail="Added: the dialog says what was connected"

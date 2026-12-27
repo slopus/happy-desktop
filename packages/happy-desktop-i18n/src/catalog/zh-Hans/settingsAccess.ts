@@ -174,6 +174,7 @@ export default translation<"zh-Hans", typeof en>()({
         removeNote: "此服务器上的所有人都将无法使用这些模型。插件仍会保持安装。",
         chooseNote:
             "为此服务器上的所有人选择模型。访问权限由 {plugin} 插件管理。用量从服务器的 Happy 额度中扣除。",
+        lockedNote: "服务器首次付款后即可使用这些模型。",
         failed: "模型未更改",
     },
     teamComputers: {

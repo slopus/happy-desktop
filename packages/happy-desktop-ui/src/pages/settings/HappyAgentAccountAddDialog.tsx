@@ -138,7 +138,12 @@ export interface HappyAgentPluginProviderDialogProps {
     readonly pluginName: string;
     /** The plugin's picture, leading the header; the spark where it has none. */
     readonly image?: HappyAgentPluginImage | null;
-    readonly models: readonly { readonly id: string; readonly name: string }[];
+    /** `locked` ones only the server's first payment makes available. */
+    readonly models: readonly {
+        readonly id: string;
+        readonly name: string;
+        readonly locked?: boolean;
+    }[];
     readonly modelIds: readonly string[];
     readonly saving: boolean;
     readonly error?: string;
@@ -156,6 +161,7 @@ export function HappyAgentPluginProviderDialog(props: HappyAgentPluginProviderDi
     const close = () => {
         if (!props.saving) props.onClose();
     };
+    const locked = props.models.filter((model) => model.locked);
     const back = removing ? () => setRemoving(false) : props.onBack;
     const footer = removing ? (
         <>
@@ -206,14 +212,22 @@ export function HappyAgentPluginProviderDialog(props: HappyAgentPluginProviderDi
                         <span className="happy-cloud-provider-note">
                             {words.chooseNote({ plugin: props.pluginName })}
                         </span>
-                        {props.models.map((model) => (
-                            <Checkbox
-                                key={model.id}
-                                checked={props.modelIds.includes(model.id)}
-                                disabled={props.saving}
-                                label={model.name}
-                                onChange={(checked) => props.onModelChange(model.id, checked)}
-                            />
+                        {props.models
+                            .filter((model) => !model.locked)
+                            .map((model) => (
+                                <Checkbox
+                                    key={model.id}
+                                    checked={props.modelIds.includes(model.id)}
+                                    disabled={props.saving}
+                                    label={model.name}
+                                    onChange={(checked) => props.onModelChange(model.id, checked)}
+                                />
+                            ))}
+                        {locked.length ? (
+                            <span className="happy-cloud-provider-note">{words.lockedNote}</span>
+                        ) : null}
+                        {locked.map((model) => (
+                            <Checkbox key={model.id} checked={false} disabled label={model.name} />
                         ))}
                     </>
                 )}

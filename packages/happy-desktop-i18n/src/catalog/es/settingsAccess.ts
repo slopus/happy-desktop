@@ -202,6 +202,7 @@ export default translation<"es", typeof en>()({
             "Todas las personas de este servidor perderán el acceso a estos modelos. El plugin seguirá instalado.",
         chooseNote:
             "Elige modelos para todas las personas de este servidor. El plugin {plugin} gestiona el acceso. El uso se cobra de los créditos de Happy del servidor.",
+        lockedNote: "Estos modelos se desbloquean con el primer pago del servidor.",
         failed: "Modelos sin cambiar",
     },
     teamComputers: {

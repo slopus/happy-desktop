@@ -199,6 +199,7 @@ export default translation<"ca", typeof en>()({
             "Tothom en aquest servidor perdrà l'accés a aquests models. El connector continuarà instal·lat.",
         chooseNote:
             "Tria models per a tothom en aquest servidor. El connector {plugin} gestiona l'accés. L'ús es factura als crèdits Happy del servidor.",
+        lockedNote: "Aquests models es desbloquegen amb el primer pagament del servidor.",
         failed: "No s'han canviat els models",
     },
     teamComputers: {

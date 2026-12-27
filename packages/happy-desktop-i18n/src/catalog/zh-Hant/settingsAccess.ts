@@ -174,6 +174,7 @@ export default translation<"zh-Hant", typeof en>()({
         removeNote: "此伺服器上的所有人都將無法使用這些模型。外掛程式仍會保持安裝。",
         chooseNote:
             "為此伺服器上的所有人選擇模型。存取權限由 {plugin} 外掛程式管理。用量從伺服器的 Happy 額度中扣除。",
+        lockedNote: "伺服器首次付款後即可使用這些模型。",
         failed: "模型未更改",
     },
     teamComputers: {

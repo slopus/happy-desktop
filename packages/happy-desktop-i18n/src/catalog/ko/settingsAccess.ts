@@ -175,6 +175,7 @@ export default translation<"ko", typeof en>()({
             "이 서버의 모든 사람이 이 모델을 더 이상 쓸 수 없어요. 플러그인은 설치된 채로 남아요.",
         chooseNote:
             "이 서버의 모든 사람이 쓸 모델을 고르세요. 접근 권한은 {plugin} 플러그인이 관리해요. 사용량은 서버의 Happy 크레딧으로 결제돼요.",
+        lockedNote: "이 모델은 서버의 첫 결제 후에 쓸 수 있어요.",
         failed: "모델 변경 안 됨",
     },
     teamComputers: {

@@ -1316,7 +1316,7 @@ export function happyAgentCloudProvidersStoreCreate(
             const { pluginEditor: editor, pluginProviders } = store.getState();
             if (!editor || editor.saving) return;
             const provider = pluginProviders.find((entry) => entry.id === editor.providerId);
-            if (!provider?.models.some((model) => model.id === modelId)) return;
+            if (!provider?.models.some((model) => model.id === modelId && !model.locked)) return;
             const modelIds = provider.models
                 .map((model) => model.id)
                 .filter((id) => (id === modelId ? selected : editor.modelIds.includes(id)));

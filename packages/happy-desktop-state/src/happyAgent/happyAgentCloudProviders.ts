@@ -269,6 +269,8 @@ const pluginProviderSchema = Type.Object({
             id: Type.String(),
             name: Type.String(),
             contextWindow: Type.Integer({ minimum: 1 }),
+            /** On trial: only the server's first payment makes it available. */
+            locked: Type.Optional(Type.Boolean()),
         }),
     ),
     modelIds: Type.Array(Type.String()),

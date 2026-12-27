@@ -236,6 +236,7 @@ export default translation<"pl", typeof en>()({
             "Wszyscy na tym serwerze stracą dostęp do tych modeli. Wtyczka pozostanie zainstalowana.",
         chooseNote:
             "Wybierz modele dla wszystkich na tym serwerze. Dostępem zarządza wtyczka {plugin}. Użycie jest rozliczane z kredytów Happy serwera.",
+        lockedNote: "Te modele odblokuje pierwsza płatność serwera.",
         failed: "Nie zmieniono modeli",
     },
     teamComputers: {

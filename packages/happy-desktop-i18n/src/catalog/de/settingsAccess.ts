@@ -182,6 +182,7 @@ export default translation<"de", typeof en>()({
             "Alle auf diesem Server verlieren den Zugriff auf diese Modelle. Das Plug-in bleibt installiert.",
         chooseNote:
             "Wähle Modelle für alle auf diesem Server. Das Plug-in {plugin} verwaltet den Zugriff. Die Nutzung wird mit dem Happy-Guthaben des Servers abgerechnet.",
+        lockedNote: "Diese Modelle werden mit der ersten Zahlung des Servers freigeschaltet.",
         failed: "Modelle nicht geändert",
     },
     teamComputers: {

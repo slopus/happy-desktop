@@ -175,6 +175,7 @@ export default source({
             "Everyone on this server will lose access to these models. The plugin will stay installed.",
         chooseNote:
             "Choose models for everyone on this server. The {plugin} plugin manages access. Usage is billed to the server’s Happy credits.",
+        lockedNote: "These models unlock with your server’s first payment.",
         failed: "Models not changed",
     },
     teamComputers: {
