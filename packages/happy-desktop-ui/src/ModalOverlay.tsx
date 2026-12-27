@@ -17,6 +17,8 @@ export type ModalOverlayProps = {
     "data-testid"?: string;
     style?: CSSProperties;
     children: ReactNode;
+    /** The opener to restore when a child takes focus before the overlay mounts. */
+    returnFocusTo?: HTMLElement;
     /**
      * Called when the dim outside the hosted card is clicked. Wiring it makes
      * the backdrop dismissable; omit it for surfaces that must not be closed by
@@ -140,6 +142,7 @@ function ModalOverlaySurface(props: ModalOverlayProps) {
         "className",
         "style",
         "children",
+        "returnFocusTo",
         "onDismiss",
         "onEscape",
         "placement",
@@ -157,7 +160,7 @@ function ModalOverlaySurface(props: ModalOverlayProps) {
     useLayoutEffect(() => {
         const overlay = overlayEl.current;
         if (!overlay) return;
-        const invoker = document.activeElement as HTMLElement | null;
+        const invoker = local.returnFocusTo ?? (document.activeElement as HTMLElement | null);
         invokerRef.current = invoker;
         // A hosted card may have claimed focus in its own mount effect (child
         // effects run first); only fill the gap when focus is still outside.

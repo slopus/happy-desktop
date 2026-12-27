@@ -134,7 +134,11 @@ type Host = {
     readonly fileUrl: (path: string) => string;
     readonly still: boolean;
     readonly compact: boolean;
-    readonly viewerOpen: (elementKey: string, group: string, index: number) => void;
+    readonly viewerOpen: (
+        elementKey: string,
+        viewer: NonNullable<GenUiImage["viewer"]>,
+        opener: HTMLButtonElement,
+    ) => void;
     /** Single-choice groups: the key picked in each group so far. */
     readonly picked: ReadonlyMap<string, string>;
     readonly pick: (group: string, elementKey: string) => void;
@@ -411,7 +415,7 @@ function Picture(props: { node: GenUiImage }) {
             className="gen-ui-image-open"
             data-role={node.role}
             data-shape={node.shape}
-            onClick={() => host.viewerOpen(node.key, viewer.group, viewer.index)}
+            onClick={(event) => host.viewerOpen(node.key, viewer, event.currentTarget)}
             type="button"
         >
             {picture}
@@ -1074,7 +1078,11 @@ function Node(props: { node: GenUiRenderNode }): ReactNode {
 
 /* ---- Root -------------------------------------------------------------------- */
 
-type Viewing = { readonly items: readonly GenUiViewerItem[]; readonly index: number };
+type Viewing = {
+    readonly items: readonly GenUiViewerItem[];
+    readonly index: number;
+    readonly opener: HTMLButtonElement;
+};
 
 /**
  * GenUiRenderView — one render document as part of an agent's reply, on the
@@ -1160,13 +1168,13 @@ export function GenUiRenderView(props: GenUiRenderViewProps) {
         fileUrl: props.fileUrl,
         still: props.still ?? false,
         compact,
-        viewerOpen: (elementKey, group, index) => {
+        viewerOpen: (elementKey, { group, index }, opener) => {
             if (props.onViewerOpen) {
                 props.onViewerOpen(elementKey, group, index);
                 return;
             }
             const items = document.viewers.get(group);
-            if (items?.[index]) setViewing({ items, index });
+            if (items?.[index]) setViewing({ items, index, opener });
         },
         picked,
         pick: (group, elementKey) => {
@@ -1189,7 +1197,7 @@ export function GenUiRenderView(props: GenUiRenderViewProps) {
     const step = (direction: 1 | -1) => {
         if (!viewing) return;
         const count = viewing.items.length;
-        setViewing({ items: viewing.items, index: (viewing.index + direction + count) % count });
+        setViewing({ ...viewing, index: (viewing.index + direction + count) % count });
     };
     return (
         <HostContext value={host}>
@@ -1231,7 +1239,11 @@ export function GenUiRenderView(props: GenUiRenderViewProps) {
                     ) : null}
                 </div>
                 {viewing && shown ? (
-                    <ModalOverlay onDismiss={() => setViewing(null)} placement="fill">
+                    <ModalOverlay
+                        onDismiss={() => setViewing(null)}
+                        placement="fill"
+                        returnFocusTo={viewing.opener}
+                    >
                         <Lightbox
                             alt={shown.alt}
                             caption={shown.caption ?? shown.alt}
