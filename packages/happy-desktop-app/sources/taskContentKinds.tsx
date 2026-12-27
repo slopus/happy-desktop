@@ -156,6 +156,11 @@ export function taskNameShown(task: HappyAgentTask): {
         : { label: task.name };
 }
 
+/** A task's name in a sentence or a list of names; content nobody has named yet is untitled there too. */
+export function taskNameSaid(task: HappyAgentTask): string {
+    return taskContentKindOf(task) ? taskNameShown(task).label : task.name;
+}
+
 /** A task's face: `taskFace`, or the mark of what it holds where it has no picture of its own. */
 export function taskContentFace(task: HappyAgentTask): AgentFace & { readonly icon?: IconName } {
     const content = task.avatar ? undefined : taskContentKindOf(task);

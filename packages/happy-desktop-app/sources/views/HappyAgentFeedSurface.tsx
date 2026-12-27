@@ -47,6 +47,7 @@ import {
 } from "happy-desktop-ui";
 import { activityAgentOf, activityCardOf, activityIsRoot } from "../activityPresentation";
 import { botFace, ownerInitials, taskFace } from "../agentFaces";
+import { taskNameSaid } from "../taskContentKinds";
 import { reactFrameSubscribe } from "../reactFrameSubscribe";
 
 /** People are named from the feed's own references, so the shared lookup is given none. */
@@ -235,7 +236,7 @@ function feedActorOf(actor: FeedActor, world: FeedWorld): HappyAgentFeedActor | 
         if (task)
             return {
                 key: `agent:${agentId}`,
-                name: task.name,
+                name: taskNameSaid(task),
                 face: { type: "agent", ...taskFace(task) },
             };
         const read = world.references.agents.get(agentId);
@@ -297,7 +298,7 @@ function feedSubjectOf(subject: FeedSubject, world: FeedWorld): FeedSubjectShown
             return (
                 task && {
                     kind: "task",
-                    title: task.name,
+                    title: taskNameSaid(task),
                     face: { type: "agent", ...taskFace(task) },
                 }
             );

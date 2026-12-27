@@ -3386,6 +3386,38 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         publishGroups();
     };
 
+    /**
+     * Who may read and change which tasks follows Happy Cloud's policies, and a
+     * change to them bumps no task's version. The reader's tasks are read again,
+     * so one they lost goes, one they were given back is listed, and an open one
+     * can be changed, or only looked at, from now on.
+     */
+    const taskAccessRefetch = (): void =>
+        refetchCoalesced("tasks:access", async () => {
+            const joined = groupsStore
+                .getState()
+                .taskMemberships.map(({ taskId }) => taskId)
+                .filter((taskId) => !taskCreations.has(taskId));
+            const answer = await client.listTasks({
+                scope: "joined",
+                signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS),
+            });
+            publishDefer(() => {
+                const readable = new Set(answer.tasks.map(({ id }) => id));
+                for (const taskId of joined) if (!readable.has(taskId)) taskDrop(taskId);
+                for (const task of answer.tasks)
+                    taskResponseAdopt({
+                        task,
+                        membership:
+                            answer.memberships.find(({ taskId }) => taskId === task.id) ?? null,
+                    });
+                // One that is open without having been joined is not in that list.
+                for (const { id, agent } of groupsStore.getState().tasks)
+                    if (!readable.has(id) && (sessions.get(agent.id)?.subscribers.size ?? 0) > 0)
+                        taskRefetch(id);
+            });
+        });
+
     // Reads of a changed configuration still out; until they land `config` is not current.
     let configReloads = 0;
 
@@ -3412,6 +3444,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         const cloudEvent = event as unknown as { readonly type: string; readonly payload: unknown };
         if (cloudEvent.type === "repository.updated") {
             repositoryUpdated(cloudEvent.payload);
+            return;
+        }
+        if (happyCloud && cloudEvent.type === "policies.changed") {
+            taskAccessRefetch();
             return;
         }
         // The agent policies took the reader's conversation with a bot from

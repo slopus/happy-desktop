@@ -11,6 +11,7 @@ import type {
     HappyAgentActivityCardProps,
 } from "happy-desktop-ui";
 import { botFace, ownerInitials, taskFace } from "./agentFaces";
+import { taskNameSaid } from "./taskContentKinds";
 
 /** The bots and tasks an activity's agent is named from: the stores that sync them. */
 export interface ActivityAgentWorld {
@@ -32,7 +33,7 @@ function rootOf(world: ActivityAgentWorld, agentId: string): ActivityRoot | unde
 }
 
 const rootName = (root: ActivityRoot): string =>
-    root.kind === "bot" ? root.bot.name : root.task.name;
+    root.kind === "bot" ? root.bot.name : taskNameSaid(root.task);
 
 /**
  * Whether an activity is a bot's or a task's own, not a subtask's: the
@@ -61,7 +62,7 @@ export function activityAgentOf(
     if (own?.kind === "task") {
         const owner = own.task.owner?.name;
         return {
-            name: own.task.name,
+            name: taskNameSaid(own.task),
             place: owner ? t().app.activity.taskOf({ owner }) : t().app.activity.task,
             face: { type: "agent", ...taskFace(own.task) },
         };

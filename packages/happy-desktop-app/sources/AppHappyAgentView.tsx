@@ -766,6 +766,7 @@ import {
     TASK_CONTENT_KINDS,
     taskContentFace,
     taskContentKindOf,
+    taskNameSaid,
     taskContentsShown,
     taskNameShown,
 } from "./taskContentKinds";
@@ -2167,7 +2168,7 @@ function taskSidebarItem(
                       label:
                           task.draft === true
                               ? t().app.rows.discardDraft
-                              : t().app.rows.leave({ name: task.name }),
+                              : t().app.rows.leave({ name: taskNameSaid(task) }),
                       reveal: "hover" as const,
                   },
               }),
@@ -4823,7 +4824,7 @@ function sidebarMutationFailure(
                 return {
                     message: t().app.failures.task({
                         action: failure.action,
-                        name: task.name,
+                        name: taskNameSaid(task),
                         error: failure.error.message,
                     }),
                     dismiss: () => workspace?.taskFailureDismiss(task.id as HappyAgentTaskId),
@@ -20701,7 +20702,7 @@ function happyAgentTaskBrowseDialog(
             }}
             tasks={list.taskDirectory.map((task) => ({
                 id: task.id,
-                name: task.name,
+                name: taskNameSaid(task),
                 joined: joined.has(task.id),
                 ...(list.tasksJoining.has(task.id) ? { joining: true } : {}),
                 // A standalone machine's tasks are all the reader's own, so
