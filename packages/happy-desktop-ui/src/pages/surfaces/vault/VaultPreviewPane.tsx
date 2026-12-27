@@ -35,6 +35,8 @@ import {
 import { t } from "happy-desktop-i18n";
 
 export interface VaultPreviewPaneProps {
+    /** A `.artifact` is a file like any other here; see the vault snapshot's `artifactsPlain`. */
+    artifactsPlain?: boolean | undefined;
     preview: HappyAgentVaultPreview;
     items: ReadonlyMap<HappyAgentVaultItemId, HappyAgentVaultItem>;
     /** What the vault's root is called: the Surface's own name. */
@@ -68,6 +70,9 @@ function fileContent(content: HappyAgentVaultContent): FilePreviewContent {
         case "text":
             return { type: "text", text: content.text };
         case "unavailable":
+            return content.reason === "artifact"
+                ? { type: "unavailable", download: true }
+                : { type: "unavailable" };
         case "markdownArtifact":
         case "genUiArtifact":
         case "htmlArtifact":
@@ -89,7 +94,9 @@ export function VaultPreviewPane(props: VaultPreviewPaneProps) {
     const words = t().surfaces.vault.preview;
     return (
         <aside
-            aria-label={words.label({ path: happyAgentVaultPathShown(preview.path) })}
+            aria-label={words.label({
+                path: happyAgentVaultPathShown(preview.path, props.artifactsPlain),
+            })}
             className="happy-vault-preview"
             data-happy-desktop-ui="vault-preview"
         >
@@ -161,10 +168,10 @@ function VaultPreviewContent(props: VaultPreviewPaneProps) {
     const common = {
         className: "happy-vault-preview__file",
         "data-testid": "happy-vault-preview-file",
-        path: happyAgentVaultPathShown(preview.path),
+        path: happyAgentVaultPathShown(preview.path, props.artifactsPlain),
         // The breadcrumb above names the file and where it is.
         pathHidden: true,
-        ...(entry?.kind === "artifact"
+        ...(entry?.kind === "artifact" && !props.artifactsPlain
             ? { type: { family: vaultItemFamily(entry), glyph: VAULT_APP_GLYPH } }
             : {}),
         ...(shown === undefined ? {} : { cacheKey: `${preview.itemId}@${String(shown)}` }),
@@ -252,7 +259,7 @@ function VaultPreviewContent(props: VaultPreviewPaneProps) {
                     text={page.text}
                     title={
                         entry
-                            ? happyAgentVaultNameShown(entry.name)
+                            ? happyAgentVaultNameShown(entry.name, props.artifactsPlain)
                             : t().surfaces.vault.preview.app
                     }
                 />
@@ -278,7 +285,7 @@ function folderName(props: VaultPreviewPaneProps, folderId: HappyAgentVaultItemI
     if (folderId === null) return props.rootName;
     const folder = props.items.get(folderId);
     return folder
-        ? happyAgentVaultNameShown(folder.name)
+        ? happyAgentVaultNameShown(folder.name, props.artifactsPlain)
         : t().surfaces.vault.activity.anotherFolder;
 }
 
@@ -301,13 +308,13 @@ function activityText(
                 return words.movedRenamed({
                     actor,
                     folder: folderName(props, activity.toParentId),
-                    name: happyAgentVaultNameShown(activity.toName),
+                    name: happyAgentVaultNameShown(activity.toName, props.artifactsPlain),
                 });
             if (renamed)
                 return words.renamed({
                     actor,
-                    from: happyAgentVaultNameShown(activity.fromName),
-                    to: happyAgentVaultNameShown(activity.toName),
+                    from: happyAgentVaultNameShown(activity.fromName, props.artifactsPlain),
+                    to: happyAgentVaultNameShown(activity.toName, props.artifactsPlain),
                 });
             return words.moved({
                 actor,
@@ -400,7 +407,8 @@ function VaultHistory(props: VaultPreviewPaneProps) {
                     )}
                 </button>
                 <span className="happy-vault-history__actions">
-                    {newest ? null : (
+                    {newest ||
+                    (props.artifactsPlain && preview.file?.kind === "artifact") ? null : (
                         <Button
                             onClick={() => props.onVersionRestore(item.number)}
                             size="small"

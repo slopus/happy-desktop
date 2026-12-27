@@ -757,3 +757,44 @@ it("finds a Happy Cloud vault as a vault, and nothing of one the reader has lost
     // The answer came before the list said the vault was lost.
     expect(found([])).toEqual([]);
 });
+
+it("names a .artifact in a Happy Cloud vault as the file it is, and as an app elsewhere", () => {
+    const remote: readonly HappyAgentSearchHit[] = [
+        {
+            type: "vault_file",
+            key: "vault_file:vf_launch",
+            rank: 1,
+            surfaceId: VAULT.id,
+            fileId: "vf_launch" as HappyAgentVaultItemId,
+            name: "launch.artifact",
+            path: "/Sites/launch.artifact",
+            kind: "artifact",
+            match: "name",
+            innerPath: null,
+            line: null,
+            snippet: null,
+        },
+    ];
+    const row = (vaultsOnly: boolean) =>
+        commandPaletteResults(
+            input({
+                query: "launch",
+                surfaces: {
+                    surfaces: [VAULT],
+                    joined: new Set(),
+                    ...(vaultsOnly ? { vaultsOnly: true } : {}),
+                },
+                remote,
+            }),
+        ).rows.find((found) => found.id === "vault_file:vf_launch");
+    expect(row(true)).toMatchObject({
+        title: "launch.artifact",
+        meta: "Team vault · /Sites/launch.artifact",
+        glyph: { kind: "icon", name: "doc" },
+    });
+    expect(row(false)).toMatchObject({
+        title: "launch",
+        meta: "Team vault · /Sites/launch",
+        glyph: { kind: "icon", name: "globe" },
+    });
+});

@@ -269,8 +269,8 @@ export type HappyAgentVaultContent =
     | { readonly type: "url"; readonly url: string }
     /** A text file, decoded. */
     | { readonly type: "text"; readonly text: string }
-    /** Nothing can be shown here; the file can still be downloaded. */
-    | { readonly type: "unavailable"; readonly reason: "binary" | "large" }
+    /** Nothing can be shown here; the file can still be downloaded. `artifact` is one that is not run. */
+    | { readonly type: "unavailable"; readonly reason: "binary" | "large" | "artifact" }
     | {
           readonly type: "markdownArtifact";
           readonly entryPath: string;
@@ -396,6 +396,12 @@ export interface HappyAgentVaultSnapshot {
      * vault or a folder carries its role, and it stays true.
      */
     readonly folderRoles: boolean;
+    /**
+     * On Happy Cloud, where a vault holds no apps: a `.artifact` made earlier
+     * is a file like any other. It shows its whole name, opens to its
+     * download and never runs, and no version of it can be made.
+     */
+    readonly artifactsPlain?: true;
     readonly dialog?: HappyAgentVaultDialog;
     /** The people the vault's history names, by user ID, as they are learned. */
     readonly people: ReadonlyMap<string, HappyAgentSurfacePerson>;

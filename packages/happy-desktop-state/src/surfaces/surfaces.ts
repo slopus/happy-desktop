@@ -67,7 +67,7 @@ export interface HappyAgentSurfacesDeps {
     readonly chatsShownMemory?: HappyAgentSurfaceCatalogDeps["chatsShownMemory"];
     /** Where the Surfaces the reader widened are remembered between runs. */
     readonly expandedMemory?: HappyAgentSurfaceCatalogDeps["expandedMemory"];
-    /** Serves a vault's HTML artifact entry as a live site, where the host can. */
+    /** Serves a vault's HTML artifact entry as a live site, where the host can; unused on Happy Cloud. */
     readonly vaultAppOpen?: HappyAgentVaultDeps["appOpen"];
 }
 
@@ -165,7 +165,12 @@ export function happyAgentSurfacesCreate(deps: HappyAgentSurfacesDeps): HappyAge
                         sync: deps.sync,
                         surfaceId,
                         ...(created === undefined ? {} : { surfaceCreated: created }),
-                        ...(deps.vaultAppOpen ? { appOpen: deps.vaultAppOpen } : {}),
+                        // A Happy Cloud vault holds no apps, so nothing asks to run one.
+                        ...(deps.happyCloud
+                            ? { artifactsPlain: true }
+                            : deps.vaultAppOpen
+                              ? { appOpen: deps.vaultAppOpen }
+                              : {}),
                     }),
                 );
                 if (!disposed) vaults.set(surfaceId, store);

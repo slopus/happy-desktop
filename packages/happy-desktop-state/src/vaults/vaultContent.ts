@@ -26,6 +26,8 @@ export interface HappyAgentVaultContentDeps {
         | "vaultArtifactFileUrl"
     >;
     readonly surfaceId: HappyAgentSurfaceId;
+    /** Artifacts are plain files here: nothing of one is read, shown or run. */
+    readonly artifactsPlain?: boolean;
     /**
      * Runs an artifact's HTML version as a live app and names its entry
      * page's address. Absent, the page is shown as a static preview.
@@ -120,6 +122,7 @@ export async function happyAgentVaultContentRead(
                     : { type: "text", text },
         };
     }
+    if (deps.artifactsPlain) return { content: { type: "unavailable", reason: "artifact" } };
     const { version } = await client.getVaultVersion(surfaceId, vaultFile.id, number, { signal });
     const manifest = version.artifact;
     if (manifest === null || !("files" in manifest))

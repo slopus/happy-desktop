@@ -187,6 +187,8 @@ export interface HappyAgentVaultDeps {
     readonly surfaceCreated?: Promise<void>;
     /** Runs an artifact item's HTML version as a live app; absent shows it as a static page. */
     readonly appOpen?: HappyAgentVaultContentDeps["appOpen"];
+    /** On Happy Cloud, where a `.artifact` is a plain file; see the snapshot's `artifactsPlain`. */
+    readonly artifactsPlain?: boolean;
 }
 
 /** How many versions and activity records one history read asks for. */
@@ -422,6 +424,7 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
     const now = deps.now ?? Date.now;
     const idCreate = cuid2Create(now);
     const { client, surfaceId } = deps;
+    const artifactsPlain = deps.artifactsPlain === true;
     const listeners = new Set<() => void>();
     const observers = new Set<() => void>();
     const life = new AbortController();
@@ -496,6 +499,7 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
         uploads: [],
         settings: { status: "loading" },
         folderRoles: false,
+        ...(artifactsPlain ? { artifactsPlain: true as const } : {}),
         people: NO_PEOPLE,
         agents: NO_AGENTS,
     };
@@ -668,7 +672,12 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
         if (preview.versionShown === undefined || snapshot.preview?.content.type === "error")
             snapshot = { ...snapshot, preview: { ...preview, content: { type: "loading" } } };
         void happyAgentVaultContentRead(
-            { client, surfaceId, ...(deps.appOpen ? { appOpen: deps.appOpen } : {}) },
+            {
+                client,
+                surfaceId,
+                artifactsPlain,
+                ...(deps.appOpen ? { appOpen: deps.appOpen } : {}),
+            },
             entry,
             number,
             controller.signal,
@@ -1518,7 +1527,7 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                 op.kind === "delete" || op.kind === "role"
                     ? t().desktop.vault.nameUsedThat
                     : t().desktop.vault.nameUsedNamedThat({
-                          name: happyAgentVaultNameShown(op.name),
+                          name: happyAgentVaultNameShown(op.name, artifactsPlain),
                       }),
                 "name_taken",
                 error,
@@ -1768,7 +1777,7 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
             }
         }
         throw new UserError(
-            `“${happyAgentVaultNameShown(name)}” could not be placed; the folder kept changing.`,
+            `“${happyAgentVaultNameShown(name, artifactsPlain)}” could not be placed; the folder kept changing.`,
         );
     };
 
@@ -1986,6 +1995,7 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
                 disposed ||
                 entry === undefined ||
                 preview?.inTrash ||
+                (artifactsPlain && entry.kind === "artifact") ||
                 number === entry.latestVersion
             )
                 return;
@@ -2085,7 +2095,9 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
             if (clean === undefined) return;
             if (nameTaken(location.folderId, clean) !== undefined) {
                 fail(
-                    t().desktop.vault.nameUsedNamedThis({ name: happyAgentVaultNameShown(clean) }),
+                    t().desktop.vault.nameUsedNamedThis({
+                        name: happyAgentVaultNameShown(clean, artifactsPlain),
+                    }),
                 );
                 return;
             }
@@ -2118,7 +2130,9 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
             if (clean === entry.name) return;
             if (nameTaken(entry.parentId, clean, itemId) !== undefined) {
                 fail(
-                    t().desktop.vault.nameUsedNamedThis({ name: happyAgentVaultNameShown(clean) }),
+                    t().desktop.vault.nameUsedNamedThis({
+                        name: happyAgentVaultNameShown(clean, artifactsPlain),
+                    }),
                 );
                 return;
             }
@@ -2134,7 +2148,7 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
             if (nameTaken(folderId, entry.name, itemId) !== undefined) {
                 fail(
                     t().desktop.vault.nameUsedNamedThat({
-                        name: happyAgentVaultNameShown(entry.name),
+                        name: happyAgentVaultNameShown(entry.name, artifactsPlain),
                     }),
                 );
                 return;
@@ -2344,8 +2358,11 @@ export function happyAgentVaultStoreCreate(deps: HappyAgentVaultDeps): HappyAgen
             const number = version ?? entry.latestVersion;
             if (entry.kind === "artifact")
                 return {
-                    // The name already ends in `.artifact`, and so does the file.
-                    fileName: vaultArtifactDownloadName(entry),
+                    // The name already ends in `.artifact`, and so does the file; where that opens
+                    // nowhere, it is saved as the zip it is.
+                    fileName: artifactsPlain
+                        ? `${entry.name}.zip`
+                        : vaultArtifactDownloadName(entry),
                     url: client.vaultArtifactZipUrl(surfaceId, itemId, number),
                 };
             return {

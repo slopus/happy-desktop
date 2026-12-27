@@ -300,7 +300,7 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                 props.onDialogOpen({
                     kind: "rename",
                     itemId: entry.id,
-                    name: happyAgentVaultNameShown(entry.name),
+                    name: happyAgentVaultNameShown(entry.name, vault.artifactsPlain),
                 });
                 return;
             case "move":
@@ -396,6 +396,7 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                 );
             return (
                 <VaultItemList
+                    artifactsPlain={vault.artifactsPlain}
                     empty={
                         <EmptyState
                             {...(trashNote === undefined ? {} : { description: trashNote })}
@@ -435,6 +436,7 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
         }
         return (
             <VaultItemList
+                artifactsPlain={vault.artifactsPlain}
                 dropFolderId={folderId}
                 empty={
                     <EmptyState
@@ -473,7 +475,9 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
     };
 
     const crumbName = (crumb: HappyAgentVaultSnapshot["crumbs"][number]) =>
-        crumb.id === null ? props.surface.name : happyAgentVaultNameShown(crumb.name);
+        crumb.id === null
+            ? props.surface.name
+            : happyAgentVaultNameShown(crumb.name, vault.artifactsPlain);
     const parent = vault.crumbs.at(-2);
     /** Where the bar's back goes: out of the file, out of the Trash, or up a folder. */
     const back: { label: string; go: () => void } | undefined =
@@ -715,6 +719,7 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                                                           preview.path.slice(
                                                               preview.path.lastIndexOf("/") + 1,
                                                           ),
+                                                      vault.artifactsPlain,
                                                   )
                                                 : words.trash}
                                         </span>
@@ -727,6 +732,7 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                         <div className="happy-vault__preview">
                             {notices}
                             <VaultPreviewPane
+                                artifactsPlain={vault.artifactsPlain}
                                 items={vault.items}
                                 names={names}
                                 now={props.now}
@@ -784,13 +790,14 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                     title={
                         renamed?.kind === "folder"
                             ? words.renameFolder
-                            : renamed?.kind === "artifact"
+                            : renamed?.kind === "artifact" && !vault.artifactsPlain
                               ? words.renameApp
                               : words.renameFile
                     }
                 />
             ) : dialog?.kind === "move" && moved !== undefined ? (
                 <VaultMoveDialog
+                    artifactsPlain={vault.artifactsPlain}
                     folders={vault.children}
                     item={moved}
                     key={dialog.itemId}
@@ -837,7 +844,7 @@ function vaultItemShareTarget(
         at = at.parentId === null ? undefined : vault.items.get(at.parentId)
     )
         names.unshift(at.name);
-    const title = happyAgentVaultNameShown(entry.name);
+    const title = happyAgentVaultNameShown(entry.name, vault.artifactsPlain);
     if (entry.kind !== "folder")
         try {
             return {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { HappyAgentSurfaceId } from "happy-desktop-state";
+import type { HappyAgentSurfaceId, HappyAgentVaultItemId } from "happy-desktop-state";
 import { fakeHappyAgentDaemonCreate } from "happy-desktop-state/testing";
 import { happyAgentConnectionOpen, type HappyAgentConnectionHandle } from "./happyAgentConnection";
 
@@ -15,6 +15,9 @@ vi.mock("happy-desktop-app", () => ({ terminalDriverCreate: () => undefined }));
 
 const STUDIO = "studio0000000000000000000" as HappyAgentSurfaceId;
 const NOTES = "notes00000000000000000000" as HappyAgentSurfaceId;
+const APP = "launch0000000000000000000" as HappyAgentVaultItemId;
+const UPLOAD = "upload0000000000000000000";
+const REFUSED = "Vaults no longer take .artifact files.";
 
 const handles: HappyAgentConnectionHandle[] = [];
 const releases: (() => void)[] = [];
@@ -55,6 +58,29 @@ const vault = (name: string, version: string) => ({
     updatedAt: 1,
     version,
 });
+
+const actor = { userId: null, agentId: null };
+
+/** An app made in the vault while a vault could still hold one. */
+const launch = {
+    id: APP,
+    vaultId: STUDIO,
+    surfaceId: STUDIO,
+    parentId: null,
+    name: "Launch.artifact",
+    kind: "artifact",
+    createdAt: 1,
+    createdBy: actor,
+    updatedAt: 1,
+    updatedBy: actor,
+    deletedAt: null,
+    version: "1",
+    latestVersion: 1,
+    mediaType: null,
+    sha256: null,
+    size: 200,
+    artifact: { type: "html", entry: "index.html", fileCount: 1 },
+};
 
 /** A server that answers over HTTP from a fake daemon, and lists what it was asked. */
 function serverCreate() {
@@ -117,6 +143,55 @@ function serverCreate() {
             });
             return answer(200, { vault: vault(name, version) });
         }
+        const root = `/v0/vaults/${STUDIO}`;
+        const vaultPath = url.pathname.replace(`/v0/surfaces/vault/${STUDIO}`, root);
+        if (vaultPath === `${root}/tree`)
+            return answer(200, { items: [launch], nextPageCursor: null });
+        if (vaultPath === "/v0/vault-uploads")
+            return answer(201, {
+                upload: {
+                    id: UPLOAD,
+                    size: 3,
+                    received: 3,
+                    status: "complete",
+                    sha256: "0".repeat(64),
+                    createdAt: 1,
+                    expiresAt: 2,
+                },
+            });
+        if (request.method === "GET" && vaultPath === `${root}/files/${APP}/versions/1`)
+            return answer(200, {
+                version: {
+                    vaultId: STUDIO,
+                    surfaceId: STUDIO,
+                    fileId: APP,
+                    number: 1,
+                    actor,
+                    createdAt: 1,
+                    pinned: false,
+                    restoredFrom: null,
+                    mediaType: null,
+                    sha256: null,
+                    size: 200,
+                    artifact: {
+                        ...launch.artifact,
+                        files: [
+                            {
+                                path: "index.html",
+                                size: 200,
+                                mimeType: "text/html",
+                                sha256: "0".repeat(64),
+                            },
+                        ],
+                    },
+                },
+            });
+        // As the server refuses to make an app, or a version of one, whatever is sent.
+        if (
+            request.method === "POST" &&
+            (vaultPath === `${root}/files` || vaultPath === `${root}/files/${APP}/versions`)
+        )
+            return answer(400, { code: "invalid_request", error: REFUSED });
         switch (url.pathname) {
             case "/v0/bootstrap/desktop": {
                 const bootstrap = await daemon.client.getDesktopBootstrap();
@@ -263,6 +338,84 @@ it("renames a Happy Cloud vault through its own route, and shows the new name", 
     expect(server.patches).toEqual([{ name: "Atelier", mutationId: expect.any(String) }]);
     expect(server.requests).toContain(`PATCH /v0/vaults/${STUDIO}`);
     expect(askedUnder(server.requests, "/v0/surfaces")).toEqual([]);
+});
+
+/** What the host is asked for beside the server: running a vault's app goes through it. */
+function hostRequests(): string[] {
+    const asked: string[] = [];
+    vi.stubGlobal("happyDesktop", {});
+    vi.stubGlobal("fetch", async (target: RequestInfo | URL) => {
+        const url = new URL(new Request(target).url);
+        asked.push(url.pathname);
+        return url.pathname === "/vault-app"
+            ? answer(200, { url: "http://app.test/index.html" })
+            : answer(404, { error: "Not found." });
+    });
+    return asked;
+}
+
+it("opens a .artifact in a Happy Cloud vault to its download, and never asks to run it", async () => {
+    const server = serverCreate();
+    const host = hostRequests();
+    const { surfaces } = await open(server, true);
+    const store = surfaces.vault(STUDIO);
+    await vi.waitFor(() => expect(store.get().items.has(APP)).toBe(true));
+    expect(store.get().artifactsPlain).toBe(true);
+
+    // As a search hit opens it, and as a link names it.
+    store.itemOpen(APP);
+    await vi.waitFor(() =>
+        expect(store.get().preview?.content).toEqual({ type: "unavailable", reason: "artifact" }),
+    );
+    store.previewClose();
+    store.pathOpen("Launch.artifact");
+    await vi.waitFor(() =>
+        expect(store.get().preview?.content).toEqual({ type: "unavailable", reason: "artifact" }),
+    );
+
+    const saved = store.downloadOf(APP)!;
+    expect(saved.fileName).toBe("Launch.artifact.zip");
+    expect(new URL(saved.url).pathname).toBe(`/v0/vaults/${STUDIO}/files/${APP}/versions/1/zip`);
+    // Nothing in it was read, and the host, which asks under `/v0/surfaces/vault`, was not asked.
+    expect(server.requests.filter((request) => request.includes(`${APP}/versions/1`))).toEqual([]);
+    expect(host).not.toContain("/vault-app");
+    expect(askedUnder(server.requests, "/v0/surfaces")).toEqual([]);
+});
+
+it.each([
+    ["a new .artifact", "Picnic.artifact", `POST /v0/vaults/${STUDIO}/files`],
+    ["a new version of one", "Launch.artifact", `POST /v0/vaults/${STUDIO}/files/${APP}/versions`],
+])("states the server's refusal of %s on Happy Cloud", async (_what, name, route) => {
+    const server = serverCreate();
+    const { surfaces } = await open(server, true);
+    const store = surfaces.vault(STUDIO);
+    await vi.waitFor(() => expect(store.get().items.has(APP)).toBe(true));
+    store.filesUpload(null, [{ file: new File(["zip"], name) }]);
+    await vi.waitFor(() => expect(store.get().uploads[0]?.phase).toBe("failed"));
+    expect(store.get().uploads[0]).toMatchObject({
+        error: { message: REFUSED },
+        retryable: false,
+    });
+    expect(server.requests).toContain(route);
+    expect(askedUnder(server.requests, "/v0/surfaces")).toEqual([]);
+});
+
+it("still runs an app in a computer's Happy Agent's vault through its host", async () => {
+    const server = serverCreate();
+    const host = hostRequests();
+    const { surfaces } = await open(server, false);
+    const store = surfaces.vault(STUDIO);
+    await vi.waitFor(() => expect(store.get().items.has(APP)).toBe(true));
+    expect(store.get().artifactsPlain).toBeUndefined();
+    store.itemOpen(APP);
+    await vi.waitFor(() =>
+        expect(store.get().preview?.content).toMatchObject({
+            type: "htmlArtifact",
+            page: { kind: "site", url: "http://app.test/index.html" },
+        }),
+    );
+    expect(host).toContain("/vault-app");
+    expect(store.downloadOf(APP)?.fileName).toBe("Launch.artifact");
 });
 
 it("keeps a computer's Happy Agent on its Surfaces, joined, left and followed as before", async () => {

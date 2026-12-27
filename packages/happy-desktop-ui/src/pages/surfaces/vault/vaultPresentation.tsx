@@ -1,6 +1,7 @@
 import type {
     HappyAgentVaultActor,
     HappyAgentVaultFolderRole,
+    HappyAgentVaultItem,
     HappyAgentVaultUploadFile,
 } from "happy-desktop-state";
 import { FileTreeFamilyIcon, fileTreeFamily, type FileTreeFamily } from "../../../FileTree";
@@ -67,6 +68,16 @@ export type VaultTileSubject =
     | { readonly kind: "folder"; readonly role: HappyAgentVaultFolderRole | null }
     | { readonly kind: "artifact" }
     | { readonly kind: "file"; readonly name: string; readonly mediaType: string };
+
+/** What an item's tile is drawn from; where `artifactsPlain`, a `.artifact` wears a file's. */
+export function vaultTileSubject(
+    item: HappyAgentVaultItem,
+    artifactsPlain: boolean | undefined,
+): VaultTileSubject {
+    return item.kind === "artifact" && artifactsPlain
+        ? { kind: "file", name: item.name, mediaType: "" }
+        : item;
+}
 
 /**
  * The colour family an entry wears. A folder and a file take the file tree's

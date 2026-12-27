@@ -1086,6 +1086,44 @@ export function HappyAgentVaultBlueprintPage() {
                     vault={{ ...vaultOf(null), settings: DEFAULT_VAULT_SETTINGS }}
                 />
             </FullScreenSpecimen>
+
+            <FullScreenSpecimen
+                detail="On Happy Cloud a vault holds no apps: a .artifact made earlier is listed as an ordinary file, under its whole name."
+                label="A .artifact as an ordinary file"
+                number="28"
+                screen="28-artifact-file-1100x760"
+                window={WINDOW}
+            >
+                <Page tab vault={vaultOf("sites", { artifactsPlain: true })} />
+            </FullScreenSpecimen>
+
+            <FullScreenSpecimen
+                detail="Opened, it is not run: the page offers its download instead."
+                label="A .artifact opened"
+                number="29"
+                screen="29-artifact-file-open-1100x760"
+                window={WINDOW}
+            >
+                <Page
+                    tab
+                    vault={vaultOf("sites", {
+                        artifactsPlain: true,
+                        preview: {
+                            itemId: id("launch"),
+                            file: item("launch") as Exclude<
+                                HappyAgentVaultItem,
+                                { kind: "folder" }
+                            >,
+                            path: pathOf("launch"),
+                            inTrash: false,
+                            versionShown: 3,
+                            content: { type: "unavailable", reason: "artifact" },
+                            panel: "preview",
+                            history: { status: "loading" },
+                        },
+                    })}
+                />
+            </FullScreenSpecimen>
         </ComponentPage>
     );
 }

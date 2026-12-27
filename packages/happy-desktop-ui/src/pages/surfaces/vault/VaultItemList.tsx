@@ -16,6 +16,7 @@ import { ScrollArea } from "../../../Scrollbar";
 import {
     VaultItemTile,
     vaultParentPath,
+    vaultTileSubject,
     vaultSizeText,
     vaultTimeText,
     type VaultTileSubject,
@@ -35,6 +36,8 @@ export type VaultItemListMode =
     | { readonly kind: "trash"; readonly paths: ReadonlyMap<HappyAgentVaultItemId, string> };
 
 export interface VaultItemListProps {
+    /** A `.artifact` is a file like any other here; see the vault snapshot's `artifactsPlain`. */
+    artifactsPlain?: boolean | undefined;
     mode: VaultItemListMode;
     /** The folder's rows, uploads among its items where they will stand; the Trash's items. */
     rows: readonly HappyAgentVaultRow[];
@@ -69,18 +72,21 @@ function rowDetail(props: VaultItemListProps, entry: HappyAgentVaultItem): strin
     const words = t().surfaces.vault.row;
     if (mode.kind === "trash") {
         const at = entry.deletedAt ?? entry.updatedAt;
-        const from = happyAgentVaultPathShown(vaultParentPath(mode.paths.get(entry.id) ?? ""));
+        const from = happyAgentVaultPathShown(
+            vaultParentPath(mode.paths.get(entry.id) ?? ""),
+            props.artifactsPlain,
+        );
         const when = vaultTimeText(at, props.now, props.zone);
         return from === "" ? words.deleted({ when }) : words.deletedFrom({ when, from });
     }
     const when = vaultTimeText(entry.updatedAt, props.now, props.zone);
     if (entry.kind === "folder") return when;
-    if (entry.kind === "artifact") return words.app({ when });
+    if (entry.kind === "artifact" && !props.artifactsPlain) return words.app({ when });
     return `${when} · ${vaultSizeText(entry.size)}`;
 }
 
 /** Where an upload stands, in words. */
-function uploadText(upload: HappyAgentVaultUpload): string {
+function uploadText(upload: HappyAgentVaultUpload, artifactsPlain: boolean | undefined): string {
     const words = t().surfaces.vault.upload;
     switch (upload.phase) {
         case "waiting":
@@ -91,7 +97,9 @@ function uploadText(upload: HappyAgentVaultUpload): string {
                 size: vaultSizeText(upload.size),
             });
         case "placing":
-            return upload.kind === "artifact" ? words.readingApp : words.finishing;
+            return upload.kind === "artifact" && !artifactsPlain
+                ? words.readingApp
+                : words.finishing;
         case "failed":
             return upload.error.message;
     }
@@ -131,8 +139,12 @@ function RowProgress(props: { label: string; value: number }) {
 }
 
 /** The tile a file still being sent wears: the one its item will. */
-function uploadSubject(upload: HappyAgentVaultUpload, name: string): VaultTileSubject {
-    return upload.kind === "artifact"
+function uploadSubject(
+    upload: HappyAgentVaultUpload,
+    name: string,
+    artifactsPlain: boolean | undefined,
+): VaultTileSubject {
+    return upload.kind === "artifact" && !artifactsPlain
         ? { kind: "artifact" }
         : { kind: "file", name, mediaType: upload.mediaType };
 }
@@ -236,17 +248,24 @@ export function VaultItemList(props: VaultItemListProps) {
         const within = entry.kind === "item" ? entry.within : undefined;
         const name = happyAgentVaultNameShown(
             item?.name ?? (entry.kind === "upload" ? entry.name : ""),
+            props.artifactsPlain,
         );
         const thumbnail = item ? props.thumbnailOf?.(item) : undefined;
         const going = upload !== undefined && upload.phase !== "failed";
         const detail = upload ? (
             <>
                 <RowProgress
-                    label={t().surfaces.vault.row.progress({ name, status: uploadText(upload) })}
+                    label={t().surfaces.vault.row.progress({
+                        name,
+                        status: uploadText(upload, props.artifactsPlain),
+                    })}
                     value={uploadProgress(upload)}
                 />
-                <span className="happy-vault-card-row__status" title={uploadText(upload)}>
-                    {uploadText(upload)}
+                <span
+                    className="happy-vault-card-row__status"
+                    title={uploadText(upload, props.artifactsPlain)}
+                >
+                    {uploadText(upload, props.artifactsPlain)}
                 </span>
             </>
         ) : within && within.going > 0 ? (
@@ -297,7 +316,13 @@ export function VaultItemList(props: VaultItemListProps) {
                 role="option"
             >
                 <VaultItemTile
-                    item={item ?? (upload ? uploadSubject(upload, name) : { kind: "artifact" })}
+                    item={
+                        item
+                            ? vaultTileSubject(item, props.artifactsPlain)
+                            : upload
+                              ? uploadSubject(upload, name, props.artifactsPlain)
+                              : { kind: "artifact" }
+                    }
                     {...(thumbnail ? { thumbnail } : {})}
                 />
                 <span className="happy-vault-card-row__text">

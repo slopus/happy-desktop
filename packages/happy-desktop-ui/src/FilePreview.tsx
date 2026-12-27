@@ -47,8 +47,8 @@ export type FilePreviewContent =
     | { readonly type: "url"; readonly url: string }
     /** Decoded text, for the Markdown and source views. */
     | { readonly type: "text"; readonly text: string }
-    /** Nothing to render, only the facts about the file. */
-    | { readonly type: "unavailable" };
+    /** Nothing to render, only the facts about the file; `download` offers to save it in their place. */
+    | { readonly type: "unavailable"; readonly download?: true };
 export type FilePreviewProps = {
     className?: string;
     "data-testid"?: string;
@@ -421,6 +421,14 @@ export function FilePreview(props: FilePreviewProps) {
                     onMediaWindowOpen={local.onMediaWindowOpen}
                     rendered={local.rendered}
                     editor={local.editor}
+                    {...(content.type === "unavailable" && content.download && fileActions.save
+                        ? {
+                              download: {
+                                  pending: runner.statusOf("save") === "pending",
+                                  run: () => runner.run("save", fileActions.save),
+                              },
+                          }
+                        : {})}
                 />
             </div>
         </section>
@@ -445,6 +453,8 @@ function FilePreviewBody(props: {
     onMediaWindowOpen?: () => void;
     rendered?: ReactNode;
     editor?: ReactNode;
+    /** Saves the file, offered under the notice that it cannot be shown. */
+    download?: { readonly pending: boolean; readonly run: () => void };
 }) {
     // A picture is handed to the shared viewer in every state, including the
     // ones that have no picture: its loading, failed, and unviewable notices are
@@ -606,6 +616,18 @@ function FilePreviewBody(props: {
             <span className="happy-file-preview__notice-detail">
                 {t().shell.fileView.unsupportedFormat}
             </span>
+            {props.download ? (
+                <Button
+                    data-testid="file-preview-notice-download"
+                    icon="download"
+                    loading={props.download.pending}
+                    onClick={props.download.run}
+                    size="small"
+                    variant="secondary"
+                >
+                    {t().common.action.download}
+                </Button>
+            ) : null}
         </div>
     );
 }

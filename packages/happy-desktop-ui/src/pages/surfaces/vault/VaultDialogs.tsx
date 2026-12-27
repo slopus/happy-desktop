@@ -101,7 +101,11 @@ function moveTargets(
     const visit = (parentId: HappyAgentVaultItemId | null, depth: number): void => {
         for (const child of children.get(parentId) ?? []) {
             if (child.kind !== "folder" || child.id === item.id) continue;
-            targets.push({ id: child.id, name: happyAgentVaultNameShown(child.name), depth });
+            targets.push({
+                id: child.id,
+                name: happyAgentVaultNameShown(child.name, false),
+                depth,
+            });
             visit(child.id, depth + 1);
         }
     };
@@ -115,6 +119,8 @@ function moveTargets(
  */
 export function VaultMoveDialog(props: {
     item: HappyAgentVaultItem;
+    /** A `.artifact` shows its whole name; see the vault snapshot's `artifactsPlain`. */
+    artifactsPlain?: boolean | undefined;
     rootName: string;
     /** The vault's live items by the folder holding them, each folder's in the order it lists them. */
     folders: ReadonlyMap<HappyAgentVaultItemId | null, readonly HappyAgentVaultItem[]>;
@@ -144,7 +150,7 @@ export function VaultMoveDialog(props: {
                 onClose={props.onClose}
                 size="small"
                 title={t().surfaces.vault.dialog.moveTitle({
-                    name: happyAgentVaultNameShown(props.item.name),
+                    name: happyAgentVaultNameShown(props.item.name, props.artifactsPlain),
                 })}
             >
                 <div

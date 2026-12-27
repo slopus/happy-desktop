@@ -2114,21 +2114,21 @@ function remoteRow(
             // On Happy Cloud the list says which vaults the reader may still read.
             if (input.surfaces?.vaultsOnly && !surfaceOf(hit.surfaceId)) return undefined;
             const vault = surfaceOf(hit.surfaceId)?.name;
-            const path = happyAgentVaultPathShown(hit.path);
+            const path = happyAgentVaultPathShown(hit.path, input.surfaces?.vaultsOnly);
             const where = vault === undefined ? path : `${vault} · ${path}`;
             const itemId = hit.type === "vault_file" ? hit.fileId : hit.folderId;
             return {
                 row: {
                     kind: "command",
                     id: hit.key,
-                    title: happyAgentVaultNameShown(hit.name),
+                    title: happyAgentVaultNameShown(hit.name, input.surfaces?.vaultsOnly),
                     meta: where,
                     glyph: {
                         kind: "icon",
                         name:
                             hit.type === "vault_folder"
                                 ? "files"
-                                : hit.kind === "artifact"
+                                : hit.kind === "artifact" && !input.surfaces?.vaultsOnly
                                   ? "globe"
                                   : "doc",
                     },

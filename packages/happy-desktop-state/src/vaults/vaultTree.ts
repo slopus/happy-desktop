@@ -46,8 +46,10 @@ export function vaultLive(items: Entries): Entries {
 
 function nameCompare(left: HappyAgentVaultItem, right: HappyAgentVaultItem): number {
     return (
-        nameOrder(happyAgentVaultNameShown(left.name), happyAgentVaultNameShown(right.name)) ||
-        (left.id < right.id ? -1 : 1)
+        nameOrder(
+            happyAgentVaultNameShown(left.name, false),
+            happyAgentVaultNameShown(right.name, false),
+        ) || (left.id < right.id ? -1 : 1)
     );
 }
 
@@ -122,15 +124,26 @@ export function happyAgentVaultArtifactNamed(name: string): boolean {
  * A name as the reader sees and types it. Every artifact's name ends in
  * `.artifact` and no other item's does, so the suffix says nothing the
  * artifact's glyph and preview do not; it is left off everywhere it is shown.
+ * Where `artifactsPlain`, one is a file like any other and shows its whole name.
  */
-export function happyAgentVaultNameShown(name: string): string {
+export function happyAgentVaultNameShown(
+    name: string,
+    artifactsPlain: boolean | undefined,
+): string {
+    if (artifactsPlain) return name;
     if (!isVaultArtifactName(name) || name.length === VAULT_ARTIFACT_SUFFIX.length) return name;
     return name.slice(0, -VAULT_ARTIFACT_SUFFIX.length);
 }
 
 /** A path as the reader sees it: each artifact in it named as `happyAgentVaultNameShown` does. */
-export function happyAgentVaultPathShown(path: string): string {
-    return path.split("/").map(happyAgentVaultNameShown).join("/");
+export function happyAgentVaultPathShown(
+    path: string,
+    artifactsPlain: boolean | undefined,
+): string {
+    return path
+        .split("/")
+        .map((name) => happyAgentVaultNameShown(name, artifactsPlain))
+        .join("/");
 }
 
 /** The name stored for one the reader typed: an artifact's keeps its `.artifact`. */
@@ -194,8 +207,8 @@ function rowCompare(left: HappyAgentVaultRow, right: HappyAgentVaultRow): number
     return (
         Number(rowKind(right) === "folder") - Number(rowKind(left) === "folder") ||
         nameOrder(
-            happyAgentVaultNameShown(rowName(left)),
-            happyAgentVaultNameShown(rowName(right)),
+            happyAgentVaultNameShown(rowName(left), false),
+            happyAgentVaultNameShown(rowName(right), false),
         ) ||
         (left.id < right.id ? -1 : 1)
     );
