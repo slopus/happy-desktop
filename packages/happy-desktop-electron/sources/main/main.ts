@@ -42,6 +42,7 @@ import { happyCloudOnboardingContextHeader } from "./happyCloudOnboardingContext
 import { happyCloudDeviceCreate, happyCloudInstallIdRead } from "./happyCloudDevice";
 import { happyCloudDeviceSignInCreate } from "./happyCloudDeviceSignIn";
 import { happyCloudPhonePairingCreate } from "./happyCloudPhonePairing";
+import { happyCloudAccountsCreate } from "./happyCloudAccounts";
 import { happyCloudVaultCreate } from "./happyCloudVault";
 import { happyCloudConnectionId, happyCloudServerNameOf } from "../shared/happyCloud";
 import { browserPermissionsClear, browserPermissionsInstall } from "./browserPermissions";
@@ -542,9 +543,8 @@ const serverOAuthRedirect = new URL(serverOAuthRedirectUri);
  */
 /**
  * Happy Cloud, which this app signs in to and talks to itself, never through
- * the host Happy Agent. Every build offers it, production included. Its tokens
- * stay in memory like every team server's; the servers the person added are
- * remembered in a file.
+ * the host Happy Agent. Access tokens stay in memory. Separate OS-protected
+ * files hold account credentials and the servers' own refresh grants.
  */
 const installId = happyCloudInstallIdRead(join(app.getPath("userData"), "install-id"));
 // The renderer's private happy-agent PAC must never decide how to reach Cloud.
@@ -554,14 +554,25 @@ const cloudProxyResolve = (url: string) => cloudSession().resolveProxy(url);
 const cloudFetch: typeof fetch = (input, init) =>
     cloudSession().fetch(input instanceof URL ? input.href : input, init);
 const cloudDevice = happyCloudDeviceCreate(app.getVersion(), cloudFetch, installId);
+const cloudAccounts = happyCloudAccountsCreate({
+    path: join(app.getPath("userData"), "happy-cloud-accounts.bin"),
+    cipher: safeStorage,
+    fetch: cloudDevice.fetch,
+    changed() {
+        const window = windowLifecycle.get();
+        if (window && !window.isDestroyed() && !window.webContents.isDestroyed())
+            window.webContents.send(desktopIpc.happyCloudAccountsChanged);
+    },
+});
 const happyCloud = happyCloudCreate({
+    accounts: cloudAccounts,
     listPath: join(app.getPath("userData"), "happy-cloud-servers.json"),
     onServerNameChange: (name) => {
         if (
             runtime &&
             supervisorHost
                 .get()
-                .links.some((entry) => entry.connectionId === happyCloudConnectionId(name))
+                .links.some((entry) => happyCloudServerNameOf(entry.connectionId) === name)
         )
             applicationMenuInstall(runtime.get());
     },
@@ -575,6 +586,14 @@ const happyCloud = happyCloudCreate({
     vault: happyCloudVaultCreate({
         path: join(app.getPath("userData"), "happy-cloud-sessions.bin"),
         cipher: safeStorage,
+        readOnly(connectionId) {
+            const name = happyCloudServerNameOf(connectionId);
+            return (
+                !cloudAccounts.loaded() &&
+                name !== undefined &&
+                happyCloudConnectionId(name) !== connectionId
+            );
+        },
     }),
 });
 const serverSessions = serverSessionsCreate({
@@ -628,7 +647,7 @@ const supervisorHost = supervisorHostCreate({
 });
 function computerServerName(connectionId: string): string {
     const name = happyCloudServerNameOf(connectionId);
-    return name ? happyCloud.serverDisplayName(name) : "Happy Cloud";
+    return name ? happyCloud.serverDisplayName(name, connectionId) : "Happy Cloud";
 }
 let computerMenuServers = "";
 supervisorHost.subscribe(() => {
@@ -2614,7 +2633,15 @@ void app
             desktopDaemonSenderRequire(event.sender);
             if (typeof attemptId !== "string")
                 throw new Error("Happy asked to finish an invalid sign-in.");
-            return serverSignInResult(serverSessions.signInFinish(attemptId).then(() => null));
+            return serverSignInResult(serverSessions.signInFinish(attemptId)).then((answer) =>
+                answer.ok
+                    ? {
+                          ok: true,
+                          value: null,
+                          ...(answer.value ? { accountId: answer.value } : {}),
+                      }
+                    : answer,
+            );
         });
         ipcMain.handle(desktopIpc.serverSignInCancel, (event, attemptId: unknown) => {
             desktopDaemonSenderRequire(event.sender);
@@ -2652,80 +2679,155 @@ void app
             if (typeof id === "string") cloudSignInLoopback.close(event.sender.id, id);
         });
         // Refresh timers stand still while the computer sleeps; tokens do not.
-        powerMonitor.on("resume", () => serverSessions.wake());
-        powerMonitor.on("unlock-screen", () => serverSessions.wake());
+        const wake = () => {
+            serverSessions.wake();
+            cloudAccounts.wake();
+        };
+        powerMonitor.on("resume", wake);
+        powerMonitor.on("unlock-screen", wake);
+        app.on("browser-window-focus", wake);
         if (happyCloud) {
             const cloud = happyCloud;
             // The secret store answers only once the app is ready.
+            cloudAccounts.restore();
             serverSessions.directRestore();
+            const accountSender = (event: Electron.IpcMainInvokeEvent) => {
+                desktopDaemonSenderRequire(event.sender);
+                const frame = event.senderFrame;
+                if (!frame || frame !== event.sender.mainFrame || !localRendererUrlIs(frame.url))
+                    throw new Error("Only Happy can use these accounts.");
+            };
+            const accountId = (value: unknown): string => {
+                if (typeof value !== "string" || !value || value.length > 256)
+                    throw new Error("Happy asked about an invalid account.");
+                return value;
+            };
+            const ref = (value: unknown) => (value === undefined ? undefined : accountId(value));
+            ipcMain.handle(desktopIpc.happyCloudAccountsGet, (event) => {
+                accountSender(event);
+                return cloudAccounts.snapshot();
+            });
+            ipcMain.handle(desktopIpc.happyCloudAnonymousSignIn, (event, id: unknown) => {
+                accountSender(event);
+                return cloud.anonymousSignIn(ref(id));
+            });
+            const accountLeave = async (
+                event: Electron.IpcMainInvokeEvent,
+                value: unknown,
+                removeKey: boolean,
+            ) => {
+                accountSender(event);
+                const id = accountId(value);
+                const profile = cloudAccounts.snapshot().profiles.find((item) => item.id === id);
+                if (!profile) return;
+                // Invalidate outstanding directory calls and drop every local credential
+                // synchronously before waiting for remote revocation or supervisor work.
+                cloudAccounts.signOut(id, removeKey);
+                await Promise.all(
+                    profile.connections.flatMap((connectionId) => [
+                        cloud.serverSignOut(happyCloudServerNameOf(connectionId)!, connectionId),
+                        supervisorHost.linkForget(connectionId),
+                    ]),
+                );
+            };
+            ipcMain.handle(desktopIpc.happyCloudAccountRemove, (event, id: unknown) =>
+                accountLeave(event, id, false),
+            );
+            ipcMain.handle(desktopIpc.happyCloudAnonymousRemove, (event, id: unknown) =>
+                accountLeave(event, id, true),
+            );
+            const connection = (name: string, value: unknown): string => {
+                const id = value === undefined ? happyCloudConnectionId(name) : value;
+                if (
+                    typeof id !== "string" ||
+                    happyCloudServerNameOf(id) !== name ||
+                    !cloud.direct.servers().has(id)
+                )
+                    throw new Error("Happy asked about an invalid connection.");
+                return id;
+            };
             const name = (value: unknown): string => {
                 if (typeof value !== "string" || value.length > 64)
                     throw new Error("Happy asked about an invalid server name.");
                 return value;
             };
-            ipcMain.handle(desktopIpc.happyCloudAccountRead, (event) => {
-                desktopDaemonSenderRequire(event.sender);
-                return cloud.accountRead();
+            ipcMain.handle(desktopIpc.happyCloudAccountRead, (event, id: unknown) => {
+                accountSender(event);
+                return cloud.accountRead(ref(id));
             });
-            ipcMain.handle(desktopIpc.happyCloudServersList, (event) => {
-                desktopDaemonSenderRequire(event.sender);
-                return cloud.serversList();
+            ipcMain.handle(desktopIpc.happyCloudServersList, (event, id: unknown) => {
+                accountSender(event);
+                return cloud.serversList(ref(id));
             });
-            ipcMain.handle(desktopIpc.happyCloudServersRead, (event) => {
-                desktopDaemonSenderRequire(event.sender);
-                return cloud.serversRead();
+            ipcMain.handle(desktopIpc.happyCloudServersRead, (event, id: unknown) => {
+                accountSender(event);
+                return cloud.serversRead(ref(id));
             });
-            ipcMain.handle(desktopIpc.happyCloudOnboardingChatCall, (event, value: unknown) => {
-                desktopDaemonSenderRequire(event.sender);
-                // A call refused here is the window's mistake: final, never a network failure.
-                const read = happyCloudOnboardingChatCallRead(value);
-                if (!read.ok) {
-                    console.error(`[Happy Cloud] onboarding chat call refused: ${read.message}`);
-                    return {
-                        ok: false,
-                        code: HAPPY_CLOUD_ONBOARDING_CHAT_INVALID,
-                        message: read.message,
-                    };
-                }
-                return cloud.onboardingChatCall(read.call);
-            });
+            ipcMain.handle(
+                desktopIpc.happyCloudOnboardingChatCall,
+                (event, value: unknown, id: unknown) => {
+                    accountSender(event);
+                    // A call refused here is the window's mistake: final, never a network failure.
+                    const read = happyCloudOnboardingChatCallRead(value);
+                    if (!read.ok) {
+                        console.error(
+                            `[Happy Cloud] onboarding chat call refused: ${read.message}`,
+                        );
+                        return {
+                            ok: false,
+                            code: HAPPY_CLOUD_ONBOARDING_CHAT_INVALID,
+                            message: read.message,
+                        };
+                    }
+                    return cloud.onboardingChatCall(read.call, ref(id));
+                },
+            );
             const youtubeEmbedHost = youtubeEmbedHostCreate();
             ipcMain.handle(desktopIpc.happyCloudYoutubeEmbedOrigin, (event) => {
                 desktopWindowSenderRequire(event.sender);
                 return youtubeEmbedHost.origin();
             });
-            ipcMain.handle(desktopIpc.happyCloudAvailability, (event, value: unknown) => {
-                desktopDaemonSenderRequire(event.sender);
-                return cloud.availability(name(value));
-            });
+            ipcMain.handle(
+                desktopIpc.happyCloudAvailability,
+                (event, value: unknown, id: unknown) => {
+                    accountSender(event);
+                    return cloud.availability(name(value), ref(id));
+                },
+            );
             ipcMain.handle(
                 desktopIpc.happyCloudServerCreate,
-                (event, value: unknown, idempotencyKey: unknown) => {
-                    desktopDaemonSenderRequire(event.sender);
+                (event, value: unknown, idempotencyKey: unknown, id: unknown) => {
+                    accountSender(event);
                     if (!happyCloudIdempotencyKeyValid(idempotencyKey))
                         throw new Error("Happy asked to create a server with an invalid key.");
-                    return cloud.serverCreate(name(value), idempotencyKey);
+                    return cloud.serverCreate(name(value), idempotencyKey, ref(id));
                 },
             );
             ipcMain.handle(
                 desktopIpc.happyCloudServerJoin,
-                (event, value: unknown, code: unknown) => {
-                    desktopDaemonSenderRequire(event.sender);
+                (event, value: unknown, code: unknown, id: unknown) => {
+                    accountSender(event);
                     if (typeof code !== "string" || code.length > 64)
                         throw new Error("Happy asked to join with an invalid invite code.");
-                    return cloud.serverJoin(name(value), code);
+                    return cloud.serverJoin(name(value), code, ref(id));
                 },
             );
-            ipcMain.handle(desktopIpc.happyCloudImageRead, (event, value: unknown) => {
-                desktopDaemonSenderRequire(event.sender);
-                return typeof value === "string" ? cloud.imageRead(value) : undefined;
+            ipcMain.handle(desktopIpc.happyCloudImageRead, (event, value: unknown, id: unknown) => {
+                accountSender(event);
+                return typeof value === "string" ? cloud.imageRead(value, ref(id)) : undefined;
             });
-            ipcMain.handle(desktopIpc.happyCloudServerRemove, async (event, value: unknown) => {
-                desktopDaemonSenderRequire(event.sender);
-                const server = name(value);
-                await supervisorHost.linkForget(happyCloudConnectionId(server));
-                return cloud.serverRemove(server);
-            });
+            ipcMain.handle(
+                desktopIpc.happyCloudServerRemove,
+                async (event, value: unknown, id: unknown) => {
+                    accountSender(event);
+                    const server = name(value);
+                    const target = connection(server, id);
+                    await Promise.all([
+                        supervisorHost.linkForget(target),
+                        cloud.serverRemove(server, target),
+                    ]);
+                },
+            );
             ipcMain.handle(
                 desktopIpc.happyCloudPasswordSignIn,
                 (event, login: unknown, password: unknown) => {
@@ -2771,10 +2873,13 @@ void app
                 desktopDaemonSenderRequire(event.sender);
                 return cloud.invitePreview(inviteToken(value));
             });
-            ipcMain.handle(desktopIpc.happyCloudInviteAccept, (event, value: unknown) => {
-                desktopDaemonSenderRequire(event.sender);
-                return cloud.inviteAccept(inviteToken(value));
-            });
+            ipcMain.handle(
+                desktopIpc.happyCloudInviteAccept,
+                (event, value: unknown, id: unknown) => {
+                    accountSender(event);
+                    return cloud.inviteAccept(inviteToken(value), ref(id));
+                },
+            );
             // Signing a phone in to a server from setup's phone step. Only
             // Happy's own page, in the window's main frame, may start, follow,
             // approve or stop a pairing, and only its own. The server's
@@ -2921,12 +3026,18 @@ void app
             supervisorHost.resume();
             // Signing out of a server, or removing it, takes this computer off it
             // first, while the sign-in that may ask the server to forget it is held.
-            ipcMain.handle(desktopIpc.happyCloudServerSignOut, async (event, value: unknown) => {
-                desktopDaemonSenderRequire(event.sender);
-                const server = name(value);
-                await supervisorHost.linkForget(happyCloudConnectionId(server));
-                return cloud.serverSignOut(server);
-            });
+            ipcMain.handle(
+                desktopIpc.happyCloudServerSignOut,
+                async (event, value: unknown, id: unknown) => {
+                    accountSender(event);
+                    const server = name(value);
+                    const target = connection(server, id);
+                    await Promise.all([
+                        supervisorHost.linkForget(target),
+                        cloud.serverSignOut(server, target),
+                    ]);
+                },
+            );
             ipcMain.handle(desktopIpc.happyCloudSignInsKept, (event) => {
                 desktopDaemonSenderRequire(event.sender);
                 return serverSessions.directKept();
@@ -2935,12 +3046,15 @@ void app
                 desktopDaemonSenderRequire(event.sender);
                 cloud.accountSignOut();
             });
-            ipcMain.handle(desktopIpc.happyCloudServerConnect, (event, value: unknown) => {
-                desktopDaemonSenderRequire(event.sender);
-                if (typeof value !== "string" || value.length > 128)
-                    throw new Error("Happy asked to connect to an invalid server.");
-                return cloud.serverConnect(value);
-            });
+            ipcMain.handle(
+                desktopIpc.happyCloudServerConnect,
+                (event, value: unknown, id: unknown) => {
+                    accountSender(event);
+                    if (typeof value !== "string" || value.length > 128)
+                        throw new Error("Happy asked to connect to an invalid server.");
+                    return cloud.serverConnect(value, ref(id));
+                },
+            );
         }
         ipcMain.handle(desktopIpc.serverSessionsGet, (event) => {
             desktopWindowSenderRequire(event.sender);
@@ -3373,7 +3487,9 @@ app.on("second-instance", (_event, argv, _directory, launch) => {
 
 app.on("before-quit", (event) => {
     // Team-server sign-ins end with the app, by design.
+    // Capture server grants pending rotation while the account roster is still available.
     const sessionsClosed = serverSessions.close();
+    cloudAccounts.close();
     if (quitting || !runtime) return;
     event.preventDefault();
     // Asked again while cleaning up, it is already on its way out.

@@ -83,7 +83,26 @@ export interface CloudConnectRemembered {
 
 export type CloudConnectView = (
     | {
+          readonly kind: "accounts";
+          readonly profiles?: readonly {
+              readonly id: string;
+              readonly email: string;
+              readonly name?: string;
+              readonly username?: string;
+              readonly anonymous: boolean;
+              readonly signedIn: boolean;
+          }[];
+          readonly protectedStorage: boolean;
+          readonly busy?: boolean;
+          readonly error?: string;
+      }
+    | {
           readonly kind: "welcome";
+          readonly anonymous?: {
+              readonly available: boolean;
+              readonly busy?: boolean;
+              readonly error?: string;
+          };
           /** The shell can sign in by a code sent to the person's email: offered under the deck. */
           readonly emailSignIn?: true;
           /** The last sign-in on this device. */
@@ -231,6 +250,7 @@ export type CloudConnectView = (
      * screen returns to it, and there is no close button.
      */
     readonly start?: true;
+    readonly switchAccounts?: true;
     /** The selected sign-in would replace one already saved on this computer. */
     readonly replacement?: { readonly serverName: string; readonly accountLabel: string };
 };
@@ -276,6 +296,11 @@ export interface CloudConnectScreenProps {
     onSignIn(method: Exclude<CloudConnectSignInMethod, "email">): void;
     /** A server row's Join, or its Open for a server already in this app. */
     onServerPick(id: string): void;
+    onAccountsOpen?(): void;
+    onAccountAdd?(): void;
+    onAccountPick?(id: string): void;
+    onAccountSignOut?(id: string, removeKey: boolean): void;
+    onAnonymousSignIn?(): void;
     /** Try again, when the account's servers could not be read. */
     onServersRetry(): void;
     onCreateOpen(): void;
@@ -621,6 +646,9 @@ function CloudConnectWindow(props: CloudConnectScreenProps) {
     const { view, onClose } = props;
     // Leaving dissolves the screen first; the caller hears once it is gone.
     const [closing, closingSet] = useState(false);
+    const [confirmation, confirm] = useState<
+        { kind: "create" } | { kind: "remove" | "signOut"; id: string; label: string }
+    >();
     // The sheet is drawn over the app, outside its shell, so what it opens (the
     // picture's crop) hangs here rather than inside the page that opened it.
     const [overlays, overlaysSet] = useState<HTMLElement | null>(null);
@@ -654,7 +682,7 @@ function CloudConnectWindow(props: CloudConnectScreenProps) {
             // Over the app, Esc leaves from every state, wherever focus is: a
             // waiting step has nothing focused inside the screen to hear the key.
             ref={(element) => {
-                if (!element || !closable || view.replacement) return;
+                if (!element || !closable || view.replacement || confirmation) return;
                 const document = element.ownerDocument;
                 const keyDown = (event: KeyboardEvent) => {
                     if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -671,6 +699,116 @@ function CloudConnectWindow(props: CloudConnectScreenProps) {
             <WindowOverlayHostContext value={overlays}>
                 {(() => {
                     switch (view.kind) {
+                        case "accounts":
+                            return (
+                                <SetupPage
+                                    {...frame}
+                                    title={words.accounts}
+                                    placement="top"
+                                    {...(!view.profiles
+                                        ? { status: { busy: true, label: words.accounts } }
+                                        : {})}
+                                >
+                                    <div className="happy-cloud-connect__column happy-cloud-connect__profiles">
+                                        <div className="happy-cloud-connect__servers">
+                                            {view.profiles?.map((profile, index) => {
+                                                const label =
+                                                    profile.name ||
+                                                    (profile.username
+                                                        ? `@${profile.username}`
+                                                        : profile.email) ||
+                                                    (profile.anonymous
+                                                        ? words.anonymousAccount
+                                                        : words.accounts);
+                                                const suffix = `#${profile.id.slice(-8)}`;
+                                                const detail = profile.anonymous
+                                                    ? suffix
+                                                    : profile.email && label !== profile.email
+                                                      ? profile.email
+                                                      : profile.username &&
+                                                          label !== `@${profile.username}`
+                                                        ? `@${profile.username}`
+                                                        : suffix;
+                                                const removeKey =
+                                                    profile.anonymous && !profile.signedIn;
+                                                return (
+                                                    <div
+                                                        key={profile.id}
+                                                        className="happy-cloud-connect__server"
+                                                        data-happy-desktop-ui="cloud-connect-profile"
+                                                    >
+                                                        <Avatar
+                                                            initials={label
+                                                                .slice(0, 1)
+                                                                .toUpperCase()}
+                                                            size="lg"
+                                                        />
+                                                        <span
+                                                            className="happy-cloud-connect__server-text"
+                                                            title={`${label} · ${detail}`}
+                                                        >
+                                                            <span className="happy-cloud-connect__server-name">
+                                                                {label}
+                                                            </span>
+                                                            <span className="happy-cloud-connect__server-detail">
+                                                                {detail}
+                                                            </span>
+                                                        </span>
+                                                        <Button
+                                                            autoFocus={index === 0}
+                                                            variant="secondary"
+                                                            disabled={
+                                                                view.busy ||
+                                                                (removeKey &&
+                                                                    !view.protectedStorage)
+                                                            }
+                                                            onClick={() =>
+                                                                props.onAccountPick?.(profile.id)
+                                                            }
+                                                        >
+                                                            {profile.signedIn
+                                                                ? t().common.action.open
+                                                                : t().common.action.signIn}
+                                                        </Button>
+                                                        <Button
+                                                            variant="ghost"
+                                                            disabled={view.busy}
+                                                            onClick={() =>
+                                                                confirm({
+                                                                    kind: removeKey
+                                                                        ? "remove"
+                                                                        : "signOut",
+                                                                    id: profile.id,
+                                                                    label: `${label} · ${detail}`,
+                                                                })
+                                                            }
+                                                        >
+                                                            {removeKey
+                                                                ? t().common.action.remove
+                                                                : t().common.action.signOut}
+                                                        </Button>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                        <div className="happy-cloud-connect__links">
+                                            <Button
+                                                icon="plus"
+                                                variant="secondary"
+                                                disabled={!view.profiles || view.busy}
+                                                onClick={props.onAccountAdd}
+                                            >
+                                                {words.addAccount}
+                                            </Button>
+                                        </div>
+                                        {view.error || !view.protectedStorage ? (
+                                            <p className="happy-cloud-connect__hint" role="status">
+                                                {view.error ?? words.storageUnavailable}
+                                            </p>
+                                        ) : null}
+                                    </div>
+                                </SetupPage>
+                            );
                         case "welcome": {
                             const test = view.testSignIn;
                             return (
@@ -679,15 +817,46 @@ function CloudConnectWindow(props: CloudConnectScreenProps) {
                                         <>
                                             <CloudSignInWays
                                                 autoFocus={!test}
-                                                disabled={test?.busy}
+                                                disabled={test?.busy || view.anonymous?.busy}
                                                 email={view.emailSignIn && !test ? true : undefined}
                                                 onEmailOpen={props.onEmailOpen}
                                                 onSignIn={props.onSignIn}
                                                 remembered={view.remembered}
                                             />
+                                            {view.anonymous && !test ? (
+                                                <div className="happy-cloud-connect__way">
+                                                    <Button
+                                                        className="happy-cloud-connect__way-button"
+                                                        data-method="anonymous"
+                                                        variant="secondary"
+                                                        size="large"
+                                                        disabled={!view.anonymous.available}
+                                                        loading={view.anonymous.busy}
+                                                        onClick={() => confirm({ kind: "create" })}
+                                                    >
+                                                        <span
+                                                            aria-hidden="true"
+                                                            className="happy-cloud-connect__way-mark"
+                                                        >
+                                                            <Ionicon name="key-outline" size={18} />
+                                                        </span>
+                                                        {words.anonymous}
+                                                    </Button>
+                                                </div>
+                                            ) : null}
+                                            {view.anonymous &&
+                                            (view.anonymous.error || !view.anonymous.available) ? (
+                                                <p
+                                                    className="happy-cloud-connect__account-note"
+                                                    role="status"
+                                                >
+                                                    {view.anonymous.error ??
+                                                        words.storageUnavailable}
+                                                </p>
+                                            ) : null}
                                             {view.deviceSignIn ? (
                                                 <CloudDeviceSignInWay
-                                                    disabled={test?.busy}
+                                                    disabled={test?.busy || view.anonymous?.busy}
                                                     onOpen={props.onDeviceSignInOpen}
                                                 />
                                             ) : null}
@@ -705,7 +874,11 @@ function CloudConnectWindow(props: CloudConnectScreenProps) {
                                           }
                                         : {})}
                                     decoration={<SetupDrift scenes={CLOUD_DRIFT} />}
-                                    className="happy-cloud-connect happy-cloud-connect--welcome"
+                                    className={
+                                        view.anonymous && !test
+                                            ? "happy-cloud-connect happy-cloud-connect--welcome happy-cloud-connect--providers"
+                                            : "happy-cloud-connect happy-cloud-connect--welcome"
+                                    }
                                     data-testid="cloud-connect"
                                     onArtPress={props.onLogoPress}
                                     slideAdvanceMs={CLOUD_ADVANCE_MS}
@@ -1299,6 +1472,16 @@ function CloudConnectWindow(props: CloudConnectScreenProps) {
                     help, as on the phones, then the close button where the sheet
                     is over the app. */}
                 <div className="happy-cloud-connect__corner">
+                    {view.switchAccounts ? (
+                        <Button variant="ghost" onClick={props.onAccountsOpen}>
+                            {words.accounts}
+                        </Button>
+                    ) : null}
+                    {view.kind === "accounts" && view.start ? (
+                        <Button variant="ghost" onClick={dismiss}>
+                            {t().common.action.back}
+                        </Button>
+                    ) : null}
                     <OnboardingMore
                         onExternalOpen={props.onExternalOpen}
                         signOut={view.kind === "chat"}
@@ -1314,6 +1497,65 @@ function CloudConnectWindow(props: CloudConnectScreenProps) {
                         />
                     ) : null}
                 </div>
+                {confirmation ? (
+                    <ModalOverlay onDismiss={() => confirm(undefined)}>
+                        <Modal
+                            size="small"
+                            title={
+                                confirmation.kind === "create"
+                                    ? words.anonymous
+                                    : confirmation.kind === "remove"
+                                      ? words.removeAnonymous
+                                      : t().common.action.signOut
+                            }
+                            {...(confirmation.kind === "create" ? {} : { tone: "danger" as const })}
+                            onClose={() => confirm(undefined)}
+                            footer={
+                                <>
+                                    <Button
+                                        autoFocus
+                                        variant="secondary"
+                                        onClick={() => confirm(undefined)}
+                                    >
+                                        {t().common.action.cancel}
+                                    </Button>
+                                    <Button
+                                        variant={
+                                            confirmation.kind === "create" ? "primary" : "danger"
+                                        }
+                                        onClick={() => {
+                                            confirm(undefined);
+                                            if (confirmation.kind === "create")
+                                                props.onAnonymousSignIn?.();
+                                            else
+                                                props.onAccountSignOut?.(
+                                                    confirmation.id,
+                                                    confirmation.kind === "remove",
+                                                );
+                                        }}
+                                    >
+                                        {confirmation.kind === "create"
+                                            ? t().common.action.continue
+                                            : confirmation.kind === "remove"
+                                              ? t().common.action.remove
+                                              : t().common.action.signOut}
+                                    </Button>
+                                </>
+                            }
+                        >
+                            {confirmation.kind === "create" ? (
+                                words.keyWarning
+                            ) : (
+                                <div className="happy-cloud-connect__account-confirm">
+                                    <strong>{confirmation.label}</strong>
+                                    {confirmation.kind === "remove"
+                                        ? words.removeWarning
+                                        : words.accountSignOutWarning}
+                                </div>
+                            )}
+                        </Modal>
+                    </ModalOverlay>
+                ) : null}
                 {view.replacement ? (
                     <ModalOverlay onDismiss={() => props.onReplacementAnswer?.(false)}>
                         <Modal

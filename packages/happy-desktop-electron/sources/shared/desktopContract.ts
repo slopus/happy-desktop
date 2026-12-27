@@ -34,7 +34,7 @@ export type DesktopKeepAwakeMode = "on" | "agent" | "off";
 
 /** One team-server sign-in step's outcome, with a sentence to show when it failed. */
 export type DesktopServerSignInResult<T> =
-    | { readonly ok: true; readonly value: T }
+    | { readonly ok: true; readonly value: T; readonly accountId?: string }
     | { readonly ok: false; readonly message: string; readonly code: string };
 
 /**
@@ -42,7 +42,7 @@ export type DesktopServerSignInResult<T> =
  * (`rate_limited`) says how long until the next one is taken.
  */
 export type DesktopHappyCloudEmailCodeResult =
-    | { readonly ok: true }
+    | { readonly ok: true; readonly accountId?: string }
     | {
           readonly ok: false;
           readonly message: string;
@@ -181,19 +181,46 @@ export interface DesktopHappyCloudOnboardingChatMediaBody {
     readonly bytes: Uint8Array<ArrayBuffer>;
 }
 
+/** Public account data only. Keys and both token families stay in the host. */
+export interface DesktopHappyCloudProfile extends DesktopHappyCloudAccount {
+    readonly id: string;
+    readonly anonymous: boolean;
+    readonly username?: string;
+    readonly signedIn: boolean;
+    readonly connections: readonly string[];
+}
+
+export interface DesktopHappyCloudAccountsSnapshot {
+    readonly profiles: readonly DesktopHappyCloudProfile[];
+    readonly protectedStorage: boolean;
+}
+
+export interface DesktopHappyCloudAccounts {
+    get(): Promise<DesktopHappyCloudAccountsSnapshot>;
+    subscribe(listener: () => void): () => void;
+    /** Without an ID this starts a new anonymous account. */
+    anonymousSignIn(accountId?: string): Promise<DesktopServerSignInResult<string>>;
+    signOut(accountId: string): Promise<void>;
+    removeAnonymous(accountId: string): Promise<void>;
+}
+
 export interface DesktopHappyCloud {
+    /** Absent on hosts with the single-use Cloud sign-in. */
+    readonly accounts?: DesktopHappyCloudAccounts;
     /**
      * Who the signed-in account is. Absent on a shell from before it could
      * say; the window then knows the address only from email sign-in.
      */
-    accountRead?(): Promise<DesktopServerSignInResult<DesktopHappyCloudAccount>>;
-    serversList(): Promise<DesktopServerSignInResult<readonly HappyCloudServer[]>>;
+    accountRead?(accountId?: string): Promise<DesktopServerSignInResult<DesktopHappyCloudAccount>>;
+    serversList(
+        accountId?: string,
+    ): Promise<DesktopServerSignInResult<readonly HappyCloudServer[]>>;
     /**
      * The account's servers with whether its onboarding chat is on, from the
      * same `GET /v1/servers`. Absent on a shell from before the chat, where
      * the window lists with `serversList` and the chat is off.
      */
-    serversRead?(): Promise<
+    serversRead?(accountId?: string): Promise<
         DesktopServerSignInResult<{
             readonly servers: readonly HappyCloudServer[];
             /** New accounts make a temporary server and chat, instead of naming one. */
@@ -208,6 +235,7 @@ export interface DesktopHappyCloud {
      */
     onboardingChatCall?(
         call: DesktopHappyCloudOnboardingChatCall,
+        accountId?: string,
     ): Promise<HappyCloudOnboardingChatReply>;
     /**
      * A `message` call may send several options (`option_ids`). Absent on a
@@ -227,7 +255,10 @@ export interface DesktopHappyCloud {
      * before it, and on a window with an `http(s)` origin of its own.
      */
     youtubeEmbedOrigin?(): Promise<string>;
-    availability(name: string): Promise<DesktopServerSignInResult<DesktopHappyCloudAvailability>>;
+    availability(
+        name: string,
+        accountId?: string,
+    ): Promise<DesktopServerSignInResult<DesktopHappyCloudAvailability>>;
     /**
      * Creates a server named `name`. `idempotencyKey` is one create the
      * person asked for, the same on every attempt of it; a repeat answers
@@ -236,16 +267,20 @@ export interface DesktopHappyCloud {
     serverCreate(
         name: string,
         idempotencyKey: string,
+        accountId?: string,
     ): Promise<DesktopServerSignInResult<HappyCloudServer>>;
-    serverJoin(name: string, code: string): Promise<DesktopServerSignInResult<HappyCloudServer>>;
+    serverJoin(
+        name: string,
+        code: string,
+        accountId?: string,
+    ): Promise<DesktopServerSignInResult<HappyCloudServer>>;
     /**
      * Signs in to a server the account was seen to belong to, by its ID, with
      * tokens the accounts service issues; lists it as a connection of this
-     * app and answers its connection ID. It spends the account's pass: the
-     * next server needs a new sign-in. A server whose onboarding chat is open
-     * keeps it, on a shell with `onboardingChat`.
+     * app and answers its connection ID. On hosts with `accounts`, the
+     * account session stays available for its other servers.
      */
-    serverConnect(serverId: string): Promise<DesktopServerSignInResult<string>>;
+    serverConnect(serverId: string, accountId?: string): Promise<DesktopServerSignInResult<string>>;
     /**
      * This shell supports the onboarding chat: `serverConnect` keeps the
      * account session while the server's onboarding chat is open. Absent on a
@@ -254,11 +289,11 @@ export interface DesktopHappyCloud {
      */
     readonly onboardingChat?: true;
     /** A listed server's picture as a `data:` URL, or `undefined` when it can't be read. */
-    imageRead(serverId: string): Promise<string | undefined>;
+    imageRead(serverId: string, accountId?: string): Promise<string | undefined>;
     /** Revokes the server's sign-in at Happy Cloud and takes it off this app's list. */
-    serverRemove(name: string): Promise<void>;
+    serverRemove(name: string, connectionId?: string): Promise<void>;
     /** Revokes the server's sign-in and forgets the kept copy; the server stays listed. */
-    serverSignOut(name: string): Promise<void>;
+    serverSignOut(name: string, connectionId?: string): Promise<void>;
     /**
      * Whether Happy Cloud sign-ins outlive a restart: only where the
      * operating system can encrypt them.
@@ -289,7 +324,7 @@ export interface DesktopHappyCloud {
      * server as one of the account's, for `serverConnect`. Absent with
      * `invitePreview`.
      */
-    inviteAccept?(token: string): Promise<HappyCloudInviteAcceptResult>;
+    inviteAccept?(token: string, accountId?: string): Promise<HappyCloudInviteAcceptResult>;
     /**
      * Signs a phone in to a Happy Cloud server this computer is signed in to,
      * from setup's phone step. The shell keeps the server's sign-in and the
@@ -1638,6 +1673,11 @@ export const desktopIpc = {
     cloudSignInLoopbackCallback: "happy:cloud-sign-in-loopback:callback",
     cloudSignInLoopbackClose: "happy:cloud-sign-in-loopback:close",
     serverSessionsGet: "happy:server-sessions:get",
+    happyCloudAccountsGet: "happy:happy-cloud:accounts-get",
+    happyCloudAccountsChanged: "happy:happy-cloud:accounts-changed",
+    happyCloudAnonymousSignIn: "happy:happy-cloud:anonymous-sign-in",
+    happyCloudAccountRemove: "happy:happy-cloud:account-remove",
+    happyCloudAnonymousRemove: "happy:happy-cloud:anonymous-remove",
     happyCloudAccountRead: "happy:happy-cloud:account-read",
     happyCloudServersList: "happy:happy-cloud:servers-list",
     happyCloudServersRead: "happy:happy-cloud:servers-read",

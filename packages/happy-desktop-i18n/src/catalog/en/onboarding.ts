@@ -536,6 +536,19 @@ export default source({
         removeMessage: "Happy Cloud will remove {account}. Your provider account stays intact.",
     },
     cloudConnect: {
+        accounts: "Happy accounts",
+        addAccount: "Add account",
+        anonymous: "Continue anonymously",
+        anonymousAccount: "Anonymous account",
+        keyWarning:
+            "Your private key stays on this device. If you lose your only copy, you’ll permanently lose access to this account.",
+        removeAnonymous: "Remove anonymous account",
+        removeWarning:
+            "This deletes the private key on this device. If it’s your only copy, you’ll permanently lose access to this account.",
+        accountSignOutWarning:
+            "This signs you out of this account and its servers on this device. Other accounts stay signed in.",
+        storageUnavailable:
+            "Protected storage is unavailable. Happy can’t save sign-ins or create an anonymous account.",
         tryAgainIn: "{error} Try again in {time}.",
         checking: "Checking…",
         taken: "{handle} is taken.",

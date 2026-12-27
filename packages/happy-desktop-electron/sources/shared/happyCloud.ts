@@ -1,3 +1,6 @@
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
+
 /**
  * Happy Cloud: an identity provider, the cluster's account API, and the
  * servers it lists, every one of them reached directly from this app, never
@@ -58,13 +61,21 @@ export function happyCloudServerUrl(name: string): string {
  * sends those requests to the server itself, so a host connection given an
  * ID of this shape would be shadowed by it.
  */
-export function happyCloudConnectionId(name: string): string {
-    return `${SERVER_PREFIX}${name}`;
+export function happyCloudConnectionId(
+    name: string,
+    membership?: { readonly accountId: string; readonly serverId: string },
+): string {
+    // QR grants and pre-account profiles keep their original, unscoped ID.
+    // The transport accepts 64 lowercase characters. A handle contains no underscore.
+    if (!membership) return `${SERVER_PREFIX}${name}`;
+    const key = JSON.stringify([HAPPY_CLOUD_API_URL, membership.accountId, membership.serverId]);
+    const scope = bytesToHex(sha256(new TextEncoder().encode(key)).subarray(0, 12));
+    return `${SERVER_PREFIX}${name}_${scope}`;
 }
 
 /** The server name a connection ID names, or `undefined` when it is not a Happy Cloud server. */
 export function happyCloudServerNameOf(connectionId: string): string | undefined {
     if (!connectionId.startsWith(SERVER_PREFIX)) return undefined;
-    const name = connectionId.slice(SERVER_PREFIX.length);
+    const name = connectionId.slice(SERVER_PREFIX.length).replace(/_[a-f0-9]{24}$/u, "");
     return happyCloudServerNameValid(name) ? name : undefined;
 }

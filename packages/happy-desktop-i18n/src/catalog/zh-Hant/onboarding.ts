@@ -528,6 +528,16 @@ export default translation<"zh-Hant", typeof en>()({
         removeMessage: "Happy Cloud 將移除 {account}。你在供應商的帳號不受影響。",
     },
     cloudConnect: {
+        accounts: "Happy 帳號",
+        addAccount: "新增帳號",
+        anonymous: "以匿名方式繼續",
+        anonymousAccount: "匿名帳號",
+        keyWarning: "私密金鑰會保留在此裝置上。如果遺失唯一的副本，你將永久失去此帳號的存取權。",
+        removeAnonymous: "移除匿名帳號",
+        removeWarning:
+            "這會刪除此裝置上的私密金鑰。如果這是唯一的副本，你將永久失去此帳號的存取權。",
+        accountSignOutWarning: "將在此裝置上登出此帳號及其伺服器。其他帳號會保持登入。",
+        storageUnavailable: "無法使用安全儲存空間。Happy 無法儲存登入資訊或建立匿名帳號。",
         tryAgainIn: "{error} 請在 {time} 後再試一次。",
         checking: "正在檢查…",
         taken: "{handle} 已被使用。",

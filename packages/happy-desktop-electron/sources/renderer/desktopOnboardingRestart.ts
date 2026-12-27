@@ -12,7 +12,8 @@ export async function desktopCloudSetupDisconnect(
 ): Promise<void> {
     const name = happyCloudServerNameOf(connectionId);
     if (!bridge.happyCloud || name === undefined) return;
-    await bridge.happyCloud.serverRemove(name);
+    if (bridge.happyCloud.accounts) await bridge.happyCloud.serverRemove(name, connectionId);
+    else await bridge.happyCloud.serverRemove(name);
     directory.happyAgentCloudForget?.(connectionId);
     waitlist?.announcementDismiss(connectionId);
 }

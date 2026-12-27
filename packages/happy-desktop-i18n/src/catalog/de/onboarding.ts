@@ -562,6 +562,19 @@ export default translation<"de", typeof en>()({
         removeMessage: "Happy Cloud entfernt {account}. Dein Konto beim Anbieter bleibt bestehen.",
     },
     cloudConnect: {
+        accounts: "Happy-Konten",
+        addAccount: "Konto hinzufügen",
+        anonymous: "Anonym fortfahren",
+        anonymousAccount: "Anonymes Konto",
+        keyWarning:
+            "Dein privater Schlüssel bleibt auf diesem Gerät. Verlierst du die einzige Kopie, verlierst du dauerhaft den Zugriff auf dieses Konto.",
+        removeAnonymous: "Anonymes Konto entfernen",
+        removeWarning:
+            "Der private Schlüssel auf diesem Gerät wird gelöscht. Ist dies die einzige Kopie, verlierst du dauerhaft den Zugriff auf dieses Konto.",
+        accountSignOutWarning:
+            "Du wirst auf diesem Gerät von diesem Konto und seinen Servern abgemeldet. Andere Konten bleiben angemeldet.",
+        storageUnavailable:
+            "Geschützter Speicher ist nicht verfügbar. Happy kann Anmeldungen nicht speichern und kein anonymes Konto erstellen.",
         tryAgainIn: "{error} Versuche es in {time} erneut.",
         checking: "Wird geprüft…",
         taken: "{handle} ist vergeben.",

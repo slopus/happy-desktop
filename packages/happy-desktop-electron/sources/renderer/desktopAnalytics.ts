@@ -472,6 +472,8 @@ function stepOf(stage: OnboardingStage): "setup" | "sandbox" | "subscriptions" |
  */
 function cloudStepOf(view: CloudConnectView): AnalyticsGettingInStep | null | undefined {
     switch (view.kind) {
+        case "accounts":
+            return null;
         case "welcome":
             return "sign_in";
         case "email":
@@ -3517,6 +3519,13 @@ export function desktopAnalyticsCreate(options: {
             chatConnectRetry: (view) =>
                 view?.kind === "chat" && view.connectionFailed ? { control: "retry" } : undefined,
             connectConfirm: () => ({ control: "retry" }),
+            accountsOpen: () => ({ control: "sign_in.other_account" }),
+            accountAdd: () => ({ control: "account.add" }),
+            accountPick: () => ({ control: "account.switch" }),
+            accountSignOut: (_snapshot, _id, remove) => ({
+                control: remove ? "account.remove" : "account.sign_out",
+            }),
+            anonymousSignIn: () => ({ control: "continue" }),
             signInStart: (_snapshot, method) => ({ control: CLOUD_SIGN_INS[method] }),
             serverPick: () => ({ control: "servers.open" }),
             replacementAnswer: (_snapshot, replace) => ({

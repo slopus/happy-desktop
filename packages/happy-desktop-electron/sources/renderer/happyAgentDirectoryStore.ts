@@ -1578,7 +1578,8 @@ export function happyAgentDirectoryStoreCreate(
     const cloudServerForgetOf = (connectionId: string) => async (): Promise<void> => {
         const name = happyCloudServerNameOf(connectionId);
         if (name === undefined || !bridge.happyCloud) return;
-        await bridge.happyCloud.serverRemove(name);
+        if (bridge.happyCloud.accounts) await bridge.happyCloud.serverRemove(name, connectionId);
+        else await bridge.happyCloud.serverRemove(name);
         cloudForget(connectionId);
     };
 

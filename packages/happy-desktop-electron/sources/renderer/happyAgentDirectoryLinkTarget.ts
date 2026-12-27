@@ -11,7 +11,10 @@ export function happyAgentDirectoryLinkTarget(
     snapshot: HappyAgentDirectorySnapshot,
     instanceId: string,
 ): HappyLinkTarget {
-    const entry = snapshot.happyAgents.find((candidate) => candidate.instanceId === instanceId);
+    const matches = snapshot.happyAgents.filter((candidate) => candidate.instanceId === instanceId);
+    const entry =
+        matches.find((candidate) => candidate.id === snapshot.activeHappyAgentId) ??
+        (matches.length === 1 ? matches[0] : undefined);
     if (entry)
         return entry.status === "connected" && entry.session
             ? { kind: "live", happyAgentId: entry.id }
@@ -31,7 +34,10 @@ export function happyAgentDirectoryCloudLinkTarget(
     serverName: string,
 ): HappyLinkTarget {
     const webOrigin = happyCloudWebOrigin(serverName);
-    const entry = snapshot.happyAgents.find((candidate) => candidate.webOrigin === webOrigin);
+    const matches = snapshot.happyAgents.filter((candidate) => candidate.webOrigin === webOrigin);
+    const entry =
+        matches.find((candidate) => candidate.id === snapshot.activeHappyAgentId) ??
+        (matches.length === 1 ? matches[0] : undefined);
     if (entry === undefined) return { kind: "unknown" };
     return entry.status === "connected" && entry.session
         ? { kind: "live", happyAgentId: entry.id }

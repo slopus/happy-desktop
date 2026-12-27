@@ -47,6 +47,7 @@
     },
     "dependencies": {
         "@noble/ciphers": "2.5.0",
+        "@noble/hashes": "2.2.0",
         "@sinclair/typebox": "^0.34.49",
         "agent-base": "7.1.4",
         "electron-updater": "^6.8.9",

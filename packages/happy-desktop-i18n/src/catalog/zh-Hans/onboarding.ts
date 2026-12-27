@@ -528,6 +528,16 @@ export default translation<"zh-Hans", typeof en>()({
         removeMessage: "Happy Cloud 将移除 {account}。你在提供商处的账户不受影响。",
     },
     cloudConnect: {
+        accounts: "Happy 账户",
+        addAccount: "添加账户",
+        anonymous: "匿名继续",
+        anonymousAccount: "匿名账户",
+        keyWarning: "私钥保存在此设备上。如果丢失唯一的副本，你将永久失去对此账户的访问权限。",
+        removeAnonymous: "移除匿名账户",
+        removeWarning:
+            "此操作会删除这台设备上的私钥。如果这是唯一的副本，你将永久失去对此账户的访问权限。",
+        accountSignOutWarning: "将在此设备上退出此账户及其服务器。其他账户将保持登录状态。",
+        storageUnavailable: "安全存储不可用。Happy 无法保存登录信息或创建匿名账户。",
         tryAgainIn: "{error} 请在 {time} 后重试。",
         checking: "正在检查…",
         taken: "{handle} 已被占用。",
