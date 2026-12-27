@@ -926,3 +926,20 @@
     font-size: 12px;
     line-height: 16px;
 }
+
+/* A vault's tab in a split: its actions keep their icons and give up their words and the room
+   between them, so the vault's name and Share stay in view. */
+@container (max-width: 720px) {
+    .happy-vault[data-tab] .happy-agent-surface-header__actions {
+        gap: 0;
+    }
+
+    .happy-vault[data-tab] .happy-vault__action {
+        width: 28px;
+        padding: 0;
+    }
+
+    .happy-vault[data-tab] .happy-vault__action .happy-button__label {
+        display: none;
+    }
+}
