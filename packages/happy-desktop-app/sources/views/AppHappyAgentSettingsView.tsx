@@ -439,7 +439,7 @@ export function happyAgentSettingsSectionOf(page: string): string | undefined {
             ? "providers"
             : happyAgentComputerMonitorLinkParse(page) !== undefined
               ? "compute"
-              : page;
+              : (HAPPY_AGENT_SETTINGS_MOVED_CATEGORIES[page] ?? page);
     return happyAgentSettingsCategoryExists(section) ? section : undefined;
 }
 
