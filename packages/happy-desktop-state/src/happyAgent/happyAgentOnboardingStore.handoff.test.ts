@@ -342,6 +342,22 @@ it("never draws or submits the previous sign-in's cached steps on a cold start",
     expect(current.store.get().flow?.offered).toBe(false);
 });
 
+it("starts from kept steps whose Chief of Staff has started, on a server that binds no sign-in", async () => {
+    // As a server that keeps no sign-ins of its own answers: nothing names the session, so the
+    // kept steps are drawn while the store is still being made.
+    const { desktopHandoff: _none, ...finished } = answer("complete");
+    const kept: HappyAgentOnboardingState = {
+        ...finished,
+        steps: {
+            ...finished.steps,
+            chiefOfStaff: { done: true, name: "Otter", botId: null, started: true },
+        },
+    };
+    const { store } = windowCreate(kept);
+    expect(store.get().state).toEqual(kept);
+    expect(store.get().chiefIntro).toBeUndefined();
+});
+
 it("preserves Continue through token refresh and sends the session precondition for completion", async () => {
     const request = vi.fn(async () => ({ completed: true }));
     const window = windowCreate(undefined, request);

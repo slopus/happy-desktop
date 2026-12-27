@@ -570,6 +570,8 @@ export function happyAgentOnboardingStoreCreate(
     let chiefError: string | undefined;
     /** One key for every attempt of Start until one goes through. */
     let chiefStartKey: string | undefined;
+    // Whether the onboarding chat was completed here.
+    let chatCompletedHere = false;
 
     function sessionChanged() {
         if (disposed || replaced) return;
@@ -1007,8 +1009,6 @@ export function happyAgentOnboardingStoreCreate(
     };
     // The step is shown as a card in the onboarding chat.
     let chatShown = false;
-    // Whether the onboarding chat was completed here.
-    let chatCompletedHere = false;
     // The completed chat standing over the server, and its cap.
     let chatLanding = false;
     let chatLandingTimer: ReturnType<typeof setTimeout> | undefined;
