@@ -2111,6 +2111,8 @@ function remoteRow(
         }
         case "vault_file":
         case "vault_folder": {
+            // On Happy Cloud the list says which vaults the reader may still read.
+            if (input.surfaces?.vaultsOnly && !surfaceOf(hit.surfaceId)) return undefined;
             const vault = surfaceOf(hit.surfaceId)?.name;
             const path = happyAgentVaultPathShown(hit.path);
             const where = vault === undefined ? path : `${vault} · ${path}`;
@@ -2319,6 +2321,7 @@ function remoteRow(
         }
         case "vault": {
             const vault = surfaceOf(hit.surfaceId);
+            if (input.surfaces?.vaultsOnly && !vault) return undefined;
             return {
                 row: {
                     kind: "command",

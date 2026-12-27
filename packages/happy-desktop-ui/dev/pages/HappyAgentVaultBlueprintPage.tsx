@@ -542,11 +542,17 @@ const DEFAULT_VAULT_SETTINGS: HappyAgentVaultSettings = {
 };
 
 /** The page in a frame that holds its dialogs' fixed overlay, so each specimen keeps its own. */
-function Page(props: { vault: HappyAgentVaultSnapshot; surface?: HappyAgentSurfaceView }) {
+function Page(props: {
+    vault: HappyAgentVaultSnapshot;
+    surface?: HappyAgentSurfaceView;
+    /** Draws it as the tab of its own it is on Happy Cloud, its picture before its name. */
+    tab?: boolean;
+}) {
     return (
         <div style={FRAME}>
             <HappyAgentVaultSurfacePage
                 {...handlers}
+                {...(props.tab ? { linkHost: "vaults" } : {})}
                 now={NOW}
                 surface={props.surface ?? STUDIO}
                 vault={props.vault}
@@ -1043,6 +1049,41 @@ export function HappyAgentVaultBlueprintPage() {
                         folderRoles: true,
                         dialog: { kind: "folderCreate", role: "skills" },
                     })}
+                />
+            </FullScreenSpecimen>
+
+            <FullScreenSpecimen
+                detail="On Happy Cloud a vault is a tab of its own: its picture, or the vault glyph for one without, stands before its name, and no chat opens beside it."
+                label="A tab of its own"
+                number="26"
+                screen="26-tab-1100x760"
+                window={WINDOW}
+            >
+                <Page
+                    surface={{
+                        ...STUDIO,
+                        image: {
+                            url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#f4b8a0"/><path d="M0 44 Q16 30 32 40 T64 36 V64 H0 Z" fill="#7a4f8c"/></svg>')}`,
+                            thumbhash: "HAgGXxBVauaQSKZWmNmKFmhmhjAoCYMC",
+                        },
+                        members: [],
+                    }}
+                    tab
+                    vault={vaultOf(null)}
+                />
+            </FullScreenSpecimen>
+
+            <FullScreenSpecimen
+                detail="The same tab for the team's default vault, which has no picture of its own."
+                label="A tab of its own, default vault"
+                number="27"
+                screen="27-tab-default-1100x760"
+                window={WINDOW}
+            >
+                <Page
+                    surface={{ ...STUDIO, members: [] }}
+                    tab
+                    vault={{ ...vaultOf(null), settings: DEFAULT_VAULT_SETTINGS }}
                 />
             </FullScreenSpecimen>
         </ComponentPage>

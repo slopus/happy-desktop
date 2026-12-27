@@ -11911,12 +11911,19 @@ function HappyAgentArtifactViewerSurface(props: {
 }
 
 /** Stands where the page of something the reader cannot open would be. */
-export function HappyAgentNotAvailablePage() {
+export function HappyAgentNotAvailablePage(props: {
+    /** What became of the reader's own changes to it, when some were not saved. */
+    failure?: string;
+}) {
     return (
         <>
             <WindowDragRegion />
             <EmptyState
-                description={t().app.view.notAvailableDescription}
+                description={
+                    props.failure === undefined
+                        ? t().app.view.notAvailableDescription
+                        : `${t().app.view.notAvailableDescription} ${props.failure}`
+                }
                 icon="lock"
                 size="panel"
                 title={t().app.view.notAvailable}
@@ -11931,6 +11938,17 @@ function vaultShareTarget(
     linkHost: HappyAgentVaultLinkHost,
 ): HappyAgentShareTarget {
     return { kind: "vault", title: vault.name, url: happyAgentVaultUrl(vault.id, linkHost) };
+}
+
+/** The tab of a vault the reader lost, or never could read, with what became of their changes. */
+function HappyAgentVaultNotAvailable(props: { store: HappyAgentVaultStore }) {
+    // Observed alone: showing this page reads nothing of the vault.
+    const vault = useSyncExternalStore(props.store.observe, props.store.get, props.store.get);
+    return (
+        <HappyAgentNotAvailablePage
+            {...(vault.failure === undefined ? {} : { failure: vault.failure.message })}
+        />
+    );
 }
 
 /**
@@ -11961,7 +11979,7 @@ function HappyAgentVaultTab(props: {
         return catalog.availability === "checking" ? (
             <WindowDragRegion />
         ) : (
-            <HappyAgentNotAvailablePage />
+            <HappyAgentVaultNotAvailable store={props.vaults.vault(props.vaultId)} />
         );
     return (
         <HappyAgentVaultSurface

@@ -578,6 +578,8 @@ export default translation<"ko", typeof en>()({
         appVersionUnreadable: "이 버전의 앱을 읽지 못했어요.",
         appFileUnreadable: "앱 파일을 읽지 못했어요.",
         rootName: "보관함",
+        accessLost:
+            "이 보관함에서 변경한 내용 중 일부가 저장되지 않았어요. 다시 접근할 수 있게 될 때를 위해 여기에 보관돼요.",
         versionGone: "이 버전은 더 이상 보관되어 있지 않아요.",
         skillsUnsupportedRevert: "이 서버에서는 아직 스킬 폴더를 일반 폴더로 되돌릴 수 없어요.",
         skillsUnsupported: "이 서버에서는 아직 폴더를 스킬 폴더로 만들 수 없어요.",

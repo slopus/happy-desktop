@@ -572,6 +572,8 @@ export default source({
         appVersionUnreadable: "This version of the app could not be read.",
         appFileUnreadable: "The app's file could not be read.",
         rootName: "Vault",
+        accessLost:
+            "Some of your changes to this vault weren’t saved. They’re kept here in case you get access again.",
         versionGone: "This version is no longer kept.",
         skillsUnsupportedRevert:
             "This server can’t turn a Skills folder back into an ordinary one yet.",

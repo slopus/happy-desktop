@@ -633,6 +633,8 @@ export default translation<"fr", typeof en>()({
         appVersionUnreadable: "Impossible de lire cette version de l’app.",
         appFileUnreadable: "Impossible de lire le fichier de l’app.",
         rootName: "Coffre",
+        accessLost:
+            "Certaines de vos modifications dans ce coffre n’ont pas été enregistrées. Elles sont conservées ici au cas où vous retrouveriez l’accès.",
         versionGone: "Cette version n’est plus conservée.",
         skillsUnsupportedRevert:
             "Ce serveur ne peut pas encore retransformer un dossier de compétences en dossier ordinaire.",

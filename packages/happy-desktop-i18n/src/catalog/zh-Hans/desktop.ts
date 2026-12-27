@@ -544,6 +544,8 @@ export default translation<"zh-Hans", typeof en>()({
         appVersionUnreadable: "无法读取此版本的应用。",
         appFileUnreadable: "无法读取应用的文件。",
         rootName: "保管库",
+        accessLost:
+            "您对此保险库的部分更改未保存。它们会保留在这里，以便您重新获得访问权限时使用。",
         versionGone: "此版本已不再保留。",
         skillsUnsupportedRevert: "此服务器暂时无法将技能文件夹改回普通文件夹。",
         skillsUnsupported: "此服务器暂时无法将文件夹设为技能文件夹。",

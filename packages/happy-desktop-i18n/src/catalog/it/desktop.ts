@@ -615,6 +615,8 @@ export default translation<"it", typeof en>()({
         appVersionUnreadable: "Impossibile leggere questa versione dell’app.",
         appFileUnreadable: "Impossibile leggere il file dell’app.",
         rootName: "Vault",
+        accessLost:
+            "Alcune tue modifiche a questo archivio non sono state salvate. Restano qui nel caso tu riottenga l’accesso.",
         versionGone: "Questa versione non è più conservata.",
         skillsUnsupportedRevert:
             "Questo server non può ancora riportare una cartella Skills a una cartella normale.",
