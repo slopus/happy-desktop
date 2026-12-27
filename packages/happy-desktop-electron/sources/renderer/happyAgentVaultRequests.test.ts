@@ -209,13 +209,26 @@ function serverCreate() {
             case "/v0/vaults":
                 return answer(200, {
                     cursor: daemon.cursorLatest(),
-                    vaults: [{ ...vault(name, version), access: "write", defaultVault: true }],
+                    vaults: [
+                        {
+                            ...vault(name, version),
+                            access: "write",
+                            defaultVault: true,
+                            policyVault: true,
+                        },
+                    ],
                 });
             case "/v0/surfaces":
                 return answer(200, {
                     cursor: daemon.cursorLatest(),
                     surfaces: [
-                        { ...vault(name, version), type: "vault", chatAgentId: null },
+                        {
+                            ...vault(name, version),
+                            type: "vault",
+                            chatAgentId: null,
+                            access: "write",
+                            policyVault: true,
+                        },
                         {
                             ...vault("Notes", "1"),
                             id: NOTES,
@@ -332,6 +345,9 @@ it("asks a Happy Cloud server for vaults and never for Surfaces, whose events it
 it("renames a Happy Cloud vault through its own route, and shows the new name", async () => {
     const server = serverCreate();
     const { catalog, files, entityAvatars } = await open(server, true);
+    // Even one the server still calls the Policy vault, which is a vault like any other here.
+    expect(catalog.get().surfaces[0]).toMatchObject({ id: STUDIO, access: "write" });
+    expect(catalog.get().surfaces[0]).not.toHaveProperty("policyVault");
     entityAvatars()!.vaultRename(STUDIO, "  Atelier ");
     await vi.waitFor(() => expect(catalog.get().surfaces[0]?.name).toBe("Atelier"));
     expect(files.get().vaults[0]?.surface.name).toBe("Atelier");
@@ -423,6 +439,7 @@ it("keeps a computer's Happy Agent on its Surfaces, joined, left and followed as
     const { catalog } = await open(server, false);
 
     expect(catalog.get().vaultsOnly).toBeUndefined();
+    expect(catalog.get().surfaces.find((surface) => surface.id === STUDIO)?.policyVault).toBe(true);
     expect(new Set(catalog.get().surfaces.map((surface) => surface.id))).toEqual(
         new Set([STUDIO, NOTES]),
     );

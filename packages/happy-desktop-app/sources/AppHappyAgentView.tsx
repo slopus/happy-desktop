@@ -6817,8 +6817,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             : undefined,
                 };
             }
-            // A vault wears a picture of its own or its glyph, and its server
-            // keeps the Policy vault's name.
+            // A vault wears a picture of its own or its glyph. A Policy vault
+            // keeps its name, except on Happy Cloud, whose list names none.
             case "vault": {
                 const vault = surfaceCatalog.surfaces.find(
                     (entry) => entry.id === target.surfaceId,

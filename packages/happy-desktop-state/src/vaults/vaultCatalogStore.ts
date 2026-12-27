@@ -67,11 +67,11 @@ function vaultProject(endpoint: string, vault: Vault): HappyAgentSurface {
                       ),
                       thumbhash: vault.image.thumbhash,
                   },
+        // `policyVault` is let go of: the Policy vault is retired, and is a vault like any other.
         // Nobody joins a vault: whoever may read it has it, and the sidebar keeps its own places.
         members: [],
         creatorUserId: vault.creatorUserId ?? null,
         ...(vault.access === undefined ? {} : { access: vault.access }),
-        ...(vault.policyVault === true ? { policyVault: true as const } : {}),
         ...(vault.defaultVault === true ? { defaultVault: true as const } : {}),
         chatAgentId: null,
         version: vault.version,
@@ -172,7 +172,6 @@ export function happyAgentVaultCatalogStoreCreate(
                         const before = held.get(vault.id);
                         return before?.version === vault.version &&
                             before.access === vault.access &&
-                            before.policyVault === vault.policyVault &&
                             before.defaultVault === vault.defaultVault
                             ? before
                             : vault;

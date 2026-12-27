@@ -167,6 +167,8 @@ function view(
         readonly chatWindow?: boolean;
         /** Shows Files, the list of vaults, rather than the vault's own tab. */
         readonly files?: boolean;
+        /** A computer's own Happy Agent, whose vault is a Surface, rather than Happy Cloud. */
+        readonly local?: boolean;
     } = {},
 ) {
     const vault: HappyAgentSurface = {
@@ -185,7 +187,7 @@ function view(
         ...happyAgentSurfaceCatalogStoreNoop.get(),
         availability: "available" as const,
         surfaces: [vault],
-        vaultsOnly: true as const,
+        ...(options.local ? {} : { vaultsOnly: true as const }),
     };
     const files = {
         availability: "available" as const,
@@ -241,7 +243,7 @@ function view(
                 bots: [],
                 id: "cloud",
                 label: "Cloud",
-                happyCloud: true,
+                ...(options.local ? {} : { happyCloud: true as const }),
                 projects: [],
                 projectsStatus: "ready",
                 session: {
@@ -287,7 +289,9 @@ function view(
                 ? { spacesOpen: true }
                 : options.files
                   ? { filesOpen: true }
-                  : { vaultId: VAULT })}
+                  : options.local
+                    ? { surfaceId: VAULT }
+                    : { vaultId: VAULT })}
             {...(options.chatWindow ? { chatWindow: { close: () => undefined } } : {})}
             happyAgentId="cloud"
             happyAgents={{
@@ -353,8 +357,8 @@ it("greys Edit out on a vault the reader may only read", () => {
     expect(editButton().disabled).toBe(true);
 });
 
-it("keeps the Policy vault's name, whose picture may still change", () => {
-    view({ vault: { access: "write", policyVault: true } });
+it("keeps a computer's Policy vault's name, whose picture may still change", () => {
+    view({ local: true, vault: { access: "write", policyVault: true } });
     fireEvent.click(editButton());
     expect(pickers()).toHaveLength(1);
     expect(pickers()[0]!.querySelector("input")!.readOnly).toBe(true);

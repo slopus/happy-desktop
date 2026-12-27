@@ -102,7 +102,10 @@ export const surfaceSchema = Type.Object({
      * so events omit it.
      */
     access: Type.Optional(Type.Union([Type.Literal("read"), Type.Literal("write")])),
-    /** The team's older Policy vault, whose name never changes; resolved on read, as `access` is. */
+    /**
+     * The team's older Policy vault, whose name never changes; resolved on read, as `access` is.
+     * Retired on Happy Cloud, whose vaults are read without it.
+     */
     policyVault: Type.Optional(Type.Boolean()),
     /** One persistent contextual chat, or null before first open; older daemons omit it. */
     chatAgentId: Type.Optional(Nullable(cuid2Schema)),

@@ -162,7 +162,10 @@ export interface HappyAgentSurface {
      * catalog is read.
      */
     readonly access?: "read" | "write";
-    /** Present for a team's older Policy vault, which cannot be renamed. */
+    /**
+     * Present for a team's older Policy vault, which cannot be renamed. Never
+     * present on Happy Cloud, where it is a vault like any other.
+     */
     readonly policyVault?: true;
     /** Present for a Happy Cloud organization's default vault, as its vault list says. */
     readonly defaultVault?: true;

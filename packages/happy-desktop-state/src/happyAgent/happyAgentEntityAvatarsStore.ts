@@ -70,7 +70,7 @@ export type HappyAgentEntityAvatarTarget =
       }
     /**
      * A vault, which its server gives a name and a picture but no icons. The
-     * team's Policy vault keeps its name (`renameable: false`).
+     * team's Policy vault keeps its name (`renameable: false`), except on Happy Cloud.
      */
     | {
           readonly kind: "vault";
