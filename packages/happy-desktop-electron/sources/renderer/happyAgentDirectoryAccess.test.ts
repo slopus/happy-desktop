@@ -371,7 +371,9 @@ it("checks signed-in broadcasts and forgets only the replaced sign-in, even at t
 
 it("hands each connection a client that reads vault files where its server keeps them", () => {
     const pathOf = (client: (typeof opened)[number]["client"]) =>
-        client.vaultFolderZipUrl("studio0000000000000000000").replace(/^.*\/v0\/(?=vaults|surfaces)/u, "");
+        client
+            .vaultFolderZipUrl("studio0000000000000000000")
+            .replace(/^.*\/v0\/(?=vaults|surfaces)/u, "");
     const files = (id: string) => pathOf(opened.find((entry) => entry.happyAgentId === id)!.client);
     const desktop = directory();
     expect(files(SERVER)).toBe("vaults/studio0000000000000000000/zip");
