@@ -227,7 +227,11 @@ function serverCard(
     return {
         title: preview.title ?? preview.subtitle ?? href,
         ...(description === undefined ? {} : { description }),
-        glyph: SERVER_GLYPHS[preview.type],
+        // The server previews a vault as the Surface it is stored as; its link says it is a vault.
+        glyph:
+            link.type === "reference" && link.reference.kind === "vault"
+                ? KIND_GLYPHS.vault
+                : SERVER_GLYPHS[preview.type],
         ...(preview.image === undefined
             ? {}
             : {
