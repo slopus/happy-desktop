@@ -1150,6 +1150,7 @@ export default translation<"pt", typeof en>()({
         capInvalid: "Um teto é um valor, ou vazio para nenhum.",
     },
     files: {
+        taskFiles: "Arquivos da tarefa",
         noComputer: "Esta conversa não tem nenhum computador conectado.",
         isFolder: "{name} é uma pasta.",
         noLongerThere: "{name} não está mais lá.",

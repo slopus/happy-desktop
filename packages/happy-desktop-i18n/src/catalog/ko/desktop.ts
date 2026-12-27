@@ -1115,6 +1115,7 @@ export default translation<"ko", typeof en>()({
         capInvalid: "한도는 금액을 입력하거나, 한도가 없으면 비워 두세요.",
     },
     files: {
+        taskFiles: "작업 파일",
         noComputer: "이 대화에 연결된 컴퓨터가 없어요.",
         isFolder: "{name}은(는) 폴더예요.",
         noLongerThere: "{name}이(가) 더 이상 없어요.",

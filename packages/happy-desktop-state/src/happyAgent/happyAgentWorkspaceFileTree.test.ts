@@ -17,7 +17,10 @@ import type {
     HappyAgentViewPreferencesDocument,
     HappyAgentViewPreferencesPersistence,
 } from "./happyAgentViewPreferences.js";
-import { happyAgentWorkspaceStoreCreate } from "./happyAgentWorkspaceStore.js";
+import {
+    happyAgentTaskFileDisplayPath,
+    happyAgentWorkspaceStoreCreate,
+} from "./happyAgentWorkspaceStore.js";
 
 const GROUP = "prj_hackathon" as HappyAgentGroupId;
 const OTHER = "prj_elsewhere" as HappyAgentGroupId;
@@ -488,6 +491,17 @@ describe("All files on a Happy Cloud conversation follows its compute", () => {
         unsubscribe();
     });
 
+    it("only labels the task mount, preserving nested names and other paths", () => {
+        expect(happyAgentTaskFileDisplayPath("/context")).toBe("Task files");
+        expect(happyAgentTaskFileDisplayPath("/context/context/context.md")).toBe(
+            "Task files/context/context.md",
+        );
+        expect(happyAgentTaskFileDisplayPath("/contextual/report.pdf")).toBe(
+            "/contextual/report.pdf",
+        );
+        expect(happyAgentTaskFileDisplayPath("context/report.pdf")).toBe("context/report.pdf");
+    });
+
     it("keeps the task context browsable while its computer joins and leaves", async () => {
         const disk = checkout();
         disk.add("src", "directory");
@@ -498,7 +512,9 @@ describe("All files on a Happy Cloud conversation follows its compute", () => {
         workspace.conversationOpen(SESSION, GROUP);
         await settle();
         workspace.fileScopeUpdate(GROUP, "all");
-        expect(names()).toEqual(["/context"]);
+        expect(workspace.get().workspaceFiles?.directories.get("")?.entries).toEqual([
+            { kind: "directory", path: "/context", name: "Task files" },
+        ]);
         expect(disk.reads).toEqual([]);
         workspace.fileTreeExpandedUpdate("/context", true);
         await settle();

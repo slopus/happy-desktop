@@ -1052,6 +1052,7 @@ export default translation<"zh-Hans", typeof en>()({
         capInvalid: "上限应为金额，留空表示无上限。",
     },
     files: {
+        taskFiles: "任务文件",
         noComputer: "此对话未连接电脑。",
         isFolder: "{name} 是文件夹。",
         noLongerThere: "{name} 已不存在。",

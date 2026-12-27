@@ -1148,6 +1148,7 @@ export default translation<"ru", typeof en>()({
         capInvalid: "Лимит — это сумма или пустое поле, если лимита нет.",
     },
     files: {
+        taskFiles: "Файлы задачи",
         noComputer: "К этому разговору не подключён компьютер.",
         isFolder: "{name} — это папка.",
         noLongerThere: "{name} больше нет.",

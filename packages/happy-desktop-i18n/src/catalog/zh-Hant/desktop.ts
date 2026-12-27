@@ -1056,6 +1056,7 @@ export default translation<"zh-Hant", typeof en>()({
         capInvalid: "上限應為金額，留空表示無上限。",
     },
     files: {
+        taskFiles: "任務檔案",
         noComputer: "此對話未連接電腦。",
         isFolder: "{name} 是資料夾。",
         noLongerThere: "{name} 已不存在。",

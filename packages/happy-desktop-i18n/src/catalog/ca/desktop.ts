@@ -1175,6 +1175,7 @@ export default translation<"ca", typeof en>()({
         capInvalid: "Un límit és un import, o buit si no n'hi ha cap.",
     },
     files: {
+        taskFiles: "Fitxers de la tasca",
         noComputer: "Aquesta conversa no té cap ordinador connectat.",
         isFolder: "{name} és una carpeta.",
         noLongerThere: "{name} ja no hi és.",

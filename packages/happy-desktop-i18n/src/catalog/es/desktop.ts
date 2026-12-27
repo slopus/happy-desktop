@@ -1161,6 +1161,7 @@ export default translation<"es", typeof en>()({
         capInvalid: "Un límite es un importe, o vacío para no tener ninguno.",
     },
     files: {
+        taskFiles: "Archivos de la tarea",
         noComputer: "Esta conversación no tiene ningún ordenador conectado.",
         isFolder: "{name} es una carpeta.",
         noLongerThere: "{name} ya no está ahí.",

@@ -1148,6 +1148,7 @@ export default translation<"pl", typeof en>()({
         capInvalid: "Limit to kwota albo puste pole, jeśli bez limitu.",
     },
     files: {
+        taskFiles: "Pliki zadania",
         noComputer: "Do tej rozmowy nie jest podłączony żaden komputer.",
         isFolder: "{name} to folder.",
         noLongerThere: "{name} już tu nie ma.",

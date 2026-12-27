@@ -1150,6 +1150,7 @@ export default translation<"ja", typeof en>()({
         capInvalid: "上限には金額を指定するか、上限なしの場合は空欄にしてください。",
     },
     files: {
+        taskFiles: "タスクのファイル",
         noComputer: "この会話にはコンピュータが接続されていません。",
         isFolder: "{name} はフォルダーです。",
         noLongerThere: "{name} はもうありません。",

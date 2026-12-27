@@ -1172,6 +1172,7 @@ export default translation<"it", typeof en>()({
         capInvalid: "Un tetto è un importo, oppure vuoto per nessun tetto.",
     },
     files: {
+        taskFiles: "File dell’attività",
         noComputer: "A questa conversazione non è collegato alcun computer.",
         isFolder: "{name} è una cartella.",
         noLongerThere: "{name} non è più lì.",

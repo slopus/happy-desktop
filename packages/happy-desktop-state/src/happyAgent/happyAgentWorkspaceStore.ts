@@ -1241,6 +1241,12 @@ export interface HappyAgentFileComments {
 
 const FILE_COMMENTS_IDLE: HappyAgentFileComments = { comments: [] };
 
+/** Presentation only. Requests, tab identity and links always keep the original path. */
+export function happyAgentTaskFileDisplayPath(path: string): string {
+    if (path !== "/context" && !agentContextFilePathValid(path)) return path;
+    return t().desktop.files.taskFiles + path.slice("/context".length);
+}
+
 /**
  * Why a file a reference named could not be opened: the path as it was
  * written, and what the checkout said. Held until the reader puts it away or
@@ -1249,6 +1255,7 @@ const FILE_COMMENTS_IDLE: HappyAgentFileComments = { comments: [] };
  */
 export interface HappyAgentFileOpenFailure {
     readonly path: string;
+    readonly displayPath?: string;
     readonly message: string;
 }
 
@@ -4595,6 +4602,13 @@ export function happyAgentWorkspaceStoreCreate(
 
     const taskContextFile = (path: string): boolean =>
         client.happyCloud === true && agentContextFilePathValid(path);
+
+    const fileFailure = (path: string, error: unknown): HappyAgentFileOpenFailure => {
+        const message = happyAgentUserError(error).message;
+        if (!taskContextFile(path)) return { path, message };
+        const displayPath = happyAgentTaskFileDisplayPath(path);
+        return { path, displayPath, message: message.replaceAll(path, () => displayPath) };
+    };
 
     // A subtask shares the group with its owner. Its own file and download
     // requests must still use the agent of the chat where the link was read.
@@ -8488,7 +8502,11 @@ export function happyAgentWorkspaceStoreCreate(
         );
     };
 
-    const contextRoot = { kind: "directory", path: "/context", name: "/context" } as const;
+    const contextRoot = {
+        kind: "directory",
+        path: "/context",
+        name: t().desktop.files.taskFiles,
+    } as const;
 
     const workspaceFilesDirectorySet = (
         path: string,
@@ -9616,7 +9634,7 @@ export function happyAgentWorkspaceStoreCreate(
             },
             (error: unknown) => {
                 if (disposed || generation !== fileReferenceGeneration) return;
-                fileOpenFailure = { path, message: happyAgentUserError(error).message };
+                fileOpenFailure = fileFailure(path, error);
                 recompute();
             },
         );
@@ -10538,7 +10556,7 @@ export function happyAgentWorkspaceStoreCreate(
             if (disposed) return;
             void client.fileReveal(groupId, path).catch((error: unknown) => {
                 if (disposed) return;
-                fileOpenFailure = { path, message: happyAgentUserError(error).message };
+                fileOpenFailure = fileFailure(path, error);
                 recompute();
             });
         },
@@ -10561,7 +10579,7 @@ export function happyAgentWorkspaceStoreCreate(
                 .workspaceFileDownloadUrl(groupId, path, contextAgentOf(groupId, path))
                 .catch((error: unknown) => {
                     if (!disposed) {
-                        fileOpenFailure = { path, message: happyAgentUserError(error).message };
+                        fileOpenFailure = fileFailure(path, error);
                         recompute();
                     }
                     throw error;

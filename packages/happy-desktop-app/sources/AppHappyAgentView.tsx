@@ -156,6 +156,7 @@ import {
     happyAgentTabsOrdered,
     HAPPY_AGENT_TASK_LAYOUT_DEFAULT_SIZE,
     happyAgentLayoutOwnerEntry,
+    happyAgentTaskFileDisplayPath,
     happyAgentTaskLayoutFilePathValid,
     happyAgentTaskLayoutSideCollapsedSet,
     happyAgentTaskLayoutSizeSet,
@@ -15481,7 +15482,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                   data-testid="file-reference-failure"
                                   onDismiss={() => props.workspace.fileOpenFailureDismiss()}
                                   title={t().app.view.couldNotOpen({
-                                      path: workspace.fileOpenFailure.path,
+                                      path:
+                                          workspace.fileOpenFailure.displayPath ??
+                                          workspace.fileOpenFailure.path,
                                   })}
                                   tone="warning"
                               >
@@ -17530,6 +17533,7 @@ function HappyAgentFileBody(props: {
     workspace: HappyAgentWorkspaceStore;
 }) {
     const { file, workspace } = props;
+    const displayPath = file.taskContext ? happyAgentTaskFileDisplayPath(file.path) : file.path;
     const name = file.path.split("/").at(-1) ?? file.path;
     // What the file shows besides its editor, under the pane's header.
     const framed = (content: ReactNode): ReactNode =>
@@ -17584,6 +17588,7 @@ function HappyAgentFileBody(props: {
                     {...(props.mediaWindow ? { mediaWindow: props.mediaWindow } : {})}
                     key={file.id}
                     path={file.path}
+                    displayPath={displayPath}
                 />
             </>,
         );
@@ -17680,7 +17685,7 @@ function HappyAgentFileBody(props: {
                 }}
                 onValueChange={(value) => workspace.fileDraftUpdate(file.id, value)}
                 onWrapChange={(wrap) => workspace.fileViewWrapUpdate(wrap)}
-                path={file.path}
+                path={displayPath}
                 pathShown={props.tabNamed !== true}
                 readOnly={file.saving || !writable}
                 {...(file.reveal === undefined ? {} : { reveal: file.reveal })}
@@ -17879,7 +17884,11 @@ function HappyAgentFileBody(props: {
                           },
                       }
                     : {})}
-                description={file.document.error.message}
+                description={
+                    file.taskContext
+                        ? file.document.error.message.replaceAll(file.path, () => displayPath)
+                        : file.document.error.message
+                }
                 icon="doc"
                 {...(props.onUnavailableClose
                     ? {
@@ -18017,23 +18026,25 @@ function HappyAgentFilePreview(props: {
     document: HappyAgentFileTabSnapshot["document"];
     mediaWindow?: MediaWindowOpener;
     path: string;
+    displayPath?: string;
 }) {
     const document = props.document;
+    const displayPath = props.displayPath ?? props.path;
     if (document.type === "error")
         return (
             <FilePreview
                 content={{ type: "error", message: document.error.message }}
-                path={props.path}
+                path={displayPath}
             />
         );
     // A background revalidation must not replace usable media with a loading
     // face. The request may still fail into the warning banner owned by the
     // surrounding file surface; only a true first load has no content to show.
     if (document.type !== "ready")
-        return <FilePreview content={{ type: "loading" }} path={props.path} />;
+        return <FilePreview content={{ type: "loading" }} path={displayPath} />;
     const value = document.value;
     if (!("contentType" in value))
-        return <FilePreview content={{ type: "unavailable" }} path={props.path} />;
+        return <FilePreview content={{ type: "unavailable" }} path={displayPath} />;
     // A format with no viewer is stated as such rather than rendered as an
     // <img> that will only ever show a broken-image glyph. A model has no media
     // type the hosts agree on, so its name is what says the viewer reads it.
@@ -18053,7 +18064,7 @@ function HappyAgentFilePreview(props: {
             // only thing left to do with it.
             onDownload={() => fileDownload(props.path, { type: "url", url: value.url })}
             onImageCopy={() => imageCopy(value.url)}
-            path={props.path}
+            path={displayPath}
             size={fileSizeFormat(value.size)}
         />
     );

@@ -1199,6 +1199,7 @@ export default translation<"de", typeof en>()({
         capInvalid: "Gib als Limit einen Betrag ein oder lass das Feld leer für kein Limit.",
     },
     files: {
+        taskFiles: "Aufgabendateien",
         noComputer: "Mit diesem Chat ist kein Computer verbunden.",
         isFolder: "{name} ist ein Ordner.",
         noLongerThere: "{name} ist nicht mehr da.",

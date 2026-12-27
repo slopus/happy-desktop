@@ -1204,6 +1204,7 @@ export default translation<"fr", typeof en>()({
         capInvalid: "Un plafond est un montant, ou vide pour aucun.",
     },
     files: {
+        taskFiles: "Fichiers de la tâche",
         noComputer: "Aucun ordinateur n’est rattaché à cette conversation.",
         isFolder: "{name} est un dossier.",
         noLongerThere: "{name} n’est plus là.",

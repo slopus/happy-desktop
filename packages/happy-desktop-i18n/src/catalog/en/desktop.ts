@@ -1106,6 +1106,7 @@ export default source({
         capInvalid: "A cap is an amount, or empty for none.",
     },
     files: {
+        taskFiles: "Task files",
         noComputer: "This conversation has no computer attached.",
         isFolder: "{name} is a folder.",
         noLongerThere: "{name} is no longer there.",
