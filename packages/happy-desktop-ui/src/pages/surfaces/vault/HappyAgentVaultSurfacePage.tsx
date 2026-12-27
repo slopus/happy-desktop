@@ -501,6 +501,7 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
         <div
             className={["happy-vault", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="happy-agent-vault-surface"
+            data-tab={props.linkHost ? "" : undefined}
             data-testid={props["data-testid"]}
             style={props.style}
         >
@@ -510,34 +511,43 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                     vault.status === "missing" ? undefined : (
                         <>
                             <Button
+                                aria-label={words.newFolder}
+                                className="happy-vault__action"
                                 disabled={inTrash}
                                 icon="plus"
                                 onClick={() =>
                                     props.onDialogOpen({ kind: "folderCreate", role: null })
                                 }
                                 size="small"
+                                title={props.linkHost ? words.newFolder : undefined}
                                 variant="ghost"
                             >
                                 {words.newFolder}
                             </Button>
                             {vault.folderRoles ? (
                                 <Button
+                                    aria-label={words.newSkillsFolder}
+                                    className="happy-vault__action"
                                     disabled={inTrash}
                                     icon="spark"
                                     onClick={() =>
                                         props.onDialogOpen({ kind: "folderCreate", role: "skills" })
                                     }
                                     size="small"
+                                    title={props.linkHost ? words.newSkillsFolder : undefined}
                                     variant="ghost"
                                 >
                                     {words.newSkillsFolder}
                                 </Button>
                             ) : null}
                             <Button
+                                aria-label={words.upload}
+                                className="happy-vault__action"
                                 disabled={inTrash}
                                 icon="arrow-up"
                                 onClick={() => fileInput.current?.click()}
                                 size="small"
+                                title={props.linkHost ? words.upload : undefined}
                                 variant="ghost"
                             >
                                 {words.upload}
