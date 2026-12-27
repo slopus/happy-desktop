@@ -2016,6 +2016,7 @@ export function happyAgentDirectoryStoreCreate(
                 endpoint: base,
                 token: LOCAL_CAPABILITY,
                 fetch: apiFetchOf(happyAgent, base),
+                vaultsApi: deps.localHappyCloud === true,
             });
             connectionOpen(happyAgent, client, base);
             rosterOpen(
@@ -2115,7 +2116,6 @@ export function happyAgentDirectoryStoreCreate(
                         new HappyAgentClient({
                             endpoint: client.endpoint,
                             token: LOCAL_CAPABILITY,
-                            vaultsApi: happyCloudServerNameOf(item.remoteId) !== undefined,
                             // A Happy Cloud server's every request is watched for
                             // its refusal of the member, through the same transport.
                             fetch: apiFetchOf(
@@ -2125,7 +2125,9 @@ export function happyAgentDirectoryStoreCreate(
                                     ? undefined
                                     : accessWatchedFetch(remote),
                             ),
-                        }).connection(item.remoteId),
+                        }).connection(item.remoteId, {
+                            vaultsApi: happyCloudServerNameOf(item.remoteId) !== undefined,
+                        }),
                         `${base}/connections/${item.remoteId}`,
                     );
                 } else {
