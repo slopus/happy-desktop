@@ -20,8 +20,9 @@ const listeners = new Map<string, Set<() => void>>();
 export function desktopCloudOnboardingChatCompletedNote(
     serverName: string,
     avatar: HappyCloudOnboardingChatAvatar | undefined,
+    connectionId = happyCloudConnectionId(serverName),
 ): void {
-    const key = desktopCloudOnboardingChatCompletedKey(happyCloudConnectionId(serverName));
+    const key = desktopCloudOnboardingChatCompletedKey(connectionId);
     const completed: Completed = avatar ? { avatar } : {};
     thisRun.set(key, completed);
     try {

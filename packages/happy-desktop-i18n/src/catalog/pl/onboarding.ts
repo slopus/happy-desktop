@@ -549,6 +549,19 @@ export default translation<"pl", typeof en>()({
         removeMessage: "Happy Cloud usunie {account}. Konto u dostawcy pozostanie nienaruszone.",
     },
     cloudConnect: {
+        accounts: "Konta Happy",
+        addAccount: "Dodaj konto",
+        anonymous: "Kontynuuj anonimowo",
+        anonymousAccount: "Konto anonimowe",
+        keyWarning:
+            "Klucz prywatny zostaje na tym urządzeniu. Utrata jedynej kopii oznacza trwałą utratę dostępu do tego konta.",
+        removeAnonymous: "Usuń konto anonimowe",
+        removeWarning:
+            "Klucz prywatny zostanie usunięty z tego urządzenia. Jeśli to jedyna kopia, na zawsze utracisz dostęp do tego konta.",
+        accountSignOutWarning:
+            "Nastąpi wylogowanie z tego konta i jego serwerów na tym urządzeniu. Pozostałe konta pozostaną zalogowane.",
+        storageUnavailable:
+            "Bezpieczny magazyn jest niedostępny. Happy nie może zapisać logowania ani utworzyć konta anonimowego.",
         tryAgainIn: "{error} Spróbuj ponownie za {time}.",
         checking: "Sprawdzanie…",
         taken: "Nazwa {handle} jest zajęta.",

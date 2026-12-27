@@ -188,7 +188,7 @@ import {
     type DesktopUpdateSnapshot,
     type HappyDesktopBridge,
 } from "../shared/desktopContract";
-import { happyCloudConnectionId, happyCloudServerNameOf } from "../shared/happyCloud";
+import { happyCloudServerNameOf } from "../shared/happyCloud";
 import {
     desktopCloudWaitlistStoreCreate,
     type DesktopCloudWaitlistStore,
@@ -1034,9 +1034,9 @@ function desktopReservationShown(entry: DesktopDirectoryEntry | undefined): bool
 }
 
 /** The Happy Cloud server this app shows as its reservation, if there is one. */
-function desktopReservedName(directory: HappyAgentDirectorySnapshot): string | undefined {
+function desktopReservedConnection(directory: HappyAgentDirectorySnapshot): string | undefined {
     for (const entry of directory.happyAgents) {
-        const name = desktopReservationShown(entry) ? cloudServerNameOf(entry.id) : undefined;
+        const name = desktopReservationShown(entry) ? cloudServerConnectionOf(entry.id) : undefined;
         if (name !== undefined) return name;
     }
     return undefined;
@@ -1261,7 +1261,7 @@ function DesktopRenderer(props: DesktopRendererProps) {
                                               props.analytics.wayChosen("happy_cloud", "start");
                                               // A server kept waiting its turn: its reservation,
                                               // which needs no account sign-in.
-                                              const reserved = desktopReservedName(
+                                              const reserved = desktopReservedConnection(
                                                   props.happyAgents.get(),
                                               );
                                               if (reserved !== undefined)
@@ -1493,7 +1493,7 @@ function DesktopScreens(props: DesktopRendererProps) {
                         );
                         const cloudName = cloudServerNameOf(id);
                         if (waiting && cloudName !== undefined && props.cloudConnect) {
-                            props.cloudConnect.waitlistShow(cloudName);
+                            props.cloudConnect.waitlistShow(cloudServerConnectionOf(id)!);
                             return;
                         }
                         props.analytics.accountSelected(id);
@@ -2271,7 +2271,7 @@ function DesktopCloudConnect(props: {
     );
     // The chat's server, connected behind the chat, draws its steps' cards.
     const chatServerId = chat
-        ? `connection:${happyCloudConnectionId(chat.server.name)}`
+        ? `connection:${props.store.connectionId(chat.server.name)}`
         : undefined;
     const chatServer = useSyncExternalStore(
         props.happyAgents.subscribe,
@@ -2281,7 +2281,7 @@ function DesktopCloudConnect(props: {
     // Only the connection belonging to this account chat can answer its cards.
     const chatSetup =
         chat &&
-        chatServer?.remoteId === happyCloudConnectionId(chat.server.name) &&
+        chatServer?.remoteId === props.store.connectionId(chat.server.name) &&
         view?.kind === "chat" &&
         view.connectedServer === chat.server.id
             ? chatServer.setup
@@ -2365,6 +2365,11 @@ function DesktopCloudConnect(props: {
                 onClose={props.store.connectCancel}
                 onContinue={props.store.connectConfirm}
                 onSignIn={props.store.signInStart}
+                onAccountsOpen={props.store.accountsOpen}
+                onAccountAdd={props.store.accountAdd}
+                onAccountPick={props.store.accountPick}
+                onAccountSignOut={props.store.accountSignOut}
+                onAnonymousSignIn={props.store.anonymousSignIn}
                 onCreate={props.store.serverCreate}
                 onCreateNameChange={props.store.createNameUpdate}
                 onCreateOpen={props.store.createOpen}
@@ -2982,7 +2987,9 @@ if (cloudWebJoinOpened) {
                                   signInFinish: serverSignInFinish,
                                   signInCancel: serverSignInCancel,
                               },
-                              desktopBridge.happyCloud,
+                              browserLocal ? undefined : desktopBridge.happyCloud,
+                              (connectionId) =>
+                                  void happyAgents.happyAgentCloudConnect?.(connectionId),
                           ),
                       ),
                       sessions: serverSessionsStoreCreate({
@@ -3209,7 +3216,7 @@ if (cloudWebJoinOpened) {
             if (!entry) return cloudConnect?.serversShow();
             cloudConnect?.connectCancel();
             if (desktopReservationShown(entry) && name !== undefined)
-                cloudConnect?.waitlistShow(name);
+                cloudConnect?.waitlistShow(connectionId);
             else cloudServerOpen(connectionId);
         };
         // A start page left for Happy Cloud is acknowledged only once a team
@@ -3300,6 +3307,7 @@ if (cloudWebJoinOpened) {
         // say; the directory only does what the flow's effects ask of a server.
         const { happyAgentCloudAsk, happyAgentCloudKeep, happyAgentCloudEnter } = happyAgents;
         const cloudConnect =
+            !browserLocal &&
             happyAgentCloudAsk &&
             happyAgentCloudKeep &&
             happyAgentCloudEnter &&
@@ -3310,6 +3318,7 @@ if (cloudWebJoinOpened) {
                       network,
                       memory: desktopCloudSignInMemoryCreate(window.localStorage),
                       chatKeeper: desktopCloudOnboardingChatKeeperCreate(window.localStorage),
+                      forget: (connectionId) => happyAgents.happyAgentCloudForget?.(connectionId),
                       photoCodec: { open: imageCropOpen },
                       inApp: cloudServerInApp,
                       servers: {
@@ -3348,6 +3357,8 @@ if (cloudWebJoinOpened) {
         const cloudInvite =
             cloudInviteConnect && cloudConnect && serverHost && desktopBridge.happyCloud
                 ? desktopCloudInviteStoreCreate({
+                      activeConnection: () =>
+                          cloudServerConnectionOf(happyAgents.get().activeHappyAgentId ?? ""),
                       cloud: desktopBridge.happyCloud,
                       bridge: desktopBridge,
                       inApp: cloudServerInApp,
@@ -3703,8 +3714,18 @@ if (cloudWebJoinOpened) {
                 ...(cloudConnect ? { cloudServers: cloudConnect.serversShow } : {}),
                 ...(cloudConnect
                     ? {
-                          cloudServer: (name: string) =>
-                              cloudServerShow(happyCloudConnectionId(name)),
+                          cloudServer: (name: string) => {
+                              const directory = happyAgents.get();
+                              const matches = directory.happyAgents.filter(
+                                  (entry) => cloudServerNameOf(entry.id) === name,
+                              );
+                              const target =
+                                  matches.find(
+                                      (entry) => entry.id === directory.activeHappyAgentId,
+                                  ) ?? (matches.length === 1 ? matches[0] : undefined);
+                              if (target?.remoteId) cloudServerShow(target.remoteId);
+                              else cloudConnect.serversShow();
+                          },
                       }
                     : {}),
                 ...(cloudInvite

@@ -556,6 +556,19 @@ export default translation<"it", typeof en>()({
             "Happy Cloud rimuoverà {account}. Il tuo account presso il provider resta intatto.",
     },
     cloudConnect: {
+        accounts: "Account Happy",
+        addAccount: "Aggiungi account",
+        anonymous: "Continua in forma anonima",
+        anonymousAccount: "Account anonimo",
+        keyWarning:
+            "La chiave privata resta su questo dispositivo. Se perdi l’unica copia, perderai per sempre l’accesso a questo account.",
+        removeAnonymous: "Rimuovi account anonimo",
+        removeWarning:
+            "La chiave privata verrà eliminata da questo dispositivo. Se è l’unica copia, perderai per sempre l’accesso a questo account.",
+        accountSignOutWarning:
+            "Uscirai da questo account e dai suoi server su questo dispositivo. Gli altri account resteranno connessi.",
+        storageUnavailable:
+            "L’archiviazione protetta non è disponibile. Happy non può salvare gli accessi né creare un account anonimo.",
         tryAgainIn: "{error} Riprova tra {time}.",
         checking: "Verifica…",
         taken: "{handle} è già in uso.",

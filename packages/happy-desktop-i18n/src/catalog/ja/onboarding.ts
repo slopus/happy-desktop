@@ -557,6 +557,19 @@ export default translation<"ja", typeof en>()({
             "Happy Cloud から{account}を削除します。プロバイダのアカウントはそのまま残ります。",
     },
     cloudConnect: {
+        accounts: "Happy アカウント",
+        addAccount: "アカウントを追加",
+        anonymous: "匿名で続ける",
+        anonymousAccount: "匿名アカウント",
+        keyWarning:
+            "秘密鍵はこのデバイスに保存されます。唯一のコピーを失うと、このアカウントには二度とアクセスできません。",
+        removeAnonymous: "匿名アカウントを削除",
+        removeWarning:
+            "このデバイスの秘密鍵を削除します。これが唯一のコピーの場合、このアカウントには二度とアクセスできません。",
+        accountSignOutWarning:
+            "このデバイスでこのアカウントとそのサーバーからサインアウトします。他のアカウントには影響しません。",
+        storageUnavailable:
+            "保護されたストレージを利用できないため、Happy はサインインの保存や匿名アカウントの作成ができません。",
         tryAgainIn: "{error} {time}後にもう一度お試しください。",
         checking: "確認中…",
         taken: "{handle}は使用されています。",

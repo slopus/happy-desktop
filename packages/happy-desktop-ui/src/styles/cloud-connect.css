@@ -29,6 +29,20 @@
     animation: happy-cloud-connect-dissolve 180ms ease both;
 }
 
+/* Leave room for the key notice and the phone option in the sign-in window. */
+.happy-cloud-connect--providers .happy-welcome-screen__body {
+    gap: 16px;
+    padding-block: 20px;
+}
+
+.happy-cloud-connect--providers .happy-welcome-deck {
+    gap: 12px;
+}
+
+.happy-cloud-connect--providers .happy-welcome-deck__stage {
+    zoom: 0.6;
+}
+
 @keyframes happy-cloud-connect-dissolve {
     from {
         opacity: 0;
@@ -488,4 +502,31 @@
     height: 1px;
     background: color-mix(in srgb, var(--onboarding-foreground) 24%, transparent);
     content: "";
+}
+
+.happy-cloud-connect__profiles {
+    max-width: 520px;
+}
+.happy-cloud-connect__profiles .happy-cloud-connect__servers {
+    max-height: max(144px, calc(100cqh - 352px));
+}
+.happy-cloud-connect__profiles .happy-cloud-connect__server {
+    gap: 12px;
+    padding: 12px;
+    flex: none;
+}
+.happy-cloud-connect__account-confirm {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-wrap: anywhere;
+}
+.happy-cloud-connect__account-note {
+    margin: 0;
+    max-width: 320px;
+    color: var(--onboarding-foreground);
+    font-family: var(--happy-font-ui);
+    font-size: 13px;
+    line-height: 18px;
+    text-align: center;
 }

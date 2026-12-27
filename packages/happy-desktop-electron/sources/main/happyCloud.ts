@@ -25,18 +25,21 @@ import type {
     HappyCloudInvitePreviewResult,
 } from "happy-desktop-state";
 import type { ServerSessions, ServerSessionsDeps } from "./serverSessions";
+import { happyCloudProfileRead, type HappyCloudAccounts } from "./happyCloudAccounts";
 import type { HappyCloudVault } from "./happyCloudVault";
 
 export interface HappyCloud {
     /** What the sign-ins hold for Happy Cloud: the added servers and the account. */
     readonly direct: NonNullable<ServerSessionsDeps["direct"]>;
     /** Who the signed-in account is: `GET /v1/me`, read with the account's session. */
-    accountRead(): Promise<DesktopServerSignInResult<DesktopHappyCloudAccount>>;
+    accountRead(accountId?: string): Promise<DesktopServerSignInResult<DesktopHappyCloudAccount>>;
     /** The directory's most recent label for a server's stable name. */
-    serverDisplayName(name: string): string;
-    serversList(): Promise<DesktopServerSignInResult<readonly HappyCloudServer[]>>;
+    serverDisplayName(name: string, connectionId?: string): string;
+    serversList(
+        accountId?: string,
+    ): Promise<DesktopServerSignInResult<readonly HappyCloudServer[]>>;
     /** `GET /v1/servers` with whether the account's onboarding chat is on. */
-    serversRead(): Promise<
+    serversRead(accountId?: string): Promise<
         DesktopServerSignInResult<{
             readonly servers: readonly HappyCloudServer[];
             readonly onboardingChat: boolean;
@@ -49,8 +52,12 @@ export interface HappyCloud {
      */
     onboardingChatCall(
         call: DesktopHappyCloudOnboardingChatCall,
+        accountId?: string,
     ): Promise<DesktopServerSignInResult<{ readonly status: number; readonly body: unknown }>>;
-    availability(name: string): Promise<DesktopServerSignInResult<DesktopHappyCloudAvailability>>;
+    availability(
+        name: string,
+        accountId?: string,
+    ): Promise<DesktopServerSignInResult<DesktopHappyCloudAvailability>>;
     /**
      * `POST /v1/servers {name, idempotency_key}`. Every attempt of one create
      * the person asked for sends the same key; a repeat answers the server it made.
@@ -58,23 +65,28 @@ export interface HappyCloud {
     serverCreate(
         name: string,
         idempotencyKey: string,
+        accountId?: string,
     ): Promise<DesktopServerSignInResult<HappyCloudServer>>;
-    serverJoin(name: string, code: string): Promise<DesktopServerSignInResult<HappyCloudServer>>;
+    serverJoin(
+        name: string,
+        code: string,
+        accountId?: string,
+    ): Promise<DesktopServerSignInResult<HappyCloudServer>>;
     /**
      * Has the account API issue tokens for a server the account belongs to,
      * lists it as a connection signed in with them, and returns its
-     * connection ID. The account's pass is spent on it: once the server's
-     * tokens are issued, the pass is revoked and forgotten.
+     * connection ID. Each account keeps its own independent session.
      */
-    serverConnect(serverId: string): Promise<DesktopServerSignInResult<string>>;
+    serverConnect(serverId: string, accountId?: string): Promise<DesktopServerSignInResult<string>>;
     /** A listed server's picture as a `data:` URL, read with the account token. */
-    imageRead(serverId: string): Promise<string | undefined>;
+    imageRead(serverId: string, accountId?: string): Promise<string | undefined>;
     /** Revokes a server's sign-in at the account API, then forgets the server here. */
-    serverRemove(name: string): Promise<void>;
+    serverRemove(name: string, connectionId?: string): Promise<void>;
     /** Revokes a server's sign-in and forgets it here, kept copy included; the server stays listed. */
-    serverSignOut(name: string): Promise<void>;
+    serverSignOut(name: string, connectionId?: string): Promise<void>;
     /** Revokes and forgets the account's session; the servers' own sign-ins stay. */
     accountSignOut(): void;
+    anonymousSignIn(accountId?: string): Promise<DesktopServerSignInResult<string>>;
     /**
      * Signs in to a test account with its login and password, which go to
      * the identity provider and nowhere else; the session is held like one
@@ -98,7 +110,7 @@ export interface HappyCloud {
      * with is one of the account's from then on, so `serverConnect` takes it.
      * The token goes to the account API in the request's body and nowhere else.
      */
-    inviteAccept(token: string): Promise<HappyCloudInviteAcceptResult>;
+    inviteAccept(token: string, accountId?: string): Promise<HappyCloudInviteAcceptResult>;
     /**
      * Holds a server's tokens the account API issued for a device grant (a
      * phone's approval), exactly like any other server sign-in, and returns
@@ -166,6 +178,7 @@ export function happyCloudCreate(input: {
     readonly sessions: () => ServerSessions;
     /** Where the servers' sign-ins are kept across restarts, when this computer can. */
     readonly vault?: HappyCloudVault;
+    readonly accounts?: HappyCloudAccounts;
     /**
      * `Happy-Onboarding-Context` for each onboarding chat `read`: what this
      * computer says about the person's language and device, in the window's
@@ -191,12 +204,16 @@ export function happyCloudCreate(input: {
             console.error("Happy Cloud servers could not be saved.", error);
         }
     };
-    /** Each listed server's picture address, from the last list; only the account API's origin. */
-    const images = new Map<string, string>();
-    const servers = (): ReadonlyMap<string, string> =>
-        new Map(names.map((name) => [happyCloudConnectionId(name), happyCloudServerUrl(name)]));
-
+    const { accounts } = input;
+    const servers = (): ReadonlyMap<string, string> => {
+        const result = new Map(
+            names.map((name) => [happyCloudConnectionId(name), happyCloudServerUrl(name)]),
+        );
+        for (const [id, url] of accounts?.servers() ?? []) result.set(id, url);
+        return result;
+    };
     const accountsCall = async <T>(
+        accountId: string | undefined,
         method: "GET" | "POST",
         path: string,
         body: unknown,
@@ -207,53 +224,70 @@ export function happyCloudCreate(input: {
         as: "json" | "bytes" = "json",
         headers: Readonly<Record<string, string>> = {},
     ): Promise<T | Failure> => {
-        const sessions = input.sessions();
-        const credential = sessions.credential(HAPPY_CLOUD_ACCOUNT_ID);
-        if (!credential) return SIGN_IN_REQUIRED;
-        const deadline = timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs);
-        let response: Response;
-        try {
-            response = await input.fetch(new URL(path, HAPPY_CLOUD_API_URL), {
-                method,
-                headers: {
-                    ...headers,
-                    accept: as === "bytes" ? "image/*" : "application/json",
-                    authorization: `Bearer ${credential.accessToken}`,
-                    ...(body === undefined ? {} : { "content-type": "application/json" }),
-                },
-                ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-                ...(deadline ? { signal: deadline } : {}),
-                redirect: "error",
-            });
-        } catch {
-            return deadline?.aborted ? TIMED_OUT : UNREACHABLE;
+        const account = accountId ? accounts?.session(accountId) : undefined;
+        if (accounts && !account) return SIGN_IN_REQUIRED;
+        const url = new URL(path, HAPPY_CLOUD_API_URL);
+        if (url.origin !== new URL(HAPPY_CLOUD_API_URL).origin || url.username || url.password)
+            return UNREACHABLE;
+        let rejected: string | undefined;
+        for (;;) {
+            const accessToken =
+                account && accounts
+                    ? await accounts.access(account, rejected)
+                    : input.sessions().credential(HAPPY_CLOUD_ACCOUNT_ID)?.accessToken;
+            if (account && (!accounts?.current(account) || !account.stored.refreshToken))
+                return SIGN_IN_REQUIRED;
+            if (!accessToken) return account?.stored.refreshToken ? UNREACHABLE : SIGN_IN_REQUIRED;
+            const deadline = AbortSignal.timeout(timeoutMs ?? 30_000);
+            let response: Response;
+            try {
+                response = await input.fetch(url, {
+                    method,
+                    ...(account ? { credentials: "omit" as const } : {}),
+                    headers: {
+                        ...headers,
+                        accept: as === "bytes" ? "image/*" : "application/json",
+                        authorization: `Bearer ${accessToken}`,
+                        ...(body === undefined ? {} : { "content-type": "application/json" }),
+                    },
+                    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+                    signal: deadline,
+                    redirect: "error",
+                });
+            } catch {
+                return deadline.aborted ? TIMED_OUT : UNREACHABLE;
+            }
+            const json =
+                as === "bytes" && response.ok
+                    ? await chatMediaRead(response)
+                    : ((await response.json().catch(() => UNREADABLE)) as Record<string, unknown>);
+            if (account && (!accounts?.current(account) || !account.stored.refreshToken))
+                return SIGN_IN_REQUIRED;
+            if (response.status !== 401) return read(response.status, json);
+            if (!account) input.sessions().signInRequire(HAPPY_CLOUD_ACCOUNT_ID, accessToken);
+            if (!account || rejected !== undefined) return SIGN_IN_REQUIRED;
+            rejected = accessToken;
         }
-        const json =
-            as === "bytes" && response.ok
-                ? await chatMediaRead(response)
-                : ((await response.json().catch(() => UNREADABLE)) as Record<string, unknown>);
-        // The account's session is never refreshed: a refused one ends it,
-        // and the person signs in again.
-        if (response.status === 401) {
-            sessions.signInRequire(HAPPY_CLOUD_ACCOUNT_ID, credential.accessToken);
-            return SIGN_IN_REQUIRED;
-        }
-        return read(response.status, json);
     };
 
     /** Lists `name` if it is new here, and holds its sign-in. */
     const serverHold = (
         name: string,
         issued: OAuthCredential,
+        membership?: { accountId: string; server: HappyCloudServer },
     ): DesktopServerSignInResult<string> => {
-        if (!names.includes(name)) {
+        if (!membership && !names.includes(name)) {
             if (unreadable) listRecover([]);
             names = [...names.filter((entry) => entry !== name), name];
             listWrite();
             input.sessions().directChanged();
         }
-        const connectionId = happyCloudConnectionId(name);
+        const connectionId = happyCloudConnectionId(
+            name,
+            membership && { accountId: membership.accountId, serverId: membership.server.id },
+        );
         try {
+            if (membership) accounts?.serverAdd(membership.accountId, membership.server);
             input.sessions().directSignIn(connectionId, issued);
         } catch (error) {
             return {
@@ -265,15 +299,33 @@ export function happyCloudCreate(input: {
         return { ok: true, value: connectionId };
     };
 
-    /** Every server the account was seen to belong to, by ID, from list, create and join. */
-    const known = new Map<string, HappyCloudServer>();
-    const seen = (server: HappyCloudServer): HappyCloudServer => {
-        const previous = known.get(server.id);
-        known.set(server.id, server);
-        if (previous?.displayName !== server.displayName || previous.name !== server.name)
-            input.onServerNameChange?.(server.name);
-        return server;
+    // Directory results belong to the session which requested them. Replacing an
+    // account drops its old membership and picture cache along with its credentials.
+    const directories = new WeakMap<
+        object,
+        { known: Map<string, HappyCloudServer>; images: Map<string, string> }
+    >();
+    const directory = (id?: string) => {
+        const owner = id ? accounts?.session(id) : input;
+        const cached = owner && directories.get(owner);
+        if (cached) return cached;
+        const created = {
+            known: new Map<string, HappyCloudServer>(),
+            images: new Map<string, string>(),
+        };
+        if (owner) directories.set(owner, created);
+        return created;
     };
+    const seen =
+        (id?: string) =>
+        (server: HappyCloudServer): HappyCloudServer => {
+            const { known } = directory(id);
+            const previous = known.get(server.id);
+            known.set(server.id, server);
+            if (previous?.displayName !== server.displayName || previous.name !== server.name)
+                input.onServerNameChange?.(server.name);
+            return server;
+        };
 
     const failure = (json: Record<string, unknown>, fallback: string): Failure => ({
         ok: false,
@@ -299,16 +351,15 @@ export function happyCloudCreate(input: {
             method: "POST",
             headers: { accept: "application/json", "content-type": "application/json" },
             body: JSON.stringify({ id_token: idToken }),
+            credentials: "omit",
+            signal: AbortSignal.timeout(15_000),
             redirect: "error",
         });
         const json = (await response.json().catch(() => ({}))) as Record<string, unknown>;
         return { status: response.status, json };
     };
 
-    /**
-     * Holds the account session the cluster opened. It is never refreshed;
-     * its refresh token is kept in memory only to revoke it at sign-out.
-     */
+    /** An unscoped host can hold only a single-use pass. */
     const accountSignIn = (json: Record<string, unknown>): DesktopServerSignInResult<void> => {
         if (typeof json.access_token !== "string" || json.access_token === "")
             return failure(json, "Signing in didn't work.");
@@ -341,6 +392,9 @@ export function happyCloudCreate(input: {
     /** Trades an identity token for the account's session and holds it. */
     const accountSessionOpen = async (
         idToken: unknown,
+        started: number,
+        key?: string,
+        expectedId?: string,
     ): Promise<DesktopServerSignInResult<void>> => {
         let opened: Awaited<ReturnType<typeof sessionOpen>>;
         try {
@@ -349,7 +403,22 @@ export function happyCloudCreate(input: {
             return UNREACHABLE;
         }
         if (opened.status !== 200) return failure(opened.json, "Signing in didn't work.");
-        return accountSignIn(opened.json);
+        if (!accounts) return accountSignIn(opened.json);
+        const credential = serverTokenRead(opened.json, HAPPY_CLOUD_API_URL);
+        if (!credential || !tokenForServer(credential.accessToken, HAPPY_CLOUD_API_URL))
+            return failure({}, "Signing in didn't work.");
+        try {
+            const accountId = await accounts.signIn(
+                credential,
+                started,
+                () => true,
+                key,
+                expectedId,
+            );
+            return { ok: true, value: undefined, accountId };
+        } catch {
+            return failure({}, "Happy couldn't finish signing in. Try again.");
+        }
     };
 
     /**
@@ -410,6 +479,8 @@ export function happyCloudCreate(input: {
                 headers: { "content-type": "application/x-www-form-urlencoded" },
                 body: new URLSearchParams({ token: refreshToken, client_id: "happy" }).toString(),
                 redirect: "error",
+                credentials: "omit",
+                signal: AbortSignal.timeout(15_000),
             })
             .catch(() => undefined);
     };
@@ -420,16 +491,17 @@ export function happyCloudCreate(input: {
         if (refreshToken !== null) await revoke(refreshToken);
     };
 
-    const serversRead: HappyCloud["serversRead"] = async () =>
+    const serversRead: HappyCloud["serversRead"] = async (accountId) =>
         result(
-            await accountsCall("GET", "v1/servers", undefined, (status, json) => {
+            await accountsCall(accountId, "GET", "v1/servers", undefined, (status, json) => {
                 if (status !== 200 || !Array.isArray(json.servers))
                     return failure(json, "Your servers couldn't be read.");
+                const { images } = directory(accountId);
                 images.clear();
                 const servers = json.servers.flatMap((value) => {
                     const server = serverRead(value);
                     if (!server) return [];
-                    seen(server);
+                    seen(accountId)(server);
                     const url = imageUrlRead(value);
                     if (url !== undefined) images.set(server.id, url);
                     return [server];
@@ -439,8 +511,11 @@ export function happyCloudCreate(input: {
         );
 
     return {
-        serverDisplayName(name) {
-            for (const server of known.values()) {
+        serverDisplayName(name, connectionId) {
+            const owner = accounts
+                ?.snapshot()
+                .profiles.find((entry) => connectionId && entry.connections.includes(connectionId));
+            for (const server of directory(owner?.id).known.values()) {
                 if (server.name !== name) continue;
                 // Keep untrusted labels to one line in native permission surfaces.
                 return server.displayName.replace(/[\p{Cc}\p{Bidi_Control}]/gu, " ").trim() || name;
@@ -454,7 +529,10 @@ export function happyCloudCreate(input: {
                 listRecover(
                     connectionIds.flatMap((connectionId) => {
                         const name = happyCloudServerNameOf(connectionId);
-                        return name === undefined ? [] : [name];
+                        // Only legacy and QR connections belong in the public list.
+                        return name !== undefined && happyCloudConnectionId(name) === connectionId
+                            ? [name]
+                            : [];
                     }),
                 );
                 unreadable = false;
@@ -475,6 +553,15 @@ export function happyCloudCreate(input: {
                     clientId: "happy",
                     scope: "openid",
                 },
+                ...(accounts
+                    ? {
+                          signInStart() {
+                              const started = accounts.generation();
+                              return (credential: OAuthCredential, valid: () => boolean) =>
+                                  accounts.signIn(credential, started, valid);
+                          },
+                      }
+                    : {}),
                 // The identity provider answers the code with an identity
                 // token, which the cluster trades for the account's session:
                 // that session is what the sign-in holds.
@@ -507,9 +594,15 @@ export function happyCloudCreate(input: {
                     }),
             },
         },
-        async accountRead() {
+        async accountRead(accountId) {
             return result(
-                await accountsCall("GET", "v1/me", undefined, (status, json) => {
+                await accountsCall(accountId, "GET", "v1/me", undefined, (status, json) => {
+                    if (accountId) {
+                        const profile = happyCloudProfileRead(json);
+                        return status === 200 && profile?.id === accountId
+                            ? profile
+                            : SIGN_IN_REQUIRED;
+                    }
                     const account =
                         typeof json.account === "object" && json.account !== null
                             ? (json.account as Record<string, unknown>)
@@ -526,18 +619,19 @@ export function happyCloudCreate(input: {
                 }),
             );
         },
-        async serversList() {
-            const read = await serversRead();
+        async serversList(accountId) {
+            const read = await serversRead(accountId);
             return read.ok ? { ok: true, value: read.value.servers } : read;
         },
         serversRead,
-        async onboardingChatCall(call) {
+        async onboardingChatCall(call, accountId) {
             const base = (serverId: string) =>
                 `v1/servers/${encodeURIComponent(serverId)}/onboarding-chat`;
             // One of the chat's own pictures: its type and bytes, or the status that refused it.
             if (call.kind === "media")
                 return result(
                     await accountsCall(
+                        accountId,
                         "GET",
                         `${base(call.serverId)}/media/${call.digest}`,
                         undefined,
@@ -604,12 +698,13 @@ export function happyCloudCreate(input: {
                       })
                     : undefined;
             const answered = await accountsCall(
+                accountId,
                 request.method,
                 request.path,
                 request.body,
                 (status, json) => {
                     // A server the chat names is the account's, to connect by its ID.
-                    if (status >= 200 && status < 300) serverSeen(json.server, seen);
+                    if (status >= 200 && status < 300) serverSeen(json.server, seen(accountId));
                     return { status, body: json as unknown, unreadable: json === UNREADABLE };
                 },
                 request.timeoutMs,
@@ -642,9 +737,10 @@ export function happyCloudCreate(input: {
                 "ok" in answered ? answered : { status: answered.status, body: answered.body },
             );
         },
-        async availability(name) {
+        async availability(name, accountId) {
             return result(
                 await accountsCall(
+                    accountId,
                     "GET",
                     `v1/servers/availability?name=${encodeURIComponent(name)}`,
                     undefined,
@@ -663,13 +759,13 @@ export function happyCloudCreate(input: {
                 ),
             );
         },
-        async serverCreate(name, idempotencyKey) {
+        async serverCreate(name, idempotencyKey, accountId) {
             const body = { name, idempotency_key: idempotencyKey };
             return result(
-                await accountsCall("POST", "v1/servers", body, (status, json) =>
+                await accountsCall(accountId, "POST", "v1/servers", body, (status, json) =>
                     // 201 made it; 200 is the server this key, or this name, made before.
                     status === 201 || status === 200
-                        ? (serverSeen(json.server, seen) ??
+                        ? (serverSeen(json.server, seen(accountId)) ??
                           failure(json, "The server couldn't be created."))
                         : failure(
                               json,
@@ -680,40 +776,55 @@ export function happyCloudCreate(input: {
                 ),
             );
         },
-        async serverJoin(name, code) {
+        async serverJoin(name, code, accountId) {
             return result(
-                await accountsCall("POST", "v1/servers/join", { name, code }, (status, json) =>
-                    status === 200
-                        ? (serverSeen(json.server, seen) ?? failure(json, "Joining didn't work."))
-                        : failure(
-                              json,
-                              status === 404
-                                  ? "No server has that name and invite code."
-                                  : "Joining didn't work.",
-                          ),
+                await accountsCall(
+                    accountId,
+                    "POST",
+                    "v1/servers/join",
+                    { name, code },
+                    (status, json) =>
+                        status === 200
+                            ? (serverSeen(json.server, seen(accountId)) ??
+                              failure(json, "Joining didn't work."))
+                            : failure(
+                                  json,
+                                  status === 404
+                                      ? "No server has that name and invite code."
+                                      : "Joining didn't work.",
+                              ),
                 ),
             );
         },
-        async imageRead(serverId) {
-            const url = images.get(serverId);
-            const credential = input.sessions().credential(HAPPY_CLOUD_ACCOUNT_ID);
-            if (url === undefined || !credential) return undefined;
-            try {
-                const response = await input.fetch(url, {
-                    headers: { authorization: `Bearer ${credential.accessToken}` },
-                    redirect: "error",
-                });
-                const type = response.headers.get("content-type") ?? "";
-                if (!response.ok || !type.startsWith("image/")) return undefined;
-                const bytes = Buffer.from(await response.arrayBuffer());
-                return `data:${type};base64,${bytes.toString("base64")}`;
-            } catch {
-                return undefined;
-            }
+        async imageRead(serverId, accountId) {
+            const url = directory(accountId).images.get(serverId);
+            if (!url) return undefined;
+            const image = await accountsCall(
+                accountId,
+                "GET",
+                url,
+                undefined,
+                (status, body) => {
+                    if (
+                        status !== 200 ||
+                        !(body.bytes instanceof Uint8Array) ||
+                        typeof body.mime !== "string"
+                    )
+                        return undefined;
+                    return `data:${body.mime};base64,${Buffer.from(body.bytes).toString("base64")}`;
+                },
+                CHAT_MEDIA_TIMEOUT_MS,
+                "bytes",
+            );
+            return typeof image === "string" ? image : undefined;
         },
-        async serverRemove(name) {
-            const connectionId = happyCloudConnectionId(name);
+        async serverRemove(name, connectionId = happyCloudConnectionId(name)) {
             const signedOut = signOut(connectionId);
+            if (connectionId !== happyCloudConnectionId(name)) {
+                accounts?.serverRemove(connectionId);
+                input.sessions().directChanged();
+                return signedOut;
+            }
             if (names.includes(name)) {
                 names = names.filter((entry) => entry !== name);
                 listWrite();
@@ -721,11 +832,20 @@ export function happyCloudCreate(input: {
             }
             await signedOut;
         },
-        serverSignOut: (name) => signOut(happyCloudConnectionId(name)),
+        serverSignOut: (name, connectionId = happyCloudConnectionId(name)) => signOut(connectionId),
         accountSignOut() {
             void signOut(HAPPY_CLOUD_ACCOUNT_ID);
         },
+        async anonymousSignIn(id) {
+            if (!accounts) return SIGN_IN_REQUIRED;
+            return accounts.anonymousSignIn(id, async (idToken, key, started) => {
+                const answer = await accountSessionOpen(idToken, started, key, id);
+                if (!answer.ok) return answer;
+                return answer.accountId ? { ok: true, value: answer.accountId } : SIGN_IN_REQUIRED;
+            });
+        },
         async passwordSignIn(login, password) {
+            const started = accounts?.generation() ?? 0;
             let response: Response;
             try {
                 response = await input.fetch(
@@ -757,7 +877,7 @@ export function happyCloudCreate(input: {
                     code: "invalid_credentials",
                 };
             if (!response.ok) return failure(json, "Signing in didn't work.");
-            return accountSessionOpen(json.id_token);
+            return accountSessionOpen(json.id_token, started);
         },
         emailCodeStart: (email) =>
             emailCall(
@@ -766,16 +886,23 @@ export function happyCloudCreate(input: {
                 "Happy Cloud couldn't send a code right now. Try again.",
                 () => ({ ok: true }),
             ),
-        emailCodeVerify: (email, code) =>
-            emailCall(
+        emailCodeVerify: (email, code) => {
+            const started = accounts?.generation() ?? 0;
+            return emailCall(
                 "v2/auth/email/verify",
                 { email, code },
                 "Happy Cloud couldn't check the code right now. Try again.",
                 async (json) => {
-                    const signedIn = await accountSessionOpen(json.id_token);
-                    return signedIn.ok ? { ok: true } : signedIn;
+                    const signedIn = await accountSessionOpen(json.id_token, started);
+                    return signedIn.ok
+                        ? {
+                              ok: true,
+                              ...(signedIn.accountId ? { accountId: signedIn.accountId } : {}),
+                          }
+                        : signedIn;
                 },
-            ),
+            );
+        },
         async invitePreview(token) {
             let response: Response;
             try {
@@ -801,8 +928,9 @@ export function happyCloudCreate(input: {
                         : "Happy Cloud couldn't read this invitation.",
             };
         },
-        async inviteAccept(token) {
+        async inviteAccept(token, accountId) {
             const answer = await accountsCall(
+                accountId,
                 "POST",
                 "v1/invites/accept",
                 { token },
@@ -814,7 +942,8 @@ export function happyCloudCreate(input: {
                         typeof json.emailHint === "string"
                     )
                         return { kind: "emailMismatch", emailHint: json.emailHint };
-                    const server = status === 200 ? serverSeen(json.server, seen) : undefined;
+                    const server =
+                        status === 200 ? serverSeen(json.server, seen(accountId)) : undefined;
                     if (server)
                         return { kind: "joined", server: { id: server.id, name: server.name } };
                     return {
@@ -832,11 +961,13 @@ export function happyCloudCreate(input: {
                 ? { kind: "signInRequired" }
                 : { kind: "failed", message: answer.message };
         },
-        async serverConnect(serverId) {
-            const server = known.get(serverId);
+        async serverConnect(serverId, accountId) {
+            const owner = directory(accountId);
+            const server = owner.known.get(serverId);
             if (!server)
                 return { ok: false, message: "That server isn't one of yours.", code: "not_found" };
             const issued = await accountsCall(
+                accountId,
                 "POST",
                 `v1/servers/${encodeURIComponent(server.id)}/token`,
                 undefined,
@@ -847,10 +978,20 @@ export function happyCloudCreate(input: {
                         : failure(json, "Happy Cloud couldn't sign you in to this server."),
             );
             if ("ok" in issued) return issued;
-            // The account's pass exists only to be traded for a server's own
-            // sign-in; it is never kept or reused after that. A server whose
-            // onboarding chat is still open is the exception: the chat reads
-            // and writes with the account's pass until it is completed.
+            if (accountId) {
+                if (directory(accountId) !== owner) {
+                    if (issued.refreshToken) void revoke(issued.refreshToken);
+                    return SIGN_IN_REQUIRED;
+                }
+                if (!tokenForServer(issued.accessToken, server.url))
+                    return {
+                        ok: false,
+                        message: "This sign-in is for a different server.",
+                        code: "audience_mismatch",
+                    };
+                return serverHold(server.name, issued, { accountId, server });
+            }
+            // A single-use host has no durable account directory.
             if (!server.onboardingChatOpen) void signOut(HAPPY_CLOUD_ACCOUNT_ID);
             return serverHold(server.name, issued);
         },

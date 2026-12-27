@@ -12,8 +12,8 @@ export interface DesktopCloudSignOutSnapshot {
 
 /**
  * Signing out of a Happy Cloud server, by its connection ID, from the sidebar's
- * menu, Account settings or setup. It ends the server's sign-in here and the
- * account's, takes the server off this app, and disconnects this computer from
+ * menu, Account settings or setup. It ends the server's sign-in here and
+ * takes the server off this app, and disconnects this computer from
  * it. The server itself, the other servers' own sign-ins and the local Happy
  * Agent stay.
  */
@@ -29,7 +29,7 @@ export interface DesktopCloudSignOutStore {
 }
 
 export function desktopCloudSignOutStoreCreate(input: {
-    readonly cloud: Pick<DesktopHappyCloud, "accountSignOut">;
+    readonly cloud: Pick<DesktopHappyCloud, "accountSignOut" | "accounts">;
     /** Ends the server's sign-in and takes it off this app. */
     readonly serverLeave: (connectionId: string) => Promise<void>;
 }): DesktopCloudSignOutStore {
@@ -45,10 +45,11 @@ export function desktopCloudSignOutStoreCreate(input: {
         if (serverName !== undefined) set({ connectionId, serverName, failed });
     };
     const signOut = (connectionId: string): void => {
-        // The account's session too: held, the next sign-in would skip asking who.
-        void Promise.all([input.serverLeave(connectionId), input.cloud.accountSignOut()]).catch(
-            () => ask(connectionId, true),
-        );
+        // Earlier hosts also need to discard their single-use picker pass.
+        const leave = input.serverLeave(connectionId);
+        void (
+            input.cloud.accounts ? leave : Promise.all([leave, input.cloud.accountSignOut()])
+        ).catch(() => ask(connectionId, true));
     };
     return {
         get: () => snapshot,

@@ -9,7 +9,11 @@ import {
     type HappyCloudInviteStore,
 } from "happy-desktop-state";
 import type { DesktopHappyCloud, HappyDesktopBridge } from "../shared/desktopContract";
-import { HAPPY_CLOUD_ACCOUNT_ID, happyCloudConnectionId } from "../shared/happyCloud";
+import {
+    HAPPY_CLOUD_ACCOUNT_ID,
+    happyCloudConnectionId,
+    happyCloudServerNameOf,
+} from "../shared/happyCloud";
 import { t } from "happy-desktop-i18n";
 
 /**
@@ -66,6 +70,7 @@ const UNREACHABLE_CODES: ReadonlySet<string> = new Set([
 
 export function desktopCloudInviteStoreCreate(input: {
     readonly cloud: DesktopHappyCloud;
+    readonly activeConnection?: () => string | undefined;
     readonly bridge: Pick<
         HappyDesktopBridge,
         "serverSignInBegin" | "serverSignInFinish" | "serverSignInCancel"
@@ -94,7 +99,20 @@ export function desktopCloudInviteStoreCreate(input: {
 }): HappyCloudInviteStore {
     const { cloud, bridge } = input;
     const report = input.report ?? (() => undefined);
-    const { invitePreview, inviteAccept } = cloud;
+    const { invitePreview, inviteAccept, accounts } = cloud;
+    let accountId: string | undefined;
+    let connections: readonly string[] = [];
+    let opening = 0;
+    // A late acceptance may still install its server quietly. Carry its owner
+    // with that exact result, even after a newer invitation has opened.
+    const owners = new WeakMap<object, string>();
+    const connectionFor = (server: { name: string; id: string }) => {
+        const id = owners.get(server);
+        return happyCloudConnectionId(
+            server.name,
+            id ? { accountId: id, serverId: server.id } : undefined,
+        );
+    };
     const joinFailed = (reason: DesktopCloudInviteJoinFailure): void =>
         report({ kind: "joinFailed", reason });
     // The same snapshot owns the request until the invitation is left or replaced.
@@ -120,7 +138,14 @@ export function desktopCloudInviteStoreCreate(input: {
             ? {
                   invites: {
                       preview: (token) => inviteAnswer(invitePreview(token)),
-                      accept: (token) => inviteAnswer(inviteAccept(token)),
+                      async accept(token) {
+                          const id = accountId;
+                          const answer = await inviteAnswer(
+                              accounts ? inviteAccept(token, id) : inviteAccept(token),
+                          );
+                          if (id && answer.kind === "joined") owners.set(answer.server, id);
+                          return answer;
+                      },
                   },
               }
             : {}),
@@ -128,6 +153,19 @@ export function desktopCloudInviteStoreCreate(input: {
         // read with its session, so whether they can be read answers it. A
         // failure to reach Happy Cloud is not a signed-out account: Join asks.
         async accountSignedIn() {
+            if (accounts) {
+                const active = input.activeConnection?.();
+                const at = opening;
+                const { profiles } = await accounts.get();
+                if (opening !== at) return false;
+                const signedIn = profiles.filter((profile) => profile.signedIn);
+                const selected =
+                    signedIn.find((profile) => active && profile.connections.includes(active)) ??
+                    (signedIn.length === 1 ? signedIn[0] : undefined);
+                accountId = selected?.id;
+                connections = selected?.connections ?? [];
+                return !!selected;
+            }
             const answer = await cloud.serversList();
             return answer.ok || answer.code !== "sign_in_required";
         },
@@ -157,6 +195,8 @@ export function desktopCloudInviteStoreCreate(input: {
                     if (!pending || !ended) return { signedIn: false as const };
                     pending = false;
                     if (ended.ok) {
+                        if (accounts && !ended.accountId) return { signedIn: false as const };
+                        accountId = ended.accountId;
                         report({ kind: "signInCompleted" });
                         return { signedIn: true as const };
                     }
@@ -178,25 +218,35 @@ export function desktopCloudInviteStoreCreate(input: {
                 },
             };
         },
-        accountSignOut: () => cloud.accountSignOut(),
-        serverInApp: (name) => input.inApp(happyCloudConnectionId(name)),
+        async accountSignOut() {
+            accountId = undefined;
+            connections = [];
+            if (!accounts) await cloud.accountSignOut();
+        },
+        serverInApp: (name) =>
+            accounts
+                ? connections.some((id) => happyCloudServerNameOf(id) === name && input.inApp(id))
+                : input.inApp(happyCloudConnectionId(name)),
         async serverFind(name) {
-            const listed = await cloud.serversList();
+            const id = accountId;
+            const listed = await (accounts ? cloud.serversList(id) : cloud.serversList());
             if (!listed.ok)
                 return listed.code === "sign_in_required"
                     ? { kind: "signInRequired" }
                     : { kind: "failed", message: listed.message };
             const server = listed.value.find((entry) => entry.name === name);
-            return server
-                ? { kind: "found", server: { id: server.id, name: server.name } }
-                : { kind: "missing" };
+            if (!server) return { kind: "missing" };
+            if (id) owners.set(server, id);
+            return { kind: "found", server };
         },
         async serverAdd(server) {
             const shown = store.get();
-            const connectionId = happyCloudConnectionId(server.name);
+            const owner = owners.get(server);
+            if (accounts && !owner) return { kind: "signInRequired" };
+            const connectionId = connectionFor(server);
             // A server already in this app is signed in to again, not joined.
             const adding = !input.inApp(connectionId);
-            if (!adding) {
+            if (!adding && !accounts) {
                 // Whoever is signed in to it here is not known to be who
                 // joined. Their sign-in ends, and the window lets go of what
                 // it kept under it, before the account's own takes its place.
@@ -209,7 +259,9 @@ export function desktopCloudInviteStoreCreate(input: {
                     };
                 }
             }
-            const added = await cloud.serverConnect(server.id).catch((error: unknown) => {
+            const added = await (
+                accounts ? cloud.serverConnect(server.id, owner) : cloud.serverConnect(server.id)
+            ).catch((error: unknown) => {
                 if (shown === store.get()) joinFailed("unreachable");
                 throw error;
             });
@@ -224,8 +276,11 @@ export function desktopCloudInviteStoreCreate(input: {
         },
         serverAddQuietly(server) {
             // A server already here stays exactly as it is.
-            if (input.inApp(happyCloudConnectionId(server.name))) return;
-            void cloud.serverConnect(server.id).catch(() => undefined);
+            const owner = owners.get(server);
+            if ((accounts && !owner) || input.inApp(connectionFor(server))) return;
+            void (
+                accounts ? cloud.serverConnect(server.id, owner) : cloud.serverConnect(server.id)
+            ).catch(() => undefined);
         },
         async serverShow(connection, wanted) {
             const connected = await input.connect(connection, wanted).catch((error: unknown) => {
@@ -243,6 +298,9 @@ export function desktopCloudInviteStoreCreate(input: {
     return {
         ...store,
         inviteOpen(link) {
+            opening++;
+            accountId = undefined;
+            connections = [];
             // A link that is no invitation is refused before Happy Cloud is asked.
             if (link.kind === "invalid") joinFailed("invalid");
             store.inviteOpen(link);

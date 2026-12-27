@@ -115,20 +115,47 @@ const bridge: HappyDesktopBridge = {
     ...(process.argv.includes(happyCloudArgument)
         ? {
               happyCloud: {
-                  accountRead: () => ipcRenderer.invoke(desktopIpc.happyCloudAccountRead),
-                  serversList: () => ipcRenderer.invoke(desktopIpc.happyCloudServersList),
-                  serversRead: () => ipcRenderer.invoke(desktopIpc.happyCloudServersRead),
+                  accounts: {
+                      get: () => ipcRenderer.invoke(desktopIpc.happyCloudAccountsGet),
+                      subscribe(listener: () => void) {
+                          const receive = () => listener();
+                          ipcRenderer.on(desktopIpc.happyCloudAccountsChanged, receive);
+                          return () =>
+                              ipcRenderer.removeListener(
+                                  desktopIpc.happyCloudAccountsChanged,
+                                  receive,
+                              );
+                      },
+                      anonymousSignIn: (id?: string) =>
+                          ipcRenderer.invoke(desktopIpc.happyCloudAnonymousSignIn, id),
+                      signOut: (id: string) =>
+                          ipcRenderer.invoke(desktopIpc.happyCloudAccountRemove, id),
+                      removeAnonymous: (id: string) =>
+                          ipcRenderer.invoke(desktopIpc.happyCloudAnonymousRemove, id),
+                  },
+                  accountRead: (accountId?: string) =>
+                      ipcRenderer.invoke(desktopIpc.happyCloudAccountRead, accountId),
+                  serversList: (accountId?: string) =>
+                      ipcRenderer.invoke(desktopIpc.happyCloudServersList, accountId),
+                  serversRead: (accountId?: string) =>
+                      ipcRenderer.invoke(desktopIpc.happyCloudServersRead, accountId),
                   onboardingChatCall: (
                       call: Parameters<NonNullable<DesktopHappyCloud["onboardingChatCall"]>>[0],
-                  ) => ipcRenderer.invoke(desktopIpc.happyCloudOnboardingChatCall, call),
-                  availability: (name: string) =>
-                      ipcRenderer.invoke(desktopIpc.happyCloudAvailability, name),
-                  serverCreate: (name: string, idempotencyKey: string) =>
-                      ipcRenderer.invoke(desktopIpc.happyCloudServerCreate, name, idempotencyKey),
-                  serverJoin: (name: string, code: string) =>
-                      ipcRenderer.invoke(desktopIpc.happyCloudServerJoin, name, code),
-                  serverConnect: (serverId: string) =>
-                      ipcRenderer.invoke(desktopIpc.happyCloudServerConnect, serverId),
+                      accountId?: string,
+                  ) => ipcRenderer.invoke(desktopIpc.happyCloudOnboardingChatCall, call, accountId),
+                  availability: (name: string, accountId?: string) =>
+                      ipcRenderer.invoke(desktopIpc.happyCloudAvailability, name, accountId),
+                  serverCreate: (name: string, idempotencyKey: string, accountId?: string) =>
+                      ipcRenderer.invoke(
+                          desktopIpc.happyCloudServerCreate,
+                          name,
+                          idempotencyKey,
+                          accountId,
+                      ),
+                  serverJoin: (name: string, code: string, accountId?: string) =>
+                      ipcRenderer.invoke(desktopIpc.happyCloudServerJoin, name, code, accountId),
+                  serverConnect: (serverId: string, accountId?: string) =>
+                      ipcRenderer.invoke(desktopIpc.happyCloudServerConnect, serverId, accountId),
                   // This shell supports the onboarding chat: serverConnect keeps
                   // the account session while the server's onboarding chat is open.
                   onboardingChat: true,
@@ -142,12 +169,12 @@ const bridge: HappyDesktopBridge = {
                                 ipcRenderer.invoke(desktopIpc.happyCloudYoutubeEmbedOrigin),
                         }
                       : {}),
-                  imageRead: (serverId: string) =>
-                      ipcRenderer.invoke(desktopIpc.happyCloudImageRead, serverId),
-                  serverRemove: (name: string) =>
-                      ipcRenderer.invoke(desktopIpc.happyCloudServerRemove, name),
-                  serverSignOut: (name: string) =>
-                      ipcRenderer.invoke(desktopIpc.happyCloudServerSignOut, name),
+                  imageRead: (serverId: string, accountId?: string) =>
+                      ipcRenderer.invoke(desktopIpc.happyCloudImageRead, serverId, accountId),
+                  serverRemove: (name: string, connectionId?: string) =>
+                      ipcRenderer.invoke(desktopIpc.happyCloudServerRemove, name, connectionId),
+                  serverSignOut: (name: string, connectionId?: string) =>
+                      ipcRenderer.invoke(desktopIpc.happyCloudServerSignOut, name, connectionId),
                   signInsKept: () => ipcRenderer.invoke(desktopIpc.happyCloudSignInsKept),
                   accountSignOut: () => ipcRenderer.invoke(desktopIpc.happyCloudAccountSignOut),
                   passwordSignIn: (login: string, password: string) =>
@@ -158,8 +185,8 @@ const bridge: HappyDesktopBridge = {
                       ipcRenderer.invoke(desktopIpc.happyCloudEmailCodeVerify, email, code),
                   invitePreview: (token: string) =>
                       ipcRenderer.invoke(desktopIpc.happyCloudInvitePreview, token),
-                  inviteAccept: (token: string) =>
-                      ipcRenderer.invoke(desktopIpc.happyCloudInviteAccept, token),
+                  inviteAccept: (token: string, accountId?: string) =>
+                      ipcRenderer.invoke(desktopIpc.happyCloudInviteAccept, token, accountId),
                   phonePairing: {
                       begin: (connectionId: string) =>
                           ipcRenderer.invoke(desktopIpc.happyCloudPhonePairingBegin, connectionId),

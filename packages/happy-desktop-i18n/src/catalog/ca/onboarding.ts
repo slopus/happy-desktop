@@ -556,6 +556,19 @@ export default translation<"ca", typeof en>()({
         removeMessage: "Happy Cloud eliminarà {account}. El compte del proveïdor es manté intacte.",
     },
     cloudConnect: {
+        accounts: "Comptes de Happy",
+        addAccount: "Afegeix un compte",
+        anonymous: "Continua de manera anònima",
+        anonymousAccount: "Compte anònim",
+        keyWarning:
+            "La clau privada es queda en aquest dispositiu. Si en perds l’única còpia, perdràs l’accés al compte per sempre.",
+        removeAnonymous: "Elimina el compte anònim",
+        removeWarning:
+            "Se suprimirà la clau privada d’aquest dispositiu. Si és l’única còpia, perdràs l’accés a aquest compte per sempre.",
+        accountSignOutWarning:
+            "Es tancarà la sessió d’aquest compte i dels seus servidors en aquest dispositiu. Els altres comptes continuaran connectats.",
+        storageUnavailable:
+            "L’emmagatzematge segur no està disponible. Happy no pot desar sessions ni crear un compte anònim.",
         tryAgainIn: "{error} Torna-ho a provar d'aquí a {time}.",
         checking: "S'està comprovant…",
         taken: "{handle} ja està agafat.",

@@ -34,61 +34,87 @@ export interface HappyCloudVault {
     write(sessions: readonly HappyCloudStoredSession[]): void;
 }
 
-/**
- * Happy Cloud sign-ins kept across restarts in one file, encrypted with the
- * operating system's secret store (Keychain, DPAPI, libsecret or KWallet).
- * Ask it only once the app is ready: before that the store may not answer.
- */
-export function happyCloudVaultCreate(input: {
+/** One atomic encrypted document. A failed read must never authorize overwriting it. */
+export function happyCloudSecretFileCreate(input: {
     readonly path: string;
     readonly cipher: HappyCloudVaultCipher;
-}): HappyCloudVault {
+}) {
     const available = (): boolean => {
         if (!input.cipher.isEncryptionAvailable()) return false;
-        // Linux without a keyring falls back to a hardcoded key, which
-        // protects nothing.
         const backend = input.cipher.getSelectedStorageBackend?.();
         return backend === undefined || (backend !== "basic_text" && backend !== "unknown");
     };
+    let loaded = false;
     let written: string | undefined;
     return {
         available,
-        read() {
-            let encrypted: Buffer;
+        read(): unknown {
+            loaded = false;
+            let bytes: Buffer;
             try {
-                encrypted = readFileSync(input.path);
+                bytes = readFileSync(input.path);
             } catch (error) {
-                return (error as NodeJS.ErrnoException).code === "ENOENT" ? [] : undefined;
-            }
-            if (!available()) return undefined;
-            let plain: string;
-            try {
-                plain = input.cipher.decryptString(encrypted);
-            } catch {
+                if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+                loaded = true;
                 return undefined;
             }
+            if (!available()) throw new Error("Protected storage is unavailable.");
+            const plain = input.cipher.decryptString(bytes);
+            const value: unknown = JSON.parse(plain);
             written = plain;
+            loaded = true;
+            return value;
+        },
+        write(value: unknown): void {
+            if (!loaded || !available()) throw new Error("Protected storage is unavailable.");
+            const plain = JSON.stringify(value);
+            if (plain === written) return;
+            if (plain === undefined) rmSync(input.path, { force: true });
+            else {
+                const temporary = `${input.path}.tmp`;
+                writeFileSync(temporary, input.cipher.encryptString(plain), {
+                    mode: 0o600,
+                    flush: true,
+                });
+                renameSync(temporary, input.path);
+            }
+            written = plain;
+        },
+    };
+}
+
+/** Server grants keep the original encrypted array format, separate from account keys. */
+export function happyCloudVaultCreate(input: {
+    readonly path: string;
+    readonly cipher: HappyCloudVaultCipher;
+    /** A locked account directory cannot authorize replacing any of its grants. */
+    readonly readOnly?: (connectionId: string) => boolean;
+}): HappyCloudVault {
+    const file = happyCloudSecretFileCreate(input);
+    let preserved: readonly HappyCloudStoredSession[] = [];
+    return {
+        available: file.available,
+        read() {
             try {
-                const parsed: unknown = JSON.parse(plain);
-                return Array.isArray(parsed) ? parsed.flatMap(storedSessionParse) : [];
+                const parsed = file.read();
+                const sessions = Array.isArray(parsed) ? parsed.flatMap(storedSessionParse) : [];
+                preserved = sessions.filter((session) => input.readOnly?.(session.connectionId));
+                return sessions.filter((session) => !input.readOnly?.(session.connectionId));
             } catch {
-                return [];
+                // Let server sessions retry without replacing the unreadable file.
+                return undefined;
             }
         },
         write(sessions) {
-            if (!available()) return;
-            const plain = JSON.stringify(sessions);
-            if (plain === written) return;
+            if (!file.available()) return;
             try {
-                if (sessions.length === 0) rmSync(input.path, { force: true });
-                else {
-                    const temporary = `${input.path}.tmp`;
-                    writeFileSync(temporary, input.cipher.encryptString(plain), { mode: 0o600 });
-                    renameSync(temporary, input.path);
-                }
-                written = plain;
-            } catch (error) {
-                console.error("Happy Cloud sign-ins could not be saved.", error);
+                const kept = [
+                    ...preserved,
+                    ...sessions.filter((session) => !input.readOnly?.(session.connectionId)),
+                ];
+                file.write(kept.length ? kept : undefined);
+            } catch {
+                console.error("Happy Cloud sign-ins could not be saved.");
             }
         },
     };

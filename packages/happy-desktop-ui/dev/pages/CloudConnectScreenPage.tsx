@@ -59,6 +59,49 @@ const SPECIMENS: readonly {
     readonly usable?: boolean;
 }[] = [
     {
+        label: "Happy accounts",
+        detail: "Open a signed-in account, sign back in with a saved key, or remove a key",
+        view: {
+            kind: "accounts",
+            protectedStorage: true,
+            profiles: [
+                {
+                    id: "acct12345678",
+                    email: "alex@example.com",
+                    name: "Alex",
+                    signedIn: true,
+                    anonymous: false,
+                },
+                { id: "acct98765432", email: "", signedIn: true, anonymous: true },
+                { id: "acct11112222", email: "", signedIn: false, anonymous: true },
+                { id: "acct33334444", email: "", signedIn: false, anonymous: true },
+            ],
+        },
+    },
+    {
+        label: "Continue anonymously",
+        detail: "Key creation alongside the other sign-in methods · select to read the key warning",
+        view: {
+            kind: "welcome",
+            emailSignIn: true,
+            deviceSignIn: true,
+            anonymous: { available: true },
+            switchAccounts: true,
+        },
+        window: { width: 760, height: 670 },
+    },
+    {
+        label: "Protected storage unavailable",
+        detail: "Anonymous sign-in is unavailable · other providers remain usable",
+        view: {
+            kind: "welcome",
+            emailSignIn: true,
+            deviceSignIn: true,
+            anonymous: { available: false },
+        },
+        window: { width: 760, height: 670 },
+    },
+    {
         label: "Welcome",
         detail: "Happy Cloud slides, like the first launch · Sign in with Apple or GitHub, or Back",
         view: { kind: "welcome" },

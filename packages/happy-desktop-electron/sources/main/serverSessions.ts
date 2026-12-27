@@ -89,6 +89,11 @@ export interface ServerSessionsDeps {
             readonly serverUrl: string;
             readonly method: OAuthAuthenticationMethod;
             signInComplete(signIn: OAuthSignIn, callbackUrl: string): Promise<OAuthCredential>;
+            /** A durable account is held separately, beyond the reach of all server transports. */
+            signInStart?(): (
+                credential: OAuthCredential,
+                current: () => boolean,
+            ) => Promise<string>;
         };
         /**
          * Where the servers' sign-ins are kept across restarts, encrypted by
@@ -131,7 +136,7 @@ export interface ServerSessions extends HappyAgentRemoteAuthorization {
         provider?: DesktopHappyCloudSignInProvider,
     ): Promise<{ readonly attemptId: string; readonly host: string }>;
     /** Settles once the attempt's callback arrived and its tokens were issued. */
-    signInFinish(attemptId: string): Promise<void>;
+    signInFinish(attemptId: string): Promise<string | void>;
     signInCancel(attemptId: string): void;
     /**
      * A `happy://oauth/callback` URL from the system. Finishes the attempt whose
@@ -206,7 +211,7 @@ interface Attempt {
     /** The address the attempt began for; it finishes only while the roster still names it. */
     readonly serverUrl: string;
     readonly signIn: OAuthSignIn;
-    readonly done: Promise<void>;
+    readonly done: Promise<string | void>;
     /** Whether the browser's callback arrived; the attempt stays open through the exchange. */
     received: boolean;
     readonly callback: (url: string) => void;
@@ -223,7 +228,7 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
     /** Ended attempts' outcomes, until the window's finish call takes them. */
     const settled = new Map<
         string,
-        { done: Promise<void>; timer: ReturnType<typeof setTimeout> }
+        { done: Promise<string | void>; timer: ReturnType<typeof setTimeout> }
     >();
     const listeners = new Set<() => void>();
     let snapshot: readonly ServerSessionSnapshot[] = [];
@@ -651,7 +656,7 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
         return method;
     };
 
-    const settledTake = (id: string): Promise<void> | undefined => {
+    const settledTake = (id: string): Promise<string | void> | undefined => {
         const entry = settled.get(id);
         if (!entry) return undefined;
         clearTimeout(entry.timer);
@@ -709,6 +714,10 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
         },
         async signInBegin(connectionId, provider) {
             if (closed) throw new ServerSessionError("Happy is closing.", "closed");
+            const accountHold =
+                connectionId === direct?.account.connectionId
+                    ? direct.account.signInStart?.()
+                    : undefined;
             const url = (await rosterRead(connectionId)).get(connectionId);
             if (url === undefined)
                 throw new ServerSessionError(
@@ -791,6 +800,14 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
                             "audience_mismatch",
                         );
                     await bound();
+                    if (accountHold) {
+                        const accountId = await accountHold(
+                            credential,
+                            () => !closed && attempts.get(id) === attempt,
+                        );
+                        attemptEnd(attempt);
+                        return accountId;
+                    }
                 } catch (error) {
                     if (attempts.get(id) === attempt) attemptEnd(attempt);
                     throw error;
@@ -866,7 +883,7 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
                     "sign_in_expired",
                 );
             try {
-                await done;
+                return await done;
             } finally {
                 settledTake(attemptId);
             }
