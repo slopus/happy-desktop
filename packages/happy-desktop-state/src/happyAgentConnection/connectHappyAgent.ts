@@ -333,6 +333,17 @@ function errorDetail(error: unknown): string {
     return error instanceof Error ? (error.stack ?? error.message) : debugDetail(error);
 }
 
+/**
+ * Whether the host answered that the caller may not read what they asked for:
+ * most routes say it is not there, and an agent's own says `no_access`.
+ */
+function readLost(error: unknown): boolean {
+    return (
+        error instanceof HappyAgentApiError &&
+        (error.status === 404 || (error.status === 403 && error.code === "no_access"))
+    );
+}
+
 interface SessionSubscriber extends HappyAgentSessionSubscriptionOptions {
     closed: boolean;
     following: boolean;
@@ -3281,14 +3292,23 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     /**
      * Reads one task whole and adopts it with the caller's membership. It is
      * how a task known only from an event learns whether the caller may
-     * archive it, and how a broken version chain is repaired.
+     * archive it, and how a broken version chain is repaired. One the caller
+     * may no longer read goes, which closes it wherever it is open.
      */
     const taskRefetch = (taskId: string): void =>
-        refetchCoalesced(`task:${taskId}`, () =>
-            client
-                .getTask(taskId, { signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS) })
-                .then(taskResponseAdopt),
-        );
+        refetchCoalesced(`task:${taskId}`, async () => {
+            try {
+                taskResponseAdopt(
+                    await client.getTask(taskId, {
+                        signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS),
+                    }),
+                );
+            } catch (error) {
+                // One made here may be asked about before the host has it.
+                if (!happyCloud || !readLost(error) || taskCreations.has(taskId)) throw error;
+                taskDrop(taskId);
+            }
+        });
 
     /** The host's tasks and memberships, with every task still being created laid over them. */
     const taskCreationsOver = (
@@ -3411,10 +3431,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         membership:
                             answer.memberships.find(({ taskId }) => taskId === task.id) ?? null,
                     });
-                // One that is open without having been joined is not in that list.
+                // One opened without having been joined is not in that list. What was
+                // read of it is held after it is closed, so that one is asked about too.
                 for (const { id, agent } of groupsStore.getState().tasks)
-                    if (!readable.has(id) && (sessions.get(agent.id)?.subscribers.size ?? 0) > 0)
-                        taskRefetch(id);
+                    if (!readable.has(id) && sessions.has(agent.id)) taskRefetch(id);
             });
         });
 
