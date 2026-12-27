@@ -38,6 +38,7 @@ export function HappyAgentDocumentSurface(props: {
                     presence: document.presence,
                     onPresence: store.presenceUpdate,
                     onPointerPress: store.pointerPressUpdate,
+                    onEdit: store.edited,
                     sync: document.sync,
                     ...(document.failure === undefined || props.titled
                         ? {}

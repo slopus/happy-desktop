@@ -4094,6 +4094,8 @@ export function happyAgentSessionListStoreCreate(
             const created = request.task.then(
                 () => undefined,
                 (error: unknown) => {
+                    // Whoever asked for content says it in words of its own.
+                    if (input.content !== undefined) throw happyAgentUserError(error);
                     throw failed(
                         new UserError(
                             name

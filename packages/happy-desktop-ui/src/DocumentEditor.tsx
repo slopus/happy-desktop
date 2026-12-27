@@ -84,6 +84,12 @@ export interface DocumentEditorProps {
      */
     onPointerPress?: (pressed: boolean) => void;
     /**
+     * The person changed the document, once the change is in `ydoc`. The editor
+     * also writes there by itself, such as a missing block ID, without it.
+     * Undo and redo are not told either: their Yjs origin is its UndoManager.
+     */
+    onEdit?: () => void;
+    /**
      * Follows a link the reader opens, from the text or its link bar: the
      * host's own link handling. Absent, a link opens in a new browsing context.
      */
@@ -237,6 +243,25 @@ export function DocumentEditor(props: DocumentEditorProps) {
             presenceHeld.current = null;
         };
     }, [awareness]);
+
+    const editEmit = useEffectEvent(() => props.onEdit?.());
+    // eslint-disable-next-line happy-react/no-layout-effect -- the editor's own transactions are the only place a person's change is told from the editor's, and their listener must live exactly as long as this editor
+    useLayoutEffect(() => {
+        const tiptap = editor._tiptapEditor;
+        // What Yjs brings in is marked by its own plugin, and what the editor
+        // adds by itself hangs on a transaction that changes nothing.
+        const onTransaction = ({
+            transaction,
+        }: {
+            transaction: { docChanged: boolean; getMeta: (key: string) => unknown };
+        }) => {
+            if (transaction.docChanged && transaction.getMeta("y-sync$") === undefined) editEmit();
+        };
+        tiptap.on("transaction", onTransaction);
+        return () => {
+            tiptap.off("transaction", onTransaction);
+        };
+    }, [editor]);
 
     // A remote caret that moves redraws the line it sits on. Redrawn while a
     // click here is still placing this person's caret, ProseMirror puts back

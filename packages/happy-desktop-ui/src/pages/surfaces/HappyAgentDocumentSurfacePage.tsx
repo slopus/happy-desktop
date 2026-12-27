@@ -36,6 +36,8 @@ export type HappyAgentDocumentSurfaceContent =
           readonly onPresence: (payload: DocumentEditorPresencePayload) => void;
           /** The reader's pointer went down in the document, or came back up. */
           readonly onPointerPress?: (pressed: boolean) => void;
+          /** The reader changed the document; see `DocumentEditor`. */
+          readonly onEdit?: () => void;
           readonly sync: HappyAgentDocumentSync;
           /**
            * Why the Happy Agent refused the last change, which was undone
@@ -134,6 +136,9 @@ export function HappyAgentDocumentSurfacePage(props: HappyAgentDocumentSurfacePa
                                 {...(props.focusKey === undefined
                                     ? {}
                                     : { focusKey: props.focusKey })}
+                                {...(content.onEdit === undefined
+                                    ? {}
+                                    : { onEdit: content.onEdit })}
                                 {...(content.onPointerPress === undefined
                                     ? {}
                                     : { onPointerPress: content.onPointerPress })}

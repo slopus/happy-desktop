@@ -133,6 +133,8 @@ export interface CollaborativeDocumentSync {
     reset(): void;
     presenceUpdate(payload: CollaborativeDocumentPresencePayload): void;
     pointerPressUpdate(pressed: boolean): void;
+    /** The reader changed the document: what was written in it until now is sent. */
+    edited(): void;
     /** Nobody reads it any more: the subscription ends and held changes are applied. */
     pause(): void;
     dispose(): void;
@@ -154,6 +156,13 @@ export interface CollaborativeDocumentSyncDeps {
      * them, as they are dropped, and why: the last anyone here holds of them.
      */
     readonly refused?: (updates: readonly Uint8Array[], error: unknown) => void;
+    /**
+     * Given where the editor says when the reader changes the document
+     * (`edited`). An editor also writes by itself, such as a missing block ID
+     * once it is focused: that waits for the reader's next change and goes
+     * ahead of it, so looking at a document sends nothing.
+     */
+    readonly editsTold?: true;
 }
 
 /** The origin of every change this driver applies to the document from elsewhere. */
@@ -234,6 +243,8 @@ export function collaborativeDocumentSyncCreate(
     const presence = new Map<string, CollaborativeDocumentPresence>();
     /** The reader's changes not yet in a request. */
     let pending: Uint8Array[] = [];
+    /** What the editor wrote by itself since the reader's last change. */
+    let unprompted: Uint8Array[] = [];
     let sending: Sending | undefined;
     let sendRunning = false;
     let sendAt = 0;
@@ -300,7 +311,15 @@ export function collaborativeDocumentSyncCreate(
 
     const localChange = (update: Uint8Array, origin: unknown): void => {
         if (origin === REMOTE || disposed) return;
-        pending.push(update);
+        unprompted.push(update);
+        // Undo and redo write to the document past the editor, and only the reader asks for them.
+        if (deps.editsTold !== true || origin instanceof Y.UndoManager) edited();
+    };
+
+    const edited = (): void => {
+        if (disposed || unprompted.length === 0) return;
+        pending.push(...unprompted);
+        unprompted = [];
         failure = undefined;
         changed();
         void sendRun();
@@ -495,6 +514,7 @@ export function collaborativeDocumentSyncCreate(
         ydoc = ydocCreate();
         // The read below brings everything held for the old document.
         held = [];
+        unprompted = [];
         loaded = false;
         seq = 0;
         sendFailing = false;
@@ -595,6 +615,7 @@ export function collaborativeDocumentSyncCreate(
             loaded = false;
             seq = 0;
             pending = [];
+            unprompted = [];
             held = [];
             sending = undefined;
             live = undefined;
@@ -609,6 +630,7 @@ export function collaborativeDocumentSyncCreate(
             pressed = next;
             if (!next) heldRelease();
         },
+        edited,
         pause() {
             following = undefined;
             detach();

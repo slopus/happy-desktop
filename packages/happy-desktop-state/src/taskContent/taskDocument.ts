@@ -100,6 +100,8 @@ export function taskDocumentStoreCreate(deps: {
         client: documentClient(deps),
         sync: documentSync(deps.sync),
         surfaceId: deps.agentId as HappyAgentSurfaceDocumentDeps["surfaceId"],
+        // A draft is published by its first change, so opening one must make none.
+        editsTold: true,
         refused: (updates, error) => deps.unsaved(taskDocumentUnsavedText(updates), error),
         ...(deps.created === undefined ? {} : { surfaceCreated: deps.created }),
     });

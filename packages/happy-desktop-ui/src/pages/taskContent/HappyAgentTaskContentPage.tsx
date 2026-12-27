@@ -83,7 +83,7 @@ function TaskContentTitle(props: {
         if (event.nativeEvent.isComposing) return;
         if (event.key === "Enter") {
             event.preventDefault();
-            commit();
+            // Leaving the field is what renames.
             props.onNext(event.currentTarget);
         } else if (event.key === "Escape") {
             event.preventDefault();

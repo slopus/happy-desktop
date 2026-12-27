@@ -77,6 +77,8 @@ export interface HappyAgentSurfaceDocumentStore {
      * still placing the caret would put back the caret from before the click.
      */
     pointerPressUpdate(pressed: boolean): void;
+    /** The reader changed the document in the editor; only `editsTold` waits for it. */
+    edited(): void;
     [Symbol.dispose](): void;
 }
 
@@ -103,6 +105,8 @@ export interface HappyAgentSurfaceDocumentDeps {
     readonly surfaceCreated?: Promise<void>;
     /** Told of the reader's changes the server refused, as they are dropped, and why. */
     readonly refused?: (updates: readonly Uint8Array[], error: unknown) => void;
+    /** Whether what the editor writes by itself waits for the reader's own change. */
+    readonly editsTold?: true;
 }
 
 function notFound(error: unknown): boolean {
@@ -213,6 +217,7 @@ export function happyAgentSurfaceDocumentStoreCreate(
         ...(deps.now === undefined ? {} : { now: deps.now }),
         ...(deps.surfaceCreated === undefined ? {} : { created: deps.surfaceCreated }),
         ...(deps.refused === undefined ? {} : { refused: deps.refused }),
+        ...(deps.editsTold === undefined ? {} : { editsTold: deps.editsTold }),
     });
     let snapshot = snapshotOf();
 
@@ -385,6 +390,7 @@ export function happyAgentSurfaceDocumentStoreCreate(
             if (disposed) return;
             collaborative.pointerPressUpdate(next);
         },
+        edited: collaborative.edited,
         [Symbol.dispose]() {
             if (disposed) return;
             stop();

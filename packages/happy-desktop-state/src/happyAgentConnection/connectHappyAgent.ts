@@ -113,7 +113,11 @@ import {
     taskOwnerNamed,
 } from "./workspaceless.js";
 import type { UserEnvironmentReport } from "./userEnvironment.js";
-import { deepEqual, happyAgentPermissionModeRead } from "../happyAgent/happyAgentSupport.js";
+import {
+    deepEqual,
+    happyAgentPermissionModeRead,
+    happyAgentUserError,
+} from "../happyAgent/happyAgentSupport.js";
 import { happyAgentDraftAppended } from "../happyAgent/happyAgentChatDraftAppend.js";
 import type { HappyAgentDebugLogInput } from "../happyAgent/happyAgentDebugLogStore.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
@@ -6310,6 +6314,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 cloudAcceptances.delete(item.id);
             },
             refused(item, reason) {
+                if (item.kind === "task") {
+                    const waiting = cloudTasks.get(item.id);
+                    cloudTasks.delete(item.id);
+                    waiting?.reject(reason ?? new UserError(t().desktop.cloudMessages.discarded));
+                    return;
+                }
                 cloudMessageRemove(
                     item.agentId,
                     item.id,
@@ -6317,7 +6327,15 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 );
             },
             unsendable(item, error) {
-                if (item.kind !== "message") return undefined;
+                // Content nobody opened yet is not made at all, and whoever asked is
+                // told; one that was, as a thread, keeps its row and its words, to be
+                // sent again.
+                if (item.kind === "task")
+                    return item.content !== undefined &&
+                        !sessions.has(item.agentId) &&
+                        !cloudRetryable(error)
+                        ? happyAgentUserError(error)
+                        : undefined;
                 // A sticker that is gone is gone at every retry, and must not hold up the chat.
                 const code = stickerRefusalOf(error);
                 if (code !== undefined)

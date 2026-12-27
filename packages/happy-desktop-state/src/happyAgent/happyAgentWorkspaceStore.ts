@@ -680,6 +680,9 @@ type HappyAgentFilePreprocessRequest = {
     readonly revision: string;
 };
 
+/** How long making content may take before it is opened without waiting for the server. */
+const TASK_CONTENT_OPEN_MS = 1_500;
+
 /** Bounds decoded source text retained between preview/tab lifetimes. */
 const HAPPY_AGENT_READY_DOCUMENT_CACHE_MAX_ENTRIES = 48;
 const HAPPY_AGENT_READY_DOCUMENT_CACHE_MAX_WEIGHT = 16 * 1024 * 1024;
@@ -2496,6 +2499,8 @@ export interface HappyAgentWorkspaceStore {
      * reader's empty one, and says where to open it. Asked again from the same
      * `scope`, a New Tab's own draft, before the server answered, it is the one
      * being made; undefined when none was made, which `taskContents` says why.
+     * One the server is slow to answer for is opened before it is made, and
+     * keeps what is written in it until then.
      * It has no name: its server names it from what is written in it.
      */
     taskContentMake(
@@ -7996,28 +8001,38 @@ export function happyAgentWorkspaceStoreCreate(
         });
         const { location } = creating;
         writer.making(location.sessionId, creating.created);
-        const made = creating.created
-            .then(
-                () => {
-                    writer.titleFocus(location.sessionId);
-                    activityRecord({
-                        kind: "taskCreated",
-                        source: "sidebar",
-                        result: HAPPY_AGENT_ACTION_OK,
-                    });
-                    return location;
-                },
-                (error: unknown) => {
-                    writer.makeFailed({ scope: options.scope, error: happyAgentUserError(error) });
-                    activityRecord({
-                        kind: "taskCreated",
-                        source: "sidebar",
-                        result: happyAgentActionFailed(error),
-                    });
-                    return undefined;
-                },
-            )
-            .finally(() => taskContentMakes.delete(key));
+        let slow: ReturnType<typeof setTimeout> | undefined;
+        const answered = creating.created.then(
+            () => {
+                activityRecord({
+                    kind: "taskCreated",
+                    source: "sidebar",
+                    result: HAPPY_AGENT_ACTION_OK,
+                });
+                return location;
+            },
+            (error: unknown) => {
+                writer.makeFailed({ scope: options.scope, error: happyAgentUserError(error) });
+                activityRecord({
+                    kind: "taskCreated",
+                    source: "sidebar",
+                    result: happyAgentActionFailed(error),
+                });
+                return undefined;
+            },
+        );
+        const waited = new Promise<HappyAgentSessionLocation>((resolve) => {
+            slow = setTimeout(() => resolve(location), TASK_CONTENT_OPEN_MS);
+        });
+        const made = Promise.race([answered, waited])
+            .then((at) => {
+                if (at !== undefined) writer.titleFocus(at.sessionId);
+                return at;
+            })
+            .finally(() => {
+                clearTimeout(slow);
+                taskContentMakes.delete(key);
+            });
         taskContentMakes.set(key, made);
         return made;
     };
