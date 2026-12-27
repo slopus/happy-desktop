@@ -47,6 +47,8 @@ export interface SupervisorHostDeps {
     readonly sessions: Pick<ServerSessions, "credential" | "refresh">;
     /** The Happy Cloud servers this app lists, by connection ID, at their addresses. */
     readonly servers: () => ReadonlyMap<string, string>;
+    /** Whether that list could not be read, so a server missing from it may still be the person's. */
+    readonly serversUnreadable: () => boolean;
     /** What a server calls this computer when it first connects. */
     readonly computerName: string;
     /** The account on this computer the app runs as, and so every supervisor it starts. */
@@ -804,6 +806,7 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
                 for (const entry of entries) {
                     if (closed) return;
                     const stateDir = stateDirOf(entry.name);
+                    if (stateDir && !servers.has(entry.name) && deps.serversUnreadable()) continue;
                     // A server taken off this app's list while it was closed loses its state too.
                     if (!entry.isDirectory() || !stateDir || !servers.has(entry.name)) {
                         await rm(join(stateRoot, entry.name), {

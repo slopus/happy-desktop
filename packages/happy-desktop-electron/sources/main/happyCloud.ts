@@ -1,10 +1,10 @@
-import { readFileSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import {
     HAPPY_CLOUD_ACCOUNT_ID,
     HAPPY_CLOUD_API_URL,
     HAPPY_CLOUD_IDENTITY_URL,
     happyCloudConnectionId,
+    happyCloudServerNameOf,
     happyCloudServerNameValid,
     happyCloudServerUrl,
     type HappyCloudServer,
@@ -173,7 +173,24 @@ export function happyCloudCreate(input: {
      */
     readonly onboardingContext?: (appLanguage: string | undefined) => Promise<string | undefined>;
 }): HappyCloud {
-    let names = listRead(input.listPath);
+    const listed = listRead(input.listPath);
+    let names = listed ?? [];
+    /** The list is there but could not be read: servers it held may be missing from `names`. */
+    let unreadable = listed === undefined;
+    /** Takes in servers the unread list held, from it if it reads now, else as `more` names them. */
+    const listRecover = (more: readonly string[]): void => {
+        names = [...new Set([...(listRead(input.listPath) ?? []), ...more, ...names])];
+    };
+    /** Written whole beside the list, then put in its place, so a quit or crash never cuts it. */
+    const listWrite = (): void => {
+        try {
+            const temporary = `${input.listPath}.tmp`;
+            writeFileSync(temporary, `${JSON.stringify(names)}\n`);
+            renameSync(temporary, input.listPath);
+        } catch (error) {
+            console.error("Happy Cloud servers could not be saved.", error);
+        }
+    };
     /** Each listed server's picture address, from the last list; only the account API's origin. */
     const images = new Map<string, string>();
     const servers = (): ReadonlyMap<string, string> =>
@@ -230,10 +247,9 @@ export function happyCloudCreate(input: {
         issued: OAuthCredential,
     ): DesktopServerSignInResult<string> => {
         if (!names.includes(name)) {
-            names = [...names, name];
-            void writeFile(input.listPath, `${JSON.stringify(names)}\n`).catch((error: unknown) =>
-                console.error("Happy Cloud servers could not be saved.", error),
-            );
+            if (unreadable) listRecover([]);
+            names = [...names.filter((entry) => entry !== name), name];
+            listWrite();
             input.sessions().directChanged();
         }
         const connectionId = happyCloudConnectionId(name);
@@ -433,6 +449,17 @@ export function happyCloudCreate(input: {
         },
         direct: {
             servers,
+            serversUnreadable: () => unreadable,
+            serversRecover(connectionIds) {
+                listRecover(
+                    connectionIds.flatMap((connectionId) => {
+                        const name = happyCloudServerNameOf(connectionId);
+                        return name === undefined ? [] : [name];
+                    }),
+                );
+                unreadable = false;
+                listWrite();
+            },
             ...(input.vault ? { vault: input.vault } : {}),
             refreshUrl: new URL("token", HAPPY_CLOUD_API_URL).href,
             refreshFetch: input.fetch,
@@ -689,10 +716,7 @@ export function happyCloudCreate(input: {
             const signedOut = signOut(connectionId);
             if (names.includes(name)) {
                 names = names.filter((entry) => entry !== name);
-                void writeFile(input.listPath, `${JSON.stringify(names)}\n`).catch(
-                    (error: unknown) =>
-                        console.error("Happy Cloud servers could not be saved.", error),
-                );
+                listWrite();
                 input.sessions().directChanged();
             }
             await signedOut;
@@ -934,7 +958,8 @@ function retryAfterRead(header: string | null, body: unknown): number {
         : 60;
 }
 
-function listRead(path: string): string[] {
+/** The names listed, none when there is no list yet, or `undefined` when it cannot be read. */
+function listRead(path: string): string[] | undefined {
     try {
         const parsed: unknown = JSON.parse(readFileSync(path, "utf8"));
         return Array.isArray(parsed)
@@ -942,9 +967,9 @@ function listRead(path: string): string[] {
                   (name): name is string =>
                       typeof name === "string" && happyCloudServerNameValid(name),
               )
-            : [];
-    } catch {
-        return [];
+            : undefined;
+    } catch (error) {
+        return (error as NodeJS.ErrnoException).code === "ENOENT" ? [] : undefined;
     }
 }
 

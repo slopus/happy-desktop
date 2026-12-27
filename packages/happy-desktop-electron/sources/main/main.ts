@@ -500,6 +500,8 @@ let quitStarted = false;
 /** How long quitting waits for the runtime, whose queue may hold a daemon that never answers. */
 const runtimeCloseMs = 8_000;
 let desktopUpdater: DesktopUpdater | undefined;
+/** The held sleep assertion, while the presented window asks for one. */
+let keepAwakeBlocker: number | undefined;
 /** Each workspace keeps its own network profile, including while its tabs are hidden. */
 const browserProxies = new Map<string, HappyAgentBrowser>();
 /** The isolated world inline guests are measured in, apart from the page's own. */
@@ -620,6 +622,7 @@ const supervisorHost = supervisorHostCreate({
     uid: process.getuid?.(),
     sessions: serverSessions,
     servers: () => happyCloud.direct.servers(),
+    serversUnreadable: () => happyCloud.direct.serversUnreadable?.() === true,
     computerName: hostname(),
     user: processUser(),
 });
@@ -998,6 +1001,33 @@ function browserProxySerial<T>(work: () => Promise<T>): Promise<T> {
     return next;
 }
 
+/** The open profile, marked as the one used last. */
+function browserProxyUse(partition: string): HappyAgentBrowser | undefined {
+    const browser = browserProxies.get(partition);
+    if (browser) {
+        browserProxies.delete(partition);
+        browserProxies.set(partition, browser);
+    }
+    return browser;
+}
+
+/**
+ * Makes room for one more profile by closing the one unused longest that shows
+ * no page. Only its connection goes: what its sites stored stays, and opening
+ * the profile again finds it.
+ */
+async function browserProxyRoomMake(): Promise<void> {
+    if (browserProxies.size < 128) return;
+    for (const [partition, browser] of browserProxies) {
+        if (partition === HappyAgentBrowser.localPartition || browser.guests().length > 0) continue;
+        browserProxies.delete(partition);
+        browser.close();
+        await browserProxyFailClosed(browser.session);
+        return;
+    }
+    throw new Error("Too many workspace browser profiles are open.");
+}
+
 async function browserProxyApply(request: DesktopBrowserProfileRequest): Promise<string> {
     const { agent: _agent, ...network } = request;
     // Whether the network is this computer's own is settled before the profile
@@ -1005,9 +1035,8 @@ async function browserProxyApply(request: DesktopBrowserProfileRequest): Promise
     const direct = await runtime.browserNetworkDirect(request, AbortSignal.timeout(10_000));
     return browserProxySerial(async () => {
         const partition = HappyAgentBrowser.partition(network, direct);
-        if (browserProxies.has(partition)) return partition;
-        if (browserProxies.size >= 128)
-            throw new Error("Too many workspace browser profiles are open.");
+        if (browserProxyUse(partition)) return partition;
+        await browserProxyRoomMake();
         const browserSession = electronSession.fromPartition(partition, { cache: true });
         await browserSessionConfigure(browserSession);
         let candidate: HappyAgentBrowser | undefined;
@@ -1055,7 +1084,7 @@ async function browserPreviewProfileOpen(
     request: DesktopBrowserPreviewRequest,
 ): Promise<DesktopBrowserPreviewProfile> {
     const partition = HappyAgentBrowser.previewPartition(request.connectionId, request.previewId);
-    const held = browserProxies.get(partition)?.pinned;
+    const held = browserProxyUse(partition)?.pinned;
     if (held) return { partition, origin: held.origin };
     const preview = await runtime.browserPreviewRead(
         request.connectionId,
@@ -1064,10 +1093,9 @@ async function browserPreviewProfileOpen(
     );
     if (!preview.open) throw new Error("This preview is closed.");
     return browserProxySerial(async () => {
-        const opened = browserProxies.get(partition)?.pinned;
+        const opened = browserProxyUse(partition)?.pinned;
         if (opened) return { partition, origin: opened.origin };
-        if (browserProxies.size >= 128)
-            throw new Error("Too many workspace browser profiles are open.");
+        await browserProxyRoomMake();
         const browserSession = electronSession.fromPartition(partition, { cache: true });
         await browserSessionConfigure(browserSession);
         try {
@@ -1613,6 +1641,12 @@ function windowGeometryRemember(window: BrowserWindow, store: DesktopWindowState
     remember();
 }
 
+function keepAwakeRelease(): void {
+    if (keepAwakeBlocker === undefined) return;
+    powerSaveBlocker.stop(keepAwakeBlocker);
+    keepAwakeBlocker = undefined;
+}
+
 /**
  * Follows the main window's document for what belongs to whoever presents
  * Happy: first-run setup, the profiler, and the Dock's mark.
@@ -1637,7 +1671,12 @@ function windowPresentationFollow(window: BrowserWindow): void {
         // with it, unless another window is already presenting and has set its
         // own; wiping that would leave the icon lying about the live window.
         const presenting = windowLifecycle.get();
-        if (!presenting || presenting.webContents.id === ownerId) dockBadgeClear();
+        if (!presenting || presenting.webContents.id === ownerId) {
+            dockBadgeClear();
+            // Nobody is left to say an agent has finished. A choice to always
+            // stay awake needs no window, and the next one says its own.
+            if (desktopConfigStore.get().keepAwake !== "on") keepAwakeRelease();
+        }
     };
     window.webContents.on("render-process-gone", cleanup);
     window.webContents.on("destroyed", cleanup);
@@ -3152,17 +3191,13 @@ void app
         // letting the display sleep, which is what "keep the computer awake"
         // means on every platform Electron runs on; the assertion dies with the
         // process, so quitting never leaves a machine that cannot sleep.
-        let keepAwakeBlocker: number | undefined;
         ipcMain.on(desktopIpc.keepAwakeSet, (event, raw: unknown) => {
             const presenting = windowLifecycle.get();
             if (!presenting || presenting.webContents !== event.sender) return;
             if (typeof raw !== "boolean") return;
             if (raw && keepAwakeBlocker === undefined)
                 keepAwakeBlocker = powerSaveBlocker.start("prevent-app-suspension");
-            else if (!raw && keepAwakeBlocker !== undefined) {
-                powerSaveBlocker.stop(keepAwakeBlocker);
-                keepAwakeBlocker = undefined;
-            }
+            else if (!raw) keepAwakeRelease();
         });
         ipcMain.handle(desktopIpc.mediaPreviewOpen, (event, raw: unknown) => {
             // Only a window this shell is presenting opens a preview window, so
@@ -3338,7 +3373,7 @@ app.on("second-instance", (_event, argv, _directory, launch) => {
 
 app.on("before-quit", (event) => {
     // Team-server sign-ins end with the app, by design.
-    serverSessions.close();
+    const sessionsClosed = serverSessions.close();
     if (quitting || !runtime) return;
     event.preventDefault();
     // Asked again while cleaning up, it is already on its way out.
@@ -3365,6 +3400,8 @@ app.on("before-quit", (event) => {
         deviceBridges.close(),
         // Its links end their sessions and its commands stop with the app.
         supervisorHost.close(),
+        // A Happy Cloud sign-in being refreshed now is kept with its new token.
+        sessionsClosed,
     ]).finally(() => {
         for (const proxy of browserProxies.values()) proxy.close();
         browserProxies.clear();
@@ -3382,6 +3419,7 @@ app.on("before-quit", (event) => {
         mediaPreviewWindow = undefined;
         mediaPreviewSubject = undefined;
         quitting = true;
-        if (!desktopUpdater?.install(false)) app.quit();
+        // Everything is closed by now, so an update that fails must not keep the app.
+        if (!desktopUpdater?.install(false, () => app.quit())) app.quit();
     });
 });

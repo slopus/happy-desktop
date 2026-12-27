@@ -64,7 +64,7 @@ const oauthErrorResponseSchema = Type.Object({
  * A failed OAuth sign-in or refresh.
  *
  * `code` is the authorization server's OAuth error, such as `invalid_grant`, or
- * one of this module's own: `state_mismatch`, `invalid_response`, `insecure_url`,
+ * one of this module's own: `state_mismatch`, `invalid_response`, `unreadable_response`, `insecure_url`,
  * `audience_mismatch`, `refresh_unavailable`, and `network_error`.
  */
 export class HappyAgentOAuthError extends Error {
@@ -292,11 +292,16 @@ async function requestTokens(
         throw new HappyAgentOAuthError("network_error", "The sign-in server could not be reached.");
     }
     let body: unknown;
+    let unreadable = false;
     try {
         body = await response.json();
     } catch {
         body = undefined;
+        // Cut short, or not the sign-in server's words at all, such as a
+        // network's own page: it says nothing about the sign-in. A 401 does.
+        unreadable = response.status !== 401;
     }
+    const invalid = unreadable ? "unreadable_response" : "invalid_response";
     if (!response.ok) {
         if (Value.Check(oauthErrorResponseSchema, body)) {
             throw new HappyAgentOAuthError(
@@ -305,13 +310,13 @@ async function requestTokens(
             );
         }
         throw new HappyAgentOAuthError(
-            "invalid_response",
+            invalid,
             `The sign-in server answered ${String(response.status)}.`,
         );
     }
     if (!Value.Check(oauthTokenResponseSchema, body)) {
         throw new HappyAgentOAuthError(
-            "invalid_response",
+            invalid,
             "The sign-in server returned an invalid token response.",
         );
     }

@@ -29,7 +29,8 @@ export interface HappyCloudVault {
      * protects them. Without one nothing is written, never plaintext.
      */
     available(): boolean;
-    read(): readonly HappyCloudStoredSession[];
+    /** What was kept, or `undefined` when a kept file is there but could not be read now. */
+    read(): readonly HappyCloudStoredSession[] | undefined;
     write(sessions: readonly HappyCloudStoredSession[]): void;
 }
 
@@ -53,12 +54,18 @@ export function happyCloudVaultCreate(input: {
     return {
         available,
         read() {
-            if (!available()) return [];
+            let encrypted: Buffer;
+            try {
+                encrypted = readFileSync(input.path);
+            } catch (error) {
+                return (error as NodeJS.ErrnoException).code === "ENOENT" ? [] : undefined;
+            }
+            if (!available()) return undefined;
             let plain: string;
             try {
-                plain = input.cipher.decryptString(readFileSync(input.path));
+                plain = input.cipher.decryptString(encrypted);
             } catch {
-                return [];
+                return undefined;
             }
             written = plain;
             try {

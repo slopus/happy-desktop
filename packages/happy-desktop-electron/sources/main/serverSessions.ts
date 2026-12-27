@@ -29,6 +29,16 @@ const REFRESH_MIN_MS = 10_000;
 /** A refresh that could not reach the server is tried again after this long, doubling. */
 const REFRESH_RETRY_MIN_MS = 5_000;
 const REFRESH_RETRY_MAX_MS = 5 * 60_000;
+/**
+ * Whether a refresh failed without the server refusing it: it was out of
+ * reach, or its answer could not be read. The token is kept and asked again;
+ * Happy Cloud takes one it already replaced for another 60 seconds.
+ */
+const refreshUnanswered = (error: unknown): boolean =>
+    error instanceof HappyAgentOAuthError &&
+    (error.code === "network_error" || error.code === "unreadable_response");
+/** How long quitting waits for refreshes already sent, whose answers replace the kept tokens. */
+const CLOSE_REFRESH_MS = 3_000;
 /** While anything is signed in or signing in, the roster is read again this often. */
 const ROSTER_WATCH_MS = 5_000;
 const SERVER_MOVED = "This server's address changed. Sign in again.";
@@ -64,6 +74,10 @@ export interface ServerSessionsDeps {
          * Each is listed, and wants a sign-in until it has one.
          */
         servers(): ReadonlyMap<string, string>;
+        /** Whether the list of them could not be read, so `servers` may miss some. */
+        serversUnreadable?(): boolean;
+        /** Lists again the servers these kept sign-ins are for, after an unreadable list. */
+        serversRecover?(connectionIds: readonly string[]): void;
         /**
          * The account sign-in: its ID, its address, and its method, which is
          * known rather than discovered, with how the browser's answer becomes
@@ -163,7 +177,11 @@ export interface ServerSessions extends HappyAgentRemoteAuthorization {
     tokens(): Readonly<Record<string, ServerRemoteCredential>>;
     get(): readonly ServerSessionSnapshot[];
     subscribe(listener: () => void): () => void;
-    close(): void;
+    /**
+     * Ends every sign-in here at once. Settles when the refreshes already sent
+     * have been answered and kept for the next launch, or after a short while.
+     */
+    close(): Promise<void>;
 }
 
 /**
@@ -211,6 +229,21 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
     let snapshot: readonly ServerSessionSnapshot[] = [];
     let tokens: Readonly<Record<string, ServerRemoteCredential>> = {};
     let closed = false;
+    let closing: Promise<void> | undefined;
+    /** Refreshes sent and not answered yet, by connection: each spends the token kept now. */
+    const refreshesSent = new Map<string, Promise<OAuthCredential>>();
+    const refreshSend = (
+        connectionId: string,
+        credential: OAuthCredential,
+    ): Promise<OAuthCredential> => {
+        const sent = refreshOAuthCredential(credential, { fetch: refreshFetch(connectionId) });
+        refreshesSent.set(connectionId, sent);
+        const settled = (): void => {
+            if (refreshesSent.get(connectionId) === sent) refreshesSent.delete(connectionId);
+        };
+        sent.then(settled, settled);
+        return sent;
+    };
     let rosterTimer: ReturnType<typeof setTimeout> | undefined;
     const direct = deps.direct;
     /**
@@ -232,6 +265,8 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
     const restoring = new Map<string, { timer?: ReturnType<typeof setTimeout> }>();
     /** Whether the kept sign-ins were read: until then nothing may overwrite them. */
     let restored = false;
+    /** The kept sign-ins are there but could not be read: nothing may erase them. */
+    let unreadable = false;
 
     /** Happy Cloud's own addresses: every added server, and the account. */
     const directServers = (): Map<string, string> => {
@@ -284,7 +319,14 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
     /** Keeps every Happy Cloud server's refresh token, and only those. */
     const vaultWrite = (): void => {
         if (!direct?.vault || !restored || closed) return;
-        const servers = direct.servers();
+        const kept = vaultKept();
+        // Left for the next launch to read, until there is a sign-in to keep instead.
+        if (unreadable && kept.length === 0) return;
+        unreadable &&= !direct.vault.available();
+        direct.vault.write(kept);
+    };
+    const vaultKept = (): readonly HappyCloudStoredSession[] => {
+        const servers = direct?.servers() ?? new Map<string, string>();
         const kept: HappyCloudStoredSession[] = [];
         for (const [connectionId, session] of [...sessions].sort(([a], [b]) =>
             a.localeCompare(b),
@@ -304,7 +346,7 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
         // One still being refreshed is kept as it was.
         for (const stored of restoreKept.values())
             if (restoring.has(stored.connectionId)) kept.push(stored);
-        direct.vault.write(kept);
+        return kept;
     };
     /** The kept sign-ins still being refreshed, as they were read. */
     const restoreKept = new Map<string, HappyCloudStoredSession>();
@@ -323,7 +365,7 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
             resource: stored.resource,
             serverUrl: stored.serverUrl,
         };
-        void refreshOAuthCredential(credential, { fetch: refreshFetch(stored.connectionId) }).then(
+        void refreshSend(stored.connectionId, credential).then(
             (fresh) => {
                 if (closed || !restoring.has(stored.connectionId)) return;
                 restoring.delete(stored.connectionId);
@@ -339,7 +381,7 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
             },
             (error: unknown) => {
                 if (closed || !restoring.has(stored.connectionId)) return;
-                if (error instanceof HappyAgentOAuthError && error.code === "network_error") {
+                if (refreshUnanswered(error)) {
                     const entry = restoring.get(stored.connectionId)!;
                     entry.timer = setTimeout(() => {
                         // Only a waiting entry has a timer, so a wake never sends
@@ -359,6 +401,28 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
                 publish();
             },
         );
+    };
+
+    /** Reads the kept sign-ins and starts refreshing each not signed in to since. */
+    const restoreRead = (): void => {
+        if (!direct?.vault) return;
+        const kept = direct.vault.read();
+        unreadable = kept === undefined;
+        if (kept && direct.serversUnreadable?.())
+            direct.serversRecover?.(kept.map((stored) => stored.connectionId));
+        const servers = directServers();
+        for (const stored of kept ?? []) {
+            if (
+                stored.connectionId === direct.account.connectionId ||
+                stored.refreshUrl !== direct.refreshUrl ||
+                servers.get(stored.connectionId) !== stored.serverUrl ||
+                sessions.has(stored.connectionId)
+            )
+                continue;
+            restoring.set(stored.connectionId, {});
+            restoreKept.set(stored.connectionId, stored);
+            restoreRun(stored, REFRESH_RETRY_MIN_MS);
+        }
     };
 
     const restoreDrop = (connectionId: string): void => {
@@ -471,6 +535,8 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
         endings.delete(connectionId);
         restoreDrop(connectionId);
         refreshSchedule(connectionId, session);
+        // Keeping this one writes the others over: they are read once more first.
+        if (unreadable) restoreRead();
         publish();
         return session;
     };
@@ -510,9 +576,7 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
                 if (sessions.get(connectionId) !== session) return undefined;
                 if (!directIs(connectionId)) rosterReconcile(servers);
                 if (sessions.get(connectionId) !== session) return undefined;
-                const credential = await refreshOAuthCredential(session.credential, {
-                    fetch: refreshFetch(connectionId),
-                });
+                const credential = await refreshSend(connectionId, session.credential);
                 if (sessions.get(connectionId) !== session) return undefined;
                 // A refreshed token for another server ends the sign-in like a refusal.
                 if (serverUrlNormalize(credential.serverUrl) !== session.serverUrl)
@@ -528,7 +592,7 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
                 return credentialOf(session);
             } catch (error) {
                 if (sessions.get(connectionId) !== session) return undefined;
-                if (error instanceof HappyAgentOAuthError && error.code === "network_error") {
+                if (refreshUnanswered(error)) {
                     // The token is kept; the server may simply be out of reach.
                     refreshSchedule(connectionId, session, session.retryDelay);
                     session.retryDelay = Math.min(session.retryDelay * 2, REFRESH_RETRY_MAX_MS);
@@ -857,21 +921,8 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
         },
         directRestore() {
             if (restored || closed || !direct?.vault) return;
-            const kept = direct.vault.available() ? direct.vault.read() : [];
             restored = true;
-            const servers = directServers();
-            for (const stored of kept) {
-                if (
-                    stored.connectionId === direct.account.connectionId ||
-                    stored.refreshUrl !== direct.refreshUrl ||
-                    servers.get(stored.connectionId) !== stored.serverUrl ||
-                    sessions.has(stored.connectionId)
-                )
-                    continue;
-                restoring.set(stored.connectionId, {});
-                restoreKept.set(stored.connectionId, stored);
-                restoreRun(stored, REFRESH_RETRY_MIN_MS);
-            }
+            restoreRead();
             publish();
         },
         directKept: () => direct?.vault?.available() === true,
@@ -906,6 +957,30 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
             return () => listeners.delete(listener);
         },
         close() {
+            if (closing) return closing;
+            let kept = restored ? vaultKept() : [];
+            const saved = [...refreshesSent].map(([connectionId, sent]) =>
+                sent.then(
+                    ({ refreshToken, serverUrl }) => {
+                        if (!refreshToken) return;
+                        const next = kept.map((stored) =>
+                            stored.connectionId === connectionId && stored.serverUrl === serverUrl
+                                ? { ...stored, refreshToken }
+                                : stored,
+                        );
+                        if (!next.some((stored, index) => stored !== kept[index])) return;
+                        kept = next;
+                        direct?.vault?.write(kept);
+                    },
+                    () => undefined,
+                ),
+            );
+            closing = Promise.race([
+                Promise.all(saved).then(() => undefined),
+                new Promise<void>((resolve) => {
+                    if (saved.length > 0) setTimeout(resolve, CLOSE_REFRESH_MS).unref?.();
+                }),
+            ]);
             closed = true;
             if (rosterTimer) clearTimeout(rosterTimer);
             rosterTimer = undefined;
@@ -917,6 +992,7 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
             sessions.clear();
             endings.clear();
             listeners.clear();
+            return closing;
         },
     };
 }
