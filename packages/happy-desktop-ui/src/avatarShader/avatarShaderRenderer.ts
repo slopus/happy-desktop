@@ -107,6 +107,7 @@ class AvatarShaderRenderer {
     readonly #entries = new Map<HTMLCanvasElement, Entry>();
     readonly #byId = new Map<number, Entry>();
     readonly #intersection: IntersectionObserver | undefined;
+    readonly #near: IntersectionObserver | undefined;
     readonly #resize: ResizeObserver | undefined;
     /** Undefined until first needed; null where there is none or it cannot draw. */
     #worker: Worker | null | undefined;
@@ -135,6 +136,24 @@ class AvatarShaderRenderer {
                       }
                       this.#wake();
                   })
+                : undefined;
+        // Chromium gives every painted canvas a layer of its own and goes through them all on
+        // every frame of the window, so a few hundred in a long sidebar cost each frame most of
+        // its time. One scrolled well out of sight is not painted. A canvas with no box keeps
+        // as it is: it is not painted either, and must not show up blank when it gets one.
+        this.#near =
+            typeof view.IntersectionObserver === "function" &&
+            "scrollMargin" in view.IntersectionObserver.prototype
+                ? new view.IntersectionObserver(
+                      (records) => {
+                          for (const { target, isIntersecting, boundingClientRect } of records)
+                              if (isIntersecting || boundingClientRect.width > 0)
+                                  (target as HTMLCanvasElement).style.visibility = isIntersecting
+                                      ? ""
+                                      : "hidden";
+                      },
+                      { scrollMargin: "50%" },
+                  )
                 : undefined;
         this.#resize =
             typeof view.ResizeObserver === "function"
@@ -183,12 +202,15 @@ class AvatarShaderRenderer {
         this.#entries.set(canvas, entry);
         this.#byId.set(entry.id, entry);
         this.#intersection?.observe(canvas);
+        this.#near?.observe(canvas);
         this.#resize?.observe(canvas, { box: "device-pixel-content-box" });
         this.#wake();
         return () => {
             this.#entries.delete(canvas);
             this.#byId.delete(entry.id);
             this.#intersection?.unobserve(canvas);
+            this.#near?.unobserve(canvas);
+            canvas.style.visibility = "";
             this.#resize?.unobserve(canvas);
             if (this.#entries.size === 0) this.#stop();
         };

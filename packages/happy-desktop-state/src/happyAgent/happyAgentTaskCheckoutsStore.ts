@@ -1,17 +1,14 @@
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
-import type {
-    HappyAgentCheckout,
-    HappyAgentCheckoutsSnapshot,
-    HappyAgentCheckoutsStore,
+import {
+    happyAgentCheckoutSync,
+    type HappyAgentCheckout,
+    type HappyAgentCheckoutsSnapshot,
+    type HappyAgentCheckoutsStore,
 } from "./happyAgentCheckoutsStore.js";
 import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
-
-const RETRY_MS = 5_000;
-/** What can add an agent or a computer to a task's tree, as the server announces it. */
-const TREE_EVENTS = ["checkout.updated", "checkout.deleted", "repository.updated"] as const;
 
 /** What the server says about a task's tree: whose checkouts are in it, and on which computer. */
 type Tree =
@@ -39,7 +36,8 @@ function treeRead(answer: unknown): Tree {
     const agentIds: string[] = [];
     const computers = new Map<string, string>();
     const repositories = recordOf(answer)?.repositories;
-    for (const repository of Array.isArray(repositories) ? repositories : []) {
+    if (!Array.isArray(repositories)) throw new Error("Missing task repositories");
+    for (const repository of repositories) {
         const checkouts = recordOf(repository)?.checkouts;
         for (const entry of Array.isArray(checkouts) ? checkouts : []) {
             const checkout = recordOf(entry);
@@ -82,10 +80,7 @@ export function happyAgentTaskCheckoutsStoreCreate(deps: {
     const named = new WeakMap<HappyAgentCheckout, HappyAgentCheckout>();
     let tree: Tree = { status: "loading" };
     let disposed = false;
-    let reading = false;
-    let readAgain = false;
-    let retry: ReturnType<typeof setTimeout> | undefined;
-    let follow: AbortController | undefined;
+    let unfollow: (() => void) | undefined;
     let sources: readonly HappyAgentCheckoutsSnapshot[] = [];
     let sourceTree: Tree = tree;
     let snapshot: HappyAgentCheckoutsSnapshot = { status: "loading", checkouts: [] };
@@ -155,6 +150,7 @@ export function happyAgentTaskCheckoutsStoreCreate(deps: {
         const unchanged =
             checkouts.length === previous.length &&
             checkouts.every((checkout, i) => checkout === previous[i]);
+        if (unchanged && snapshot.status === status && snapshot.error === error) return snapshot;
         snapshot = {
             status,
             ...(error === undefined ? {} : { error }),
@@ -164,90 +160,35 @@ export function happyAgentTaskCheckoutsStoreCreate(deps: {
     };
 
     const treeSet = (next: Tree): void => {
+        const before = snapshot;
         tree = next;
         agentsFollow();
-        notify();
+        if (get() !== before) notify();
     };
 
-    const read = async (): Promise<void> => {
-        if (root === undefined) {
-            treeSet({ status: "unsupported" });
-            return;
-        }
-        let answer: unknown;
+    const read = async (signal: AbortSignal): Promise<Tree> => {
+        if (root === undefined) return { status: "unsupported" };
         try {
-            answer = await deps.request(
-                "GET",
-                `v0/agents/${encodeURIComponent(root)}/repositories`,
+            return treeRead(
+                await deps.request(
+                    "GET",
+                    `v0/agents/${encodeURIComponent(root)}/repositories`,
+                    undefined,
+                    undefined,
+                    signal,
+                ),
             );
         } catch (error) {
             // A server from before task-wide repositories has no such route.
-            if (error instanceof HappyCloudRequestRefusal && error.status === 404) {
-                if (!disposed) treeSet({ status: "unsupported" });
-                return;
-            }
+            if (error instanceof HappyCloudRequestRefusal && error.status === 404)
+                return { status: "unsupported" };
             throw error;
         }
-        if (!disposed) treeSet(treeRead(answer));
-    };
-
-    /** `hint` is news that may postdate a read in flight. */
-    function load(hint = true): void {
-        if (disposed || listeners.size === 0) return;
-        if (reading) {
-            if (hint) readAgain = true;
-            return;
-        }
-        if (retry !== undefined) clearTimeout(retry);
-        retry = undefined;
-        reading = true;
-        readAgain = false;
-        void read()
-            .catch(() => {
-                // The agents already known stay listed while the tree is asked again.
-                if (disposed) return;
-                retry ??= setTimeout(() => {
-                    retry = undefined;
-                    load();
-                }, RETRY_MS);
-            })
-            .finally(() => {
-                reading = false;
-                if (readAgain) load();
-            });
-    }
-
-    const followStart = (): void => {
-        if (follow || disposed) return;
-        const active = new AbortController();
-        follow = active;
-        void (async () => {
-            let greeted = false;
-            for await (const input of deps.sync.follow({
-                signal: active.signal,
-                events: [...TREE_EVENTS],
-            })) {
-                const greeting = !greeted;
-                greeted = true;
-                // The first read was sent after this subscription was installed.
-                if (input.kind === "error" || (greeting && input.kind !== "update")) continue;
-                if (
-                    input.kind === "update" &&
-                    input.update.kind !== "event" &&
-                    input.update.kind !== "state_lost"
-                )
-                    continue;
-                // Events are hints: the tree is read again rather than patched.
-                load();
-            }
-        })().catch(() => undefined);
     };
 
     const stop = (): void => {
-        follow?.abort();
-        follow = undefined;
-        if (retry !== undefined) clearTimeout(retry);
-        retry = undefined;
+        unfollow?.();
+        unfollow = undefined;
         agentsFollow();
     };
 
@@ -258,9 +199,12 @@ export function happyAgentTaskCheckoutsStoreCreate(deps: {
             listeners.add(listener);
             if (listeners.size === 1) {
                 agentsFollow();
-                followStart();
-                // Subscribing during React's commit never publishes synchronously.
-                queueMicrotask(() => load(false));
+                unfollow = happyAgentCheckoutSync({
+                    sync: deps.sync,
+                    scope: "tree",
+                    read,
+                    received: treeSet,
+                });
             }
             return () => {
                 listeners.delete(listener);

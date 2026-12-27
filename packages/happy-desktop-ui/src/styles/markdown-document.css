@@ -43,13 +43,17 @@
 }
 
 /* Block children stack on one rhythm rather than on their intrinsic margins,
-   so a document made of paragraphs and one made of lists read the same. */
+   so a document made of paragraphs and one made of lists read the same.
+
+   Never `* + *` or `h1 + *`: with no class, ID or attribute left of the `+`,
+   Chromium restyles every later sibling, and all it holds, when an element is
+   inserted anywhere in the app, such as the whole sidebar on each press. */
 .happy-markdown-document__body > * {
     margin: 0;
     min-width: 0;
 }
 
-.happy-markdown-document__body > * + * {
+.happy-markdown-document__body > :where(:not(:first-child)) {
     margin-top: 16px;
 }
 
@@ -69,12 +73,7 @@
 /* A heading opens a section, so it takes more air above it than the rhythm
    between siblings gives. The first block in the document is not opening
    anything and keeps the article's own top gutter. */
-.happy-markdown-document__body > h1 + *,
-.happy-markdown-document__body > h2 + *,
-.happy-markdown-document__body > h3 + *,
-.happy-markdown-document__body > h4 + *,
-.happy-markdown-document__body > h5 + *,
-.happy-markdown-document__body > h6 + * {
+.happy-markdown-document__body > :where(.happy-markdown-document__heading) + * {
     margin-top: 8px;
 }
 

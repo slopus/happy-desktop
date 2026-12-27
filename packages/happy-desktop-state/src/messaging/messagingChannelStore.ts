@@ -1210,11 +1210,14 @@ export function happyMessagingChannelStoreCreate(
             signal,
             async () => {
                 try {
-                    const answer = messagingRecordOf(await deps.request("GET", path));
-                    const members = messagingMembersRead(
-                        await deps.request("GET", `${path}/members`),
-                    );
-                    return { answer, members };
+                    const [answer, members] = await Promise.all([
+                        deps.request("GET", path),
+                        deps.request("GET", `${path}/members`),
+                    ]);
+                    return {
+                        answer: messagingRecordOf(answer),
+                        members: messagingMembersRead(members),
+                    };
                 } catch (error) {
                     if (happyMessagingMissing(error)) return undefined;
                     throw error;
@@ -1427,6 +1430,16 @@ export function happyMessagingChannelStoreCreate(
                                 change,
                                 authoritative.has(change.messageId as HappyMessagingMessageId),
                             );
+                        break;
+                    }
+                    case "messaging.read.updated": {
+                        const read = messagingReadStateRead(messagingRecordOf(event.payload)?.read);
+                        // A channel on its way may predate it, and is what a visit waits for.
+                        if (!read || channelReading || snapshot.membership === null) channelRead();
+                        else {
+                            readTake(read);
+                            republish();
+                        }
                         break;
                     }
                     default:

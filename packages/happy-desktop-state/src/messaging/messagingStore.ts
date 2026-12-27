@@ -628,6 +628,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
         follow = active;
         void (async () => {
             let greeted = false;
+            let dropped = false;
             for await (const input of deps.sync.follow({
                 signal: active.signal,
                 events: [...HAPPY_MESSAGING_EVENT_TYPES, "config.updated"],
@@ -638,14 +639,34 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                 if (input.kind === "error" || (greeting && input.kind !== "update")) continue;
                 if (input.kind === "update") {
                     const kind = input.update.kind;
-                    if (kind !== "event" && kind !== "connected" && kind !== "state_lost") continue;
+                    if (kind === "disconnected" || kind === "state_lost") dropped = true;
+                    // The feed's first connection replays from what was already read.
+                    if (kind !== "event" && (kind !== "connected" || !dropped)) continue;
+                    // It carries the whole read state; a list on its way may predate it.
+                    if (kind === "event" && !reading) {
+                        const { type, payload } = input.update.event as {
+                            readonly type: string;
+                            readonly payload?: unknown;
+                        };
+                        const change = messagingRecordOf(payload);
+                        const read = messagingReadStateRead(change?.read);
+                        const entry = joined.get(change?.channelId as HappyMessagingChannelId);
+                        if (type === "messaging.read.updated" && read && entry) {
+                            joined = new Map(joined).set(entry.channel.id, { ...entry, read });
+                            republish();
+                            continue;
+                        }
+                    }
                     // The server's flags may have changed; the list has not.
                     if (kind === "event" && input.update.event.type === "config.updated") {
                         voiceCallsRead();
                         continue;
                     }
                 }
-                if (input.kind !== "update" || input.update.kind !== "event") voiceCallsRead();
+                if (input.kind !== "update" || input.update.kind !== "event") {
+                    dropped = false;
+                    voiceCallsRead();
+                }
                 load();
             }
         })().catch(() => undefined);

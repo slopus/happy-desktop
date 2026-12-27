@@ -125,6 +125,11 @@ const WORKSPACE_MEMORY_PREFIX = "happy.happy-agent.workspace-memory.v1:";
 const STICKERS_AVAILABLE_PREFIX = "happy.happy-agent.stickers-available.v1:";
 const SERVER_PROJECTS_ORDER_PREFIX = "happy.happy-cloud.server-projects-order.v1:";
 const RETRY_MS = 1_000;
+/**
+ * The longest the first sidebar waits for its channels, which stand above its tasks: drawn
+ * without them, every task row moves down when they land.
+ */
+const CHANNELS_FIRST_MS = 300;
 /** Every conversation the sidebar lists is read ahead, so none opens on a loading transcript. */
 const PRELOADED_SESSIONS = Number.POSITIVE_INFINITY;
 
@@ -1143,6 +1148,7 @@ export function happyAgentConnectionOpen(input: {
         return besideWorkspace;
     };
     let modelsLoading = false;
+    let channelsFirst: Promise<void> | undefined;
     const modelsLoad = (): void => {
         retry = undefined;
         const startup = onboarding.get();
@@ -1209,6 +1215,18 @@ export function happyAgentConnectionOpen(input: {
                 },
             });
             workspaceKeepWarm = workspace.subscribe(() => undefined);
+            // The channel list is followed with no sidebar showing it, so a
+            // person's message is heard on a server that is not selected; read
+            // beside the models, it is there when the tasks are.
+            const messaging = input.deps.messagingMessageArrived ? client.messaging() : undefined;
+            if (messaging)
+                channelsFirst = new Promise((resolve) => {
+                    const settled = (): void => {
+                        if (messaging.get().status !== "loading") resolve();
+                    };
+                    accountKeepWarm.push(messaging.subscribe(settled));
+                    setTimeout(resolve, CHANNELS_FIRST_MS);
+                });
         }
         const preparedWorkspace = workspace;
         modelsLoading = true;
@@ -1217,8 +1235,8 @@ export function happyAgentConnectionOpen(input: {
             message: "Loading model catalog",
             source: "catalog",
         });
-        void client.models.load().then(
-            (modelSnapshot) => {
+        void Promise.all([client.models.load(), channelsFirst]).then(
+            ([modelSnapshot]) => {
                 modelsLoading = false;
                 if (disposed) return;
                 accountKeepWarm.push(cloudStore.subscribe(() => undefined));
@@ -1376,12 +1394,6 @@ export function happyAgentConnectionOpen(input: {
                 // failure card's switch name the right account on the first frame.
                 const providerUsage = session.providerUsage;
                 if (providerUsage) accountKeepWarm.push(providerUsage.subscribe(() => undefined));
-                // The channel list is followed with no sidebar showing it, so a
-                // person's message is heard on a server that is not selected.
-                const messaging = input.deps.messagingMessageArrived
-                    ? client.messaging()
-                    : undefined;
-                if (messaging) accountKeepWarm.push(messaging.subscribe(() => undefined));
                 // Whether the person is at this window is said from here on, so
                 // Happy Cloud knows it on Home and Settings too, with no chat open.
                 session.viewers.presenceFollow();

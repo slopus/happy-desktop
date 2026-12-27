@@ -713,7 +713,11 @@ const headingOverride = (
     tag: "h1" | "h2" | "h3" | "h4" | "h5" | "h6",
 ): NonNullable<Components[typeof tag]> => {
     const DocumentHeading = ({ children, ...props }: { children?: ReactNode }) =>
-        createElement(tag, sourceOffsetOf(props), children);
+        createElement(
+            tag,
+            { ...sourceOffsetOf(props), className: "happy-markdown-document__heading" },
+            children,
+        );
     return DocumentHeading as NonNullable<Components[typeof tag]>;
 };
 

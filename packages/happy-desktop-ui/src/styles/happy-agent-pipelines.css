@@ -1471,7 +1471,7 @@
     line-height: 18px;
 }
 
-.happy-pipeline-log__message .happy-markdown-document__body > * + * {
+.happy-pipeline-log__message .happy-markdown-document__body > :where(:not(:first-child)) {
     margin-top: 6px;
 }
 

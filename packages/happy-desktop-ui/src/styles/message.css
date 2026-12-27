@@ -1308,7 +1308,7 @@ button.happy-message__forwarded:focus-visible {
     min-width: 0;
 }
 
-.happy-message__body--markdown > * + * {
+.happy-message__body--markdown > :where(:not(:first-child)) {
     margin-top: 8px;
 }
 
@@ -1335,7 +1335,7 @@ button.happy-message__forwarded:focus-visible {
     min-width: 0;
 }
 
-.happy-message__body--plain > * + * {
+.happy-message__body--plain > :where(:not(:first-child)) {
     margin-top: 8px;
 }
 
@@ -1542,7 +1542,7 @@ button.happy-message__forwarded:focus-visible {
     margin-bottom: 0;
 }
 
-.happy-message__body--markdown li > * + * {
+.happy-message__body--markdown li > :where(:not(:first-child)) {
     margin-top: 6px;
 }
 
@@ -1823,7 +1823,7 @@ button.happy-message__forwarded:focus-visible {
     margin-bottom: 0;
 }
 
-.happy-message__body--markdown blockquote > * + * {
+.happy-message__body--markdown blockquote > :where(:not(:first-child)) {
     margin-top: 8px;
 }
 

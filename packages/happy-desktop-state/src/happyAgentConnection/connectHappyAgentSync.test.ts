@@ -2513,23 +2513,25 @@ it("reads ahead again when the sidebar scrolls, letting go of rows that left the
     await vi.waitFor(() => expect(daemon.callCount("getMessages")).toBe(5));
 });
 
-it("starts a read-ahead pass over when the sidebar scrolls during it, after the load in flight", async () => {
-    const { connection, daemon } = harnessOpen(undefined, { preloadedSessions: 3 });
+it("starts a read-ahead pass over when the sidebar scrolls during it, after the loads in flight", async () => {
+    const { connection, daemon } = harnessOpen(undefined, { preloadedSessions: 6 });
     const project = daemon.projectSeed({ id: "project-a" });
-    const agentIds = ["agent-1", "agent-2", "agent-3", "agent-4", "agent-5", "agent-6", "agent-7"];
+    const agentIds = Array.from({ length: 12 }, (_, index) => `agent-${String(index + 1)}`);
     for (const id of agentIds) daemon.agentSeed(project.id, { id });
     const groups = groupsWatch(connection);
     await vi.waitFor(() => expect(groups.state.connection).toBe("live"));
 
     const releaseHistory = daemon.pause("getMessages");
     connection.sidebarRowsUpdate({ agentIds, firstVisible: 0, lastVisible: 0 });
-    await vi.waitFor(() => expect(daemon.callCount("getMessages")).toBe(1));
-    connection.sidebarRowsUpdate({ agentIds, firstVisible: 6, lastVisible: 6 });
-    releaseHistory();
     await vi.waitFor(() => expect(daemon.callCount("getMessages")).toBe(4));
+    connection.sidebarRowsUpdate({ agentIds, firstVisible: 11, lastVisible: 11 });
+    releaseHistory();
+    await vi.waitFor(() => expect(daemon.callCount("getMessages")).toBe(10));
     await new Promise((resolve) => setTimeout(resolve, 5));
-    // The rows of the first ranking after the one in flight were never read.
-    expect(historyReads(daemon)).toEqual(["agent-1", "agent-7", "agent-6", "agent-5"]);
+    // The rows of the first ranking after the four in flight were never read.
+    expect(historyReads(daemon)).toEqual(
+        [1, 2, 3, 4, 12, 11, 10, 9, 8, 7].map((index) => `agent-${String(index)}`),
+    );
 });
 
 it("keeps an open session's question current while another loads in the background", async () => {

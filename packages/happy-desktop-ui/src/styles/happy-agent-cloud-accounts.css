@@ -350,7 +350,7 @@
     color: var(--text-secondary);
 }
 
-.happy-agent-cloud-account__drag > * + * {
+.happy-agent-cloud-account__drag > :where(:not(:first-child)) {
     margin-top: -12px;
 }
 

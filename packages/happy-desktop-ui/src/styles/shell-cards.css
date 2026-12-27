@@ -191,20 +191,14 @@
     box-shadow: none;
 }
 
-/* Split, each of a task layout's panes is a card. */
-.happy-task-layout:has(
-        > .happy-task-layout__pane[data-pane="side"]:not([data-collapsed], [data-floating])
-    )
+/* Split, each of a task layout's panes is a card. Not `:has()` on the side
+   pane: every row a transcript mounts would restyle all the layout holds. */
+.happy-task-layout:not([data-side-collapsed])
     > .happy-task-layout__pane:not([data-collapsed], [data-floating]) {
     overflow: hidden;
     border-radius: var(--happy-shell-card-radius);
     background: var(--happy-shell-card);
     box-shadow: var(--happy-shell-card-shadow);
-}
-
-.happy-task-layout
-    > .happy-task-layout__pane[data-pane="side"]:not([data-collapsed], [data-floating]) {
-    background: var(--happy-shell-card-side);
 }
 
 /* Inside a card the tab band and body take the card's own fill. */

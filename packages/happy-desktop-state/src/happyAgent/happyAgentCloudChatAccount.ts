@@ -5,7 +5,7 @@ import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
-import { happyAgentUserError } from "./happyAgentSupport.js";
+import { deepEqual, happyAgentNetworkFailed, happyAgentUserError } from "./happyAgentSupport.js";
 
 /**
  * One account of a Happy Cloud connection, as a chat names it. A private
@@ -238,19 +238,15 @@ export function happyAgentCloudChatAccountStoreCreate(deps: {
 }): HappyAgentCloudChatAccountStore {
     const store = createStore<HappyAgentCloudChatAccountSnapshot>(() => LOADING);
     const path = `v0/agents/${encodeURIComponent(deps.agentId)}/account`;
-    const listeners = new Set<() => void>();
+    const subscriptions = new Set<() => void>();
     let disposed = false;
-    let reading = false;
+    let reading: AbortController | undefined;
     let readAgain = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let follow: AbortController | undefined;
     /** Requests go one after another, so the last one asked for is the one that stays. */
     let mutations: Promise<void> = Promise.resolve();
     let mutating = 0;
-    /** Counts requests sent and settled, so a read tells whether one crossed it. */
-    let crossings = 0;
-    /** A read was let go for crossing a request: another follows once none is out. */
-    let readOwed = false;
     /** What the server last said was requested, which a refused request falls back to. */
     let confirmed: HappyAgentCloudAccountTarget | null = null;
     /** Why the last request failed, kept through the read that follows it. */
@@ -260,75 +256,90 @@ export function happyAgentCloudChatAccountStoreCreate(deps: {
         if (disposed) return;
         const state = stateRead(answer);
         confirmed = state.requested;
-        store.setState({ status: "ready", ...state, ...(failure ? { error: failure } : {}) }, true);
+        const next = { status: "ready", ...state, ...(failure ? { error: failure } : {}) } as const;
         failure = undefined;
+        if (!deepEqual(store.getState(), next)) store.setState(next, true);
     };
 
-    const read = async (): Promise<void> => {
-        const before = crossings;
-        let answer: unknown;
-        try {
-            answer = await deps.request("GET", path);
-        } catch (error) {
-            // A cluster from before account pinning has no such route.
-            if (error instanceof HappyCloudRequestRefusal && error.status === 404) {
-                if (!disposed) store.setState(UNSUPPORTED, true);
-                return;
-            }
-            throw error;
-        }
-        // A request answered after this read was sent says more than it does.
-        if (before === crossings && mutating === 0) adopt(answer);
-        else if (mutating === 0) readAgain = true;
-        else readOwed = true;
+    const readCancel = (): void => {
+        clearTimeout(retry);
+        reading?.abort();
+        reading = undefined;
     };
 
-    function load(hint = true): void {
-        if (disposed || listeners.size === 0) return;
-        if (reading) {
-            if (hint) readAgain = true;
+    async function load(): Promise<void> {
+        if (!follow) return;
+        if (reading || mutating) {
+            readAgain = true;
             return;
         }
-        if (retry !== undefined) clearTimeout(retry);
-        retry = undefined;
-        reading = true;
         readAgain = false;
-        void read()
-            .catch((error: unknown) => {
-                if (disposed) return;
+        clearTimeout(retry);
+        const request = new AbortController();
+        const { signal } = request;
+        reading = request;
+        const deadline = setTimeout(
+            () => request.abort(new Error(happyAgentNetworkFailed())),
+            15_000,
+        );
+        try {
+            const aborted = new Promise<never>((_, reject) =>
+                signal.addEventListener("abort", () => reject(signal.reason), { once: true }),
+            );
+            const get = deps.request("GET", path, undefined, undefined, signal);
+            const answer = await Promise.race([get, aborted]);
+            if (!signal.aborted) adopt(answer);
+        } catch (error) {
+            if (reading !== request) return;
+            if (error instanceof HappyCloudRequestRefusal && error.status === 404)
+                store.setState(UNSUPPORTED, true);
+            else {
+                retry = setTimeout(() => void load(), RETRY_MS);
                 store.setState({ error: happyAgentUserError(error) });
-                retry ??= setTimeout(() => {
-                    retry = undefined;
-                    load();
-                }, RETRY_MS);
-            })
-            .finally(() => {
-                reading = false;
-                if (readAgain) load();
-            });
+            }
+        } finally {
+            clearTimeout(deadline);
+            if (reading === request) {
+                reading = undefined;
+                if (readAgain) void load();
+            }
+        }
     }
 
     const followStart = (): void => {
-        if (follow || disposed) return;
         const active = new AbortController();
         follow = active;
         void (async () => {
+            let first = true;
             for await (const input of deps.sync.follow({
                 signal: active.signal,
-                events: [...ACCOUNT_EVENTS],
+                events: ACCOUNT_EVENTS,
             })) {
-                if (input.kind !== "update") continue;
-                const update = input.update;
-                // Events are hints: this chat's own say its account may have moved, and it is read again.
-                if (update.kind === "state_lost") load();
-                else if (
-                    update.kind === "event" &&
-                    "agentId" in update.event.payload &&
-                    update.event.payload.agentId === deps.agentId
-                )
-                    load();
+                if (active.signal.aborted) return;
+                const greeting = first;
+                first = false;
+                if (input.kind === "error" || (greeting && input.kind === "reconcile")) continue;
+                if (input.kind === "update" && input.update.kind === "event") {
+                    const { payload } = input.update.event;
+                    if (!("agentId" in payload) || payload.agentId !== deps.agentId) continue;
+                } else {
+                    if (input.kind === "update" && input.update.kind !== "state_lost") continue;
+                    // Bootstrap and discarded hints supersede even a read still in flight.
+                    readCancel();
+                }
+                void load();
             }
         })().catch(() => undefined);
+        // The mount read covers the greeting, outside React's commit.
+        queueMicrotask(() => {
+            if (!active.signal.aborted && !reading) void load();
+        });
+    };
+
+    const followStop = (): void => {
+        follow?.abort();
+        follow = undefined;
+        readCancel();
     };
 
     const mutate = (
@@ -341,7 +352,7 @@ export function happyAgentCloudChatAccountStoreCreate(deps: {
         store.setState({ ...rest, requested: optimistic }, true);
         failure = undefined;
         mutating += 1;
-        crossings += 1;
+        readCancel();
         mutations = mutations.then(async () => {
             try {
                 const answer = await send();
@@ -350,13 +361,13 @@ export function happyAgentCloudChatAccountStoreCreate(deps: {
                 else {
                     confirmed = optimistic;
                     // DELETE may answer with nothing; the next read then says where the chat is.
-                    readOwed = true;
+                    readAgain = true;
                 }
             } catch (error) {
                 if (disposed) return;
                 const now = store.getState();
                 // The server may have taken it before the answer was lost.
-                readOwed = true;
+                readAgain = true;
                 failure = happyAgentUserError(error);
                 store.setState({
                     // Only the request this one set is taken back; a later one stays.
@@ -364,12 +375,7 @@ export function happyAgentCloudChatAccountStoreCreate(deps: {
                     error: failure,
                 });
             } finally {
-                mutating -= 1;
-                crossings += 1;
-                if (mutating === 0 && readOwed) {
-                    readOwed = false;
-                    load();
-                }
+                if (--mutating === 0 && readAgain) void load();
             }
         });
     };
@@ -378,21 +384,12 @@ export function happyAgentCloudChatAccountStoreCreate(deps: {
         get: () => store.getState(),
         subscribe(listener) {
             if (disposed) return () => undefined;
-            listeners.add(listener);
-            const unsubscribe = store.subscribe(listener);
-            if (listeners.size === 1) {
-                followStart();
-                // Subscribing during React's commit never publishes synchronously.
-                queueMicrotask(() => load(false));
-            }
+            const unsubscribe = store.subscribe(() => listener());
+            subscriptions.add(unsubscribe);
+            if (subscriptions.size === 1) followStart();
             return () => {
                 unsubscribe();
-                listeners.delete(listener);
-                if (listeners.size > 0) return;
-                follow?.abort();
-                follow = undefined;
-                if (retry !== undefined) clearTimeout(retry);
-                retry = undefined;
+                if (subscriptions.delete(unsubscribe) && !subscriptions.size) followStop();
             };
         },
         accountRequest(target) {
@@ -406,11 +403,9 @@ export function happyAgentCloudChatAccountStoreCreate(deps: {
         },
         [Symbol.dispose]() {
             disposed = true;
-            follow?.abort();
-            follow = undefined;
-            if (retry !== undefined) clearTimeout(retry);
-            retry = undefined;
-            listeners.clear();
+            followStop();
+            for (const unsubscribe of subscriptions) unsubscribe();
+            subscriptions.clear();
         },
     };
 }

@@ -245,7 +245,13 @@ export function happyAgentSyncCreate() {
                         connected
                     )
                         receive({ kind: "update", update: connected });
-                    if (connectionUpdate) receive({ kind: "update", update: connectionUpdate });
+                    // The reconcile above already has everything else read once; a connection
+                    // that came first would have it all read a second time.
+                    if (
+                        connectionUpdate &&
+                        (connectionUpdate !== connected || documents || viewers)
+                    )
+                        receive({ kind: "update", update: connectionUpdate });
                 }
                 while (!closed && !signal.aborted) {
                     const next = queue.shift();

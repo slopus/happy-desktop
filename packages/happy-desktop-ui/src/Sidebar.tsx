@@ -1186,7 +1186,7 @@ interface SidebarDrag {
     /** Set when the drag rearranges one row's children rather than the top level. */
     readonly parentId?: string;
     /** Slots a drop may not land in because it would hide a row on screen. */
-    readonly blocked?: readonly boolean[];
+    readonly blocked?: () => readonly boolean[];
     /** False until the pointer passes the threshold, so a click still selects. */
     readonly moved: boolean;
     /**
@@ -1546,8 +1546,8 @@ function dragSlotsBlocked(
 
 /** The slot a drag lands in: the one under the pointer, or the nearest open one short of it. */
 function dragSlotOpen(drag: SidebarDrag, to: number): number {
-    const blocked = drag.blocked;
-    if (!blocked) return to;
+    if (to === drag.from || !drag.blocked) return to;
+    const blocked = drag.blocked();
     const step = to > drag.from ? -1 : 1;
     while (to !== drag.from && blocked[to]) to += step;
     return to;
@@ -4825,16 +4825,12 @@ export function Sidebar(props: SidebarProps) {
         // Scripted PointerEvents have no browser-owned pointer to capture.
         if (event.isTrusted) event.currentTarget.setPointerCapture(event.pointerId);
         const peers = units.map((unit) => items[unit[0]!]!.id);
-        const blocked =
-            parentId === undefined && !across
-                ? dragSlotsBlocked(
-                      listItemsOf(listId) ?? items,
-                      peers,
-                      blockIndex,
-                      sections.find((section) => section.id === listId)?.itemsRequireHeading ===
-                          true,
-                  )
-                : undefined;
+        const all = listItemsOf(listId) ?? items;
+        const headed = sections.find((section) => section.id === listId)?.itemsRequireHeading;
+        let slots: readonly boolean[] | undefined;
+        // Compares every row with every other, so not until the row leaves its slot:
+        // a press is a click far more often than a drag.
+        const blocked = () => (slots ??= dragSlotsBlocked(all, peers, blockIndex, headed === true));
         const held = blocks[blockIndex]!;
         const heldFirst = bounds[held[0]!];
         const scrollTop = bodyViewport.current?.scrollTop ?? 0;
@@ -4858,7 +4854,7 @@ export function Sidebar(props: SidebarProps) {
                 minimumDeltaY: top(0) - top(blockIndex),
                 moved: false,
                 peers,
-                ...(blocked?.some(Boolean) ? { blocked } : {}),
+                ...(parentId === undefined && !across ? { blocked } : {}),
                 pointerId: event.pointerId,
                 startY: event.clientY,
                 startScrollTop: scrollTop,
@@ -6271,7 +6267,7 @@ export function Sidebar(props: SidebarProps) {
                                     .filter(Boolean)
                                     .join(" ")}
                                 data-happy-desktop-ui="sidebar-actions"
-                                data-reordering={dragOf(ACTIONS_LIST) ? "" : undefined}
+                                data-reordering={dragOf(ACTIONS_LIST)?.moved ? "" : undefined}
                             >
                                 {actionRows.map(({ foldable, folded, item: action }, index) => {
                                     const drag = dragOf(ACTIONS_LIST);
@@ -6428,7 +6424,7 @@ export function Sidebar(props: SidebarProps) {
                                     data-empty={empty ? "" : undefined}
                                     data-grid={sectionIsGrid(section) ? "" : undefined}
                                     data-happy-desktop-ui="sidebar-section"
-                                    data-reordering={sectionDrag ? "" : undefined}
+                                    data-reordering={sectionDrag?.moved ? "" : undefined}
                                     data-carrying={
                                         sectionDrag?.moved ||
                                         (dropped?.carried && dropped.listId === section.id)
@@ -6760,7 +6756,11 @@ export function Sidebar(props: SidebarProps) {
                                     !sectionIsGrid(section) ? (
                                         <div
                                             className="happy-sidebar__tree"
-                                            data-connector-dragging={surfaceLift ? "" : undefined}
+                                            data-connector-dragging={
+                                                surfaceLift && (!sectionLift || sectionLift.moved)
+                                                    ? ""
+                                                    : undefined
+                                            }
                                             data-joining={
                                                 sectionDrag?.moved && joining?.side !== "into"
                                                     ? joining?.side

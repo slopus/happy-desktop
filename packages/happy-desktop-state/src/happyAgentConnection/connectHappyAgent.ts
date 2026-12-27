@@ -197,8 +197,10 @@ const REPLACEMENT_MAXIMUM_RECONNECT_MS = 1_000;
 const DEFAULT_HISTORY_LIMIT = 100;
 /** How long after a snapshot lands the read-ahead waits, so the first paint and opens come first. */
 const PRELOAD_DELAY_MS = 1_500;
-/** How often the read-ahead looks again while another session is loading. */
+/** How often the read-ahead looks again while a session someone opened is loading. */
 const PRELOAD_BUSY_WAIT_MS = 100;
+/** How many sessions are read ahead at once: two requests each, so an open still finds a slot. */
+const PRELOAD_LANES = 4;
 const GIT_WATCH_RENEW_MS = 2 * 60 * 1000;
 /** The most workspaces one git watch names besides the projects, the most recently active first. */
 const GIT_WATCH_WORKSPACE_LIMIT = 100;
@@ -803,6 +805,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     // Removing one expired event must not shift an entire minute of traffic on each arrival.
     let recentEvents: (RecentEvent | undefined)[] = [];
     let recentEventsStart = 0;
+    /** Ends with the unbroken feed that session reads replay their events from. */
+    let sessionReads = new AbortController();
     let compatibility: ServerCompatibility = CHECKING_SERVER_COMPATIBILITY;
     let closed = false;
     let updatesAttemptController: AbortController | undefined;
@@ -2183,8 +2187,22 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
 
     const drainHydrationBroadcastEvents = (): void => {
         if (broadcastHeld()) return;
-        const buffered = hydrationBroadcastEvents.splice(0);
-        for (const event of buffered) applyEvent(event);
+        eventsReplay(hydrationBroadcastEvents.splice(0), applyEvent);
+    };
+
+    /** An event that cannot be applied costs a full reread, never the events held behind it. */
+    const eventsReplay = (
+        events: readonly HappyAgentEvent[],
+        apply: (event: HappyAgentEvent) => void,
+    ): void => {
+        for (const event of events) {
+            try {
+                apply(event);
+            } catch {
+                daemonVerify = true;
+                updatesAttemptController?.abort();
+            }
+        }
     };
 
     const rememberEvent = (event: HappyAgentEvent): void => {
@@ -2492,16 +2510,33 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         const revision = entry.loadRequestedRevision;
         const draftRevision = draftRevisions.get(entry.id);
         const modeRevision = modeRevisions.get(entry.id);
-        const signal = deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS);
+        const signal = AbortSignal.any([
+            sessionReads.signal,
+            deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS),
+        ]);
+        /** False once a lost journal, a newer read or a close replaced this one: nothing lands. */
+        const current = (): boolean =>
+            !closed && entry.loading === loading && sessions.get(entry.id) === entry;
+        const questionRead = () => optional(() => client.getPendingQuestion(entry.id, { signal }));
+        const questionAhead = entry.agent?.pendingQuestionId ? questionRead() : undefined;
         const loading = Promise.all([
             client.getMessages(
                 entry.id,
                 { limit: DEFAULT_HISTORY_LIMIT, omitToolData: false },
                 { signal },
             ),
-            client.getAgentBootstrap(entry.id, { signal }).then((bootstrap) => {
-                if (closed || entry.loading !== loading || sessions.get(entry.id) !== entry)
-                    return bootstrap;
+            client.getAgentBootstrap(entry.id, { signal }).then(async (bootstrap) => {
+                // It names the open question, and carries the activity on current servers.
+                const { processes, subagents } = bootstrap;
+                const rest = Promise.all([
+                    processes && subagents
+                        ? { processes, subagents }
+                        : optional(() => client.getAgentActivity(entry.id, { signal })),
+                    bootstrap.agent.pendingQuestionId === null
+                        ? { question: null }
+                        : (questionAhead ?? questionRead()),
+                ]);
+                if (!current()) return [bootstrap, ...(await rest)] as const;
                 // The controls need the session's own selection, not its history.
                 // Keep local draft edits made while this snapshot was in flight.
                 // The agent's status waits for the history its turns are in.
@@ -2518,17 +2553,16 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 );
                 publishGroups();
                 publishSession(entry, true);
-                return bootstrap;
+                return [bootstrap, ...(await rest)] as const;
             }),
-            optional(() => client.getAgentActivity(entry.id, { signal })),
-            optional(() => client.getPendingQuestion(entry.id, { signal })),
         ])
-            .then(async ([history, bootstrap, activity, question]) => {
+            .then(async ([history, [bootstrap, activity, question]]) => {
+                if (!current()) return;
                 await ensureMessageUsers([
                     ...history.runs.flatMap((run) => run.messages),
                     ...bootstrap.pending,
                 ]);
-                if (closed) return;
+                if (!current()) return;
                 entry.agent = bootstrap.agent;
                 entry.workspace = workspaceOf(bootstrap.agent.workspaceId);
                 entry.context = bootstrap.context;
@@ -2634,7 +2668,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     // Their cards are drawn with the transcript that shows them.
                     historyCarried(history);
                     publishSession(entry, true);
-                    for (const event of buffered) applyEventNow(event);
+                    eventsReplay(buffered, applyEventNow);
                 });
                 publishFlush();
                 drainHydrationBroadcastEvents();
@@ -2651,7 +2685,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 }
             })
             .catch((error: unknown) => {
-                if (rootController.signal.aborted) return;
+                if (!current() || rootController.signal.aborted) return;
                 entry.hydrating = false;
                 // No snapshot to replay onto: the session catches up with the agent as held.
                 const held = agentOf(entry.id);
@@ -2660,8 +2694,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     entry.workspace = workspaceOf(held.workspaceId);
                 }
                 entry.broadcastMissed = false;
-                const buffered = entry.bufferedEvents.splice(0);
-                for (const event of buffered) applyEvent(event);
+                eventsReplay(entry.bufferedEvents.splice(0), applyEvent);
                 drainHydrationBroadcastEvents();
                 for (const subscriber of entry.subscribers) subscriber.onError?.(error);
                 const failedBefore = cloudChatStale.has(entry.id);
@@ -2759,8 +2792,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     };
 
     /**
-     * Reads ahead, one at a time, the newest page of the sessions a reader most likely opens,
-     * once nothing else is loading: an open or a prefetch always goes first. A session read this
+     * Reads ahead, a few at a time, the newest page of the sessions a reader most likely opens,
+     * starting none while another is loading: an open or a prefetch goes first. A session read this
      * way is an ordinary cached one, which the update feed keeps current, so it is read once;
      * under a finite limit, one that drops out of the recent set and is not open is let go.
      * Nothing is read until the sidebar has said what it shows, and a new report during a pass
@@ -2793,21 +2826,32 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     reactionsSweep();
                 }
             }
-            for (const agent of recent) {
-                if (preloadAgain) break;
-                for (;;) {
-                    if (closed || rootController.signal.aborted) return;
-                    if (![...sessions.values()].some((entry) => entry.loading !== undefined)) break;
-                    await wait(PRELOAD_BUSY_WAIT_MS, rootController.signal);
+            const queue = recent.values();
+            const reading = new Set<SessionEntry>();
+            const lane = async (): Promise<void> => {
+                while (!preloadAgain) {
+                    while (
+                        [...sessions.values()].some(
+                            (entry) =>
+                                entry.loading !== undefined &&
+                                (entry.subscribers.size > 0 || !reading.has(entry)),
+                        )
+                    )
+                        await wait(PRELOAD_BUSY_WAIT_MS, rootController.signal);
+                    const agent = queue.next().value;
+                    if (closed || rootController.signal.aborted || agent === undefined) return;
+                    const known = sessions.get(agent.id);
+                    // One already read is never read again from here: a cache a lost cursor or a
+                    // skipped delta made stale is read again when it is opened, not on every pass.
+                    if (known?.historyLoaded === true) continue;
+                    const entry = known ?? sessionEntryCreate(agent.id);
+                    if (known === undefined) preloadedSessions.add(agent.id);
+                    reading.add(entry);
+                    await ensureSessionLoaded(entry);
+                    reading.delete(entry);
                 }
-                const known = sessions.get(agent.id);
-                // One already read is never read again from here: a cache a lost cursor or a
-                // skipped delta made stale is read again when it is opened, not on every pass.
-                if (known?.historyLoaded === true) continue;
-                const entry = known ?? sessionEntryCreate(agent.id);
-                if (known === undefined) preloadedSessions.add(agent.id);
-                await ensureSessionLoaded(entry);
-            }
+            };
+            await Promise.all(Array.from({ length: PRELOAD_LANES }, lane));
         } finally {
             preloading = false;
         }
@@ -2943,6 +2987,17 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             if (reconcileSessions) {
                 recentEvents.length = 0;
                 recentEventsStart = 0;
+                // A session read under way belongs to that interval too: landing, it would
+                // pass for current and hide what the gap lost.
+                sessionReads.abort();
+                sessionReads = new AbortController();
+                hydrationBroadcastEvents.length = 0;
+                for (const entry of sessions.values()) {
+                    entry.loading = undefined;
+                    entry.hydrating = false;
+                    entry.broadcastMissed = false;
+                    entry.bufferedEvents.length = 0;
+                }
             }
             for (const entry of sessions.values()) {
                 const known = agentOf(entry.id);
@@ -5401,7 +5456,14 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         // cursors. Keep Happy's cursor only as the durable
                         // snapshot boundary used by hydration and gap recovery.
                         rememberEvent(update.event);
-                        applyEvent(update.event);
+                        try {
+                            applyEvent(update.event);
+                        } catch (error) {
+                            // Resuming from the same cursor would only bring this event back.
+                            // A new snapshot covers it and moves past.
+                            daemonVerify = true;
+                            throw error;
+                        }
                         if (update.event.type === "run.started") {
                             currentRuns.set(
                                 update.event.payload.agentId,

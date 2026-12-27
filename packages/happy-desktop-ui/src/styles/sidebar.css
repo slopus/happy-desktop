@@ -907,7 +907,8 @@
     cursor: pointer;
 }
 
-/* Rows only animate their offset while a reorder is in flight. Once the move
+/* Rows only animate their offset while a reorder is in flight: from the first
+   movement, not the press, which every click is. Once the move
    is reported the list is rearranged and every offset drops to zero in the
    same commit; if that drop were transitioned, each row would glide in from
    wherever it had been pushed to instead of simply being where the new order
