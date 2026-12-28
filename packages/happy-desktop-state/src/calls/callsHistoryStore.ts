@@ -4,11 +4,16 @@ import {
     type HappyCloudRequest,
 } from "../happyAgent/happyAgentProviderCredentials.js";
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
-import { messagingRecordOf } from "../messaging/messagingRead.js";
+import { messagingListOf, messagingRecordOf } from "../messaging/messagingRead.js";
 import type { HappyMessagingChannelId } from "../messaging/messagingTypes.js";
 import { UserError } from "../types.js";
-import { callAnswerRead, callEventTargetRead, callRecordingRead } from "./callsRead.js";
-import { HAPPY_CALLS_EVENT_TYPES, happyCallPath } from "./callsStore.js";
+import {
+    callAnswerRead,
+    callEventTargetRead,
+    callRead as callValueRead,
+    callRecordingRead,
+} from "./callsRead.js";
+import { HAPPY_CALLS_EVENT_TYPES, happyCallPath, happyCallsChannelPath } from "./callsStore.js";
 import type {
     HappyCall,
     HappyCallId,
@@ -54,9 +59,10 @@ export interface HappyCallsPlayback {
 /**
  * The calls one channel's or direct message's call messages name, each read
  * by its ID once its message is on screen, and each call's recording, for the
- * channel's page. The constructor opens nothing. The first subscriber follows
- * `calls.*` events, each a hint to read that call, or its recording, again,
- * or that it was deleted.
+ * channel's page. The constructor opens nothing. The first subscriber reads
+ * the call going on in the channel, if any, again on every reconnect, and
+ * follows `calls.*` events, each a hint to read that call, or its recording,
+ * again, or that it was deleted.
  */
 export interface HappyCallsHistoryStore {
     get(): HappyCallsHistorySnapshot;
@@ -256,8 +262,39 @@ export function happyCallsHistoryStoreCreate(
             });
     };
 
+    /**
+     * Reads the channel's newest call, which holds the one going on: a channel
+     * has at most one. Held only while it is not over, so the page offers it
+     * wherever the chat is scrolled; the history is its call messages'.
+     */
+    const currentRead = (): void => {
+        if (disposed || listeners.size === 0) return;
+        void deps
+            .request(
+                "GET",
+                `${happyCallsChannelPath(channelId)}/calls?limit=1`,
+                undefined,
+                undefined,
+                life.signal,
+            )
+            .then(
+                (answer) => {
+                    const call = callValueRead(
+                        messagingListOf(messagingRecordOf(answer)?.calls)[0],
+                    );
+                    if (disposed || call === undefined || call.status === "ended") return;
+                    if (call.channelId !== channelId) return;
+                    const held = snapshot.calls.get(call.id);
+                    if (held === undefined || held.status === "loaded")
+                        callSet(call.id, { status: "loaded", call });
+                },
+                () => undefined,
+            );
+    };
+
     /** Reads again every call held that may have changed, after the connection was lost. */
     const callsReconcile = (): void => {
+        currentRead();
         for (const [callId, state] of snapshot.calls)
             if (state.status === "loaded") {
                 callRead(callId);
@@ -355,7 +392,11 @@ export function happyCallsHistoryStoreCreate(
         subscribe(listener) {
             if (disposed) return () => undefined;
             listeners.add(listener);
-            if (listeners.size === 1) followStart();
+            if (listeners.size === 1) {
+                followStart();
+                // Subscribing during React's commit never publishes synchronously.
+                queueMicrotask(currentRead);
+            }
             let released = false;
             return () => {
                 if (released) return;
