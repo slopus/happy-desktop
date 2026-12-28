@@ -2033,6 +2033,14 @@ const keepAwakeStoreNone = keepAwakeStoreCreate({ mode: "off" });
  * it has no remote to derive a picture from, and an "H" plaque would read as one
  * more repository, so it wears a house instead.
  */
+/** Sidebar photos are 20 CSS pixels. One 64px rendition covers even a 3x
+ * display and keeps the picture's version in the cache key. Icons size
+ * themselves, and a pending upload has a local URL with no version. */
+function sidebarPhoto(avatar: HappyAgentBot["avatar"]): { imageUrl: string } | undefined {
+    if (!avatar?.thumbhash || avatar.icon) return undefined;
+    return { imageUrl: `${avatar.url}&size=64` };
+}
+
 /**
  * One bot's row.
  *
@@ -2065,7 +2073,7 @@ export function botSidebarItem(
         label: bot.name,
         labelShimmer: titleShimmerEnabled,
         initials: ownerInitials(bot.name),
-        ...botFace(bot),
+        ...(sidebarPhoto(bot.avatar) ?? botFace(bot)),
         ...sidebarActivity(bot.conversation.activity),
         ...sidebarUnread([bot.conversation]),
         ...(muted ? { muted: true } : {}),
@@ -2158,7 +2166,7 @@ function taskSidebarItem(
         // What it holds, animated, where it has no picture of its own.
         ...(content && !task.avatar
             ? { initials: "", scene: content.animation }
-            : taskContentFace(task)),
+            : (sidebarPhoto(task.avatar) ?? taskContentFace(task))),
         ...(repositories.length > 0 ? { repositories } : {}),
         ...(changeStats ? { changeStats } : {}),
         // A draft says so in a lane of its own width, so the row keeps its
