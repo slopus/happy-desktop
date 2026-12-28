@@ -1,7 +1,6 @@
 import { desktopChatWindowMemoryKey } from "./desktopChatWindowMemory";
 import { desktopCloudOnboardingChatCompletedKey } from "./desktopCloudOnboardingChatCompleted";
 import { desktopCloudServerCreatedKey } from "./desktopCloudServerCreated";
-import { desktopModelUsesKey } from "./desktopModelUses";
 import { desktopOnboardingStateKey } from "./desktopOnboardingState";
 import { desktopScrollMemoryKey } from "./desktopScrollMemory";
 import { desktopViewPreferencesKey } from "./desktopViewPreferences";
@@ -15,7 +14,6 @@ export function desktopConnectionStorageKeys(happyAgentId: string): readonly str
         `happy.model-settings.v1:${happyAgentId}`,
         `happy.connection-history.v1:${happyAgentId}`,
         `happy.happy-agent.workspace-memory.v1:${happyAgentId}`,
-        desktopModelUsesKey(happyAgentId),
         desktopViewPreferencesKey(happyAgentId),
         desktopViewPreferencesKey(beside),
         desktopScrollMemoryKey(happyAgentId),

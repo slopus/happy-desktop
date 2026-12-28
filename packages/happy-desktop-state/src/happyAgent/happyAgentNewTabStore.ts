@@ -1,8 +1,6 @@
 import { t } from "happy-desktop-i18n";
-import {
-    HAPPY_MESSAGING_MESSAGE_TEXT_LIMIT,
-    type HappyMessagingChannelStore,
-} from "../messaging/messagingChannelStore.js";
+import { HAPPY_MESSAGING_MESSAGE_TEXT_LIMIT } from "../messaging/messagingText.js";
+import type { HappyMessagingChannelStore } from "../messaging/messagingChannelStore.js";
 import type { HappyMessagingStore } from "../messaging/messagingStore.js";
 import {
     HAPPY_MESSAGING_ATTACHMENTS_LIMIT,
@@ -124,98 +122,42 @@ function documentParse(value: unknown): HappyAgentNewTabDocument | undefined {
         : undefined;
 }
 
-/**
- * Writes `text` into a channel's own draft and sends it from there once the
- * channel has been read, the reader is known to be in it and `files` are
- * uploaded, so the message travels the channel's ordinary queue with its
- * retries and mentions. Words already waiting in that draft are put back after
- * it, and a file that cannot be uploaded sends nothing. Holds the channel open
- * until the message has left.
- */
+/** Keep the channel open through delivery, without ever borrowing its composer. */
 function channelPost(
     store: HappyMessagingChannelStore,
     text: string,
     files: readonly File[],
 ): Promise<void> {
     return new Promise((resolve, reject) => {
-        let posted = false;
-        let adding = false;
-        /** The files as the channel's draft names them, once they are in it. */
-        let added: ReadonlySet<string> | undefined;
-        const refuse = (error: UserError) => {
+        let started = false;
+        let queued = false;
+        const timer = setTimeout(
+            () => fail(new UserError(t().desktop.newTabSend.openFailed)),
+            CHANNEL_READY_TIMEOUT_MS,
+        );
+        const fail = (error: unknown) => {
             clearTimeout(timer);
             release();
-            for (const id of added ?? []) store.attachmentRemove(id);
             reject(error);
         };
-        let release = () => undefined as void;
-        const timer = setTimeout(() => {
-            if (posted) release();
-            else refuse(new UserError(t().desktop.newTabSend.openFailed));
-        }, CHANNEL_READY_TIMEOUT_MS);
         const check = () => {
-            if (adding) return;
             const snapshot = store.get();
-            if (!posted) {
-                if (snapshot.status === "missing") {
-                    refuse(new UserError(t().desktop.newTabSend.gone));
-                    return;
-                }
-                if (snapshot.status !== "ready" || snapshot.membership === null) return;
-                if (files.length > 0 && added === undefined) {
-                    const waiting = new Set(snapshot.draftAttachments.map((item) => item.id));
-                    if (waiting.size + files.length > HAPPY_MESSAGING_ATTACHMENTS_LIMIT) {
-                        refuse(new UserError(t().desktop.messaging.attachmentsMax));
-                        return;
-                    }
-                    // The channel is open: an upload takes as long as its bytes do.
-                    clearTimeout(timer);
-                    adding = true;
-                    store.attachmentAdd(files);
-                    adding = false;
-                    added = new Set(
-                        store
-                            .get()
-                            .draftAttachments.map((item) => item.id)
-                            .filter((id) => !waiting.has(id)),
-                    );
-                    check();
-                    return;
-                }
-                if (added !== undefined) {
-                    const ours = snapshot.draftAttachments.filter((item) => added!.has(item.id));
-                    const failed = ours.find((item) => item.status === "failed");
-                    if (failed?.status === "failed" || ours.length !== files.length) {
-                        refuse(
-                            new UserError(
-                                failed?.status === "failed"
-                                    ? failed.message
-                                    : t().desktop.newTabSend.notSent,
-                            ),
-                        );
-                        return;
-                    }
-                }
-                // Nothing leaves while a file of the draft is still on its way.
-                if (snapshot.draftAttachments.some((item) => item.status !== "ready")) return;
-                posted = true;
-                store.draftUpdate(text);
-                store.draftSubmit();
-                if (snapshot.draft !== "") store.draftUpdate(snapshot.draft);
+            if (started) return;
+            if (snapshot.status === "missing")
+                return fail(new UserError(t().desktop.newTabSend.gone));
+            if (snapshot.status !== "ready" || snapshot.membership === null) return;
+            started = true;
+            clearTimeout(timer);
+            void store.messagePost(text, files).then(() => {
+                queued = true;
+                if (!store.get().sending.length) release();
                 resolve();
-            }
-            // The channel's queue lets go once nobody holds it; it is held
-            // until its outgoing message is answered.
-            if (posted && store.get().sending.length === 0) {
-                clearTimeout(timer);
-                release();
-            }
+            }, fail);
         };
-        const unsubscribe = store.subscribe(check);
-        release = () => {
-            unsubscribe();
-            release = () => undefined;
-        };
+        const release = store.subscribe(() => {
+            if (!started) check();
+            else if (!store.get().sending.length && queued) release();
+        });
         check();
     });
 }

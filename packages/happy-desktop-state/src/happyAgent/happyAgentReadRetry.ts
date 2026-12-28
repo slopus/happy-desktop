@@ -1,3 +1,4 @@
+import { requestRetriable } from "../utils/requestRetriable.js";
 import { HappyAgentApiError } from "happy-desktop-client";
 import { HappyCloudRequestRefusal } from "./happyAgentProviderCredentials.js";
 
@@ -6,10 +7,10 @@ const MAX_MS = 30_000;
 
 /** Whether asking again could end differently: not when the server refused the request itself. */
 export function happyAgentReadRetryable(error: unknown): boolean {
-    if (!(error instanceof HappyCloudRequestRefusal || error instanceof HappyAgentApiError))
-        return true;
-    return (
-        error.status >= 500 || error.status === 401 || error.status === 408 || error.status === 429
+    return requestRetriable(
+        error instanceof HappyCloudRequestRefusal || error instanceof HappyAgentApiError
+            ? error.status
+            : undefined,
     );
 }
 

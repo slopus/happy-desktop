@@ -1,3 +1,4 @@
+import { requestRetriable } from "../utils/requestRetriable.js";
 import { parseHappyLinks } from "happy-desktop-client";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
@@ -302,6 +303,8 @@ export interface HappyMessagingChannelStore {
      * be forwarded, and empties the composer.
      */
     draftSubmit(): void;
+    /** Queue a standalone post without reading or changing the channel draft. */
+    messagePost(text: string, files: readonly File[]): Promise<void>;
     /** Posts a sticker at once, as the reply that is open, leaving the draft and its attachments alone. */
     stickerSend(sticker: HappyAgentSticker): void;
     /** Reads the page of history before the oldest message held, once. */
@@ -1614,25 +1617,18 @@ export function happyMessagingChannelStoreCreate(
         }
     };
 
-    /**
-     * Puts a refused post back into the composer, so what was written is not
-     * lost with it: its words where nothing is typed since, and its files too
-     * where none were added. One whose answered message was deleted, and a
-     * comment on a forward (`always`), is put back before whatever was typed
-     * since, and answers nothing any more.
-     */
+    /** Put the refused words and files before anything written since. Keep newer reply targets. */
     const draftRestore = (
         op: Extract<MessageOp, { readonly kind: "create" }>,
-        always: boolean,
+        detach: boolean,
     ): void => {
-        const files = op.attachments;
         for (const userId of op.mentions) draftMentions.add(userId);
         draftMentionsChannel ||= op.mentionsChannel;
         snapshot = {
             ...snapshot,
             draft: [op.text, snapshot.draft].filter((text) => text !== "").join("\n\n"),
             draftAttachments: [
-                ...files.map(
+                ...op.attachments.map(
                     (file): HappyMessagingDraftAttachment => ({
                         id: idCreate(),
                         name: file.name,
@@ -1644,7 +1640,12 @@ export function happyMessagingChannelStoreCreate(
                 ),
                 ...snapshot.draftAttachments,
             ],
-            ...(!always && op.replyToId !== null && snapshot.replyingToId === undefined
+            ...(!detach &&
+            op.replyToId !== null &&
+            !snapshot.forwarding &&
+            snapshot.draft === "" &&
+            !snapshot.draftAttachments.length &&
+            snapshot.replyingToId === undefined
                 ? { replyingToId: op.replyToId }
                 : {}),
         };
@@ -1902,7 +1903,10 @@ export function happyMessagingChannelStoreCreate(
                     return;
                 } catch (error) {
                     if (!current()) return;
-                    if (error instanceof HappyCloudRequestRefusal && error.status < 500) {
+                    if (
+                        error instanceof HappyCloudRequestRefusal &&
+                        !requestRetriable(error.status)
+                    ) {
                         // Refused: nothing was read, so it stands as it did.
                         if (route === "read") readSent = 0;
                         if (before !== null && snapshot.read === shown) readTake(before);
@@ -2093,6 +2097,37 @@ export function happyMessagingChannelStoreCreate(
             if (disposed || snapshot.forwarding === undefined) return;
             forwardingEnd();
             publish({});
+        },
+        async messagePost(input, files) {
+            const text = messagingTextClean(input) ?? "";
+            if (!text && !files.length) throw new UserError(t().desktop.newTabSend.nothingToSend);
+            const attachments = await Promise.all(
+                files.map(async (input) => {
+                    const job = { input, started: false };
+                    const file = await messagingUpload({
+                        request: deps.request,
+                        channelPath: path,
+                        job,
+                        signal: life.signal,
+                        compressing: () => {},
+                        progress: () => {},
+                    });
+                    if (file.kind === "video") videoJobs.set(file.digest, job);
+                    return file;
+                }),
+            );
+            if (disposed || snapshot.status !== "ready" || snapshot.membership === null)
+                throw new UserError(t().desktop.newTabSend.gone);
+            enqueue({
+                kind: "create",
+                messageId: idCreate() as HappyMessagingMessageId,
+                text,
+                mentions: [],
+                mentionsChannel: false,
+                attachments,
+                replyToId: null,
+                at: now(),
+            });
         },
         draftSubmit() {
             if (disposed || snapshot.status === "missing" || snapshot.membership === null) return;

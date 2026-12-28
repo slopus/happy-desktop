@@ -228,7 +228,6 @@ import type {
     HappyAgentArtifactTitlesStore,
     HappyAgentArtifactViewerStore,
     ConversationEntry,
-    ComposerSnapshot,
     ComposerSource,
     ExperimentsStore,
     GptLiveStore,
@@ -13964,17 +13963,17 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     const newTabHost =
         openTask?.draft === true && taskContent === undefined ? props.newTab : undefined;
     /** The composer of the draft this page is, while it is the one still open. */
-    const newTabDraft = (): ComposerSnapshot | undefined => {
+    const newTabComposerStore = () => {
         const current = props.workspace.get().conversation;
         return current.type === "ready" &&
             current.value.conversationId === openTask?.conversation.id
-            ? current.value.composer.get()
+            ? current.value.composer
             : undefined;
     };
     const newTabLeave = (go: () => void) => {
-        const draft = newTabDraft();
+        const draft = newTabComposerStore()?.get();
         const empty =
-            draft === undefined || (draft.text.trim() === "" && draft.attachments.length === 0);
+            draft !== undefined && draft.text.trim() === "" && draft.attachments.length === 0;
         go();
         if (openTask && empty && happyAgentOnline())
             void props.workspace.taskArchive(openTask.id).catch(() => undefined);
@@ -14094,7 +14093,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                   // draft it was written in is let go with it.
                                   // The reader may have moved on while it was
                                   // on its way: they stay where they are.
-                                  const draft = newTabDraft();
+                                  const draft = newTabComposerStore()?.get();
                                   if (draft === undefined) {
                                       const left = composer.get();
                                       if (
@@ -14114,7 +14113,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                       ? draft.text.slice(sent.text.length)
                                       : draft.text;
                                   props.workspace.composerTextUpdate(draft.scopeId, rest);
-                                  if (rest.trim() === "" && newTabDraft()?.attachments.length === 0)
+                                  if (
+                                      rest.trim() === "" &&
+                                      newTabComposerStore()?.get()?.attachments.length === 0
+                                  )
                                       newTabLeave(() => newTabHost.onChannelOpen(channelId));
                               },
                               () => undefined,
@@ -15341,6 +15343,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         const target = props.workspace.get().fileDiscardConfirm;
         props.workspace.fileDiscardConfirmAccept();
         if (!target) return;
+        if (target.replaceHash !== undefined) {
+            void props.workspace.fileDraftSave(target.tabId).catch(() => undefined);
+            return;
+        }
         const file = props.workspace.get().fileTabs.find((tab) => tab.id === target.tabId);
         if (file?.placement === "panel") props.workspace.filePanelClose();
         else groupTabsClose([target.tabId]);
@@ -17425,16 +17431,25 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     onDismiss={() => props.workspace.fileDiscardConfirmClose()}
                                 >
                                     <ConfirmPopover
-                                        confirmLabel={t().app.rows.discardDraft}
+                                        confirmLabel={
+                                            workspace.fileDiscardConfirm.replaceHash === undefined
+                                                ? t().app.rows.discardDraft
+                                                : t().settingsAccess.payments.replace
+                                        }
                                         key={workspace.fileDiscardConfirm.tabId}
                                         onCancel={() => props.workspace.fileDiscardConfirmClose()}
                                         onConfirm={fileDiscardConfirmAnswer}
-                                        title={t().shell.activity.unsaved({
-                                            name:
-                                                workspace.fileDiscardConfirm.path
-                                                    .split("/")
-                                                    .at(-1) ?? workspace.fileDiscardConfirm.path,
-                                        })}
+                                        title={
+                                            workspace.fileDiscardConfirm.replaceHash !== undefined
+                                                ? `${workspace.fileDiscardConfirm.path} — ${t().settingsAccess.secretEdit.changedTitle}`
+                                                : t().shell.activity.unsaved({
+                                                      name:
+                                                          workspace.fileDiscardConfirm.path
+                                                              .split("/")
+                                                              .at(-1) ??
+                                                          workspace.fileDiscardConfirm.path,
+                                                  })
+                                        }
                                         tone="danger"
                                     />
                                 </ModalOverlay>

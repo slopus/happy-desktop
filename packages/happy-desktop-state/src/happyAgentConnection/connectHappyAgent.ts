@@ -1570,19 +1570,15 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     let cloudConnectedOnce = false;
     let cloudLostAt: number | undefined;
     let cloudHelloTimer: ReturnType<typeof setTimeout> | undefined;
-    const cloudChatStale = new Set<string>();
-    /**
-     * Open chats whose refresh failed more than once, or is not tried again: the trouble is the
-     * chat's own, which it retries and says by itself, so the account is Online without it.
-     */
-    const cloudChatFailing = new Set<string>();
+    // Wait for one retry after a gap. A persistent failure belongs to that chat alone.
+    const cloudChatStale = new Map<string, "retrying" | "isolated">();
     const cloudHomeStale = new Set<string>();
-    const cloudStale = (surface: "chat" | "home", key: string) => {
+    const cloudHomeFailed = (key: string) => {
         if (!happyCloud || closed) return;
-        const stale = surface === "chat" ? cloudChatStale : cloudHomeStale;
-        if (!stale.size) options.cloudNetworkEvent?.({ type: "syncFailed", surface });
-        stale.add(key);
-        if (surface === "home" && config) publishConnection("reconnecting");
+        if (!cloudHomeStale.size)
+            options.cloudNetworkEvent?.({ type: "syncFailed", surface: "home" });
+        cloudHomeStale.add(key);
+        if (config) publishConnection("reconnecting");
     };
     const cloudReady = () => {
         if (!cloudHello || closed || !happyCloud || cloudHomeStale.size) return;
@@ -1593,7 +1589,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             if (
                 entry.subscribers.size &&
                 (entry.reconcileRequired || cloudChatStale.has(entry.id)) &&
-                !cloudChatFailing.has(entry.id)
+                cloudChatStale.get(entry.id) !== "isolated"
             )
                 return;
         if (groupsStore.getState().connection === "live") return;
@@ -2673,7 +2669,6 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 publishFlush();
                 drainHydrationBroadcastEvents();
                 cloudChatStale.delete(entry.id);
-                cloudChatFailing.delete(entry.id);
                 outbox?.refreshed(entry.id);
                 cloudReady();
                 // The question is read apart from the snapshot, so it may have been asked
@@ -2697,10 +2692,15 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 eventsReplay(entry.bufferedEvents.splice(0), applyEvent);
                 drainHydrationBroadcastEvents();
                 for (const subscriber of entry.subscribers) subscriber.onError?.(error);
-                const failedBefore = cloudChatStale.has(entry.id);
-                if (entry.subscribers.size) cloudStale("chat", entry.id);
                 scheduleSessionLoadRetry(entry, error);
-                if (failedBefore || entry.loadRetry === undefined) cloudChatFailing.add(entry.id);
+                if (happyCloud && !closed && entry.subscribers.size) {
+                    if (!cloudChatStale.size)
+                        options.cloudNetworkEvent?.({ type: "syncFailed", surface: "chat" });
+                    cloudChatStale.set(
+                        entry.id,
+                        entry.loadRetry && !cloudChatStale.has(entry.id) ? "retrying" : "isolated",
+                    );
+                }
                 cloudReady();
             })
             .finally(() => {
@@ -3097,7 +3097,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     cloudHomeStale.delete("bootstrap");
                 },
                 (error) => {
-                    cloudStale("home", "bootstrap");
+                    cloudHomeFailed("bootstrap");
                     throw error;
                 },
             )
@@ -3275,7 +3275,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     cloudReady();
                     throw error;
                 }
-                cloudStale("home", key);
+                cloudHomeFailed(key);
                 await wait(delay, rootController.signal);
                 delay = Math.min(delay * 2, MAXIMUM_RECONNECT_MS);
             }
@@ -3306,11 +3306,6 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         background(refetchResource(key, reads).finally(() => resourceRefetches.delete(key)));
     };
 
-    // A busy agent emits a steady stream of versioned updates, and every one of
-    // them misses while its repair read is outstanding. Keep one read per agent
-    // in flight and follow it with exactly one more when events arrived
-    // meanwhile, so a slow connection cannot pile up a request per event.
-    const agentRefetches = new Map<string, { again: boolean }>();
     // Agents whose full read found nowhere to land: no loaded workspace,
     // project, bot, or open session carries them. Reading them again on every
     // update would never change that, so their updates are ignored until
@@ -3318,34 +3313,16 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     // activity) makes them known again.
     const untrackedAgents = new Set<string>();
 
-    const refetchAgent = (agentId: string): void => {
-        const running = agentRefetches.get(agentId);
-        if (running !== undefined) {
-            running.again = true;
-            return;
-        }
-        const refetch = { again: false };
-        agentRefetches.set(agentId, refetch);
-        const read = async (): Promise<void> => {
-            do {
-                refetch.again = false;
-                const { agent } = await client.getAgent(agentId, {
-                    signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS),
-                });
-                const latest = agentOf(agent.id);
-                if (latest === undefined || latest.version.localeCompare(agent.version) <= 0) {
-                    replaceAgent(agent);
-                }
-                if (agentOf(agent.id) === undefined) {
-                    untrackedAgents.add(agent.id);
-                    return;
-                }
-            } while (refetch.again);
-        };
-        background(
-            refetchResource(`agent:${agentId}`, read).finally(() => agentRefetches.delete(agentId)),
-        );
-    };
+    const refetchAgent = (agentId: string): void =>
+        refetchCoalesced(`agent:${agentId}`, async () => {
+            const { agent } = await client.getAgent(agentId, {
+                signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS),
+            });
+            const latest = agentOf(agent.id);
+            if (latest === undefined || latest.version.localeCompare(agent.version) <= 0)
+                replaceAgent(agent);
+            if (agentOf(agent.id) === undefined) untrackedAgents.add(agent.id);
+        });
 
     /** Reads one project whole, adopting it unless a newer version landed meanwhile. */
     const projectRefetch = (projectId: string): void => {
@@ -7173,7 +7150,6 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     connectedEntry.subscribers.delete(subscriber);
                     if (connectedEntry.subscribers.size === 0) {
                         cloudChatStale.delete(connectedEntry.id);
-                        cloudChatFailing.delete(connectedEntry.id);
                         outbox?.refreshed(connectedEntry.id);
                         cloudReady();
                     }

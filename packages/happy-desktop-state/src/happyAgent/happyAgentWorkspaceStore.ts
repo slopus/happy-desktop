@@ -642,8 +642,9 @@ export interface HappyAgentFileTabSnapshot {
     readonly saveError?: UserError;
 }
 
-/** An open file whose close waits on whether its unsaved edit may go. */
+/** Confirm which version of this file may be discarded. */
 export interface HappyAgentFileDiscardConfirmSnapshot {
+    readonly replaceHash?: string;
     readonly tabId: string;
     readonly path: string;
 }
@@ -11169,7 +11170,14 @@ export function happyAgentWorkspaceStoreCreate(
             const asked = fileDiscardAsked[0];
             if (disposed || asked === undefined) return;
             fileDiscardAsked = fileDiscardAsked.slice(1);
-            fileDraftRevert(asked.tabId);
+            if (asked.replaceHash === undefined) return fileDraftRevert(asked.tabId);
+            // Only the version named by this confirmation can be replaced.
+            fileTabs = fileTabs.map((file) =>
+                file.id === asked.tabId && file.draft !== undefined
+                    ? { ...file, draftHash: asked.replaceHash }
+                    : file,
+            );
+            recompute();
         },
         fileDiscardConfirmClose() {
             if (fileDiscardAsked.length === 0) return;
@@ -11372,6 +11380,16 @@ export function happyAgentWorkspaceStoreCreate(
                 : groupWorkRefusalFind(tab.groupId);
             if (refusal) throw new Error(refusal);
             const draft = tab.draft;
+            const currentHash = fileDocumentHash(tab.document);
+            if (fileTabUnsaved(tab) && currentHash !== null && currentHash !== tab.draftHash) {
+                if (!fileDiscardAsked.some((asked) => asked.tabId === tabId))
+                    fileDiscardAsked = [
+                        ...fileDiscardAsked,
+                        { tabId, path: tab.path, replaceHash: currentHash },
+                    ];
+                recompute();
+                return;
+            }
             // The file says this already, as after a save whose answer was lost.
             if (!fileTabUnsaved(tab)) {
                 fileTabs = fileTabs.map((candidate) =>
@@ -11452,6 +11470,8 @@ export function happyAgentWorkspaceStoreCreate(
                         : candidate,
                 );
                 recompute();
+                // A watcher can lag a conflicting save. Revalidate before another attempt.
+                workspaceFilesChanged({ groupId: tab.groupId, paths: [tab.path] });
                 throw failure;
             }
         },

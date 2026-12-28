@@ -448,7 +448,6 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
           : undefined;
     const aboveComposer =
         snapshot.failure === undefined &&
-        snapshot.refused === undefined &&
         editing === undefined &&
         carried === undefined &&
         callBanner === undefined &&
