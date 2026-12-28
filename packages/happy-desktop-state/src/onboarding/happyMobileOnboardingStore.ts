@@ -157,7 +157,9 @@ export function happyMobileOnboardingStoreCreate(
                     const integration =
                         input.kind === "bootstrap"
                             ? input.bootstrap.happyIntegration
-                            : (await integrationRead()).integration;
+                            : input.kind === "reconcile" && input.startup?.happyIntegration
+                              ? input.startup.happyIntegration
+                              : (await integrationRead()).integration;
                     if (abort.signal.aborted) return;
                     if (input.kind === "bootstrap") version = undefined;
                     // Without a relay integration nothing is linked through it.

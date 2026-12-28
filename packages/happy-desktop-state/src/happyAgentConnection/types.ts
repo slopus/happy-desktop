@@ -1483,6 +1483,8 @@ export interface HappyAgentConnection {
     ): { readonly agentId: string; readonly computerId: string | null } | undefined;
     /** On Happy Cloud, the bot or task whose conversation `agent` is in; else its workspace. */
     conversationIdOf(agent: Agent): string;
+    /** While searching or browsing, include tasks outside a cloud sidebar snapshot. */
+    taskDirectoryHold?(): () => void;
     /**
      * The daemon configuration this connection holds, from its bootstrap or the read that
      * followed the latest `config.updated`. Undefined before the first bootstrap and while a

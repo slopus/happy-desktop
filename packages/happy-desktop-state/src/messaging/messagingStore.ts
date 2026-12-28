@@ -246,6 +246,8 @@ export interface HappyMessagingStore {
  * only; nothing here is a guess.
  */
 export interface HappyMessagingStoreWriter {
+    /** The share or forward picker is about to show message previews. */
+    previewsRead?(): void;
     joinedReceived(joined: HappyMessagingJoinedChannel): void;
     channelReceived(channel: HappyMessagingChannel): void;
     readReceived(channelId: HappyMessagingChannelId, read: HappyMessagingReadState): void;
@@ -1087,6 +1089,15 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
     };
 
     const writer: HappyMessagingStoreWriter = {
+        previewsRead() {
+            if (reading) return;
+            for (const entry of joined.values()) {
+                if (entry.lastMessage !== undefined || entry.channel.lastMessageAt === null)
+                    continue;
+                load();
+                return;
+            }
+        },
         joinedReceived(entry) {
             if (disposed) return;
             joinedTake(entry);

@@ -891,6 +891,8 @@ export interface HappyAgentWorkspaceClient {
      * and shared.
      */
     agentTitles(): HappyAgentAgentTitlesStore;
+    /** Keep the searchable task directory current while a surface lists it. */
+    taskDirectoryHold?(): () => void;
     /**
      * One workspace's local bridges: USB devices, Bluetooth adapters, and ports
      * of this computer, reaching that workspace's machine. Materialized per
@@ -2205,6 +2207,9 @@ export function happyAgentWorkspaceClientCreate(
             agentTitles ??= happyAgentAgentTitlesStoreCreate({ client: deps.client });
             return agentTitles;
         },
+        ...(deps.connection.taskDirectoryHold
+            ? { taskDirectoryHold: deps.connection.taskDirectoryHold }
+            : {}),
         deviceBridges(groupId) {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const host = deps.hostServices.deviceBridges;
@@ -3051,10 +3056,10 @@ export function happyAgentWorkspaceClientCreate(
                 },
                 chatsRead: () => {
                     const list = sessionListStore?.get();
+                    const channels = request && messagingOf(request);
+                    channels?.writer.previewsRead?.();
                     return happyAgentShareChats({
-                        ...(request === undefined
-                            ? {}
-                            : { messaging: messagingOf(request).store.get() }),
+                        ...(channels ? { messaging: channels.store.get() } : {}),
                         ...(sidebarLayoutStore ? { layout: sidebarLayoutStore.get() } : {}),
                         bots: list?.bots ?? [],
                         tasks: list?.tasks ?? [],

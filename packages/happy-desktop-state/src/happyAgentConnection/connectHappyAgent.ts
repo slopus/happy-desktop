@@ -2543,7 +2543,15 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 { limit: DEFAULT_HISTORY_LIMIT, omitToolData: false },
                 { signal },
             ),
-            client.getAgentBootstrap(entry.id, { signal }).then(async (bootstrap) => {
+            client.getAgentBootstrap(entry.id, { signal }).then(async (answer) => {
+                // A link can name any subtask of an unlisted task. Only opening its
+                // conversation asks for the task (and the caller's membership).
+                const { taskId } = answer;
+                const bootstrap =
+                    happyCloud && taskId
+                        ? { ...answer, agent: agentOwnerNamed(answer.agent, taskId) }
+                        : answer;
+                if (current() && sidebarTasks && taskId && !taskOf(taskId)) taskRefetch(taskId);
                 // It names the open question, and carries the activity on current servers.
                 const { processes, subagents } = bootstrap;
                 const rest = Promise.all([
@@ -2973,7 +2981,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 ),
             );
             taskMembershipChanges.clear();
+            taskDeletedSince.clear();
             taskMembershipsRead = ++taskMembershipChange;
+            sidebarTasks = happyCloud && bootstrap.taskScope === "sidebar";
+            taskCatalogRevision++;
+            directoryComplete = !sidebarTasks;
+            taskAccessPending = false;
             groupsStore.setState({
                 // A daemon too old to know about bots omits the field entirely,
                 // which is an empty catalog rather than an unknown one.
@@ -2993,6 +3006,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 workspaces: owners.workspaces,
             });
             taskOwnersEnsure(bootstrap.tasks ?? []);
+            taskDirectoryRead();
             if (happyCloud) await cloudOutboxOpen();
             const gitWorkspaceIds = new Set(
                 activeGitWorkspaceIds(bootstrap.projects, bootstrap.workspaces),
@@ -3394,18 +3408,19 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
      */
     const taskRefetch = (taskId: string): void =>
         refetchCoalesced(`task:${taskId}`, async () => {
+            const revision = taskCatalogRevision;
             try {
-                taskResponseAdopt(
-                    await taskAnswer(taskId, () =>
-                        client.getTask(taskId, {
-                            signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS),
-                        }),
-                    ),
+                const answer = await taskAnswer(taskId, () =>
+                    client.getTask(taskId, {
+                        signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS),
+                    }),
                 );
+                if (revision === taskCatalogRevision && !taskDeletedSince.has(taskId))
+                    taskResponseAdopt(answer);
             } catch (error) {
                 // One made here may be asked about before the host has it.
                 if (!happyCloud || !readLost(error) || taskCreations.has(taskId)) throw error;
-                taskDrop(taskId);
+                if (revision === taskCatalogRevision) taskDrop(taskId);
             }
         });
 
@@ -3530,6 +3545,84 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     const taskMembershipOf = (taskId: string): TaskMembership | undefined =>
         groupsStore.getState().taskMemberships.find((entry) => entry.taskId === taskId);
 
+    let sidebarTasks = false;
+    let taskCatalogRevision = 0;
+    let directoryComplete = false;
+    let directoryReaders = 0;
+    let taskAccessPending = false;
+    const taskDeletedSince = new Set<string>();
+
+    /**
+     * Only browsing and search need the full directory. After an access change
+     * recheck just the sidebar unless a directory is on screen. In either case
+     * one publish includes the tasks and the caller's memberships. Newer task
+     * versions and membership changes heard during the read take precedence.
+     */
+    const taskDirectoryRead = (): void => {
+        if (!sidebarTasks || directoryComplete || (!taskAccessPending && directoryReaders === 0))
+            return;
+        refetchCoalesced("tasks:directory", async () => {
+            const all = directoryReaders > 0;
+            if (!sidebarTasks || directoryComplete || (!taskAccessPending && !all)) return;
+            const revision = taskCatalogRevision;
+            const started = taskMembershipChange;
+            const before = new Set(groupsStore.getState().tasks.map((task) => task.id));
+            const signal = deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS);
+            const answer = all
+                ? await client.listTasks({ scope: "all", signal })
+                : await client
+                      .getDesktopBootstrap({ view: "sidebar", signal })
+                      .then((bootstrap) => ({
+                          tasks: bootstrap.tasks ?? [],
+                          memberships: bootstrap.taskMemberships ?? [],
+                      }));
+            if (closed || revision !== taskCatalogRevision) return;
+            const state = groupsStore.getState();
+            const readable = new Map(answer.tasks.map((task) => [task.id, task]));
+            const changed = (id: string): boolean => (taskMembershipChanges.get(id) ?? 0) > started;
+            const tasks: Task[] = [];
+            for (const task of state.tasks) {
+                const read = readable.get(task.id);
+                if (!read) {
+                    if (
+                        !taskAccessPending ||
+                        !before.has(task.id) ||
+                        taskCreations.has(task.id) ||
+                        changed(task.id)
+                    )
+                        tasks.push(task);
+                    else if (!all && sessions.has(task.agent.id)) taskRefetch(task.id);
+                    continue;
+                }
+                readable.delete(task.id);
+                if (!taskAccessPending && read.version <= task.version) tasks.push(task);
+                else {
+                    const latest = task.version > read.version ? task : read;
+                    tasks.push(
+                        taskOwned({
+                            ...latest,
+                            ...("canEdit" in read ? { canEdit: read.canEdit } : {}),
+                            ...("canArchive" in read ? { canArchive: read.canArchive } : {}),
+                            agent: agentCarriedNewest(latest.agent),
+                        }),
+                    );
+                }
+            }
+            for (const task of readable.values())
+                if (!taskDeletedSince.has(task.id)) tasks.push(taskOwned(task));
+            const ids = new Set(tasks.map((task) => task.id));
+            const taskMemberships = [
+                ...answer.memberships.filter(({ taskId }) => ids.has(taskId) && !changed(taskId)),
+                ...state.taskMemberships.filter(({ taskId }) => changed(taskId) && ids.has(taskId)),
+            ];
+            directoryComplete = all;
+            taskAccessPending = false;
+            groupsStore.setState(taskCreationsOver(tasks, taskMemberships));
+            taskOwnersEnsure(tasks);
+            publishGroups();
+        });
+    };
+
     /**
      * Whether the agent is a team task's. Its finished turn chimes only for the members the
      * host marks, through their own membership; a standalone daemon marks no membership, so
@@ -3558,6 +3651,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
      * it: its row goes, which closes it wherever it is open.
      */
     const taskDrop = (taskId: string): void => {
+        taskMembershipChanged(taskId);
         const state = groupsStore.getState();
         if (
             !state.tasks.some((entry) => entry.id === taskId) &&
@@ -3698,7 +3792,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             return;
         }
         if (happyCloud && cloudEvent.type === "policies.changed") {
-            taskAccessRefetch();
+            if (sidebarTasks) {
+                taskCatalogRevision++;
+                taskAccessPending = true;
+                directoryComplete = false;
+                taskDirectoryRead();
+            } else taskAccessRefetch();
             return;
         }
         // The agent policies took the reader's conversation with a bot from
@@ -3850,6 +3949,14 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             }
             case "task.created": {
                 const held = taskOf(event.payload.task.id);
+                if (
+                    sidebarTasks &&
+                    !held &&
+                    !directoryComplete &&
+                    directoryReaders === 0 &&
+                    !taskMembershipOf(event.payload.task.id)
+                )
+                    return;
                 if (held !== undefined && !versionNewer(event.payload.task, held)) {
                     // The copy held is as new; only the caller's own answers are still unread.
                     taskRefetch(held.id);
@@ -3882,6 +3989,17 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             }
             case "task.updated": {
                 const current = taskOf(event.payload.taskId);
+                // Changes to a task outside the sidebar cannot change its rows.
+                // A join or an unarchive can bring it back into view.
+                if (
+                    sidebarTasks &&
+                    !current &&
+                    !directoryComplete &&
+                    directoryReaders === 0 &&
+                    !taskMembershipOf(event.payload.taskId) &&
+                    event.payload.changes.status !== "active"
+                )
+                    return;
                 if (current === undefined || current.version !== event.payload.previousVersion) {
                     taskRefetch(event.payload.taskId);
                     return;
@@ -3931,6 +4049,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 taskMembershipRemove(event.payload.membership.taskId);
                 return;
             case "task.deleted":
+                taskDeletedSince.add(event.payload.taskId);
                 taskDrop(event.payload.taskId);
                 return;
             case "workspace.updated": {
@@ -3967,6 +4086,13 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             case "agent.updated": {
                 const current = agentOf(event.payload.agentId);
                 if (current === undefined) {
+                    if (
+                        sidebarTasks &&
+                        !directoryComplete &&
+                        directoryReaders === 0 &&
+                        !sessions.has(event.payload.agentId)
+                    )
+                        return;
                     if (!untrackedAgents.has(event.payload.agentId)) {
                         refetchAgent(event.payload.agentId);
                     }
@@ -6999,6 +7125,13 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
 
     return {
         happyCloud,
+        taskDirectoryHold() {
+            directoryReaders++;
+            taskDirectoryRead();
+            return () => {
+                directoryReaders--;
+            };
+        },
         conversationIdOf: (agent) => agentOwned(agent).workspaceId,
         conversationAt(groupId) {
             // A subtask shares its owner's ID as a group but has a folder of its own, so its

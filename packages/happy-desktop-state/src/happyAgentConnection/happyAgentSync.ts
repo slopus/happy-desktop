@@ -12,6 +12,9 @@ type DesktopBootstrap = Awaited<ReturnType<HappyAgentClient["getDesktopBootstrap
 interface Startup {
     readonly settings?: Pick<DesktopBootstrap, "userSettings" | "profile"> | undefined;
     readonly taskScope?: DesktopBootstrap["taskScope"];
+    readonly onboarding?: DesktopBootstrap["onboarding"];
+    readonly cloud?: DesktopBootstrap["cloud"];
+    readonly happyIntegration?: DesktopBootstrap["happyIntegration"];
     readonly cursor?: DesktopBootstrap["cursor"];
     readonly sidebar?: DesktopBootstrap["sidebar"];
     readonly feedHighlightsUnread?: DesktopBootstrap["feedHighlightsUnread"];
@@ -19,40 +22,6 @@ interface Startup {
     readonly messagingChannels?: DesktopBootstrap["messagingChannels"];
     readonly conversationMentions?: DesktopBootstrap["conversationMentions"];
     readonly conversationMentionsComplete?: DesktopBootstrap["conversationMentionsComplete"];
-}
-
-/** Each endpoint becomes responsible for its own freshness after its first change. */
-function startupAfter(startup: Startup, type: string): Startup {
-    switch (type) {
-        case "profile.updated":
-        case "user_settings.updated":
-            return { ...startup, settings: undefined };
-        case "sidebar.updated":
-            return { ...startup, sidebar: undefined };
-        case "feed.unread.updated":
-        case "feed.highlights.updated":
-            return { ...startup, feedHighlightsUnread: undefined };
-        case "conversation.read.updated":
-            return { ...startup, conversationMentions: undefined };
-        case "policies.changed":
-        case "team.created":
-        case "team.updated":
-        case "team.removed":
-        case "member.updated":
-        case "member.removed":
-            return {
-                ...startup,
-                sidebar: undefined,
-                permissions: undefined,
-                messagingChannels: undefined,
-                conversationMentions: undefined,
-                feedHighlightsUnread: undefined,
-            };
-        default:
-            return startup.messagingChannels && type.startsWith("messaging.")
-                ? { ...startup, messagingChannels: undefined }
-                : startup;
-    }
 }
 
 /** What a daemon says about itself on `GET /v0/health`, and in a current daemon's bootstrap. */
@@ -225,14 +194,13 @@ export function happyAgentSyncCreate() {
     let initialized = false;
     let closed = false;
     let startup: Startup | undefined;
+    // Keep only event kinds. A late follower that missed even one of its own
+    // events must reconcile from its endpoint, with the subscription installed.
+    const changed = new Set<string>();
     const startupForget = (): void => {
         // Keep the negotiated scope so a late follow can still ask only for mentions.
         startup = startup?.taskScope ? { taskScope: startup.taskScope } : undefined;
     };
-    const reconcile = (): HappyAgentSyncInput => ({
-        kind: "reconcile",
-        ...(startup ? { startup } : {}),
-    });
     let connectionUpdate: HappyAgentUpdate | undefined;
     /** The latest connection, which names the stream documents subscribe on. */
     let connected: Extract<HappyAgentUpdate, { kind: "connected" }> | undefined;
@@ -252,6 +220,14 @@ export function happyAgentSyncCreate() {
             if (closed || signal.aborted) return;
             // Every follower sees every event of the connection; most want few kinds.
             const wanted = new Set(events);
+            const reconcile = (): HappyAgentSyncInput => {
+                if (!startup) return { kind: "reconcile" };
+                if (events.some((type) => changed.has(type)))
+                    return startup.taskScope
+                        ? { kind: "reconcile", startup: { taskScope: startup.taskScope } }
+                        : { kind: "reconcile" };
+                return { kind: "reconcile", startup };
+            };
             const queue: QueuedSyncInput[] = [];
             let wake: (() => void) | undefined;
             const notify = (): void => {
@@ -349,6 +325,7 @@ export function happyAgentSyncCreate() {
             bootstrapReceived(bootstrap: DesktopBootstrap): void {
                 onboarding = undefined;
                 initialized = true;
+                changed.clear();
                 const { userSettings, profile } = bootstrap;
                 const settings = userSettings === undefined ? undefined : { userSettings, profile };
                 startup =
@@ -356,6 +333,9 @@ export function happyAgentSyncCreate() {
                         ? {
                               settings,
                               taskScope: bootstrap.taskScope,
+                              cloud: bootstrap.cloud,
+                              happyIntegration: bootstrap.happyIntegration,
+                              onboarding: bootstrap.onboarding,
                               cursor: bootstrap.cursor,
                               sidebar: bootstrap.sidebar,
                               feedHighlightsUnread: bootstrap.feedHighlightsUnread,
@@ -376,8 +356,19 @@ export function happyAgentSyncCreate() {
                     update.kind === "draining"
                 )
                     startupForget();
-                if (startup && update.kind === "event")
-                    startup = startupAfter(startup, update.event.type);
+                if (startup && update.kind === "event") {
+                    const type: string = update.event.type;
+                    changed.add(type);
+                    if (
+                        type === "policies.changed" ||
+                        type === "member.updated" ||
+                        type === "member.removed" ||
+                        type === "team.created" ||
+                        type === "team.updated" ||
+                        type === "team.removed"
+                    )
+                        startupForget();
+                }
                 if (update.kind === "connected") connected = update;
                 else if (update.kind === "disconnected") connected = undefined;
                 if (
