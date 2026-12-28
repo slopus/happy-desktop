@@ -221,7 +221,8 @@ export function happyCloudAccountsCreate(input: {
                     return;
                 }
                 record(account, { ...failure, outcome: "kept" });
-                // In particular, a lost response must retry inside the rotation grace period.
+                // In particular, a lost response must retry inside the rotation grace
+                // period, which for an account is 60 seconds.
                 schedule(account, account.retry);
                 account.retry = Math.min(account.retry * 2, 30_000);
             })

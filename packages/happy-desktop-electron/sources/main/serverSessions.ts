@@ -32,8 +32,8 @@ const REFRESH_MIN_MS = 10_000;
 const REFRESH_ANSWER_MS = 15_000;
 /**
  * A refresh that failed any way but a refusal is tried again after this long,
- * doubling. The token is kept meanwhile; Happy Cloud takes one it already
- * replaced for another 60 seconds.
+ * doubling. The token is kept meanwhile: when only the answer was lost, Happy
+ * Cloud takes a server's replaced token again until its successor is used.
  */
 const REFRESH_RETRY_MIN_MS = 5_000;
 const REFRESH_RETRY_MAX_MS = 5 * 60_000;

@@ -614,6 +614,8 @@ interface LocalHappyAgent {
     signInAbort?: AbortController;
     /** True while `GET /v0/authentication` decides what Happy's own 401 meant. */
     authenticationChecking?: boolean;
+    /** Its last failure was a refused sign-in the shell still holds and is refreshing. */
+    signInHeld?: boolean;
     attentionUnfollow?: () => void;
     clientToolsUnfollow?: () => void;
     connectionUnsubscribe?: () => void;
@@ -1233,6 +1235,7 @@ export function happyAgentDirectoryStoreCreate(
         reported?: { readonly message?: string; readonly first?: boolean },
     ): void => {
         if (remote.entry.signIn || (remote.entry.session && !reported)) return;
+        remote.signInHeld = false;
         // A server added by address that the shell has held no sign-in for in
         // this run is being signed in to for the first time, whichever says so.
         const remoteId = remote.entry.remoteId;
@@ -1348,13 +1351,18 @@ export function happyAgentDirectoryStoreCreate(
         publish();
     };
 
-    /** Whether the shell is still refreshing a sign-in it kept for this server. */
-    const signInRestoring = (remote: LocalHappyAgent): boolean => {
-        const remoteId = remote.entry.remoteId;
-        return (
-            remoteId !== undefined &&
-            deps.serverSessions?.get().sessions.get(remoteId)?.state === "restoring"
-        );
+    /**
+     * Whether the shell holds a sign-in for this server, or has not said yet. A
+     * refused request then ends nothing: the shell refreshes the sign-in, and
+     * only its own word that it ended has the window ask for a new one.
+     */
+    const signInHeld = (remote: LocalHappyAgent): boolean => {
+        const sessions = deps.serverSessions?.get();
+        const { remoteId, serverUrl, happyCloud } = remote.entry;
+        if (!sessions || remoteId === undefined) return false;
+        if (!sessions.loaded) return serverUrl !== undefined || happyCloud === true;
+        const state = sessions.sessions.get(remoteId)?.state;
+        return state === "signedIn" || state === "restoring";
     };
 
     /** Whether the shell holds no sign-in for a server added by address. */
@@ -1763,8 +1771,9 @@ export function happyAgentDirectoryStoreCreate(
                         happyAgent.entry.remoteId === undefined
                             ? undefined
                             : serverAuthFailure(error);
+                    happyAgent.signInHeld = authFailure !== undefined && signInHeld(happyAgent);
+                    if (happyAgent.signInHeld) return;
                     if (authFailure === "signInRequired") {
-                        if (signInRestoring(happyAgent)) return;
                         signInRequire(happyAgent);
                         return;
                     }
@@ -1824,7 +1833,10 @@ export function happyAgentDirectoryStoreCreate(
                         return;
                     }
                     const failure = happyAgent.connection?.failure();
-                    if (failure) {
+                    // One waiting on the shell's refresh is still connecting, below.
+                    const waiting =
+                        happyAgent.signInHeld && !session && !happyAgent.protocolMismatch;
+                    if (failure && !waiting) {
                         const failed = (): void => {
                             const message = happyAgent.connection?.failure();
                             if (!message || happyAgent.connection?.get()) return;
