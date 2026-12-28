@@ -3063,8 +3063,6 @@ export function happyAgentWorkspaceStoreCreate(
     });
 
     const listeners = new Set<() => void>();
-    /** Told of every change without being on screen, so none of them starts the surface. */
-    const openWaiters = new Set<() => void>();
     let active = false;
     let disposed = false;
     /** True while a view is being moved between the strips, which sizes nothing. */
@@ -3703,7 +3701,6 @@ export function happyAgentWorkspaceStoreCreate(
 
     const notify = (): void => {
         for (const listener of listeners) listener();
-        for (const waiter of openWaiters) waiter();
     };
     /**
      * True while the snapshot is being replaced without an announcement.
@@ -12383,10 +12380,10 @@ export function happyAgentWorkspaceStoreCreate(
                             if (openId === conversationId || revealPending?.nonce !== nonce)
                                 finish();
                         };
-                        openWaiters.add(listener);
+                        const unsubscribe = snapshotStore.subscribe(listener);
                         function finish(): void {
                             clearTimeout(timer);
-                            openWaiters.delete(listener);
+                            unsubscribe();
                             resolve();
                         }
                     });

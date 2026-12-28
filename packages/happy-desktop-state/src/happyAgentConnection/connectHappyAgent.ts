@@ -748,10 +748,27 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     const sessionCreationCatalogs = new Map<string, readonly SlashCommand[]>();
     const workspaceCreationOutcomes = new Map<string, Promise<void>>();
     const sendAcceptance = new Map<string, Promise<void>>();
-    const modeSaveOutcomes = new Map<string, Promise<void>>();
-    const renameOutcomes = new Map<string, Promise<void>>();
-    const taskPrivacyOutcomes = new Map<string, Promise<void>>();
-    const avatarOutcomes = new Map<string, Promise<void>>();
+    // Each caller consumes its own result once. Keep the same independent limits per kind.
+    const outcomes = () => {
+        const held = new Map<string, Promise<void>>();
+        return {
+            keep(id: string, result: Promise<void>) {
+                held.set(id, result);
+                void result.catch(() => undefined);
+                if (held.size > 256) held.delete(held.keys().next().value!);
+            },
+            take(id: string, missing: string) {
+                const result = held.get(id);
+                held.delete(id);
+                return result ?? Promise.reject(new Error(missing));
+            },
+            clear: () => held.clear(),
+        };
+    };
+    const modeSaveOutcomes = outcomes();
+    const renameOutcomes = outcomes();
+    const taskPrivacyOutcomes = outcomes();
+    const avatarOutcomes = outcomes();
     const sendAcceptanceCreate = (id: string) => {
         let resolve!: () => void;
         let reject!: (error: Error) => void;
@@ -5745,22 +5762,13 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             action === "set_service_tier" ||
             action === "set_permission_mode"
         ) {
-            modeSaveOutcomes.set(mutationId, completed);
-            void completed.catch(() => undefined);
-            while (modeSaveOutcomes.size > 256)
-                modeSaveOutcomes.delete(modeSaveOutcomes.keys().next().value!);
+            modeSaveOutcomes.keep(mutationId, completed);
         }
         if (action === "rename_task" || action === "rename_group" || action === "update_bot") {
-            renameOutcomes.set(mutationId, completed);
-            void completed.catch(() => undefined);
-            while (renameOutcomes.size > 256)
-                renameOutcomes.delete(renameOutcomes.keys().next().value!);
+            renameOutcomes.keep(mutationId, completed);
         }
         if (action === "update_task_privacy") {
-            taskPrivacyOutcomes.set(mutationId, completed);
-            void completed.catch(() => undefined);
-            while (taskPrivacyOutcomes.size > 256)
-                taskPrivacyOutcomes.delete(taskPrivacyOutcomes.keys().next().value!);
+            taskPrivacyOutcomes.keep(mutationId, completed);
         }
         if (
             action === "set_bot_avatar" ||
@@ -5768,10 +5776,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             action === "set_task_avatar" ||
             action === "delete_task_avatar"
         ) {
-            avatarOutcomes.set(mutationId, completed);
-            void completed.catch(() => undefined);
-            while (avatarOutcomes.size > 256)
-                avatarOutcomes.delete(avatarOutcomes.keys().next().value!);
+            avatarOutcomes.keep(mutationId, completed);
         }
         const creationOutcomes =
             action === "create_session"
@@ -5862,44 +5867,17 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                   },
               });
 
-    /**
-     * Archives or unarchives a task for everyone, guarded by the version this
-     * connection holds. The host refuses a caller it does not let archive the
-     * task, and a version someone else has already moved past; both refusals
-     * are reworded here because the host's own message names neither the task
-     * nor what to do next.
-     */
-    const taskArchivalSet = (taskId: string, archived: boolean): string => {
-        const mutationId = nextId();
-        const action = archived ? "archive_task" : "unarchive_task";
-        const verb = archived ? ("archive" as const) : ("unarchive" as const);
+    // Check membership when the queued write starts. An event during the request wins.
+    const taskMutation = (
+        taskId: string,
+        action: MutationAction,
+        send: (mutationId: string, signal: AbortSignal) => Promise<TaskResponse>,
+    ): string => {
+        const id = nextId();
         return mutation(
             action,
-            mutationId,
-            async () => {
-                const task = taskOf(taskId);
-                if (task === undefined) throw new Error("The task is not loaded.");
-                const options = { ifMatch: task.version, mutationId, signal: deadlineSignal() };
-                try {
-                    return await taskAnswer(taskId, () =>
-                        archived
-                            ? client.archiveTask(taskId, options)
-                            : client.unarchiveTask(taskId, options),
-                    );
-                } catch (error) {
-                    if (error instanceof HappyAgentApiError && error.status === 403)
-                        throw new Error(
-                            t().desktop.task.archiveForbidden({ verb, name: task.name }),
-                        );
-                    if (error instanceof HappyAgentApiError && error.status === 409) {
-                        // The version moved under us; read the task again so a
-                        // second try is made against what the host now holds.
-                        taskRefetch(taskId);
-                        throw new Error(t().desktop.task.changedWhileLooking({ name: task.name }));
-                    }
-                    throw error;
-                }
-            },
+            id,
+            () => taskAnswer(taskId, () => send(id, deadlineSignal())),
             taskResponseAdopt,
             undefined,
             undefined,
@@ -5907,48 +5885,62 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         );
     };
 
-    /**
-     * Changes a task's privacy or its self-destruct timer, guarded by the
-     * version this connection holds. The host's refusals are reworded here,
-     * because its own message names neither the task nor what to do next.
-     */
+    // Versioned writes use the task at the head of the queue, after earlier writes landed.
+    const taskEdit = (
+        taskId: string,
+        action: MutationAction,
+        send: (options: {
+            ifMatch: string;
+            mutationId: string;
+            signal: AbortSignal;
+        }) => Promise<TaskResponse>,
+    ): string =>
+        taskMutation(taskId, action, async (mutationId, signal) => {
+            const task = taskOf(taskId);
+            if (!task) throw new Error("The task is not loaded.");
+            try {
+                return await send({ ifMatch: task.version, mutationId, signal });
+            } catch (error) {
+                if (!(error instanceof HappyAgentApiError)) throw error;
+                const words = t().desktop.task;
+                const name = task.name;
+                if (action === "update_task_privacy") {
+                    if (error.code === "private_is_final")
+                        throw new Error(words.privateIsFinal({ name }));
+                    if (error.status === 403) throw new Error(words.privacyOwnerOnly({ name }));
+                }
+                if (
+                    error.status === 403 &&
+                    (action === "archive_task" || action === "unarchive_task")
+                )
+                    throw new Error(
+                        words.archiveForbidden({
+                            verb: action === "archive_task" ? "archive" : "unarchive",
+                            name,
+                        }),
+                    );
+                if (
+                    error.status !== 409 ||
+                    action === "set_task_avatar" ||
+                    action === "delete_task_avatar"
+                )
+                    throw error;
+                taskRefetch(taskId);
+                throw new Error(
+                    action === "rename_task"
+                        ? words.changedWhileRenaming({ name })
+                        : words.changedWhileLooking({ name }),
+                );
+            }
+        });
+
     const taskPrivacyUpdate = (
         taskId: string,
         change: { readonly private: boolean } | { readonly selfDestructAfterMs: number | null },
-    ): string => {
-        const mutationId = nextId();
-        return mutation(
-            "update_task_privacy",
-            mutationId,
-            async () => {
-                const task = taskOf(taskId);
-                if (task === undefined) throw new Error("The task is not loaded.");
-                try {
-                    return await taskAnswer(taskId, () =>
-                        client.updateTaskPrivacy(
-                            taskId,
-                            { mutationId, ...change },
-                            { ifMatch: task.version, signal: deadlineSignal() },
-                        ),
-                    );
-                } catch (error) {
-                    if (error instanceof HappyAgentApiError && error.code === "private_is_final")
-                        throw new Error(t().desktop.task.privateIsFinal({ name: task.name }));
-                    if (error instanceof HappyAgentApiError && error.status === 403)
-                        throw new Error(t().desktop.task.privacyOwnerOnly({ name: task.name }));
-                    if (error instanceof HappyAgentApiError && error.status === 409) {
-                        taskRefetch(taskId);
-                        throw new Error(t().desktop.task.changedWhileLooking({ name: task.name }));
-                    }
-                    throw error;
-                }
-            },
-            taskResponseAdopt,
-            undefined,
-            undefined,
-            `task:${taskId}`,
+    ): string =>
+        taskEdit(taskId, "update_task_privacy", ({ mutationId, ...options }) =>
+            client.updateTaskPrivacy(taskId, { mutationId, ...change }, options),
         );
-    };
 
     const writesHeld = (): boolean => !admitting || groupsStore.getState().connection !== "live";
 
@@ -7788,28 +7780,11 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 return slashCommands;
             });
         },
-        sessionModeSaveWait(mutationId) {
-            const outcome = modeSaveOutcomes.get(mutationId);
-            modeSaveOutcomes.delete(mutationId);
-            return outcome ?? Promise.reject(new Error("This model save is no longer tracked."));
-        },
-        renameWait(mutationId) {
-            const outcome = renameOutcomes.get(mutationId);
-            renameOutcomes.delete(mutationId);
-            return outcome ?? Promise.reject(new Error("This rename is no longer tracked."));
-        },
-        taskPrivacyWait(mutationId) {
-            const outcome = taskPrivacyOutcomes.get(mutationId);
-            taskPrivacyOutcomes.delete(mutationId);
-            return outcome ?? Promise.reject(new Error("This change is no longer tracked."));
-        },
-        avatarWait(mutationId) {
-            const outcome = avatarOutcomes.get(mutationId);
-            avatarOutcomes.delete(mutationId);
-            return (
-                outcome ?? Promise.reject(new Error("This picture change is no longer tracked."))
-            );
-        },
+        sessionModeSaveWait: (id) =>
+            modeSaveOutcomes.take(id, "This model save is no longer tracked."),
+        renameWait: (id) => renameOutcomes.take(id, "This rename is no longer tracked."),
+        taskPrivacyWait: (id) => taskPrivacyOutcomes.take(id, "This change is no longer tracked."),
+        avatarWait: (id) => avatarOutcomes.take(id, "This picture change is no longer tracked."),
         workspaceCreationWait(workspaceId) {
             return (
                 workspaceCreationOutcomes.get(workspaceId) ??
@@ -8456,157 +8431,47 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 `bot:${botId}`,
             );
         },
-        joinTask(taskId) {
-            const mutationId = nextId();
-            return mutation(
-                "join_task",
-                mutationId,
-                () =>
-                    taskAnswer(taskId, () =>
-                        client.joinTask(taskId, { mutationId, signal: deadlineSignal() }),
-                    ),
-                taskResponseAdopt,
-                undefined,
-                undefined,
-                `task:${taskId}`,
-            );
-        },
-        leaveTask(taskId) {
-            const mutationId = nextId();
-            if (taskRefusedDiscard(taskId)) return mutationId;
-            return mutation(
-                "leave_task",
-                mutationId,
-                () =>
-                    taskAnswer(taskId, () =>
-                        client.leaveTask(taskId, { mutationId, signal: deadlineSignal() }),
-                    ),
-                taskResponseAdopt,
-                undefined,
-                undefined,
-                `task:${taskId}`,
-            );
-        },
-        reorderTask(taskId, afterId) {
-            const mutationId = nextId();
-            return mutation(
-                "reorder_task",
-                mutationId,
-                () =>
-                    taskAnswer(taskId, () =>
-                        client.reorderTask(
-                            taskId,
-                            { afterId, mutationId },
-                            { signal: deadlineSignal() },
-                        ),
-                    ),
-                taskResponseAdopt,
-                undefined,
-                undefined,
-                `task:${taskId}`,
-            );
-        },
-        archiveTask(taskId) {
-            if (taskRefusedDiscard(taskId)) return nextId();
-            return taskArchivalSet(taskId, true);
-        },
-        unarchiveTask(taskId) {
-            return taskArchivalSet(taskId, false);
-        },
+        joinTask: (taskId) =>
+            taskMutation(taskId, "join_task", (mutationId, signal) =>
+                client.joinTask(taskId, { mutationId, signal }),
+            ),
+        leaveTask: (taskId) =>
+            taskRefusedDiscard(taskId)
+                ? nextId()
+                : taskMutation(taskId, "leave_task", (mutationId, signal) =>
+                      client.leaveTask(taskId, { mutationId, signal }),
+                  ),
+        reorderTask: (taskId, afterId) =>
+            taskMutation(taskId, "reorder_task", (mutationId, signal) =>
+                client.reorderTask(taskId, { afterId, mutationId }, { signal }),
+            ),
+        archiveTask: (taskId) =>
+            taskRefusedDiscard(taskId)
+                ? nextId()
+                : taskEdit(taskId, "archive_task", (options) =>
+                      client.archiveTask(taskId, options),
+                  ),
+        unarchiveTask: (taskId) =>
+            taskEdit(taskId, "unarchive_task", (options) => client.unarchiveTask(taskId, options)),
         createTask,
         startHomeCard: (cardId, title, mode) =>
             createTask(title, mode, false, undefined, undefined, undefined, cardId),
-        renameTask(taskId, name) {
-            const mutationId = nextId();
-            return mutation(
-                "rename_task",
-                mutationId,
-                async () => {
-                    const task = taskOf(taskId);
-                    if (task === undefined) throw new Error("The task is not loaded.");
-                    try {
-                        return await taskAnswer(taskId, () =>
-                            client.renameTask(
-                                taskId,
-                                { mutationId, name },
-                                { ifMatch: task.version, signal: deadlineSignal() },
-                            ),
-                        );
-                    } catch (error) {
-                        if (error instanceof HappyAgentApiError && error.status === 409) {
-                            taskRefetch(taskId);
-                            throw new Error(
-                                t().desktop.task.changedWhileRenaming({ name: task.name }),
-                            );
-                        }
-                        throw error;
-                    }
-                },
-                taskResponseAdopt,
-                undefined,
-                undefined,
-                `task:${taskId}`,
-            );
-        },
-        setTaskAvatar(taskId, image) {
-            return mutation(
-                "set_task_avatar",
-                nextId(),
-                () => {
-                    const task = taskOf(taskId);
-                    if (task === undefined) throw new Error("The task is not loaded.");
-                    return taskAnswer(taskId, () =>
-                        client.setTaskAvatar(
-                            taskId,
-                            { contentType: image.contentType, data: image.data },
-                            { ifMatch: task.version, signal: deadlineSignal() },
-                        ),
-                    );
-                },
-                taskResponseAdopt,
-                undefined,
-                undefined,
-                `task:${taskId}`,
-            );
-        },
-        setTaskAvatarIcon(taskId, icon) {
-            return mutation(
-                "set_task_avatar",
-                nextId(),
-                () => {
-                    const task = taskOf(taskId);
-                    if (task === undefined) throw new Error("The task is not loaded.");
-                    return client.setTaskAvatarIcon(taskId, icon, {
-                        ifMatch: task.version,
-                        signal: deadlineSignal(),
-                    });
-                },
-                taskResponseAdopt,
-                undefined,
-                undefined,
-                `task:${taskId}`,
-            );
-        },
-        deleteTaskAvatar(taskId) {
-            return mutation(
-                "delete_task_avatar",
-                nextId(),
-                () => {
-                    const task = taskOf(taskId);
-                    if (task === undefined) throw new Error("The task is not loaded.");
-                    return taskAnswer(taskId, () =>
-                        client.deleteTaskAvatar(taskId, {
-                            ifMatch: task.version,
-                            signal: deadlineSignal(),
-                        }),
-                    );
-                },
-                taskResponseAdopt,
-                undefined,
-                undefined,
-                `task:${taskId}`,
-            );
-        },
+        renameTask: (taskId, name) =>
+            taskEdit(taskId, "rename_task", ({ mutationId, ...options }) =>
+                client.renameTask(taskId, { mutationId, name }, options),
+            ),
+        setTaskAvatar: (taskId, { contentType, data }) =>
+            taskEdit(taskId, "set_task_avatar", ({ ifMatch, signal }) =>
+                client.setTaskAvatar(taskId, { contentType, data }, { ifMatch, signal }),
+            ),
+        setTaskAvatarIcon: (taskId, icon) =>
+            taskEdit(taskId, "set_task_avatar", ({ ifMatch, signal }) =>
+                client.setTaskAvatarIcon(taskId, icon, { ifMatch, signal }),
+            ),
+        deleteTaskAvatar: (taskId) =>
+            taskEdit(taskId, "delete_task_avatar", ({ ifMatch, signal }) =>
+                client.deleteTaskAvatar(taskId, { ifMatch, signal }),
+            ),
         setTaskPrivate(taskId, isPrivate) {
             return taskPrivacyUpdate(taskId, { private: isPrivate });
         },
