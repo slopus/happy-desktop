@@ -1,3 +1,4 @@
+import type { DaemonConfig } from "happy-desktop-client";
 import { createStore } from "zustand/vanilla";
 import {
     HappyCloudRequestRefusal,
@@ -38,8 +39,7 @@ export interface HappyAgentServerProjectsSnapshot {
 
 /**
  * A Happy Cloud server's projects, which agents make. Subscribing follows
- * them: the config's flag and the list are read on every reconcile and
- * `config.updated`, and the list again on each `projects.changed` hint.
+ * them. Follow the list only while the connection says projects are enabled.
  */
 export interface HappyAgentServerProjectsStore {
     get(): HappyAgentServerProjectsSnapshot;
@@ -111,6 +111,7 @@ function sameOrder(left: readonly string[], right: readonly string[]): boolean {
 export function happyAgentServerProjectsStoreCreate(deps: {
     readonly request: HappyCloudRequest;
     readonly sync: HappyAgentSync;
+    readonly configFollow: (listener: (config: DaemonConfig) => void) => () => void;
     /** Where the server serves project avatars from. */
     readonly endpoint: string;
     readonly orderPersistence?: HappyAgentServerProjectsOrderPersistence;
@@ -132,7 +133,8 @@ export function happyAgentServerProjectsStoreCreate(deps: {
     let follow: AbortController | undefined;
     let reading: AbortController | undefined;
     /** A hint arrived during a read, which may have been answered before it. */
-    let again: { config: boolean } | undefined;
+    let again = false;
+    let unsubscribeConfig: (() => void) | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
 
     const off = (): void => {
@@ -147,12 +149,7 @@ export function happyAgentServerProjectsStoreCreate(deps: {
             error: undefined,
         });
     };
-    const read = async (config: boolean, signal: AbortSignal): Promise<void> => {
-        if (config || !state.getState().enabled) {
-            const answer = await deps.request("GET", "v0/config", undefined, undefined, signal);
-            if (signal.aborted) return;
-            if (!happyAgentServerProjectsFlagRead(answer)) return off();
-        }
+    const read = async (signal: AbortSignal): Promise<void> => {
         let answer: unknown;
         try {
             answer = await deps.request("GET", "v0/projects", undefined, undefined, signal);
@@ -175,16 +172,16 @@ export function happyAgentServerProjectsStoreCreate(deps: {
             error: undefined,
         });
     };
-    const load = (config: boolean): void => {
+    const load = (): void => {
         if (disposed || !follow) return;
         if (reading) {
-            again = { config: config || again?.config === true };
+            again = true;
             return;
         }
         const own = new AbortController();
         reading = own;
-        again = undefined;
-        void read(config, own.signal)
+        again = false;
+        void read(own.signal)
             .catch((error: unknown) => {
                 if (own.signal.aborted) return;
                 state.setState({ loading: false, error: happyAgentUserError(error) });
@@ -192,7 +189,7 @@ export function happyAgentServerProjectsStoreCreate(deps: {
             .finally(() => {
                 if (reading !== own) return;
                 reading = undefined;
-                if (again) load(again.config);
+                if (again) load();
             });
     };
     const start = (): void => {
@@ -202,19 +199,20 @@ export function happyAgentServerProjectsStoreCreate(deps: {
         void (async () => {
             for await (const input of deps.sync.follow({
                 signal: active.signal,
-                events: ["config.updated", "projects.changed"],
+                events: ["projects.changed"],
             })) {
                 if (active.signal.aborted) return;
                 if (input.kind === "error") continue;
                 if (input.kind === "update") {
                     const update = input.update;
-                    if (update.kind === "event") {
-                        load(update.event.type === "config.updated");
+                    if (
+                        update.kind !== "event" &&
+                        update.kind !== "connected" &&
+                        update.kind !== "state_lost"
+                    )
                         continue;
-                    }
-                    if (update.kind !== "connected" && update.kind !== "state_lost") continue;
                 }
-                load(true);
+                load();
             }
         })()
             .catch(() => undefined)
@@ -226,7 +224,7 @@ export function happyAgentServerProjectsStoreCreate(deps: {
     const stop = (): void => {
         reading?.abort();
         reading = undefined;
-        again = undefined;
+        again = false;
         follow?.abort();
         follow = undefined;
         if (retry) clearTimeout(retry);
@@ -237,13 +235,24 @@ export function happyAgentServerProjectsStoreCreate(deps: {
         get: state.getState,
         subscribe(listener) {
             const unsubscribe = state.subscribe(listener);
-            if (++count === 1) start();
+            if (++count === 1 && !disposed) {
+                unsubscribeConfig = deps.configFollow((config) => {
+                    if (happyAgentServerProjectsFlagRead({ config })) start();
+                    else {
+                        stop();
+                        off();
+                    }
+                });
+            }
             let released = false;
             return () => {
                 if (released) return;
                 released = true;
                 unsubscribe();
-                if (--count === 0) stop();
+                if (--count === 0) {
+                    unsubscribeConfig?.();
+                    stop();
+                }
             };
         },
         projectMove(projectId, afterId) {
@@ -271,6 +280,7 @@ export function happyAgentServerProjectsStoreCreate(deps: {
         },
         [Symbol.dispose]() {
             disposed = true;
+            unsubscribeConfig?.();
             stop();
         },
     };

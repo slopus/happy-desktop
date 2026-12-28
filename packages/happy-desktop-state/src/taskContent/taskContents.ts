@@ -1,4 +1,4 @@
-import type { HappyAgentClient } from "happy-desktop-client";
+import type { DaemonConfig, HappyAgentClient } from "happy-desktop-client";
 import { createStore } from "zustand/vanilla";
 import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredentials.js";
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
@@ -15,7 +15,6 @@ import { taskTodoListStoreCreate } from "./taskTodoList.js";
 
 /** How long content the reader lost has to hear its last changes refused before it is let go. */
 const GONE_SETTLE_MS = 15_000;
-const FOLLOW_RETRY_MS = 1_000;
 
 export interface HappyAgentTaskContentsSnapshot {
     /**
@@ -83,6 +82,7 @@ export function happyAgentTaskContentsCreate(deps: {
     readonly request: HappyCloudRequest;
     readonly client: Pick<HappyAgentClient, "endpoint" | "getUsers">;
     readonly sync: HappyAgentSync;
+    readonly configFollow: (listener: (config: DaemonConfig) => void) => () => void;
 }): { readonly store: HappyAgentTaskContents; readonly writer: HappyAgentTaskContentsWriter } {
     const state = createStore<HappyAgentTaskContentsSnapshot>()(() => ({
         enabled: false,
@@ -147,84 +147,29 @@ export function happyAgentTaskContentsCreate(deps: {
         return store;
     };
 
-    let follow: AbortController | undefined;
-    let reading: AbortController | undefined;
-    let again = false;
-    let retry: ReturnType<typeof setTimeout> | undefined;
-    const load = (): void => {
-        if (disposed || !follow) return;
-        if (reading) {
-            again = true;
+    let unsubscribeConfig: (() => void) | undefined;
+    const configChanged = (config: DaemonConfig) => {
+        const offered = happyAgentTaskContentConfigRead({ config });
+        const current = state.getState();
+        const next = offered ?? [];
+        if (
+            !current.loading &&
+            current.enabled === (offered !== undefined) &&
+            next.join() === current.offered.join()
+        )
             return;
-        }
-        const own = new AbortController();
-        reading = own;
-        again = false;
-        void deps
-            .request("GET", "v0/config", undefined, undefined, own.signal)
-            .then((answer) => {
-                if (own.signal.aborted) return;
-                const offered = happyAgentTaskContentConfigRead(answer);
-                const current = state.getState();
-                const next = offered ?? [];
-                if (
-                    !current.loading &&
-                    current.enabled === (offered !== undefined) &&
-                    next.join() === current.offered.join()
-                )
-                    return;
-                state.setState({ enabled: offered !== undefined, loading: false, offered: next });
-            })
-            // A reconnect reads it again; until then what was known holds.
-            .catch(() => undefined)
-            .finally(() => {
-                if (reading !== own) return;
-                reading = undefined;
-                if (again) load();
-            });
+        state.setState({ enabled: offered !== undefined, loading: false, offered: next });
     };
-    const start = (): void => {
-        if (disposed || follow) return;
-        const active = new AbortController();
-        follow = active;
-        void (async () => {
-            for await (const input of deps.sync.follow({
-                signal: active.signal,
-                events: ["config.updated"],
-            })) {
-                if (active.signal.aborted) return;
-                if (input.kind === "error") continue;
-                if (
-                    input.kind === "update" &&
-                    input.update.kind !== "event" &&
-                    input.update.kind !== "connected" &&
-                    input.update.kind !== "state_lost"
-                )
-                    continue;
-                load();
-            }
-        })()
-            .catch(() => undefined)
-            .finally(() => {
-                if (follow === active) follow = undefined;
-                if (!active.signal.aborted && !disposed) retry = setTimeout(start, FOLLOW_RETRY_MS);
-            });
-    };
-    const stop = (): void => {
-        reading?.abort();
-        reading = undefined;
-        again = false;
-        follow?.abort();
-        follow = undefined;
-        if (retry) clearTimeout(retry);
-        retry = undefined;
+    const stop = () => {
+        unsubscribeConfig?.();
+        unsubscribeConfig = undefined;
     };
     let count = 0;
     const store: HappyAgentTaskContents = {
         get: state.getState,
         subscribe(listener) {
             const unsubscribe = state.subscribe(listener);
-            if (++count === 1) start();
+            if (++count === 1 && !disposed) unsubscribeConfig = deps.configFollow(configChanged);
             let released = false;
             return () => {
                 if (released) return;

@@ -1,3 +1,4 @@
+import type { DaemonConfig } from "happy-desktop-client";
 import {
     happyCallsHistoryStoreCreate,
     type HappyCallsHistoryStore,
@@ -266,6 +267,7 @@ export interface HappyMessagingStoreDeps {
     /** Where the server serves channel icons from. */
     readonly endpoint: string;
     readonly sync: HappyAgentSync;
+    readonly configFollow: (listener: (config: DaemonConfig) => void) => () => void;
     /** The people on the server, as the connection holds them, and which one the reader is. */
     readonly team: () => HappyAgentTeamRoster;
     /**
@@ -414,31 +416,13 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
         }
         if (snapshot.voiceCalls !== available) publish({ voiceCalls: available });
     };
-    let voiceCallsReading = false;
-    let voiceCallsAgain = false;
-    /** Reads the server's feature flags again; a failed read keeps what was known. */
-    const voiceCallsRead = (): void => {
-        if (disposed || listeners.size === 0) return;
-        if (voiceCallsReading) {
-            voiceCallsAgain = true;
-            return;
-        }
-        voiceCallsReading = true;
-        voiceCallsAgain = false;
-        void deps
-            .request("GET", "v0/config")
-            .then(
-                (answer) => {
-                    if (disposed) return;
-                    voiceCallsFlag = callsFeatureFlagRead(answer);
-                    voiceCallsPublish();
-                },
-                () => undefined,
-            )
-            .finally(() => {
-                voiceCallsReading = false;
-                if (voiceCallsAgain) voiceCallsRead();
-            });
+    let unsubscribeConfig: (() => void) | undefined;
+    const voiceCallsFollow = () => {
+        if (disposed || listeners.size === 0 || unsubscribeConfig) return;
+        unsubscribeConfig = deps.configFollow((config) => {
+            voiceCallsFlag = callsFeatureFlagRead({ config });
+            voiceCallsPublish();
+        });
     };
     let follow: AbortController | undefined;
     let reading = false;
@@ -631,7 +615,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
             let dropped = false;
             for await (const input of deps.sync.follow({
                 signal: active.signal,
-                events: [...HAPPY_MESSAGING_EVENT_TYPES, "config.updated"],
+                events: HAPPY_MESSAGING_EVENT_TYPES,
             })) {
                 const greeting = !greeted;
                 greeted = true;
@@ -657,15 +641,10 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                             continue;
                         }
                     }
-                    // The server's flags may have changed; the list has not.
-                    if (kind === "event" && input.update.event.type === "config.updated") {
-                        voiceCallsRead();
-                        continue;
-                    }
                 }
                 if (input.kind !== "update" || input.update.kind !== "event") {
                     dropped = false;
-                    voiceCallsRead();
+                    voiceCallsPublish();
                 }
                 load();
             }
@@ -849,7 +828,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                 followStart();
                 // Subscribing during React's commit never publishes synchronously.
                 queueMicrotask(load);
-                queueMicrotask(voiceCallsRead);
+                queueMicrotask(voiceCallsFollow);
                 // What `#` names and channel links read as, ready before a `#` is typed.
                 queueMicrotask(() => store.channelsPublicRead());
             }
@@ -861,6 +840,8 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                 if (listeners.size > 0) return;
                 clearTimeout(retry);
                 retryDelay = 1_000;
+                unsubscribeConfig?.();
+                unsubscribeConfig = undefined;
                 follow?.abort();
                 follow = undefined;
             };
@@ -1090,6 +1071,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
             callsHistoryStores.clear();
             disposed = true;
             clearTimeout(retry);
+            unsubscribeConfig?.();
             follow?.abort();
             follow = undefined;
             listeners.clear();

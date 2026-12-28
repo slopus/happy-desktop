@@ -26,6 +26,7 @@ import {
     agentContextFilePathValid,
     type AgentFileQuery,
     type AgentFileTreeQuery,
+    type DaemonConfig,
     HappyAgentApiError,
     type HappyAgentClient,
     type UserDeviceKind,
@@ -1519,12 +1520,20 @@ export function happyAgentWorkspaceClientCreate(
     let tunnelsStore: HappyAgentTunnelsStore | undefined;
     let sandboxesStore: HappyAgentSandboxesStore | undefined;
     let serverProjectsStore: HappyAgentServerProjectsStore | undefined;
+    // Cloud includes the same effective settings in bootstrap and GET /v0/config.
+    const configFollow = (listener: (config: DaemonConfig) => void) => {
+        const stop = deps.connection.configSubscribe(listener);
+        const current = deps.connection.config();
+        if (current) listener(current);
+        return stop;
+    };
     let taskContents: ReturnType<typeof happyAgentTaskContentsCreate> | undefined;
     const taskContentsHost = () => {
         if (disposed) throw new Error("The Happy Agent client is disposed.");
         const request = deps.cloudRequest;
         if (!request) return undefined;
         return (taskContents ??= happyAgentTaskContentsCreate({
+            configFollow,
             request,
             client: deps.client,
             sync: deps.connection.sync,
@@ -1571,6 +1580,7 @@ export function happyAgentWorkspaceClientCreate(
         | undefined;
     const messagingOf = (request: HappyCloudRequest) =>
         (messaging ??= happyMessagingStoreCreate({
+            configFollow,
             request,
             endpoint: deps.client.endpoint,
             sync: deps.connection.sync,
@@ -2526,6 +2536,7 @@ export function happyAgentWorkspaceClientCreate(
             const request = deps.cloudRequest;
             if (!request) return undefined;
             serverProjectsStore ??= happyAgentServerProjectsStoreCreate({
+                configFollow,
                 request,
                 sync: deps.connection.sync,
                 endpoint: deps.client.endpoint,
