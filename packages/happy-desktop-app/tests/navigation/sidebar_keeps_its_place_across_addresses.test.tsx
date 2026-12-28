@@ -75,6 +75,8 @@ function workspace(): HappyAgentWorkspaceStore {
             bots: [],
             tasks: [],
             taskDirectory: [],
+            tasksArchived: [],
+            archivedSessions: [],
             projects: { type: "ready" as const, value: PROJECTS },
         },
         conversation: { type: "unloaded" as const },
