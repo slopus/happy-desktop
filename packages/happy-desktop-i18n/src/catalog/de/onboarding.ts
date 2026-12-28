@@ -583,9 +583,6 @@ export default translation<"de", typeof en>()({
         github: "Mit GitHub anmelden",
         email: "Weiter mit E-Mail",
         lastUsed: "Zuletzt verwendet",
-        signInFromPhone: "Mit dem Handy anmelden",
-        deviceCodeLabel: "Anmeldecode für diesen Computer",
-        gettingCode: "Code wird abgerufen…",
         slideCloudCopy:
             "Eine gehärtete, leistungsstarke Control Plane für deine Agenten, gehostet von Happy.",
         slideBeta: "Beta",
@@ -604,29 +601,6 @@ export default translation<"de", typeof en>()({
         slideSourceCopy:
             "Wir legen jede Zeile von Happy Cloud ausgewählten Kundenunternehmen und Sicherheitsfirmen zur Prüfung offen.",
         slideSourceTitle: "Privates Open Source",
-        deviceCodeCopy:
-            "Scanne den Code mit Happy auf einem Handy, das bereits mit einem Server verbunden ist, um dich hier anzumelden.",
-        deviceCodeTitle: "Mit Happy auf deinem Telefon scannen",
-        claimedCopy:
-            "Prüfe, ob dein Telefon diese vier Emojis in dieser Reihenfolge zeigt, und bestätige dann dort.",
-        claimedTitle: "Auf deinem Telefon bestätigen",
-        waitingPhone: "Warten auf dein Telefon…",
-        signedInWithPhone: "Dieser Computer ist mit deinem Telefon angemeldet.",
-        phoneApproved: "Dein Telefon hat die Anmeldung auf diesem Computer genehmigt.",
-        openingServer: "{server} wird geöffnet…",
-        signingIn: "Anmeldung läuft…",
-        signedInTo: "Bei {server} angemeldet",
-        signingInTo: "Anmeldung bei {server}",
-        newCode: "Neuen Code anfordern",
-        expiredCopy:
-            "Der Code ist abgelaufen, bevor dein Telefon fertig war. Fordere einen neuen an, um es erneut zu versuchen.",
-        cancelledCopy:
-            "Die Anmeldung wurde auf deinem Telefon abgebrochen. Fordere einen neuen Code an, um es erneut zu versuchen.",
-        failedCopy:
-            "Die Anmeldung über dein Telefon hat nicht funktioniert. Fordere einen neuen Code an, um es erneut zu versuchen.",
-        expiredTitle: "Der Code ist abgelaufen",
-        cancelledTitle: "Auf deinem Telefon abgebrochen",
-        failedTitle: "Anmeldung fehlgeschlagen",
         browserCopy:
             "Melde dich in deinem Browser an oder erstelle ein Konto und komm dann hierher zurück.",
         waitingBrowser: "Warten auf deinen Browser…",

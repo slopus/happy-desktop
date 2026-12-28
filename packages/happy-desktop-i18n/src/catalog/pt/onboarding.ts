@@ -575,9 +575,6 @@ export default translation<"pt", typeof en>()({
         github: "Entrar com o GitHub",
         email: "Continuar com e-mail",
         lastUsed: "Usado por último",
-        signInFromPhone: "Entrar pelo celular",
-        deviceCodeLabel: "Código de login para este computador",
-        gettingCode: "Obtendo um código…",
         slideCloudCopy:
             "Um plano de controle reforçado e de alto desempenho para seus agentes, hospedado pelo Happy.",
         slideBeta: "Beta",
@@ -595,28 +592,6 @@ export default translation<"pt", typeof en>()({
         slideSourceCopy:
             "Compartilhamos cada linha do Happy Cloud com clientes selecionados e empresas de segurança para revisão.",
         slideSourceTitle: "Código aberto privado",
-        deviceCodeCopy:
-            "Para entrar neste computador, leia o código com o Happy em um celular já conectado a um servidor.",
-        deviceCodeTitle: "Escaneie com o Happy no celular",
-        claimedCopy: "Confira se o celular mostra estes quatro emojis, nesta ordem, e confirme lá.",
-        claimedTitle: "Confirme no celular",
-        waitingPhone: "Aguardando o celular…",
-        signedInWithPhone: "Este computador fez login com seu celular.",
-        phoneApproved: "Seu celular aprovou o login neste computador.",
-        openingServer: "Abrindo {server}…",
-        signingIn: "Fazendo login…",
-        signedInTo: "Login feito em {server}",
-        signingInTo: "Fazendo login em {server}",
-        newCode: "Obter um novo código",
-        expiredCopy:
-            "O código expirou antes que o celular terminasse. Obtenha um novo para tentar de novo.",
-        cancelledCopy:
-            "O login foi cancelado no celular. Obtenha um novo código para tentar de novo.",
-        failedCopy:
-            "O login pelo celular não funcionou. Obtenha um novo código para tentar de novo.",
-        expiredTitle: "O código expirou",
-        cancelledTitle: "Cancelado no celular",
-        failedTitle: "Não foi possível fazer login",
         browserCopy: "Faça login ou crie uma conta no navegador e depois volte aqui.",
         waitingBrowser: "Aguardando o navegador…",
         signingInTitle: "Fazendo login",

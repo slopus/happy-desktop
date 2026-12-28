@@ -154,7 +154,6 @@ import {
     ZoomIndicator,
     ConnectionShell,
     CloudConnectScreen,
-    type CloudConnectView,
     CloudInviteScreen,
     imageCropOpen,
     CloudSignInNoticeDialog,
@@ -273,6 +272,7 @@ import { desktopCloudAuthRouterCreate, type DesktopCloudAuthEvent } from "./desk
 import {
     desktopCloudConnectStoreCreate,
     type DesktopCloudConnectStore,
+    type DesktopCloudConnectView,
 } from "./desktopCloudConnectStore";
 import { desktopCloudChatGatesFollow } from "./desktopCloudChatGates";
 import { desktopCloudChatHoldCreate } from "./desktopCloudChatHold";
@@ -2212,7 +2212,7 @@ function DesktopWays(props: {
     );
 }
 /** Whether Happy Cloud's screens may stand in the rail's "+" tab: not those in a page's place. */
-function desktopCloudConnectInTab(view: CloudConnectView | undefined): boolean {
+function desktopCloudConnectInTab(view: DesktopCloudConnectView | undefined): boolean {
     return view !== undefined && view.start !== true;
 }
 const pictureSubscribeNone = () => () => undefined;
@@ -2302,7 +2302,14 @@ function DesktopCloudConnect(props: {
               onExternalOpen: props.externalOpen,
           })
         : undefined;
-    if (!view) return null;
+    if (
+        !view ||
+        view.kind === "deviceCode" ||
+        view.kind === "deviceClaimed" ||
+        view.kind === "deviceSigningIn" ||
+        view.kind === "deviceEnded"
+    )
+        return null;
     // The tab draws what may stand in it while it is selected; the window, the rest.
     if ((tabSelected && desktopCloudConnectInTab(view)) !== (props.tab === true)) return null;
     return (
@@ -2392,8 +2399,6 @@ function DesktopCloudConnect(props: {
                 onServerPick={props.store.serverPick}
                 onReplacementAnswer={props.store.replacementAnswer}
                 onServersRetry={props.store.serversRetry}
-                onDeviceSignInOpen={props.store.deviceSignInOpen}
-                onDeviceCodeRenew={props.store.deviceCodeRenew}
                 view={view}
             />
             {cardProps?.chat.handoff ? <AppCloudChatHandoff {...cardProps} /> : null}
@@ -3311,6 +3316,8 @@ if (cloudWebJoinOpened) {
         // Happy Cloud's connect flow. Where it goes is the shared model's to
         // say; the directory only does what the flow's effects ask of a server.
         const { happyAgentCloudAsk, happyAgentCloudKeep, happyAgentCloudEnter } = happyAgents;
+        // Never give the account picker a phone-to-computer sign-in capability.
+        // Server-to-phone pairing is provided independently by the setup host.
         const cloudConnect =
             !browserLocal &&
             happyAgentCloudAsk &&
@@ -3318,7 +3325,7 @@ if (cloudWebJoinOpened) {
             happyAgentCloudEnter &&
             desktopBridge.happyCloud
                 ? desktopCloudConnectStoreCreate({
-                      cloud: desktopBridge.happyCloud,
+                      cloud: { ...desktopBridge.happyCloud, deviceSignIn: undefined },
                       bridge: desktopBridge,
                       network,
                       memory: desktopCloudSignInMemoryCreate(window.localStorage),

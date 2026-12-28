@@ -569,9 +569,6 @@ export default translation<"pl", typeof en>()({
         github: "Zaloguj się przez GitHub",
         email: "Kontynuuj z e-mailem",
         lastUsed: "Ostatnio używane",
-        signInFromPhone: "Zaloguj się z telefonu",
-        deviceCodeLabel: "Kod logowania dla tego komputera",
-        gettingCode: "Pobieranie kodu…",
         slideCloudCopy:
             "Wzmocniony, wydajny panel sterowania dla Twoich agentów, hostowany przez Happy.",
         slideBeta: "Beta",
@@ -590,28 +587,6 @@ export default translation<"pl", typeof en>()({
         slideSourceCopy:
             "Udostępniamy każdy wiersz kodu Happy Cloud wybranym klientom i firmom zajmującym się bezpieczeństwem do przeglądu.",
         slideSourceTitle: "Prywatny open source",
-        deviceCodeCopy:
-            "Aby zalogować się na tym komputerze, zeskanuj kod w Happy na telefonie z połączonym serwerem.",
-        deviceCodeTitle: "Zeskanuj w Happy na telefonie",
-        claimedCopy:
-            "Sprawdź, czy telefon pokazuje te cztery emoji w tej kolejności, a potem potwierdź na nim.",
-        claimedTitle: "Potwierdź na telefonie",
-        waitingPhone: "Oczekiwanie na telefon…",
-        signedInWithPhone: "Ten komputer jest zalogowany za pomocą telefonu.",
-        phoneApproved: "Telefon zatwierdził logowanie na tym komputerze.",
-        openingServer: "Otwieranie {server}…",
-        signingIn: "Logowanie…",
-        signedInTo: "Zalogowano do {server}",
-        signingInTo: "Logowanie do {server}",
-        newCode: "Pobierz nowy kod",
-        expiredCopy: "Kod wygasł, zanim telefon skończył. Pobierz nowy, aby spróbować ponownie.",
-        cancelledCopy:
-            "Logowanie zostało anulowane na telefonie. Pobierz nowy kod, aby spróbować ponownie.",
-        failedCopy:
-            "Logowanie z telefonu nie powiodło się. Pobierz nowy kod, aby spróbować ponownie.",
-        expiredTitle: "Kod wygasł",
-        cancelledTitle: "Anulowano na telefonie",
-        failedTitle: "Nie udało się zalogować",
         browserCopy: "Zaloguj się lub utwórz konto w przeglądarce, a potem wróć tutaj.",
         waitingBrowser: "Oczekiwanie na przeglądarkę…",
         signingInTitle: "Logowanie",

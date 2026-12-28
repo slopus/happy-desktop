@@ -158,7 +158,8 @@ import {
 } from "./happyAgentDirectoryStore";
 import type { DesktopSystem } from "../shared/desktopContract";
 import type { AppHappyAgentUpdateStore, HappyAgentRoute } from "happy-desktop-app";
-import type { CloudConnectSignInMethod, CloudConnectView } from "happy-desktop-ui";
+import type { CloudConnectSignInMethod } from "happy-desktop-ui";
+import type { DesktopCloudConnectView as CloudConnectView } from "./desktopCloudConnectStore";
 import type {
     DesktopCloudConnectReport,
     DesktopCloudConnectStore,
@@ -491,7 +492,6 @@ function cloudStepOf(view: CloudConnectView): AnalyticsGettingInStep | null | un
         case "deviceClaimed":
         case "deviceSigningIn":
         case "deviceEnded":
-            return "qr_sign_in";
         case "signingIn":
         case "connecting":
         case "banned":
@@ -3539,8 +3539,6 @@ export function desktopAnalyticsCreate(options: {
             emailCodeVerify: () => ({ control: "email_code.verify" }),
             emailCodeResend: () => ({ control: "email_code.resend" }),
             emailChangeOpen: () => ({ control: "email_code.change_email" }),
-            deviceSignInOpen: () => ({ control: "open", detail: { target: "step_qr_sign_in" } }),
-            deviceCodeRenew: () => ({ control: "retry" }),
         },
     };
     /** An invitation's own screen. */

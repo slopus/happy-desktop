@@ -576,9 +576,6 @@ export default translation<"ca", typeof en>()({
         github: "Inicia la sessió amb GitHub",
         email: "Continua amb el correu",
         lastUsed: "Últim utilitzat",
-        signInFromPhone: "Inicia la sessió des del telèfon",
-        deviceCodeLabel: "Codi d'inici de sessió per a aquest ordinador",
-        gettingCode: "S'està obtenint un codi…",
         slideCloudCopy:
             "Un pla de control robust i d'alt rendiment per als teus agents, allotjat per Happy.",
         slideBeta: "Beta",
@@ -596,29 +593,6 @@ export default translation<"ca", typeof en>()({
         slideSourceCopy:
             "Compartim cada línia de Happy Cloud amb clients seleccionats i empreses de seguretat perquè la revisin.",
         slideSourceTitle: "Codi obert privat",
-        deviceCodeCopy:
-            "Per iniciar la sessió aquí, escaneja el codi amb Happy en un telèfon que ja tingui un servidor.",
-        deviceCodeTitle: "Escaneja amb Happy al telèfon",
-        claimedCopy:
-            "Comprova que el telèfon mostra aquests quatre emojis, en aquest ordre, i confirma-ho allà.",
-        claimedTitle: "Confirma al telèfon",
-        waitingPhone: "S'està esperant el telèfon…",
-        signedInWithPhone: "Aquest ordinador ha iniciat la sessió amb el teu telèfon.",
-        phoneApproved: "El telèfon ha aprovat l'inici de sessió en aquest ordinador.",
-        openingServer: "S'està obrint {server}…",
-        signingIn: "S'està iniciant la sessió…",
-        signedInTo: "Sessió iniciada a {server}",
-        signingInTo: "S'està iniciant la sessió a {server}",
-        newCode: "Obtén un codi nou",
-        expiredCopy:
-            "El codi ha caducat abans que el telèfon acabés. Obtén-ne un de nou per tornar-ho a provar.",
-        cancelledCopy:
-            "S'ha cancel·lat l'inici de sessió al telèfon. Obtén un codi nou per tornar-ho a provar.",
-        failedCopy:
-            "L'inici de sessió des del telèfon no ha funcionat. Obtén un codi nou per tornar-ho a provar.",
-        expiredTitle: "El codi ha caducat",
-        cancelledTitle: "S'ha cancel·lat al telèfon",
-        failedTitle: "No s'ha pogut iniciar la sessió",
         browserCopy: "Inicia la sessió o crea un compte al navegador i després torna aquí.",
         waitingBrowser: "S'està esperant el navegador…",
         signingInTitle: "S'està iniciant la sessió",

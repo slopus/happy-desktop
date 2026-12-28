@@ -585,9 +585,6 @@ export default translation<"fr", typeof en>()({
         github: "Se connecter avec GitHub",
         email: "Continuer avec une adresse e-mail",
         lastUsed: "Dernière utilisation",
-        signInFromPhone: "Se connecter depuis son téléphone",
-        deviceCodeLabel: "Code de connexion pour cet ordinateur",
-        gettingCode: "Obtention d’un code…",
         slideCloudCopy:
             "Un plan de contrôle renforcé et performant pour vos agents, hébergé par Happy.",
         slideBeta: "Bêta",
@@ -606,29 +603,6 @@ export default translation<"fr", typeof en>()({
         slideSourceCopy:
             "Nous partageons chaque ligne de Happy Cloud avec une sélection de clients et de sociétés de sécurité, pour audit.",
         slideSourceTitle: "Open source privé",
-        deviceCodeCopy:
-            "Pour vous connecter ici, scannez ce code avec Happy sur un téléphone déjà connecté à un serveur.",
-        deviceCodeTitle: "Scannez avec Happy sur votre téléphone",
-        claimedCopy:
-            "Vérifiez que votre téléphone affiche ces quatre emoji, dans cet ordre, puis confirmez sur le téléphone.",
-        claimedTitle: "Confirmez sur votre téléphone",
-        waitingPhone: "En attente de votre téléphone…",
-        signedInWithPhone: "Cet ordinateur est connecté grâce à votre téléphone.",
-        phoneApproved: "Votre téléphone a approuvé la connexion sur cet ordinateur.",
-        openingServer: "Ouverture de {server}…",
-        signingIn: "Connexion…",
-        signedInTo: "Connexion à {server} établie",
-        signingInTo: "Connexion à {server}",
-        newCode: "Obtenir un nouveau code",
-        expiredCopy:
-            "Le code a expiré avant que votre téléphone ait terminé. Obtenez-en un nouveau pour réessayer.",
-        cancelledCopy:
-            "La connexion a été annulée sur votre téléphone. Obtenez un nouveau code pour réessayer.",
-        failedCopy:
-            "La connexion depuis votre téléphone a échoué. Obtenez un nouveau code pour réessayer.",
-        expiredTitle: "Le code a expiré",
-        cancelledTitle: "Connexion annulée sur votre téléphone",
-        failedTitle: "Connexion impossible",
         browserCopy: "Connectez-vous ou créez un compte dans votre navigateur, puis revenez ici.",
         waitingBrowser: "En attente de votre navigateur…",
         signingInTitle: "Connexion",

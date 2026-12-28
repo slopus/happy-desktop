@@ -569,9 +569,6 @@ export default translation<"ru", typeof en>()({
         github: "Войти через GitHub",
         email: "Продолжить с эл. почтой",
         lastUsed: "Последний способ",
-        signInFromPhone: "Войти через телефон",
-        deviceCodeLabel: "Код входа для этого компьютера",
-        gettingCode: "Получение кода…",
         slideCloudCopy:
             "Защищённая высокопроизводительная панель управления для ваших агентов, размещённая в Happy.",
         slideBeta: "Бета",
@@ -589,27 +586,6 @@ export default translation<"ru", typeof en>()({
         slideSourceCopy:
             "Мы открываем весь код Happy Cloud избранным клиентам и компаниям по безопасности для проверки.",
         slideSourceTitle: "Закрытый открытый код",
-        deviceCodeCopy:
-            "Чтобы войти на этом компьютере, отсканируйте код в Happy на телефоне, где уже есть сервер.",
-        deviceCodeTitle: "Отсканируйте в Happy на телефоне",
-        claimedCopy:
-            "Убедитесь, что на телефоне те же четыре эмодзи в том же порядке, и подтвердите там.",
-        claimedTitle: "Подтвердите на телефоне",
-        waitingPhone: "Ожидание телефона…",
-        signedInWithPhone: "На этом компьютере выполнен вход с помощью телефона.",
-        phoneApproved: "Вход на этом компьютере подтверждён на телефоне.",
-        openingServer: "Открытие {server}…",
-        signingIn: "Вход…",
-        signedInTo: "Вход в {server} выполнен",
-        signingInTo: "Вход в {server}",
-        newCode: "Получить новый код",
-        expiredCopy:
-            "Срок кода истёк до завершения на телефоне. Получите новый код и попробуйте снова.",
-        cancelledCopy: "Вход отменён на телефоне. Получите новый код и попробуйте снова.",
-        failedCopy: "Не удалось войти с телефона. Получите новый код и попробуйте снова.",
-        expiredTitle: "Срок кода истёк",
-        cancelledTitle: "Отменено на телефоне",
-        failedTitle: "Не удалось войти",
         browserCopy: "Войдите или создайте аккаунт в браузере, затем вернитесь сюда.",
         waitingBrowser: "Ожидание браузера…",
         signingInTitle: "Вход",

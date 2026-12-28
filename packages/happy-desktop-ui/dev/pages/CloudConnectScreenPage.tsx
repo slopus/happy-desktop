@@ -190,57 +190,6 @@ const SPECIMENS: readonly {
         view: { kind: "welcome", emailSignIn: true },
     },
     {
-        label: "Welcome with QR",
-        detail: "A phone already signed in to a server can approve this computer",
-        view: { kind: "welcome", emailSignIn: true, deviceSignIn: true },
-    },
-    {
-        label: "Welcome with QR remembered",
-        detail: "the same, with the last sign-in's way marked",
-        view: {
-            kind: "welcome",
-            emailSignIn: true,
-            deviceSignIn: true,
-            remembered: { email: "steve@example.com", method: "github" },
-        },
-    },
-    {
-        label: "QR code coming",
-        detail: "Show QR code · the code's square and the emoji held while it is on its way",
-        view: { kind: "deviceCode" },
-    },
-    {
-        label: "QR code",
-        detail: "the code a signed-in phone scans, over the four emoji it will show",
-        view: {
-            kind: "deviceCode",
-            code: {
-                link: "https://link.happy.page/#1/sign-in?Qw2v8n0p1aZ3xK4cR7tY5uE6iO9pL2sD8fG1hJ3kM0n",
-                emoji: ["🦊", "🌵", "🚀", "🍩"],
-            },
-        },
-    },
-    {
-        label: "QR claimed",
-        detail: "a phone scanned it · Confirm on your phone, the emoji to check",
-        view: { kind: "deviceClaimed", emoji: ["🦊", "🌵", "🚀", "🍩"] },
-    },
-    {
-        label: "QR signing in",
-        detail: "the phone approved · signing in, then into the server",
-        view: { kind: "deviceSigningIn", accountLabel: "steve@example.com", serverName: "acme" },
-    },
-    {
-        label: "QR signed in",
-        detail: "this computer is signed in · the server opening",
-        view: {
-            kind: "deviceSigningIn",
-            accountLabel: "steve@example.com",
-            serverName: "acme",
-            signedIn: true,
-        },
-    },
-    {
         label: "Replace saved sign-in",
         detail: "the selected account would replace a sign-in on this computer",
         view: {
@@ -248,25 +197,6 @@ const SPECIMENS: readonly {
             account: { email: "steve@example.com" },
             servers: { status: "ready", servers: [{ ...ACME, inApp: true }] },
             replacement: { serverName: ACME.name, accountLabel: "steve@example.com" },
-        },
-    },
-    {
-        label: "QR expired",
-        detail: "the code ran out · Get a new code, or Back",
-        view: { kind: "deviceEnded", reason: "expired" },
-    },
-    {
-        label: "QR cancelled",
-        detail: "the phone cancelled · Cancelled on your phone, Get a new code, or Back",
-        view: { kind: "deviceEnded", reason: "cancelled" },
-    },
-    {
-        label: "QR failed",
-        detail: "the phone's answer could not be checked or redeemed · Get a new code, or Back",
-        view: {
-            kind: "deviceEnded",
-            reason: "failed",
-            message: "Your phone's answer couldn't be checked. Try again with a new code.",
         },
     },
     {
@@ -638,8 +568,6 @@ export function CloudConnectScreenPage() {
                                     onEmailChangeOpen={noop}
                                     onServerPick={noop}
                                     onServersRetry={noop}
-                                    onDeviceSignInOpen={noop}
-                                    onDeviceCodeRenew={noop}
                                     {...(specimen.usable ? {} : { local: { onOpen: noop } })}
                                     view={specimen.view}
                                     // The create step as the app draws it: a picture

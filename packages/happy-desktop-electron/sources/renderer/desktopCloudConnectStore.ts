@@ -34,7 +34,7 @@ import type {
     CloudConnectAvailability,
     CloudConnectServer,
     CloudConnectSignInMethod,
-    CloudConnectView,
+    CloudConnectView as CloudScreen,
 } from "happy-desktop-ui";
 import type {
     DesktopHappyCloud,
@@ -57,6 +57,26 @@ import {
     type HappyCloudServer,
 } from "../shared/happyCloud";
 import { t } from "happy-desktop-i18n";
+
+// A native device transaction is transport state only. Desktop's account
+// screen has no device sign-in control and never renders these states.
+export type DesktopCloudConnectView =
+    | CloudScreen
+    | ((
+          | { readonly kind: "deviceCode" }
+          | { readonly kind: "deviceClaimed" }
+          | {
+                readonly kind: "deviceSigningIn";
+                readonly serverName?: string;
+                readonly accountLabel?: string;
+            }
+          | { readonly kind: "deviceEnded" }
+      ) & {
+          readonly start?: true;
+          readonly switchAccounts?: true;
+          readonly replacement?: CloudScreen["replacement"];
+      });
+type CloudConnectView = DesktopCloudConnectView;
 
 export interface DesktopCloudConnectStore {
     /** The screen on show, or nothing. */
@@ -123,7 +143,7 @@ export interface DesktopCloudConnectStore {
     emailCodeVerify(): void;
     emailCodeResend(): void;
     emailChangeOpen(): void;
-    /** The welcome's Show QR code: a code a signed-in phone scans to sign this computer in. */
+    /** Native transaction support, separate from the account UI. */
     deviceSignInOpen(): void;
     /** A fresh code, after one ran out or failed. */
     deviceCodeRenew(): void;
@@ -562,9 +582,6 @@ export function desktopCloudConnectStoreCreate(input: {
               readonly provider?: DesktopCloudConnectProvider;
           }
         | undefined;
-    // Signing in from a phone: whether the welcome offers it (wherever the
-    // shell can); whether its steps are on screen; and the account and server it
-    // signed in to, drawn while that server is entered.
     const deviceHost = cloud.deviceSignIn;
     const deviceStore = deviceHost
         ? happyCloudDeviceSignInStoreCreate({
@@ -572,7 +589,6 @@ export function desktopCloudConnectStoreCreate(input: {
               onSignedIn: (connectionId) => deviceSignedIn(connectionId),
           })
         : undefined;
-    let deviceOffered = false;
     let device = false;
     let deviceFailure: string | undefined;
     let deviceWait: AbortController | undefined;
@@ -594,7 +610,6 @@ export function desktopCloudConnectStoreCreate(input: {
             ...(accounts && directory && !directory.protectedStorage
                 ? { storageUnavailable: true as const }
                 : {}),
-            ...(deviceOffered ? { deviceSignIn: true as const } : {}),
             ...(emailSignIn ? { emailSignIn: true } : {}),
             ...(remembered ? { remembered } : {}),
             ...(testSignIn ? { testSignIn } : {}),
@@ -661,38 +676,25 @@ export function desktopCloudConnectStoreCreate(input: {
 
     /** Signing in from a phone, as its steps draw it. */
     const deviceView = (state: HappyCloudDeviceSignInState): CloudConnectView => {
-        if (deviceFailure) return { kind: "deviceEnded", reason: "failed", message: deviceFailure };
+        if (deviceFailure) return { kind: "deviceEnded" };
         switch (state.kind) {
-            case "idle":
-            case "starting":
-                return { kind: "deviceCode" };
-            case "waiting":
-                return { kind: "deviceCode", code: { link: state.link, emoji: state.emoji } };
-            case "claimed":
-                return { kind: "deviceClaimed", emoji: state.emoji };
             case "answered":
             case "redeeming":
-                return {
-                    kind: "deviceSigningIn",
-                    accountLabel: state.accountLabel,
-                    serverName: state.serverName,
-                };
             case "signedIn":
-                return deviceAccount
-                    ? { kind: "deviceSigningIn", ...deviceAccount, signedIn: true }
-                    : { kind: "deviceCode" };
-            case "expired":
-                return { kind: "deviceEnded", reason: "expired" };
+                return { kind: "deviceSigningIn", ...deviceAccount };
             case "cancelled":
-                return { kind: "deviceEnded", reason: "cancelled" };
+            case "expired":
             case "failed":
-                return { kind: "deviceEnded", reason: "failed", message: state.message };
+                return { kind: "deviceEnded" };
+            case "claimed":
+                return { kind: "deviceClaimed" };
+            default:
+                return { kind: "deviceCode" };
         }
     };
-    /** The server signed in to from a phone, being entered. */
     const deviceEntering = (): CloudConnectView | undefined =>
         drawnAs === "device" && deviceAccount
-            ? { kind: "deviceSigningIn", ...deviceAccount, signedIn: true }
+            ? { kind: "deviceSigningIn", ...deviceAccount }
             : undefined;
 
     const groupsView = (): Extract<CloudConnectView, { kind: "accounts" }> => ({
@@ -1880,7 +1882,6 @@ export function desktopCloudConnectStoreCreate(input: {
         setupServer = undefined;
         if (event.type === "openedKept") setupServerSet(event.server);
         drawnAs = "row";
-        deviceOffered = deviceStore !== undefined;
         fromStart = inPlace;
         opened = first && (input.firstLaunch?.() ?? true) ? "first_launch" : "add_account";
         surface = opened;
@@ -2236,13 +2237,7 @@ export function desktopCloudConnectStoreCreate(input: {
             emailSet({ kind: "email", email: signInView.email });
         },
         deviceSignInOpen() {
-            if (
-                !deviceStore ||
-                view?.kind !== "welcome" ||
-                !view.deviceSignIn ||
-                view.testSignIn?.busy
-            )
-                return;
+            if (!deviceStore || view?.kind !== "welcome" || view.testSignIn?.busy) return;
             signInWork = undefined;
             signInView = undefined;
             device = true;

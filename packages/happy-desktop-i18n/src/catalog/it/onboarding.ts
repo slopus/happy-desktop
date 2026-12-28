@@ -576,9 +576,6 @@ export default translation<"it", typeof en>()({
         github: "Accedi con GitHub",
         email: "Continua con l’email",
         lastUsed: "Ultimo usato",
-        signInFromPhone: "Accedi dal telefono",
-        deviceCodeLabel: "Codice di accesso per questo computer",
-        gettingCode: "Recupero di un codice…",
         slideCloudCopy:
             "Un piano di controllo rinforzato e ad alte prestazioni per i tuoi agenti, ospitato da Happy.",
         slideBeta: "Beta",
@@ -596,29 +593,6 @@ export default translation<"it", typeof en>()({
         slideSourceCopy:
             "Condividiamo ogni riga di Happy Cloud con clienti selezionati e aziende di sicurezza perché la esaminino.",
         slideSourceTitle: "Open source privato",
-        deviceCodeCopy:
-            "Per accedere qui, scansiona il codice con Happy su un telefono già collegato a un server.",
-        deviceCodeTitle: "Scansiona con Happy sul telefono",
-        claimedCopy:
-            "Controlla che il telefono mostri queste quattro emoji, in quest’ordine, poi conferma lì.",
-        claimedTitle: "Conferma sul telefono",
-        waitingPhone: "In attesa del telefono…",
-        signedInWithPhone: "L’accesso su questo computer è stato effettuato con il telefono.",
-        phoneApproved: "Il telefono ha approvato l’accesso su questo computer.",
-        openingServer: "Apertura di {server}…",
-        signingIn: "Accesso in corso…",
-        signedInTo: "Accesso effettuato a {server}",
-        signingInTo: "Accesso a {server} in corso",
-        newCode: "Ottieni un nuovo codice",
-        expiredCopy:
-            "Il codice è scaduto prima che il telefono finisse. Ottienine uno nuovo per riprovare.",
-        cancelledCopy:
-            "L’accesso è stato annullato sul telefono. Ottieni un nuovo codice per riprovare.",
-        failedCopy:
-            "L’accesso dal telefono non ha funzionato. Ottieni un nuovo codice per riprovare.",
-        expiredTitle: "Il codice è scaduto",
-        cancelledTitle: "Annullato sul telefono",
-        failedTitle: "Impossibile accedere",
         browserCopy: "Accedi o crea un account nel browser, poi torna qui.",
         waitingBrowser: "In attesa del browser…",
         signingInTitle: "Accesso in corso",

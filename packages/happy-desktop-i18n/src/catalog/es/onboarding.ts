@@ -577,9 +577,6 @@ export default translation<"es", typeof en>()({
         github: "Iniciar sesión con GitHub",
         email: "Continuar con correo electrónico",
         lastUsed: "Último usado",
-        signInFromPhone: "Iniciar sesión desde el móvil",
-        deviceCodeLabel: "Código de inicio de sesión para este ordenador",
-        gettingCode: "Obteniendo un código…",
         slideCloudCopy:
             "Un plano de control reforzado y de alto rendimiento para tus agentes, alojado por Happy.",
         slideBeta: "Beta",
@@ -597,29 +594,6 @@ export default translation<"es", typeof en>()({
         slideSourceCopy:
             "Compartimos cada línea de Happy Cloud con clientes seleccionados y empresas de seguridad para que la revisen.",
         slideSourceTitle: "Código abierto privado",
-        deviceCodeCopy:
-            "Para iniciar sesión en este ordenador, escanea el código con Happy en un móvil que ya tenga un servidor.",
-        deviceCodeTitle: "Escanéalo con Happy en tu teléfono",
-        claimedCopy:
-            "Comprueba que tu teléfono muestra estos cuatro emoji, en este orden, y confírmalo allí.",
-        claimedTitle: "Confirma en tu teléfono",
-        waitingPhone: "Esperando a tu teléfono…",
-        signedInWithPhone: "Este ordenador ha iniciado sesión con tu teléfono.",
-        phoneApproved: "Tu teléfono ha aprobado el inicio de sesión en este ordenador.",
-        openingServer: "Abriendo {server}…",
-        signingIn: "Iniciando sesión…",
-        signedInTo: "Sesión iniciada en {server}",
-        signingInTo: "Iniciando sesión en {server}",
-        newCode: "Obtener un código nuevo",
-        expiredCopy:
-            "El código caducó antes de que tu teléfono terminara. Obtén uno nuevo para volver a intentarlo.",
-        cancelledCopy:
-            "Se canceló el inicio de sesión en tu teléfono. Obtén un código nuevo para volver a intentarlo.",
-        failedCopy:
-            "El inicio de sesión desde tu teléfono no ha funcionado. Obtén un código nuevo para volver a intentarlo.",
-        expiredTitle: "El código ha caducado",
-        cancelledTitle: "Cancelado en tu teléfono",
-        failedTitle: "No se ha podido iniciar sesión",
         browserCopy: "Inicia sesión o crea una cuenta en tu navegador y vuelve aquí.",
         waitingBrowser: "Esperando a tu navegador…",
         signingInTitle: "Iniciando sesión",

@@ -12,16 +12,13 @@ import {
     type CloudOnboardingStep,
 } from "./CloudOnboardingScreen";
 import { OnboardingMore } from "./OnboardingHelp";
-import { MobileDirectEmoji, MobileDirectEmojiPending } from "./MobileDirectConnection";
 import { Modal } from "./Modal";
 import { messageParts } from "./messageParts";
 import { ModalOverlay } from "./ModalOverlay";
 import { PicturePicker, type PictureChoice } from "./PicturePicker";
-import { QRCode } from "./QRCode";
 import { SetupDrift } from "./SetupDrift";
 import { SetupPage, type SetupPageProps } from "./SetupPage";
 import { SetupRestartContext, type SetupRestart } from "./SetupRestart";
-import { Spinner } from "./Spinner";
 import { TextField } from "./TextField";
 import type { ThemeMode } from "./ThemeScope";
 import { thumbhashDataUrl } from "./thumbhashDataUrl";
@@ -113,37 +110,6 @@ export type CloudConnectView = (
               readonly busy?: boolean;
               readonly error?: string;
           };
-          /** A phone already signed in to a server can approve this computer. */
-          readonly deviceSignIn?: true;
-      }
-    /**
-     * Signing this computer in from a phone: the code it scans, with the four
-     * emoji it shows too. Absent `code` while the code is on its way.
-     */
-    | {
-          readonly kind: "deviceCode";
-          readonly code?: { readonly link: string; readonly emoji: readonly string[] };
-      }
-    /** A phone scanned the code: the person confirms there. */
-    | { readonly kind: "deviceClaimed"; readonly emoji: readonly string[] }
-    /**
-     * The phone approved: signing in as its account, then into its server;
-     * `signedIn` once this computer is signed in and the server is opening.
-     */
-    | {
-          readonly kind: "deviceSigningIn";
-          readonly accountLabel: string;
-          readonly serverName: string;
-          readonly signedIn?: true;
-      }
-    /**
-     * The code ran out, the phone cancelled, or signing in from the phone did
-     * not go through: a fresh code.
-     */
-    | {
-          readonly kind: "deviceEnded";
-          readonly reason: "expired" | "cancelled" | "failed";
-          readonly message?: string;
       }
     /** The account sign-in is open in the browser. */
     | { readonly kind: "signingIn" }
@@ -304,10 +270,6 @@ export interface CloudConnectScreenProps {
     onTestLoginChange(login: string): void;
     onTestPasswordChange(password: string): void;
     onTestSignIn(): void;
-    /** Show a sign-in code for a phone that already has a server. */
-    onDeviceSignInOpen?(): void;
-    /** A fresh code, after one ran out or failed. */
-    onDeviceCodeRenew?(): void;
     /** The welcome's Continue with email. */
     onEmailOpen(): void;
     onEmailChange(email: string): void;
@@ -467,55 +429,6 @@ function CloudSignInWays(props: {
                 );
             })}
         </>
-    );
-}
-
-/** The QR code's side, its own box reserved from the first frame. */
-const DEVICE_CODE_SIZE = 200;
-
-/**
- * The code a signed-in phone scans, with the four emoji it will show too.
- * Its place, and the emoji's, are held while the code is on its way.
- */
-function CloudDeviceCode(props: {
-    readonly code?: { readonly link: string; readonly emoji: readonly string[] };
-}) {
-    return (
-        <div
-            className="happy-cloud-connect__device"
-            data-happy-desktop-ui="cloud-connect-device-code"
-        >
-            {props.code ? (
-                <QRCode
-                    className="happy-cloud-connect__device-qr"
-                    data={props.code.link}
-                    data-testid="cloud-connect-device-qr"
-                    label={t().onboarding.cloudConnect.deviceCodeLabel}
-                    mark="happy"
-                    size={DEVICE_CODE_SIZE}
-                />
-            ) : (
-                <span
-                    aria-label={t().onboarding.cloudConnect.gettingCode}
-                    className="happy-cloud-connect__device-qr happy-cloud-connect__device-placeholder"
-                    role="status"
-                    style={{ width: DEVICE_CODE_SIZE, height: DEVICE_CODE_SIZE }}
-                >
-                    <Spinner size={16} />
-                </span>
-            )}
-            <CloudDeviceEmoji emoji={props.code?.emoji} />
-        </div>
-    );
-}
-
-/** The request's four emoji, which the phone shows too; four held slots until they are known. */
-function CloudDeviceEmoji(props: { readonly emoji?: readonly string[] | undefined }) {
-    const emoji = props.emoji;
-    return emoji ? (
-        <MobileDirectEmoji emoji={emoji} size={48} />
-    ) : (
-        <MobileDirectEmojiPending size={48} />
     );
 }
 
@@ -899,18 +812,6 @@ function CloudConnectWindow(props: CloudConnectScreenProps) {
                                                     {words.storageUnavailable}
                                                 </p>
                                             ) : null}
-                                            {view.deviceSignIn && !test ? (
-                                                <Button
-                                                    variant="ghost"
-                                                    data-method="device"
-                                                    data-happy-desktop-ui="cloud-connect-device-sign-in"
-                                                    onClick={props.onDeviceSignInOpen}
-                                                    disabled={!props.onDeviceSignInOpen}
-                                                >
-                                                    <Ionicon name="qr-code-outline" size={16} />
-                                                    {words.signInFromPhone}
-                                                </Button>
-                                            ) : null}
                                         </>
                                     }
                                     appearance={props.appearance}
@@ -983,109 +884,6 @@ function CloudConnectWindow(props: CloudConnectScreenProps) {
                                 </WelcomeScreen>
                             );
                         }
-                        case "deviceCode":
-                            return (
-                                <SetupPage
-                                    {...frame}
-                                    copy={words.deviceCodeCopy}
-                                    placement="top"
-                                    title={words.deviceCodeTitle}
-                                >
-                                    <CloudDeviceCode {...(view.code ? { code: view.code } : {})} />
-                                </SetupPage>
-                            );
-                        case "deviceClaimed":
-                            return (
-                                <SetupPage
-                                    {...frame}
-                                    copy={words.claimedCopy}
-                                    placement="top"
-                                    title={words.claimedTitle}
-                                >
-                                    <div
-                                        className="happy-cloud-connect__device"
-                                        data-happy-desktop-ui="cloud-connect-device-claimed"
-                                    >
-                                        <CloudDeviceEmoji emoji={view.emoji} />
-                                        <p className="happy-cloud-connect__hint" role="status">
-                                            {words.waitingPhone}
-                                        </p>
-                                    </div>
-                                </SetupPage>
-                            );
-                        case "deviceSigningIn":
-                            return (
-                                <SetupPage
-                                    {...frame}
-                                    copy={
-                                        view.signedIn
-                                            ? words.signedInWithPhone
-                                            : words.phoneApproved
-                                    }
-                                    placement="top"
-                                    status={{
-                                        busy: true,
-                                        label: view.signedIn
-                                            ? words.openingServer({ server: view.serverName })
-                                            : words.signingIn,
-                                    }}
-                                    title={
-                                        view.signedIn
-                                            ? words.signedInTo({ server: view.serverName })
-                                            : words.signingInTo({ server: view.serverName })
-                                    }
-                                >
-                                    <div className="happy-cloud-connect__column">
-                                        <div
-                                            className="happy-cloud-connect__server"
-                                            data-happy-desktop-ui="cloud-connect-device-account"
-                                        >
-                                            <Avatar
-                                                initials={view.serverName.slice(0, 1).toUpperCase()}
-                                                placeholderSeed={view.serverName}
-                                                size="lg"
-                                                type="agent"
-                                            />
-                                            <span className="happy-cloud-connect__server-text">
-                                                <span className="happy-cloud-connect__server-name">
-                                                    {view.accountLabel}
-                                                </span>
-                                                <span className="happy-cloud-connect__server-detail">
-                                                    @{view.serverName}
-                                                </span>
-                                            </span>
-                                        </div>
-                                    </div>
-                                </SetupPage>
-                            );
-                        case "deviceEnded":
-                            return (
-                                <SetupPage
-                                    {...frame}
-                                    action={{
-                                        autoFocus: true,
-                                        label: words.newCode,
-                                        disabled: !props.onDeviceCodeRenew,
-                                        onSelect: () => props.onDeviceCodeRenew?.(),
-                                    }}
-                                    copy={
-                                        view.reason === "expired"
-                                            ? words.expiredCopy
-                                            : view.reason === "cancelled"
-                                              ? words.cancelledCopy
-                                              : (view.message ?? words.failedCopy)
-                                    }
-                                    placement="top"
-                                    scene="snail"
-                                    title={
-                                        view.reason === "expired"
-                                            ? words.expiredTitle
-                                            : view.reason === "cancelled"
-                                              ? words.cancelledTitle
-                                              : words.failedTitle
-                                    }
-                                />
-                            );
                         case "signingIn":
                             return (
                                 <SetupPage

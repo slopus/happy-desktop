@@ -579,9 +579,6 @@ export default translation<"ja", typeof en>()({
         github: "GitHub でサインイン",
         email: "メールで続ける",
         lastUsed: "前回使用",
-        signInFromPhone: "スマートフォンからログイン",
-        deviceCodeLabel: "このコンピュータのサインインコード",
-        gettingCode: "コードを取得中…",
         slideCloudCopy:
             "エージェントのための、堅牢で高性能なコントロールプレーン。Happy がホストします。",
         slideBeta: "ベータ",
@@ -599,29 +596,6 @@ export default translation<"ja", typeof en>()({
         slideSourceCopy:
             "Happy Cloud のすべてのコードを、選ばれたお客様とセキュリティ企業にレビューのため公開しています。",
         slideSourceTitle: "プライベートなオープンソース",
-        deviceCodeCopy:
-            "このコンピュータにログインするには、すでにサーバーに接続しているスマートフォンの Happy でコードを読み取ってください。",
-        deviceCodeTitle: "スマートフォンの Happy でスキャン",
-        claimedCopy:
-            "スマートフォンにこの4つの絵文字がこの順番で表示されていることを確認し、スマートフォンで承認してください。",
-        claimedTitle: "スマートフォンで確認",
-        waitingPhone: "スマートフォンを待っています…",
-        signedInWithPhone: "このコンピュータはスマートフォンでサインインしました。",
-        phoneApproved: "スマートフォンでこのコンピュータへのサインインが承認されました。",
-        openingServer: "{server}を開いています…",
-        signingIn: "サインイン中…",
-        signedInTo: "{server}にサインインしました",
-        signingInTo: "{server}にサインイン中",
-        newCode: "新しいコードを取得",
-        expiredCopy:
-            "スマートフォンでの操作が終わる前にコードの期限が切れました。新しいコードを取得して、もう一度お試しください。",
-        cancelledCopy:
-            "スマートフォンでサインインがキャンセルされました。新しいコードを取得して、もう一度お試しください。",
-        failedCopy:
-            "スマートフォンからサインインできませんでした。新しいコードを取得して、もう一度お試しください。",
-        expiredTitle: "コードの期限が切れました",
-        cancelledTitle: "スマートフォンでキャンセルされました",
-        failedTitle: "サインインできませんでした",
         browserCopy: "ブラウザでサインインするかアカウントを作成してから、ここに戻ってください。",
         waitingBrowser: "ブラウザを待っています…",
         signingInTitle: "サインイン中",
