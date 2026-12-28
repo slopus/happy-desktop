@@ -388,11 +388,11 @@
 /*
  * Every saved account's servers: a `top` page, so the title and the foot hold
  * still while the accounts between them load, fail and scroll. Its title sits
- * higher than setup's, 132px down the window Happy opens at (792px) and 52px
+ * higher than setup's, 132px down the window Happy opens at (792px) and 53px
  * down the smallest (670px), so two accounts of two servers fit in either.
  */
 .happy-setup-page.happy-cloud-connect--accounts {
-    --happy-setup-title-top: clamp(52px, 65cqh - 383px, 200px);
+    --happy-setup-title-top: clamp(52px, round(65cqh - 383px, 1px), 200px);
 }
 
 /* The page has no subtitle, so its reserved line is the space between the
