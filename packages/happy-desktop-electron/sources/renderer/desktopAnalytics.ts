@@ -7,6 +7,7 @@ import {
     ANALYTICS_INSTALL_ID_PATTERN,
     ANALYTICS_LOCAL_SETUP_STEPS,
     ANALYTICS_ONBOARDING_GATES,
+    ANALYTICS_SIGN_IN_LOSS_CODES,
     analyticsPlaceTracked,
     analyticsAccountProperties,
     analyticsClientCreate,
@@ -157,7 +158,11 @@ import {
     type HappyAgentDirectoryEntry,
     type HappyAgentDirectoryStore,
 } from "./happyAgentDirectoryStore";
-import type { DesktopSystem } from "../shared/desktopContract";
+import type {
+    DesktopSignInLoss,
+    DesktopSignInLosses,
+    DesktopSystem,
+} from "../shared/desktopContract";
 import type { AppHappyAgentUpdateStore, HappyAgentRoute } from "happy-desktop-app";
 import type { CloudConnectSignInMethod } from "happy-desktop-ui";
 import type { DesktopCloudConnectView as CloudConnectView } from "./desktopCloudConnectStore";
@@ -245,6 +250,11 @@ export interface DesktopAnalytics {
         happyAgentId: string,
         result: { readonly ok: true } | { readonly ok: false; readonly code: string | undefined },
     ): void;
+    /**
+     * Reports the sign-ins the shell lost without the person asking, from now
+     * until `dispose`. An older shell has no such source.
+     */
+    signInLossesFollow(source: DesktopSignInLosses | undefined): void;
     /**
      * The person continued from a welcome with one of its ways: `start` the
      * window's own, `add` the sidebar's "+" over the app.
@@ -1399,6 +1409,9 @@ type AnalyticsSubject = string | typeof HAPPY_CLOUD_SERVERLESS | undefined;
 /** How long a server made or joined may take to name its server ID before it goes without one. */
 const DESTINATION_WAIT_MS = 10_000;
 
+/** A lost sign-in the shell held longer than this for a window to take is not news. */
+const SIGN_IN_LOSS_FRESH_MS = 10 * 60_000;
+
 /** How long a switch the rail asked for may take to open before it counts as refused. */
 const SWITCH_WAIT_MS = 10_000;
 
@@ -1597,6 +1610,7 @@ function desktopAnalyticsDormant(preference: UsageAnalyticsStore): DesktopAnalyt
         cloudInviteReport: () => undefined,
         cloudWaitlistReport: () => undefined,
         signInEnded: () => undefined,
+        signInLossesFollow: () => undefined,
         wayChosen: () => undefined,
         accountSelected: () => undefined,
         screensFollow: () => undefined,
@@ -3951,6 +3965,24 @@ export function desktopAnalyticsCreate(options: {
         };
     };
 
+    const signInLost = (loss: DesktopSignInLoss): void => {
+        if (!reporting() || Date.now() - loss.time > SIGN_IN_LOSS_FRESH_MS) return;
+        const entry = options.happyAgents
+            .get()
+            .happyAgents.find((candidate) => candidate.remoteId === loss.connectionId);
+        track(entry?.id ?? HAPPY_CLOUD_SERVERLESS, "sign_in_lost", {
+            reason: loss.reason,
+            http_status: loss.status,
+            error_code:
+                loss.error === null
+                    ? null
+                    : (ANALYTICS_SIGN_IN_LOSS_CODES.find((code) => code === loss.error) ?? "other"),
+            recent_count: loss.recentCount,
+            shell_version: analyticsVersion(loss.shellVersion),
+        });
+    };
+    let signInLossesStop = (): void => undefined;
+
     /** What follows the screen on top, until `dispose`. */
     let screensStop = (): void => undefined;
 
@@ -4646,6 +4678,17 @@ export function desktopAnalyticsCreate(options: {
             if (code)
                 track(happyAgentId, "sign_in_failed", { method: "team_server", error_code: code });
         },
+        signInLossesFollow(source) {
+            if (!source) return;
+            // Taken even while analytics is off, so none is reported once it is on again.
+            const read = (): void =>
+                void source.take().then(
+                    (losses) => losses.forEach(signInLost),
+                    () => undefined,
+                );
+            signInLossesStop = source.subscribe(read);
+            read();
+        },
         wayChosen(way, from) {
             controlUse(way === "happy_cloud" ? "welcome.happy_cloud" : "welcome.my_computer");
             // Choosing closes the "+"'s ways, which is going on rather than leaving.
@@ -5058,6 +5101,7 @@ export function desktopAnalyticsCreate(options: {
         dispose() {
             switchFinish();
             changesStop();
+            signInLossesStop();
             screensStop();
             preferenceUnsubscribe();
             directoryUnsubscribe();

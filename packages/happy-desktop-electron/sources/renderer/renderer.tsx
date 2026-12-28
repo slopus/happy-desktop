@@ -3424,6 +3424,7 @@ if (cloudWebJoinOpened) {
         });
         appDisposers.push(analytics.dispose);
         analytics.appOpened();
+        analytics.signInLossesFollow(desktopBridge.signInLosses);
         if (cloudConnect && serverHost && !browserLocal) {
             appDisposers.push(
                 desktopWelcomeCloudRestore({

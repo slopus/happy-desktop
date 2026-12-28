@@ -378,6 +378,20 @@ export const ANALYTICS_ERROR_AREAS = [
 export type AnalyticsErrorArea = (typeof ANALYTICS_ERROR_AREAS)[number];
 
 /** How a sign-in failed, from the shell's typed code, never its message. */
+export const ANALYTICS_SIGN_IN_LOSS_REASONS = [
+    "refused",
+    "server_refused",
+    "refresh_unavailable",
+    "address_changed",
+    "server_unlisted",
+] as const;
+
+export const ANALYTICS_SIGN_IN_LOSS_CODES = [
+    "invalid_grant",
+    "refresh_unavailable",
+    "other",
+] as const;
+
 export const ANALYTICS_SIGN_IN_ERROR_CODES = [
     "invalid_address",
     "no_sign_in",
@@ -1203,6 +1217,17 @@ export interface AnalyticsEvents {
         /** Happy Cloud's, when the way it was signed in is known. */
         readonly sign_in_provider?: AnalyticsSignInProvider;
     };
+    /** A sign-in this device held ended without the person asking for it. */
+    readonly sign_in_lost: {
+        readonly reason: (typeof ANALYTICS_SIGN_IN_LOSS_REASONS)[number];
+        /** The answer that ended it; null when none did. */
+        readonly http_status: number | null;
+        readonly error_code: (typeof ANALYTICS_SIGN_IN_LOSS_CODES)[number] | null;
+        /** The sign-ins lost in the minute up to this one, itself included. */
+        readonly recent_count: number;
+        /** The native app's version, which holds the sign-ins. */
+        readonly shell_version: string | null;
+    };
     /** A sign-in that was begun was left before it ended. */
     readonly sign_in_cancelled: {
         readonly method: "happy_cloud";
@@ -1567,6 +1592,13 @@ export const ANALYTICS_EVENT_RULES: {
         method: oneOf(ANALYTICS_SIGN_IN_METHODS),
         error_code: oneOf(ANALYTICS_SIGN_IN_ERROR_CODES),
         sign_in_provider: optional(oneOf(ANALYTICS_SIGN_IN_PROVIDERS)),
+    },
+    sign_in_lost: {
+        reason: oneOf(ANALYTICS_SIGN_IN_LOSS_REASONS),
+        http_status: nullable(COUNT),
+        error_code: nullable(oneOf(ANALYTICS_SIGN_IN_LOSS_CODES)),
+        recent_count: COUNT,
+        shell_version: nullable({ type: "version" }),
     },
     sign_in_cancelled: {
         method: oneOf(["happy_cloud"]),

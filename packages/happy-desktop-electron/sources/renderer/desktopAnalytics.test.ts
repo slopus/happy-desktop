@@ -47,6 +47,7 @@ import { localOnboardingInstallCommand } from "../../../happy-desktop-ui/src/Loc
 import type {
     DesktopDaemonSnapshot,
     DesktopRuntimeSnapshot,
+    DesktopSignInLoss,
     LocalOnboardingSnapshot,
 } from "../shared/desktopContract";
 
@@ -1060,6 +1061,93 @@ it("attributes each event to the account it happened in, else the one on screen,
         })?.properties,
     ).toMatchObject({ happy_identity: installId, account_kind: "team_server" });
     analytics.dispose();
+});
+
+it("reports sign-ins the shell lost, coarsely, and none lost while analytics is off", async () => {
+    const client = clientCreate();
+    const analytics = desktopAnalyticsCreate({
+        development: false,
+        happyAgents: directoryCreate([
+            { id: "one", remoteId: "cloud-acme", happyCloud: true, status: "connected", bots: [] },
+        ]),
+        client,
+    });
+    // An older shell has no losses to tell.
+    analytics.signInLossesFollow(undefined);
+    let waiting: DesktopSignInLoss[] = [];
+    let changed = (): void => undefined;
+    const lose = async (loss: Partial<DesktopSignInLoss>): Promise<void> => {
+        waiting.push({
+            time: Date.now(),
+            connectionId: "cloud-acme",
+            reason: "refused",
+            status: 400,
+            error: "invalid_grant",
+            recentCount: 1,
+            shellVersion: "2026.12.3-preview.2",
+            ...loss,
+        });
+        changed();
+        await Promise.resolve();
+        await Promise.resolve();
+    };
+    // Lost before the window opened, and one long before.
+    await lose({});
+    await lose({ time: Date.now() - 3_600_000 });
+    analytics.signInLossesFollow({
+        take: async () => {
+            const taken = waiting;
+            waiting = [];
+            return taken;
+        },
+        subscribe(listener) {
+            changed = listener;
+            return () => {
+                changed = () => undefined;
+            };
+        },
+    });
+    await vi.waitFor(() => expect(client.captured).toHaveLength(1));
+    analytics.preference.usageAnalyticsUpdate(false);
+    await lose({ recentCount: 2 });
+    analytics.preference.usageAnalyticsUpdate(true);
+    await lose({
+        connectionId: "cloud-elsewhere",
+        reason: "server_refused",
+        status: 401,
+        error: "acme_said_so",
+        recentCount: 3,
+    });
+    await vi.waitFor(() => expect(client.captured).toHaveLength(2));
+    expect(client.captured).toMatchObject([
+        {
+            event: "sign_in_lost",
+            properties: {
+                account_kind: "happy_cloud",
+                reason: "refused",
+                http_status: 400,
+                error_code: "invalid_grant",
+                recent_count: 1,
+                shell_version: "2026.12.3",
+            },
+        },
+        {
+            event: "sign_in_lost",
+            properties: {
+                account_kind: "happy_cloud",
+                reason: "server_refused",
+                http_status: 401,
+                error_code: "other",
+                recent_count: 3,
+            },
+        },
+    ]);
+    for (const { event, properties } of client.captured)
+        expect(envelopeOf(event, properties)).toBeDefined();
+    expect(JSON.stringify(client.captured)).not.toMatch(/acme|elsewhere/);
+    analytics.dispose();
+    await lose({});
+    expect(client.captured).toHaveLength(2);
 });
 
 it("buckets Cloud network events at their originating account and never replays an opt-out interval", () => {
