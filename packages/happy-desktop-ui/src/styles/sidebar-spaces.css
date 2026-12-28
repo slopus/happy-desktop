@@ -289,6 +289,16 @@
     border-radius: 12px;
 }
 
+/* The shortcut card is the backdrop. Untinted fallback marks need ink that
+   reads on the card instead of the white ink of a filled avatar. */
+.happy-sidebar-icon-grid[data-large] .happy-sidebar-icon-grid__tile > .happy-avatar {
+    background: transparent;
+}
+
+.happy-sidebar-icon-grid[data-large] .happy-avatar:not([data-tint]) {
+    color: var(--text-secondary);
+}
+
 .happy-sidebar-icon-grid__caption {
     display: flex;
     flex-direction: column;
