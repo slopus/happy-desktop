@@ -326,6 +326,14 @@ const bridge: HappyDesktopBridge = {
         ipcRenderer.on(desktopIpc.serverSessionsChanged, receive);
         return () => ipcRenderer.removeListener(desktopIpc.serverSessionsChanged, receive);
     },
+    signInLosses: {
+        take: () => ipcRenderer.invoke(desktopIpc.signInLossesTake),
+        subscribe(listener: () => void) {
+            const receive = () => listener();
+            ipcRenderer.on(desktopIpc.signInLossesChanged, receive);
+            return () => ipcRenderer.removeListener(desktopIpc.signInLossesChanged, receive);
+        },
+    },
     happyLinkExternalSubscribe(listener: () => void) {
         const receive = () => listener();
         ipcRenderer.on(desktopIpc.happyLinkExternalReceived, receive);

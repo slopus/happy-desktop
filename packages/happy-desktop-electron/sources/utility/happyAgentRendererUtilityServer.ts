@@ -195,8 +195,13 @@ export async function happyAgentRendererUtilityServerCreate(
                     ...(rejected === undefined ? {} : { rejected }),
                 });
             }),
-        signInRequire: (connectionId, rejected) =>
-            send({ type: "remote-sign-in-required", connectionId, rejected }),
+        signInRequire: (connectionId, rejected, answer) =>
+            send({
+                type: "remote-sign-in-required",
+                connectionId,
+                rejected,
+                ...(answer ? { answer } : {}),
+            }),
         serverMoved(connectionId, serverUrl) {
             // Stop sending it here at once; main ends the sign-in.
             if (remoteTokens[connectionId]?.serverUrl === serverUrl) {

@@ -13,6 +13,7 @@
 
 import { type Static, Type } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
+import { signInAnswerRead, type SignInAnswer } from "../shared/serverRemoteAuthorization";
 
 const urlSchema = Type.String({ minLength: 1, maxLength: 2048 });
 
@@ -70,11 +71,29 @@ const oauthErrorResponseSchema = Type.Object({
 export class HappyAgentOAuthError extends Error {
     readonly code: string;
 
-    constructor(code: string, message: string) {
+    constructor(
+        code: string,
+        message: string,
+        /** The token endpoint's answer, when it gave one. */
+        readonly answer?: SignInAnswer,
+    ) {
         super(message);
         this.name = "HappyAgentOAuthError";
         this.code = code;
     }
+}
+
+/**
+ * Whether the token endpoint itself refused the refresh token, which is the
+ * only answer that ends a sign-in. A gateway or rate limiter may answer JSON
+ * with the same error field, so the status must be one OAuth refuses with.
+ */
+export function oauthRefreshRefused(error: unknown): boolean {
+    return (
+        error instanceof HappyAgentOAuthError &&
+        error.code === "invalid_grant" &&
+        (error.answer?.status === 400 || error.answer?.status === 401)
+    );
 }
 
 /**
@@ -291,39 +310,42 @@ async function requestTokens(
         if (options.signal?.aborted === true) throw error;
         throw new HappyAgentOAuthError("network_error", "The sign-in server could not be reached.");
     }
+    const answer = signInAnswerRead(response.status, (name) => response.headers.get(name));
     let body: unknown;
-    let unreadable = false;
+    let invalid = "invalid_response";
     try {
         body = await response.json();
     } catch {
-        body = undefined;
         // Cut short, or not the sign-in server's words at all, such as a
-        // network's own page: it says nothing about the sign-in. A 401 does.
-        unreadable = response.status !== 401;
+        // network's own page.
+        invalid = "unreadable_response";
     }
-    const invalid = unreadable ? "unreadable_response" : "invalid_response";
     if (!response.ok) {
         if (Value.Check(oauthErrorResponseSchema, body)) {
             throw new HappyAgentOAuthError(
                 body.error,
                 body.error_description ?? "The sign-in server rejected the request.",
+                answer,
             );
         }
         throw new HappyAgentOAuthError(
             invalid,
             `The sign-in server answered ${String(response.status)}.`,
+            answer,
         );
     }
     if (!Value.Check(oauthTokenResponseSchema, body)) {
         throw new HappyAgentOAuthError(
             invalid,
             "The sign-in server returned an invalid token response.",
+            answer,
         );
     }
     if (!tokenNamesServer(body.access_token, previous.serverUrl)) {
         throw new HappyAgentOAuthError(
             "audience_mismatch",
             "This sign-in is for a different server.",
+            answer,
         );
     }
     return {

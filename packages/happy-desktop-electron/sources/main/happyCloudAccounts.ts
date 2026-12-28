@@ -5,6 +5,7 @@ import type {
     DesktopHappyCloudProfile,
 } from "../shared/desktopContract";
 import {
+    HAPPY_CLOUD_ACCOUNT_ID,
     HAPPY_CLOUD_API_URL,
     HAPPY_CLOUD_IDENTITY_URL,
     happyCloudConnectionId,
@@ -13,7 +14,13 @@ import {
     type HappyCloudServer,
 } from "../shared/happyCloud";
 import { happyCloudSecretFileCreate, type HappyCloudVaultCipher } from "./happyCloudVault";
-import { HappyAgentOAuthError, refreshOAuthCredential, type OAuthCredential } from "./oauthSignIn";
+import {
+    HappyAgentOAuthError,
+    oauthRefreshRefused,
+    refreshOAuthCredential,
+    type OAuthCredential,
+} from "./oauthSignIn";
+import { signInFailureRead, type SignInRecord } from "./signInRecords";
 
 const text = Type.String({ minLength: 1 });
 const profile = Type.Object({
@@ -41,6 +48,8 @@ interface Account {
     stored: Stored;
     access?: OAuthCredential;
     refreshAt: number;
+    /** When this run last had its tokens issued. */
+    issuedAt?: number;
     retry: number;
     refreshing?: Promise<void>;
     timer?: ReturnType<typeof setTimeout>;
@@ -73,6 +82,8 @@ export function happyCloudAccountsCreate(input: {
     readonly cipher: HappyCloudVaultCipher;
     readonly fetch: typeof globalThis.fetch;
     readonly changed: () => void;
+    /** Hears of every failed refresh and every ended account sign-in. */
+    readonly record?: (record: SignInRecord) => void;
 }) {
     const file = happyCloudSecretFileCreate(input);
     const accounts = new Map<string, Account>();
@@ -140,6 +151,15 @@ export function happyCloudAccountsCreate(input: {
             })
             .catch(() => undefined);
     };
+    const record = (
+        account: Account,
+        about: Omit<SignInRecord, "connectionId" | "sinceRefreshMs">,
+    ) =>
+        input.record?.({
+            connectionId: `${HAPPY_CLOUD_ACCOUNT_ID}:${account.stored.profile.id}`,
+            sinceRefreshMs: account.issuedAt === undefined ? null : Date.now() - account.issuedAt,
+            ...about,
+        });
     const schedule = (account: Account, delay: number) => {
         clearTimeout(account.timer);
         account.timer = setTimeout(() => void refresh(account), Math.max(1000, delay));
@@ -149,6 +169,7 @@ export function happyCloudAccountsCreate(input: {
         account.access = credential;
         account.stored.refreshToken = credential.refreshToken;
         account.retry = RETRY_MS;
+        account.issuedAt = Date.now();
         const delay = (credential.expiresAt! - Date.now()) * 0.8;
         account.refreshAt = Date.now() + delay;
         schedule(account, delay);
@@ -167,30 +188,31 @@ export function happyCloudAccountsCreate(input: {
             serverUrl: HAPPY_CLOUD_API_URL,
         };
         account.refreshing = refreshOAuthCredential(grant, {
-            fetch: async (url, init) => {
-                const response = await input.fetch(url, { ...init, credentials: "omit" });
-                // Only a definitive OAuth rejection may end this account. A gateway
-                // or rate limiter can return a JSON body with the same error field.
-                if (!response.ok && response.status !== 400 && response.status !== 401) {
-                    void response.body?.cancel().catch(() => undefined);
-                    throw new Error();
-                }
-                return response;
-            },
-            signal: AbortSignal.timeout(TIMEOUT_MS),
+            fetch: (url, init) =>
+                input.fetch(url, {
+                    ...init,
+                    credentials: "omit",
+                    signal: AbortSignal.timeout(TIMEOUT_MS),
+                }),
         })
             .then((fresh) => {
                 if (!current(account)) {
                     if (!closed && fresh.refreshToken) void revoke(fresh.refreshToken);
                     return;
                 }
-                if (!fresh.expiresAt || !fresh.refreshToken) throw new Error();
+                if (!fresh.expiresAt || !fresh.refreshToken)
+                    throw new HappyAgentOAuthError(
+                        "invalid_response",
+                        "These tokens can't be kept.",
+                    );
                 hold(account, fresh);
                 saveRotation();
             })
             .catch((error: unknown) => {
                 if (!current(account)) return;
-                if (error instanceof HappyAgentOAuthError && error.code === "invalid_grant") {
+                const failure = { path: "account", ...signInFailureRead(error) } as const;
+                if (oauthRefreshRefused(error)) {
+                    record(account, { ...failure, outcome: "ended", reason: "refused" });
                     clearTimeout(account.timer);
                     delete account.access;
                     account.stored.refreshToken = null;
@@ -198,6 +220,7 @@ export function happyCloudAccountsCreate(input: {
                     input.changed();
                     return;
                 }
+                record(account, { ...failure, outcome: "kept" });
                 // In particular, a lost response must retry inside the rotation grace period.
                 schedule(account, account.retry);
                 account.retry = Math.min(account.retry * 2, 30_000);
@@ -385,6 +408,8 @@ export function happyCloudAccountsCreate(input: {
                 accounts.set(id, account);
                 throw storageError();
             }
+            if (refreshToken)
+                record(account, { path: "app", outcome: "ended", reason: "account_signed_out" });
             ended.set(id, ++generation);
             clearTimeout(account.timer);
             input.changed();

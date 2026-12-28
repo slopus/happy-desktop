@@ -85,7 +85,12 @@ export interface HappyCloud {
     /** Revokes a server's sign-in at the account API, then forgets the server here. */
     serverRemove(name: string, connectionId?: string): Promise<void>;
     /** Revokes a server's sign-in and forgets it here, kept copy included; the server stays listed. */
-    serverSignOut(name: string, connectionId?: string): Promise<void>;
+    serverSignOut(
+        name: string,
+        connectionId?: string,
+        /** Signing out of its account signs out of each of its servers. */
+        reason?: "signed_out" | "account_signed_out",
+    ): Promise<void>;
     /** Revokes and forgets the account's session; the servers' own sign-ins stay. */
     accountSignOut(): void;
     /**
@@ -479,8 +484,11 @@ export function happyCloudCreate(input: {
     };
 
     /** Ends a sign-in here and revokes it at the account API. */
-    const signOut = async (connectionId: string): Promise<void> => {
-        const refreshToken = input.sessions().directSignOut(connectionId);
+    const signOut = async (
+        connectionId: string,
+        reason: Parameters<ServerSessions["directSignOut"]>[1] = "signed_out",
+    ): Promise<void> => {
+        const refreshToken = input.sessions().directSignOut(connectionId, reason);
         if (refreshToken !== null) await revoke(refreshToken);
     };
 
@@ -829,7 +837,7 @@ export function happyCloudCreate(input: {
             return typeof image === "string" ? image : undefined;
         },
         async serverRemove(name, connectionId = happyCloudConnectionId(name)) {
-            const signedOut = signOut(connectionId);
+            const signedOut = signOut(connectionId, "server_removed");
             if (connectionId !== happyCloudConnectionId(name)) {
                 accounts?.serverRemove(connectionId);
                 input.sessions().directChanged();
@@ -842,7 +850,8 @@ export function happyCloudCreate(input: {
             }
             await signedOut;
         },
-        serverSignOut: (name, connectionId = happyCloudConnectionId(name)) => signOut(connectionId),
+        serverSignOut: (name, connectionId = happyCloudConnectionId(name), reason) =>
+            signOut(connectionId, reason),
         accountSignOut() {
             void signOut(HAPPY_CLOUD_ACCOUNT_ID);
         },

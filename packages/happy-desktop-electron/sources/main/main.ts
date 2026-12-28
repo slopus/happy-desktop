@@ -33,6 +33,7 @@ import { desktopQuitListen } from "./desktopQuit";
 import { happyAgentDaemonPathsResolve } from "./happyAgentDaemonClient";
 import { HappyAgentDaemonClient } from "./happyAgentDaemonClient";
 import { ServerSessionError, serverSessionsCreate } from "./serverSessions";
+import { signInLogCreate, signInLossesCreate, type SignInRecord } from "./signInRecords";
 import {
     HAPPY_CLOUD_ONBOARDING_CHAT_INVALID,
     happyCloudCreate,
@@ -45,7 +46,11 @@ import { happyCloudDeviceSignInCreate } from "./happyCloudDeviceSignIn";
 import { happyCloudPhonePairingCreate } from "./happyCloudPhonePairing";
 import { happyCloudAccountsCreate } from "./happyCloudAccounts";
 import { happyCloudVaultCreate } from "./happyCloudVault";
-import { happyCloudConnectionId, happyCloudServerNameOf } from "../shared/happyCloud";
+import {
+    HAPPY_CLOUD_ACCOUNT_ID,
+    happyCloudConnectionId,
+    happyCloudServerNameOf,
+} from "../shared/happyCloud";
 import { browserPermissionsClear, browserPermissionsInstall } from "./browserPermissions";
 import { desktopInstanceMenuTargets } from "./applicationMenu";
 import {
@@ -560,10 +565,34 @@ const artifactNetwork = cloudNetworkCreate((name) =>
     electronSession.fromPartition(`artifact-files-${name}`, { cache: false }),
 );
 const cloudDevice = happyCloudDeviceCreate(app.getVersion(), cloudFetch, installId);
+// The system's logs folder is the installed app's. A hidden or development
+// run writes beside its own data instead.
+const signInLog = signInLogCreate({
+    path: join(
+        app.isPackaged && !desktopWindowsHidden
+            ? app.getPath("logs")
+            : join(app.getPath("userData"), "logs"),
+        "sign-ins.log",
+    ),
+    appVersion: app.getVersion(),
+});
+const signInLosses = signInLossesCreate({
+    appVersion: app.getVersion(),
+    changed() {
+        const window = windowLifecycle.get();
+        if (window && !window.isDestroyed() && !window.webContents.isDestroyed())
+            window.webContents.send(desktopIpc.signInLossesChanged);
+    },
+});
+const signInRecord = (record: SignInRecord): void => {
+    signInLog(record);
+    signInLosses.add(record);
+};
 const cloudAccounts = happyCloudAccountsCreate({
     path: join(app.getPath("userData"), "happy-cloud-accounts.bin"),
     cipher: safeStorage,
     fetch: cloudDevice.fetch,
+    record: signInRecord,
     changed() {
         const window = windowLifecycle.get();
         if (window && !window.isDestroyed() && !window.webContents.isDestroyed())
@@ -592,6 +621,7 @@ const happyCloud = happyCloudCreate({
     vault: happyCloudVaultCreate({
         path: join(app.getPath("userData"), "happy-cloud-sessions.bin"),
         cipher: safeStorage,
+        record: signInRecord,
         readOnly(connectionId) {
             const name = happyCloudServerNameOf(connectionId);
             return (
@@ -610,6 +640,7 @@ const serverSessions = serverSessionsCreate({
         await shell.openExternal(url);
     },
     healthRead: (connectionId) => runtime.serverHealthRead(connectionId),
+    record: signInRecord,
 });
 /** The account this app runs as; the OS's word for it, else the environment's. */
 function processUser(): string {
@@ -2696,6 +2727,15 @@ void app
             const cloud = happyCloud;
             // The secret store answers only once the app is ready.
             cloudAccounts.restore();
+            // No account is listed then, nor any of its servers.
+            if (!cloudAccounts.loaded())
+                signInRecord({
+                    connectionId: HAPPY_CLOUD_ACCOUNT_ID,
+                    path: "storage",
+                    outcome: "kept",
+                    error: "storage_unreadable",
+                    sinceRefreshMs: null,
+                });
             serverSessions.directRestore();
             const accountSender = (event: Electron.IpcMainInvokeEvent) => {
                 desktopDaemonSenderRequire(event.sender);
@@ -2723,7 +2763,11 @@ void app
                 cloudAccounts.signOut(id);
                 await Promise.all(
                     profile.connections.flatMap((connectionId) => [
-                        cloud.serverSignOut(happyCloudServerNameOf(connectionId)!, connectionId),
+                        cloud.serverSignOut(
+                            happyCloudServerNameOf(connectionId)!,
+                            connectionId,
+                            "account_signed_out",
+                        ),
                         supervisorHost.linkForget(connectionId),
                     ]),
                 );
@@ -3051,6 +3095,10 @@ void app
         ipcMain.handle(desktopIpc.serverSessionsGet, (event) => {
             desktopWindowSenderRequire(event.sender);
             return serverSessions.get();
+        });
+        ipcMain.handle(desktopIpc.signInLossesTake, (event) => {
+            desktopDaemonSenderRequire(event.sender);
+            return signInLosses.take();
         });
         ipcMain.handle(desktopIpc.happyLinkExternalTake, (event) => {
             desktopDaemonSenderRequire(event.sender);

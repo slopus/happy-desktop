@@ -18,6 +18,30 @@ import type { ServerSessionSnapshot } from "./serverRemoteAuthorization";
 
 export type DesktopMode = "local";
 
+/** A sign-in the shell lost without the person asking. Never a token or an answer's body. */
+export interface DesktopSignInLoss {
+    readonly time: number;
+    readonly connectionId: string;
+    readonly reason:
+        | "refused"
+        | "server_refused"
+        | "refresh_unavailable"
+        | "address_changed"
+        | "server_unlisted";
+    /** The HTTP status that ended it, when an answer did. */
+    readonly status: number | null;
+    readonly error: string | null;
+    /** The sign-ins lost in the minute up to this one, itself included. */
+    readonly recentCount: number;
+    readonly shellVersion: string;
+}
+
+export interface DesktopSignInLosses {
+    /** Every loss not taken yet; each is handed over once. */
+    take(): Promise<readonly DesktopSignInLoss[]>;
+    subscribe(listener: () => void): () => void;
+}
+
 /** Appearance source the Electron shell applies to every local renderer and guest. */
 export type DesktopAppearanceMode = "custom" | "dark" | "light" | "midnight" | "system";
 /** One image the system clipboard holds as data of its own rather than as a file. */
@@ -1433,6 +1457,8 @@ export interface HappyDesktopBridge {
     /** Drops a removed server's sign-in. */
     serverSessionsGet?(): Promise<readonly ServerSessionSnapshot[]>;
     serverSessionsSubscribe?(listener: () => void): () => void;
+    /** Sign-ins the shell lost without the person asking, for analytics. Absent on shells before it. */
+    readonly signInLosses?: DesktopSignInLosses;
     /**
      * Announces that the system opened Happy with a `happy://` link, from a
      * browser or another application. Absent on shells that do not take them.
@@ -1673,6 +1699,8 @@ export const desktopIpc = {
     cloudSignInLoopbackCallback: "happy:cloud-sign-in-loopback:callback",
     cloudSignInLoopbackClose: "happy:cloud-sign-in-loopback:close",
     serverSessionsGet: "happy:server-sessions:get",
+    signInLossesTake: "happy:sign-in-losses:take",
+    signInLossesChanged: "happy:sign-in-losses:changed",
     happyCloudAccountsGet: "happy:happy-cloud:accounts-get",
     happyCloudAccountsChanged: "happy:happy-cloud:accounts-changed",
     happyCloudAccountRemove: "happy:happy-cloud:account-remove",

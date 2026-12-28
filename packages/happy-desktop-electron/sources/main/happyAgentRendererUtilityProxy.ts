@@ -212,7 +212,7 @@ export async function happyAgentRendererUtilityProxyCreate(options: {
                         }),
                 );
             } else if (message.type === "remote-sign-in-required") {
-                remote?.signInRequire(message.connectionId, message.rejected);
+                remote?.signInRequire(message.connectionId, message.rejected, message.answer);
             } else if (message.type === "remote-server-moved") {
                 remote?.serverMoved(message.connectionId, message.serverUrl);
             } else if (message.type === "live-attempt-reserve" && child === running) {

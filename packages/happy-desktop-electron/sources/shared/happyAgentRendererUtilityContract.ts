@@ -1,4 +1,4 @@
-import type { ServerRemoteCredential } from "./serverRemoteAuthorization.js";
+import type { ServerRemoteCredential, SignInAnswer } from "./serverRemoteAuthorization.js";
 
 /** Private ownership metadata; no provider payload or credential is remembered here. */
 export interface RendererLiveAttempt {
@@ -118,6 +118,7 @@ export type RendererUtilityOutput =
           readonly type: "remote-sign-in-required";
           readonly connectionId: string;
           readonly rejected: string;
+          readonly answer?: SignInAnswer;
       }
     /**
      * A Happy Cloud connection's window asks for one of its sites. Main holds

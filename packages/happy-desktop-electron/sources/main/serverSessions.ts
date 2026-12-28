@@ -2,6 +2,7 @@ import {
     beginOAuthSignIn,
     completeOAuthSignIn,
     HappyAgentOAuthError,
+    oauthRefreshRefused,
     refreshOAuthCredential,
     type OAuthAuthenticationMethod,
     type OAuthCredential,
@@ -14,6 +15,7 @@ import {
     type ServerRemoteCredential,
     type ServerSessionSnapshot,
 } from "../shared/serverRemoteAuthorization";
+import { signInFailureRead, type SignInEndReason, type SignInRecord } from "./signInRecords";
 import type { HappyAgentRemoteAuthorization } from "./happyAgentDaemonClient";
 import type { HappyCloudStoredSession, HappyCloudVault } from "./happyCloudVault";
 
@@ -28,22 +30,19 @@ const REFRESH_AT_LIFETIME = 0.8;
 const REFRESH_MIN_MS = 10_000;
 /** How long a refresh may go unanswered. Every request to its server waits on it. */
 const REFRESH_ANSWER_MS = 15_000;
-/** A refresh that could not reach the server is tried again after this long, doubling. */
+/**
+ * A refresh that failed any way but a refusal is tried again after this long,
+ * doubling. The token is kept meanwhile; Happy Cloud takes one it already
+ * replaced for another 60 seconds.
+ */
 const REFRESH_RETRY_MIN_MS = 5_000;
 const REFRESH_RETRY_MAX_MS = 5 * 60_000;
-/**
- * Whether a refresh failed without the server refusing it: it was out of
- * reach, or its answer could not be read. The token is kept and asked again;
- * Happy Cloud takes one it already replaced for another 60 seconds.
- */
-const refreshUnanswered = (error: unknown): boolean =>
-    error instanceof HappyAgentOAuthError &&
-    (error.code === "network_error" || error.code === "unreadable_response");
 /** How long quitting waits for refreshes already sent, whose answers replace the kept tokens. */
 const CLOSE_REFRESH_MS = 3_000;
 /** While anything is signed in or signing in, the roster is read again this often. */
 const ROSTER_WATCH_MS = 5_000;
 const SERVER_MOVED = "This server's address changed. Sign in again.";
+const SIGN_IN_ENDED = "Your sign-in to this server ended. Sign in again.";
 /**
  * An ended attempt's outcome waits this long, and among this many, for the
  * window's finish call that may arrive after it.
@@ -110,8 +109,15 @@ export interface ServerSessionsDeps {
         /** The native device header is for Happy Cloud refreshes alone. */
         readonly refreshFetch?: typeof globalThis.fetch;
     };
+    /** Hears of every failed refresh and every ended sign-in, whatever ended it. */
+    record?(record: SignInRecord): void;
     now?(): number;
 }
+
+/** What ended a sign-in, for its record. */
+type SignInEnding = Pick<SignInRecord, "path" | "error" | "answer"> & {
+    readonly reason: SignInEndReason;
+};
 
 /** A failure the window shows as it stands. */
 export class ServerSessionError extends Error {
@@ -155,9 +161,13 @@ export interface ServerSessions extends HappyAgentRemoteAuthorization {
     directSignIn(connectionId: string, credential: OAuthCredential): void;
     /**
      * Drops a Happy Cloud sign-in quietly and hands back its refresh token,
-     * for the caller to revoke, or `null` when it had none.
+     * for the caller to revoke, or `null` when it had none. `reason` is what
+     * the person did.
      */
-    directSignOut(connectionId: string): string | null;
+    directSignOut(
+        connectionId: string,
+        reason: "signed_out" | "server_removed" | "account_signed_out",
+    ): string | null;
     /**
      * A Happy Cloud server's current refresh token, once any refresh under way
      * has settled, for the accounts service alone to check without rotating
@@ -253,25 +263,13 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
     };
     let rosterTimer: ReturnType<typeof setTimeout> | undefined;
     const direct = deps.direct;
-    /**
-     * A refresh answered 5xx or 429 is a fault on the way, not a refusal: it
-     * fails like an unreachable server, so the token is kept and asked again.
-     */
     const refreshFetch =
         (connectionId: string): typeof globalThis.fetch =>
-        async (input, init) => {
+        (input, init) => {
             const send = direct?.servers().has(connectionId)
                 ? (direct.refreshFetch ?? deps.fetch)
                 : deps.fetch;
-            const response = await send(input, {
-                ...init,
-                signal: AbortSignal.timeout(REFRESH_ANSWER_MS),
-            });
-            if (response.status >= 500 || response.status === 429) {
-                void response.body?.cancel().catch(() => undefined);
-                throw new TypeError(`The sign-in server answered ${String(response.status)}.`);
-            }
-            return response;
+            return send(input, { ...init, signal: AbortSignal.timeout(REFRESH_ANSWER_MS) });
         };
     /** Kept sign-ins being refreshed, by connection, until they are held or dropped. */
     const restoring = new Map<string, { timer?: ReturnType<typeof setTimeout> }>();
@@ -364,8 +362,8 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
     const restoreKept = new Map<string, HappyCloudStoredSession>();
 
     /**
-     * Refreshes one kept sign-in. A refusal drops it; an unreachable server
-     * is asked again later, and the sign-in stays kept meanwhile.
+     * Refreshes one kept sign-in. A refusal drops it; after any other failure
+     * it is asked again later, and the sign-in stays kept meanwhile.
      */
     const restoreRun = (stored: HappyCloudStoredSession, delay: number): void => {
         const credential: OAuthCredential = {
@@ -380,37 +378,25 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
         void refreshSend(stored.connectionId, credential).then(
             (fresh) => {
                 if (closed || !restoring.has(stored.connectionId)) return;
-                restoring.delete(stored.connectionId);
-                restoreKept.delete(stored.connectionId);
+                const current = directServers().get(stored.connectionId);
                 if (
-                    directServers().get(stored.connectionId) !== stored.serverUrl ||
+                    current !== stored.serverUrl ||
                     serverUrlNormalize(fresh.serverUrl) !== stored.serverUrl
-                ) {
-                    publish();
-                    return;
-                }
-                sessionStore(stored.connectionId, stored.serverUrl, fresh);
+                )
+                    sessionEnd(stored.connectionId, undefined, unlisted(current));
+                else sessionStore(stored.connectionId, stored.serverUrl, fresh);
             },
             (error: unknown) => {
                 if (closed || !restoring.has(stored.connectionId)) return;
-                if (refreshUnanswered(error)) {
-                    const entry = restoring.get(stored.connectionId)!;
-                    entry.timer = setTimeout(() => {
-                        // Only a waiting entry has a timer, so a wake never sends
-                        // the refresh token twice at once.
-                        delete entry.timer;
-                        restoreRun(stored, Math.min(delay * 2, REFRESH_RETRY_MAX_MS));
-                    }, delay);
-                    entry.timer.unref?.();
-                    return;
-                }
-                restoring.delete(stored.connectionId);
-                restoreKept.delete(stored.connectionId);
-                endings.set(
-                    stored.connectionId,
-                    "Your sign-in to this server ended. Sign in again.",
-                );
-                publish();
+                if (refreshFailed(stored.connectionId, "restore", error)) return;
+                const entry = restoring.get(stored.connectionId)!;
+                entry.timer = setTimeout(() => {
+                    // Only a waiting entry has a timer, so a wake never sends
+                    // the refresh token twice at once.
+                    delete entry.timer;
+                    restoreRun(stored, Math.min(delay * 2, REFRESH_RETRY_MAX_MS));
+                }, delay);
+                entry.timer.unref?.();
             },
         );
     };
@@ -422,15 +408,34 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
         unreadable = kept === undefined;
         if (kept && direct.serversUnreadable?.())
             direct.serversRecover?.(kept.map((stored) => stored.connectionId));
+        // Every server then shows signed out, though its sign-in is still in the file.
+        if (!kept)
+            for (const connectionId of direct.servers().keys())
+                if (!sessions.has(connectionId))
+                    deps.record?.({
+                        connectionId,
+                        path: "storage",
+                        outcome: "kept",
+                        error: "storage_unreadable",
+                        sinceRefreshMs: null,
+                    });
         const servers = directServers();
         for (const stored of kept ?? []) {
             if (
                 stored.connectionId === direct.account.connectionId ||
-                stored.refreshUrl !== direct.refreshUrl ||
-                servers.get(stored.connectionId) !== stored.serverUrl ||
                 sessions.has(stored.connectionId)
             )
                 continue;
+            const current = servers.get(stored.connectionId);
+            if (stored.refreshUrl !== direct.refreshUrl || current !== stored.serverUrl) {
+                deps.record?.({
+                    connectionId: stored.connectionId,
+                    outcome: "ended",
+                    sinceRefreshMs: null,
+                    ...unlisted(current),
+                });
+                continue;
+            }
             restoring.set(stored.connectionId, {});
             restoreKept.set(stored.connectionId, stored);
             restoreRun(stored, REFRESH_RETRY_MIN_MS);
@@ -463,13 +468,21 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
         for (const [connectionId, session] of sessions) {
             const current = servers.get(connectionId);
             if (current === session.serverUrl) continue;
-            sessionEnd(connectionId, current === undefined ? undefined : SERVER_MOVED);
+            sessionEnd(
+                connectionId,
+                current === undefined ? undefined : SERVER_MOVED,
+                unlisted(current),
+            );
         }
-        for (const connectionId of endings.keys())
-            if (!servers.has(connectionId)) sessionEnd(connectionId, undefined);
-        for (const connectionId of [...restoring.keys()])
-            if (!servers.has(connectionId)) sessionEnd(connectionId, undefined);
+        for (const connectionId of [...endings.keys(), ...restoring.keys()])
+            if (!servers.has(connectionId))
+                sessionEnd(connectionId, undefined, unlisted(undefined));
     };
+    /** How the list of servers ended a sign-in: `current` is the address it has now, if any. */
+    const unlisted = (current: string | undefined): SignInEnding => ({
+        path: "servers",
+        reason: current === undefined ? "server_unlisted" : "address_changed",
+    });
 
     /** Reads the roster again on a timer for as long as anything is bound to it. */
     const rosterWatch = (): void => {
@@ -489,14 +502,57 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
         rosterTimer.unref?.();
     };
 
-    const sessionEnd = (connectionId: string, message: string | undefined): void => {
+    /** Since a held sign-in or its last good refresh; a kept one does not say. */
+    const sinceRefresh = (connectionId: string): number | null => {
         const session = sessions.get(connectionId);
+        return session ? now() - session.issuedAt : null;
+    };
+
+    const sessionEnd = (
+        connectionId: string,
+        message: string | undefined,
+        ending: SignInEnding,
+    ): void => {
+        const session = sessions.get(connectionId);
+        if (session || restoring.has(connectionId))
+            deps.record?.({
+                connectionId,
+                outcome: "ended",
+                sinceRefreshMs: sinceRefresh(connectionId),
+                ...ending,
+            });
         if (session?.timer) clearTimeout(session.timer);
         sessions.delete(connectionId);
         restoreDrop(connectionId);
         if (message === undefined) endings.delete(connectionId);
         else endings.set(connectionId, message);
         publish();
+    };
+
+    /**
+     * Ends the sign-in whose refresh failed only when the server refused its
+     * token, or it never had one. Whether it ended.
+     */
+    const refreshFailed = (
+        connectionId: string,
+        path: "refresh" | "restore",
+        error: unknown,
+    ): boolean => {
+        const failure = { path, ...signInFailureRead(error) };
+        const reason = oauthRefreshRefused(error)
+            ? "refused"
+            : failure.error === "refresh_unavailable"
+              ? "refresh_unavailable"
+              : undefined;
+        if (reason) sessionEnd(connectionId, SIGN_IN_ENDED, { ...failure, reason });
+        else
+            deps.record?.({
+                connectionId,
+                outcome: "kept",
+                sinceRefreshMs: sinceRefresh(connectionId),
+                ...failure,
+            });
+        return reason !== undefined;
     };
 
     const refreshSchedule = (connectionId: string, session: Session, delay?: number): void => {
@@ -509,7 +565,8 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
             if (expiresAt === null || closed) return;
             session.timer = setTimeout(
                 () => {
-                    if (sessions.get(connectionId) === session) sessionEnd(connectionId, undefined);
+                    if (sessions.get(connectionId) === session)
+                        sessionEnd(connectionId, undefined, { path: "app", reason: "expired" });
                 },
                 Math.max(0, expiresAt - now()),
             );
@@ -566,7 +623,7 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
         // Nothing refreshes the account; a refused account token ends it.
         if (connectionId === direct?.account.connectionId) {
             if (rejected === undefined || session.credential.accessToken === rejected)
-                sessionEnd(connectionId, undefined);
+                sessionEnd(connectionId, undefined, { path: "request", reason: "server_refused" });
             return Promise.resolve(undefined);
         }
         if (session.refreshing) return session.refreshing;
@@ -581,7 +638,7 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
                     servers = await rosterRead(connectionId);
                 } catch {
                     throw new HappyAgentOAuthError(
-                        "network_error",
+                        "servers_unreadable",
                         "Happy Agent's connections couldn't be read.",
                     );
                 }
@@ -590,7 +647,7 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
                 if (sessions.get(connectionId) !== session) return undefined;
                 const credential = await refreshSend(connectionId, session.credential);
                 if (sessions.get(connectionId) !== session) return undefined;
-                // A refreshed token for another server ends the sign-in like a refusal.
+                // A token for another server is dropped unused, and the refresh asked again.
                 if (serverUrlNormalize(credential.serverUrl) !== session.serverUrl)
                     throw new HappyAgentOAuthError(
                         "audience_mismatch",
@@ -604,13 +661,9 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
                 return credentialOf(session);
             } catch (error) {
                 if (sessions.get(connectionId) !== session) return undefined;
-                if (refreshUnanswered(error)) {
-                    // The token is kept; the server may simply be out of reach.
-                    refreshSchedule(connectionId, session, session.retryDelay);
-                    session.retryDelay = Math.min(session.retryDelay * 2, REFRESH_RETRY_MAX_MS);
-                    return undefined;
-                }
-                sessionEnd(connectionId, "Your sign-in to this server ended. Sign in again.");
+                if (refreshFailed(connectionId, "refresh", error)) return undefined;
+                refreshSchedule(connectionId, session, session.retryDelay);
+                session.retryDelay = Math.min(session.retryDelay * 2, REFRESH_RETRY_MAX_MS);
                 return undefined;
             } finally {
                 delete session.refreshing;
@@ -712,12 +765,19 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
                 if (attempt.connectionId === connectionId && attempt.serverUrl === serverUrl)
                     attempt.fail(new ServerSessionError(SERVER_MOVED, "server_moved"));
             if (sessions.get(connectionId)?.serverUrl === serverUrl)
-                sessionEnd(connectionId, SERVER_MOVED);
+                sessionEnd(connectionId, SERVER_MOVED, {
+                    path: "servers",
+                    reason: "address_changed",
+                });
         },
         rosterSeen: rosterReconcile,
-        signInRequire(connectionId, rejected) {
+        signInRequire(connectionId, rejected, answer) {
             if (sessions.get(connectionId)?.credential.accessToken !== rejected) return;
-            sessionEnd(connectionId, "This server asked you to sign in again.");
+            sessionEnd(connectionId, "This server asked you to sign in again.", {
+                path: "request",
+                reason: "server_refused",
+                answer,
+            });
         },
         async signInBegin(connectionId, provider) {
             if (closed) throw new ServerSessionError("Happy is closing.", "closed");
@@ -926,12 +986,12 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
                 );
             sessionStore(connectionId, url, credential);
         },
-        directSignOut(connectionId) {
+        directSignOut(connectionId, reason) {
             const refreshToken =
                 sessions.get(connectionId)?.credential.refreshToken ??
                 restoreKept.get(connectionId)?.refreshToken ??
                 null;
-            sessionEnd(connectionId, undefined);
+            sessionEnd(connectionId, undefined, { path: "app", reason });
             return refreshToken;
         },
         async directRefreshToken(connectionId) {
@@ -957,7 +1017,7 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
                 // The account's pass is never refreshed; its own timer ends it.
                 if (connectionId === direct?.account.connectionId) {
                     if (expiresAt !== null && expiresAt <= now())
-                        sessionEnd(connectionId, undefined);
+                        sessionEnd(connectionId, undefined, { path: "app", reason: "expired" });
                     continue;
                 }
                 session.retryDelay = REFRESH_RETRY_MIN_MS;
@@ -1006,6 +1066,18 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
                 }),
             ]);
             closed = true;
+            for (const connectionId of sessions.keys())
+                if (
+                    !kept.some((stored) => stored.connectionId === connectionId) ||
+                    !direct?.vault?.available()
+                )
+                    deps.record?.({
+                        connectionId,
+                        path: "app",
+                        outcome: "ended",
+                        reason: "app_quit",
+                        sinceRefreshMs: sinceRefresh(connectionId),
+                    });
             if (rosterTimer) clearTimeout(rosterTimer);
             rosterTimer = undefined;
             for (const attempt of attempts.values())

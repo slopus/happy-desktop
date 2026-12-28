@@ -43,6 +43,7 @@ import {
     serverRemoteConnectionOf,
     serverUrlNormalize,
     type ServerRemoteCredential,
+    type SignInAnswer,
 } from "../shared/serverRemoteAuthorization.js";
 import { happyCloudServerNameOf } from "../shared/happyCloud.js";
 
@@ -83,8 +84,11 @@ export interface HappyAgentRemoteAuthorization {
         connectionId: string,
         rejected: string | undefined,
     ): Promise<ServerRemoteCredential | undefined>;
-    /** The server refused `rejected` even after a refresh: the person must sign in again. */
-    signInRequire(connectionId: string, rejected: string): void;
+    /**
+     * The server refused `rejected` even after a refresh: the person must sign
+     * in again. `answer` is that refusal, when it came straight from the server.
+     */
+    signInRequire(connectionId: string, rejected: string, answer?: SignInAnswer): void;
     /**
      * The roster names another address for `connectionId`, or none: the
      * sign-in bound to `serverUrl` ends and its token is never sent again.

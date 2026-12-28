@@ -43,6 +43,30 @@ export interface ServerRemoteCredential {
 }
 
 /**
+ * What may be told about an answer that refused a sign-in: never its body,
+ * and each header only while it reads like what it should be.
+ */
+export interface SignInAnswer {
+    readonly status: number;
+    /** Cloudflare's ID for the request, when it came through Cloudflare. */
+    readonly cfRay?: string;
+    readonly contentType?: string;
+}
+
+export function signInAnswerRead(
+    status: number,
+    header: (name: string) => string | null | undefined,
+): SignInAnswer {
+    const cfRay = header("cf-ray") ?? "";
+    const contentType = header("content-type")?.split(";")[0]?.trim() ?? "";
+    return {
+        status,
+        ...(/^[0-9a-f]{16}(?:-[A-Z]{3})?$/u.test(cfRay) ? { cfRay } : {}),
+        ...(/^[a-z]{1,20}\/[a-z0-9.+-]{1,60}$/iu.test(contentType) ? { contentType } : {}),
+    };
+}
+
+/**
  * One spelling for a server address, so a bound address and the roster's can
  * be compared exactly; `undefined` for anything that is not an http(s) URL.
  */

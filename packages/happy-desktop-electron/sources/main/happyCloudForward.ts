@@ -7,6 +7,7 @@ import {
 } from "node:http";
 import { pipeline } from "node:stream/promises";
 import { happyCloudServerNameOf } from "../shared/happyCloud";
+import { signInAnswerRead } from "../shared/serverRemoteAuthorization";
 import type { HappyAgentRemoteAuthorization } from "./happyAgentDaemonClient";
 import { HappyCloudAgent, cloudNetworkFailure, type HappyCloudNetwork } from "./happyCloudAgent";
 
@@ -150,7 +151,13 @@ export function happyCloudForward(
                 }
                 incoming.resume();
                 attempt(fresh.accessToken, body, (again) => {
-                    remote.signInRequire(connectionId, fresh.accessToken);
+                    remote.signInRequire(
+                        connectionId,
+                        fresh.accessToken,
+                        signInAnswerRead(again.statusCode ?? 0, (name) =>
+                            [again.headers[name] ?? ""].flat().at(0),
+                        ),
+                    );
                     answer(again);
                 });
             },

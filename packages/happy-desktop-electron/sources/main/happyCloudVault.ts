@@ -1,4 +1,5 @@
 import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import type { SignInRecord } from "./signInRecords";
 
 /**
  * What survives a restart of one Happy Cloud server's sign-in: enough to ask
@@ -89,6 +90,8 @@ export function happyCloudVaultCreate(input: {
     readonly cipher: HappyCloudVaultCipher;
     /** A locked account directory cannot authorize replacing any of its grants. */
     readonly readOnly?: (connectionId: string) => boolean;
+    /** Hears of every sign-in whose newest token could not be saved. */
+    readonly record?: (record: SignInRecord) => void;
 }): HappyCloudVault {
     const file = happyCloudSecretFileCreate(input);
     let preserved: readonly HappyCloudStoredSession[] = [];
@@ -115,6 +118,14 @@ export function happyCloudVaultCreate(input: {
                 file.write(kept.length ? kept : undefined);
             } catch {
                 console.error("Happy Cloud sign-ins could not be saved.");
+                for (const { connectionId } of sessions)
+                    input.record?.({
+                        connectionId,
+                        path: "storage",
+                        outcome: "kept",
+                        error: "storage_unwritable",
+                        sinceRefreshMs: null,
+                    });
             }
         },
     };

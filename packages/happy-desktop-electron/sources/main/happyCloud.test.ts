@@ -151,7 +151,7 @@ it("revokes the account's session at the account API when signing out", async ()
     const { cloud, directSignOut, fetch } = cloudCreate(() => new Response("", { status: 404 }));
     cloud.accountSignOut();
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
-    expect(directSignOut).toHaveBeenCalledWith(HAPPY_CLOUD_ACCOUNT_ID);
+    expect(directSignOut).toHaveBeenCalledWith(HAPPY_CLOUD_ACCOUNT_ID, "signed_out");
     expect(String(fetch.mock.calls[0]![0])).toBe("https://api.happy-clusters.com/revoke");
     expect(String(fetch.mock.calls[0]![1]?.body)).toBe("token=account-refresh&client_id=happy");
 });
@@ -174,7 +174,7 @@ it("lists servers and signs in to one at the account API", async () => {
     });
     expect(await cloud.serverConnect("s1")).toEqual({ ok: true, value: "cloud-acme" });
     // The account's pass is spent on the server: forgotten and revoked.
-    expect(directSignOut).toHaveBeenCalledWith(HAPPY_CLOUD_ACCOUNT_ID);
+    expect(directSignOut).toHaveBeenCalledWith(HAPPY_CLOUD_ACCOUNT_ID, "signed_out");
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
     expect(fetch.mock.calls.map(([url]) => String(url))).toEqual([
         "https://api.happy-clusters.com/v1/servers",
