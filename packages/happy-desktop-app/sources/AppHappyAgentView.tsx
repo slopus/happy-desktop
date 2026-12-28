@@ -8113,12 +8113,16 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                 },
                             }
                           : {}),
-                      // Let go on a segment, a row is pinned that way, or unpinned.
+                      // Dropped to the right among the pinned, a row is pinned small or large.
                       dropSegmentsOf: (id: string) => {
                           const key = sidebarLayoutKeyOf(id);
                           return key ? sidebarLayoutDropSegments(sidebarLayout, key) : [];
                       },
-                      onItemDropSegment: (id: string, segmentId: string) => {
+                      onItemDropSegment: (
+                          id: string,
+                          segmentId: string,
+                          afterSectionId: string | null,
+                      ) => {
                           const key = sidebarLayoutKeyOf(id);
                           if (key)
                               sidebarLayoutDropSegmentSelect(
@@ -8126,6 +8130,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                   sidebarLayout,
                                   key,
                                   segmentId,
+                                  afterSectionId,
                               );
                       },
                       onSectionReorder: (sectionId: string, afterSectionId: string | null) => {

@@ -91,6 +91,12 @@ export interface HappyAgentSidebarLayoutStore {
      * adding one after the last widget when it has none.
      */
     itemPin(key: HappyAgentSidebarItemKey, kind: HappyAgentSidebarWidgetKind): void;
+    /** Pins an item in a widget of its own, added after another one or first for `null`. */
+    itemPinApart(
+        key: HappyAgentSidebarItemKey,
+        kind: HappyAgentSidebarWidgetKind,
+        afterWidgetId: string | null,
+    ): void;
     /** To the top of the shown space's recents. */
     itemUnpin(key: HappyAgentSidebarItemKey): void;
     itemRemove(key: HappyAgentSidebarItemKey): void;
@@ -845,6 +851,20 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
                 ...(last === undefined ? {} : { afterItem: last }),
             });
         },
+        itemPinApart(item, kind, afterWidgetId) {
+            const spaceId = shownSpace().id;
+            const widgetId = `${LOCAL_PREFIX}${deps.idCreate()}`;
+            if (
+                enqueue({
+                    kind: "widgetCreate",
+                    spaceId,
+                    widgetId,
+                    widgetKind: kind,
+                    afterWidgetId,
+                })
+            )
+                itemLeave(item, { kind: "itemMove", spaceId, item, widgetId });
+        },
         itemUnpin(item) {
             itemLeave(item, { kind: "itemMove", spaceId: shownSpace().id, item, widgetId: null });
         },
@@ -1063,6 +1083,7 @@ export const happyAgentSidebarLayoutStoreNone: HappyAgentSidebarLayoutStore = ((
         widgetRemove: noop,
         widgetMove: noop,
         itemPin: noop,
+        itemPinApart: noop,
         itemUnpin: noop,
         itemRemove: noop,
         itemMove: noop,

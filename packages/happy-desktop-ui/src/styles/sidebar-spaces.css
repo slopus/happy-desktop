@@ -198,11 +198,6 @@
         var(--groupped-background);
 }
 
-/* The place a carried thing will take is held open; the thing is in the hand. */
-.happy-sidebar-icon-grid__tile[data-preview] {
-    opacity: 0;
-}
-
 .happy-sidebar-icon-grid[data-settling] .happy-sidebar-icon-grid__tile {
     transition: none;
 }
@@ -629,8 +624,8 @@
     right: var(--happy-panel-inset);
     left: var(--happy-panel-inset);
     border-radius: var(--happy-sidebar-row-radius);
-    background: color-mix(in srgb, var(--text-link) 10%, transparent);
-    box-shadow: inset 0 0 0 1.5px var(--text-link);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 40%, transparent);
     pointer-events: none;
     opacity: 0;
     /* It slides from one target to the next. */
@@ -652,15 +647,15 @@
 .happy-sidebar__join-target[data-side="leading"] {
     background: linear-gradient(
         to right,
-        color-mix(in srgb, var(--text-link) 26%, transparent) 50%,
-        color-mix(in srgb, var(--text-link) 6%, transparent) 50%
+        color-mix(in srgb, var(--text) 14%, transparent) 50%,
+        color-mix(in srgb, var(--text) 4%, transparent) 50%
     );
 }
 
 .happy-sidebar__join-target[data-side="trailing"] {
     background: linear-gradient(
         to left,
-        color-mix(in srgb, var(--text-link) 26%, transparent) 50%,
-        color-mix(in srgb, var(--text-link) 6%, transparent) 50%
+        color-mix(in srgb, var(--text) 14%, transparent) 50%,
+        color-mix(in srgb, var(--text) 4%, transparent) 50%
     );
 }

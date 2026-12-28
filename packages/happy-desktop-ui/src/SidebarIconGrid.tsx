@@ -32,8 +32,6 @@ export interface SidebarIconGridProps {
     readonly onCarry?: (id: string, clientX: number, clientY: number) => boolean;
     /** The carry ended; `commit` lands the tile where `onCarry` last showed. */
     readonly onCarryEnd?: (id: string, commit: boolean) => void;
-    /** A row carried in from elsewhere, shown lifted where it would land. */
-    readonly carriedId?: string;
     /** The tile whose name is being edited in place, under it; Enter keeps it, Escape leaves it. */
     readonly rename?: {
         readonly id: string;
@@ -185,10 +183,7 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
     };
     // eslint-disable-next-line happy-react/no-layout-effect -- a tile pushed to a new cell by another arriving must be measured after layout and animated before paint; the animations end on their own
     useLayoutEffect(() => {
-        const order = [
-            ...props.items.map((item) => item.id),
-            ...(props.carriedId ? [`>${props.carriedId}`] : []),
-        ].join("\n");
+        const order = props.items.map((item) => item.id).join("\n");
         // A drop glides too, the let-go tile from the hand, moved or not.
         const landed = drag ? undefined : landedRef.current;
         if (!drag) landedRef.current = undefined;
@@ -332,8 +327,7 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
             role="list"
         >
             {props.items.map((item, index) => {
-                const held =
-                    (drag?.moved === true && drag.id === item.id) || item.id === props.carriedId;
+                const held = drag?.moved === true && drag.id === item.id;
                 let transform: string | undefined;
                 // Every tile has its slot's width for the drag, and one that
                 // makes room takes on the width of the slot it goes to.
@@ -366,10 +360,6 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                             className="happy-sidebar-icon-grid__tile"
                             data-active={item.id === props.activeItemId ? "" : undefined}
                             data-held={held ? "" : undefined}
-                            // Its place, held open: what is carried is drawn in the hand.
-                            data-preview={
-                                item.id === props.carriedId && drag?.id !== item.id ? "" : undefined
-                            }
                             data-happy-desktop-ui="sidebar-icon-grid-tile"
                             data-item-id={item.id}
                             data-kind={item.kind}

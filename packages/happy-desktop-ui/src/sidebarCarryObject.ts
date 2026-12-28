@@ -1,10 +1,18 @@
 import { reducedMotionGet } from "./reducedMotion";
 
 /**
- * What a carried row or tile is drawn as while it is in hand. A `chip` is a row
- * held under the pointer, so what the pointer is on stays readable.
+ * What a carried row or tile is drawn as while it is in hand: a `chip` is a
+ * small row. Each hangs under the pointer, so what that is on stays readable.
  */
-export type SidebarCarryShape = "row" | "chip" | "icon" | "avatar";
+export type SidebarCarryShape = "chip" | "icon" | "avatar";
+
+/** Where it is held instead of freely under the pointer, in the content's coordinates. */
+export interface SidebarCarryHold {
+    /** The middle of the place it has snapped to. */
+    readonly at?: { readonly x: number; readonly y: number };
+    /** How far right it may reach. */
+    readonly right?: number;
+}
 
 /** How long the carried object takes to change shape in hand, and to land. */
 const MORPH_MS = 220;
@@ -123,6 +131,7 @@ export function sidebarCarryObjectCreate() {
           }
         | undefined;
     let shape: SidebarCarryShape | "rest" | "landing" = "rest";
+    let hold: SidebarCarryHold = {};
     let from: Pose | undefined;
     let fromPointer = { x: 0, y: 0 };
     let shown: Pose | undefined;
@@ -143,7 +152,7 @@ export function sidebarCarryObjectCreate() {
     ];
     /** The item itself: in hand, or where it stands once it has been let go. */
     const nodeOf = (id: string): HTMLElement | undefined => {
-        const nodes = nodesOf(id).filter((node) => !node.hasAttribute("data-preview"));
+        const nodes = nodesOf(id);
         return nodes.find((node) => node.offsetParent !== null) ?? nodes[0];
     };
 
@@ -171,20 +180,22 @@ export function sidebarCarryObjectCreate() {
             picture: 1,
         };
     };
-    /** A shape in hand: the pointer holds it by its face. */
+    /** A shape in hand: under the pointer, by its face, or where it has snapped to. */
     const poseInHand = (held: SidebarCarryShape): Pose => {
-        const room = root()?.clientWidth ?? 0;
+        const room = hold.right ?? (root()?.clientWidth ?? 0) - 4;
         const nameHeight = object?.name?.offsetHeight ?? 16;
         const side = held === "avatar" ? 56 : 36;
         const face = held === "avatar" ? 44 : held === "icon" ? 24 : 20;
-        const named = held === "row" || held === "chip";
-        const width = named ? Math.min(168, 46 + (object?.nameWidth ?? 0)) : side;
+        const named = held === "chip";
+        const width = named ? Math.min(168, room - 4, 46 + (object?.nameWidth ?? 0)) : side;
         const height = named ? 32 : side;
         const inset = (height - face) / 2;
         const grip = inset + face / 2;
         return {
-            left: Math.max(4, Math.min(room - width - 4, pointer.x - grip)),
-            top: held === "chip" ? pointer.y + 12 : pointer.y - height / 2,
+            left: hold.at
+                ? hold.at.x - width / 2
+                : Math.max(4, Math.min(room - width, pointer.x - grip)),
+            top: hold.at ? hold.at.y - height / 2 : pointer.y + 12,
             width,
             height,
             radius: held === "avatar" ? 12 : 9,
@@ -344,9 +355,16 @@ export function sidebarCarryObjectCreate() {
                 });
         } else if (leaving) clear();
     };
-    const turn = (next: typeof shape): void => {
-        if (shape === next) return;
+    const turn = (next: typeof shape, held: SidebarCarryHold = {}): void => {
+        if (
+            shape === next &&
+            hold.right === held.right &&
+            hold.at?.x === held.at?.x &&
+            hold.at?.y === held.at?.y
+        )
+            return;
         shape = next;
+        hold = held;
         from = shown;
         fromPointer = pointer;
         startedAt = performance.now();
@@ -423,12 +441,13 @@ export function sidebarCarryObjectCreate() {
             clientX: number,
             clientY: number,
             next: SidebarCarryShape | "rest",
+            held?: SidebarCarryHold,
         ): void {
             // One still landing is where it was going the moment another is picked up.
             if (object && (object.id !== id || shape === "landing")) clear();
             pointerAt(clientX, clientY);
             if (!object && (next === "rest" || !take(id))) return;
-            turn(next);
+            turn(next, held);
             hide();
             paint();
         },

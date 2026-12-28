@@ -490,27 +490,24 @@
     visibility: hidden;
 }
 
-/* Grey shadows of what a carried row or tile becomes if let go on them: a
-   row, a small tile, a large face, or unpinned. They stand under the pinned
-   sections while the hand is near, laid over the rows, so nothing moves. */
-.happy-sidebar__drop-segments {
+/* What else a carried row or tile may be dropped as among the pinned sections,
+   in grey at the right end of the line that says where: a small tile, a large
+   face. Laid over the rows, so nothing moves. */
+.happy-sidebar__drop-options {
     position: absolute;
-    /* Over every row, the carried one too: held over a shadow, the shadow
-       shows what it becomes. */
     z-index: 6;
-    right: var(--happy-panel-inset);
-    left: var(--happy-panel-inset);
     display: flex;
-    gap: 6px;
-    box-sizing: border-box;
-    padding: 4px 0;
+    border-radius: 10px;
     background: var(--groupped-background);
     pointer-events: none;
     opacity: 0;
-    transition: opacity 140ms ease;
+    /* They go along with the line. */
+    transition:
+        opacity 140ms ease,
+        top 160ms cubic-bezier(0.3, 0.5, 0.3, 0.95);
 }
 
-.happy-sidebar__drop-segments[data-shown] {
+.happy-sidebar__drop-options[data-shown] {
     opacity: 1;
 
     @starting-style {
@@ -518,12 +515,56 @@
     }
 }
 
+.happy-sidebar__drop-option {
+    /* The grey its face and name are blocked in with. */
+    --happy-drop-option-ink: color-mix(in srgb, var(--text) 22%, transparent);
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--text) 7%, transparent);
+    transition: background-color 120ms ease;
+}
+
+/* The one the hand is on is a darker grey. */
+.happy-sidebar__drop-option[data-over] {
+    background: color-mix(in srgb, var(--text) 18%, transparent);
+}
+
+.happy-sidebar__drop-option-face {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    color: var(--text);
+    width: 16px;
+    height: 16px;
+    border-radius: 5px;
+    background: var(--happy-drop-option-ink);
+}
+
+.happy-sidebar__drop-option[data-shape="avatar"] .happy-sidebar__drop-option-face {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+}
+
+.happy-sidebar__drop-option-name {
+    width: 20px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--happy-drop-option-ink);
+}
+
 /* What a carried row or tile is while it is shown as something else: one
    picture of it, over everything, from its place to wherever it lands. The item
    itself is out of sight until the picture stands on it. */
 .happy-sidebar__carry-host {
     position: absolute;
-    /* Over the shadows it is held over, and the outline of its target. */
+    /* Over the forms it may take, and the outline of its target. */
     z-index: 7;
     top: 0;
     left: 0;
@@ -604,80 +645,6 @@
 .happy-sidebar__body-content[data-carry-object] .happy-sidebar__tree-drag-surface,
 .happy-sidebar__body-content[data-carry-object] .happy-sidebar__tree-carried-surface {
     opacity: 0;
-}
-
-.happy-sidebar__drop-segment {
-    display: flex;
-    flex: 1 1 0;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 2px;
-    min-width: 0;
-}
-
-.happy-sidebar__drop-segment[data-shape="row"] {
-    flex-grow: 1.6;
-}
-
-.happy-sidebar__drop-segment-shadow {
-    /* The grey its face and name are blocked in with. */
-    --happy-drop-shadow-ink: color-mix(in srgb, var(--text) 14%, transparent);
-    display: flex;
-    flex: 1;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-width: 0;
-    padding: 0 8px;
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--text) 5%, transparent);
-    color: var(--text-secondary);
-    transition: background-color 120ms ease;
-}
-
-.happy-sidebar__drop-segment[data-shape="row"] .happy-sidebar__drop-segment-shadow {
-    justify-content: flex-start;
-}
-
-.happy-sidebar__drop-segment[data-shape="avatar"] .happy-sidebar__drop-segment-shadow {
-    flex-direction: column;
-    gap: 5px;
-}
-
-/* The one the hand is over is a darker grey. */
-.happy-sidebar__drop-segment[data-over] .happy-sidebar__drop-segment-shadow {
-    --happy-drop-shadow-ink: color-mix(in srgb, var(--text) 30%, transparent);
-    background: color-mix(in srgb, var(--text) 13%, transparent);
-    color: var(--text);
-}
-
-.happy-sidebar__drop-segment-face {
-    flex: none;
-    width: 20px;
-    height: 20px;
-    border-radius: 6px;
-    background: var(--happy-drop-shadow-ink);
-    transition: background-color 120ms ease;
-}
-
-.happy-sidebar__drop-segment[data-shape="avatar"] .happy-sidebar__drop-segment-face {
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
-}
-
-.happy-sidebar__drop-segment-name {
-    width: 56px;
-    min-width: 0;
-    height: 8px;
-    border-radius: 4px;
-    background: var(--happy-drop-shadow-ink);
-    transition: background-color 120ms ease;
-}
-
-.happy-sidebar__drop-segment[data-shape="avatar"] .happy-sidebar__drop-segment-name {
-    width: 32px;
-    height: 5px;
 }
 
 /* New chat is a SidebarRow; keep the same 2px row rhythm before the first menu,
@@ -1140,13 +1107,16 @@
     height: 2px;
     margin-top: -1px;
     border-radius: 1px;
-    background: var(--text-link);
+    background: color-mix(in srgb, var(--text) 50%, transparent);
     pointer-events: none;
     opacity: 0;
     /* It slides from one landing place to the next. */
     transition:
         opacity 120ms ease,
-        top 160ms cubic-bezier(0.3, 0.5, 0.3, 0.95);
+        top 160ms cubic-bezier(0.3, 0.5, 0.3, 0.95),
+        right 160ms cubic-bezier(0.3, 0.5, 0.3, 0.95),
+        left 160ms cubic-bezier(0.3, 0.5, 0.3, 0.95),
+        height 160ms cubic-bezier(0.3, 0.5, 0.3, 0.95);
 }
 
 .happy-sidebar__drop-line[data-shown] {
@@ -1164,7 +1134,7 @@
 
 @media (prefers-reduced-motion: reduce) {
     .happy-sidebar__drop-line,
-    .happy-sidebar__drop-segments,
+    .happy-sidebar__drop-options,
     .happy-sidebar__join-target {
         transition: none;
     }
