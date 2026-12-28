@@ -64,7 +64,6 @@ function apiCreate(overrides: Partial<HappyAgentCloudProvidersApi> = {}) {
     const calls: string[] = [];
     const api: HappyAgentCloudProvidersApi = {
         pluginProviderSave: vi.fn(),
-        connectionsRead: async () => [TEAM, OPENAI],
         providersRead: vi.fn(async () => ({ connections: [TEAM, OPENAI] })),
         credentialAdd: async (connectionId, input) => {
             calls.push(

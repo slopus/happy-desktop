@@ -1,9 +1,9 @@
+import type { HappyAgentCloudProvidersStore } from "./happyAgentCloudProvidersStore.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
 import {
     happyAgentCloudConnectionsCatalogProject,
     happyAgentCloudOperatorProvider,
-    type HappyAgentCloudConnection,
 } from "./happyAgentCloudProviders.js";
 import { happyAgentMenusDerive } from "./happyAgentMenusStore.js";
 import {
@@ -211,14 +211,8 @@ export interface HappyAgentModelStoreOptions {
      */
     readonly sync?: HappyAgentSync;
     readonly preferencePersistence?: HappyAgentModelPreferencePersistence;
-    /**
-     * Happy Cloud's connections, which replace the configuration's providers
-     * in every picker so a conversation is sent the exact connection the
-     * person chose. Read with the first catalog and again on every
-     * `config.updated`; until the first answer, the configuration's own
-     * providers stand.
-     */
-    readonly connectionsRead?: () => Promise<readonly HappyAgentCloudConnection[]>;
+    /** Account changes come from the same list the provider editor and usage meters watch. */
+    readonly providers?: Pick<HappyAgentCloudProvidersStore, "get" | "connectionsSubscribe">;
 }
 
 /**
@@ -262,7 +256,7 @@ export function happyAgentModelStoreCreate(
     let preferences = document.preferences;
     let preferenceUnsubscribe: (() => void) | undefined;
     let writingPreferences = false;
-    const cloud = options.connectionsRead !== undefined;
+    const cloud = options.providers !== undefined;
     const effortRemembered = (providerId: string, modelId: string) =>
         preferences[providerId]?.[modelId]?.effort ?? undefined;
 
@@ -319,7 +313,7 @@ export function happyAgentModelStoreCreate(
      */
     /** The configuration's catalog last adopted, which the connections are projected onto. */
     let configured: HappyAgentModelCatalog | undefined;
-    let connections: readonly HappyAgentCloudConnection[] | undefined;
+    let providersStop: (() => void) | undefined;
     const catalogAdopt = (
         configuredCatalog: HappyAgentModelCatalog,
     ): HappyAgentModelStoreReadySnapshot => {
@@ -328,6 +322,9 @@ export function happyAgentModelStoreCreate(
             document.permissionModes === undefined
                 ? configuredCatalog
                 : { ...configuredCatalog, permissionModes: document.permissionModes };
+        const providers = options.providers?.get();
+        const connections =
+            providers && !providers.loading && !providers.error ? providers.connections : undefined;
         const catalog = connections
             ? happyAgentCloudConnectionsCatalogProject(narrowed, connections)
             : cloud
@@ -363,26 +360,21 @@ export function happyAgentModelStoreCreate(
     let follow: AbortController | undefined;
     let disposed = false;
 
-    // Only the newest connections read may land, as for the catalog.
-    let connectionsGeneration = 0;
-    let connectionsRetry: ReturnType<typeof setTimeout> | undefined;
-    const connectionsReload = async (attempt = 0): Promise<void> => {
-        clearTimeout(connectionsRetry);
-        const read = options.connectionsRead;
-        if (!read) return;
-        const generation = ++connectionsGeneration;
-        try {
-            const answer = await read();
-            if (disposed || generation !== connectionsGeneration) return;
-            connections = answer;
-            if (configured) catalogAdopt(configured);
-        } catch {
-            // The configuration's providers keep working. Past the last retry the
-            // next `config.updated` or reconnect asks again.
-            const delay = CATALOG_RETRY_MS[attempt];
-            if (disposed || generation !== connectionsGeneration || delay === undefined) return;
-            connectionsRetry = setTimeout(() => void connectionsReload(attempt + 1), delay);
-        }
+    // The provider store owns the request, retries and live updates. Only the first draw waits.
+    const providersFollow = (): Promise<void> | undefined => {
+        const providers = options.providers;
+        if (!providers || providersStop) return;
+        return new Promise((resolve) => {
+            const timer = setTimeout(resolve, CONNECTIONS_FIRST_MS);
+            const changed = () => {
+                if (providers.get().loading) return;
+                clearTimeout(timer);
+                resolve();
+                if (configured) catalogAdopt(configured);
+            };
+            providersStop = providers.connectionsSubscribe(changed);
+            changed();
+        });
     };
 
     const catalogRetryCancel = (): void => {
@@ -436,21 +428,18 @@ export function happyAgentModelStoreCreate(
                     ++catalogGeneration;
                     catalogReadFailed = false;
                     catalogAdopt(happyAgentModelCatalogProject(input.bootstrap.config));
-                    if (!greeting) void connectionsReload();
                 } else if (input.kind === "reconcile") {
                     // The first load was sent, or answered from the connection's
                     // current configuration, after this subscription was
                     // installed, so it already answers for everything before.
                     if (!greeting && !loadPromise) {
                         catalogReload(active.signal);
-                        void connectionsReload();
                     }
                 } else if (
                     (input.update.kind === "connected" && catalogReadFailed) ||
                     (input.update.kind === "event" && input.update.event.type === "config.updated")
                 ) {
                     catalogReload(active.signal);
-                    void connectionsReload();
                 }
             }
         })().catch(() => undefined);
@@ -471,15 +460,9 @@ export function happyAgentModelStoreCreate(
             if (loadPromise) return loadPromise;
             if (snapshot.type === "error") publish({ type: "loading" });
             followStart();
-            let connectionsLate: ReturnType<typeof setTimeout> | undefined;
-            const connectionsFirst = Promise.race([
-                connectionsReload(),
-                new Promise<void>((resolve) => {
-                    connectionsLate = setTimeout(resolve, CONNECTIONS_FIRST_MS);
-                }),
-            ]).finally(() => clearTimeout(connectionsLate));
+            const connectionsFirst = providersFollow();
             const current = options.catalogCurrent?.();
-            if (current !== undefined && !options.connectionsRead) {
+            if (current !== undefined && !options.providers) {
                 ++catalogGeneration;
                 return Promise.resolve(catalogAdopt(current));
             }
@@ -622,7 +605,7 @@ export function happyAgentModelStoreCreate(
         [Symbol.dispose]() {
             disposed = true;
             catalogRetryCancel();
-            clearTimeout(connectionsRetry);
+            providersStop?.();
             follow?.abort();
             follow = undefined;
             preferenceUnsubscribe?.();

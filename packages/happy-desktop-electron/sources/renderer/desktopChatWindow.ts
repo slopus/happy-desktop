@@ -29,7 +29,6 @@ import {
     type ExperimentsStore,
     type HappyAgentAttentionStore,
     type HappyAgentCloudHost,
-    type HappyAgentModelPreferencePersistence,
     type HappyAgentWindowStore,
     type ThemeMode,
     type TitleShimmerStore,
@@ -45,11 +44,10 @@ import { desktopAttentionPersistence } from "./desktopAttention";
 import { desktopAvatarsAnimated } from "./desktopAvatarsAnimated";
 import { desktopClientToolsCreate, type DesktopClientTools } from "./desktopClientTools";
 import { desktopChatWindowMemoryPersistence } from "./desktopChatWindowMemory";
-import { desktopConnectionPreferencesCreate } from "./desktopConnectionPreferences";
 import { desktopConnectionUiCreate, type DesktopConnectionUi } from "./desktopConnectionUi";
 import { desktopExperimentsPersistence } from "./desktopExperiments";
 import { desktopLanguage } from "./desktopLanguage";
-import { desktopModelPreferencesCreate } from "./desktopModelPreferences";
+import { desktopModelPreferencesForWindow } from "./desktopModelPreferences";
 import { desktopNotificationsPersistence } from "./desktopNotifications";
 import { desktopPowerSavingCreate, type DesktopPowerSaving } from "./desktopPowerSaving";
 import { desktopPreferencesCreate } from "./desktopPreferences";
@@ -171,20 +169,10 @@ export function desktopChatWindowCreate(
         write: () => undefined,
     });
 
-    const modelPreferences = new Map<string, ReturnType<typeof desktopModelPreferencesCreate>>();
-    const preferencesFor = (id: string): HappyAgentModelPreferencePersistence => {
-        let value = modelPreferences.get(id);
-        if (!value) {
-            value = desktopModelPreferencesCreate(
-                id,
-                id === LOCAL_HAPPY_AGENT_ID
-                    ? preferences.preferencePersistence
-                    : desktopConnectionPreferencesCreate(id),
-            );
-            modelPreferences.set(id, value);
-        }
-        return value.preferences;
-    };
+    const modelPreferences = desktopModelPreferencesForWindow(
+        preferences.preferencePersistence,
+        LOCAL_HAPPY_AGENT_ID,
+    );
     const { serverSessionsGet, serverSessionsSubscribe } = bridge;
     const serverSessions =
         serverSessionsGet && serverSessionsSubscribe
@@ -230,11 +218,10 @@ export function desktopChatWindowCreate(
         webLinkOpen: (url) => happyAgentRouterWebLinkOpen(router, url),
         attentionFollow(id, source) {
             if (id !== happyAgentId) return () => undefined;
-            preferencesFor(id);
             const stops = [
                 attentionFollow(id, source),
                 appearanceTheme.connectionFollow(id, source),
-                modelPreferences.get(id)?.connectionFollow(source),
+                modelPreferences.follow(id, source),
             ];
             return () => {
                 for (const stop of stops) stop?.();
@@ -273,14 +260,14 @@ export function desktopChatWindowCreate(
                     channelId,
                 }),
             ),
-        modelPreferencePersistence: preferencesFor,
+        modelPreferencePersistence: modelPreferences.forConnection,
         terminalColorScheme: () => appearance.get().appearance,
         viewersActivity: viewersActivityCreate(),
     });
     const ui = desktopConnectionUiCreate({
         id: happyAgentId,
         directory,
-        preferences: preferencesFor(happyAgentId),
+        preferences: modelPreferences.forConnection(happyAgentId),
         sidebarVisibility: happyAgentSidebarVisibilityStoreCreate(),
         router,
     });

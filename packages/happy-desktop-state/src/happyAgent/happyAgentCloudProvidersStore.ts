@@ -1382,7 +1382,13 @@ export function happyAgentCloudProvidersStoreCreate(
     const subscribe = (listener: () => void, editor: boolean): (() => void) => {
         if (disposed) return () => undefined;
         const unsubscribe = store.subscribe((next, before) => {
-            if (editor || next.connections !== before.connections) listener();
+            if (
+                editor ||
+                next.connections !== before.connections ||
+                next.loading !== before.loading ||
+                next.error !== before.error
+            )
+                listener();
         });
         readers += 1;
         if (editor) editors += 1;

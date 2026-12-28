@@ -309,7 +309,6 @@ export interface HappyAgentCloudProvidersApi {
         id: string,
         modelIds: readonly string[],
     ): Promise<HappyAgentCloudPluginProvider>;
-    connectionsRead(): Promise<readonly HappyAgentCloudConnection[]>;
     /**
      * The connections, and what the server can add to them where it says;
      * with `members`, a manager also reads every other member's own.
@@ -653,7 +652,7 @@ export function happyAgentCloudProvidersApiCreate(
     const credentials = (connectionId: string): string =>
         `v0/cloud/providers/${encodeURIComponent(connectionId)}/credentials`;
     const cli = (id: HappyAgentCloudSignInCli): string => `v0/provider-clis/${id}`;
-    const api: HappyAgentCloudProvidersApi = {
+    return {
         pluginProviderSave: async (id, modelIds) => {
             const provider = pluginProviderRead(
                 recordOf(
@@ -667,7 +666,6 @@ export function happyAgentCloudProvidersApiCreate(
                 throw new UserError(t().desktop.cloudProviders.modelsUnconfirmed);
             return provider;
         },
-        connectionsRead: async () => (await api.providersRead()).connections,
         providersRead: async (options) => {
             const answer = recordOf(
                 await request(
@@ -840,7 +838,6 @@ export function happyAgentCloudProvidersApiCreate(
             await request("POST", `${cli(id)}/cancel`, { mutationId });
         },
     };
-    return api;
 }
 
 /**

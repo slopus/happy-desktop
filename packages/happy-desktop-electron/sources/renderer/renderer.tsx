@@ -130,7 +130,6 @@ import {
     type HappyAgentSettingsStore,
     type TitleShimmerStore,
     type HappyAgentWindowStore,
-    type HappyAgentModelPreferencePersistence,
     type HappyAgentSessionId,
     happyCloudServerLinkParse,
     happyAgentOnboardingCovers,
@@ -269,8 +268,7 @@ import { desktopCloudJournalErase } from "./desktopCloudJournal";
 import { desktopConnectionDataErase } from "./desktopConnectionDataErase";
 import { desktopScrollMemoryForget } from "./desktopScrollMemory";
 import { desktopViewPreferencesForget } from "./desktopViewPreferences";
-import { desktopConnectionPreferencesCreate } from "./desktopConnectionPreferences";
-import { desktopModelPreferencesCreate } from "./desktopModelPreferences";
+import { desktopModelPreferencesForWindow } from "./desktopModelPreferences";
 import { desktopCloudAuthRouterCreate, type DesktopCloudAuthEvent } from "./desktopCloudAuthRouter";
 import {
     desktopCloudConnectStoreCreate,
@@ -2954,23 +2952,10 @@ if (cloudWebJoinOpened) {
             else signInEventsEarly.push(event);
         });
         appDisposers.push(auth.dispose);
-        const modelPreferences = new Map<
-            string,
-            ReturnType<typeof desktopModelPreferencesCreate>
-        >();
-        const preferencesFor = (id: string): HappyAgentModelPreferencePersistence => {
-            let value = modelPreferences.get(id);
-            if (!value) {
-                value = desktopModelPreferencesCreate(
-                    id,
-                    id === LOCAL_HAPPY_AGENT_ID
-                        ? preferences.preferencePersistence
-                        : desktopConnectionPreferencesCreate(id),
-                );
-                modelPreferences.set(id, value);
-            }
-            return value.preferences;
-        };
+        const modelPreferences = desktopModelPreferencesForWindow(
+            preferences.preferencePersistence,
+            LOCAL_HAPPY_AGENT_ID,
+        );
         // Every Happy Agent in this window, each with its own product stores. The router is
         // told to resolve its address again whenever the set of connected Happy Agents
         // changes, so a machine that connects after the URL already named it opens
@@ -3051,16 +3036,15 @@ if (cloudWebJoinOpened) {
             ...(serverHost && desktopBridge.happyCloud ? { cloud: true } : {}),
             ...(cloudWaitlist ? { waitlist: cloudWaitlist } : {}),
             attentionFollow(id, source) {
-                preferencesFor(id);
                 const attentionStop = attentionFollow(id, source);
                 const projectsVisibilityStop = projectsVisibilityFollow(id, source);
                 const appearanceThemeStop = appearanceTheme.connectionFollow(id, source);
-                const modelStop = modelPreferences.get(id)?.connectionFollow(source);
+                const modelStop = modelPreferences.follow(id, source);
                 return () => {
                     attentionStop();
                     projectsVisibilityStop();
                     appearanceThemeStop();
-                    modelStop?.();
+                    modelStop();
                 };
             },
             clientId: clientTools.clientId,
@@ -3116,7 +3100,7 @@ if (cloudWebJoinOpened) {
                     removed,
                     open,
                 ),
-            modelPreferencePersistence: preferencesFor,
+            modelPreferencePersistence: modelPreferences.forConnection,
             connectionDataErase: (happyAgentId) =>
                 desktopConnectionDataErase({
                     happyAgentId,
@@ -3131,7 +3115,7 @@ if (cloudWebJoinOpened) {
                         attentionForget,
                         (id) => clientTools.allowed.connectionForget(id),
                         (id) => appearanceTheme.connectionForget(id),
-                        (id) => modelPreferences.get(id)?.erase(),
+                        modelPreferences.erase,
                         (id) => {
                             for (const kept of [id, `${id}:beside`]) {
                                 desktopViewPreferencesForget(kept);
@@ -3606,7 +3590,7 @@ if (cloudWebJoinOpened) {
                     desktopConnectionUiCreate({
                         id: entry.id,
                         directory: happyAgents,
-                        preferences: preferencesFor(entry.id),
+                        preferences: modelPreferences.forConnection(entry.id),
                         sidebarVisibility,
                         ...(entry.id === LOCAL_HAPPY_AGENT_ID
                             ? {

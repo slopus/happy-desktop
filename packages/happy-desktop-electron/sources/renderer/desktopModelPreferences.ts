@@ -3,8 +3,12 @@ import {
     type HappyAgentModelPreferenceDocument,
     type HappyAgentModelPreferencePersistence,
     type HappyAgentUserSettingsDocument,
+    type HappyAgentUserSettingsSource,
 } from "happy-desktop-state";
-import { desktopModelChoicesMerge } from "./desktopConnectionPreferences";
+import {
+    desktopConnectionPreferencesCreate,
+    desktopModelChoicesMerge,
+} from "./desktopConnectionPreferences";
 
 type Connection = HappyAgentUserSettingsDocument["connections"][string];
 
@@ -61,10 +65,7 @@ function connectionMerge(
 }
 
 /** Renderer-only cache; the local host's legacy bridge is used only until its daemon supports settings. */
-export function desktopModelPreferencesCreate(
-    id: string,
-    legacy: HappyAgentModelPreferencePersistence,
-) {
+function desktopModelPreferencesCreate(id: string, legacy: HappyAgentModelPreferencePersistence) {
     const key = `happy.model-settings.v1:${id}`;
     const storedRead = (): HappyAgentUserSettingsDocument | undefined => {
         try {
@@ -104,4 +105,29 @@ export function desktopModelPreferencesCreate(
             },
         },
     });
+}
+
+/** One preference owner per connection in either kind of window. */
+export function desktopModelPreferencesForWindow(
+    local: HappyAgentModelPreferencePersistence,
+    localId: string,
+) {
+    const owners = new Map<string, ReturnType<typeof desktopModelPreferencesCreate>>();
+    const owner = (id: string) => {
+        let current = owners.get(id);
+        if (!current) {
+            current = desktopModelPreferencesCreate(
+                id,
+                id === localId ? local : desktopConnectionPreferencesCreate(id),
+            );
+            owners.set(id, current);
+        }
+        return current;
+    };
+    return {
+        forConnection: (id: string) => owner(id).preferences,
+        follow: (id: string, source: HappyAgentUserSettingsSource) =>
+            owner(id).connectionFollow(source),
+        erase: (id: string) => owners.get(id)?.erase(),
+    };
 }

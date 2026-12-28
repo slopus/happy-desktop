@@ -1453,6 +1453,14 @@ export function happyAgentWorkspaceClientCreate(
         !Number.isFinite(configuredMaxLiveChatSubscriptions)
             ? 8
             : Math.max(1, Math.floor(configuredMaxLiveChatSubscriptions));
+    const cloudProvidersStore = deps.cloudProviders
+        ? happyAgentCloudProvidersStoreCreate({
+              api: deps.cloudProviders,
+              sync: deps.connection.sync,
+              ...(deps.cloudSignInListener ? { listener: deps.cloudSignInListener } : {}),
+              ...(deps.cloudProvidersRead ? { onListRead: deps.cloudProvidersRead } : {}),
+          })
+        : undefined;
     const models = happyAgentModelStoreCreate({
         catalogRead: async () =>
             happyAgentModelCatalogProject((await deps.client.getConfig()).config),
@@ -1463,7 +1471,7 @@ export function happyAgentWorkspaceClientCreate(
             return config === undefined ? undefined : happyAgentModelCatalogProject(config);
         },
         sync: deps.connection.sync,
-        ...(deps.cloudProviders ? { connectionsRead: deps.cloudProviders.connectionsRead } : {}),
+        ...(cloudProvidersStore ? { providers: cloudProvidersStore } : {}),
         ...(deps.modelPreferencePersistence
             ? { preferencePersistence: deps.modelPreferencePersistence }
             : {}),
@@ -1494,7 +1502,6 @@ export function happyAgentWorkspaceClientCreate(
     let providersStore: HappyAgentProvidersStore | undefined;
     let providerSignInStore: HappyAgentProviderSignInStore | undefined;
     let thisComputerStore: HappyAgentThisComputerOwner | undefined;
-    let cloudProvidersStore: HappyAgentCloudProvidersStore | undefined;
     let cloudUsageStore: HappyAgentCloudUsageStore | undefined;
     let repositoriesStore: HappyAgentRepositoriesStore | undefined;
     let onboardingSettingsStore: HappyAgentOnboardingSettingsStore | undefined;
@@ -2310,14 +2317,6 @@ export function happyAgentWorkspaceClientCreate(
         },
         cloudProviders() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
-            const api = deps.cloudProviders;
-            if (!api) return undefined;
-            cloudProvidersStore ??= happyAgentCloudProvidersStoreCreate({
-                api,
-                sync: deps.connection.sync,
-                ...(deps.cloudSignInListener ? { listener: deps.cloudSignInListener } : {}),
-                ...(deps.cloudProvidersRead ? { onListRead: deps.cloudProvidersRead } : {}),
-            });
             return cloudProvidersStore;
         },
         cloudUsage() {
@@ -3355,7 +3354,6 @@ export function happyAgentWorkspaceClientCreate(
             cloudUsageStore?.[Symbol.dispose]();
             cloudUsageStore = undefined;
             cloudProvidersStore?.[Symbol.dispose]();
-            cloudProvidersStore = undefined;
             repositoriesStore?.[Symbol.dispose]();
             repositoriesStore = undefined;
             onboardingSettingsStore?.[Symbol.dispose]();
