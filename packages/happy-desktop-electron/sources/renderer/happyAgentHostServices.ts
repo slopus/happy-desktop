@@ -102,6 +102,28 @@ async function postJson<Value>(baseUrl: string, path: string, body: unknown): Pr
     );
 }
 
+/** How long the app may take to open a site before the page is shown another way. */
+const SITE_OPEN_MS = 20_000;
+
+/**
+ * Asks the app to open a site, and gives up on an answer that never comes: the
+ * app reads the version over a connection of its own, which can stall while
+ * this window's requests still go through.
+ */
+async function siteOpening(url: string): Promise<HappyAgentArtifactSiteOpening> {
+    const limit = AbortSignal.timeout(SITE_OPEN_MS);
+    try {
+        const response = await fetch(url, { signal: limit });
+        if (responseOutdated(response)) return { type: "app-outdated" };
+        return { type: "opened", url: (await jsonRead<{ readonly url: string }>(response)).url };
+    } catch (error) {
+        if (!limit.aborted) throw error;
+        throw new Error(t().desktop.hostServices.requestFailed({ status: "timeout" }), {
+            cause: error,
+        });
+    }
+}
+
 /**
  * Asks the app to serve one artifact version as a site of its own.
  *
@@ -114,15 +136,9 @@ async function artifactSiteOpen(
     artifactId: string,
     version: number,
 ): Promise<HappyAgentArtifactSiteOpening> {
-    const response = await fetch(
+    return await siteOpening(
         serviceUrl(baseUrl, "/artifact-site", { artifactId, version: String(version) }),
     );
-    if (
-        response.status === 404 &&
-        !response.headers.get("content-type")?.startsWith("application/json")
-    )
-        return { type: "app-outdated" };
-    return { type: "opened", url: (await jsonRead<{ readonly url: string }>(response)).url };
 }
 
 /** Asks the app to run one version of a vault's `.artifact` file as an app, as `artifactSiteOpen` does a site. */
@@ -132,11 +148,9 @@ async function vaultAppOpen(
     fileId: string,
     version: number,
 ): Promise<HappyAgentArtifactSiteOpening> {
-    const response = await fetch(
+    return await siteOpening(
         serviceUrl(baseUrl, "/vault-app", { surfaceId, fileId, version: String(version) }),
     );
-    if (responseOutdated(response)) return { type: "app-outdated" };
-    return { type: "opened", url: (await jsonRead<{ readonly url: string }>(response)).url };
 }
 
 /** A follow that failed waits this long before asking again. */

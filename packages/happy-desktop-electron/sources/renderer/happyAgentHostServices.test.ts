@@ -34,6 +34,7 @@ it("opens an artifact version as a site where the app serves one", async () => {
     });
     expect(fetch).toHaveBeenCalledWith(
         "http://127.0.0.1:9/capability/artifact-site?artifactId=k3v8w2m9q4x7z1c5b6n0p2r8&version=2",
+        { signal: expect.any(AbortSignal) },
     );
 });
 

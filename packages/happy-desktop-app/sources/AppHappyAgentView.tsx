@@ -13242,7 +13242,9 @@ function HappyMessagingSidePane(props: {
     const active = side.tabs.find((tab) => tab.id === side.activeId);
     const artifactTab = active?.kind === "artifact" ? active : undefined;
     const viewerId = (tabId: string) => `${props.scope}:${tabId}`;
-    const artifactReady = useArtifactViewerReady(
+    // Opens the tab's viewer. Nothing is held on screen meanwhile, so the viewer
+    // is drawn at once and says itself that it is loading, or why it cannot.
+    useArtifactViewerReady(
         artifactTab && props.artifacts
             ? props.artifacts.tabViewer(viewerId(artifactTab.id))
             : undefined,
@@ -13376,28 +13378,26 @@ function HappyMessagingSidePane(props: {
                     />
                 )
             ) : artifactTab && props.artifacts ? (
-                artifactReady ? (
-                    <HappyAgentArtifactPanelViewerSurface
-                        artifacts={props.artifacts}
-                        {...(props.browserContent
-                            ? {
-                                  artifactLive: artifactLiveRendererCreate(
-                                      props.browserContent,
-                                      props.browserConnectionId,
-                                  ),
-                              }
-                            : {})}
-                        {...(props.artifactPage ? { artifactPage: props.artifactPage } : {})}
-                        places={props.places}
-                        view={{
-                            artifactId: artifactTab.artifactId,
-                            ...(artifactTab.version === undefined
-                                ? {}
-                                : { version: artifactTab.version }),
-                        }}
-                        viewerId={viewerId(artifactTab.id)}
-                    />
-                ) : null
+                <HappyAgentArtifactPanelViewerSurface
+                    artifacts={props.artifacts}
+                    {...(props.browserContent
+                        ? {
+                              artifactLive: artifactLiveRendererCreate(
+                                  props.browserContent,
+                                  props.browserConnectionId,
+                              ),
+                          }
+                        : {})}
+                    {...(props.artifactPage ? { artifactPage: props.artifactPage } : {})}
+                    places={props.places}
+                    view={{
+                        artifactId: artifactTab.artifactId,
+                        ...(artifactTab.version === undefined
+                            ? {}
+                            : { version: artifactTab.version }),
+                    }}
+                    viewerId={viewerId(artifactTab.id)}
+                />
             ) : active?.kind === "media" ? (
                 ((url) =>
                     active.file.kind === "photo" ? (
