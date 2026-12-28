@@ -556,8 +556,8 @@ export default translation<"pl", typeof en>()({
         storageUnavailable: "Bez chronionej pamięci Happy nie może zapisać danych logowania.",
         serversFailed: "Nie udało się wczytać tych serwerów.",
         sessionEnded: "Zaloguj się ponownie, aby zobaczyć serwery.",
-        noServers:
-            "Nie ma jeszcze serwerów. Utwórz serwer tutaj, a potem zeskanuj telefonem jego kod parowania.",
+        noServers: "Nie ma jeszcze serwerów",
+        noServersCopy: "Utwórz serwer tutaj, a potem zeskanuj telefonem jego kod parowania.",
         localSetup: "Skonfiguruj ten komputer",
         tryAgainIn: "{error} Spróbuj ponownie za {time}.",
         checking: "Sprawdzanie…",

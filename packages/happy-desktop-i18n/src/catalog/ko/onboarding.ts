@@ -550,8 +550,8 @@ export default translation<"ko", typeof en>()({
         storageUnavailable: "보호된 저장소가 없으면 Happy에서 로그인 정보를 저장할 수 없습니다.",
         serversFailed: "서버를 불러올 수 없습니다.",
         sessionEnded: "서버를 보려면 다시 로그인하세요.",
-        noServers:
-            "아직 서버가 없습니다. 여기서 서버를 만든 후 휴대폰으로 페어링 코드를 스캔하세요.",
+        noServers: "아직 서버가 없습니다",
+        noServersCopy: "여기서 서버를 만든 후 휴대폰으로 페어링 코드를 스캔하세요.",
         localSetup: "이 컴퓨터 설정",
         tryAgainIn: "{error} {time} 후에 다시 시도하세요.",
         checking: "확인 중…",

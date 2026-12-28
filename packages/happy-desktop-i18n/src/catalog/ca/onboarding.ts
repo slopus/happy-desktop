@@ -563,8 +563,8 @@ export default translation<"ca", typeof en>()({
         storageUnavailable: "Happy no pot desar les sessions sense emmagatzematge segur.",
         serversFailed: "No s’han pogut carregar aquests servidors.",
         sessionEnded: "Torna a iniciar sessió per veure els servidors.",
-        noServers:
-            "Encara no hi ha servidors. Crea’n un aquí i escaneja’n el codi de vinculació amb el telèfon.",
+        noServers: "Encara no hi ha servidors",
+        noServersCopy: "Crea’n un aquí i escaneja’n el codi de vinculació amb el telèfon.",
         localSetup: "Configura aquest ordinador",
         tryAgainIn: "{error} Torna-ho a provar d'aquí a {time}.",
         checking: "S'està comprovant…",
