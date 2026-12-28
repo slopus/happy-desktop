@@ -5,6 +5,7 @@ import type {
     ConversationGenUiDocument,
     ConversationSticker,
 } from "../conversation/conversationEntry.js";
+import type { HappyCallId } from "../calls/callsTypes.js";
 
 /**
  * Happy Messaging: channels, private channels, and direct messages among the
@@ -247,6 +248,11 @@ export type HappyMessagingService =
     | { readonly type: "member.left"; readonly userId: string }
     | { readonly type: "unknown"; readonly serverType: string; readonly userId: string | null };
 
+/** The call a call message stands for. */
+export interface HappyMessagingCallReference {
+    readonly callId: HappyCallId;
+}
+
 /** The agent whose words a forwarded message holds, as much as every reader of it may know. */
 export interface HappyMessagingForwardedAgent {
     /** An @happy agent's own ID; `null` for any other, which nobody is told. */
@@ -362,6 +368,12 @@ export interface HappyMessagingMessage {
     readonly authorUserId: string;
     /** What the server posted it about; `null` for a message somebody wrote. */
     readonly service: HappyMessagingService | null;
+    /**
+     * The voice call it stands for, for one the server marks `kind: "call"`:
+     * posted as its author started the call, never edited, and deleting it
+     * deletes the call. The call itself is read and followed by its ID.
+     */
+    readonly call: HappyMessagingCallReference | null;
     /** The member's @happy agent that posted it; `null` for anything else. */
     readonly agent: HappyMessagingAgent | null;
     /** Set when its author's agent wrote it as them: it is always shown marked "with AI". */

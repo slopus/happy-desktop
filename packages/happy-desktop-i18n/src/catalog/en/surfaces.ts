@@ -144,6 +144,9 @@ export default source({
             deleteService: "It will be removed for everyone in #{channel}. This can’t be undone.",
             deleteDm:
                 "Everyone in this conversation will see that it was deleted. This can’t be undone.",
+            deleteCallTitle: "Delete this call?",
+            deleteCall:
+                "The call and its recording will be deleted for everyone, and a call in progress ends. This can’t be undone.",
             deleteChannel:
                 "Everyone in #{channel} will see that it was deleted. This can’t be undone.",
         },

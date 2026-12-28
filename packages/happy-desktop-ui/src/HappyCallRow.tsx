@@ -3,9 +3,10 @@ import {
     useContext,
     type CSSProperties,
     type KeyboardEvent,
+    type MouseEvent,
     type PointerEvent,
 } from "react";
-import type { ConversationCallEntry } from "happy-desktop-state";
+import type { ConversationCall, ConversationCallEntry } from "happy-desktop-state";
 import { Button } from "./Button";
 import {
     HappyCallCard,
@@ -44,6 +45,8 @@ export interface HappyCallRowActions {
     onSeek(callId: string, positionMs: number): void;
     /** Joins a call still in progress; absent where this window is already in it. */
     onJoin?(callId: string): void;
+    /** Reads the call a row on screen stands for, which it does not hold yet. */
+    onCallWant?(callId: string): void;
     /** The clock a call in progress counts on; a fixture pins it. */
     readonly clock?: () => number;
 }
@@ -70,14 +73,18 @@ function headOf(
     own: boolean,
 ): { readonly title: string; readonly icon: IconName; readonly tone: HappyCallTone } {
     const words = t().conversation.call;
-    if (entry.status === "ringing")
+    const call = entry.call;
+    // Until it is read, a call message is what it says it is.
+    if (call.status === "loading") return { title: words.voiceCall, icon: "call", tone: "ended" };
+    if (call.status === "unavailable")
+        return { title: words.unavailable, icon: "call-end", tone: "ended" };
+    if (call.status === "ringing")
         return { title: own ? words.calling : words.incoming, icon: "call", tone: "live" };
-    if (entry.status === "active") return { title: words.inProgress, icon: "call", tone: "live" };
-    if (entry.outcome === "missed")
-        return { title: words.missed, icon: "call-end", tone: "failed" };
-    if (entry.outcome === "declined")
+    if (call.status === "active") return { title: words.inProgress, icon: "call", tone: "live" };
+    if (call.outcome === "missed") return { title: words.missed, icon: "call-end", tone: "failed" };
+    if (call.outcome === "declined")
         return { title: words.declined, icon: "call-end", tone: "failed" };
-    if (entry.outcome === "notConnected")
+    if (call.outcome === "notConnected")
         return { title: words.notConnected, icon: "call-end", tone: "failed" };
     return { title: words.voiceCall, icon: "call", tone: "ended" };
 }
@@ -96,29 +103,37 @@ export interface HappyCallEntryCardProps {
  * HappyCallEntryCard — a call in a transcript as one card: how it went and
  * when, who was in it, and under a hairline what it offers — joining while it
  * goes on, and once it has ended its recording, with a player. A call that
- * never connected says so and has nothing under its head.
+ * never connected says so and has nothing under its head. One not read yet is
+ * its head alone, asking for the call as it is drawn; one the server no
+ * longer has says it is unavailable.
  */
 export function HappyCallEntryCard(props: HappyCallEntryCardProps) {
     const entry = props.entry;
+    const call = entry.call;
     const actions = useContext(HappyCallRowActionsContext);
     const head = headOf(entry, props.own === true);
     const band = happyCallEntryBand(entry);
     const clock = props.clock ?? actions?.clock ?? Date.now;
+    const want = actions?.onCallWant;
     const meta =
-        entry.status === "active" ? (
+        call.status === "loading" ? (
+            <span ref={(node) => (node && want ? want(entry.callId) : undefined)}>
+                {props.time}
+            </span>
+        ) : call.status === "active" ? (
             <>
                 <span
                     className="happy-call-card__clock"
                     data-happy-desktop-ui="call-card-clock"
                     ref={(node) =>
-                        node ? gptLiveCallClockRun(node, entry.occurredAt, clock) : undefined
+                        node ? gptLiveCallClockRun(node, call.startedAt, clock) : undefined
                     }
                     role="timer"
                 />
                 {props.time ? t().conversation.call.started({ time: props.time }) : null}
             </>
-        ) : entry.outcome === "connected" && entry.durationMs !== null ? (
-            [props.time, happyCallLengthText(entry.durationMs)].filter(Boolean).join(" · ")
+        ) : call.status === "ended" && call.outcome === "connected" && call.durationMs !== null ? (
+            [props.time, happyCallLengthText(call.durationMs)].filter(Boolean).join(" · ")
         ) : (
             props.time
         );
@@ -133,7 +148,7 @@ export function HappyCallEntryCard(props: HappyCallEntryCardProps) {
                 {join ? (
                     <Button
                         onClick={(event) => {
-                            if (event.isTrusted) join(entry.id);
+                            if (event.isTrusted) join(entry.callId);
                         }}
                         size="small"
                         variant="success"
@@ -142,20 +157,21 @@ export function HappyCallEntryCard(props: HappyCallEntryCardProps) {
                     </Button>
                 ) : null}
             </>
-        ) : band === "recording" ? (
-            <HappyCallRecordingBand actions={actions} entry={entry} />
+        ) : band === "recording" && call.status === "ended" ? (
+            <HappyCallRecordingBand actions={actions} call={call} callId={entry.callId} />
         ) : undefined;
+    const people = call.status === "loading" || call.status === "unavailable" ? [] : call.people;
     return (
         <HappyCallCard
             aria-label={head.title}
             lead={<HappyCallGlyph icon={head.icon} tone={head.tone} />}
             meta={meta}
             title={head.title}
-            {...(entry.people.length > 0
+            {...(people.length > 0
                 ? {
                       trailing: (
                           <HappyCallFaces
-                              people={entry.people.map((person) => ({
+                              people={people.map((person) => ({
                                   id: person.userId,
                                   name: person.name,
                                   ...(person.imageUrl ? { imageUrl: person.imageUrl } : {}),
@@ -215,11 +231,12 @@ function playerRun(
 
 /** The recording band of an ended call: where its recording stands, or its player. */
 function HappyCallRecordingBand(props: {
-    readonly entry: ConversationCallEntry;
+    readonly call: ConversationCall;
+    readonly callId: string;
     readonly actions: HappyCallRowActions | undefined;
 }) {
-    const { entry, actions } = props;
-    const recording = entry.recording;
+    const { call, callId, actions } = props;
+    const recording = call.recording;
     if (recording.status === "recording" || recording.status === "processing")
         return (
             <>
@@ -245,15 +262,15 @@ function HappyCallRecordingBand(props: {
             </>
         );
     const totalMs = recording.durationMs;
-    const playback = actions?.playback?.callId === entry.id ? actions.playback : undefined;
+    const playback = actions?.playback?.callId === callId ? actions.playback : undefined;
     const failure =
-        actions?.playbackFailure?.callId === entry.id ? actions.playbackFailure.message : undefined;
+        actions?.playbackFailure?.callId === callId ? actions.playbackFailure.message : undefined;
     const playing = playback?.status === "playing" || playback?.status === "loading";
     const label = playing
         ? t().conversation.call.pauseRecording
         : t().conversation.call.playRecording;
     const seek = (positionMs: number): void =>
-        actions?.onSeek(entry.id, Math.min(totalMs, Math.max(0, positionMs)));
+        actions?.onSeek(callId, Math.min(totalMs, Math.max(0, positionMs)));
     const scrubStart = (event: PointerEvent<HTMLElement>): void => {
         if (actions === undefined || event.button !== 0) return;
         const track = event.currentTarget;
@@ -304,7 +321,7 @@ function HappyCallRecordingBand(props: {
                     disabled={actions === undefined}
                     iconOnly
                     loading={playback?.status === "loading"}
-                    onClick={() => (playing ? actions?.onPause() : actions?.onPlay(entry.id))}
+                    onClick={() => (playing ? actions?.onPause() : actions?.onPlay(callId))}
                     size="small"
                     variant="secondary"
                 >
@@ -380,16 +397,18 @@ export interface HappyCallRowProps {
     readonly clock?: () => number;
     /** Opens the profile of whoever started it, from their name. */
     onPersonOpen?(userId: string): void;
+    /** Opens its message's menu, such as to delete it, and the call with it. */
+    onContextMenu?(event: MouseEvent<HTMLElement>): void;
     readonly className?: string;
     readonly "data-testid"?: string;
     readonly style?: CSSProperties;
 }
 
 /**
- * HappyCallRow — a voice call in a channel's transcript, in its place by when
- * it started, drawn as a message of whoever started it: on their side, under
- * their name and beside their face where the transcript shows them, its card
- * where their attachments stand.
+ * HappyCallRow — a voice call in a channel's transcript, at its call message,
+ * drawn as a message of whoever started it: on their side, under their name
+ * and beside their face where the transcript shows them, its card where their
+ * attachments stand.
  */
 export function HappyCallRow(props: HappyCallRowProps) {
     const entry = props.entry;
@@ -410,6 +429,7 @@ export function HappyCallRow(props: HappyCallRowProps) {
                 className={["happy-call-row", props.className].filter(Boolean).join(" ")}
                 data-happy-desktop-ui="call-row"
                 data-testid={props["data-testid"]}
+                onContextMenu={props.onContextMenu}
                 style={props.style}
             >
                 {card}
@@ -431,6 +451,7 @@ export function HappyCallRow(props: HappyCallRowProps) {
             data-happy-desktop-ui="call-row"
             data-testid={props["data-testid"]}
             initials={initialsOf(starter.name)}
+            {...(props.onContextMenu ? { onContextMenu: props.onContextMenu } : {})}
             own={own}
             peer={peer}
             placeholderSeed={starter.userId}

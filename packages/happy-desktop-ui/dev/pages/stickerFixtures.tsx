@@ -362,6 +362,7 @@ export function StickerChannelConversation(props: {
             seq: index + 1,
             authorUserId: message.author,
             service: null,
+            call: null,
             agent: null,
             replyToId: message.replyTo === undefined ? null : id(message.replyTo),
             forwardedFrom:

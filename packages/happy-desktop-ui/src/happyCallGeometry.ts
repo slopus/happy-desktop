@@ -19,8 +19,11 @@ export function happyCallCardHeight(sections: number): number {
  * or was never recorded.
  */
 export function happyCallEntryBand(entry: ConversationCallEntry): "join" | "recording" | undefined {
-    if (entry.status !== "ended") return "join";
-    return entry.outcome === "connected" && entry.recording.status !== "none"
+    const call = entry.call;
+    // A call not read yet, or gone, is its head alone.
+    if (call.status === "loading" || call.status === "unavailable") return undefined;
+    if (call.status !== "ended") return "join";
+    return call.outcome === "connected" && call.recording.status !== "none"
         ? "recording"
         : undefined;
 }

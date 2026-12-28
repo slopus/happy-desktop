@@ -952,19 +952,49 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
             </>
         );
     }
-    if (entry.kind === "call")
+    if (entry.kind === "call") {
+        const actions = props.onMessageAction ? entry.actions : undefined;
         return (
-            <HappyCallRow
-                className={props.className}
-                data-testid={props["data-testid"]}
-                entry={entry}
-                style={props.style}
-                {...(props.people ? { people: props.people } : {})}
-                {...(props.viewerId === undefined ? {} : { viewerId: props.viewerId })}
-                {...((time) => (time ? { time } : {}))(eventTime(entry.occurredAt))}
-                {...(props.onPersonOpen ? { onPersonOpen: props.onPersonOpen } : {})}
-            />
+            <>
+                <HappyCallRow
+                    className={props.className}
+                    data-testid={props["data-testid"]}
+                    entry={entry}
+                    style={props.style}
+                    {...(props.people ? { people: props.people } : {})}
+                    {...(props.viewerId === undefined ? {} : { viewerId: props.viewerId })}
+                    {...((time) => (time ? { time } : {}))(eventTime(entry.occurredAt))}
+                    {...(props.onPersonOpen ? { onPersonOpen: props.onPersonOpen } : {})}
+                    {...(actions?.length
+                        ? {
+                              onContextMenu: (event: React.MouseEvent<HTMLElement>) => {
+                                  if (event.defaultPrevented) return;
+                                  event.preventDefault();
+                                  const bounds = event.currentTarget.getBoundingClientRect();
+                                  setMenu({
+                                      x: event.clientX || bounds.left,
+                                      y: event.clientY || bounds.top,
+                                  });
+                              },
+                          }
+                        : {})}
+                />
+                {menu && actions?.length ? (
+                    <ContextMenu
+                        x={menu.x}
+                        y={menu.y}
+                        items={actions.map((action) => messageActions()[action])}
+                        onClose={() => setMenu(undefined)}
+                        onSelect={(id) => {
+                            setMenu(undefined);
+                            const action = actions.find((candidate) => candidate === id);
+                            if (action) props.onMessageAction?.(entry.id, action);
+                        }}
+                    />
+                ) : null}
+            </>
         );
+    }
     if (entry.kind === "invalidMessage") {
         const report = props.onInvalidMessageReport;
         return (

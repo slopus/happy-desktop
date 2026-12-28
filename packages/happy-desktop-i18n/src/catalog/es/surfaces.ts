@@ -187,6 +187,9 @@ export default translation<"es", typeof en>()({
                 "Se eliminará para todos en #{channel}. Esta acción no se puede deshacer.",
             deleteDm:
                 "Todos en esta conversación verán que se eliminó. Esta acción no se puede deshacer.",
+            deleteCallTitle: "¿Eliminar esta llamada?",
+            deleteCall:
+                "La llamada y su grabación se eliminarán para todos, y si está en curso terminará. No se puede deshacer.",
             deleteChannel:
                 "Todos en #{channel} verán que se eliminó. Esta acción no se puede deshacer.",
         },

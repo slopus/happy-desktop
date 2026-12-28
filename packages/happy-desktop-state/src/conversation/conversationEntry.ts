@@ -1406,27 +1406,41 @@ export interface ConversationCallPerson {
  */
 export type ConversationCallOutcome = "connected" | "missed" | "declined" | "notConnected";
 
-/**
- * A voice call in a Happy Messaging channel or direct message, in its place
- * among the messages by when it started, on the side of whoever started it:
- * who was in it, how it went, and its recording.
- */
-export interface ConversationCallEntry {
-    readonly kind: "call";
-    /** The call's own ID, which its row's actions name. */
-    readonly id: string;
-    readonly sequence: string;
-    readonly occurredAt: number;
+/** A call as its message's row shows it, once read: who was in it, how it went, and its recording. */
+export interface ConversationCall {
     readonly status: "ringing" | "active" | "ended";
+    readonly startedAt: number;
     /** How it went, once ended; `null` while it rings or runs. */
     readonly outcome: ConversationCallOutcome | null;
     /** How long it lasted, once ended. */
     readonly durationMs: number | null;
-    /** Who started it: their side of the transcript is where it stands. */
-    readonly startedBy: ConversationCallPerson;
     /** Everyone who joined, in the order they joined. */
     readonly people: readonly ConversationCallPerson[];
     readonly recording: ConversationCallRecording;
+}
+
+/**
+ * A voice call in a Happy Messaging channel or direct message: the call
+ * message its starter posted, in its place among the messages, on their side.
+ * The call itself is read by its ID: `loading` until it is, `unavailable`
+ * when the server has no such call.
+ */
+export interface ConversationCallEntry {
+    readonly kind: "call";
+    /** The call message's ID, which keys its row and its menu's actions name. */
+    readonly id: string;
+    /** The call it stands for, which its player and join name. */
+    readonly callId: string;
+    readonly sequence: string;
+    readonly occurredAt: number;
+    /** Who started it, its message's author: their side of the transcript is where it stands. */
+    readonly startedBy: ConversationCallPerson;
+    /** What its menu offers: marking unread, and deleting it, which deletes the call. */
+    readonly actions?: readonly ConversationMessageAction[];
+    readonly call:
+        | ConversationCall
+        | { readonly status: "loading" }
+        | { readonly status: "unavailable" };
 }
 
 /**

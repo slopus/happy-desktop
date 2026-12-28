@@ -1,4 +1,8 @@
-import type { ConversationCallEntry } from "happy-desktop-state";
+import type {
+    ConversationCall,
+    ConversationCallEntry,
+    ConversationCallPerson,
+} from "happy-desktop-state";
 import type { ReactNode } from "react";
 import {
     HappyCallBar,
@@ -227,18 +231,38 @@ const BUTTONS: readonly { id: string; label: string; props: HappyCallButtonProps
 ];
 
 const person = (who: { id: string; name: string }) => ({ userId: who.id, name: who.name });
-const card = (id: string, patch: Partial<ConversationCallEntry>): ConversationCallEntry => ({
+const card = (
+    id: string,
+    patch: Partial<ConversationCall> & { readonly startedBy?: ConversationCallPerson },
+): ConversationCallEntry => {
+    const { startedBy, ...call } = patch;
+    return {
+        kind: "call",
+        id: `message-${id}`,
+        callId: id,
+        sequence: id,
+        occurredAt: 0,
+        startedBy: startedBy ?? person(GRACE),
+        call: {
+            status: "ended",
+            startedAt: 0,
+            outcome: "connected",
+            durationMs: 754_000,
+            people: [GRACE, ADA, ALAN].map(person),
+            recording: { status: "ready", durationMs: 754_000 },
+            ...call,
+        },
+    };
+};
+/** A call message whose call is not read yet, or that the server no longer has. */
+const pending = (id: string, status: "loading" | "unavailable"): ConversationCallEntry => ({
     kind: "call",
-    id,
+    id: `message-${id}`,
+    callId: id,
     sequence: id,
     occurredAt: 0,
-    status: "ended",
-    outcome: "connected",
-    durationMs: 754_000,
     startedBy: person(GRACE),
-    people: [GRACE, ADA, ALAN].map(person),
-    recording: { status: "ready", durationMs: 754_000 },
-    ...patch,
+    call: { status },
 });
 
 const CARDS: readonly {
@@ -326,6 +350,8 @@ const CARDS: readonly {
             recording: { status: "failed" },
         }),
     },
+    { label: "Not read yet", entry: pending("loading", "loading") },
+    { label: "Call unavailable", entry: pending("gone", "unavailable") },
 ];
 
 const ACTIONS: HappyCallRowActions = {

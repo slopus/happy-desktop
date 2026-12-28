@@ -186,6 +186,9 @@ export default translation<"it", typeof en>()({
                 "Verrà rimosso per tutti in #{channel}. L’operazione non può essere annullata.",
             deleteDm:
                 "Tutti in questa conversazione vedranno che è stato eliminato. L’operazione non può essere annullata.",
+            deleteCallTitle: "Eliminare questa chiamata?",
+            deleteCall:
+                "La chiamata e la sua registrazione verranno eliminate per tutti e una chiamata in corso terminerà. Non si può annullare.",
             deleteChannel:
                 "Tutti in #{channel} vedranno che è stato eliminato. L’operazione non può essere annullata.",
         },

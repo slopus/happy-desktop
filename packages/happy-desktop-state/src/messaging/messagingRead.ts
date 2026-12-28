@@ -4,9 +4,11 @@ import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 import { happyAgentEntityIconRead } from "../happyAgent/happyAgentEntityIcon.js";
 import { conversationStickerRead } from "../stickers/stickerRead.js";
 import type { ConversationGenUiDocument } from "../conversation/conversationEntry.js";
+import type { HappyCallId } from "../calls/callsTypes.js";
 import type {
     HappyMessagingAgent,
     HappyMessagingAgentWorking,
+    HappyMessagingCallReference,
     HappyMessagingChannel,
     HappyMessagingChannelId,
     HappyMessagingEmbed,
@@ -416,6 +418,14 @@ function serviceRead(value: unknown): HappyMessagingService {
     return { type: "unknown", serverType, userId };
 }
 
+/** A call message's `call`: the call it stands for, by its ID. */
+function callReferenceRead(value: unknown): HappyMessagingCallReference | undefined {
+    const callId = messagingRecordOf(value)?.callId;
+    return typeof callId === "string" && callId !== ""
+        ? { callId: callId as HappyCallId }
+        : undefined;
+}
+
 /** The agent a forwarded message is from, whose ID and name the server may keep to itself. */
 function forwardedAgentRead(value: unknown): HappyMessagingForwardedAgent | null {
     const agent = messagingRecordOf(value);
@@ -489,6 +499,9 @@ export function messagingMessageRead(value: unknown): HappyMessagingMessage | un
     // A server older than channel agents sends none of their fields.
     const agent = message.kind === "agent" ? agentRead(message.agent) : undefined;
     if (message.kind === "agent" && agent === undefined) return undefined;
+    // A call message names its call; one that does not is not one this client can show.
+    const call = message.kind === "call" ? callReferenceRead(message.call) : undefined;
+    if (message.kind === "call" && call === undefined && !deleted) return undefined;
     return {
         id: message.id as HappyMessagingMessageId,
         channelId: message.channelId as HappyMessagingChannelId,
@@ -496,6 +509,7 @@ export function messagingMessageRead(value: unknown): HappyMessagingMessage | un
         authorUserId: message.authorUserId,
         // A server older than service messages sends no `kind`; all of its are written.
         service: message.kind === "service" ? serviceRead(message.service) : null,
+        call: call ?? null,
         agent: agent ?? null,
         ...viaAgentRead(message.viaAgent),
         replyToId:

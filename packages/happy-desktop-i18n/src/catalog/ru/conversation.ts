@@ -502,6 +502,7 @@ export default translation<"ru", typeof en>()({
         label: "Автоматически",
     },
     call: {
+        unavailable: "Звонок недоступен",
         state: {
             starting: "Подключение…",
             ringing: "Вызов…",

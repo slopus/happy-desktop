@@ -91,7 +91,9 @@ export function happyMessagingForwardingOf(
     message: HappyMessagingMessage,
     channel: Pick<HappyMessagingChannel, "kind" | "visibility"> | undefined,
 ): HappyMessagingForwarding | undefined {
-    if (message.status === "deleted" || message.service !== null) return undefined;
+    // A call is not words to pass on.
+    if (message.status === "deleted" || message.service !== null || message.call !== null)
+        return undefined;
     const { channelId, id: messageId } = message;
     return {
         source: { kind: "channel", channelId, messageId },

@@ -8,6 +8,7 @@ import {
     type HappyCallId,
     type HappyCallParticipantId,
     type HappyCallRecordingState,
+    type HappyCallState,
     type HappyMessagingAgent,
     type HappyMessagingChannel,
     type HappyMessagingChannelId,
@@ -103,6 +104,8 @@ const channel = {
 type FixtureMessage = {
     readonly authorUserId: string;
     readonly service?: HappyMessagingService;
+    /** A call message's call. */
+    readonly call?: string;
     readonly agent?: HappyMessagingAgent;
     readonly replyToId?: HappyMessagingMessageId;
     readonly forwardedFrom?: HappyMessagingForwardedFrom;
@@ -126,6 +129,7 @@ function messagesOf(list: readonly FixtureMessage[]): HappyMessagingChannelSnaps
             seq: index + 1,
             authorUserId: message.authorUserId,
             service: message.service ?? null,
+            call: message.call === undefined ? null : { callId: message.call as HappyCallId },
             agent: message.agent ?? null,
             replyToId: message.replyToId ?? null,
             forwardedFrom: message.forwardedFrom ?? null,
@@ -1171,87 +1175,115 @@ const callActions = {
     onPause: noop,
     onSeek: noop,
     onJoin: noop,
-    clock: () => time + 3.5 * 60_000 + 125_000,
+    clock: () => time + 8 * 60_000 + 125_000,
 } as const;
 
+/** A call message, as its starter's client posts it when the call starts. */
+const callMessage = (authorUserId: string, call: string): FixtureMessage => ({
+    authorUserId,
+    call,
+    text: "Voice call",
+});
+
 const groupCallMessages = messagesOf([
+    // A call from before calls were messages, which the server no longer has.
+    callMessage("u-remy", "call-gone"),
     { authorUserId: "u-jamie", text: "Quick call about the launch checklist?" },
+    callMessage("u-jamie", "call-review"),
     { authorUserId: "u-ada", text: "Thanks, that settled it. Trying again with Noor." },
+    callMessage("u-ada", "call-quick"),
     { authorUserId: "u-noor", text: "Sorry, my microphone was off. Calling now." },
+    callMessage("u-noor", "call-noor"),
     { authorUserId: "u-remy", text: "Starting the design review, join when you can." },
+    callMessage("u-remy", "call-live"),
 ]);
 
+/** The fixtures' calls by ID, each read. */
+function callsHeld(
+    calls: readonly HappyCall[],
+    gone: readonly string[] = [],
+): ReadonlyMap<HappyCallId, HappyCallState> {
+    return new Map<HappyCallId, HappyCallState>([
+        ...calls.map((call) => [call.id, { status: "loaded", call }] as const),
+        ...gone.map((id) => [id as HappyCallId, { status: "missing" }] as const),
+    ]);
+}
+
 const groupCalls: HappyMessagingChannelCalls = {
-    calls: [
-        callOf("call-review", 0.5, { joined: ["u-jamie", "u-ada", "u-remy"] }),
-        callOf("call-quick", 1.5, {
-            joined: ["u-ada"],
-            endedAt: time + 1.5 * 60_000 + 400,
-        }),
-        callOf("call-noor", 2.5, {
-            joined: ["u-noor", "u-ada"],
-            endedAt: time + 2.5 * 60_000 + 180_000,
-        }),
-        callOf("call-live", 3.5, {
-            status: "active",
-            endReason: null,
-            endedAt: null,
-            joined: ["u-remy", "u-jamie"],
-        }),
-    ],
+    calls: callsHeld(
+        [
+            callOf("call-review", 2, { joined: ["u-jamie", "u-ada", "u-remy"] }),
+            callOf("call-quick", 4, {
+                joined: ["u-ada"],
+                endedAt: time + 4 * 60_000 + 400,
+            }),
+            callOf("call-noor", 6, {
+                joined: ["u-noor", "u-ada"],
+                endedAt: time + 6 * 60_000 + 180_000,
+            }),
+            callOf("call-live", 8, {
+                status: "active",
+                endReason: null,
+                endedAt: null,
+                joined: ["u-remy", "u-jamie"],
+            }),
+        ],
+        ["call-gone"],
+    ),
     recordings: new Map([
         recordingOf("call-review", "ready"),
         recordingOf("call-noor", "processing", 180_000),
     ]),
-    all: true,
     actions: callActions,
     banner: (
         <HappyCallJoinBanner
-            clock={() => time + 3.5 * 60_000 + 125_000}
+            clock={() => time + 8 * 60_000 + 125_000}
             joined={false}
             onJoin={noop}
             people={[
                 { id: "u-remy", name: "Remy Chen" },
                 { id: "u-jamie", name: "Jamie Flores" },
             ]}
-            since={time + 3.5 * 60_000}
+            since={time + 8 * 60_000}
         />
     ),
 };
 
 const directCallMessages = messagesOf([
     { authorUserId: "u-jamie", text: "Tried to reach you about the release notes." },
+    callMessage("u-jamie", "dm-missed"),
     { authorUserId: "u-ada", text: "In a meeting, calling back in a bit." },
+    callMessage("u-ada", "dm-declined"),
+    callMessage("u-jamie", "dm-call"),
     { authorUserId: "u-jamie", text: "Notes are in the recording." },
 ]);
 
 const directCalls: HappyMessagingChannelCalls = {
-    calls: [
-        callOf("dm-missed", 0.5, {
+    calls: callsHeld([
+        callOf("dm-missed", 1, {
             channelId: "dm" as HappyMessagingChannelId,
             endReason: "missed",
             answeredAt: null,
-            endedAt: time + 0.5 * 60_000 + 45_000,
+            endedAt: time + 1 * 60_000 + 45_000,
             recording: false,
             joined: ["u-jamie"],
         }),
-        callOf("dm-declined", 1.5, {
+        callOf("dm-declined", 3, {
             channelId: "dm" as HappyMessagingChannelId,
             endReason: "declined",
             answeredAt: null,
-            endedAt: time + 1.5 * 60_000 + 8_000,
+            endedAt: time + 3 * 60_000 + 8_000,
             declinedBy: ["u-jamie"],
             recording: false,
             joined: ["u-ada"],
         }),
-        callOf("dm-call", 1.7, {
+        callOf("dm-call", 4, {
             channelId: "dm" as HappyMessagingChannelId,
             joined: ["u-jamie", "u-ada"],
-            endedAt: time + 1.7 * 60_000 + 320_000,
+            endedAt: time + 4 * 60_000 + 320_000,
         }),
-    ],
+    ]),
     recordings: new Map([recordingOf("dm-call", "failed")]),
-    all: true,
     actions: callActions,
 };
 
@@ -2392,11 +2424,11 @@ export function HappyMessagingBlueprintPage() {
                 </DialogWindow>
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="Each call stands in the transcript where it started, as a message of whoever started it: someone else's on the left under their name and beside their face, the reader's own on the right, its card where attachments stand. A call going on is offered over the composer too."
+                detail="Each call stands in the transcript at its call message, as a message of whoever started it: someone else's on the left under their name and beside their face, the reader's own on the right, its card where attachments stand. A call the server no longer has reads as unavailable. A call going on is offered over the composer too."
                 label="Calls in a channel"
                 number="10e"
                 screen="channel-calls"
-                window={{ width: 1080, height: 1000 }}
+                window={{ width: 1080, height: 1200 }}
             >
                 <DialogWindow>
                     <Channel

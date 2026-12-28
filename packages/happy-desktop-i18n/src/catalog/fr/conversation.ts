@@ -474,6 +474,7 @@ export default translation<"fr", typeof en>()({
         label: "Automatique",
     },
     call: {
+        unavailable: "Appel indisponible",
         state: {
             starting: "Connexion à l’appel…",
             ringing: "Sonnerie…",

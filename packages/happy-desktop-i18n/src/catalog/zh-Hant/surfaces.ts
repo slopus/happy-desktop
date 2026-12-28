@@ -131,6 +131,8 @@ export default translation<"zh-Hant", typeof en>()({
             deleteServiceDm: "這則訊息將從此對話中所有人的畫面上移除。此操作無法復原。",
             deleteService: "這則訊息將從 #{channel} 中所有人的畫面上移除。此操作無法復原。",
             deleteDm: "此對話中的所有人都會看到它已被刪除。此操作無法復原。",
+            deleteCallTitle: "刪除此通話？",
+            deleteCall: "通話及其錄音將為所有人刪除，進行中的通話會結束。此操作無法復原。",
             deleteChannel: "#{channel} 中的所有人都會看到它已被刪除。此操作無法復原。",
         },
         visibility: {

@@ -5,9 +5,6 @@ import {
     HAPPY_MESSAGING_AGENT_NAME,
     happyMessagingAuthorName,
     happyMessagingChannelTitle,
-    type HappyCall,
-    type HappyCallId,
-    type HappyCallRecordingState,
     type ComposerSnapshot,
     type ConversationMessageEntry,
     type HappyMessagingAgentWorking,
@@ -43,8 +40,8 @@ import {
     type HappyMessagingMediaSource,
 } from "./HappyMessagingAttachments";
 import {
-    messagingCallEntries,
     messagingConversationEntries,
+    type MessagingCalls,
     messagingConversationReferences,
     messageForwardingFiles,
     messagingForwardedName,
@@ -58,12 +55,7 @@ function createdDate(at: number): string {
 }
 
 /** A channel's voice calls, as its page shows them. */
-export interface HappyMessagingChannelCalls {
-    /** Its calls, the newest first, as its history holds them. */
-    readonly calls: readonly HappyCall[];
-    readonly recordings: ReadonlyMap<HappyCallId, HappyCallRecordingState>;
-    /** Every call the channel has had is held, the oldest included. */
-    readonly all: boolean;
+export interface HappyMessagingChannelCalls extends MessagingCalls {
     readonly actions: HappyCallRowActions;
     /** A call in progress here, over the composer. */
     readonly banner?: ReactNode;
@@ -239,18 +231,10 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
     const sourceOf = props.forwardedMediaSource;
     const callsHeld = props.calls?.calls;
     const recordings = props.calls?.recordings;
-    const callsAll = props.calls?.all ?? false;
     const references = useMemo(
         () =>
             messagingConversationReferences(people, viewerId, props.references, props.onPersonOpen),
         [people, viewerId, props.references, props.onPersonOpen],
-    );
-    const callEntries = useMemo(
-        () =>
-            callsHeld && recordings
-                ? messagingCallEntries(callsHeld, recordings, people)
-                : undefined,
-        [callsHeld, recordings, people],
     );
     // Keep the virtualizer's semantic row inputs while a keystroke or upload only changes the dock.
     const history = useMemo(
@@ -270,9 +254,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                     forwardOffered,
                     ...(referenced ? { referenced } : {}),
                     ...(channelNames ? { channelNames } : {}),
-                    ...(callEntries
-                        ? { calls: callEntries, callsAll: callsAll && snapshot.older === "none" }
-                        : {}),
+                    ...(callsHeld && recordings ? { calls: { calls: callsHeld, recordings } } : {}),
                 },
                 mediaSource,
             ),
@@ -290,9 +272,8 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
             referenced,
             channelNames,
             mediaSource,
-            callEntries,
-            callsAll,
-            snapshot.older,
+            callsHeld,
+            recordings,
         ],
     );
     const entries = useMemo(
@@ -405,6 +386,8 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
               : `${props.typing} ${thinking}`;
     const pendingAttachments = draftAttachments.some((attachment) => attachment.status !== "ready");
     const callBanner = props.calls?.banner;
+    const deletingMessage =
+        deleting === undefined ? undefined : messages.find((entry) => entry.id === deleting);
     const { replyingToId } = snapshot;
     // An edit takes the composer over; the answer waits under it with its draft.
     const replyingTo =
@@ -843,16 +826,18 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                         icon="trash"
                         onClose={() => setDeleting(undefined)}
                         size="small"
-                        title={words.deleteTitle}
+                        title={deletingMessage?.call ? words.deleteCallTitle : words.deleteTitle}
                     >
                         <p className="happy-messaging-channel__confirm">
-                            {messages.find((entry) => entry.id === deleting)?.service
-                                ? dm
-                                    ? words.deleteServiceDm
-                                    : words.deleteService({ channel: channel?.name ?? "" })
-                                : dm
-                                  ? words.deleteDm
-                                  : words.deleteChannel({ channel: channel?.name ?? "" })}
+                            {deletingMessage?.call
+                                ? words.deleteCall
+                                : deletingMessage?.service
+                                  ? dm
+                                      ? words.deleteServiceDm
+                                      : words.deleteService({ channel: channel?.name ?? "" })
+                                  : dm
+                                    ? words.deleteDm
+                                    : words.deleteChannel({ channel: channel?.name ?? "" })}
                         </p>
                     </Modal>
                 </ModalOverlay>

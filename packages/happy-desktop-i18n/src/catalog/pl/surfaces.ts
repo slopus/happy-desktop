@@ -200,6 +200,9 @@ export default translation<"pl", typeof en>()({
                 "Zostanie usunięta dla wszystkich na #{channel}. Tej operacji nie można cofnąć.",
             deleteDm:
                 "Wszyscy w tej rozmowie zobaczą, że wiadomość została usunięta. Tej operacji nie można cofnąć.",
+            deleteCallTitle: "Usunąć to połączenie?",
+            deleteCall:
+                "Połączenie i jego nagranie zostaną usunięte dla wszystkich, a trwające połączenie się zakończy. Tej operacji nie można cofnąć.",
             deleteChannel:
                 "Wszyscy na #{channel} zobaczą, że wiadomość została usunięta. Tej operacji nie można cofnąć.",
         },

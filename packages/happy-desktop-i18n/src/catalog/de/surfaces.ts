@@ -146,6 +146,9 @@ export default translation<"de", typeof en>()({
                 "Die Nachricht wird für alle in #{channel} entfernt. Das kann nicht rückgängig gemacht werden.",
             deleteDm:
                 "Alle in diesem Chat sehen, dass sie gelöscht wurde. Das kann nicht rückgängig gemacht werden.",
+            deleteCallTitle: "Diesen Anruf löschen?",
+            deleteCall:
+                "Der Anruf und seine Aufnahme werden für alle gelöscht, und ein laufender Anruf wird beendet. Das kann nicht rückgängig gemacht werden.",
             deleteChannel:
                 "Alle in #{channel} sehen, dass sie gelöscht wurde. Das kann nicht rückgängig gemacht werden.",
         },

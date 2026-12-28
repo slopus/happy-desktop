@@ -7,6 +7,7 @@ import {
     type ConversationAuthor,
     type ConversationMessageForwardedFrom,
     type ConversationMessageReplyTo,
+    type ConversationCall,
     type ConversationCallEntry,
     type ConversationCallOutcome,
     type ConversationCallPerson,
@@ -15,6 +16,7 @@ import {
     type HappyCall,
     type HappyCallId,
     type HappyCallRecordingState,
+    type HappyCallState,
     type ConversationMessageAction,
     type ConversationReaction,
     type ConversationSticker,
@@ -55,6 +57,12 @@ const OWN_AGENT_ACTIONS = [
 ] as const satisfies readonly ConversationMessageAction[];
 /* Nobody writes a service message, so nobody edits one; a channel's admins may remove it. */
 const SERVICE_ADMIN_ACTIONS = ["delete"] as const satisfies readonly ConversationMessageAction[];
+/* A call message is never edited, answered or forwarded; its starter and the channel's admins delete it. */
+const CALL_ACTIONS = ["markUnread"] as const satisfies readonly ConversationMessageAction[];
+const CALL_DELETE_ACTIONS = [
+    "markUnread",
+    "delete",
+] as const satisfies readonly ConversationMessageAction[];
 
 /**
  * What the links in a channel's messages read as: its people as their tags,
@@ -203,12 +211,11 @@ type ChannelTranscript = Pick<
         /** The names of the channels the reader knows, for where a message was forwarded from. */
         readonly channelNames?: ReadonlyMap<HappyMessagingChannelId, string>;
         /**
-         * The channel's calls, the oldest first, each set among the messages
-         * by when it started. Those before the oldest message held wait until
-         * its history is read, unless `callsAll` says it is all there.
+         * The calls the channel's call messages name, as read by ID, and
+         * their recordings. Absent on a server without calls, where every
+         * call message's call is unavailable.
          */
-        readonly calls?: readonly ConversationCallEntry[];
-        readonly callsAll?: boolean;
+        readonly calls?: MessagingCalls;
         /** Where a message being forwarded here has its files: in the chat it stands in. */
         readonly sourceOf?: (channelId: HappyMessagingChannelId) => HappyMessagingMediaSource;
         /** What the links in a message that is answered read as, in the line naming it. */
@@ -259,11 +266,13 @@ export function messagingMessageExcerpt(
     message: Pick<HappyMessagingForwardedMessage, "text" | "attachments"> & {
         readonly embeds: readonly (HappyMessagingEmbed | HappyMessagingQuotedEmbed)[];
         readonly status?: HappyMessagingMessage["status"];
+        readonly call?: HappyMessagingMessage["call"];
     },
     references?: MessageReferences,
 ): string {
     const words = t().surfaces.channelReplies;
     if (message.status === "deleted") return words.deletedMessage;
+    if (message.call !== undefined && message.call !== null) return t().conversation.call.voiceCall;
     const text = messageReferencesPlainText(message.text.slice(0, REPLY_EXCERPT_READ), references)
         // Agents write Markdown; its marks say nothing on a line of plain words.
         .replace(/^[ \t]*(?:#{1,6}[ \t]+|>[ \t]?|```[^\n]*$)/gmu, "")
@@ -491,47 +500,31 @@ function callOutcomeOf(call: HappyCall): ConversationCallOutcome | null {
     return "connected";
 }
 
-/**
- * A channel's calls as transcript rows, the oldest first, with the people in
- * each by their live names.
- */
-export function messagingCallEntries(
-    calls: readonly HappyCall[],
-    recordings: ReadonlyMap<HappyCallId, HappyCallRecordingState>,
-    people: HappyMessagingChannelSnapshot["people"],
-): readonly ConversationCallEntry[] {
-    const personOf = (userId: string): ConversationCallPerson => {
-        const person = people.get(userId);
-        return {
-            userId,
-            name: person?.name ?? t().surfaces.messaging.someone,
-            ...(person?.imageUrl ? { imageUrl: person.imageUrl } : {}),
-        };
+/** The calls a channel's call messages name, as its page holds them. */
+export interface MessagingCalls {
+    readonly calls: ReadonlyMap<HappyCallId, HappyCallState>;
+    readonly recordings: ReadonlyMap<HappyCallId, HappyCallRecordingState>;
+}
+
+/** A call as its message's row shows it, with the people in it by their live names. */
+function callOf(
+    call: HappyCall,
+    recording: HappyCallRecordingState | undefined,
+    personOf: (userId: string) => ConversationCallPerson,
+): ConversationCall {
+    const seen = new Set<string>();
+    return {
+        status: call.status,
+        startedAt: call.startedAt,
+        outcome: callOutcomeOf(call),
+        durationMs: call.endedAt === null ? null : Math.max(0, call.endedAt - call.startedAt),
+        people: call.participants.flatMap((participant) => {
+            if (seen.has(participant.userId)) return [];
+            seen.add(participant.userId);
+            return [personOf(participant.userId)];
+        }),
+        recording: call.recording ? callRecordingOf(recording) : { status: "none" },
     };
-    return [...calls]
-        .sort((left, right) => left.startedAt - right.startedAt)
-        .map((call) => {
-            const seen = new Set<string>();
-            return {
-                kind: "call",
-                id: call.id,
-                sequence: call.id,
-                occurredAt: call.startedAt,
-                status: call.status,
-                outcome: callOutcomeOf(call),
-                durationMs:
-                    call.endedAt === null ? null : Math.max(0, call.endedAt - call.startedAt),
-                startedBy: personOf(call.startedBy),
-                people: call.participants.flatMap((participant) => {
-                    if (seen.has(participant.userId)) return [];
-                    seen.add(participant.userId);
-                    return [personOf(participant.userId)];
-                }),
-                recording: call.recording
-                    ? callRecordingOf(recordings.get(call.id))
-                    : { status: "none" },
-            };
-        });
 }
 
 /**
@@ -577,6 +570,19 @@ function dayLabel(day: number, now: number): string {
         ? formatDate(day, { month: "long", day: "numeric" })
         : formatDate(day, { month: "long", day: "numeric", year: "numeric" });
 }
+
+/** The row each held call message last made, with what it was made from. */
+const callProjected = new WeakMap<
+    HappyMessagingMessage,
+    {
+        readonly entry: ConversationCallEntry;
+        readonly state: HappyCallState | undefined;
+        readonly recording: HappyCallRecordingState | undefined;
+        readonly people: ChannelTranscript["people"];
+        readonly actions: readonly ConversationMessageAction[];
+        readonly held: boolean;
+    }
+>();
 
 /** The entry each held message last made, with what it was made from. */
 const projected = new WeakMap<
@@ -675,25 +681,21 @@ export function messagingConversationEntries(
             : (byId.get(replyToId) ?? snapshot.referenced?.get(replyToId));
     const replyOffered = snapshot.replyOffered === true;
     const forwardOffered = snapshot.forwardOffered === true;
-    const calls = snapshot.calls ?? [];
-    let callAt = 0;
-    const first = snapshot.messages[0];
-    // Calls older than the history held wait for it, so none lands out of order.
-    if (first !== undefined && snapshot.callsAll !== true)
-        while (calls[callAt] !== undefined && calls[callAt]!.occurredAt < first.createdAt) callAt++;
-    let lastSequence = "0";
-    /** Sets every call that started before `until` in its place. */
-    const callsUpTo = (until: number) => {
-        for (; calls[callAt] !== undefined && calls[callAt]!.occurredAt <= until; callAt++) {
-            const call = calls[callAt]!;
-            dayDivide(call.occurredAt, lastSequence);
-            entries.push({ ...call, sequence: lastSequence });
-        }
+    const calls = snapshot.calls;
+    const callPersonOf = (userId: string): ConversationCallPerson => {
+        const person = snapshot.people.get(userId);
+        return {
+            userId,
+            name: person?.name ?? t().surfaces.messaging.someone,
+            ...(person?.imageUrl ? { imageUrl: person.imageUrl } : {}),
+        };
     };
     for (const message of snapshot.messages) {
-        callsUpTo(message.createdAt);
-        lastSequence = String(message.seq);
         const deleted = message.status === "deleted";
+        const callId = message.call?.callId;
+        const callState = callId === undefined ? undefined : calls?.calls.get(callId);
+        // A call deleted with its message leaves nothing behind.
+        if (message.call !== null && (deleted || callState?.status === "deleted")) continue;
         if (message.service !== null) {
             // A removed service message leaves nothing behind: nobody wrote it.
             if (deleted) continue;
@@ -725,6 +727,48 @@ export function messagingConversationEntries(
                 sequence: String(message.seq),
             });
             divided = true;
+        }
+        if (message.call !== null) {
+            const callId = message.call.callId;
+            const recording = calls?.recordings.get(callId);
+            const actions = own || admin ? CALL_DELETE_ACTIONS : CALL_ACTIONS;
+            const held = callProjected.get(message);
+            if (
+                held !== undefined &&
+                held.state === callState &&
+                held.recording === recording &&
+                held.people === snapshot.people &&
+                held.actions === actions &&
+                held.held === (calls !== undefined)
+            ) {
+                entries.push(held.entry);
+                continue;
+            }
+            const entry: ConversationCallEntry = {
+                kind: "call",
+                id: message.id,
+                callId,
+                sequence: String(message.seq),
+                occurredAt: message.createdAt,
+                startedBy: callPersonOf(message.authorUserId),
+                actions,
+                call:
+                    callState?.status === "loaded"
+                        ? callOf(callState.call, recording, callPersonOf)
+                        : calls === undefined || callState?.status === "missing"
+                          ? { status: "unavailable" }
+                          : { status: "loading" },
+            };
+            callProjected.set(message, {
+                entry,
+                state: callState,
+                recording,
+                people: snapshot.people,
+                actions,
+                held: calls !== undefined,
+            });
+            entries.push(entry);
+            continue;
         }
         // A message, its reactions, and the people and media it names unchanged
         // keep the entry they made, so a change to one row leaves every other.
@@ -832,7 +876,6 @@ export function messagingConversationEntries(
         });
         entries.push(entry, ...embeds);
     }
-    callsUpTo(Number.POSITIVE_INFINITY);
     const viewer = snapshot.viewerId === undefined ? undefined : author(snapshot.viewerId);
     for (const message of snapshot.sending) {
         dayDivide(message.createdAt, message.id);

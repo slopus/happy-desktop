@@ -462,6 +462,7 @@ export default translation<"ca", typeof en>()({
         label: "Automàtic",
     },
     call: {
+        unavailable: "Trucada no disponible",
         state: {
             starting: "Unint-se…",
             ringing: "Sonant…",

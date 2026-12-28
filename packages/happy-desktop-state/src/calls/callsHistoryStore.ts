@@ -4,11 +4,11 @@ import {
     type HappyCloudRequest,
 } from "../happyAgent/happyAgentProviderCredentials.js";
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
-import { messagingListOf, messagingRecordOf } from "../messaging/messagingRead.js";
+import { messagingRecordOf } from "../messaging/messagingRead.js";
 import type { HappyMessagingChannelId } from "../messaging/messagingTypes.js";
 import { UserError } from "../types.js";
-import { callAnswerRead, callEventTargetRead, callRead, callRecordingRead } from "./callsRead.js";
-import { HAPPY_CALLS_EVENT_TYPES, happyCallPath, happyCallsChannelPath } from "./callsStore.js";
+import { callAnswerRead, callEventTargetRead, callRecordingRead } from "./callsRead.js";
+import { HAPPY_CALLS_EVENT_TYPES, happyCallPath } from "./callsStore.js";
 import type {
     HappyCall,
     HappyCallId,
@@ -19,26 +19,27 @@ import type {
 } from "./callsTypes.js";
 import { t } from "happy-desktop-i18n";
 
-/** How many calls one read of a channel's history brings. */
-export const HAPPY_CALLS_HISTORY_PAGE = 20;
-
 /** A call's recording as this window holds it. */
 export type HappyCallRecordingState =
     | { readonly status: "loading" }
     | { readonly status: "loaded"; readonly recording: HappyCallRecording }
     | { readonly status: "missing" };
 
+/**
+ * A call a call message names, as this window holds it: not there to be read
+ * (`missing`, such as a call from before calls were messages), or deleted
+ * with its message. A call not in the map is not read yet.
+ */
+export type HappyCallState =
+    | { readonly status: "loaded"; readonly call: HappyCall }
+    | { readonly status: "missing" }
+    | { readonly status: "deleted" };
+
 export interface HappyCallsHistorySnapshot {
     readonly channelId: HappyMessagingChannelId;
-    /** `unavailable` on a server that keeps no calls for the channel. */
-    readonly status: "loading" | "ready" | "unavailable";
-    /** The channel's calls, the newest first, including one in progress. */
-    readonly calls: readonly HappyCall[];
-    /** Whether older calls than the oldest held are there to read. */
-    readonly older: "none" | "more" | "loading";
+    /** The calls of the channel's call messages asked for so far, by ID, and any heard of since. */
+    readonly calls: ReadonlyMap<HappyCallId, HappyCallState>;
     readonly recordings: ReadonlyMap<HappyCallId, HappyCallRecordingState>;
-    /** The last read failed; what was held stays. */
-    readonly error?: UserError;
     /** The one recording this channel is playing, or paused in. */
     readonly playback?: HappyCallsPlayback;
     /** Why the last recording could not be played, and which it was. */
@@ -51,16 +52,17 @@ export interface HappyCallsPlayback {
 }
 
 /**
- * One channel's or direct message's calls, and each call's recording, for
- * the channel's page. The constructor opens nothing. The first subscriber
- * reads the newest page and follows `calls.*` events, each a hint to read
- * that call, or its recording, again.
+ * The calls one channel's or direct message's call messages name, each read
+ * by its ID once its message is on screen, and each call's recording, for the
+ * channel's page. The constructor opens nothing. The first subscriber follows
+ * `calls.*` events, each a hint to read that call, or its recording, again,
+ * or that it was deleted.
  */
 export interface HappyCallsHistoryStore {
     get(): HappyCallsHistorySnapshot;
     subscribe(listener: () => void): () => void;
-    /** Reads the page of calls before the oldest held. */
-    olderLoad(): void;
+    /** Reads a call a call message names, unless it is held or being read. */
+    callWant(callId: HappyCallId): void;
     /** One recorded voice's bytes, as the server stores them; rejects with why not. */
     recordingTrackRead(
         callId: HappyCallId,
@@ -92,7 +94,7 @@ export interface HappyCallsHistoryStoreDeps {
     readonly playerOpen: HappyCallRecordingPlayerOpen;
 }
 
-const NO_CALLS: readonly HappyCall[] = [];
+const NO_CALLS: ReadonlyMap<HappyCallId, HappyCallState> = new Map();
 const NO_RECORDINGS: ReadonlyMap<HappyCallId, HappyCallRecordingState> = new Map();
 
 /** Whether a refusal is the server saying it has no such route or thing. */
@@ -100,31 +102,20 @@ function missing(error: unknown): boolean {
     return error instanceof HappyCloudRequestRefusal && error.status === 404;
 }
 
-function byNewest(left: HappyCall, right: HappyCall): number {
-    return right.startedAt - left.startedAt || right.id.localeCompare(left.id);
-}
-
 export function happyCallsHistoryStoreCreate(
     deps: HappyCallsHistoryStoreDeps,
 ): HappyCallsHistoryStore {
     const { channelId } = deps;
-    const listPath = `${happyCallsChannelPath(channelId)}/calls`;
     let snapshot: HappyCallsHistorySnapshot = {
         channelId,
-        status: "loading",
         calls: NO_CALLS,
-        older: "none",
         recordings: NO_RECORDINGS,
     };
     const listeners = new Set<() => void>();
-    /** The cursor of the page before the oldest held, while there is one. */
-    let olderCursor: string | undefined;
     let follow: AbortController | undefined;
-    /** Whether the newest page was read, which gives the cursor of the page before it. */
-    let headHeld = false;
-    let headReading = false;
-    let headAgain = false;
     const callReading = new Map<HappyCallId, { again: boolean }>();
+    /** Calls whose last read failed, read again only once the connection comes back. */
+    const callFailed = new Set<HappyCallId>();
     const recordingReading = new Map<HappyCallId, { again: boolean }>();
     let disposed = false;
     const life = new AbortController();
@@ -143,14 +134,8 @@ export function happyCallsHistoryStoreCreate(
         for (const listener of listeners) listener();
     };
 
-    /** Lays calls over those held, by ID, keeping the reference of any unchanged. */
-    const callsMerge = (arrived: readonly HappyCall[]): void => {
-        const byId = new Map(snapshot.calls.map((call) => [call.id, call]));
-        for (const call of arrived) if (call.channelId === channelId) byId.set(call.id, call);
-        const calls = [...byId.values()].sort(byNewest);
-        const { error: _cleared, ...rest } = snapshot;
-        snapshot = rest;
-        publish({ status: "ready", calls: calls.length === 0 ? NO_CALLS : calls });
+    const callSet = (callId: HappyCallId, state: HappyCallState): void => {
+        publish({ calls: new Map(snapshot.calls).set(callId, state) });
     };
 
     const recordingRead = (callId: HappyCallId): void => {
@@ -169,7 +154,7 @@ export function happyCallsHistoryStoreCreate(
             .request("GET", `${happyCallPath(callId)}/recording`, undefined, undefined, life.signal)
             .then(
                 (answer) => {
-                    if (disposed) return;
+                    if (disposed || snapshot.calls.get(callId)?.status === "deleted") return;
                     const recording = callRecordingRead(messagingRecordOf(answer)?.recording);
                     const state: HappyCallRecordingState = recording
                         ? { status: "loaded", recording }
@@ -177,7 +162,7 @@ export function happyCallsHistoryStoreCreate(
                     publish({ recordings: new Map(snapshot.recordings).set(callId, state) });
                 },
                 (error: unknown) => {
-                    if (disposed) return;
+                    if (disposed || snapshot.calls.get(callId)?.status === "deleted") return;
                     // A call whose recording the server has not begun reads as missing.
                     if (missing(error))
                         publish({
@@ -210,78 +195,31 @@ export function happyCallsHistoryStoreCreate(
     };
 
     /**
-     * Reads the recording of every call read whose recording may still change.
-     * A `calls.recording.updated` hint lost, or one that came before its call
+     * Reads the recording of a call read whose recording may still change. A
+     * `calls.recording.updated` hint lost, or one that came before its call
      * was held, would otherwise leave it saving for good.
      */
-    const recordingsFollow = (calls: readonly HappyCall[]): void => {
-        for (const call of calls)
-            if (call.recording && recordingOpen(call.id)) recordingRead(call.id);
+    const recordingFollow = (call: HappyCall): void => {
+        if (call.recording && recordingOpen(call.id)) recordingRead(call.id);
     };
 
-    const pageRead = async (
-        before: string | undefined,
-    ): Promise<{ calls: readonly HappyCall[]; next: string | undefined }> => {
-        const query = new URLSearchParams({ limit: String(HAPPY_CALLS_HISTORY_PAGE) });
-        if (before !== undefined) query.set("before", before);
-        const answer = messagingRecordOf(
-            await deps.request(
-                "GET",
-                `${listPath}?${query.toString()}`,
-                undefined,
-                undefined,
-                life.signal,
-            ),
-        );
-        const calls = messagingListOf(answer?.calls).flatMap((value) => {
-            const call = callRead(value);
-            return call ? [call] : [];
-        });
-        const next =
-            typeof answer?.next === "string" && answer.next !== "" ? answer.next : undefined;
-        return { calls, next };
-    };
-
-    /** Reads the newest page again, merging it over what is held. */
-    const headRead = (): void => {
-        if (disposed || listeners.size === 0) return;
-        if (headReading) {
-            headAgain = true;
-            return;
+    /** Forgets a call deleted with its message, and stops its recording playing. */
+    const callGone = (callId: HappyCallId): void => {
+        if (snapshot.playback?.callId === callId || snapshot.playbackFailure?.callId === callId) {
+            playerClose();
+            const { playback: _playback, playbackFailure: _failure, ...rest } = snapshot;
+            snapshot = rest;
         }
-        headReading = true;
-        headAgain = false;
-        void pageRead(undefined)
-            .then(
-                ({ calls, next }) => {
-                    if (disposed) return;
-                    if (!headHeld) {
-                        headHeld = true;
-                        olderCursor = next;
-                        publish({ older: next === undefined ? "none" : "more" });
-                    }
-                    callsMerge(calls);
-                    recordingsFollow(calls);
-                },
-                (error: unknown) => {
-                    if (disposed) return;
-                    if (missing(error)) {
-                        publish({ status: "unavailable" });
-                        return;
-                    }
-                    publish({
-                        error: happyAgentUserError(error),
-                        ...(snapshot.status === "loading" ? { status: "ready" } : {}),
-                    });
-                },
-            )
-            .finally(() => {
-                headReading = false;
-                if (headAgain) headRead();
-            });
+        const recordings = new Map(snapshot.recordings);
+        recordings.delete(callId);
+        callFailed.delete(callId);
+        publish({
+            calls: new Map(snapshot.calls).set(callId, { status: "deleted" }),
+            recordings: recordings.size === 0 ? NO_RECORDINGS : recordings,
+        });
     };
 
-    const callReadAgain = (callId: HappyCallId): void => {
+    const callRead = (callId: HappyCallId): void => {
         const held = callReading.get(callId);
         if (held) {
             held.again = true;
@@ -289,22 +227,43 @@ export function happyCallsHistoryStoreCreate(
         }
         const entry = { again: false };
         callReading.set(callId, entry);
+        callFailed.delete(callId);
         void deps
             .request("GET", happyCallPath(callId), undefined, undefined, life.signal)
             .then(
                 (answer) => {
+                    if (disposed || snapshot.calls.get(callId)?.status === "deleted") return;
                     const call = callAnswerRead(answer);
-                    if (disposed || call === undefined || call.channelId !== channelId) return;
-                    callsMerge([call]);
-                    recordingsFollow([call]);
-                    if (!headHeld && !headReading) headRead();
+                    // A call message names a call of its own channel.
+                    if (call === undefined || call.channelId !== channelId) {
+                        callSet(callId, { status: "missing" });
+                        return;
+                    }
+                    const held = snapshot.calls.get(callId);
+                    if (held?.status !== "loaded" || held.call !== call)
+                        callSet(callId, { status: "loaded", call });
+                    recordingFollow(call);
                 },
-                () => undefined,
+                (error: unknown) => {
+                    if (disposed || snapshot.calls.get(callId)?.status === "deleted") return;
+                    if (missing(error)) callSet(callId, { status: "missing" });
+                    else callFailed.add(callId);
+                },
             )
             .finally(() => {
                 callReading.delete(callId);
-                if (entry.again && !disposed) callReadAgain(callId);
+                if (entry.again && !disposed) callRead(callId);
             });
+    };
+
+    /** Reads again every call held that may have changed, after the connection was lost. */
+    const callsReconcile = (): void => {
+        for (const [callId, state] of snapshot.calls)
+            if (state.status === "loaded") {
+                callRead(callId);
+                if (recordingOpen(callId)) recordingFollow(state.call);
+            }
+        for (const callId of [...callFailed]) callRead(callId);
     };
 
     const followStart = (): void => {
@@ -319,18 +278,14 @@ export function happyCallsHistoryStoreCreate(
             })) {
                 if (input.kind === "bootstrap" || input.kind === "reconcile") {
                     dropped = false;
-                    headRead();
+                    callsReconcile();
                     continue;
                 }
                 if (input.kind !== "update") continue;
                 const update = input.update;
                 if (update.kind === "disconnected" || update.kind === "state_lost") dropped = true;
                 else if (update.kind === "connected") {
-                    if (dropped) {
-                        headRead();
-                        for (const callId of snapshot.recordings.keys())
-                            if (recordingOpen(callId)) recordingRead(callId);
-                    }
+                    if (dropped) callsReconcile();
                     dropped = false;
                 } else if (update.kind === "event") {
                     const event = update.event as {
@@ -339,15 +294,18 @@ export function happyCallsHistoryStoreCreate(
                     };
                     const target = callEventTargetRead(event.payload);
                     if (target === undefined) continue;
-                    if (event.type === "calls.call.updated") {
-                        // A hint about another channel's call is not this page's.
-                        if (target.channelId === undefined || target.channelId === channelId)
-                            callReadAgain(target.callId);
+                    const held = snapshot.calls.get(target.callId);
+                    if (event.type === "calls.call.deleted") {
+                        if (held !== undefined || target.channelId === channelId)
+                            callGone(target.callId);
+                    } else if (held?.status === "deleted") continue;
+                    else if (event.type === "calls.call.updated") {
+                        // A call of this channel's is held, as it starts or changes,
+                        // so the page knows of one in progress before its row is on screen.
+                        if (held !== undefined || target.channelId === channelId)
+                            callRead(target.callId);
                     } else if (event.type === "calls.recording.updated") {
-                        if (snapshot.calls.some((call) => call.id === target.callId))
-                            recordingRead(target.callId);
-                        // A call not held yet is read, and its recording with it, if it is this channel's.
-                        else callReadAgain(target.callId);
+                        if (held?.status === "loaded") recordingRead(target.callId);
                     }
                 }
             }
@@ -397,11 +355,7 @@ export function happyCallsHistoryStoreCreate(
         subscribe(listener) {
             if (disposed) return () => undefined;
             listeners.add(listener);
-            if (listeners.size === 1) {
-                followStart();
-                // Subscribing during React's commit never publishes synchronously.
-                queueMicrotask(headRead);
-            }
+            if (listeners.size === 1) followStart();
             let released = false;
             return () => {
                 if (released) return;
@@ -412,23 +366,11 @@ export function happyCallsHistoryStoreCreate(
                 follow = undefined;
             };
         },
-        olderLoad() {
-            const cursor = olderCursor;
-            if (disposed || snapshot.older !== "more" || cursor === undefined) return;
-            publish({ older: "loading" });
-            void pageRead(cursor).then(
-                ({ calls, next }) => {
-                    if (disposed) return;
-                    olderCursor = next;
-                    publish({ older: next === undefined ? "none" : "more" });
-                    callsMerge(calls);
-                    recordingsFollow(calls);
-                },
-                (error: unknown) => {
-                    if (disposed) return;
-                    publish({ older: "more", error: happyAgentUserError(error) });
-                },
-            );
+        callWant(callId) {
+            if (disposed || snapshot.calls.has(callId) || callReading.has(callId)) return;
+            if (callFailed.has(callId)) return;
+            // Asked for as its row is drawn: the read publishes only once answered.
+            callRead(callId);
         },
         async recordingTrackRead(callId, track, signal) {
             if (disposed) throw new UserError(t().desktop.calls.closed);
