@@ -130,7 +130,7 @@ const RETRY_MS = 1_000;
  * without them, every task row moves down when they land.
  */
 const CHANNELS_FIRST_MS = 300;
-/** Every conversation the sidebar lists is read ahead, so none opens on a loading transcript. */
+/** Read every sidebar conversation ahead on a Happy Agent daemon. */
 const PRELOADED_SESSIONS = Number.POSITIVE_INFINITY;
 
 export function workspaceMemoryPersistence(
@@ -749,9 +749,9 @@ export function happyAgentConnectionOpen(input: {
         ...(input.happyCloud && input.deps.cloudNetworkEvent
             ? { cloudNetworkEvent: input.deps.cloudNetworkEvent }
             : {}),
-        // Read ahead the sessions most likely opened next, so a first open, of a remote's
-        // session above all, shows its transcript instead of a loading line.
-        preloadedSessions: input.workspaceMemory ? 0 : PRELOADED_SESSIONS,
+        // A cloud sidebar can list hundreds of chats. Reading their histories and agent
+        // snapshots takes two requests apiece. Leave them to explicit prefetch and open.
+        preloadedSessions: input.happyCloud || input.workspaceMemory ? 0 : PRELOADED_SESSIONS,
         environment: () =>
             userEnvironmentReportRead({
                 deviceId: desktopDeviceId(),

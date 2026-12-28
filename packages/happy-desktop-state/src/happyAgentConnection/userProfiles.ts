@@ -1,4 +1,9 @@
-import { HappyAgentApiError, userIdsSchema, type HappyAgentClient } from "happy-desktop-client";
+import {
+    HappyAgentApiError,
+    userIdsSchema,
+    type HappyAgentClient,
+    type User,
+} from "happy-desktop-client";
 import { Value } from "@sinclair/typebox/value";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 
@@ -84,6 +89,31 @@ export function userProfilesCreate(options: {
         avatar: null,
         deleted: true,
     });
+    const profileOf = (user: User): UserProfile => ({
+        id: user.id,
+        name: user.name,
+        avatar:
+            user.photo === null
+                ? null
+                : {
+                      url: happyAgentImageUrl(
+                          base,
+                          `/v0/users/${encodeURIComponent(user.id)}/photo`,
+                          user.photo.thumbhash,
+                      ),
+                      thumbhash: user.photo.thumbhash,
+                  },
+        deleted: false,
+    });
+
+    /** A task owner listed in the initial bootstrap needs no lookup to draw their row. */
+    function ownersReceived(users: readonly User[], ownerIds: ReadonlySet<string | null>): void {
+        for (const user of users) {
+            if (!ownerIds.has(user.id) || records.has(user.id)) continue;
+            records.set(user.id, { stale: false, failures: 0 });
+            profiles.set(user.id, profileOf(user));
+        }
+    }
 
     async function fetchBatch(ids: readonly string[]): Promise<void> {
         try {
@@ -97,26 +127,7 @@ export function userProfilesCreate(options: {
                 if (record.stale) continue;
                 record.failures = 0;
                 const user = users.get(id);
-                publish(
-                    user
-                        ? {
-                              id,
-                              name: user.name,
-                              avatar:
-                                  user.photo === null
-                                      ? null
-                                      : {
-                                            url: happyAgentImageUrl(
-                                                base,
-                                                `/v0/users/${encodeURIComponent(id)}/photo`,
-                                                user.photo.thumbhash,
-                                            ),
-                                            thumbhash: user.photo.thumbhash,
-                                        },
-                              deleted: false,
-                          }
-                        : deleted(id),
-                );
+                publish(user ? profileOf(user) : deleted(id));
             }
         } catch (error) {
             if (options.signal.aborted) return;
@@ -205,5 +216,10 @@ export function userProfilesCreate(options: {
         { once: true },
     );
 
-    return { profiles: profiles as ReadonlyMap<string, UserProfile>, ensure, refresh };
+    return {
+        profiles: profiles as ReadonlyMap<string, UserProfile>,
+        ownersReceived,
+        ensure,
+        refresh,
+    };
 }

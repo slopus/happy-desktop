@@ -9,7 +9,10 @@ const TEAM_USAGE = "usage.view_server";
  */
 export async function happyAgentCloudTeamUsageAllowed(
     request: HappyCloudRequest,
+    current?: { readonly granted: readonly string[] },
 ): Promise<boolean> {
+    // Every server offering the sidebar view knows this permission.
+    if (current) return current.granted.includes(TEAM_USAGE);
     const answer = (await request("GET", "v0/permissions")) as
         | { readonly permissions?: unknown; readonly granted?: unknown }
         | undefined;

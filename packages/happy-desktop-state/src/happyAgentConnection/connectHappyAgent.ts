@@ -2944,6 +2944,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             const received: DesktopBootstrapCurrent =
                 read ??
                 (await client.getDesktopBootstrap({
+                    ...(happyCloud ? { view: "sidebar" } : {}),
                     signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS),
                 }));
             const bootstrap = happyCloud ? desktopBootstrapCloud(received) : received;
@@ -2953,6 +2954,11 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             viewerIdentityUpdate(bootstrap.profile);
             teammates = (bootstrap.teammates ?? []).map(teammateListed);
             if (reconcileSessions) await users.refresh();
+            else if (bootstrap.teammates && bootstrap.tasks)
+                users.ownersReceived(
+                    bootstrap.teammates,
+                    new Set(bootstrap.tasks.map((task) => task.ownerUserId)),
+                );
             configReload = undefined;
             configAdopt(bootstrap.config);
             sync.writer.bootstrapReceived(bootstrap);
@@ -4985,6 +4991,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             { readonly bootstrap: DesktopBootstrapCurrent } | { readonly error: unknown }
         > = client
             .getDesktopBootstrap({
+                ...(happyCloud ? { view: "sidebar" } : {}),
                 signal: AbortSignal.any([
                     attemptSignal,
                     // Only the optimistic read is short. The regular fallback gets the full minute.

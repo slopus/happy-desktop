@@ -502,25 +502,23 @@ export function happyAgentUserSettingsCreate<T>(options: Options<T>) {
                 commit(connectionId);
                 continue;
             }
-            if (input.kind === "bootstrap") {
+            if (input.kind === "bootstrap" || input.kind === "reconcile") {
+                const initial =
+                    input.kind === "bootstrap" ? input.bootstrap : input.startup?.settings;
+                if (!initial) {
+                    await settingsRead(connectionId, follower);
+                    continue;
+                }
                 follower.online = true;
-                follower.ownerConfirmed = input.bootstrap.profile.userId !== undefined;
+                follower.ownerConfirmed = initial.profile.userId !== undefined;
                 follower.readFailed = false;
                 delete recordEnsure(connectionId).readError;
                 if (options.requireOwnerIdentity && !follower.ownerConfirmed) {
                     commit(connectionId);
                     continue;
                 }
-                settingsReplace(
-                    connectionId,
-                    input.bootstrap.userSettings,
-                    input.bootstrap.profile.userId,
-                );
+                settingsReplace(connectionId, initial.userSettings, initial.profile.userId);
                 flushStart(connectionId);
-                continue;
-            }
-            if (input.kind === "reconcile") {
-                await settingsRead(connectionId, follower);
                 continue;
             }
             const update = input.update;

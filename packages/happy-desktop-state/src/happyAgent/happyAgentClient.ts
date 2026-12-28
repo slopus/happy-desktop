@@ -2251,7 +2251,15 @@ export function happyAgentWorkspaceClientCreate(
             const request = deps.cloudRequest;
             providerUsageStore ??= happyAgentProviderUsageStoreCreate({
                 source,
-                ...(request ? { allowed: () => happyAgentCloudTeamUsageAllowed(request) } : {}),
+                ...(request
+                    ? {
+                          allowed: () =>
+                              happyAgentCloudTeamUsageAllowed(
+                                  request,
+                                  deps.connection.sync.permissions?.(),
+                              ),
+                      }
+                    : {}),
             });
             return providerUsageStore;
         },
@@ -2606,7 +2614,10 @@ export function happyAgentWorkspaceClientCreate(
             handbookStore ??= happyAgentHandbookStoreCreate({
                 request,
                 sync: deps.connection.sync,
-                selfUserId: async () => (await deps.client.getProfile()).profile.userId ?? null,
+                selfUserId: async () =>
+                    deps.connection.team().viewerId ??
+                    (await deps.client.getProfile()).profile.userId ??
+                    null,
                 securityPages: () =>
                     happyAgentHealthCapability(deps.connection.sync.health(), "handbookSecurity"),
             });
@@ -2716,7 +2727,10 @@ export function happyAgentWorkspaceClientCreate(
                 serverName: cloud.serverName,
                 request: cloud.request,
                 endpoint: deps.client.endpoint,
-                selfUserId: async () => (await deps.client.getProfile()).profile.userId ?? null,
+                selfUserId: async () =>
+                    deps.connection.team().viewerId ??
+                    (await deps.client.getProfile()).profile.userId ??
+                    null,
                 serverForget: cloud.serverForget,
             });
             return membersStore;

@@ -391,9 +391,18 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
                     const available = availability();
                     publish({ availability: available });
                     if (available !== "available") continue;
-                    // The bootstrap counts every entry, which is not the badge.
-                    if (highlightsKept()) read(signal);
-                    else publish({ unread: 0 });
+                    const initial = input.kind === "bootstrap" ? input.bootstrap : input.startup;
+                    if (!highlightsKept()) publish({ unread: 0 });
+                    else if (
+                        initial?.feedHighlightsUnread !== undefined &&
+                        initial.cursor !== undefined
+                    )
+                        countsAt(
+                            { highlightsUnread: initial.feedHighlightsUnread },
+                            initial.cursor,
+                        );
+                    // The legacy bootstrap counts every entry, which is not the badge.
+                    else read(signal);
                 } else if (
                     input.kind === "update" &&
                     input.update.kind === "event" &&

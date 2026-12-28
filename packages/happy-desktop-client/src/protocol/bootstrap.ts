@@ -43,6 +43,70 @@ export interface AgentBootstrapResponse
     cursor: EventCursor;
 }
 
+/** Cloud includes the same layout and channel rows their respective readers consume. */
+const sidebarSchema = Type.Object({
+    cursor: eventCursorSchema,
+    revision: Type.Integer(),
+    spaces: Type.Array(
+        Type.Object({
+            id: Type.String(),
+            name: Type.String(),
+            orderKey: Type.String(),
+            widgets: Type.Array(
+                Type.Object({ id: Type.String(), kind: Type.String(), orderKey: Type.String() }),
+            ),
+        }),
+    ),
+    entries: Type.Array(
+        Type.Object({
+            item: Type.String(),
+            spaceId: Type.String(),
+            widgetId: Nullable(Type.String()),
+            orderKey: Type.String(),
+        }),
+    ),
+    hidden: Type.Array(Type.Object({ item: Type.String(), spaceId: Type.String() })),
+    folders: Type.Array(
+        Type.Object({ id: Type.String(), name: Type.String(), items: Type.Array(Type.String()) }),
+    ),
+    splits: Type.Array(
+        Type.Object({
+            id: Type.String(),
+            spaceId: Type.String(),
+            items: Type.Array(Type.String()),
+            ratio: Type.Number(),
+        }),
+    ),
+});
+
+const joinedChannelSchema = Type.Object({
+    channel: Type.Object({
+        id: Type.String(),
+        kind: Type.String(),
+        name: Nullable(Type.String()),
+        visibility: Type.String(),
+        version: Type.String(),
+        canEdit: Type.Boolean(),
+    }),
+    membership: Type.Object({ role: Type.String(), notify: Type.String(), hidden: Type.Boolean() }),
+    read: Type.Object({
+        readSeq: Type.Integer(),
+        lastSeq: Type.Integer(),
+        unread: Type.Integer(),
+        mentions: Type.Integer(),
+    }),
+});
+
+const conversationReadSchema = Type.Object({
+    agentId: Type.String(),
+    taskId: Nullable(Type.String()),
+    readMessageId: Nullable(Type.String()),
+    readAt: Nullable(Type.Number()),
+    seenAt: Nullable(Type.Number()),
+    mentions: Type.Integer(),
+    firstMentionId: Nullable(Type.String()),
+});
+
 /**
  * `GET /v0/bootstrap/desktop`
  *
@@ -88,8 +152,18 @@ export const desktopBootstrapResponseSchema = Type.Object({
      * older compatible daemons.
      */
     taskMemberships: Type.Optional(Type.Array(taskMembershipSchema)),
-    /** Every task, archived ones included, oldest first. Absent on older compatible daemons. */
+    /** Only joined active tasks and sidebar references when scoped, otherwise every task. */
+    taskScope: Type.Optional(Type.Literal("sidebar")),
     tasks: Type.Optional(Type.Array(taskSchema)),
+    /** Cloud sidebar view. Older servers ignore `view` and omit these fields. */
+    sidebar: Type.Optional(sidebarSchema),
+    permissions: Type.Optional(
+        Type.Object({ owner: Type.Boolean(), granted: Type.Array(Type.String()) }),
+    ),
+    messagingChannels: Type.Optional(Type.Array(joinedChannelSchema)),
+    feedHighlightsUnread: Type.Optional(Type.Integer({ minimum: 0 })),
+    conversationMentions: Type.Optional(Type.Array(conversationReadSchema)),
+    conversationMentionsComplete: Type.Optional(Type.Boolean()),
     /** The predefined catalog. Absent on older daemons without Surfaces. */
     surfaces: Type.Optional(Type.Array(surfaceSchema)),
     /**
