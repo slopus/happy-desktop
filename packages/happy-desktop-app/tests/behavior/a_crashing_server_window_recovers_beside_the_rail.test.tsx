@@ -37,6 +37,13 @@ import {
  */
 
 type Projects = AppHappyAgentDirectorySnapshot["happyAgents"][number]["projects"];
+const AGENT_TITLES_EMPTY = new Map();
+const AGENT_TITLES = {
+    get: () => AGENT_TITLES_EMPTY,
+    subscribe: () => () => undefined,
+    request: () => undefined,
+    [Symbol.dispose]: () => undefined,
+};
 
 const PROJECTS = [
     {
@@ -59,6 +66,8 @@ function workspace(): HappyAgentWorkspaceStore {
             bots: [],
             tasks: [],
             taskDirectory: [],
+            tasksArchived: [],
+            archivedSessions: [],
             projects: { type: "ready" as const, value: PROJECTS },
         },
         conversation: { type: "unloaded" as const },
@@ -86,6 +95,7 @@ function workspace(): HappyAgentWorkspaceStore {
     } as unknown as HappyAgentPanelStore;
     const known: Record<PropertyKey, unknown> = {
         get: () => snapshot,
+        agentTitles: () => AGENT_TITLES,
         deviceBridgeSupport: () => undefined,
         conversationsRetained: HAPPY_AGENT_RETAINED_CONVERSATIONS_NONE,
         panel,
