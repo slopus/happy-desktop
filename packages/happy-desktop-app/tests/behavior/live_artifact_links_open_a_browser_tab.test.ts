@@ -46,6 +46,7 @@ function open(titles: ReadonlyMap<HappyAgentArtifactId, HappyAgentArtifactTitle>
     const answers = new Map<string, HappyAgentArtifactLiveTarget>();
     const artifacts = {
         titles: () => ({ get: () => titles }),
+        opened: () => undefined,
         liveRead: async (artifactId: HappyAgentArtifactId, version?: number) => {
             reads.push({ artifactId, ...(version === undefined ? {} : { version }) });
             return answers.get(`${artifactId}@${String(version)}`);
