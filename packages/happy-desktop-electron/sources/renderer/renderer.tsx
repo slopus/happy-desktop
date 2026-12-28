@@ -276,7 +276,6 @@ import {
 } from "./desktopCloudConnectStore";
 import { desktopCloudChatGatesFollow } from "./desktopCloudChatGates";
 import { desktopCloudChatHoldCreate } from "./desktopCloudChatHold";
-import { desktopCloudComputerPair } from "./desktopCloudComputerPair";
 import { desktopCloudOnboardingChatKeeperCreate } from "./desktopCloudOnboardingChatKeeper";
 import { desktopCloudServerSignInCreate } from "./desktopCloudServerSignIn";
 import { desktopCloudSignInMemoryCreate } from "./desktopCloudSignInMemory";
@@ -3345,8 +3344,6 @@ if (cloudWebJoinOpened) {
                                         desktopCloudChatHoldCreate(happyAgents, connectionId, host),
                                 }
                               : {}),
-                          computerPair: (connectionId) =>
-                              desktopCloudComputerPair(happyAgents, connectionId),
                       },
                       // The chat gives way to its server in one cross-fade of the window.
                       landingDraw: windowCrossfade,

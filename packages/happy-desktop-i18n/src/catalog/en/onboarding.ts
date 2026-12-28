@@ -543,7 +543,7 @@ export default source({
         storageUnavailable: "Happy can’t save sign-ins without protected storage.",
         serversFailed: "Couldn’t load these servers.",
         sessionEnded: "Sign in again to see your servers.",
-        noServers: "No servers yet.",
+        noServers: "No servers yet. Create one here, then scan its pairing code on your phone.",
         localSetup: "Set up this computer",
         tryAgainIn: "{error} Try again in {time}.",
         checking: "Checking…",
@@ -555,8 +555,7 @@ export default source({
         github: "Sign in with GitHub",
         email: "Continue with email",
         lastUsed: "Last used",
-        or: "or",
-        mobileOnboarding: "Continue mobile onboarding",
+        signInFromPhone: "Sign in from your phone",
         deviceCodeLabel: "Sign-in code for this computer",
         gettingCode: "Getting a code…",
         slideCloudCopy:
@@ -575,7 +574,8 @@ export default source({
         slideSourceCopy:
             "We share every line of Happy Cloud with select customers and security companies to review.",
         slideSourceTitle: "Private open source",
-        deviceCodeCopy: "Open Happy on a phone that’s signed in, then scan this code with it.",
+        deviceCodeCopy:
+            "Scan with Happy on a phone that already has a server to sign in on this computer.",
         deviceCodeTitle: "Scan with Happy on your phone",
         claimedCopy: "Check your phone shows these four emoji, in this order, then confirm there.",
         claimedTitle: "Confirm on your phone",

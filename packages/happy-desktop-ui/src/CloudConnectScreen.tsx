@@ -93,7 +93,6 @@ export type CloudConnectView = (
               readonly servers: readonly CloudConnectServer[];
           }[];
           readonly protectedStorage: boolean;
-          readonly deviceSignIn?: boolean;
           readonly busy?: boolean;
           readonly error?: string;
       }
@@ -114,10 +113,7 @@ export type CloudConnectView = (
               readonly busy?: boolean;
               readonly error?: string;
           };
-          /**
-           * Signing in from a phone is offered: under the ways to sign in, an
-           * "or" and Continue mobile onboarding. Absent, only the ways show.
-           */
+          /** A phone already signed in to a server can approve this computer. */
           readonly deviceSignIn?: true;
       }
     /**
@@ -308,7 +304,7 @@ export interface CloudConnectScreenProps {
     onTestLoginChange(login: string): void;
     onTestPasswordChange(password: string): void;
     onTestSignIn(): void;
-    /** The welcome's Continue mobile onboarding: a code a signed-in phone scans. */
+    /** Show a sign-in code for a phone that already has a server. */
     onDeviceSignInOpen?(): void;
     /** A fresh code, after one ran out or failed. */
     onDeviceCodeRenew?(): void;
@@ -470,38 +466,6 @@ function CloudSignInWays(props: {
                     </div>
                 );
             })}
-        </>
-    );
-}
-
-/**
- * Under the ways to sign in, where the shell can sign in from a phone: a
- * centred "or", then Continue mobile onboarding on a drifting rainbow, which
- * shows the code a signed-in phone scans.
- */
-function CloudDeviceSignInWay(props: { readonly disabled?: boolean; onOpen?(): void }) {
-    return (
-        <>
-            <div
-                aria-hidden="true"
-                className="happy-cloud-connect__or"
-                data-happy-desktop-ui="cloud-connect-or"
-            >
-                {t().onboarding.cloudConnect.or}
-            </div>
-            <div className="happy-cloud-connect__way">
-                <Button
-                    className="happy-cloud-connect__mobile"
-                    data-happy-desktop-ui="cloud-connect-mobile"
-                    data-method="device"
-                    disabled={props.disabled || !props.onOpen}
-                    onClick={props.onOpen}
-                    size="large"
-                    variant="secondary"
-                >
-                    {t().onboarding.cloudConnect.mobileOnboarding}
-                </Button>
-            </div>
         </>
     );
 }
@@ -900,15 +864,6 @@ function CloudConnectWindow(props: CloudConnectScreenProps) {
                                             >
                                                 {words.addAccount}
                                             </Button>
-                                            {view.deviceSignIn ? (
-                                                <Button
-                                                    variant="ghost"
-                                                    disabled={view.busy}
-                                                    onClick={props.onDeviceSignInOpen}
-                                                >
-                                                    {words.mobileOnboarding}
-                                                </Button>
-                                            ) : null}
                                             {props.local ? (
                                                 <Button
                                                     variant="ghost"
@@ -944,11 +899,17 @@ function CloudConnectWindow(props: CloudConnectScreenProps) {
                                                     {words.storageUnavailable}
                                                 </p>
                                             ) : null}
-                                            {view.deviceSignIn ? (
-                                                <CloudDeviceSignInWay
-                                                    disabled={test?.busy}
-                                                    onOpen={props.onDeviceSignInOpen}
-                                                />
+                                            {view.deviceSignIn && !test ? (
+                                                <Button
+                                                    variant="ghost"
+                                                    data-method="device"
+                                                    data-happy-desktop-ui="cloud-connect-device-sign-in"
+                                                    onClick={props.onDeviceSignInOpen}
+                                                    disabled={!props.onDeviceSignInOpen}
+                                                >
+                                                    <Ionicon name="qr-code-outline" size={16} />
+                                                    {words.signInFromPhone}
+                                                </Button>
                                             ) : null}
                                         </>
                                     }

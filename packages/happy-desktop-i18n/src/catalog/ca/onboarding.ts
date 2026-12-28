@@ -563,7 +563,8 @@ export default translation<"ca", typeof en>()({
         storageUnavailable: "Happy no pot desar les sessions sense emmagatzematge segur.",
         serversFailed: "No s’han pogut carregar aquests servidors.",
         sessionEnded: "Torna a iniciar sessió per veure els servidors.",
-        noServers: "Encara no hi ha servidors.",
+        noServers:
+            "Encara no hi ha servidors. Crea’n un aquí i escaneja’n el codi de vinculació amb el telèfon.",
         localSetup: "Configura aquest ordinador",
         tryAgainIn: "{error} Torna-ho a provar d'aquí a {time}.",
         checking: "S'està comprovant…",
@@ -575,8 +576,7 @@ export default translation<"ca", typeof en>()({
         github: "Inicia la sessió amb GitHub",
         email: "Continua amb el correu",
         lastUsed: "Últim utilitzat",
-        or: "o",
-        mobileOnboarding: "Continua la configuració al mòbil",
+        signInFromPhone: "Inicia la sessió des del telèfon",
         deviceCodeLabel: "Codi d'inici de sessió per a aquest ordinador",
         gettingCode: "S'està obtenint un codi…",
         slideCloudCopy:
@@ -597,7 +597,7 @@ export default translation<"ca", typeof en>()({
             "Compartim cada línia de Happy Cloud amb clients seleccionats i empreses de seguretat perquè la revisin.",
         slideSourceTitle: "Codi obert privat",
         deviceCodeCopy:
-            "Obre Happy en un telèfon amb la sessió iniciada i escaneja-hi aquest codi.",
+            "Per iniciar la sessió aquí, escaneja el codi amb Happy en un telèfon que ja tingui un servidor.",
         deviceCodeTitle: "Escaneja amb Happy al telèfon",
         claimedCopy:
             "Comprova que el telèfon mostra aquests quatre emojis, en aquest ordre, i confirma-ho allà.",

@@ -225,12 +225,6 @@ export interface DesktopCloudConnectServers {
      * that this app connects its computer. Absent where the app connects none.
      */
     chatHold?(connectionId: string, host: HappyCloudOnboardingChatHost): DesktopCloudChatHold;
-    /**
-     * A server this computer was signed in to from a phone, which was
-     * pairing a computer: its computer step, still open once its setup is
-     * read, is answered with this computer. Answers how to stop.
-     */
-    computerPair?(connectionId: string): () => void;
 }
 
 const LOGO_PRESSES = 10;
@@ -744,7 +738,6 @@ export function desktopCloudConnectStoreCreate(input: {
         busy: accountBusy,
         error: accountError,
         protectedStorage: directory?.protectedStorage ?? true,
-        deviceSignIn: deviceOffered,
     });
 
     /** `flow.screen` as this window draws it. */
@@ -1839,9 +1832,7 @@ export function desktopCloudConnectStoreCreate(input: {
         const attempt = begun;
         begun = undefined;
         report({ kind: "signInCompleted", ...attempt });
-        // The phone was pairing a computer: this one. Its step turns done
-        // once the server sees it run work, and the phone moves on with it.
-        input.servers.computerPair?.(connectionId);
+        // A device grant signs this server in. Choosing a computer is a separate setup action.
         const active = new AbortController();
         deviceWait = active;
         void sessionReady(connectionId, active.signal).then(() => {
@@ -2247,12 +2238,11 @@ export function desktopCloudConnectStoreCreate(input: {
         deviceSignInOpen() {
             if (
                 !deviceStore ||
-                (view?.kind !== "welcome" && view?.kind !== "accounts") ||
-                !view.deviceSignIn
+                view?.kind !== "welcome" ||
+                !view.deviceSignIn ||
+                view.testSignIn?.busy
             )
                 return;
-            if (view.kind === "welcome" && view.testSignIn?.busy) return;
-            showAccounts = false;
             signInWork = undefined;
             signInView = undefined;
             device = true;
