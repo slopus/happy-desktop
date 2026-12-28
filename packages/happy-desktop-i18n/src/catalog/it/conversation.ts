@@ -466,6 +466,7 @@ export default translation<"it", typeof en>()({
         label: "Automatico",
     },
     call: {
+        unavailable: "Chiamata non disponibile",
         state: {
             starting: "Accesso…",
             ringing: "Squilla…",

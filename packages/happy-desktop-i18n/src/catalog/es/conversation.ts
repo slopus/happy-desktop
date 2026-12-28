@@ -470,6 +470,7 @@ export default translation<"es", typeof en>()({
         label: "Automático",
     },
     call: {
+        unavailable: "Llamada no disponible",
         state: {
             starting: "Uniéndote…",
             ringing: "Sonando…",

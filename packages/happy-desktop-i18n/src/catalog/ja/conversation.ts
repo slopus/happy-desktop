@@ -405,6 +405,7 @@ export default translation<"ja", typeof en>()({
         label: "自動",
     },
     call: {
+        unavailable: "通話を利用できません",
         state: {
             starting: "参加中…",
             ringing: "呼び出し中…",

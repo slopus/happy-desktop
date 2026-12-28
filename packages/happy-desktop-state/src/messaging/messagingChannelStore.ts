@@ -2076,7 +2076,12 @@ export function happyMessagingChannelStoreCreate(
             )
                 return;
             const message = snapshot.messages.find((entry) => entry.id === messageId);
-            if (message === undefined || message.status === "deleted" || message.service !== null)
+            if (
+                message === undefined ||
+                message.status === "deleted" ||
+                message.service !== null ||
+                message.call !== null
+            )
                 return;
             editEnd();
             forwardingEnd();
@@ -2246,6 +2251,7 @@ export function happyMessagingChannelStoreCreate(
                 message === undefined ||
                 message.status === "deleted" ||
                 message.service !== null ||
+                message.call !== null ||
                 message.agent !== null ||
                 // It holds someone else's words.
                 message.forwardedFrom !== null ||

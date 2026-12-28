@@ -396,6 +396,7 @@ function messagesOf(
         seq: index + 1,
         authorUserId: message.author,
         service: null,
+        call: null,
         agent: null,
         replyToId: null,
         forwardedFrom: null,

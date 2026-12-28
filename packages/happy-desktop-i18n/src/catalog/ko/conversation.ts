@@ -401,6 +401,7 @@ export default translation<"ko", typeof en>()({
         label: "자동",
     },
     call: {
+        unavailable: "통화를 사용할 수 없음",
         state: {
             starting: "참여 중…",
             ringing: "호출 중…",

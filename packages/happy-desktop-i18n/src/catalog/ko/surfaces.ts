@@ -133,6 +133,9 @@ export default translation<"ko", typeof en>()({
             deleteService: "#{channel}의 모든 사람에게서 삭제돼요. 이 작업은 되돌릴 수 없어요.",
             deleteDm:
                 "이 대화의 모든 사람에게 메시지가 삭제되었다고 표시돼요. 이 작업은 되돌릴 수 없어요.",
+            deleteCallTitle: "이 통화를 삭제할까요?",
+            deleteCall:
+                "통화와 녹음이 모든 사람에게서 삭제되며, 진행 중인 통화는 종료됩니다. 이 작업은 되돌릴 수 없습니다.",
             deleteChannel:
                 "#{channel}의 모든 사람에게 메시지가 삭제되었다고 표시돼요. 이 작업은 되돌릴 수 없어요.",
         },

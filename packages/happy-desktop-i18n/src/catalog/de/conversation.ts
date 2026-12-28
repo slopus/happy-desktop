@@ -408,6 +408,7 @@ export default translation<"de", typeof en>()({
         label: "Automatisch",
     },
     call: {
+        unavailable: "Anruf nicht verfügbar",
         state: {
             starting: "Tritt bei…",
             ringing: "Klingelt…",

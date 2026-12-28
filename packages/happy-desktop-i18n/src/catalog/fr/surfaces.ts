@@ -186,6 +186,9 @@ export default translation<"fr", typeof en>()({
                 "Il sera supprimé pour tous les membres de #{channel}. Cette action est irréversible.",
             deleteDm:
                 "Tous les membres de cette conversation verront qu’il a été supprimé. Cette action est irréversible.",
+            deleteCallTitle: "Supprimer cet appel ?",
+            deleteCall:
+                "L’appel et son enregistrement seront supprimés pour tout le monde, et un appel en cours prendra fin. Cette action est irréversible.",
             deleteChannel:
                 "Tous les membres de #{channel} verront qu’il a été supprimé. Cette action est irréversible.",
         },

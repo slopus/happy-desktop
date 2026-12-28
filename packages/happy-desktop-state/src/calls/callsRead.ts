@@ -219,8 +219,8 @@ export function callAnswerRead(answer: unknown): HappyCall | undefined {
 
 /**
  * The call a `calls.call.updated` hint names, or the call a
- * `calls.recording.updated` hint names. Only which call it is matters; the
- * call itself is read again from the server.
+ * `calls.recording.updated` or `calls.call.deleted` hint names. Only which
+ * call it is matters; the call itself is read again from the server.
  */
 export function callEventTargetRead(
     payload: unknown,
@@ -229,7 +229,7 @@ export function callEventTargetRead(
     const call = messagingRecordOf(fields?.call);
     const callId = textOf(call?.id) ?? textOf(fields?.callId);
     if (callId === undefined) return undefined;
-    const channelId = textOf(call?.channelId);
+    const channelId = textOf(call?.channelId) ?? textOf(fields?.channelId);
     return {
         callId: callId as HappyCallId,
         ...(channelId === undefined ? {} : { channelId: channelId as HappyMessagingChannelId }),

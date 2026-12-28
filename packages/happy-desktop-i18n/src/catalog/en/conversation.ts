@@ -406,6 +406,7 @@ export default source({
         label: "Automated",
     },
     call: {
+        unavailable: "Call unavailable",
         state: {
             starting: "Joining…",
             ringing: "Ringing…",

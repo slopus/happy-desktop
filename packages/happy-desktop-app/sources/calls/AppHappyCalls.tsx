@@ -194,9 +194,17 @@ export function AppHappyCallVoice(props: { store: HappyCallsStore; children?: Re
     return active === undefined ? props.children : null;
 }
 
-/** The call in progress in a channel, as its history last read it. */
+/** The newest call in progress in a channel, of those its page has read. */
 function liveOf(history: HappyCallsHistorySnapshot | undefined): HappyCall | undefined {
-    return history?.calls.find((call) => call.status !== "ended");
+    let live: HappyCall | undefined;
+    for (const state of history?.calls.values() ?? [])
+        if (
+            state.status === "loaded" &&
+            state.call.status !== "ended" &&
+            (live === undefined || state.call.startedAt > live.startedAt)
+        )
+            live = state.call;
+    return live;
 }
 
 /** The channel strip's call button: start, join, or leave this channel's call. */
@@ -222,9 +230,9 @@ export function AppHappyCallButton(props: {
 }
 
 /**
- * What a channel's page shows of its calls: each in the transcript by when it
- * started, with its recording's player, and a call in progress over the
- * composer.
+ * What a channel's page shows of its calls: each at its call message, read as
+ * its row is drawn, with its recording's player, and a call in progress over
+ * the composer.
  */
 export function useHappyMessagingChannelCalls(
     calls:
@@ -235,8 +243,7 @@ export function useHappyMessagingChannelCalls(
 ): HappyMessagingChannelCalls | undefined {
     const state = useCalls(calls?.store);
     const history = useHistory(calls?.history);
-    if (calls === undefined || history === undefined || history.status === "unavailable")
-        return undefined;
+    if (calls === undefined || history === undefined) return undefined;
     const { store } = calls;
     const historyStore = calls.history;
     const here = state.active?.channelId === channelId;
@@ -246,8 +253,8 @@ export function useHappyMessagingChannelCalls(
     return {
         calls: history.calls,
         recordings: history.recordings,
-        all: history.older === "none" && history.status === "ready",
         actions: {
+            onCallWant: (callId) => historyStore.callWant(callId as HappyCall["id"]),
             ...(playback
                 ? {
                       playback: {

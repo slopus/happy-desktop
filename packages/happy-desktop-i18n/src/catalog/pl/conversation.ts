@@ -502,6 +502,7 @@ export default translation<"pl", typeof en>()({
         label: "Automatycznie",
     },
     call: {
+        unavailable: "Połączenie niedostępne",
         state: {
             starting: "Dołączanie…",
             ringing: "Dzwonienie…",

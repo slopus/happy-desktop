@@ -275,6 +275,7 @@ function channelSnapshotOf(list: readonly (readonly [string, string])[]) {
                 seq: index + 1,
                 authorUserId,
                 service: null,
+                call: null,
                 agent: null,
                 replyToId: null,
                 forwardedFrom: null,

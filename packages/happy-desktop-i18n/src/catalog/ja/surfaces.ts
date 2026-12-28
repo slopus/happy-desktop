@@ -131,6 +131,9 @@ export default translation<"ja", typeof en>()({
             deleteServiceDm: "この会話の全員に対して削除されます。この操作は取り消せません。",
             deleteService: "#{channel}の全員に対して削除されます。この操作は取り消せません。",
             deleteDm: "この会話の全員に、削除されたことが表示されます。この操作は取り消せません。",
+            deleteCallTitle: "この通話を削除しますか？",
+            deleteCall:
+                "通話とその録音は全員から削除され、進行中の通話は終了します。この操作は元に戻せません。",
             deleteChannel:
                 "#{channel}の全員に、削除されたことが表示されます。この操作は取り消せません。",
         },

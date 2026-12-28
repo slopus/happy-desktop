@@ -28,8 +28,12 @@ import type {
 } from "./callsTypes.js";
 import { t } from "happy-desktop-i18n";
 
-/** The events that say a call, or its recording, may have changed. */
-export const HAPPY_CALLS_EVENT_TYPES = ["calls.call.updated", "calls.recording.updated"] as const;
+/** The events that say a call, or its recording, may have changed, or that it was deleted. */
+export const HAPPY_CALLS_EVENT_TYPES = [
+    "calls.call.updated",
+    "calls.recording.updated",
+    "calls.call.deleted",
+] as const;
 
 /** How long a direct message rings before the server calls it missed. */
 export const HAPPY_CALL_RING_MS = 45_000;
@@ -338,12 +342,28 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
                     const call = callAnswerRead(answer);
                     if (call) callTake(call);
                 },
-                () => undefined,
+                (error: unknown) => {
+                    // Deleted while this window was not hearing of it.
+                    if (error instanceof HappyCloudRequestRefusal && error.status === 404)
+                        callGone(callId);
+                },
             )
             .finally(() => {
                 reading.delete(callId);
                 if (entry.again && !disposed) callRead(callId);
             });
+    };
+
+    /**
+     * Forgets a call the server deleted with its message: one going on here
+     * is over, and one ringing stops.
+     */
+    const callGone = (callId: HappyCallId): void => {
+        if (disposed) return;
+        calls.delete(callId);
+        const current = attempt;
+        if (current?.callId === callId) attemptEnd(current);
+        else incomingUpdate();
     };
 
     const reconcile = (): void => {
@@ -392,9 +412,10 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
                         readonly type: string;
                         readonly payload: unknown;
                     };
-                    if (event.type !== "calls.call.updated") continue;
                     const target = callEventTargetRead(event.payload);
-                    if (target) callRead(target.callId);
+                    if (target === undefined) continue;
+                    if (event.type === "calls.call.updated") callRead(target.callId);
+                    else if (event.type === "calls.call.deleted") callGone(target.callId);
                 }
             }
         })().catch(() => undefined);

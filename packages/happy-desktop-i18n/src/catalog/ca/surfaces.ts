@@ -186,6 +186,9 @@ export default translation<"ca", typeof en>()({
             deleteService: "S'eliminarà per a tothom a #{channel}. Aquesta acció no es pot desfer.",
             deleteDm:
                 "Tothom en aquesta conversa veurà que s'ha eliminat. Aquesta acció no es pot desfer.",
+            deleteCallTitle: "Vols suprimir aquesta trucada?",
+            deleteCall:
+                "La trucada i la seva gravació se suprimiran per a tothom, i si està en curs s’acabarà. Això no es pot desfer.",
             deleteChannel:
                 "Tothom a #{channel} veurà que s'ha eliminat. Aquesta acció no es pot desfer.",
         },

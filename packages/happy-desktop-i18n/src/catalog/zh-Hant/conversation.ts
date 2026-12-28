@@ -404,6 +404,7 @@ export default translation<"zh-Hant", typeof en>()({
         label: "自動",
     },
     call: {
+        unavailable: "通話無法使用",
         state: {
             starting: "正在加入…",
             ringing: "正在響鈴…",

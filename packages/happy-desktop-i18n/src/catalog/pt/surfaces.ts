@@ -185,6 +185,9 @@ export default translation<"pt", typeof en>()({
                 "Ela será removida para todos nesta conversa. Não é possível desfazer.",
             deleteService: "Ela será removida para todos em #{channel}. Não é possível desfazer.",
             deleteDm: "Todos nesta conversa verão que ela foi apagada. Não é possível desfazer.",
+            deleteCallTitle: "Excluir esta chamada?",
+            deleteCall:
+                "A chamada e a gravação serão excluídas para todos, e uma chamada em andamento será encerrada. Isso não pode ser desfeito.",
             deleteChannel:
                 "Todos em #{channel} verão que ela foi apagada. Não é possível desfazer.",
         },

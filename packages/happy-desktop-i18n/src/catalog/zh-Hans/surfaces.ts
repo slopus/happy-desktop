@@ -131,6 +131,8 @@ export default translation<"zh-Hans", typeof en>()({
             deleteServiceDm: "它将从此对话中所有人的视图中移除。此操作无法撤销。",
             deleteService: "它将从 #{channel} 中所有人的视图中移除。此操作无法撤销。",
             deleteDm: "此对话中的所有人都会看到它已被删除。此操作无法撤销。",
+            deleteCallTitle: "删除此通话？",
+            deleteCall: "通话及其录音将为所有人删除，进行中的通话会结束。此操作无法撤销。",
             deleteChannel: "#{channel} 中的所有人都会看到它已被删除。此操作无法撤销。",
         },
         visibility: {
