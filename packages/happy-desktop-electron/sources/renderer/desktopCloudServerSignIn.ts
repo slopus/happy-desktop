@@ -29,7 +29,7 @@ export function desktopCloudServerSignInCreate(
     /** The Happy Cloud server each account attempt was begun for, by attempt. */
     const servers = new Map<
         string,
-        { name: string; connectionId: string; owner?: string; local?: true; anonymous?: boolean }
+        { name: string; connectionId: string; owner?: string; local?: true }
     >();
     return {
         async signInBegin(connectionId) {
@@ -38,14 +38,13 @@ export function desktopCloudServerSignInCreate(
             const owner = (await cloud.accounts?.get())?.profiles.find((profile) =>
                 profile.connections.includes(connectionId),
             );
-            if (owner && (owner.signedIn || owner.anonymous)) {
+            if (owner?.signedIn) {
                 const attemptId = crypto.randomUUID();
                 servers.set(attemptId, {
                     name,
                     connectionId,
                     owner: owner.id,
                     local: true,
-                    anonymous: !owner.signedIn,
                 });
                 return { ok: true, value: { attemptId, host: "Happy Cloud" } };
             }
@@ -60,11 +59,7 @@ export function desktopCloudServerSignInCreate(
             const { name, owner, connectionId } = attempt;
             try {
                 let accountId = owner;
-                if (attempt.anonymous && cloud.accounts) {
-                    const answer = await cloud.accounts.anonymousSignIn(owner);
-                    if (!answer.ok) return answer;
-                    accountId = answer.value;
-                } else if (!attempt.local) {
+                if (!attempt.local) {
                     const finished: DesktopServerSignInResult<null> =
                         await host.signInFinish(attemptId);
                     if (!finished.ok) return finished;

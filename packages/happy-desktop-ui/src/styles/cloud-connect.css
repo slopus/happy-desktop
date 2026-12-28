@@ -29,20 +29,6 @@
     animation: happy-cloud-connect-dissolve 180ms ease both;
 }
 
-/* Leave room for the key notice and the phone option in the sign-in window. */
-.happy-cloud-connect--providers .happy-welcome-screen__body {
-    gap: 16px;
-    padding-block: 20px;
-}
-
-.happy-cloud-connect--providers .happy-welcome-deck {
-    gap: 12px;
-}
-
-.happy-cloud-connect--providers .happy-welcome-deck__stage {
-    zoom: 0.6;
-}
-
 @keyframes happy-cloud-connect-dissolve {
     from {
         opacity: 0;
@@ -504,16 +490,71 @@
     content: "";
 }
 
-.happy-cloud-connect__profiles {
-    max-width: 520px;
+/* A single scrollport keeps each owner beside their servers while the actions
+   to add an account or use this computer stay within reach. */
+.happy-cloud-connect__groups,
+.happy-cloud-connect__group-list,
+.happy-cloud-connect__group {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    width: 100%;
+    color: var(--onboarding-foreground);
+    font-family: var(--happy-font-ui);
 }
-.happy-cloud-connect__profiles .happy-cloud-connect__servers {
-    max-height: max(144px, calc(100cqh - 352px));
+.happy-cloud-connect__groups {
+    width: min(624px, 100%);
+    align-items: center;
 }
-.happy-cloud-connect__profiles .happy-cloud-connect__server {
-    gap: 12px;
-    padding: 12px;
+.happy-cloud-connect__group-list {
+    gap: 24px;
+    max-height: max(180px, calc(100cqh - 304px));
+    overflow-y: auto;
+    padding: 4px;
+}
+.happy-cloud-connect__group {
+    gap: 6px;
     flex: none;
+}
+.happy-cloud-connect__group-heading,
+.happy-cloud-connect__group-status,
+.happy-cloud-connect__group-actions,
+.happy-cloud-connect__group-open {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    line-height: 20px;
+}
+.happy-cloud-connect__group-heading {
+    padding: 0 4px 4px;
+    text-align: left;
+}
+.happy-cloud-connect__group-status {
+    justify-content: space-between;
+    padding: 8px 16px;
+}
+.happy-cloud-connect__group-actions {
+    flex-wrap: wrap;
+    justify-content: center;
+}
+.happy-cloud-connect__group-open {
+    font-weight: 600;
+    gap: 6px;
+}
+.happy-cloud-connect__group-row {
+    min-height: 56px;
+    padding: 8px 16px;
+    cursor: pointer;
+    font-family: inherit;
+}
+.happy-cloud-connect__group-row:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--onboarding-foreground) 14%, transparent);
+}
+.happy-cloud-connect__group-row:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 1px;
 }
 .happy-cloud-connect__account-confirm {
     display: flex;

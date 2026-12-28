@@ -1541,6 +1541,11 @@ function DesktopScreens(props: DesktopRendererProps) {
                                   // to add is Happy Cloud: no need to ask which.
                                   if (desktopLocalSetUp(runtime)) cloudConnect.connectOpen();
                                   props.ways.waysOpen();
+                                  if (!desktopLocalSetUp(runtime))
+                                      cloudConnect.savedServersOpen(
+                                          false,
+                                          () => props.ways.get().open,
+                                      );
                               },
                           },
                       }
@@ -2343,7 +2348,7 @@ function DesktopCloudConnect(props: {
                           },
                       }
                     : {})}
-                {...(localSetUp || remoteUsable
+                {...(localSetUp || (remoteUsable && view.kind !== "accounts")
                     ? {}
                     : { local: { onOpen: props.localHappy.open } })}
                 {...(props.externalOpen ? { onExternalOpen: props.externalOpen } : {})}
@@ -2367,9 +2372,10 @@ function DesktopCloudConnect(props: {
                 onSignIn={props.store.signInStart}
                 onAccountsOpen={props.store.accountsOpen}
                 onAccountAdd={props.store.accountAdd}
-                onAccountPick={props.store.accountPick}
+                onAccountServerOpen={props.store.accountServerOpen}
+                onAccountCreate={props.store.accountCreate}
+                onAccountRetry={props.store.accountRetry}
                 onAccountSignOut={props.store.accountSignOut}
-                onAnonymousSignIn={props.store.anonymousSignIn}
                 onCreate={props.store.serverCreate}
                 onCreateNameChange={props.store.createNameUpdate}
                 onCreateOpen={props.store.createOpen}
@@ -3635,6 +3641,23 @@ if (cloudWebJoinOpened) {
             (cloudConnect !== undefined &&
                 !desktopLocalSetUp(runtimeStore.get()) &&
                 !desktopRemoteUsable(happyAgents.get()));
+        // Offer every saved account on entering the splash. A deliberate Back
+        // keeps the welcome choices visible until the next visit.
+        if (cloudConnect && desktopBridge.happyCloud?.accounts) {
+            let wasShown = false;
+            const wanted = () => welcomeShown() && !cloudInvite?.get() && !ways.get().open;
+            const follow = () => {
+                const shown = welcomeShown();
+                if (shown && !wasShown && wanted()) cloudConnect.savedServersOpen(true, wanted);
+                wasShown = shown;
+            };
+            appDisposers.push(
+                welcome.subscribe(follow),
+                runtimeStore.subscribe(follow),
+                happyAgents.subscribe(follow),
+            );
+            follow();
+        }
         // Which screen is on top, for the screens analytics names. Local setup
         // is read, never subscribed: subscribing it starts setup's machine
         // work, and its own observer says when it changes.

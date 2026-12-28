@@ -551,17 +551,13 @@ export default translation<"pl", typeof en>()({
     cloudConnect: {
         accounts: "Konta Happy",
         addAccount: "Dodaj konto",
-        anonymous: "Kontynuuj anonimowo",
-        anonymousAccount: "Konto anonimowe",
-        keyWarning:
-            "Klucz prywatny zostaje na tym urządzeniu. Utrata jedynej kopii oznacza trwałą utratę dostępu do tego konta.",
-        removeAnonymous: "Usuń konto anonimowe",
-        removeWarning:
-            "Klucz prywatny zostanie usunięty z tego urządzenia. Jeśli to jedyna kopia, na zawsze utracisz dostęp do tego konta.",
         accountSignOutWarning:
             "Nastąpi wylogowanie z tego konta i jego serwerów na tym urządzeniu. Pozostałe konta pozostaną zalogowane.",
-        storageUnavailable:
-            "Bezpieczny magazyn jest niedostępny. Happy nie może zapisać logowania ani utworzyć konta anonimowego.",
+        storageUnavailable: "Bez chronionej pamięci Happy nie może zapisać danych logowania.",
+        serversFailed: "Nie udało się wczytać tych serwerów.",
+        sessionEnded: "Zaloguj się ponownie, aby zobaczyć serwery.",
+        noServers: "Nie ma jeszcze serwerów.",
+        localSetup: "Skonfiguruj ten komputer",
         tryAgainIn: "{error} Spróbuj ponownie za {time}.",
         checking: "Sprawdzanie…",
         taken: "Nazwa {handle} jest zajęta.",

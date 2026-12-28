@@ -567,17 +567,13 @@ export default translation<"fr", typeof en>()({
     cloudConnect: {
         accounts: "Comptes Happy",
         addAccount: "Ajouter un compte",
-        anonymous: "Continuer anonymement",
-        anonymousAccount: "Compte anonyme",
-        keyWarning:
-            "Votre clé privée reste sur cet appareil. Si vous perdez votre seule copie, vous perdrez définitivement l’accès à ce compte.",
-        removeAnonymous: "Retirer le compte anonyme",
-        removeWarning:
-            "La clé privée sera supprimée de cet appareil. Si c’est votre seule copie, vous perdrez définitivement l’accès à ce compte.",
         accountSignOutWarning:
             "Vous serez déconnecté de ce compte et de ses serveurs sur cet appareil. Les autres comptes resteront connectés.",
-        storageUnavailable:
-            "Le stockage sécurisé est indisponible. Happy ne peut pas enregistrer les connexions ni créer de compte anonyme.",
+        storageUnavailable: "Happy ne peut pas enregistrer les connexions sans stockage sécurisé.",
+        serversFailed: "Impossible de charger ces serveurs.",
+        sessionEnded: "Reconnectez-vous pour voir vos serveurs.",
+        noServers: "Aucun serveur pour le moment.",
+        localSetup: "Configurer cet ordinateur",
         tryAgainIn: "{error} Réessayez dans {time}.",
         checking: "Vérification…",
         taken: "{handle} est déjà pris.",

@@ -43,6 +43,8 @@ export interface HappyCloud {
         DesktopServerSignInResult<{
             readonly servers: readonly HappyCloudServer[];
             readonly onboardingChat: boolean;
+            readonly serverWaitlist?: boolean;
+            readonly revision?: number;
         }>
     >;
     /**
@@ -86,7 +88,6 @@ export interface HappyCloud {
     serverSignOut(name: string, connectionId?: string): Promise<void>;
     /** Revokes and forgets the account's session; the servers' own sign-ins stay. */
     accountSignOut(): void;
-    anonymousSignIn(accountId?: string): Promise<DesktopServerSignInResult<string>>;
     /**
      * Signs in to a test account with its login and password, which go to
      * the identity provider and nowhere else; the session is held like one
@@ -393,8 +394,6 @@ export function happyCloudCreate(input: {
     const accountSessionOpen = async (
         idToken: unknown,
         started: number,
-        key?: string,
-        expectedId?: string,
     ): Promise<DesktopServerSignInResult<void>> => {
         let opened: Awaited<ReturnType<typeof sessionOpen>>;
         try {
@@ -408,13 +407,7 @@ export function happyCloudCreate(input: {
         if (!credential || !tokenForServer(credential.accessToken, HAPPY_CLOUD_API_URL))
             return failure({}, "Signing in didn't work.");
         try {
-            const accountId = await accounts.signIn(
-                credential,
-                started,
-                () => true,
-                key,
-                expectedId,
-            );
+            const accountId = await accounts.signIn(credential, started, () => true);
             return { ok: true, value: undefined, accountId };
         } catch {
             return failure({}, "Happy couldn't finish signing in. Try again.");
@@ -496,6 +489,11 @@ export function happyCloudCreate(input: {
             await accountsCall(accountId, "GET", "v1/servers", undefined, (status, json) => {
                 if (status !== 200 || !Array.isArray(json.servers))
                     return failure(json, "Your servers couldn't be read.");
+                // The directory response must belong to the account whose grant we used.
+                const owner = accountId ? accounts?.session(accountId) : undefined;
+                const profile = happyCloudProfileRead(json);
+                if (accountId && (!owner || profile?.id !== accountId))
+                    return failure({}, "Your servers couldn't be read.");
                 const { images } = directory(accountId);
                 images.clear();
                 const servers = json.servers.flatMap((value) => {
@@ -506,7 +504,19 @@ export function happyCloudCreate(input: {
                     if (url !== undefined) images.set(server.id, url);
                     return [server];
                 });
-                return { servers, onboardingChat: json.onboarding_chat === true };
+                return {
+                    servers,
+                    onboardingChat: json.onboarding_chat === true,
+                    ...(owner
+                        ? {
+                              revision: owner.revision,
+                              serverWaitlist:
+                                  typeof json.server_waitlist === "boolean"
+                                      ? json.server_waitlist
+                                      : owner.stored.profile.serverWaitlist === true,
+                          }
+                        : {}),
+                };
             }),
         );
 
@@ -835,14 +845,6 @@ export function happyCloudCreate(input: {
         serverSignOut: (name, connectionId = happyCloudConnectionId(name)) => signOut(connectionId),
         accountSignOut() {
             void signOut(HAPPY_CLOUD_ACCOUNT_ID);
-        },
-        async anonymousSignIn(id) {
-            if (!accounts) return SIGN_IN_REQUIRED;
-            return accounts.anonymousSignIn(id, async (idToken, key, started) => {
-                const answer = await accountSessionOpen(idToken, started, key, id);
-                if (!answer.ok) return answer;
-                return answer.accountId ? { ok: true, value: answer.accountId } : SIGN_IN_REQUIRED;
-            });
         },
         async passwordSignIn(login, password) {
             const started = accounts?.generation() ?? 0;

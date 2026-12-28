@@ -559,17 +559,13 @@ export default translation<"es", typeof en>()({
     cloudConnect: {
         accounts: "Cuentas de Happy",
         addAccount: "Añadir cuenta",
-        anonymous: "Continuar de forma anónima",
-        anonymousAccount: "Cuenta anónima",
-        keyWarning:
-            "Tu clave privada se queda en este dispositivo. Si pierdes la única copia, perderás el acceso a esta cuenta para siempre.",
-        removeAnonymous: "Quitar cuenta anónima",
-        removeWarning:
-            "Se eliminará la clave privada de este dispositivo. Si es la única copia, perderás el acceso a esta cuenta para siempre.",
         accountSignOutWarning:
             "Se cerrará la sesión de esta cuenta y de sus servidores en este dispositivo. Las otras cuentas seguirán conectadas.",
-        storageUnavailable:
-            "El almacenamiento seguro no está disponible. Happy no puede guardar sesiones ni crear una cuenta anónima.",
+        storageUnavailable: "Happy no puede guardar las sesiones sin almacenamiento seguro.",
+        serversFailed: "No se pudieron cargar estos servidores.",
+        sessionEnded: "Vuelve a iniciar sesión para ver tus servidores.",
+        noServers: "Aún no hay servidores.",
+        localSetup: "Configurar este ordenador",
         tryAgainIn: "{error} Vuelve a intentarlo dentro de {time}.",
         checking: "Comprobando…",
         taken: "{handle} ya está en uso.",

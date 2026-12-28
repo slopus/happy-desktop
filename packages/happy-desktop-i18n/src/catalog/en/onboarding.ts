@@ -538,17 +538,13 @@ export default source({
     cloudConnect: {
         accounts: "Happy accounts",
         addAccount: "Add account",
-        anonymous: "Continue anonymously",
-        anonymousAccount: "Anonymous account",
-        keyWarning:
-            "Your private key stays on this device. If you lose your only copy, you’ll permanently lose access to this account.",
-        removeAnonymous: "Remove anonymous account",
-        removeWarning:
-            "This deletes the private key on this device. If it’s your only copy, you’ll permanently lose access to this account.",
         accountSignOutWarning:
             "This signs you out of this account and its servers on this device. Other accounts stay signed in.",
-        storageUnavailable:
-            "Protected storage is unavailable. Happy can’t save sign-ins or create an anonymous account.",
+        storageUnavailable: "Happy can’t save sign-ins without protected storage.",
+        serversFailed: "Couldn’t load these servers.",
+        sessionEnded: "Sign in again to see your servers.",
+        noServers: "No servers yet.",
+        localSetup: "Set up this computer",
         tryAgainIn: "{error} Try again in {time}.",
         checking: "Checking…",
         taken: "{handle} is taken.",
