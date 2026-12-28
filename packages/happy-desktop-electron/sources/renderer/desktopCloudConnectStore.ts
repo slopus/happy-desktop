@@ -404,7 +404,10 @@ export function desktopCloudConnectStoreCreate(input: {
     };
     // Each walk binds its directory operations to one account. A kept server
     // (including a QR grant) already has its own connection and needs no account.
-    const connectionId = (name: string, serverId = known.get(name)?.id): string => {
+    // `known` is declared further down, so it is read in the body: as a parameter's default, the
+    // minifier (Rolldown 1.1.5) renamed it to another file's `known`, and every call threw.
+    const connectionId = (name: string, asked?: string): string => {
+        const serverId = asked ?? known.get(name)?.id;
         if (keptConnection && happyCloudServerNameOf(keptConnection) === name)
             return keptConnection;
         return happyCloudConnectionId(
