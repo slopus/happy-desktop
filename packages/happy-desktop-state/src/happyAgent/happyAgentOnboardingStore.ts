@@ -1707,6 +1707,9 @@ export function happyAgentOnboardingStoreCreate(
                 } else if (input.kind === "bootstrap") {
                     dropped = false;
                     inputReceived(input.bootstrap.onboarding);
+                } else if (input.kind === "reconcile" && input.startup?.onboarding) {
+                    dropped = false;
+                    inputReceived(input.startup.onboarding);
                 } else if (input.kind === "reconcile" || input.update.kind === "event") refresh();
                 else if (input.update.kind === "connected") {
                     publish({ ...snapshot, available: true });

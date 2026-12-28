@@ -1810,6 +1810,8 @@ export interface HappyAgentWorkspaceStore {
      * such as an archived subtask. Materialized on first access.
      */
     agentTitles(): HappyAgentAgentTitlesStore;
+    /** The workspace subscription for a surface searching every task. */
+    readonly taskDirectory?: { subscribe(listener: () => void): () => void };
     /**
      * One workspace's local bridges, for the panel's Devices tab and the control
      * that opens it. Absent where this Happy Agent runs on this computer.
@@ -3161,6 +3163,7 @@ export function happyAgentWorkspaceStoreCreate(
     let rename: HappyAgentRenameSnapshot | undefined;
     let botSettings: HappyAgentBotSettingsSnapshot | undefined;
     let taskBrowseOpen = false;
+    let taskBrowseRelease: (() => void) | undefined;
     let projectArchive: HappyAgentProjectArchiveSnapshot | undefined;
     let groupArchive: HappyAgentGroupArchiveSnapshot | undefined;
     /** Which submission owns the empty-group confirmation. */
@@ -9966,6 +9969,15 @@ export function happyAgentWorkspaceStoreCreate(
         );
     };
 
+    const subscribe = (listener: () => void): (() => void) => {
+        listeners.add(listener);
+        if (listeners.size === 1 && !disposed) start();
+        return () => {
+            listeners.delete(listener);
+            if (listeners.size === 0) stop();
+        };
+    };
+
     return {
         get: () => snapshotStore.getState(),
         panel,
@@ -9975,13 +9987,16 @@ export function happyAgentWorkspaceStoreCreate(
         agentTitles: () => client.agentTitles(),
         deviceBridges: (groupId) => client.deviceBridges(groupId),
         deviceBridgeSupport: () => client.deviceBridgeSupport(),
-        subscribe(listener) {
-            listeners.add(listener);
-            if (listeners.size === 1 && !disposed) start();
-            return () => {
-                listeners.delete(listener);
-                if (listeners.size === 0) stop();
-            };
+        subscribe,
+        taskDirectory: {
+            subscribe(listener) {
+                const release = client.taskDirectoryHold?.();
+                const unsubscribe = subscribe(listener);
+                return () => {
+                    release?.();
+                    unsubscribe();
+                };
+            },
         },
 
         conversationPrefetch: (conversationId) => client.chatPrefetch(conversationId),
@@ -10787,11 +10802,14 @@ export function happyAgentWorkspaceStoreCreate(
         taskBrowseOpen() {
             if (taskBrowseOpen) return;
             taskBrowseOpen = true;
+            taskBrowseRelease = client.taskDirectoryHold?.();
             recompute();
         },
         taskBrowseClose() {
             if (!taskBrowseOpen) return;
             taskBrowseOpen = false;
+            taskBrowseRelease?.();
+            taskBrowseRelease = undefined;
             recompute();
         },
         projectArchive: (projectId) => list.projectArchive(projectId),
@@ -12529,6 +12547,7 @@ export function happyAgentWorkspaceStoreCreate(
             // going away, and a shell nobody can reach again is an orphan.
             unsubscribePanel();
             unsubscribeRecentTabs();
+            taskBrowseRelease?.();
             panel[Symbol.dispose]();
             // Every page closes with the connection: the window's guests are
             // told so through the live list before its listeners go.

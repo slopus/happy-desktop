@@ -10988,7 +10988,7 @@ function HappyAgentCommandPaletteSurface(
         HappyAgentPaletteActions & { workspace: HappyAgentWorkspaceStore },
 ) {
     const workspace = useSyncExternalStore(
-        reactFrameSubscribe(props.workspace),
+        reactFrameSubscribe(props.workspace.taskDirectory ?? props.workspace),
         props.workspace.get,
         props.workspace.get,
     );

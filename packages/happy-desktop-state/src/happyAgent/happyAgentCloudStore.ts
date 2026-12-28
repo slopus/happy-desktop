@@ -187,7 +187,7 @@ export function happyAgentCloudStoreCreate(deps: HappyAgentCloudStoreDeps): Happ
                     const cloud =
                         input.kind === "bootstrap"
                             ? input.bootstrap.cloud
-                            : (await cloudRead()).cloud;
+                            : (input.startup?.cloud ?? (await cloudRead()).cloud);
                     if (active.signal.aborted) return;
                     if (input.kind === "bootstrap") version = undefined;
                     if (!cloud) {

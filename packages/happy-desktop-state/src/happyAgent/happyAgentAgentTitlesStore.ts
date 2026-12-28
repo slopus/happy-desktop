@@ -88,12 +88,12 @@ export function happyAgentAgentTitlesStoreCreate(deps: {
     };
     const agentRead = (agentId: string): void => {
         void deps.client.getAgent(agentId, { signal: reads.signal }).then(
-            ({ agent }) =>
+            ({ agent, taskId }) =>
                 agentSet(agentId, {
                     type: "ready",
                     title: agent.title?.trim() ?? "",
                     archived: agentArchived(agent),
-                    workspaceId: agent.workspaceId,
+                    workspaceId: taskId ?? agent.workspaceId,
                     updatedAt: agent.updatedAt,
                 }),
             (error: unknown) => {

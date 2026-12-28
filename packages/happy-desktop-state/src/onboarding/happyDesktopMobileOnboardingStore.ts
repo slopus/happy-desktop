@@ -143,6 +143,9 @@ export function happyDesktopMobileOnboardingStoreCreate(
                     if (!input.bootstrap.happyIntegration) continue;
                     // A fresh daemon bootstrap establishes a new version baseline.
                     adopt(input.bootstrap.happyIntegration, true);
+                } else if (input.kind === "reconcile" && input.startup?.happyIntegration) {
+                    transportOnline = true;
+                    adopt(input.startup.happyIntegration);
                 } else if (
                     input.kind === "reconcile" ||
                     (input.kind === "update" && input.update.kind === "connected")

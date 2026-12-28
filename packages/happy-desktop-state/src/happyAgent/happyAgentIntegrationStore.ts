@@ -207,7 +207,8 @@ export function happyAgentIntegrationStoreCreate(
                     const integration =
                         input.kind === "bootstrap"
                             ? input.bootstrap.happyIntegration
-                            : (await integrationRead()).integration;
+                            : (input.startup?.happyIntegration ??
+                              (await integrationRead()).integration);
                     if (active.signal.aborted) return;
                     if (input.kind === "bootstrap") version = undefined;
                     if (!integration) {
