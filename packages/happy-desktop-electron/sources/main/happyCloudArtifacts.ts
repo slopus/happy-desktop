@@ -58,7 +58,11 @@ export function happyCloudArtifactClient(
         };
         const response = await attempt(credential.accessToken);
         if (response.status !== 401) return response;
-        const fresh = await remote.refresh(connectionId, credential.accessToken);
+        // Others wait on the same refresh, so giving up on this request leaves it running.
+        const fresh = await Promise.race([
+            remote.refresh(connectionId, credential.accessToken),
+            aborted(request.signal),
+        ]);
         if (
             fresh === undefined ||
             fresh.serverUrl !== credential.serverUrl ||
@@ -135,4 +139,13 @@ export function happyCloudArtifactClient(
             return await open(url.href, options);
         },
     };
+}
+
+/** Fails once `signal` aborts. */
+function aborted(signal: AbortSignal): Promise<never> {
+    return new Promise((_, reject) => {
+        const fail = () => reject(signal.reason as Error);
+        if (signal.aborted) fail();
+        else signal.addEventListener("abort", fail, { once: true });
+    });
 }

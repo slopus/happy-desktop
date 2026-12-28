@@ -656,6 +656,7 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
                 );
             }
             if (response.status === 401 && attempt === 0) {
+                void response.body?.cancel().catch(() => undefined);
                 credential = await deps.sessions.refresh(connectionId, credential.accessToken);
                 continue;
             }

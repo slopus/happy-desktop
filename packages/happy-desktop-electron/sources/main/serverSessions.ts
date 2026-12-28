@@ -267,8 +267,10 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
                 ...init,
                 signal: AbortSignal.timeout(REFRESH_ANSWER_MS),
             });
-            if (response.status >= 500 || response.status === 429)
+            if (response.status >= 500 || response.status === 429) {
+                void response.body?.cancel().catch(() => undefined);
                 throw new TypeError(`The sign-in server answered ${String(response.status)}.`);
+            }
             return response;
         };
     /** Kept sign-ins being refreshed, by connection, until they are held or dropped. */

@@ -11,8 +11,8 @@ const SILENCE_GRACE_MS = 15_000;
 
 /** Told how a watched body goes, by whoever has to give up its connection or its request. */
 export interface CloudStreamListener {
-    /** Bytes arrived. */
-    moved(): void;
+    /** More is being waited for, or it arrived and its reader has not asked for more yet. */
+    reading(waiting: boolean): void;
     /** The body is over: read to its end, given up by its reader, or, with `error`, broken off. */
     ended(error?: unknown): void;
 }
@@ -54,6 +54,7 @@ export function cloudStreamWatch(
                 }, waitMs);
             };
             arm(silenceMs, false);
+            listener?.reading(true);
             try {
                 const part = await reader.read();
                 if (closed) return;
@@ -61,7 +62,7 @@ export function cloudStreamWatch(
                     controller.close();
                     listener?.ended();
                 } else {
-                    listener?.moved();
+                    listener?.reading(false);
                     controller.enqueue(part.value);
                 }
             } catch (error) {

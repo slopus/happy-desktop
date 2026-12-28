@@ -171,8 +171,10 @@ export function happyCloudAccountsCreate(input: {
                 const response = await input.fetch(url, { ...init, credentials: "omit" });
                 // Only a definitive OAuth rejection may end this account. A gateway
                 // or rate limiter can return a JSON body with the same error field.
-                if (!response.ok && response.status !== 400 && response.status !== 401)
+                if (!response.ok && response.status !== 400 && response.status !== 401) {
+                    void response.body?.cancel().catch(() => undefined);
                     throw new Error();
+                }
                 return response;
             },
             signal: AbortSignal.timeout(TIMEOUT_MS),

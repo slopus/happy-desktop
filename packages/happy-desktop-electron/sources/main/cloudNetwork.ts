@@ -6,8 +6,13 @@ type CloudSession = Pick<Session, "fetch" | "resolveProxy" | "closeAllConnection
 
 /** One request, from being sent to the end of its answer's body. */
 interface CloudRequest {
-    /** When something last arrived for it. */
-    movedAt: number;
+    /**
+     * Whether an answer or more of one is being waited for, which a limit here always ends.
+     * Otherwise its reader is busy with what came, or left without a word.
+     */
+    waiting: boolean;
+    /** Since when that is so, or since the last bytes. */
+    since: number;
 }
 
 /** One session, with connections of its own. */
@@ -25,8 +30,8 @@ const READ_MS = 75_000;
 const WRITE_MS = 30_000;
 /** How long an answer that began may go without another byte. */
 const BODY_SILENCE_MS = 30_000;
-/** Longer than any request here stays silent and well: past it, nobody is reading its answer. */
-const LIVE_MS = 90_000;
+/** An answer nobody asked more of for this long was left without a word. */
+const LEFT_MS = 10 * 60_000;
 /** How long requests wait for a session's old connections to be closed. */
 const CLOSE_MS = 1_000;
 
@@ -52,27 +57,30 @@ export interface CloudNetwork {
  */
 export function cloudNetworkCreate(sessionOf: (name: string) => CloudSession): CloudNetwork {
     let current: CloudSlot = { name: "happy-cloud", requests: new Set() };
+    /** A session used again gets a slot of its own, so what is left of its old requests says nothing. */
     const slots = [current];
     /** Settles once the session in use has none of its old connections left. */
     let ready: Promise<unknown> = Promise.resolve();
 
     const idle = (slot: CloudSlot): boolean => {
         for (const request of slot.requests)
-            if (Date.now() - request.movedAt < LIVE_MS) return false;
-        return true;
+            if (!request.waiting && Date.now() - request.since >= LEFT_MS)
+                slot.requests.delete(request);
+        return slot.requests.size === 0;
     };
 
     /** Leaves the session a failed request used, unless another request already did. */
     const slotLeave = (used: CloudSlot): void => {
         if (used !== current) return;
-        const next = slots.find((slot) => slot !== used && idle(slot));
+        const free = slots.findIndex((slot) => slot !== used && idle(slot));
+        const next = slots[free];
         if (!next) {
             current = { name: `happy-cloud-${String(slots.length + 1)}`, requests: new Set() };
             slots.push(current);
             return;
         }
-        current = next;
-        next.requests.clear();
+        current = { name: next.name, requests: new Set() };
+        slots[free] = current;
         ready = Promise.race([
             sessionOf(next.name)
                 .closeAllConnections()
@@ -88,7 +96,7 @@ export function cloudNetworkCreate(sessionOf: (name: string) => CloudSession): C
     ): Promise<Response> => {
         await ready;
         const used = current;
-        const request: CloudRequest = { movedAt: Date.now() };
+        const request: CloudRequest = { waiting: true, since: Date.now() };
         used.requests.add(request);
         const given = new AbortController();
         const timer = setTimeout(
@@ -103,7 +111,7 @@ export function cloudNetworkCreate(sessionOf: (name: string) => CloudSession): C
             if (
                 given.signal.aborted ||
                 connectionFailed(error) ||
-                Date.now() - request.movedAt >= SUSPECT_MS
+                (request.waiting && Date.now() - request.since >= SUSPECT_MS)
             )
                 slotLeave(used);
         };
@@ -113,10 +121,12 @@ export function cloudNetworkCreate(sessionOf: (name: string) => CloudSession): C
                 ...init,
                 signal: asked ? AbortSignal.any([asked, given.signal]) : given.signal,
             });
-            request.movedAt = Date.now();
             return cloudStreamWatch(response, BODY_SILENCE_MS, {
-                moved() {
-                    request.movedAt = Date.now();
+                reading(waiting) {
+                    request.waiting = waiting;
+                    request.since = Date.now();
+                    // One taken for left may be read again.
+                    used.requests.add(request);
                 },
                 ended(error) {
                     used.requests.delete(request);
