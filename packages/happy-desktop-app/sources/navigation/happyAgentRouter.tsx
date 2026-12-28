@@ -1994,21 +1994,24 @@ export function happyAgentRouterCreate(history: HappyAgentRouterHistory = defaul
     router.subscribe("onResolved", (event) => {
         if (event.pathChanged) visit(happyAgentRoutePathParse(event.toLocation.pathname));
     });
-    // A conversation peeked over the page is opened too. An artifact's viewer
-    // says so itself, wherever it shows it.
+    // A conversation or artifact peeked over the page is opened too.
     let peeked: HappyAgentPeekTarget | undefined;
     history.workspacePlace.subscribe(() => {
         const target = history.workspacePlace.get().peek?.target;
         if (target === peeked) return;
         peeked = target;
         const shown = happyAgentRoutePathParse(history.location.pathname);
-        if (target?.kind !== "chat" || !shown || !("happyAgentId" in shown)) return;
-        visit({
-            kind: "chat",
-            happyAgentId: shown.happyAgentId,
-            groupId: target.groupId,
-            chatId: target.agentId,
-        });
+        if (!target || !shown || !("happyAgentId" in shown)) return;
+        const { happyAgentId } = shown;
+        if (target.kind === "chat")
+            visit({
+                kind: "chat",
+                happyAgentId,
+                groupId: target.groupId,
+                chatId: target.agentId,
+            });
+        else if (target.kind === "artifact")
+            visit({ kind: "artifact", happyAgentId, artifactId: target.artifactId });
     });
     return router;
 }
@@ -2444,6 +2447,7 @@ export function happyAgentRouterHappyLinkOpen(
             if (!asPage && side?.happyAgentId === happyAgentId) {
                 side.side.artifactOpen(reference.id as HappyAgentArtifactId, reference.version);
                 side.side.itemSelect(`artifact:${reference.id}`);
+                session.artifacts.opened(reference.id as HappyAgentArtifactId);
             } else if (!asPage && happyAgentRouterWorkspaceBeside(router))
                 artifactBesideOpen({
                     place: router,

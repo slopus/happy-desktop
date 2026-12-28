@@ -89,6 +89,12 @@ export interface HappyAgentArtifacts {
      * recently asked for are kept, like `tabViewer`.
      */
     taskDocuments(taskId: string): HappyAgentArtifactCatalogStore;
+    /**
+     * The person opened an artifact: they followed a link to it or picked it
+     * somewhere. Whoever carries that out says so here; a viewer never does,
+     * as it also shows what a restarted window puts back where it was.
+     */
+    opened(artifactId: HappyAgentArtifactId): void;
     /** The open artifact, its history, and the version on screen. */
     viewer(): HappyAgentArtifactViewerStore;
     /**
@@ -177,8 +183,10 @@ export interface HappyAgentArtifactsDeps {
         artifactId: HappyAgentArtifactId,
         version: number,
     ) => Promise<HappyAgentArtifactSiteOpening>;
-    /** A viewer opened an artifact. */
+    /** The person opened an artifact (`opened`). */
     readonly artifactOpened?: (artifactId: HappyAgentArtifactId) => void;
+    /** A viewer shows an artifact, opened by the person or put back by a restarted window. */
+    readonly artifactShown?: (artifactId: HappyAgentArtifactId) => void;
     /** Where the reader's consent for an app to use memory is kept, on a server that keeps it. */
     readonly memoryAccess?: HappyAgentArtifactMemoryAccessClient;
     /** The team, for who a mention names. */
@@ -233,7 +241,7 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
                 sync: deps.sync,
                 ...(deps.documentInline ? { documentInline: deps.documentInline } : {}),
                 ...(deps.siteOpen ? { siteOpen: deps.siteOpen } : {}),
-                ...(deps.artifactOpened ? { artifactOpened: deps.artifactOpened } : {}),
+                ...(deps.artifactShown ? { artifactShown: deps.artifactShown } : {}),
                 ...(deps.memoryAccess ? { memoryAccess: deps.memoryAccess } : {}),
                 authorsSeen: (authors) => peopleOf().request(authors),
             }),
@@ -394,6 +402,9 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
                 stale[Symbol.dispose]();
             }
             return documents;
+        },
+        opened(artifactId) {
+            if (!disposed) deps.artifactOpened?.(artifactId);
         },
         viewer() {
             return (viewer ??= viewerCreate());

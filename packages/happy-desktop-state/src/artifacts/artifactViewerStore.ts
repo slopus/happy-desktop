@@ -320,8 +320,8 @@ export interface HappyAgentArtifactViewerDeps {
     readonly authorsSeen?: (authors: readonly (HappyAgentArtifactAuthor | null)[]) => void;
     /** The reader's clock, which decides whether the version opened on is recent enough for its diff. */
     readonly now?: () => number;
-    /** The reader opened an artifact: what is new in it is no longer news. */
-    readonly artifactOpened?: (artifactId: HappyAgentArtifactId) => void;
+    /** The viewer shows another artifact: what is new in it is no longer news. */
+    readonly artifactShown?: (artifactId: HappyAgentArtifactId) => void;
     /**
      * Where the reader's consent for an app to use memory is kept. Absent
      * where the server keeps none, and then nothing is asked.
@@ -1054,7 +1054,7 @@ export function happyAgentArtifactViewerStoreCreate(
             snapshot = snapshotEmpty(artifactId, version);
             for (const listener of listeners) listener();
             reconcile();
-            if (artifactId !== undefined) deps.artifactOpened?.(artifactId);
+            if (artifactId !== undefined) deps.artifactShown?.(artifactId);
         },
         versionSelect,
         markdownViewSelect,

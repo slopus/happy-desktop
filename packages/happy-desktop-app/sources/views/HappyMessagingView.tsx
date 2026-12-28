@@ -567,6 +567,8 @@ export function HappyMessagingView(props: {
         /** The artifacts an agent's reply shows as cards, as their titles. */
         readonly inline?: HappyAgentInlineArtifactsStore;
         readonly open: (artifactId: string) => void;
+        /** The person opened one beside the channel, which `open` says itself. */
+        readonly opened: (artifactId: HappyAgentArtifactId) => void;
         readonly instanceId?: string;
         /** The Happy Cloud server's web origin, whose web links name its artifacts too. */
         readonly webOrigin?: string;
@@ -717,6 +719,7 @@ export function HappyMessagingView(props: {
             }
             props.side.store.artifactOpen(artifactId as HappyAgentArtifactId);
             props.side.store.itemSelect(`artifact:${artifactId}`);
+            artifacts.opened(artifactId as HappyAgentArtifactId);
         });
     const serverProjectReferences = use(ServerProjectsContext);
     const references =

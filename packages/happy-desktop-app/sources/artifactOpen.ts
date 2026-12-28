@@ -30,7 +30,12 @@ export function artifactBesideOpen(input: {
     readonly liveOpened?: () => void;
 }): void {
     const { artifacts, panel, artifactId, version } = input;
-    const otherwise = input.otherwise ?? (() => panel.artifactViewOpen(artifactId, version));
+    const otherwise =
+        input.otherwise ??
+        (() => {
+            panel.artifactViewOpen(artifactId, version);
+            artifacts.opened(artifactId);
+        });
     const held = artifacts.titles().get().get(artifactId);
     if (held?.type === "missing" || (held?.type === "ready" && held.status === "deleted")) {
         otherwise();

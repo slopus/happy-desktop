@@ -2033,11 +2033,15 @@ export function happyAgentWorkspaceClientCreate(
                           siteOpen: deps.hostServices.artifactSiteOpen.bind(deps.hostServices),
                       }
                     : {}),
-                artifactOpened: (artifactId) => {
+                artifactShown: (artifactId) => {
                     if (disposed) return;
                     feedOf().subjectSeen({ type: "artifact", id: artifactId });
                     memory.recentTabRemember({ type: "artifact", artifactId });
-                    // Wherever it is shown (its page, the side pane, a peek), it is a visit.
+                },
+                artifactOpened: (artifactId) => {
+                    if (disposed) return;
+                    // Opened, wherever it shows, it is a visit. Shown again by a restarted
+                    // window it is not: that would bring back a row taken out of the sidebar.
                     workspace.sidebarLayout()?.itemVisited(`artifact:${artifactId}`);
                 },
                 // Memory, and an app's consent to change it, is Happy Cloud's.

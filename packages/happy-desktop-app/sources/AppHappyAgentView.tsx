@@ -9193,6 +9193,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                   titles: active.session.artifacts.titles(),
                                   inline: active.session.artifacts.inline(),
                                   open: (artifactId: string) => artifactOpen(active.id, artifactId),
+                                  opened: active.session.artifacts.opened,
                                   ...(active.instanceId === undefined
                                       ? {}
                                       : { instanceId: active.instanceId }),
@@ -13281,8 +13282,10 @@ function HappyMessagingSidePane(props: {
         const item = items.find((candidate) => candidate.id === id);
         if (item === undefined) return;
         store.itemSelect(id);
-        if (item.kind === "artifact") store.artifactOpen(item.artifactId);
-        else if (item.file.kind === "photo" || item.file.kind === "video") store.mediaOpen(item);
+        if (item.kind === "artifact") {
+            store.artifactOpen(item.artifactId);
+            props.artifacts?.opened(item.artifactId);
+        } else if (item.file.kind === "photo" || item.file.kind === "video") store.mediaOpen(item);
         else props.onFileDownload?.(item.file);
     };
     const strip: TabItem[] = [
@@ -14735,8 +14738,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     const taskArtifactBeside =
         taskPanes === undefined
             ? undefined
-            : (artifactId: HappyAgentArtifactId, version?: number) =>
+            : (artifactId: HappyAgentArtifactId, version?: number) => {
                   taskTabOpen({ kind: "artifact", artifactId, version: version ?? null });
+                  props.artifacts?.opened(artifactId);
+              };
     /**
      * Shows a file of the task's tree as a layout tab in the side pane: the
      * one way a cloud task shows a file. False where this is not
@@ -16060,6 +16065,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         conversation.type === "ready" ? conversation.value.compute : undefined,
     );
     const mainToolContext: HappyAgentToolBodyContext = {
+        artifactOpen: (artifactId, version) => {
+            props.workspace.panel.artifactViewOpen(artifactId, version);
+            props.artifacts?.opened(artifactId);
+        },
         externalOpen: props.onExternalLinkOpen,
         store: props.workspace.panel,
         browsersLive: props.workspace.browsersLive,
@@ -16644,12 +16653,14 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                         onSelect: () => {
                                             const made = artifacts.creation().documentCreate(owner);
                                             made?.created.then(
-                                                () =>
+                                                () => {
                                                     add({
                                                         kind: "artifact",
                                                         artifactId: made.artifactId,
                                                         version: null,
-                                                    }),
+                                                    });
+                                                    artifacts.opened(made.artifactId);
+                                                },
                                                 () => undefined,
                                             );
                                         },
@@ -16882,6 +16893,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         if (target.kind === "artifact") {
             // This device's panel keeps what it was showing, open or folded.
             props.workspace.artifactMainOpen(target.artifactId, target.version);
+            props.artifacts?.opened(target.artifactId);
             return;
         }
         if (target.groupId !== openGroup?.id) {
@@ -16917,8 +16929,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 target.kind !== "chat" &&
                 taskSideShown &&
                 peekTabShows(taskSideFront, target)
-            )
+            ) {
                 placeStore.focusUpdate("side");
+                if (target.kind === "artifact") props.artifacts?.opened(target.artifactId);
+            }
             // With the peek off, a plain click opens the thing for real: in the
             // side pane where it can go there, as main otherwise.
             else if (!PEEK_ENABLED) {
@@ -17290,6 +17304,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                                   if (!stillHere()) return;
                                                   panelStore.tabClose(replacing);
                                                   panelStore.artifactViewOpen(made.artifactId);
+                                                  props.artifacts!.opened(made.artifactId);
                                               },
                                               () => undefined,
                                           );
@@ -22457,6 +22472,10 @@ function HappyAgentPanelBody(
                               }
                             : {})}
                         context={{
+                            artifactOpen: (artifactId, version) => {
+                                props.store.artifactViewOpen(artifactId, version);
+                                props.artifacts?.artifacts.opened(artifactId);
+                            },
                             externalOpen: props.externalOpen,
                             store: props.store,
                             browsersLive: props.workspace.browsersLive,
@@ -23280,6 +23299,8 @@ function HappyAgentTaskBrowserView(props: {
 
 /** What a tab's body needs besides the tab, the same in either strip. */
 type HappyAgentToolBodyContext = {
+    /** Shows an artifact a chat tab links to in the panel. */
+    readonly artifactOpen: (artifactId: HappyAgentArtifactId, version?: number) => void;
     /** Opens a web page in the machine's browser. */
     readonly externalOpen: (url: string) => void;
     readonly store: HappyAgentPanelStore;
@@ -23456,7 +23477,7 @@ function happyAgentToolTabBody(
     if (tab.kind === "chat")
         return (
             <HappyAgentPanelChatSurface
-                artifactOpen={context.store.artifactViewOpen}
+                artifactOpen={context.artifactOpen}
                 chat={context.store.chat(tab.id)}
                 externalOpen={context.externalOpen}
             />
