@@ -804,6 +804,8 @@ export default translation<"zh-Hans", typeof en>()({
         ok: "好",
         answerNotSent: "你的回答未发送",
         failed: "失败",
+        chartExpand: "展开图表",
+        chartCollapse: "收起图表",
         code: "代码",
         copyCode: "拷贝代码",
     },

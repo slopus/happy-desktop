@@ -809,6 +809,8 @@ export default source({
         ok: "OK",
         answerNotSent: "Your answer wasn’t sent",
         failed: "Failed",
+        chartExpand: "Expand chart",
+        chartCollapse: "Collapse chart",
         code: "Code",
         copyCode: "Copy code",
     },

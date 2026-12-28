@@ -28,24 +28,26 @@ import {
     genUiFormInputs,
 } from "./genUiForm";
 import type { HappyAgentGenUiActionResult } from "happy-desktop-state";
-import type {
-    GenUiAction,
-    GenUiIconName,
-    GenUiActionType,
-    GenUiInputImage,
-    GenUiBox,
-    GenUiButton,
-    GenUiGrid,
-    GenUiImage,
-    GenUiMarker,
-    GenUiPress,
-    GenUiRenderDocument,
-    GenUiRenderNode,
-    GenUiScroll,
-    GenUiSpark,
-    GenUiText,
-    GenUiTone,
-    GenUiViewerItem,
+import {
+    genUiMaxHeights,
+    type GenUiAction,
+    type GenUiIconName,
+    type GenUiActionType,
+    type GenUiInputImage,
+    type GenUiBox,
+    type GenUiButton,
+    type GenUiGrid,
+    type GenUiImage,
+    type GenUiMarker,
+    type GenUiPress,
+    type GenUiRenderDocument,
+    type GenUiRenderNode,
+    type GenUiScroll,
+    type GenUiSpark,
+    type GenUiText,
+    type GenUiTone,
+    type GenUiViewerItem,
+    type GenUiShape,
 } from "./genUiRender";
 import { t } from "happy-desktop-i18n";
 
@@ -384,6 +386,7 @@ function Picture(props: { node: GenUiImage }) {
         <span
             className="gen-ui-image"
             data-happy-desktop-ui="gen-ui-image"
+            data-max-height={node.maxHeight}
             data-role={node.role}
             data-shape={node.shape}
             style={placeholder ? { backgroundImage: `url("${placeholder}")` } : undefined}
@@ -413,6 +416,7 @@ function Picture(props: { node: GenUiImage }) {
         <button
             aria-label={node.alt}
             className="gen-ui-image-open"
+            data-max-height={node.maxHeight}
             data-role={node.role}
             data-shape={node.shape}
             onClick={(event) => host.viewerOpen(node.key, viewer, event.currentTarget)}
@@ -425,13 +429,36 @@ function Picture(props: { node: GenUiImage }) {
 
 /* ---- Containers ------------------------------------------------------------ */
 
+/* Width over height of a tile of each shape, as `gen-ui.css` draws it. */
+const shapeRatio = { landscape: 3 / 2, square: 1, portrait: 3 / 4 } as const;
+
+/**
+ * The width at which a mosaic of `count` tiles stands `height` tall, its 2px
+ * seams included: a capped mosaic narrows to it, so its tiles keep their shape.
+ */
+function mosaicWidth(count: number, shape: GenUiShape, height: number): number {
+    const ratio = shapeRatio[shape];
+    if (count <= 1) return height * (shape === "landscape" ? 16 / 9 : ratio);
+    if (count === 2) return height * 2 * ratio + 2;
+    // The large tile is 4:3 and two thirds of the row.
+    if (count === 3) return height * 2 + 2;
+    if (count === 4) return (height - 2) * ratio + 2;
+    // Two tiles over three: (w - 2) / 2 and (w - 4) / 3 wide.
+    return ((height - 2) * 6 * ratio + 14) / 5;
+}
+
 /**
  * The tiles of a mosaic by count: 1 alone, 2 side by side, 3 one large beside
  * two stacked, 4 as 2 × 2, 5 as two over three. The compiler gives the tiles;
  * this arrangement is the platform's.
  */
 function Mosaic(props: { node: GenUiBox; tiles: readonly ReactNode[] }) {
-    const tiles = props.tiles;
+    const { node, tiles } = props;
+    const first = node.children[0];
+    const maxWidth =
+        node.maxHeight && first?.type === "image"
+            ? mosaicWidth(tiles.length, first.shape, genUiMaxHeights[node.maxHeight])
+            : undefined;
     const rows =
         tiles.length >= 5
             ? [tiles.slice(0, 2), tiles.slice(2, 5)]
@@ -443,6 +470,7 @@ function Mosaic(props: { node: GenUiBox; tiles: readonly ReactNode[] }) {
             className="gen-ui-mosaic"
             data-count={Math.min(tiles.length, 5)}
             data-happy-desktop-ui="gen-ui-mosaic"
+            style={maxWidth === undefined ? undefined : { maxWidth }}
         >
             {tiles.length === 3 ? (
                 <div className="gen-ui-mosaic__row" data-layout="feature">
@@ -694,6 +722,7 @@ function ScrollView(props: { node: GenUiScroll }) {
         <div
             className="gen-ui-scroll"
             data-happy-desktop-ui="gen-ui-scroll"
+            data-max-height={node.maxHeight}
             data-shape={node.shape}
         >
             <div
@@ -1206,6 +1235,7 @@ export function GenUiRenderView(props: GenUiRenderViewProps) {
                     className="gen-ui"
                     data-compact={compact ? "" : undefined}
                     data-happy-desktop-ui="gen-ui"
+                    data-in-card={props.inCard ? "" : undefined}
                     ref={(element) => {
                         if (!element) return;
                         /* `switch` draws its compact layout below the regular width. */

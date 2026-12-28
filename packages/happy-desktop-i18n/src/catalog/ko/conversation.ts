@@ -808,6 +808,8 @@ export default translation<"ko", typeof en>()({
         ok: "확인",
         answerNotSent: "답변을 보내지 못했어요",
         failed: "실패",
+        chartExpand: "차트 확대",
+        chartCollapse: "차트 축소",
         code: "코드",
         copyCode: "코드 복사",
     },

@@ -933,6 +933,8 @@ export default translation<"ru", typeof en>()({
         ok: "ОК",
         answerNotSent: "Ответ не отправлен",
         failed: "Ошибка",
+        chartExpand: "Развернуть график",
+        chartCollapse: "Свернуть график",
         code: "Код",
         copyCode: "Копировать код",
     },

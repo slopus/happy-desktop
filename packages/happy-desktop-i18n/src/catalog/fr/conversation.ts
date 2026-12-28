@@ -903,6 +903,8 @@ export default translation<"fr", typeof en>()({
         ok: "OK",
         answerNotSent: "Votre réponse n’a pas été envoyée",
         failed: "Échec",
+        chartExpand: "Agrandir le graphique",
+        chartCollapse: "Réduire le graphique",
         code: "Code",
         copyCode: "Copier le code",
     },

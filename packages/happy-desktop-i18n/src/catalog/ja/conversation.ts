@@ -811,6 +811,8 @@ export default translation<"ja", typeof en>()({
         ok: "OK",
         answerNotSent: "回答は送信されませんでした",
         failed: "失敗",
+        chartExpand: "グラフを拡大",
+        chartCollapse: "グラフを縮小",
         code: "コード",
         copyCode: "コードをコピー",
     },

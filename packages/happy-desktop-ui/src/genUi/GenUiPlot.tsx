@@ -1,5 +1,13 @@
 import { useId, useState, type ReactElement } from "react";
-import type { GenUiPlot as GenUiPlotNode, GenUiPlotColor } from "./genUiRender";
+import { t } from "happy-desktop-i18n";
+import { Button } from "../Button";
+import { useMessageListDisclosureAnchor } from "../messageListDisclosureAnchor";
+import { Ionicon } from "../vectorIcons/VectorIcon";
+import {
+    genUiMaxHeights,
+    type GenUiPlot as GenUiPlotNode,
+    type GenUiPlotColor,
+} from "./genUiRender";
 import { genUiChartAxis, genUiChartGrid, genUiPlotPaint as paint } from "./genUiTheme";
 
 /*
@@ -9,8 +17,16 @@ import { genUiChartAxis, genUiChartGrid, genUiPlotPaint as paint } from "./genUi
  * from a viewBox, so axis type stays 12px and strokes stay one pixel at any
  * column width. The box reserves its height from its aspect (2:1 at 560px and
  * wider, 16:10 below) before the first measurement, so nothing below it moves
- * when the drawing arrives.
+ * when the drawing arrives. A `maxHeight` caps that box until the person
+ * expands the plot; every value is drawn either way.
  */
+
+/** A cartesian plot's height at a width, before any cap. */
+const plotHeight = (width: number) => Math.round(width >= 560 ? width / 2 : (width * 10) / 16);
+/** A donut's ring, before any cap. */
+const DONUT_SIZE = 200;
+/** The least a chart must grow for a control that expands it to be worth drawing. */
+const EXPAND_MIN = 24;
 
 function useMeasuredWidth() {
     const [width, setWidth] = useState(0);
@@ -42,10 +58,9 @@ const FIGURE_WIDTH = 7;
 
 type Axis = NonNullable<GenUiPlotNode["y"]>;
 
-function CartesianPlot(props: { plot: GenUiPlotNode; axis: Axis; width: number }) {
-    const { plot, axis, width } = props;
+function CartesianPlot(props: { plot: GenUiPlotNode; axis: Axis; width: number; height: number }) {
+    const { plot, axis, width, height } = props;
     const gradientId = useId();
-    const height = Math.round(width >= 560 ? width / 2 : (width * 10) / 16);
     const categories = Math.max(plot.x.length, 1);
     const stacked = plot.stacked && plot.kind !== "line";
     const value = (series: number, index: number): number | null =>
@@ -248,13 +263,12 @@ function CartesianPlot(props: { plot: GenUiPlotNode; axis: Axis; width: number }
     );
 }
 
-function Donut(props: { plot: GenUiPlotNode }) {
-    const { plot } = props;
+function Donut(props: { plot: GenUiPlotNode; size: number }) {
+    const { plot, size } = props;
     const slices = (plot.slices ?? []).filter((slice) => slice.value > 0);
     const total = slices.reduce((sum, slice) => sum + slice.value, 0);
-    const size = 200;
     const outer = size / 2;
-    const thickness = 28;
+    const thickness = Math.round(size * 0.14);
     const radius = outer - thickness / 2;
     const circumference = 2 * Math.PI * radius;
     /* Slices meet on a 2px seam of the surface, drawn as a gap in the stroke. */
@@ -266,7 +280,11 @@ function Donut(props: { plot: GenUiPlotNode }) {
     const legend = plot.legend ?? [];
     return (
         <div className="gen-ui-plot__donut" data-happy-desktop-ui="gen-ui-plot-donut">
-            <div className="gen-ui-plot__donut-figure" style={{ width: size, height: size }}>
+            <div
+                className="gen-ui-plot__donut-figure"
+                data-small={size < DONUT_SIZE ? "" : undefined}
+                style={{ width: size, height: size }}
+            >
                 <svg aria-hidden="true" height={size} viewBox={`0 0 ${size} ${size}`} width={size}>
                     <circle
                         className="gen-ui-plot__donut-track"
@@ -323,8 +341,15 @@ function Donut(props: { plot: GenUiPlotNode }) {
 export function GenUiPlot(props: { plot: GenUiPlotNode }) {
     const { plot } = props;
     const [width, measure] = useMeasuredWidth();
+    const [expanded, setExpanded] = useState(false);
+    const disclosureAnchor = useMessageListDisclosureAnchor();
     const axis = plot.y;
-    return (
+    const donut = plot.kind === "donut";
+    const full = donut ? DONUT_SIZE : plotHeight(width);
+    const most = plot.maxHeight ? genUiMaxHeights[plot.maxHeight] : undefined;
+    const capped = most !== undefined && !expanded;
+    const height = capped ? Math.min(most, full) : full;
+    const figure = (
         <figure
             aria-label={plot.summary}
             className="gen-ui-plot"
@@ -332,7 +357,7 @@ export function GenUiPlot(props: { plot: GenUiPlotNode }) {
             data-kind={plot.kind}
             role="img"
         >
-            {plot.kind !== "donut" && plot.legend && plot.legend.length > 0 ? (
+            {!donut && plot.legend && plot.legend.length > 0 ? (
                 <div className="gen-ui-plot__legend" data-happy-desktop-ui="gen-ui-plot-legend">
                     {plot.legend.map((row, index) => (
                         <span className="gen-ui-plot__legend-item" key={index}>
@@ -342,13 +367,51 @@ export function GenUiPlot(props: { plot: GenUiPlotNode }) {
                     ))}
                 </div>
             ) : null}
-            {plot.kind === "donut" ? (
-                <Donut plot={plot} />
+            {donut ? (
+                <Donut plot={plot} size={height} />
             ) : axis ? (
-                <div className="gen-ui-plot__frame" ref={measure}>
-                    {width > 0 ? <CartesianPlot axis={axis} plot={plot} width={width} /> : null}
+                <div
+                    className="gen-ui-plot__frame"
+                    ref={measure}
+                    style={capped ? { maxHeight: most } : undefined}
+                >
+                    {width > 0 ? (
+                        <CartesianPlot axis={axis} height={height} plot={plot} width={width} />
+                    ) : null}
                 </div>
             ) : null}
         </figure>
+    );
+    if (most === undefined) return figure;
+    /* The control stands outside the figure, whose `img` role hides what is in
+       it from assistive technology. It is there only where the cap bites. */
+    return (
+        <div className="gen-ui-plot-capped" data-happy-desktop-ui="gen-ui-plot-capped">
+            {figure}
+            {full - most >= EXPAND_MIN ? (
+                <span className="gen-ui-plot-capped__toggle">
+                    <Button
+                        aria-expanded={expanded}
+                        aria-label={
+                            expanded
+                                ? t().conversation.genUiRender.chartCollapse
+                                : t().conversation.genUiRender.chartExpand
+                        }
+                        iconOnly
+                        onClick={(event) => {
+                            disclosureAnchor?.(event.currentTarget);
+                            setExpanded(!expanded);
+                        }}
+                        size="small"
+                        variant="secondary"
+                    >
+                        <Ionicon
+                            name={expanded ? "contract-outline" : "expand-outline"}
+                            size={14}
+                        />
+                    </Button>
+                </span>
+            ) : null}
+        </div>
     );
 }

@@ -886,6 +886,8 @@ export default translation<"pt", typeof en>()({
         ok: "OK",
         answerNotSent: "Sua resposta não foi enviada",
         failed: "Falhou",
+        chartExpand: "Ampliar gráfico",
+        chartCollapse: "Reduzir gráfico",
         code: "Código",
         copyCode: "Copiar código",
     },

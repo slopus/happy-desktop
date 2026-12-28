@@ -410,9 +410,10 @@
     max-width: none;
 }
 
-/* Text laid straight on the reply reads as the reply: the chat's paragraph type. */
-.gen-ui > .gen-ui-text[data-role="body"],
-.gen-ui > .gen-ui-box:not([data-role="card"]) > .gen-ui-text[data-role="body"] {
+/* Text laid straight on the reply reads as the reply: the chat's paragraph type.
+   Inside a host's card (a widget, an activity) it is that card's body text. */
+.gen-ui:not([data-in-card]) > .gen-ui-text[data-role="body"],
+.gen-ui:not([data-in-card]) > .gen-ui-box:not([data-role="card"]) > .gen-ui-text[data-role="body"] {
     font-size: 16px;
     line-height: 24px;
 }
@@ -762,6 +763,35 @@
     max-width: none;
 }
 
+/* `maxHeight`: each step's height, as `genUiMaxHeights` has it. */
+.gen-ui [data-max-height="short"] {
+    --gen-ui-max-height: 120px;
+}
+
+.gen-ui [data-max-height="medium"] {
+    --gen-ui-max-height: 200px;
+}
+
+.gen-ui [data-max-height="tall"] {
+    --gen-ui-max-height: 360px;
+}
+
+/* A capped figure narrows by its shape, as at the platform's own cap. */
+:is(
+    .gen-ui-image,
+    .gen-ui-image-open
+)[data-role="figure"][data-shape="landscape"][data-max-height] {
+    max-width: calc(var(--gen-ui-max-height) * 3 / 2);
+}
+
+:is(.gen-ui-image, .gen-ui-image-open)[data-role="figure"][data-shape="square"][data-max-height] {
+    max-width: var(--gen-ui-max-height);
+}
+
+:is(.gen-ui-image, .gen-ui-image-open)[data-role="figure"][data-shape="portrait"][data-max-height] {
+    max-width: calc(var(--gen-ui-max-height) * 3 / 4);
+}
+
 .gen-ui-image[data-role="thumb"] {
     flex: none;
     width: 40px;
@@ -870,10 +900,27 @@
     flex: 1 1 auto;
 }
 
+/* Under a `maxHeight` the cards narrow until their pictures fit it. */
+.gen-ui-scroll[data-max-height] {
+    --gen-ui-scroll-card-most: calc(var(--gen-ui-max-height) * 3 / 2);
+}
+
+.gen-ui-scroll[data-max-height][data-shape="square"] {
+    --gen-ui-scroll-card-most: var(--gen-ui-max-height);
+}
+
+.gen-ui-scroll[data-max-height][data-shape="portrait"] {
+    --gen-ui-scroll-card-most: calc(var(--gen-ui-max-height) * 3 / 4);
+}
+
+.gen-ui-scroll[data-max-height] .gen-ui-scroll__item {
+    max-width: var(--gen-ui-scroll-card-most);
+}
+
 /* The arrows float over the pictures' middle, just inside the column. A
    landscape picture is 3:2 of a card's width, so its middle is a third of it. */
 .gen-ui-scroll__arrow {
-    --gen-ui-scroll-card: calc((100cqw - 3 * 12px) / 3.25);
+    --gen-ui-scroll-card: min((100cqw - 3 * 12px) / 3.25, var(--gen-ui-scroll-card-most, 100cqw));
     display: flex;
     position: absolute;
     top: calc(var(--gen-ui-scroll-card) / 3 - 14px);
@@ -1080,6 +1127,29 @@ button.gen-ui-press[data-role="tile"]:hover:not(:disabled) .gen-ui-image {
     container-type: inline-size;
 }
 
+/* A plot under a `maxHeight`, and the control that expands it: over the plot's
+   top trailing corner, so it takes no room and showing it moves nothing. */
+.gen-ui-plot-capped {
+    display: flex;
+    position: relative;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.gen-ui-plot-capped__toggle {
+    display: flex;
+    position: absolute;
+    top: 0;
+    right: 0;
+    opacity: 0;
+    transition: opacity 120ms var(--happy-motion-ease-out);
+}
+
+.gen-ui-plot-capped:hover > .gen-ui-plot-capped__toggle,
+.gen-ui-plot-capped__toggle:focus-within {
+    opacity: 1;
+}
+
 .gen-ui-plot__legend {
     display: flex;
     flex-wrap: wrap;
@@ -1214,6 +1284,17 @@ button.gen-ui-press[data-role="tile"]:hover:not(:disabled) .gen-ui-image {
     color: var(--text-secondary);
     font-size: 13px;
     line-height: 18px;
+}
+
+/* A capped ring leaves its total less room. */
+.gen-ui-plot__donut-figure[data-small] .gen-ui-plot__donut-value {
+    font-size: 18px;
+    line-height: 22px;
+}
+
+.gen-ui-plot__donut-figure[data-small] .gen-ui-plot__donut-label {
+    font-size: 12px;
+    line-height: 16px;
 }
 
 .gen-ui-plot__donut-legend {

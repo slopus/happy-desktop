@@ -763,19 +763,45 @@
                 },
                 {
                     "object": {
-                        "type": { "type": { "const": "handbook_apply" }, "required": true },
+                        "type": {
+                            "type": {
+                                "const": "handbook_apply"
+                            },
+                            "required": true
+                        },
                         "pages": {
                             "type": {
                                 "array": {
                                     "object": {
-                                        "itemId": { "type": "string", "required": true },
-                                        "seq": { "type": "number", "required": true },
-                                        "baseRevision": { "type": "number" },
-                                        "title": { "type": "string", "required": true },
-                                        "description": { "type": "string", "required": true },
-                                        "alwaysInContext": { "type": "boolean", "required": true },
-                                        "private": { "type": "boolean" },
-                                        "security": { "type": "boolean" }
+                                        "itemId": {
+                                            "type": "string",
+                                            "required": true
+                                        },
+                                        "seq": {
+                                            "type": "number",
+                                            "required": true
+                                        },
+                                        "baseRevision": {
+                                            "type": "number"
+                                        },
+                                        "title": {
+                                            "type": "string",
+                                            "required": true
+                                        },
+                                        "description": {
+                                            "type": "string",
+                                            "required": true
+                                        },
+                                        "alwaysInContext": {
+                                            "type": "boolean",
+                                            "required": true
+                                        },
+                                        "private": {
+                                            "type": "boolean"
+                                        },
+                                        "security": {
+                                            "type": "boolean"
+                                        }
                                     }
                                 },
                                 "min": 1,
@@ -944,6 +970,12 @@
                 "grow": {
                     "type": "boolean",
                     "description": "Take the remaining space in a parent row."
+                },
+                "maxHeight": {
+                    "type": {
+                        "enum": ["short", "medium", "tall"]
+                    },
+                    "description": "The tallest it is drawn, as a step the platform sizes: about 120, 200 or 360pt. Only for a `mosaic`, which narrows to keep its tiles' shape."
                 }
             }
         },
@@ -1005,6 +1037,12 @@
                     },
                     "description": "Shape of the cards' images. The platform decides card width, how many are visible, peeking and edge bleed from it.",
                     "default": "landscape"
+                },
+                "maxHeight": {
+                    "type": {
+                        "enum": ["short", "medium", "tall"]
+                    },
+                    "description": "The tallest it is drawn, as a step the platform sizes: about 120, 200 or 360pt. Caps the cards' images; the cards narrow with them."
                 }
             }
         },
@@ -1233,6 +1271,12 @@
                         }
                     },
                     "description": "Tapping opens the host image viewer at this index of the group."
+                },
+                "maxHeight": {
+                    "type": {
+                        "enum": ["short", "medium", "tall"]
+                    },
+                    "description": "The tallest it is drawn, as a step the platform sizes: about 120, 200 or 360pt. Only for a `figure`, which narrows to keep its shape."
                 }
             }
         },
@@ -1702,6 +1746,12 @@
                     "type": "string",
                     "description": "Text alternative for screen readers.",
                     "required": true
+                },
+                "maxHeight": {
+                    "type": {
+                        "enum": ["short", "medium", "tall"]
+                    },
+                    "description": "The tallest it is drawn, as a step the platform sizes: about 120, 200 or 360pt. Caps the plot with its axis labels, or a donut's ring. Where it makes the plot noticeably shorter, the client offers to expand it in place."
                 }
             }
         },

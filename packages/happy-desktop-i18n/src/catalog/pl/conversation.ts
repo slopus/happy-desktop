@@ -934,6 +934,8 @@ export default translation<"pl", typeof en>()({
         ok: "OK",
         answerNotSent: "Nie wysłano odpowiedzi",
         failed: "Niepowodzenie",
+        chartExpand: "Powiększ wykres",
+        chartCollapse: "Zmniejsz wykres",
         code: "Kod",
         copyCode: "Kopiuj kod",
     },

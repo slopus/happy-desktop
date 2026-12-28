@@ -323,6 +323,16 @@ export type GenUiPlotColor = number | "muted" | GenUiColorName;
 
 type Keyed = { readonly key: string };
 
+/** The tallest an author lets something be drawn: a step whose size is the platform's. */
+export type GenUiMaxHeight = "short" | "medium" | "tall";
+
+/** Each step's height in CSS pixels; `gen-ui.css` holds the same three. */
+export const genUiMaxHeights: Readonly<Record<GenUiMaxHeight, number>> = {
+    short: 120,
+    medium: 200,
+    tall: 360,
+};
+
 export type GenUiBox = Keyed & {
     readonly type: "box";
     readonly direction: "column" | "row";
@@ -336,6 +346,8 @@ export type GenUiBox = Keyed & {
     readonly divide: "none" | "full" | "inset";
     readonly leading: "none" | "icon" | "thumb" | "number";
     readonly grow: boolean;
+    /** Only a `mosaic` heeds it. */
+    readonly maxHeight?: GenUiMaxHeight;
     readonly children: readonly GenUiRenderNode[];
 };
 
@@ -353,6 +365,8 @@ export type GenUiGrid = Keyed & {
 export type GenUiScroll = Keyed & {
     readonly type: "scroll";
     readonly shape: GenUiShape;
+    /** Caps the cards' pictures. */
+    readonly maxHeight?: GenUiMaxHeight;
     readonly children: readonly GenUiRenderNode[];
 };
 
@@ -390,6 +404,8 @@ export type GenUiImage = Keyed & {
     readonly alt: string;
     readonly shape: GenUiShape;
     readonly role: "figure" | "tile" | "thumb" | "cover";
+    /** Only a `figure` heeds it. */
+    readonly maxHeight?: GenUiMaxHeight;
     readonly overlay?: string;
     readonly viewer?: { readonly group: string; readonly index: number };
 };
@@ -472,6 +488,8 @@ export type GenUiPlot = Keyed & {
         readonly share?: string;
     }[];
     readonly center?: { readonly value: string; readonly label: string };
+    /** Caps the plot until the person expands it. */
+    readonly maxHeight?: GenUiMaxHeight;
     readonly summary: string;
 };
 
@@ -994,6 +1012,12 @@ function span(value: unknown): GenUiSpan | undefined {
     };
 }
 
+/** The `maxHeight` field, absent when the document gives none this client knows. */
+function maxHeight(value: unknown): { readonly maxHeight?: GenUiMaxHeight } {
+    const step = oneOf(value, ["short", "medium", "tall"] as const);
+    return step ? { maxHeight: step } : {};
+}
+
 function plotColor(value: unknown): GenUiPlotColor | undefined {
     if (value === "muted") return "muted";
     const name = oneOf(value, genUiColorNames);
@@ -1102,6 +1126,7 @@ function element(walk: Walk, key: string, source: Json | undefined): GenUiRender
                 leading:
                     oneOf(props.leading, ["none", "icon", "thumb", "number"] as const) ?? "none",
                 grow: props.grow === true,
+                ...maxHeight(props.maxHeight),
                 children: children(),
             };
         case "grid": {
@@ -1124,7 +1149,13 @@ function element(walk: Walk, key: string, source: Json | undefined): GenUiRender
         }
         case "scroll": {
             const shape = oneOf(props.shape, shapes) ?? "landscape";
-            return { key, type: "scroll", shape, children: children() };
+            return {
+                key,
+                type: "scroll",
+                shape,
+                ...maxHeight(props.maxHeight),
+                children: children(),
+            };
         }
         case "switch": {
             const slots = record(source.slots);
@@ -1216,6 +1247,7 @@ function element(walk: Walk, key: string, source: Json | undefined): GenUiRender
                 alt,
                 shape,
                 role: oneOf(props.role, ["figure", "tile", "thumb", "cover"] as const) ?? "figure",
+                ...maxHeight(props.maxHeight),
                 ...(overlay === undefined ? {} : { overlay }),
                 ...(group !== undefined && index !== undefined && Number.isInteger(index)
                     ? { viewer: { group, index } }
@@ -1509,6 +1541,7 @@ function plot(key: string, props: Json): GenUiPlot | undefined {
         ...(centerValue !== undefined && centerLabel !== undefined
             ? { center: { value: centerValue, label: centerLabel } }
             : {}),
+        ...maxHeight(props.maxHeight),
         summary,
     };
 }
