@@ -102,6 +102,14 @@ export interface HappyAgentRouterHistory extends RouterHistory {
      * the window stood on it. Answers whether the stack changed.
      */
     placeForget(place: HappyAgentRoute): boolean;
+    /** Removes every remembered place that matches, as `placeForget` does one place's. */
+    placesForget(matches: (place: HappyAgentRoute) => boolean): boolean;
+    /**
+     * Whether the window itself put the place on screen, not the person: a
+     * restarted window back where it was, or the nearest survivor of a place
+     * that was closed. Showing it is no visit to it.
+     */
+    placeUnasked(): boolean;
     /**
      * Removes every place in one connection, as when its sign-in ended and
      * nothing of it may stay on this machine. A reader standing in one lands
@@ -231,6 +239,7 @@ export function happyAgentHistoryCreate(
     // `entries`; an inner entry repeats its page's route.
     let inners: (HappyAgentWorkspaceInner | undefined)[] = entries.map(() => undefined);
     let index = initial.index;
+    let unasked = asked === undefined && opened === undefined;
     // Where each closed peek was left, so Forward reopens it there.
     const peeksLeftAt = new Map<HappyAgentPeekId, number>();
 
@@ -542,6 +551,7 @@ export function happyAgentHistoryCreate(
 
     /** Back or Forward by `step`, stepping over inner places that went. */
     const traverse = (step: number): void => {
+        unasked = false;
         stepsApply(
             happyAgentPlaceTraverseSteps(placeStack(), step, place.placeExists, (peekId) =>
                 peeksLeftAt.get(peekId),
@@ -591,6 +601,7 @@ export function happyAgentHistoryCreate(
         go: (step) => traverse(step),
         pushState: (path, state) => {
             const route = routeOf(path);
+            unasked = false;
             // Choosing what is already on screen is not another visit. Keep
             // the router's newest location state without growing the stack.
             if (happyAgentRouteSame(entries[index], route)) {
@@ -651,6 +662,8 @@ export function happyAgentHistoryCreate(
         },
         replaceState: (path, state) => {
             const replaced = routeOf(path);
+            // A place put back may be readdressed as it opens, and is still the same one.
+            if (!happyAgentRouteEntrySame(entries[index], replaced)) unasked = false;
             // A place inside the page keeps its route in step with the page;
             // another page in its stead leaves those places behind.
             if (inners[index] !== undefined) {
@@ -705,6 +718,7 @@ export function happyAgentHistoryCreate(
                 event.signal.addEventListener("abort", () => landingFail(own), { once: true });
                 const step = at - index;
                 index = at;
+                unasked = false;
                 persist();
                 history.notify({ index: step, type: "GO" });
                 return;
@@ -788,6 +802,7 @@ export function happyAgentHistoryCreate(
 
             // This committed browser entry predates this history instance or
             // came from an outside hash write. Adopt its real key directly.
+            unasked = false;
             const same = happyAgentRouteSame(entries[index], route);
             if (index < entries.length - 1) {
                 entries.splice(index + 1);
@@ -881,6 +896,7 @@ export function happyAgentHistoryCreate(
             if (at <= index) keptIndex = keptEntries.length - 1;
         }
         if (keptEntries.length === entries.length) return false;
+        if (standingRemoved) unasked = true;
         entries = keptEntries;
         states = keptStates;
         inners = keptInners;
@@ -1015,6 +1031,9 @@ export function happyAgentHistoryCreate(
             ),
         placeForget: (place: HappyAgentRoute): boolean =>
             forget((route) => happyAgentRouteEntrySame(place, route), HAPPY_AGENT_ROUTE_HOME),
+        placesForget: (matches: (place: HappyAgentRoute) => boolean): boolean =>
+            forget(matches, HAPPY_AGENT_ROUTE_HOME),
+        placeUnasked: (): boolean => unasked,
         connectionForget: (happyAgentId: string): boolean =>
             forget(
                 (route) => happyAgentRouteInConnection(route, happyAgentId),

@@ -65,6 +65,7 @@ import type {
     HappyAgentFileTabKind,
     HappyAgentNavigationOrderStore,
     HappyAgentSidebarCollapseStore,
+    HappyAgentSidebarItemKey,
     HappyAgentSidebarVisibilityStore,
     HappyAgentAttentionStore,
     HappyAgentClientToolsAllowedStore,
@@ -1755,6 +1756,12 @@ function HappyAgentWorkspaceLayout() {
                 const shown = happyAgentRoutePathParse(router.history.location.pathname);
                 if (shown) happyAgentRouterPlaceForget(router, shown);
             }}
+            onEntryForget={(happyAgentId, key) => {
+                const happyAgent = context.happyAgents
+                    .get()
+                    .happyAgents.find((entry) => entry.id === happyAgentId);
+                if (happyAgent) happyAgentRouterEntryForget(router, happyAgent, key);
+            }}
             onFileClose={(happyAgentId, groupId, path) => {
                 // The route helper owns history repair; the surface owns the
                 // tab bytes and closes those immediately after this callback.
@@ -1975,7 +1982,9 @@ export function happyAgentRouterCreate(history: HappyAgentRouterHistory = defaul
     });
     // Every place the person arrives at, however it was opened (the sidebar,
     // search, ⌘K, a link, a notification), is a visit: its server puts it in
-    // the sidebar where it is missing, and a share of it is no longer new.
+    // the sidebar where it is missing, and a share of it is no longer new. One
+    // the window put on screen itself is only seen: a visit would bring back a
+    // row the person took out of the sidebar.
     const visit = (route: HappyAgentRoute | undefined): void => {
         const context = router.options.context as HappyAgentRouterContext | undefined;
         if (!context?.happyAgents || !route) return;
@@ -1987,7 +1996,7 @@ export function happyAgentRouterCreate(history: HappyAgentRouterHistory = defaul
         const key = happyAgent && happyAgentRouteVisit(route, happyAgent);
         if (!happyAgent || key === undefined) return;
         const sidebarLayout = happyAgent.session?.sidebarLayout?.();
-        sidebarLayout?.itemVisited(key);
+        if (!history.placeUnasked()) sidebarLayout?.itemVisited(key);
         const item = happyAgentSidebarItemKeyRead(key);
         if (item !== undefined) sidebarLayout?.itemSeen(item);
     };
@@ -2949,6 +2958,23 @@ export function happyAgentRouterPlaceForget(
     place: HappyAgentRoute,
 ): void {
     const changed = router.history.placeForget(place);
+    if (changed && router.history.subscribers.size === 0)
+        void router.load({ action: { type: "REPLACE" } });
+}
+
+/**
+ * Takes every place a sidebar entry stands for out of this window's navigation,
+ * the entry having been closed: neither Back nor closing another place then
+ * lands on it. Other entries of its kind, such as another artifact, stay.
+ */
+function happyAgentRouterEntryForget(
+    router: HappyAgentRouter,
+    happyAgent: Parameters<typeof happyAgentRouteVisit>[1],
+    key: HappyAgentSidebarItemKey,
+): void {
+    const changed = router.history.placesForget(
+        (route) => happyAgentRouteVisit(route, happyAgent) === key,
+    );
     if (changed && router.history.subscribers.size === 0)
         void router.load({ action: { type: "REPLACE" } });
 }

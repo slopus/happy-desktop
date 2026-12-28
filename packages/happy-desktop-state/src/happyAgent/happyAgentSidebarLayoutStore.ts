@@ -867,7 +867,12 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
             // Its making places it; a visit before that is to nothing the server knows.
             if (creating.has(item as `task:${string}`)) return;
             // One opening seen from two places (its page and its viewer) is one visit.
-            if (queue.some(({ op }) => op.kind === "itemVisit" && op.item === item)) return;
+            // Taken out of the sidebar since, it is opened anew.
+            if (
+                queue.some(({ op }) => op.kind === "itemVisit" && op.item === item) &&
+                !snapshot.spaces.some((space) => space.hidden.includes(item))
+            )
+                return;
             enqueue({ kind: "itemVisit", item });
         },
         itemCreating(item, made) {

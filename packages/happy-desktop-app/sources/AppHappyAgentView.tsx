@@ -37,6 +37,7 @@ import {
     happyAgentSidebarLayoutStoreNone,
     HAPPY_AGENT_SIDEBAR_SPLIT_RATIO,
     happyAgentSidebarItemsPlaced,
+    happyAgentSidebarSplitIdOf,
     happyAgentSidebarSplitKey,
     happyAgentSidebarSplitOf,
     happyAgentSidebarFolderIdOf,
@@ -1791,6 +1792,12 @@ export interface AppHappyAgentViewProps {
      * history, as when its sidebar entry was closed.
      */
     onPlaceClose?(): void;
+    /**
+     * Drops every visit to what a sidebar entry stands for, a group aside, from
+     * Back/Forward history, as when the entry was closed while something else
+     * was on screen.
+     */
+    onEntryForget?(happyAgentId: string, key: HappyAgentSidebarItemKey): void;
     /**
      * Addresses a file tab over the session currently visible in its workspace.
      * An absent chat is the empty-workspace form of the same destination.
@@ -7801,41 +7808,56 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         if (splitShown?.split.id === splitId && splitFocused === "beside") props.beside?.adopt();
         sidebarLayoutStore.splitSeparate(splitId);
     };
-    // An entry taken out of the sidebar closes on screen too, the way closing
-    // a tab does: nothing is left to say where it stands. A task or bot goes
-    // with every subtask under it, so a reader in one of those leaves as well.
-    const sidebarRemovedClose = (rowId: string): void => {
-        if (!active || props.happyAgentId !== active.id) return;
+    /** The bot or task whose row this is; none for a row of anything else. */
+    const sidebarRootOf = (rowId: string) => {
         const row = happyAgentItemParse(rowId);
-        const root =
-            row.happyAgentId === active.id
-                ? [...active.bots, ...tasksShown(active)].find(
-                      (entry) => entry.workspaceId === row.id,
-                  )
-                : undefined;
+        return active && row.happyAgentId === active.id
+            ? [...active.bots, ...tasksShown(active)].find((entry) => entry.workspaceId === row.id)
+            : undefined;
+    };
+    // An entry taken out of the sidebar leaves the window's Back and Forward,
+    // so closing what is on screen later never lands on it again. A task or bot
+    // goes with every subtask under it.
+    const sidebarRemovedForget = (
+        rowId: string,
+        key: HappyAgentSidebarItemKey | undefined,
+    ): void => {
+        if (!active) return;
+        const root = sidebarRootOf(rowId);
         if (root) {
-            const groupId = props.groupId;
-            if (props.surfaceId !== undefined || groupId === undefined) return;
-            const groupIds = [
-                root.workspaceId,
-                ...happyAgentBotSubtasks([root]).map((task) => task.workspaceId),
-            ];
-            if (!groupIds.some((id) => id === groupId)) return;
-            for (const closedId of groupIds) props.onGroupClose?.(active.id, closedId);
+            for (const task of [root, ...happyAgentBotSubtasks([root])])
+                props.onGroupClose?.(active.id, task.workspaceId);
             return;
         }
+        if (key !== undefined) props.onEntryForget?.(active.id, key);
+    };
+    // It closes on screen too, the way closing a tab does: nothing is left to
+    // say where it stands. A reader in a subtask of it leaves as well.
+    const sidebarRemovedClose = (rowId: string): void => {
+        if (!active || props.happyAgentId !== active.id) return;
         const key = sidebarLayoutKeyOf(rowId);
         // A split taken out whole closes with both its entries.
-        if (splitShown && key === happyAgentSidebarSplitKey(splitShown.split.id)) {
-            props.onPlaceClose?.();
+        const splitId = key === undefined ? undefined : happyAgentSidebarSplitIdOf(key);
+        const split = sidebarLayout.space.splits.find((entry) => entry.id === splitId);
+        if (split) {
+            const own = splitShown?.split.id === splitId ? splitShown?.ownKey : undefined;
+            // The one on screen last, so its closing does not land on the other.
+            for (const item of [...split.items].sort(
+                (a, b) => Number(a === own) - Number(b === own),
+            )) {
+                const half = sidebarLayoutEntries?.blocks.get(item)?.[0]?.id;
+                if (half !== undefined) sidebarRemovedForget(half, item);
+            }
             return;
         }
         if (
+            !sidebarRootOf(rowId) &&
             sidebarActiveRowId !== "" &&
             (rowId === sidebarActiveRowId ||
                 (key !== undefined && sidebarLayoutKeyOf(sidebarActiveRowId) === key))
         )
             props.onPlaceClose?.();
+        sidebarRemovedForget(rowId, key);
     };
     /**
      * An entry on screen in a split is about to leave it: the other one goes on
@@ -7869,7 +7891,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             const opened = navigation.opened.find((item) => spaceRowId(item.spaceId) === rowId);
             if (opened && spaces) spaces.shortcutRemove(opened.spaceId);
         }
-        if (!left && rowId !== undefined) sidebarRemovedClose(rowId);
+        if (rowId === undefined) return;
+        // The other half of its split is on screen by now, and stays there.
+        if (left) sidebarRemovedForget(rowId, key);
+        else sidebarRemovedClose(rowId);
     };
     const rowSelect = (id: string): void => {
         const entry = messagingEntryOf(id);
