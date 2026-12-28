@@ -126,12 +126,8 @@ const bridge: HappyDesktopBridge = {
                                   receive,
                               );
                       },
-                      anonymousSignIn: (id?: string) =>
-                          ipcRenderer.invoke(desktopIpc.happyCloudAnonymousSignIn, id),
                       signOut: (id: string) =>
                           ipcRenderer.invoke(desktopIpc.happyCloudAccountRemove, id),
-                      removeAnonymous: (id: string) =>
-                          ipcRenderer.invoke(desktopIpc.happyCloudAnonymousRemove, id),
                   },
                   accountRead: (accountId?: string) =>
                       ipcRenderer.invoke(desktopIpc.happyCloudAccountRead, accountId),

@@ -3521,11 +3521,10 @@ export function desktopAnalyticsCreate(options: {
             connectConfirm: () => ({ control: "retry" }),
             accountsOpen: () => ({ control: "sign_in.other_account" }),
             accountAdd: () => ({ control: "account.add" }),
-            accountPick: () => ({ control: "account.switch" }),
-            accountSignOut: (_snapshot, _id, remove) => ({
-                control: remove ? "account.remove" : "account.sign_out",
-            }),
-            anonymousSignIn: () => ({ control: "continue" }),
+            accountServerOpen: () => ({ control: "servers.open" }),
+            accountCreate: () => ({ control: "servers.create" }),
+            accountRetry: () => ({ control: "retry" }),
+            accountSignOut: () => ({ control: "account.sign_out" }),
             signInStart: (_snapshot, method) => ({ control: CLOUD_SIGN_INS[method] }),
             serverPick: () => ({ control: "servers.open" }),
             replacementAnswer: (_snapshot, replace) => ({

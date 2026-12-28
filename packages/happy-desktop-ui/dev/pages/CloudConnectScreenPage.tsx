@@ -59,47 +59,78 @@ const SPECIMENS: readonly {
     readonly usable?: boolean;
 }[] = [
     {
-        label: "Happy accounts",
-        detail: "Open a signed-in account, sign back in with a saved key, or remove a key",
+        label: "Grouped servers",
+        detail: "The same team under two owners, two private servers and independent server actions",
         view: {
             kind: "accounts",
             protectedStorage: true,
+            deviceSignIn: true,
             profiles: [
                 {
-                    id: "acct12345678",
+                    id: "alex",
                     email: "alex@example.com",
-                    name: "Alex",
-                    signedIn: true,
-                    anonymous: false,
+                    name: "Alex Parker",
+                    status: "ready",
+                    servers: [
+                        {
+                            id: "alex-private",
+                            name: "alex-studio",
+                            displayName: "Alex’s studio",
+                            private: true,
+                            inApp: true,
+                        },
+                        { id: "shared", name: "northstar", displayName: "Northstar", inApp: true },
+                    ],
                 },
-                { id: "acct98765432", email: "", signedIn: true, anonymous: true },
-                { id: "acct11112222", email: "", signedIn: false, anonymous: true },
-                { id: "acct33334444", email: "", signedIn: false, anonymous: true },
+                {
+                    id: "jamie",
+                    email: "jamie@example.org",
+                    name: "Jamie Chen",
+                    status: "ready",
+                    servers: [
+                        {
+                            id: "jamie-private",
+                            name: "jamie-lab",
+                            displayName: "Jamie’s lab",
+                            private: true,
+                            inApp: true,
+                        },
+                        { id: "shared", name: "northstar", displayName: "Northstar" },
+                    ],
+                },
             ],
         },
     },
     {
-        label: "Continue anonymously",
-        detail: "Key creation alongside the other sign-in methods · select to read the key warning",
+        label: "Account states",
+        detail: "Loaded, retrying, signed out and empty groups can coexist",
         view: {
-            kind: "welcome",
-            emailSignIn: true,
+            kind: "accounts",
+            protectedStorage: true,
             deviceSignIn: true,
-            anonymous: { available: true },
-            switchAccounts: true,
+            start: true,
+            profiles: [
+                {
+                    id: "a",
+                    email: "alex@example.com",
+                    name: "Alex Parker",
+                    status: "ready",
+                    servers: [
+                        { id: "shared", name: "northstar", displayName: "Northstar", inApp: true },
+                    ],
+                },
+                {
+                    id: "b",
+                    email: "sam@example.com",
+                    username: "sam",
+                    status: "failed",
+                    servers: [],
+                },
+                { id: "c", email: "jules@example.com", status: "expired", servers: [] },
+                { id: "d", email: "chris@example.com", status: "ready", servers: [] },
+                { id: "e", email: "lee@example.com", status: "loading", servers: [] },
+            ],
         },
-        window: { width: 760, height: 670 },
-    },
-    {
-        label: "Protected storage unavailable",
-        detail: "Anonymous sign-in is unavailable · other providers remain usable",
-        view: {
-            kind: "welcome",
-            emailSignIn: true,
-            deviceSignIn: true,
-            anonymous: { available: false },
-        },
-        window: { width: 760, height: 670 },
     },
     {
         label: "Welcome",

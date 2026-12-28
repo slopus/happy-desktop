@@ -184,7 +184,8 @@ export interface DesktopHappyCloudOnboardingChatMediaBody {
 /** Public account data only. Keys and both token families stay in the host. */
 export interface DesktopHappyCloudProfile extends DesktopHappyCloudAccount {
     readonly id: string;
-    readonly anonymous: boolean;
+    /** Changes when a new provider session replaces a previous sign-in. */
+    readonly revision: number;
     readonly username?: string;
     readonly signedIn: boolean;
     readonly connections: readonly string[];
@@ -198,10 +199,7 @@ export interface DesktopHappyCloudAccountsSnapshot {
 export interface DesktopHappyCloudAccounts {
     get(): Promise<DesktopHappyCloudAccountsSnapshot>;
     subscribe(listener: () => void): () => void;
-    /** Without an ID this starts a new anonymous account. */
-    anonymousSignIn(accountId?: string): Promise<DesktopServerSignInResult<string>>;
     signOut(accountId: string): Promise<void>;
-    removeAnonymous(accountId: string): Promise<void>;
 }
 
 export interface DesktopHappyCloud {
@@ -225,6 +223,8 @@ export interface DesktopHappyCloud {
             readonly servers: readonly HappyCloudServer[];
             /** New accounts make a temporary server and chat, instead of naming one. */
             readonly onboardingChat: boolean;
+            readonly serverWaitlist?: boolean;
+            readonly revision?: number;
         }>
     >;
     /**
@@ -1675,9 +1675,7 @@ export const desktopIpc = {
     serverSessionsGet: "happy:server-sessions:get",
     happyCloudAccountsGet: "happy:happy-cloud:accounts-get",
     happyCloudAccountsChanged: "happy:happy-cloud:accounts-changed",
-    happyCloudAnonymousSignIn: "happy:happy-cloud:anonymous-sign-in",
     happyCloudAccountRemove: "happy:happy-cloud:account-remove",
-    happyCloudAnonymousRemove: "happy:happy-cloud:anonymous-remove",
     happyCloudAccountRead: "happy:happy-cloud:account-read",
     happyCloudServersList: "happy:happy-cloud:servers-list",
     happyCloudServersRead: "happy:happy-cloud:servers-read",

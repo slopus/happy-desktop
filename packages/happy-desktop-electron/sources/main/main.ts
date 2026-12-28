@@ -2707,35 +2707,21 @@ void app
                 accountSender(event);
                 return cloudAccounts.snapshot();
             });
-            ipcMain.handle(desktopIpc.happyCloudAnonymousSignIn, (event, id: unknown) => {
-                accountSender(event);
-                return cloud.anonymousSignIn(ref(id));
-            });
-            const accountLeave = async (
-                event: Electron.IpcMainInvokeEvent,
-                value: unknown,
-                removeKey: boolean,
-            ) => {
+            ipcMain.handle(desktopIpc.happyCloudAccountRemove, async (event, value: unknown) => {
                 accountSender(event);
                 const id = accountId(value);
                 const profile = cloudAccounts.snapshot().profiles.find((item) => item.id === id);
                 if (!profile) return;
                 // Invalidate outstanding directory calls and drop every local credential
                 // synchronously before waiting for remote revocation or supervisor work.
-                cloudAccounts.signOut(id, removeKey);
+                cloudAccounts.signOut(id);
                 await Promise.all(
                     profile.connections.flatMap((connectionId) => [
                         cloud.serverSignOut(happyCloudServerNameOf(connectionId)!, connectionId),
                         supervisorHost.linkForget(connectionId),
                     ]),
                 );
-            };
-            ipcMain.handle(desktopIpc.happyCloudAccountRemove, (event, id: unknown) =>
-                accountLeave(event, id, false),
-            );
-            ipcMain.handle(desktopIpc.happyCloudAnonymousRemove, (event, id: unknown) =>
-                accountLeave(event, id, true),
-            );
+            });
             const connection = (name: string, value: unknown): string => {
                 const id = value === undefined ? happyCloudConnectionId(name) : value;
                 if (

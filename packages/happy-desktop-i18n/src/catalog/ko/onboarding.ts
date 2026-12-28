@@ -545,17 +545,13 @@ export default translation<"ko", typeof en>()({
     cloudConnect: {
         accounts: "Happy 계정",
         addAccount: "계정 추가",
-        anonymous: "익명으로 계속하기",
-        anonymousAccount: "익명 계정",
-        keyWarning:
-            "개인 키는 이 기기에만 저장됩니다. 유일한 사본을 잃어버리면 이 계정에 영구적으로 접근할 수 없습니다.",
-        removeAnonymous: "익명 계정 삭제",
-        removeWarning:
-            "이 기기의 개인 키가 삭제됩니다. 유일한 사본이라면 이 계정에 영구적으로 접근할 수 없습니다.",
         accountSignOutWarning:
             "이 기기에서 이 계정과 해당 서버에서 로그아웃합니다. 다른 계정은 로그인 상태로 유지됩니다.",
-        storageUnavailable:
-            "보안 저장소를 사용할 수 없어 Happy에서 로그인 정보를 저장하거나 익명 계정을 만들 수 없습니다.",
+        storageUnavailable: "보호된 저장소가 없으면 Happy에서 로그인 정보를 저장할 수 없습니다.",
+        serversFailed: "서버를 불러올 수 없습니다.",
+        sessionEnded: "서버를 보려면 다시 로그인하세요.",
+        noServers: "아직 서버가 없습니다.",
+        localSetup: "이 컴퓨터 설정",
         tryAgainIn: "{error} {time} 후에 다시 시도하세요.",
         checking: "확인 중…",
         taken: "{handle}은(는) 이미 사용 중이에요.",

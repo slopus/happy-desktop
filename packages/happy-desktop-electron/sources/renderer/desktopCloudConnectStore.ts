@@ -1,3 +1,4 @@
+import { desktopCloudAccountGroupsCreate } from "./desktopCloudAccountGroups";
 import {
     HAPPY_AGENT_NETWORK_FAILURE_CODES,
     happyCloudNetworkFailed,
@@ -69,9 +70,11 @@ export interface DesktopCloudConnectStore {
     connectOpen(): void;
     accountsOpen(): void;
     accountAdd(): void;
-    accountPick(id: string): void;
-    accountSignOut(id: string, removeKey: boolean): void;
-    anonymousSignIn(): void;
+    accountServerOpen(accountId: string, serverId: string): void;
+    accountCreate(accountId: string): void;
+    accountRetry(id: string): void;
+    accountSignOut(id: string): void;
+    savedServersOpen(start: boolean, wanted: () => boolean): void;
     connectionId(name: string): string;
     /** The start page's way to Happy Cloud, in its place. */
     welcomeConnectOpen(): void;
@@ -238,6 +241,7 @@ const COUNTDOWN_TICK_MS = 250;
 const AVAILABILITY_DELAY_MS = 800;
 /** How often a reservation on show asks again whether it lets its member in. */
 const WAITLIST_POLL_MS = 5_000;
+const GROUPS_POLL_MS = 10_000;
 /**
  * How long each of the flow's effects may take. Past it the flow is told
  * `failed`, and whatever the shell answers later changes nothing.
@@ -360,6 +364,10 @@ export function desktopCloudConnectStoreCreate(input: {
     let showAccounts = false;
     let accountBusy = false;
     let accountError: string | undefined;
+    const groups = desktopCloudAccountGroupsCreate(cloud, () => publish());
+    let groupTimer: ReturnType<typeof setInterval> | undefined;
+    let selectedRevision: number | undefined;
+    let opening = 0;
     let accountRead = 0;
     let accountsUnsubscribe: (() => void) | undefined;
     const accountsRead = async () => {
@@ -367,8 +375,15 @@ export function desktopCloudConnectStoreCreate(input: {
         const read = ++accountRead;
         const next = await accounts.get().catch(() => undefined);
         if (read !== accountRead) return;
+        if (!next && directory) return;
         directory = next ?? { profiles: [], protectedStorage: false };
-        if (accountId && !directory.profiles.some((p) => p.id === accountId && p.signedIn)) {
+        if (showAccounts && flow.screen.kind === "signedOut") groups.sync(directory.profiles);
+        if (
+            accountId &&
+            !directory.profiles.some(
+                (p) => p.id === accountId && p.signedIn && p.revision === selectedRevision,
+            )
+        ) {
             send({ type: "sessionEnded" });
         }
         publish();
@@ -582,14 +597,8 @@ export function desktopCloudConnectStoreCreate(input: {
         const remembered = memory?.get();
         return {
             kind: "welcome",
-            ...(accounts
-                ? {
-                      anonymous: {
-                          available: directory?.protectedStorage === true,
-                          busy: accountBusy,
-                          error: accountError,
-                      },
-                  }
+            ...(accounts && directory && !directory.protectedStorage
+                ? { storageUnavailable: true as const }
                 : {}),
             ...(deviceOffered ? { deviceSignIn: true as const } : {}),
             ...(emailSignIn ? { emailSignIn: true } : {}),
@@ -692,6 +701,52 @@ export function desktopCloudConnectStoreCreate(input: {
             ? { kind: "deviceSigningIn", ...deviceAccount, signedIn: true }
             : undefined;
 
+    const groupsView = (): Extract<CloudConnectView, { kind: "accounts" }> => ({
+        kind: "accounts",
+        profiles: directory?.profiles.map((profile) => {
+            const group = groups.get(profile.id);
+            return {
+                id: profile.id,
+                email: profile.email,
+                name: profile.name,
+                username: profile.username,
+                status: group?.state ?? "loading",
+                servers:
+                    group?.state === "ready"
+                        ? group.servers
+                              .map((server): CloudConnectServer => {
+                                  const url = group.images.get(server.id);
+                                  const pass = happyCloudConnectionId(server.name, {
+                                      accountId: profile.id,
+                                      serverId: server.id,
+                                  });
+                                  return {
+                                      id: server.id,
+                                      name: server.name,
+                                      displayName: server.displayName,
+                                      ...(input.inApp?.(pass) ? { inApp: true } : {}),
+                                      ...(server.private ? { private: true } : {}),
+                                      ...(server.onboardingChatOpen ? { onboarding: true } : {}),
+                                      ...(server.image
+                                          ? {
+                                                image: {
+                                                    thumbhash: server.image.thumbhash,
+                                                    ...(url ? { url } : {}),
+                                                },
+                                            }
+                                          : {}),
+                                  };
+                              })
+                              .sort((a, b) => rank(a) - rank(b))
+                        : [],
+            };
+        }),
+        busy: accountBusy,
+        error: accountError,
+        protectedStorage: directory?.protectedStorage ?? true,
+        deviceSignIn: deviceOffered,
+    });
+
     /** `flow.screen` as this window draws it. */
     const project = (screen: HappyCloudFlowScreen): CloudConnectView | undefined => {
         switch (screen.kind) {
@@ -701,13 +756,7 @@ export function desktopCloudConnectStoreCreate(input: {
                 return landing ? { kind: "chat" } : undefined;
             case "signedOut":
                 if (accounts && showAccounts && (!directory || directory.profiles.length > 0))
-                    return {
-                        kind: "accounts",
-                        profiles: directory?.profiles,
-                        busy: accountBusy,
-                        error: accountError,
-                        protectedStorage: directory?.protectedStorage ?? true,
-                    };
+                    return groupsView();
                 if (device && deviceStore) return deviceView(deviceStore.get());
                 return signInView ?? welcome();
             case "loading":
@@ -784,6 +833,14 @@ export function desktopCloudConnectStoreCreate(input: {
             !keptConnection
         )
             view = { ...view, switchAccounts: true };
+        if (view?.kind === "accounts" && listeners.size && !groupTimer) {
+            groupTimer = setInterval(() => {
+                if (windowShown()) groups.refresh();
+            }, GROUPS_POLL_MS);
+        } else if (view?.kind !== "accounts" && groupTimer) {
+            clearInterval(groupTimer);
+            groupTimer = undefined;
+        }
         for (const listener of listeners) listener();
         if (flow.screen.kind !== "list") return;
         for (const server of flow.screen.home.servers.map((name) => known.get(name))) {
@@ -1424,6 +1481,11 @@ export function desktopCloudConnectStoreCreate(input: {
         const before = flow.screen;
         const taken = event.type === "answer" && happyCloudFlowWaits(before) === event.ticket;
         const [next, effects] = happyCloudFlowStep(flow, event);
+        // Back from a server or its setup returns to the complete directory.
+        if (accounts && accountId && next.screen.kind === "list" && before.kind !== "list") {
+            accountsOpen();
+            return [];
+        }
         flow = next;
         if (next.screen !== before) replacement = undefined;
         if (!("home" in next.screen) || next.screen.kind === "list") acquiredClear();
@@ -1507,6 +1569,7 @@ export function desktopCloudConnectStoreCreate(input: {
         }
         if (next.screen.kind === "closed" || next.screen.kind === "entered") {
             if (!quiet) deviceAccount = undefined;
+            groups.clear();
             if (made) fresh.delete(made.server);
             made = undefined;
             said = undefined;
@@ -1528,6 +1591,20 @@ export function desktopCloudConnectStoreCreate(input: {
     const signedIn = (method?: CloudConnectSignInMethod, id?: string): void => {
         if (accounts && !id)
             return signInSet({ kind: "failed", message: t().desktop.cloud.signInFailed });
+        if (accounts) {
+            begun = undefined;
+            signInReset();
+            showAccounts = true;
+            accountBusy = false;
+            const email = directory?.profiles.find((profile) => profile.id === id)?.email;
+            memory?.remember({ ...(method ? { method } : {}), ...(email ? { email } : {}) });
+            report({ kind: "signInCompleted", surface, ...(method ? { provider: method } : {}) });
+            // Stay on the directory while the new session reaches this window.
+            if (!directory?.profiles.length) directory = undefined;
+            void accountsRead();
+            publish();
+            return;
+        }
         accountId = id;
         showAccounts = false;
         accountBusy = false;
@@ -1797,6 +1874,9 @@ export function desktopCloudConnectStoreCreate(input: {
     /** The flow comes on screen, unless it is there already. */
     const flowOpen = (inPlace: boolean, event: HappyCloudFlowEvent, first = false): void => {
         if (flow.screen.kind !== "closed" && flow.screen.kind !== "entered") return;
+        opening++;
+        groups.clear();
+        selectedRevision = undefined;
         accountStarted = false;
         accountId = undefined;
         accountBusy = false;
@@ -1826,39 +1906,60 @@ export function desktopCloudConnectStoreCreate(input: {
     // say: the list is asked, and a session that ended answers so.
     const OPENED = { type: "opened", account: true } as const;
 
-    const anonymousSignIn = (id?: string) => {
-        if (!accounts || accountBusy || !directory?.protectedStorage) return;
-        const live = workBegin();
-        accountBusy = true;
-        accountError = undefined;
-        signInBegin();
-        publish();
-        void accounts
-            .anonymousSignIn(id)
-            .catch(() => ({
-                ok: false as const,
-                code: "unreachable",
-                message: happyCloudNetworkFailed(),
-            }))
-            .then((answer) => {
-                if (!live()) return;
-                accountBusy = false;
-                if (answer.ok) return signedIn(undefined, answer.value);
-                signInFailed(answer.code);
-                accountError = shellSaid(answer);
-                publish();
-            });
+    const accountsOpen = () => {
+        if (!accounts || accountBusy) return;
+        const inPlace = fromStart;
+        quiet = true;
+        send({ type: "dismissed" });
+        quiet = false;
+        flowOpen(inPlace, OPENED);
+    };
+    // A deliberate row or create action is the only way from a read-only
+    // group into CloudFlow. Seed its existing list state without an implicit
+    // load, which would otherwise create a chat for an empty account.
+    const groupOpen = (id: string, serverId?: string) => {
+        const group = groups.get(id);
+        if (!group || group.state !== "ready" || view?.kind !== "accounts" || accountBusy) return;
+        const server = group.servers.find((item) => item.id === serverId);
+        if (serverId !== undefined && !server) return;
+        const { owner, servers } = group;
+        accountId = id;
+        selectedRevision = owner.revision;
+        showAccounts = false;
+        accountSeen = true;
+        known.clear();
+        images.clear();
+        for (const item of servers) known.set(item.name, item);
+        for (const [key, url] of group.images) if (url) images.set(key, url);
+        groups.clear();
+        const home: HappyCloudFlowHome = {
+            account: { email: owner.email, ...(owner.name ? { name: owner.name } : {}) },
+            servers: servers.map((item) => item.name),
+            waitlist: group.waitlist,
+            chat: chatCall !== undefined && group.onboardingChat,
+            chats: chatCall
+                ? servers.flatMap((item) => (item.onboardingChatOpen ? [item.name] : []))
+                : [],
+        };
+        signInReset();
+        flow = { ...flow, screen: { kind: "list", home, reload: undefined } };
+        send(server ? { type: "serverTapped", server: server.name } : { type: "createTapped" });
     };
     return {
         ...(picture ? { picture } : {}),
         connectionId,
-        accountsOpen() {
-            if (!accounts || accountBusy) return;
-            const inPlace = fromStart;
-            quiet = true;
-            send({ type: "dismissed" });
-            quiet = false;
-            flowOpen(inPlace, OPENED);
+        accountsOpen,
+        savedServersOpen(start, wanted) {
+            if (!accounts || view) return;
+            const ticket = ++opening;
+            void accounts
+                .get()
+                .then((saved) => {
+                    if (!saved.profiles.length || ticket !== opening || view || !wanted()) return;
+                    directory = saved;
+                    flowOpen(start, OPENED, start);
+                })
+                .catch(() => undefined);
         },
         accountAdd() {
             if (view?.kind !== "accounts" || accountBusy) return;
@@ -1866,24 +1967,22 @@ export function desktopCloudConnectStoreCreate(input: {
             showAccounts = false;
             publish();
         },
-        accountPick(id) {
-            const profile = directory?.profiles.find((profile) => profile.id === id);
-            if (!profile || view?.kind !== "accounts" || accountBusy) return;
-            accountError = undefined;
-            if (!profile.signedIn && profile.anonymous) return anonymousSignIn(id);
-            showAccounts = false;
-            if (!profile.signedIn) return publish();
-            accountId = id;
-            send({ type: "signedIn" });
+        accountServerOpen: groupOpen,
+        accountCreate: (id) => groupOpen(id),
+        accountRetry(id) {
+            if (view?.kind !== "accounts" || accountBusy) return;
+            groups.refresh(id);
+            publish();
         },
-        accountSignOut(id, removeKey) {
+        accountSignOut(id) {
             const profile = directory?.profiles.find((profile) => profile.id === id);
             if (!accounts || !profile || accountBusy || view?.kind !== "accounts") return;
             const live = workBegin();
             accountError = undefined;
             accountBusy = true;
             publish();
-            void (removeKey ? accounts.removeAnonymous(id) : accounts.signOut(id))
+            void accounts
+                .signOut(id)
                 .then(
                     () => {
                         for (const connection of profile.connections) input.forget?.(connection);
@@ -1900,17 +1999,20 @@ export function desktopCloudConnectStoreCreate(input: {
                     }
                 });
         },
-        anonymousSignIn: () => anonymousSignIn(),
         get: () => view,
         subscribe(listener) {
             listeners.add(listener);
-            if (listeners.size === 1 && accounts)
+            if (listeners.size === 1 && accounts) {
                 accountsUnsubscribe = accounts.subscribe(() => void accountsRead());
+                if (view?.kind === "accounts") void accountsRead();
+            }
             // A new diagnosis changes what a failure on show says.
             if (listeners.size === 1) networkUnsubscribe = input.network?.subscribe(publish);
             return () => {
                 listeners.delete(listener);
                 if (listeners.size > 0) return;
+                clearInterval(groupTimer);
+                groupTimer = undefined;
                 accountsUnsubscribe?.();
                 accountsUnsubscribe = undefined;
                 networkUnsubscribe?.();
@@ -1932,7 +2034,10 @@ export function desktopCloudConnectStoreCreate(input: {
             keptConnection = name ? server : undefined;
             flowOpen(false, { type: "openedKept", server: name ?? server });
         },
-        connectCancel: () => void send({ type: "dismissed" }),
+        connectCancel: () => {
+            opening++;
+            send({ type: "dismissed" });
+        },
         async connectRestart() {
             if (!view) return undefined;
             const server = setupServer?.connected;
@@ -1982,7 +2087,8 @@ export function desktopCloudConnectStoreCreate(input: {
         chatBack() {
             if (flow.screen.kind === "chatting") send({ type: "back" });
         },
-        serversRefresh: () => void send({ type: "tick" }),
+        serversRefresh: () =>
+            view?.kind === "accounts" ? groups.refresh() : void send({ type: "tick" }),
         serversShow() {
             if (flow.screen.kind === "closed" || flow.screen.kind === "entered")
                 flowOpen(false, OPENED);
@@ -2139,8 +2245,14 @@ export function desktopCloudConnectStoreCreate(input: {
             emailSet({ kind: "email", email: signInView.email });
         },
         deviceSignInOpen() {
-            if (!deviceStore || view?.kind !== "welcome" || !view.deviceSignIn) return;
-            if (view.testSignIn?.busy) return;
+            if (
+                !deviceStore ||
+                (view?.kind !== "welcome" && view?.kind !== "accounts") ||
+                !view.deviceSignIn
+            )
+                return;
+            if (view.kind === "welcome" && view.testSignIn?.busy) return;
+            showAccounts = false;
             signInWork = undefined;
             signInView = undefined;
             device = true;

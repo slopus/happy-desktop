@@ -1,10 +1,8 @@
-import { createPrivateKey, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { Type, type Static } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
 import type {
     DesktopHappyCloudAccountsSnapshot,
     DesktopHappyCloudProfile,
-    DesktopServerSignInResult,
 } from "../shared/desktopContract";
 import {
     HAPPY_CLOUD_API_URL,
@@ -21,7 +19,6 @@ const text = Type.String({ minLength: 1 });
 const profile = Type.Object({
     id: text,
     email: Type.String(),
-    anonymous: Type.Boolean(),
     name: Type.Optional(text),
     username: Type.Optional(text),
     serverWaitlist: Type.Optional(Type.Boolean()),
@@ -29,11 +26,9 @@ const profile = Type.Object({
 const stored = Type.Object({
     api: Type.Literal(HAPPY_CLOUD_API_URL),
     issuer: Type.Literal(HAPPY_CLOUD_IDENTITY_URL),
-    pendingKey: Type.Optional(text),
     accounts: Type.Array(
         Type.Object({
             profile,
-            privateKey: Type.Optional(text),
             refreshToken: Type.Union([text, Type.Null()]),
             servers: Type.Array(Type.Object({ id: text, name: text })),
         }),
@@ -42,6 +37,7 @@ const stored = Type.Object({
 
 type Stored = Static<typeof stored>["accounts"][number];
 interface Account {
+    readonly revision: number;
     stored: Stored;
     access?: OAuthCredential;
     refreshAt: number;
@@ -53,7 +49,6 @@ interface Account {
 const RETRY_MS = 3_000;
 const TIMEOUT_MS = 15_000;
 const storageError = () => new Error("Happy couldn't save this account in protected storage.");
-const failed = (code: string, message: string) => ({ ok: false as const, code, message });
 
 /** Account data comes from the directory, never from an email or a server's user ID. */
 export function happyCloudProfileRead(
@@ -66,33 +61,10 @@ export function happyCloudProfileRead(
     return {
         id: item.id,
         email: typeof item.email === "string" ? item.email : "",
-        anonymous: item.anonymous === true,
         ...(typeof item.name === "string" && item.name ? { name: item.name } : {}),
         ...(typeof item.username === "string" && item.username ? { username: item.username } : {}),
         ...(json.server_waitlist === true ? { serverWaitlist: true } : {}),
     };
-}
-
-/** The private PKCS#8 key never crosses IPC. Only this fresh proof goes to Accounts. */
-function anonymousProof(der: string) {
-    const key = createPrivateKey({
-        type: "pkcs8",
-        format: "der",
-        key: Buffer.from(der, "base64url"),
-    });
-    const publicKey = key.export({ format: "jwk" }).x;
-    if (key.asymmetricKeyType !== "ed25519" || !publicKey) throw storageError();
-    const timestamp = Math.floor(Date.now() / 1000);
-    const nonce = randomBytes(32).toString("base64url");
-    const payload = [
-        "happy-anonymous-auth:v1",
-        HAPPY_CLOUD_IDENTITY_URL.replace(/\/$/u, ""),
-        publicKey,
-        String(timestamp),
-        nonce,
-    ].join("\n");
-    const signature = sign(null, Buffer.from(payload), key).toString("base64url");
-    return { publicKey, timestamp, nonce, signature };
 }
 
 /** Account credentials have no route to the server transport, even during restoration. */
@@ -104,7 +76,6 @@ export function happyCloudAccountsCreate(input: {
 }) {
     const file = happyCloudSecretFileCreate(input);
     const accounts = new Map<string, Account>();
-    let pendingKey: string | undefined;
     let loaded = false;
     let closed = false;
     let generation = 0;
@@ -116,11 +87,10 @@ export function happyCloudAccountsCreate(input: {
     const save = () => {
         if (!loaded) return;
         file.write(
-            accounts.size || pendingKey
+            accounts.size
                 ? {
                       api: HAPPY_CLOUD_API_URL,
                       issuer: HAPPY_CLOUD_IDENTITY_URL,
-                      pendingKey,
                       accounts: [...accounts.values()].map((account) => account.stored),
                   }
                 : undefined,
@@ -145,7 +115,8 @@ export function happyCloudAccountsCreate(input: {
     const snapshot = (): DesktopHappyCloudAccountsSnapshot => ({
         protectedStorage: protectedStorage() && !saveTimer,
         profiles: [...accounts.values()].map(
-            ({ stored }): DesktopHappyCloudProfile => ({
+            ({ stored, revision }): DesktopHappyCloudProfile => ({
+                revision,
                 ...stored.profile,
                 signedIn: stored.refreshToken !== null,
                 connections: stored.servers.map((server) =>
@@ -244,10 +215,26 @@ export function happyCloudAccountsCreate(input: {
             const value = file.read();
             if (value !== undefined) {
                 if (!Value.Check(stored, value)) return;
-                pendingKey = value.pendingKey;
                 for (const record of value.accounts) {
-                    accounts.set(record.profile.id, {
-                        stored: record,
+                    // Accept only the declared grant fields and public directory profile.
+                    const about = happyCloudProfileRead({
+                        account: record.profile,
+                        server_waitlist: record.profile.serverWaitlist,
+                    });
+                    if (
+                        !about ||
+                        Object.keys(record).some(
+                            (key) => !["profile", "refreshToken", "servers"].includes(key),
+                        )
+                    )
+                        continue;
+                    accounts.set(about.id, {
+                        stored: {
+                            profile: about,
+                            refreshToken: record.refreshToken,
+                            servers: record.servers,
+                        },
+                        revision: ++generation,
                         retry: RETRY_MS,
                         refreshAt: 0,
                     });
@@ -263,8 +250,6 @@ export function happyCloudAccountsCreate(input: {
         credential: OAuthCredential,
         started: number,
         valid: () => boolean,
-        key?: string,
-        expectedId?: string,
     ): Promise<string> => {
         const token = credential.refreshToken;
         if (!token || !credential.expiresAt) throw new Error();
@@ -279,33 +264,23 @@ export function happyCloudAccountsCreate(input: {
                 signal: AbortSignal.timeout(TIMEOUT_MS),
             });
             const about = response.ok ? happyCloudProfileRead(await response.json()) : undefined;
-            if (
-                !about ||
-                (expectedId && expectedId !== about.id) ||
-                !valid() ||
-                closed ||
-                (ended.get(about.id) ?? 0) > started
-            )
+            if (!about || !valid() || closed || (ended.get(about.id) ?? 0) > started)
                 throw new Error();
             const previous = accounts.get(about.id);
-            const privateKey = key ?? previous?.stored.privateKey;
             const account: Account = {
+                revision: generation + 1,
                 stored: {
-                    profile: { ...about, anonymous: Boolean(privateKey) || about.anonymous },
-                    ...(privateKey ? { privateKey } : {}),
+                    profile: about,
                     refreshToken: token,
                     servers: previous?.stored.servers ?? [],
                 },
                 refreshAt: 0,
                 retry: RETRY_MS,
             };
-            const pending = pendingKey;
-            if (key && key === pending) pendingKey = undefined;
             accounts.set(about.id, account);
             try {
                 save();
             } catch {
-                pendingKey = pending;
                 if (previous) accounts.set(about.id, previous);
                 else accounts.delete(about.id);
                 throw storageError();
@@ -322,76 +297,12 @@ export function happyCloudAccountsCreate(input: {
             throw new Error("Happy couldn't finish signing in to this account.");
         }
     };
-    let creating = false;
-    const anonymousSignIn = async (
-        id: string | undefined,
-        exchange: (
-            token: unknown,
-            key: string,
-            started: number,
-        ) => Promise<DesktopServerSignInResult<string>>,
-    ): Promise<DesktopServerSignInResult<string>> => {
-        const started = generation;
-        if (!protectedStorage())
-            return failed(
-                "storage_unavailable",
-                "Protected storage is required for anonymous sign-in.",
-            );
-        if (!id && creating) return failed("busy", "Anonymous sign-in is already in progress.");
-        if (!id) creating = true;
-        try {
-            let key = id ? accounts.get(id)?.stored.privateKey : pendingKey;
-            if (!key) {
-                if (id) return failed("missing_key", "The key for this account isn't available.");
-                key = generateKeyPairSync("ed25519")
-                    .privateKey.export({ format: "der", type: "pkcs8" })
-                    .toString("base64url");
-                // Save before contacting Accounts. An interrupted creation reuses this key.
-                pendingKey = key;
-            }
-            try {
-                save();
-            } catch {
-                return failed("storage_unavailable", storageError().message);
-            }
-            const answer = await input.fetch(
-                new URL("v2/auth/anonymous", HAPPY_CLOUD_IDENTITY_URL),
-                {
-                    method: "POST",
-                    headers: { "content-type": "application/json", accept: "application/json" },
-                    body: JSON.stringify(anonymousProof(key)),
-                    credentials: "omit",
-                    redirect: "error",
-                    signal: AbortSignal.timeout(TIMEOUT_MS),
-                },
-            );
-            const json = await answer.json().catch(() => ({}));
-            if (answer.status === 429) {
-                const seconds = Number(answer.headers.get("retry-after") ?? json.retryAfter) || 60;
-                return failed(
-                    "rate_limited",
-                    `Too many tries. Try again in ${Math.max(1, Math.ceil(seconds / 60))} min.`,
-                );
-            }
-            if (!answer.ok)
-                return failed(
-                    "invalid_credentials",
-                    "Happy couldn't verify this key. Check your computer’s clock and try again.",
-                );
-            return await exchange(json.id_token, key, started);
-        } catch {
-            return failed("remote_unavailable", "Happy couldn't sign in. Try again.");
-        } finally {
-            if (!id) creating = false;
-        }
-    };
     return {
         restore,
         loaded: () => loaded,
         wake,
         snapshot,
         signIn,
-        anonymousSignIn,
         generation: () => generation,
         session: (id: string) => accounts.get(id),
         current,
@@ -461,18 +372,11 @@ export function happyCloudAccountsCreate(input: {
                 return;
             }
         },
-        signOut(id: string, removeKey: boolean) {
+        signOut(id: string) {
             const account = accounts.get(id);
-            if (!account || (removeKey && !account.stored.privateKey))
-                throw new Error("Unknown account.");
-            const { privateKey, refreshToken, profile } = account.stored;
-            if (privateKey && !removeKey)
-                accounts.set(id, {
-                    stored: { profile, privateKey, refreshToken: null, servers: [] },
-                    retry: RETRY_MS,
-                    refreshAt: 0,
-                });
-            else accounts.delete(id);
+            if (!account) throw new Error("Unknown account.");
+            const { refreshToken } = account.stored;
+            accounts.delete(id);
             try {
                 save();
             } catch {
