@@ -80,6 +80,8 @@ interface ArtifactSite {
  * remembering every version it ever showed.
  */
 const ARTIFACT_SITE_LIMIT = 64;
+/** A little less than the window waits for a site to open, so nothing goes on after it gave up. */
+const ARTIFACT_SITE_OPEN_MS = 18_000;
 /** A manifest larger than this is not a page anyone wrote by hand. */
 const ARTIFACT_SITE_MAX_FILES = 10_000;
 const ARTIFACT_ID = /^[a-z0-9]{1,48}$/u;
@@ -305,7 +307,11 @@ export function artifactSitesCreate(
                 const reader = readerOf(client, connectionId);
                 if (!reader)
                     throw new ArtifactSiteError(501, "Remote artifacts are unavailable here.");
-                const { version: read } = await reader.getArtifactVersion(artifactId, version);
+                const { version: read } = await reader.getArtifactVersion(
+                    artifactId,
+                    version,
+                    AbortSignal.timeout(ARTIFACT_SITE_OPEN_MS),
+                );
                 if (read.artifactId !== artifactId || read.number !== version)
                     throw new ArtifactSiteError(502, "Happy Agent answered for another version.");
                 if (read.files.length > ARTIFACT_SITE_MAX_FILES)
@@ -332,7 +338,12 @@ export function artifactSitesCreate(
                 const reader = readerOf(client, connectionId);
                 if (!reader?.getVaultVersion)
                     throw new ArtifactSiteError(501, "This vault is unavailable here.");
-                const { version: read } = await reader.getVaultVersion(surfaceId, fileId, version);
+                const { version: read } = await reader.getVaultVersion(
+                    surfaceId,
+                    fileId,
+                    version,
+                    AbortSignal.timeout(ARTIFACT_SITE_OPEN_MS),
+                );
                 if (
                     read.surfaceId !== surfaceId ||
                     read.fileId !== fileId ||
@@ -411,7 +422,7 @@ export function artifactSitesCreate(
                 upstream.statusCode !== 206 &&
                 upstream.statusCode !== 416
             ) {
-                upstream.body.resume();
+                bodyDiscard(upstream.body);
                 return refuse(upstream.statusCode === 404 ? 404 : 502);
             }
             const headers = new Headers(siteHeaders);
@@ -420,6 +431,7 @@ export function artifactSitesCreate(
                 const value = upstream.headers[name];
                 if (typeof value === "string") headers.set(name, value);
             }
+            if (upstream.statusCode === 416) bodyDiscard(upstream.body);
             return new Response(
                 upstream.statusCode === 416
                     ? null
@@ -551,13 +563,19 @@ async function forward(
     }
     const status = upstream.statusCode;
     if (request.method === "HEAD" || status === 204 || status === 205 || status === 304) {
-        upstream.body.resume();
+        bodyDiscard(upstream.body);
         return new Response(null, { status, headers: answered });
     }
     return new Response(Readable.toWeb(upstream.body) as ReadableStream<Uint8Array>, {
         status,
         headers: answered,
     });
+}
+
+/** Lets go of an answer nobody will read. Its failing later must reach no one. */
+function bodyDiscard(body: Readable): void {
+    body.on("error", () => undefined);
+    body.destroy();
 }
 
 /** A request body, or nothing once it outgrows what an API request may carry. */

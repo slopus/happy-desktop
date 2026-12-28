@@ -4,8 +4,17 @@ import { cloudStreamWatch } from "../shared/cloudStreamWatch";
 /** What a request needs of an Electron session. */
 type CloudSession = Pick<Session, "fetch" | "resolveProxy" | "closeAllConnections">;
 
-/** Two are enough: one in use, and one to turn to when its connections stop answering. */
-const SESSION_NAMES = ["happy-cloud", "happy-cloud-spare"] as const;
+/** One request, from being sent to the end of its answer's body. */
+interface CloudRequest {
+    /** When something last arrived for it. */
+    movedAt: number;
+}
+
+/** One session, with connections of its own. */
+interface CloudSlot {
+    readonly name: string;
+    readonly requests: Set<CloudRequest>;
+}
 
 /** A request unanswered this long says its connection may be dead. */
 const SUSPECT_MS = 8_000;
@@ -16,9 +25,9 @@ const READ_MS = 75_000;
 const WRITE_MS = 30_000;
 /** How long an answer that began may go without another byte. */
 const BODY_SILENCE_MS = 30_000;
-/** Turning back sooner would cut off what the other session is still answering. */
-const TURN_MIN_MS = 30_000;
-/** How long requests wait for the other session's old connections to be closed. */
+/** Longer than any request here stays silent and well: past it, nobody is reading its answer. */
+const LIVE_MS = 90_000;
+/** How long requests wait for a session's old connections to be closed. */
 const CLOSE_MS = 1_000;
 
 /** Chromium's words for a connection that failed, rather than a name or a network not found. */
@@ -38,24 +47,34 @@ export interface CloudNetwork {
  * sends every request on it. One that broke without closing, as after a network drop, is reused
  * all the same: each request on it hangs, or fails with `ERR_HTTP2_PROTOCOL_ERROR`, until the app
  * is quit. So when a request says its connection is dead, the ones after it go out on another
- * session, which has connections of its own. Closing the connections instead would also cut off
- * streams that are well.
+ * session, which has connections of its own. Streams that are well stay where they are: only a
+ * session with nothing going on is closed and used again, and with none a new one is made.
  */
 export function cloudNetworkCreate(sessionOf: (name: string) => CloudSession): CloudNetwork {
-    let turn = 0;
-    let turnedAt = -Infinity;
+    let current: CloudSlot = { name: "happy-cloud", requests: new Set() };
+    const slots = [current];
     /** Settles once the session in use has none of its old connections left. */
     let ready: Promise<unknown> = Promise.resolve();
-    const session = () => sessionOf(SESSION_NAMES[turn % SESSION_NAMES.length]!);
+
+    const idle = (slot: CloudSlot): boolean => {
+        for (const request of slot.requests)
+            if (Date.now() - request.movedAt < LIVE_MS) return false;
+        return true;
+    };
 
     /** Leaves the session a failed request used, unless another request already did. */
-    const sessionLeave = (used: number): void => {
-        if (used !== turn || Date.now() - turnedAt < TURN_MIN_MS) return;
-        turn += 1;
-        turnedAt = Date.now();
-        // Whatever it still holds is from before the last turn, and may be dead too.
+    const slotLeave = (used: CloudSlot): void => {
+        if (used !== current) return;
+        const next = slots.find((slot) => slot !== used && idle(slot));
+        if (!next) {
+            current = { name: `happy-cloud-${String(slots.length + 1)}`, requests: new Set() };
+            slots.push(current);
+            return;
+        }
+        current = next;
+        next.requests.clear();
         ready = Promise.race([
-            session()
+            sessionOf(next.name)
                 .closeAllConnections()
                 .catch(() => undefined),
             new Promise((resolve) => setTimeout(resolve, CLOSE_MS)),
@@ -68,26 +87,47 @@ export function cloudNetworkCreate(sessionOf: (name: string) => CloudSession): C
         answerMs: number,
     ): Promise<Response> => {
         await ready;
-        const used = turn;
-        const startedAt = Date.now();
-        const unanswered = new AbortController();
+        const used = current;
+        const request: CloudRequest = { movedAt: Date.now() };
+        used.requests.add(request);
+        const given = new AbortController();
         const timer = setTimeout(
             () =>
-                unanswered.abort(
+                given.abort(
                     new DOMException("Happy Cloud did not answer in time.", "TimeoutError"),
                 ),
             answerMs,
         );
+        const failed = (error: unknown): void => {
+            // A caller that gave up after as long a silence says as much as the limits here.
+            if (
+                given.signal.aborted ||
+                connectionFailed(error) ||
+                Date.now() - request.movedAt >= SUSPECT_MS
+            )
+                slotLeave(used);
+        };
         const asked = init?.signal ?? (input instanceof Request ? input.signal : undefined);
         try {
-            const response = await session().fetch(input, {
+            const response = await sessionOf(used.name).fetch(input, {
                 ...init,
-                signal: asked ? AbortSignal.any([asked, unanswered.signal]) : unanswered.signal,
+                signal: asked ? AbortSignal.any([asked, given.signal]) : given.signal,
             });
-            return cloudStreamWatch(response, BODY_SILENCE_MS);
+            request.movedAt = Date.now();
+            return cloudStreamWatch(response, BODY_SILENCE_MS, {
+                moved() {
+                    request.movedAt = Date.now();
+                },
+                ended(error) {
+                    used.requests.delete(request);
+                    if (error !== undefined) failed(error);
+                    // Cancelling the body alone leaves Electron's request open.
+                    given.abort();
+                },
+            });
         } catch (error) {
-            // A caller that gave up after as long a silence says as much as the limit here.
-            if (connectionFailed(error) || Date.now() - startedAt >= SUSPECT_MS) sessionLeave(used);
+            used.requests.delete(request);
+            failed(error);
             throw error;
         } finally {
             clearTimeout(timer);
@@ -115,7 +155,7 @@ export function cloudNetworkCreate(sessionOf: (name: string) => CloudSession): C
     return {
         fetch: fetchCreate(false),
         pageFetch: fetchCreate(true),
-        resolveProxy: (url) => session().resolveProxy(url),
+        resolveProxy: (url) => sessionOf(current.name).resolveProxy(url),
     };
 }
 
