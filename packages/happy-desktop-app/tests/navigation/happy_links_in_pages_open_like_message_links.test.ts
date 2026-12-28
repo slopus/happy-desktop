@@ -82,7 +82,13 @@ function windowWith() {
                 {
                     id: "local",
                     instanceId: "aaaaaaaaaaaaaaaaaaaaaaaa",
-                    session: { workspace, artifacts: { titles: () => ({ get: () => titles }) } },
+                    session: {
+                        workspace,
+                        artifacts: {
+                            titles: () => ({ get: () => titles }),
+                            opened: () => undefined,
+                        },
+                    },
                 },
             ],
         }),
