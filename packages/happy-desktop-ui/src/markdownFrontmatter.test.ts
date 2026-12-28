@@ -3,8 +3,12 @@ import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { describe, expect, it } from "vitest";
 import { markdownFrontmatter, remarkMarkdownFrontmatter } from "./markdownFrontmatter";
+import { REMARK_GFM_OPTIONS } from "./markdownGfm";
 
-const parser = unified().use(remarkParse).use(remarkGfm).use(remarkMarkdownFrontmatter);
+const parser = unified()
+    .use(remarkParse)
+    .use(remarkGfm, REMARK_GFM_OPTIONS)
+    .use(remarkMarkdownFrontmatter);
 const blocks = (source: string) => parser.parse(source).children.map((node) => node.type);
 
 describe("markdownFrontmatter", () => {

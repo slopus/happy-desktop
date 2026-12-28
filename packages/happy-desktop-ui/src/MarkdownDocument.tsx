@@ -15,7 +15,7 @@ import Markdown, {
     type ExtraProps,
     type UrlTransform,
 } from "react-markdown";
-import remarkGfm from "remark-gfm";
+import type { PluggableList } from "unified";
 import {
     happyAgentSpaceLinkParse,
     happyCloudWebLinkParse,
@@ -33,6 +33,7 @@ import {
 } from "./fileReference";
 import { Lightbox } from "./Lightbox";
 import { markdownFence, markdownFenceIsMermaid } from "./markdownFence";
+import { REMARK_GFM_PLUGIN } from "./markdownGfm";
 import { remarkMarkdownFrontmatter } from "./markdownFrontmatter";
 import { MermaidDiagram } from "./MermaidDiagram";
 import { ModalOverlay } from "./ModalOverlay";
@@ -52,7 +53,11 @@ import { t } from "happy-desktop-i18n";
 // react-markdown reparses the document when this plugin list changes identity.
 // Keep the product's fixed GFM configuration stable across streaming/store
 // notifications so unchanged Markdown does not pay a second parse.
-const MARKDOWN_REMARK_PLUGINS = [remarkGfm, remarkMarkdownFrontmatter, remarkSpaceLinks];
+const MARKDOWN_REMARK_PLUGINS = [
+    REMARK_GFM_PLUGIN,
+    remarkMarkdownFrontmatter,
+    remarkSpaceLinks,
+] satisfies PluggableList;
 
 type MarkdownElement = NonNullable<ExtraProps["node"]>;
 type MarkdownChild = MarkdownElement["children"][number];
