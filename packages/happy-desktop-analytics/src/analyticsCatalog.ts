@@ -377,7 +377,7 @@ export const ANALYTICS_ERROR_AREAS = [
 ] as const;
 export type AnalyticsErrorArea = (typeof ANALYTICS_ERROR_AREAS)[number];
 
-/** How a sign-in failed, from the shell's typed code, never its message. */
+/** Why a held sign-in ended without the person asking for it. */
 export const ANALYTICS_SIGN_IN_LOSS_REASONS = [
     "refused",
     "server_refused",
@@ -386,12 +386,14 @@ export const ANALYTICS_SIGN_IN_LOSS_REASONS = [
     "server_unlisted",
 ] as const;
 
+/** The code of the answer that ended it. */
 export const ANALYTICS_SIGN_IN_LOSS_CODES = [
     "invalid_grant",
     "refresh_unavailable",
     "other",
 ] as const;
 
+/** How a sign-in failed, from the shell's typed code, never its message. */
 export const ANALYTICS_SIGN_IN_ERROR_CODES = [
     "invalid_address",
     "no_sign_in",
