@@ -562,7 +562,8 @@ export default translation<"pt", typeof en>()({
         storageUnavailable: "O Happy não pode salvar sessões sem armazenamento protegido.",
         serversFailed: "Não foi possível carregar estes servidores.",
         sessionEnded: "Entre novamente para ver seus servidores.",
-        noServers: "Ainda não há servidores.",
+        noServers:
+            "Ainda não há servidores. Crie um aqui e leia o código de pareamento com o celular.",
         localSetup: "Configurar este computador",
         tryAgainIn: "{error} Tente de novo em {time}.",
         checking: "Verificando…",
@@ -574,8 +575,7 @@ export default translation<"pt", typeof en>()({
         github: "Entrar com o GitHub",
         email: "Continuar com e-mail",
         lastUsed: "Usado por último",
-        or: "ou",
-        mobileOnboarding: "Continuar a configuração no celular",
+        signInFromPhone: "Entrar pelo celular",
         deviceCodeLabel: "Código de login para este computador",
         gettingCode: "Obtendo um código…",
         slideCloudCopy:
@@ -596,7 +596,7 @@ export default translation<"pt", typeof en>()({
             "Compartilhamos cada linha do Happy Cloud com clientes selecionados e empresas de segurança para revisão.",
         slideSourceTitle: "Código aberto privado",
         deviceCodeCopy:
-            "Abra o Happy em um celular com login feito e escaneie este código com ele.",
+            "Para entrar neste computador, leia o código com o Happy em um celular já conectado a um servidor.",
         deviceCodeTitle: "Escaneie com o Happy no celular",
         claimedCopy: "Confira se o celular mostra estes quatro emojis, nesta ordem, e confirme lá.",
         claimedTitle: "Confirme no celular",

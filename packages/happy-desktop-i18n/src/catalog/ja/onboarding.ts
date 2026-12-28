@@ -565,7 +565,8 @@ export default translation<"ja", typeof en>()({
             "保護されたストレージがないため、Happy はログイン情報を保存できません。",
         serversFailed: "これらのサーバーを読み込めませんでした。",
         sessionEnded: "サーバーを表示するには再度ログインしてください。",
-        noServers: "まだサーバーがありません。",
+        noServers:
+            "まだサーバーがありません。ここで作成してから、スマートフォンでペアリングコードを読み取ってください。",
         localSetup: "このコンピュータを設定",
         tryAgainIn: "{error} {time}後にもう一度お試しください。",
         checking: "確認中…",
@@ -578,8 +579,7 @@ export default translation<"ja", typeof en>()({
         github: "GitHub でサインイン",
         email: "メールで続ける",
         lastUsed: "前回使用",
-        or: "または",
-        mobileOnboarding: "モバイルのオンボーディングを続ける",
+        signInFromPhone: "スマートフォンからログイン",
         deviceCodeLabel: "このコンピュータのサインインコード",
         gettingCode: "コードを取得中…",
         slideCloudCopy:
@@ -600,7 +600,7 @@ export default translation<"ja", typeof en>()({
             "Happy Cloud のすべてのコードを、選ばれたお客様とセキュリティ企業にレビューのため公開しています。",
         slideSourceTitle: "プライベートなオープンソース",
         deviceCodeCopy:
-            "サインイン済みのスマートフォンで Happy を開き、このコードをスキャンしてください。",
+            "このコンピュータにログインするには、すでにサーバーに接続しているスマートフォンの Happy でコードを読み取ってください。",
         deviceCodeTitle: "スマートフォンの Happy でスキャン",
         claimedCopy:
             "スマートフォンにこの4つの絵文字がこの順番で表示されていることを確認し、スマートフォンで承認してください。",

@@ -555,7 +555,8 @@ export default translation<"ru", typeof en>()({
         storageUnavailable: "Без защищённого хранилища Happy не может сохранять сеансы.",
         serversFailed: "Не удалось загрузить серверы.",
         sessionEnded: "Войдите снова, чтобы увидеть свои серверы.",
-        noServers: "Серверов пока нет.",
+        noServers:
+            "Серверов пока нет. Создайте сервер здесь и отсканируйте код подключения на телефоне.",
         localSetup: "Настроить этот компьютер",
         tryAgainIn: "{error} Повторите через {time}.",
         checking: "Проверка…",
@@ -568,8 +569,7 @@ export default translation<"ru", typeof en>()({
         github: "Войти через GitHub",
         email: "Продолжить с эл. почтой",
         lastUsed: "Последний способ",
-        or: "или",
-        mobileOnboarding: "Продолжить настройку на телефоне",
+        signInFromPhone: "Войти через телефон",
         deviceCodeLabel: "Код входа для этого компьютера",
         gettingCode: "Получение кода…",
         slideCloudCopy:
@@ -589,7 +589,8 @@ export default translation<"ru", typeof en>()({
         slideSourceCopy:
             "Мы открываем весь код Happy Cloud избранным клиентам и компаниям по безопасности для проверки.",
         slideSourceTitle: "Закрытый открытый код",
-        deviceCodeCopy: "Откройте Happy на телефоне, где выполнен вход, и отсканируйте этот код.",
+        deviceCodeCopy:
+            "Чтобы войти на этом компьютере, отсканируйте код в Happy на телефоне, где уже есть сервер.",
         deviceCodeTitle: "Отсканируйте в Happy на телефоне",
         claimedCopy:
             "Убедитесь, что на телефоне те же четыре эмодзи в том же порядке, и подтвердите там.",

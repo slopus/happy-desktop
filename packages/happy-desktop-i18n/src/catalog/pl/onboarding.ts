@@ -556,7 +556,8 @@ export default translation<"pl", typeof en>()({
         storageUnavailable: "Bez chronionej pamięci Happy nie może zapisać danych logowania.",
         serversFailed: "Nie udało się wczytać tych serwerów.",
         sessionEnded: "Zaloguj się ponownie, aby zobaczyć serwery.",
-        noServers: "Nie ma jeszcze serwerów.",
+        noServers:
+            "Nie ma jeszcze serwerów. Utwórz serwer tutaj, a potem zeskanuj telefonem jego kod parowania.",
         localSetup: "Skonfiguruj ten komputer",
         tryAgainIn: "{error} Spróbuj ponownie za {time}.",
         checking: "Sprawdzanie…",
@@ -568,8 +569,7 @@ export default translation<"pl", typeof en>()({
         github: "Zaloguj się przez GitHub",
         email: "Kontynuuj z e-mailem",
         lastUsed: "Ostatnio używane",
-        or: "lub",
-        mobileOnboarding: "Kontynuuj konfigurację na telefonie",
+        signInFromPhone: "Zaloguj się z telefonu",
         deviceCodeLabel: "Kod logowania dla tego komputera",
         gettingCode: "Pobieranie kodu…",
         slideCloudCopy:
@@ -590,7 +590,8 @@ export default translation<"pl", typeof en>()({
         slideSourceCopy:
             "Udostępniamy każdy wiersz kodu Happy Cloud wybranym klientom i firmom zajmującym się bezpieczeństwem do przeglądu.",
         slideSourceTitle: "Prywatny open source",
-        deviceCodeCopy: "Otwórz Happy na zalogowanym telefonie i zeskanuj nim ten kod.",
+        deviceCodeCopy:
+            "Aby zalogować się na tym komputerze, zeskanuj kod w Happy na telefonie z połączonym serwerem.",
         deviceCodeTitle: "Zeskanuj w Happy na telefonie",
         claimedCopy:
             "Sprawdź, czy telefon pokazuje te cztery emoji w tej kolejności, a potem potwierdź na nim.",

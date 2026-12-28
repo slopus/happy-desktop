@@ -572,7 +572,8 @@ export default translation<"fr", typeof en>()({
         storageUnavailable: "Happy ne peut pas enregistrer les connexions sans stockage sécurisé.",
         serversFailed: "Impossible de charger ces serveurs.",
         sessionEnded: "Reconnectez-vous pour voir vos serveurs.",
-        noServers: "Aucun serveur pour le moment.",
+        noServers:
+            "Aucun serveur pour le moment. Créez-en un ici, puis scannez son code d’association avec votre téléphone.",
         localSetup: "Configurer cet ordinateur",
         tryAgainIn: "{error} Réessayez dans {time}.",
         checking: "Vérification…",
@@ -584,8 +585,7 @@ export default translation<"fr", typeof en>()({
         github: "Se connecter avec GitHub",
         email: "Continuer avec une adresse e-mail",
         lastUsed: "Dernière utilisation",
-        or: "ou",
-        mobileOnboarding: "Continuer la prise en main sur mobile",
+        signInFromPhone: "Se connecter depuis son téléphone",
         deviceCodeLabel: "Code de connexion pour cet ordinateur",
         gettingCode: "Obtention d’un code…",
         slideCloudCopy:
@@ -607,7 +607,7 @@ export default translation<"fr", typeof en>()({
             "Nous partageons chaque ligne de Happy Cloud avec une sélection de clients et de sociétés de sécurité, pour audit.",
         slideSourceTitle: "Open source privé",
         deviceCodeCopy:
-            "Ouvrez Happy sur un téléphone déjà connecté, puis scannez ce code avec l’app.",
+            "Pour vous connecter ici, scannez ce code avec Happy sur un téléphone déjà connecté à un serveur.",
         deviceCodeTitle: "Scannez avec Happy sur votre téléphone",
         claimedCopy:
             "Vérifiez que votre téléphone affiche ces quatre emoji, dans cet ordre, puis confirmez sur le téléphone.",

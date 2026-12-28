@@ -64,7 +64,6 @@ const SPECIMENS: readonly {
         view: {
             kind: "accounts",
             protectedStorage: true,
-            deviceSignIn: true,
             profiles: [
                 {
                     id: "alex",
@@ -102,12 +101,29 @@ const SPECIMENS: readonly {
         },
     },
     {
+        label: "First server",
+        detail: "A saved account can create its first server on this computer and then link a phone",
+        view: {
+            kind: "accounts",
+            protectedStorage: true,
+            start: true,
+            profiles: [
+                {
+                    id: "alex",
+                    email: "alex@example.com",
+                    name: "Alex Parker",
+                    status: "ready",
+                    servers: [],
+                },
+            ],
+        },
+    },
+    {
         label: "Account states",
         detail: "Loaded, retrying, signed out and empty groups can coexist",
         view: {
             kind: "accounts",
             protectedStorage: true,
-            deviceSignIn: true,
             start: true,
             profiles: [
                 {
@@ -175,7 +191,7 @@ const SPECIMENS: readonly {
     },
     {
         label: "Welcome with QR",
-        detail: "signing in from a phone is offered · the ways, an or, then Continue mobile onboarding",
+        detail: "A phone already signed in to a server can approve this computer",
         view: { kind: "welcome", emailSignIn: true, deviceSignIn: true },
     },
     {

@@ -550,7 +550,8 @@ export default translation<"ko", typeof en>()({
         storageUnavailable: "보호된 저장소가 없으면 Happy에서 로그인 정보를 저장할 수 없습니다.",
         serversFailed: "서버를 불러올 수 없습니다.",
         sessionEnded: "서버를 보려면 다시 로그인하세요.",
-        noServers: "아직 서버가 없습니다.",
+        noServers:
+            "아직 서버가 없습니다. 여기서 서버를 만든 후 휴대폰으로 페어링 코드를 스캔하세요.",
         localSetup: "이 컴퓨터 설정",
         tryAgainIn: "{error} {time} 후에 다시 시도하세요.",
         checking: "확인 중…",
@@ -562,8 +563,7 @@ export default translation<"ko", typeof en>()({
         github: "GitHub로 로그인",
         email: "이메일로 계속하기",
         lastUsed: "최근 사용",
-        or: "또는",
-        mobileOnboarding: "모바일 온보딩 계속하기",
+        signInFromPhone: "휴대폰으로 로그인",
         deviceCodeLabel: "이 컴퓨터의 로그인 코드",
         gettingCode: "코드를 받는 중…",
         slideCloudCopy: "Happy가 호스팅하는, 보안이 강화된 고성능 에이전트 컨트롤 플레인이에요.",
@@ -580,7 +580,8 @@ export default translation<"ko", typeof en>()({
         slideYoursTitle: "벤더 종속 없음",
         slideSourceCopy: "Happy Cloud의 모든 코드를 선정된 고객과 보안 업체에 공개해 검토받아요.",
         slideSourceTitle: "비공개 오픈 소스",
-        deviceCodeCopy: "로그인된 휴대폰에서 Happy를 열고 이 코드를 스캔하세요.",
+        deviceCodeCopy:
+            "이 컴퓨터에 로그인하려면 이미 서버에 연결된 휴대폰의 Happy에서 코드를 스캔하세요.",
         deviceCodeTitle: "휴대폰의 Happy로 스캔",
         claimedCopy:
             "휴대폰에 같은 이모지 4개가 같은 순서로 표시될 때만 휴대폰에서 로그인을 승인하세요.",
