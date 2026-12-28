@@ -1486,9 +1486,13 @@ export interface HappyAgentConnection {
     /**
      * The daemon configuration this connection holds, from its bootstrap or the read that
      * followed the latest `config.updated`. Undefined before the first bootstrap and while a
-     * changed configuration is still being read, when only a read of its own is current.
+     * changed configuration is still being read.
      */
     config: () => DaemonConfig | undefined;
+    /** Join the current configuration request or start one. */
+    configRead(): Promise<DaemonConfig>;
+    /** Confirmed changes from the bootstrap and subsequent refreshes. */
+    configSubscribe(listener: (config: DaemonConfig) => void): () => void;
     /** Interrupts the managed update feed or startup wait so reconnection starts immediately. */
     retry: () => void;
     /** Ends the wait before the next attempt, as `retry` does, but leaves one under way alone. */

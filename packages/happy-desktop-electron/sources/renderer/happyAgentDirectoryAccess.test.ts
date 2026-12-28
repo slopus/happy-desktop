@@ -39,6 +39,7 @@ vi.mock("./happyAgentConnection", () => ({
                     get: () => ({ state: { desktopHandoff: { sessionBinding: "a".repeat(43) } } }),
                 },
             },
+            configuration: { config: () => undefined, configSubscribe: () => () => undefined },
             sync: {
                 follow: ({ signal }: { signal: AbortSignal }) => ({
                     async *[Symbol.asyncIterator]() {

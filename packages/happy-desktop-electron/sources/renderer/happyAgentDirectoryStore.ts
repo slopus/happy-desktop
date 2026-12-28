@@ -1941,7 +1941,7 @@ export function happyAgentDirectoryStoreCreate(
         // The installation's own name and picture ride the same sync feed as
         // the rest of this connection, so the rail tile follows a rename or a
         // new picture as soon as the daemon announces it.
-        const node = happyAgentNodeStoreCreate(client, happyAgent.connection.sync);
+        const node = happyAgentNodeStoreCreate(client.endpoint, connection.configuration);
         happyAgent.node = node;
         happyAgent.nodeUnsubscribe = node.subscribe(() => {
             if (happyAgent.node !== node) return;

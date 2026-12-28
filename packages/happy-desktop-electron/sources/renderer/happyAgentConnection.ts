@@ -438,6 +438,7 @@ export interface HappyAgentSessionDeps {
 }
 
 export interface HappyAgentConnectionHandle {
+    readonly configuration: Pick<HappyAgentConnection, "config" | "configSubscribe">;
     readonly setup: AppHappyAgentSetup | undefined;
     readonly sync: import("happy-desktop-state").HappyAgentSync;
     get(): HappyAgentSession | undefined;
@@ -1465,6 +1466,7 @@ export function happyAgentConnectionOpen(input: {
     return {
         setup,
         get: () => session,
+        configuration: agentConnection,
         sync: agentConnection.sync,
         failure: () =>
             compatibilityFailure ??

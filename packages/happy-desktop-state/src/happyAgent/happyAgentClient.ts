@@ -1462,15 +1462,17 @@ export function happyAgentWorkspaceClientCreate(
           })
         : undefined;
     const models = happyAgentModelStoreCreate({
-        catalogRead: async () =>
-            happyAgentModelCatalogProject((await deps.client.getConfig()).config),
+        catalogRead: async () => happyAgentModelCatalogProject(await deps.connection.configRead()),
         serverDefaultSave: async (defaults) =>
             happyAgentModelCatalogProject((await deps.client.patchConfig({ defaults })).config),
         catalogCurrent: () => {
             const config = deps.connection.config();
             return config === undefined ? undefined : happyAgentModelCatalogProject(config);
         },
-        sync: deps.connection.sync,
+        catalogSubscribe: (listener) =>
+            deps.connection.configSubscribe((config) =>
+                listener(happyAgentModelCatalogProject(config)),
+            ),
         ...(cloudProvidersStore ? { providers: cloudProvidersStore } : {}),
         ...(deps.modelPreferencePersistence
             ? { preferencePersistence: deps.modelPreferencePersistence }

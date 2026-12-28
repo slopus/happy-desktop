@@ -800,6 +800,11 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     const gitStates = new RevisedMap<string, GitSnapshotState>();
     const processOwners = new Map<string, string>();
     let config: DaemonConfig | undefined;
+    const configListeners = new Set<(value: DaemonConfig) => void>();
+    const configAdopt = (value: DaemonConfig) => {
+        config = value;
+        for (const listener of configListeners) listener(value);
+    };
     let currentUserId: string | undefined;
     // The device's environment as this connection last had it stored, and the device it names.
     // It is reported, and sends name that device, only for a server whose health says it takes
@@ -2948,8 +2953,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             viewerIdentityUpdate(bootstrap.profile);
             teammates = (bootstrap.teammates ?? []).map(teammateListed);
             if (reconcileSessions) await users.refresh();
-            config = bootstrap.config;
-            if (configReload !== undefined) configReload.again = true;
+            configReload = undefined;
+            configAdopt(bootstrap.config);
             sync.writer.bootstrapReceived(bootstrap);
             // The daemon lists a project's or workspace's active agents on the owner and its
             // most recently archived ones apart, in `archivedAgents`; a daemon too old to carry
@@ -3027,7 +3032,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 owners.projects,
                 owners.workspaces,
                 endpoint,
-                config,
+                bootstrap.config,
                 gitStates,
                 agentDrafts,
                 agentModes,
@@ -3641,27 +3646,35 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         publishGroups();
     };
 
-    // The read of a changed configuration still out; until it lands `config` is not current.
-    // A change while it is out is answered by one more read after it, so an older answer
-    // never lands last.
-    let configReload: { again: boolean } | undefined;
-
+    // A burst needs at most one more read after the one in flight. A new bootstrap
+    // supersedes both. Initial loads can join the current attempt without waiting for retries.
+    type ConfigReload = { again: boolean; read?: Promise<DaemonConfig> };
+    let configReload: ConfigReload | undefined;
+    const configFetch = (signal: AbortSignal) =>
+        client.getConfig({ signal }).then((answer) => answer.config);
     const reloadConfig = async (): Promise<void> => {
-        if (configReload !== undefined) {
+        if (configReload) {
             configReload.again = true;
             return;
         }
-        const reload = { again: false };
+        const reload: ConfigReload = { again: false };
         configReload = reload;
-        try {
-            do {
-                reload.again = false;
-                const response = await readRetried((signal) => client.getConfig({ signal }));
-                if (response === undefined) return;
-                if (!reload.again) config = response.config;
-            } while (reload.again);
-        } finally {
+        const latest = async (signal: AbortSignal): Promise<DaemonConfig> => {
+            reload.again = false;
+            const value = await configFetch(signal);
+            if (configReload !== reload) return config ?? value;
+            if (reload.again) return latest(deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS));
             configReload = undefined;
+            configAdopt(value);
+            return value;
+        };
+        try {
+            await readRetried((signal) => {
+                if (configReload !== reload) return Promise.resolve(undefined);
+                return (reload.read = latest(signal));
+            });
+        } finally {
+            if (configReload === reload) configReload = undefined;
         }
         publishGroups();
         for (const entry of sessions.values()) publishSession(entry);
@@ -7007,6 +7020,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             ),
         }),
         config: () => (configReload === undefined ? config : undefined),
+        configRead: () =>
+            configReload?.read ?? configFetch(deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS)),
+        configSubscribe(listener) {
+            configListeners.add(listener);
+            return () => configListeners.delete(listener);
+        },
         sync: sync.source,
         historyArtifacts,
         historyLinkPreviews,
@@ -8623,6 +8642,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 source: "connection",
             });
             rootController.abort();
+            configListeners.clear();
             clearTimeout(cloudHelloTimer);
             cloudOutboxStop();
             sync.writer.close();

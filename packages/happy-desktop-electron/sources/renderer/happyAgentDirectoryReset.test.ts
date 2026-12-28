@@ -10,6 +10,7 @@ vi.mock("./happyAgentConnection", () => ({
         opened.push(record);
         return {
             setup: undefined,
+            configuration: { config: () => undefined, configSubscribe: () => () => undefined },
             sync: {
                 follow: ({ signal }: { signal: AbortSignal }) => ({
                     async *[Symbol.asyncIterator]() {

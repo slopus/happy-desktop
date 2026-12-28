@@ -1,7 +1,6 @@
-import type { DaemonConfig, HappyAgentEvent } from "happy-desktop-client";
+import type { DaemonConfig } from "happy-desktop-client";
 import { afterEach, expect, it, vi } from "vitest";
 import { connectHappyAgent } from "../happyAgentConnection/connectHappyAgent.js";
-import { happyAgentSyncCreate } from "../happyAgentConnection/happyAgentSync.js";
 import type { HappyAgentConnection, SessionState } from "../happyAgentConnection/types.js";
 import {
     fakeHappyAgentDaemonCreate,
@@ -427,6 +426,18 @@ function modelIds(store: HappyAgentModelStore): readonly string[] {
     return snapshot.menus.modelOptions.map((option) => `${option.providerId}/${option.modelId}`);
 }
 
+function catalogSource(connection: HappyAgentConnection) {
+    return {
+        catalogRead: async () => happyAgentModelCatalogProject(await connection.configRead()),
+        catalogCurrent: () => {
+            const config = connection.config();
+            return config === undefined ? undefined : happyAgentModelCatalogProject(config);
+        },
+        catalogSubscribe: (listener: (catalog: HappyAgentModelCatalog) => void) =>
+            connection.configSubscribe((config) => listener(happyAgentModelCatalogProject(config))),
+    };
+}
+
 async function harnessOpen(daemon: FakeHappyAgentDaemon = fakeHappyAgentDaemonCreate()) {
     const connection = connectHappyAgent({
         endpoint: "http://happy-agent.test/",
@@ -436,11 +447,7 @@ async function harnessOpen(daemon: FakeHappyAgentDaemon = fakeHappyAgentDaemonCr
         now: () => 1_000,
     });
     connections.push(connection);
-    const models = happyAgentModelStoreCreate({
-        catalogRead: async () =>
-            happyAgentModelCatalogProject((await daemon.client.getConfig()).config),
-        sync: connection.sync,
-    });
+    const models = happyAgentModelStoreCreate(catalogSource(connection));
     disposables.push(models);
     await models.load();
     // Live: bootstrapped, and following the feed an announcement arrives on.
@@ -481,11 +488,17 @@ it("replaces the catalog from a replacement daemon's bootstrap without config.up
 });
 
 it("keeps the newest catalog when an older read answers after it", async () => {
-    const { source: sync, writer } = happyAgentSyncCreate();
-    const reads: ((catalog: HappyAgentModelCatalog) => void)[] = [];
+    let deliver: (catalog: HappyAgentModelCatalog) => void;
+    let answer: (catalog: HappyAgentModelCatalog) => void;
     const models = happyAgentModelStoreCreate({
-        catalogRead: () => new Promise((resolve) => reads.push(resolve)),
-        sync,
+        catalogRead: () =>
+            new Promise((resolve) => {
+                answer = resolve;
+            }),
+        catalogSubscribe(listener) {
+            deliver = listener;
+            return () => {};
+        },
     });
     disposables.push(models);
     const daemon = fakeHappyAgentDaemonCreate();
@@ -495,22 +508,8 @@ it("keeps the newest catalog when an older read answers after it", async () => {
     );
 
     const loaded = models.load();
-    expect(reads).toHaveLength(1);
-    writer.updateReceived({
-        kind: "event",
-        cursor: "cursor-2",
-        event: {
-            cursor: "cursor-2",
-            occurredAt: 1,
-            payload: {},
-            type: "config.updated",
-        } as HappyAgentEvent,
-    });
-    await vi.waitFor(() => expect(reads).toHaveLength(2));
-
-    reads[1]!(after);
-    await vi.waitFor(() => expect(models.get().type).toBe("ready"));
-    reads[0]!(before);
+    deliver!(after);
+    answer!(before);
 
     expect((await loaded).catalog).toBe(after);
     expect(models.get()).toMatchObject({ type: "ready", catalog: after });
@@ -526,17 +525,8 @@ it("loads the catalog from the configuration the connection's bootstrap carried"
         now: () => 1_000,
     });
     connections.push(connection);
-    const catalogCurrent = (): HappyAgentModelCatalog | undefined => {
-        const config = connection.config();
-        return config === undefined ? undefined : happyAgentModelCatalogProject(config);
-    };
-    await vi.waitFor(() => expect(catalogCurrent()).toBeDefined());
-    const models = happyAgentModelStoreCreate({
-        catalogRead: async () =>
-            happyAgentModelCatalogProject((await daemon.client.getConfig()).config),
-        catalogCurrent,
-        sync: connection.sync,
-    });
+    await vi.waitFor(() => expect(connection.config()).toBeDefined());
+    const models = happyAgentModelStoreCreate(catalogSource(connection));
     disposables.push(models);
 
     await models.load();
@@ -553,7 +543,7 @@ it("loads the catalog from the configuration the connection's bootstrap carried"
     );
 });
 
-it("reads the catalog itself while the connection's configuration is being read again", async () => {
+it("joins the configuration read already in progress", async () => {
     const daemon = fakeHappyAgentDaemonCreate();
     const connection = connectHappyAgent({
         endpoint: "http://happy-agent.test/",
@@ -571,21 +561,13 @@ it("reads the catalog itself while the connection's configuration is being read 
     // What the connection holds is no longer current.
     expect(connection.config()).toBeUndefined();
 
-    const models = happyAgentModelStoreCreate({
-        catalogRead: async () =>
-            happyAgentModelCatalogProject((await daemon.client.getConfig()).config),
-        catalogCurrent: () => {
-            const config = connection.config();
-            return config === undefined ? undefined : happyAgentModelCatalogProject(config);
-        },
-        sync: connection.sync,
-    });
+    const models = happyAgentModelStoreCreate(catalogSource(connection));
     disposables.push(models);
     const loaded = models.load();
     release();
     await loaded;
     expect(modelIds(models)).toEqual(["test-provider/test-model", "grok/grok-4.7"]);
-    expect(daemon.callCount("getConfig")).toBe(2);
+    expect(daemon.callCount("getConfig")).toBe(1);
 });
 
 it("stops following the daemon once disposed", async () => {

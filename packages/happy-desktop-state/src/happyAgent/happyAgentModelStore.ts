@@ -1,5 +1,4 @@
 import type { HappyAgentCloudProvidersStore } from "./happyAgentCloudProvidersStore.js";
-import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
 import {
     happyAgentCloudConnectionsCatalogProject,
@@ -13,7 +12,6 @@ import {
     happyAgentModelPinsUpdate,
     type HappyAgentModelPin,
 } from "./happyAgentModelPins.js";
-import { happyAgentModelCatalogProject } from "./happyAgentProject.js";
 import { deepEqual, happyAgentUserError } from "./happyAgentSupport.js";
 import {
     happyAgentSelectionModelUpdate,
@@ -203,23 +201,12 @@ export interface HappyAgentModelStoreOptions {
      * bootstrap that started the connection carried it.
      */
     readonly catalogCurrent?: () => HappyAgentModelCatalog | undefined;
-    /**
-     * The connection's authoritative input, followed from the first `load()`.
-     * A bootstrap — including the one taken after a replacement daemon starts
-     * answering — carries the configuration and replaces the catalog outright;
-     * `config.updated` carries none, so it reads the catalog again.
-     */
-    readonly sync?: HappyAgentSync;
+    /** Follow confirmed catalogs. The connection owns configuration refresh and retry. */
+    readonly catalogSubscribe?: (listener: (catalog: HappyAgentModelCatalog) => void) => () => void;
     readonly preferencePersistence?: HappyAgentModelPreferencePersistence;
     /** Account changes come from the same list the provider editor and usage meters watch. */
     readonly providers?: Pick<HappyAgentCloudProvidersStore, "get" | "connectionsSubscribe">;
 }
-
-/**
- * Waits before each re-read of a catalog whose last read failed. Bounded: past
- * the last one, the next reconnect or configuration announcement asks again.
- */
-const CATALOG_RETRY_MS: readonly number[] = [1_000, 2_000, 4_000, 8_000, 16_000];
 
 /**
  * How long the first catalog waits for Happy Cloud's connections. The whole window waits for that
@@ -348,16 +335,7 @@ export function happyAgentModelStoreCreate(
         return ready;
     };
 
-    // Every source of a catalog takes the next number, and only the newest may
-    // land: a read that was already in flight when the daemon changed its
-    // configuration answers with what it was before.
-    let catalogGeneration = 0;
-    // A re-read failed. The last confirmed catalog stays on screen while the
-    // read is retried on a bounded backoff; past that, the next reconnect or
-    // configuration announcement asks again.
-    let catalogReadFailed = false;
-    let catalogRetry: ReturnType<typeof setTimeout> | undefined;
-    let follow: AbortController | undefined;
+    let catalogStop: (() => void) | undefined;
     let disposed = false;
 
     // The provider store owns the request, retries and live updates. Only the first draw waits.
@@ -377,74 +355,6 @@ export function happyAgentModelStoreCreate(
         });
     };
 
-    const catalogRetryCancel = (): void => {
-        if (catalogRetry !== undefined) clearTimeout(catalogRetry);
-        catalogRetry = undefined;
-    };
-
-    const catalogReload = (signal: AbortSignal, attempt = 0): void => {
-        catalogRetryCancel();
-        const generation = ++catalogGeneration;
-        void options.catalogRead().then(
-            (catalog) => {
-                if (signal.aborted || generation !== catalogGeneration) return;
-                catalogReadFailed = false;
-                catalogAdopt(catalog);
-            },
-            () => {
-                if (signal.aborted || generation !== catalogGeneration) return;
-                catalogReadFailed = true;
-                const delay = CATALOG_RETRY_MS[attempt];
-                if (delay === undefined) return;
-                catalogRetry = setTimeout(() => {
-                    catalogRetry = undefined;
-                    if (!signal.aborted) catalogReload(signal, attempt + 1);
-                }, delay);
-            },
-        );
-    };
-
-    /**
-     * Follows the daemon's configuration for the rest of this store's life.
-     * Installed before the first read is sent, so nothing the daemon announces
-     * after that read began can be missed.
-     */
-    const followStart = (): void => {
-        const sync = options.sync;
-        if (!sync || follow || disposed) return;
-        const active = new AbortController();
-        follow = active;
-        void (async () => {
-            let greeted = false;
-            for await (const input of sync.follow({
-                signal: active.signal,
-                events: ["config.updated"],
-            })) {
-                const greeting = !greeted;
-                greeted = true;
-                if (input.kind === "error") continue;
-                if (input.kind === "bootstrap") {
-                    catalogRetryCancel();
-                    ++catalogGeneration;
-                    catalogReadFailed = false;
-                    catalogAdopt(happyAgentModelCatalogProject(input.bootstrap.config));
-                } else if (input.kind === "reconcile") {
-                    // The first load was sent, or answered from the connection's
-                    // current configuration, after this subscription was
-                    // installed, so it already answers for everything before.
-                    if (!greeting && !loadPromise) {
-                        catalogReload(active.signal);
-                    }
-                } else if (
-                    (input.update.kind === "connected" && catalogReadFailed) ||
-                    (input.update.kind === "event" && input.update.event.type === "config.updated")
-                ) {
-                    catalogReload(active.signal);
-                }
-            }
-        })().catch(() => undefined);
-    };
-
     return {
         get: () => snapshot,
         subscribe(listener) {
@@ -459,14 +369,12 @@ export function happyAgentModelStoreCreate(
             if (snapshot.type === "ready") return Promise.resolve(snapshot);
             if (loadPromise) return loadPromise;
             if (snapshot.type === "error") publish({ type: "loading" });
-            followStart();
+            catalogStop ??= options.catalogSubscribe?.(catalogAdopt);
             const connectionsFirst = providersFollow();
             const current = options.catalogCurrent?.();
             if (current !== undefined && !options.providers) {
-                ++catalogGeneration;
                 return Promise.resolve(catalogAdopt(current));
             }
-            const generation = ++catalogGeneration;
             const catalogFirst =
                 current === undefined ? options.catalogRead() : Promise.resolve(current);
             // On Happy Cloud the first catalog waits a moment for the connections, so a
@@ -479,12 +387,10 @@ export function happyAgentModelStoreCreate(
                         // A disposed store publishes nothing; its connection is gone.
                         if (disposed) throw new UserError(t().desktop.models.connectionClosed);
                         // A newer catalog already arrived while this read was out.
-                        if (generation !== catalogGeneration && snapshot.type === "ready")
-                            return snapshot;
+                        if (snapshot.type === "ready") return snapshot;
                         document = options.preferencePersistence?.read() ?? document;
                         preferences = document.preferences;
-                        catalogAdopt(catalog);
-                        return snapshot as HappyAgentModelStoreReadySnapshot;
+                        return catalogAdopt(catalog);
                     },
                     (error: unknown) => {
                         loadPromise = undefined;
@@ -499,8 +405,6 @@ export function happyAgentModelStoreCreate(
         },
         catalogChanged(catalog) {
             if (disposed) return;
-            catalogRetryCancel();
-            ++catalogGeneration;
             catalogAdopt(catalog);
         },
         selectionUsed(selection) {
@@ -542,9 +446,6 @@ export function happyAgentModelStoreCreate(
             try {
                 const catalog = await save(selection);
                 if (disposed) return;
-                catalogRetryCancel();
-                ++catalogGeneration;
-                catalogReadFailed = false;
                 catalogAdopt(catalog);
             } catch (error) {
                 throw happyAgentUserError(error);
@@ -604,10 +505,8 @@ export function happyAgentModelStoreCreate(
         effortRemembered,
         [Symbol.dispose]() {
             disposed = true;
-            catalogRetryCancel();
             providersStop?.();
-            follow?.abort();
-            follow = undefined;
+            catalogStop?.();
             preferenceUnsubscribe?.();
             listeners.clear();
         },
