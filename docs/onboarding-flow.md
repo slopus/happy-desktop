@@ -81,14 +81,18 @@ inference gate decides access via
 `canComplete`. Live permissions select private or team storage and the team-only
 Bedrock and Custom rows.
 
-The phone step signs a phone in from here when the shell can. While the step
-is on screen and the gate is open, the onboarding store asks the shell for a
-code (`happyAgentPhonePairing.ts`). Main proves the sign-in to the accounts API
-with the server's current refresh token, which never reaches the window, and
-shows `https://link.happy.page/#1/phone?<code>`. Once a phone claims the code,
-both screens show the same four emoji, and **Don't match** and **Emoji match**
-sit side by side with the same weight. Only Desktop approves, and only the
-claim it showed. It then waits until the phone redeems, and the gate's own
-poll moves the step on. Don't match, Skip and leaving cancel the pairing.
-Where the accounts API has no pairing, or the sign-in can't add a phone, the
-step lists manual steps and the store links instead of drawing any code.
+The phone step signs a phone in from here when the shell can, on its own page
+and over the onboarding chat. It first shows the download code; **Show Pairing
+QR** then asks the shell for a code (`happyAgentPhonePairing.ts`), so the five
+minutes it lasts start once Happy is on the phone. Main proves the sign-in to
+the accounts API with the server's current refresh token, which never reaches
+the window, and shows `https://link.happy.page/#1/phone?<code>`, which Happy's
+own scanner reads. Once a phone claims the code, both screens show the same four
+emoji, and **Don't match** and **Match** sit side by side with the same weight.
+Only Desktop approves, and only the claim it showed. It then waits until the
+phone redeems and reads the gates again. Don't match, Skip and leaving cancel
+the pairing. Where the accounts API has no pairing, or the sign-in can't add a
+phone, the step shows the download code and how to sign in on the phone.
+
+Settings › Devices signs a phone in the same way at any time, with the same
+store and dialog; it goes straight to the code, and closing it cancels.

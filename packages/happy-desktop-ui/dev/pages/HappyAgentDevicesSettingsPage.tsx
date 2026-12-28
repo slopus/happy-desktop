@@ -78,6 +78,15 @@ const STATES: readonly {
         },
     },
     { key: "empty", label: "Empty", props: { devices: [], loading: false } },
+    {
+        key: "phone",
+        label: "Connect a phone",
+        props: {
+            devices: DEVICES,
+            loading: false,
+            phoneConnect: { detail: "This signs your phone in to Acme.", onConnect: noop },
+        },
+    },
 ];
 
 export function HappyAgentDevicesSettingsPage() {

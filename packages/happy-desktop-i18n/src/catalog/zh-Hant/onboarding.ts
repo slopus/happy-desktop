@@ -487,6 +487,7 @@ export default translation<"zh-Hant", typeof en>()({
         phoneConnectedCopy: "通知和團隊聊天會隨時跟著你。",
         phoneTitle: "在手機上取得 Happy",
         phoneCopy: "掃描以下載 Happy，然後使用你的 Happy Cloud 帳號登入 {server}。",
+        phoneLinkCopy: "這會讓你的手機登入 {server}。",
         phonePick: "選擇 {cloud}。",
         phoneSignInWith: "使用 {email} 登入。",
         phoneSameEmail: "使用你在這裡所用的同一個電子郵件登入。",

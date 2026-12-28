@@ -509,6 +509,7 @@ export default translation<"es", typeof en>()({
         phoneTitle: "Instala Happy en tu teléfono",
         phoneCopy:
             "Escanea para descargar Happy y luego inicia sesión en {server} con tu cuenta de Happy Cloud.",
+        phoneLinkCopy: "Así inicias sesión en {server} en tu teléfono.",
         phonePick: "Elige {cloud}.",
         phoneSignInWith: "Inicia sesión con {email}.",
         phoneSameEmail: "Inicia sesión con el mismo correo que usas aquí.",

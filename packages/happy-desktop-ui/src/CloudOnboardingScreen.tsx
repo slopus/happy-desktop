@@ -14,6 +14,10 @@ import {
     type CloudOnboardingProviderDialogProps,
 } from "./CloudOnboardingProviderDialog";
 import { ChatGptDeviceSetup, chatGptDeviceSetupShown } from "./ChatGptDeviceSetup";
+import {
+    CloudOnboardingPhoneSignInCode,
+    type CloudOnboardingPhoneSignIn,
+} from "./CloudOnboardingPhoneSignIn";
 import { CopyButton } from "./CopyButton";
 import {
     CloudOnboardingToolsBody,
@@ -158,6 +162,8 @@ export type CloudOnboardingView =
           readonly registered: boolean;
           /** The email the reader signs in to Happy Cloud with, to use on the phone too. */
           readonly email?: string;
+          /** Signing the phone in from here. Absent where this computer cannot. */
+          readonly phone?: CloudOnboardingPhoneSignIn;
       }
     | {
           readonly kind: "payment";
@@ -290,6 +296,15 @@ export function cloudOnboardingChangeLater(): string {
 export const CLOUD_ONBOARDING_PICTURE_SIDE = 96;
 /** The card offer's mirror ball. */
 const CLOUD_ONBOARDING_OFFER_ART_SIDE = 112;
+
+/** Show Pairing QR, while the phone step offers to sign the phone in from here. */
+function phoneSignInAction(
+    phone: CloudOnboardingPhoneSignIn | undefined,
+): SetupPageAction | undefined {
+    return phone?.kind === "offered"
+        ? { label: t().onboarding.desktopMobile.showQr, onSelect: phone.onShow }
+        : undefined;
+}
 
 /** The phone is signed in, in the stores' place. */
 function PhoneSignedIn() {
@@ -537,6 +552,20 @@ export function cloudOnboardingStepPage(
                             <PhoneSignedIn />
                         </div>
                     ),
+                };
+            // Happy first, then the code that signs the phone in: it is made
+            // on a press, so its five minutes start with Happy already there.
+            if (view.phone?.kind === "offered")
+                return {
+                    title: words.phoneTitle,
+                    copy: t().onboarding.desktopMobile.downloadCopy,
+                    body: <PhoneAppDownload note={t().onboarding.desktopMobile.afterDownload} />,
+                };
+            if (view.phone)
+                return {
+                    title: t().onboarding.desktopMobile.linkPhoneTitle,
+                    copy: words.phoneLinkCopy({ server }),
+                    body: <CloudOnboardingPhoneSignInCode phone={view.phone} />,
                 };
             // No code can sign a phone in from here: where to get Happy, and
             // how to sign in to this server on the phone with the same account.
@@ -865,6 +894,9 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
         : undefined;
     const removal = account?.removal;
     const cancel = () => setRemoving(undefined);
+    const phone = view.kind === "mobileApp" && !view.registered ? view.phone : undefined;
+    // While the phone signs in there is nothing to continue to: the step moves on by itself.
+    const action = phone ? phoneSignInAction(phone) : props.action;
     const steps = cloudOnboardingStepsBar(
         props.steps,
         props.currentStep,
@@ -892,7 +924,7 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
     return (
         <>
             <SetupPage
-                {...(props.action ? { action: props.action } : {})}
+                {...(action ? { action } : {})}
                 {...(props.alternative
                     ? { secondary: props.alternative }
                     : props.skip
@@ -903,7 +935,7 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
                             },
                         }
                       : {})}
-                {...(props.footnote && props.action?.disabled ? { footnote: props.footnote } : {})}
+                {...(props.footnote && action?.disabled ? { footnote: props.footnote } : {})}
                 {...(props.completionStatus ? { status: { label: props.completionStatus } } : {})}
                 backdrop={{ appearance: props.appearance, kind: "sky" }}
                 className={
@@ -914,7 +946,9 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
                         props.view.ask === "method" &&
                         props.view.promotion)
                         ? "happy-cloud-onboarding happy-cloud-onboarding--wide"
-                        : "happy-cloud-onboarding"
+                        : phone
+                          ? "happy-cloud-onboarding happy-cloud-onboarding--phone"
+                          : "happy-cloud-onboarding"
                 }
                 {...(current.art === undefined ? {} : { art: current.art })}
                 // The control's room is held on the AI step whether or not it says anything.
@@ -1012,6 +1046,8 @@ export interface CloudOnboardingPhoneHandoffProps {
     readonly playStoreUrl: string | null;
     /** The email the reader signs in with, to use on the phone too. */
     readonly email?: string;
+    /** Signing the phone in from here. Absent where this computer cannot. */
+    readonly phone?: CloudOnboardingPhoneSignIn;
     /** Back to the chat, leaving the step for later. */
     readonly skip?: Omit<SetupPageSecondaryAction, "label">;
     /** The agent's own words for the page and its Skip, where it gave them. */
@@ -1032,34 +1068,52 @@ export function CloudOnboardingPhoneHandoff(props: CloudOnboardingPhoneHandoffPr
             playStoreUrl: props.playStoreUrl,
             registered: false,
             ...(props.email ? { email: props.email } : {}),
+            ...(props.phone ? { phone: props.phone } : {}),
         },
         props.serverLabel,
         () => undefined,
         () => undefined,
     );
     const notifications = props.purpose === "notifications";
+    const show = notifications ? undefined : phoneSignInAction(props.phone);
+    // The agent's words are for getting Happy, not for the code that signs in.
+    const copy = notifications || !props.phone || show ? props.copy : undefined;
     return (
         <ModalOverlay onDismiss={props.onClose} onEscape={props.onClose}>
             <Modal
                 data-testid="cloud-onboarding-phone-handoff"
                 onClose={props.onClose}
                 size={notifications ? "medium" : "large"}
-                title={props.copy?.title ?? words.handoffPhoneTitle}
+                title={
+                    copy?.title ??
+                    (props.phone && !show && !notifications
+                        ? t().onboarding.desktopMobile.linkPhoneTitle
+                        : words.handoffPhoneTitle)
+                }
                 footer={
-                    props.skip ? (
-                        <Button
-                            disabled={props.skip.disabled}
-                            onClick={props.skip.onSelect}
-                            variant="secondary"
-                        >
-                            {props.copy?.skipLabel ?? t().common.action.skip}
-                        </Button>
+                    props.skip || show ? (
+                        <>
+                            {props.skip ? (
+                                <Button
+                                    disabled={props.skip.disabled}
+                                    onClick={props.skip.onSelect}
+                                    variant="secondary"
+                                >
+                                    {props.copy?.skipLabel ?? t().common.action.skip}
+                                </Button>
+                            ) : null}
+                            {show ? (
+                                <Button onClick={show.onSelect} variant="primary">
+                                    {show.label}
+                                </Button>
+                            ) : null}
+                        </>
                     ) : undefined
                 }
             >
                 <div className="happy-step-card-sheet">
                     <p>
-                        {props.copy?.body ??
+                        {copy?.body ??
                             (notifications
                                 ? t().onboarding.chatStepMore.notificationsDetail
                                 : page.copy)}

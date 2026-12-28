@@ -58,6 +58,8 @@ export interface HappyCloudDevicesSnapshot {
 export interface HappyCloudDevicesStore {
     get(): HappyCloudDevicesSnapshot;
     subscribe(listener: () => void): () => void;
+    /** Reads the list at once while it is watched, as after signing a phone in from here. */
+    devicesChanged(): void;
     [Symbol.dispose](): void;
 }
 
@@ -219,6 +221,9 @@ export function happyCloudDevicesStoreCreate(
                 if (listeners.size === 0) stop();
             };
         },
+        devicesChanged() {
+            if (timer !== undefined) read();
+        },
         [Symbol.dispose]() {
             disposed = true;
             stop();
@@ -231,5 +236,6 @@ export function happyCloudDevicesStoreCreate(
 export const happyCloudDevicesStoreNoop: HappyCloudDevicesStore = {
     get: () => LOADING,
     subscribe: () => () => undefined,
+    devicesChanged: () => undefined,
     [Symbol.dispose]: () => undefined,
 };

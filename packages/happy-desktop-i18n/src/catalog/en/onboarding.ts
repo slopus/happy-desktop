@@ -493,6 +493,7 @@ export default source({
         phoneTitle: "Get Happy on your phone",
         phoneCopy:
             "Scan to download Happy, then sign in to {server} with your Happy Cloud account.",
+        phoneLinkCopy: "This signs your phone in to {server}.",
         phonePick: "Pick {cloud}.",
         phoneSignInWith: "Sign in with {email}.",
         phoneSameEmail: "Sign in with the same email you use here.",

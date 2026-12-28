@@ -36,6 +36,7 @@ import {
     appCloudOnboardingChatProps,
     type AppCloudOnboardingChatStepLive,
 } from "./AppCloudOnboardingChatProps";
+import { useAppCloudPhoneSignIn } from "./appCloudPhoneSignIn";
 import { useAppMobilePairingOptions } from "./AppMobilePairing";
 
 /** One subscribe per onboarding store, so the boundary's subscription is stable. */
@@ -251,6 +252,7 @@ export function HappyAgentOnboardingBoundary(props: {
             <SetupCover>
                 <AppCloudOnboarding
                     appearance={appearance.mode}
+                    clock={props.clock}
                     placeholderSeed={props.placeholderSeed}
                     profile={props.profile}
                     profileSnapshot={profile}
@@ -447,6 +449,12 @@ export function AppCloudChatHandoff(props: ChatProps) {
         setup?.profile.get ?? chatNone,
         setup?.profile.get ?? chatNone,
     );
+    const { phone: signIn, shown } = useAppCloudPhoneSignIn(
+        chat.handoff && chat.handoff.step !== "notifications"
+            ? setup?.onboarding.phonePairing
+            : undefined,
+        setup?.clock,
+    );
     // Keep the transcript mounted. Registration can arrive before the chat answer.
     let instructions;
     const handoff = chat.handoff;
@@ -465,27 +473,31 @@ export function AppCloudChatHandoff(props: ChatProps) {
             !snapshot?.chatLanding
         )
             instructions = (
-                <CloudOnboardingPhoneHandoff
-                    onClose={() => chatStore.handoffClose(handoff.replyTo)}
-                    purpose={handoff.step === "notifications" ? "notifications" : "app"}
-                    appStoreUrl={phone?.appStoreUrl ?? null}
-                    playStoreUrl={phone?.playStoreUrl ?? null}
-                    {...(profile?.email ? { email: profile.email } : {})}
-                    skip={{
-                        disabled: chat.pending !== undefined,
-                        onSelect: () => chatStore.handoffSkip(handoff.replyTo),
-                    }}
-                    {...(copy
-                        ? {
-                              copy: {
-                                  ...(copy.screenTitle ? { title: copy.screenTitle } : {}),
-                                  ...(copy.screenBody ? { body: copy.screenBody } : {}),
-                                  ...(copy.skipLabel ? { skipLabel: copy.skipLabel } : {}),
-                              },
-                          }
-                        : {})}
-                    {...(serverLabel ? { serverLabel } : {})}
-                />
+                <>
+                    <CloudOnboardingPhoneHandoff
+                        onClose={() => chatStore.handoffClose(handoff.replyTo)}
+                        purpose={handoff.step === "notifications" ? "notifications" : "app"}
+                        appStoreUrl={phone?.appStoreUrl ?? null}
+                        playStoreUrl={phone?.playStoreUrl ?? null}
+                        {...(profile?.email ? { email: profile.email } : {})}
+                        {...(signIn ? { phone: signIn } : {})}
+                        skip={{
+                            disabled: chat.pending !== undefined,
+                            onSelect: () => chatStore.handoffSkip(handoff.replyTo),
+                        }}
+                        {...(copy
+                            ? {
+                                  copy: {
+                                      ...(copy.screenTitle ? { title: copy.screenTitle } : {}),
+                                      ...(copy.screenBody ? { body: copy.screenBody } : {}),
+                                      ...(copy.skipLabel ? { skipLabel: copy.skipLabel } : {}),
+                                  },
+                              }
+                            : {})}
+                        {...(serverLabel ? { serverLabel } : {})}
+                    />
+                    <span hidden ref={shown} />
+                </>
             );
     }
     return instructions ?? null;

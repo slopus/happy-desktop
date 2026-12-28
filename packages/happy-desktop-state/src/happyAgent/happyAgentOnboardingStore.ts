@@ -17,6 +17,11 @@ import {
 } from "./happyAgentOnboardingComputer.js";
 import type { HappyAgentThisComputerStore } from "./happyAgentThisComputer.js";
 import {
+    happyAgentPhonePairingStoreCreate,
+    type HappyAgentPhonePairingHost,
+    type HappyAgentPhonePairingStore,
+} from "./happyAgentPhonePairing.js";
+import {
     happyAgentOnboardingGateStance,
     happyAgentOnboardingGateStands,
     happyAgentOnboardingGatesComputerFirst,
@@ -263,6 +268,11 @@ export interface HappyAgentOnboardingStore {
      * comes on screen. Absent off Happy Cloud.
      */
     readonly cardBonus?: HappyAgentPromotionStore;
+    /**
+     * Signing a phone in to this Happy Cloud server from the phone step, where
+     * the desktop shell can. Absent elsewhere: the step says how to sign in there.
+     */
+    readonly phonePairing?: HappyAgentPhonePairingStore;
     get(): HappyAgentOnboardingSnapshot;
     subscribe(listener: () => void): () => void;
     onboardingBegin(): void;
@@ -463,6 +473,8 @@ export function happyAgentOnboardingStoreCreate(
          * done once the app opens the chat.
          */
         readonly linksComputer?: boolean;
+        /** The desktop shell's way to sign a phone in to this server from the phone step. */
+        readonly phonePairing?: HappyAgentPhonePairingHost;
         /** The server's plugins, which the plugins gate installs. */
         readonly plugins?: () => HappyAgentPluginsStore | undefined;
         /**
@@ -546,6 +558,10 @@ export function happyAgentOnboardingStoreCreate(
     });
     const cardBonus = options.cloudRequest
         ? happyAgentPromotionStoreCreate({ request: options.cloudRequest, id: "card-bonus" })
+        : undefined;
+    // A phone that finished signing in completes the step on the server: read it now.
+    const phonePairing = options.phonePairing
+        ? happyAgentPhonePairingStoreCreate(options.phonePairing, () => refresh())
         : undefined;
     /** The payment method step's status while on screen, which the card bonus was read for. */
     let cardBonusRead: string | undefined;
@@ -1896,6 +1912,7 @@ export function happyAgentOnboardingStoreCreate(
         mobile,
         computer,
         ...(cardBonus ? { cardBonus } : {}),
+        ...(phonePairing ? { phonePairing } : {}),
         get: () => snapshot,
         onboardingBegin() {
             setupActive = true;
@@ -2128,6 +2145,7 @@ export function happyAgentOnboardingStoreCreate(
             mobile[Symbol.dispose]();
             computer[Symbol.dispose]();
             cardBonus?.[Symbol.dispose]();
+            phonePairing?.[Symbol.dispose]();
             listeners.clear();
         },
     };

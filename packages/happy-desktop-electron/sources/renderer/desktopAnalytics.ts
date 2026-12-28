@@ -121,6 +121,7 @@ import {
     type HappyAgentOnboardingLanding,
     type HappyAgentOnboardingSnapshot,
     type HappyAgentOnboardingStore,
+    type HappyAgentPhonePairingStore,
     type HappyAgentTraceViewer,
     type HappyAgentWorkspaceSnapshot,
     type HappyAgentWorkspaceStore,
@@ -3427,6 +3428,20 @@ export function desktopAnalyticsCreate(options: {
         },
     };
 
+    /** Signing a phone in to a Happy Cloud server, from its mobile app gate or Settings › Devices. */
+    const PHONE_PAIRING_SPEC: StoreSpec<HappyAgentPhonePairingStore> = {
+        sheet: (snapshot) =>
+            snapshot.kind !== "idle" && placeGate() === undefined ? "pair_phone" : undefined,
+        uses: {
+            pairingEnsure: () => ({
+                control: placeGate() === "mobile_app" ? "gate.mobile_app.pair" : "phone.pair",
+            }),
+            pairingRetry: () => ({ control: "retry" }),
+            emojiMatchConfirm: () => ({ control: "pair.emoji_match" }),
+            emojiMismatchReport: () => ({ control: "pair.emoji_mismatch" }),
+        },
+    };
+
     /** This computer's own setup: Setup, the Windows sandbox, Subscriptions and the phone. */
     const LOCAL_SETUP_SPEC: StoreSpec<LocalOnboardingStore> = {
         sheet: (snapshot) =>
@@ -3873,6 +3888,9 @@ export function desktopAnalyticsCreate(options: {
                             },
                         },
                         mobile: storeObserve(store.mobile, MOBILE_STEP_SPEC),
+                        ...(store.phonePairing
+                            ? { phonePairing: storeObserve(store.phonePairing, PHONE_PAIRING_SPEC) }
+                            : {}),
                     },
                     GATE_SPEC,
                 );

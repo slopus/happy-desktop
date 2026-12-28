@@ -487,6 +487,12 @@
     min-width: 0;
 }
 
+/* The phone's sign-in code over the chat: whole in a short window too. */
+.happy-step-card-sheet .happy-mobile-link-codes {
+    --happy-mobile-link-code: clamp(144px, 100vh - 500px, 224px);
+    --happy-mobile-link-room: 44px;
+}
+
 /* A step that sells something, such as the credit a card earns: its picture
    and its words centred over what it offers. */
 .happy-step-card-sheet[data-stack] {

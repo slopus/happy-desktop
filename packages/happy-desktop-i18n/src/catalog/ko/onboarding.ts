@@ -498,6 +498,7 @@ export default translation<"ko", typeof en>()({
         phoneTitle: "휴대폰에 Happy 설치하기",
         phoneCopy:
             "스캔해서 Happy를 다운로드한 다음, Happy Cloud 계정으로 {server}에 로그인하세요.",
+        phoneLinkCopy: "휴대폰에서 {server}에 로그인합니다.",
         phonePick: "{cloud}을(를) 선택하세요.",
         phoneSignInWith: "{email}(으)로 로그인하세요.",
         phoneSameEmail: "여기서 쓰는 이메일과 같은 이메일로 로그인하세요.",

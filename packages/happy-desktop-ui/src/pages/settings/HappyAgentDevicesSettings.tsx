@@ -1,6 +1,7 @@
 import { t } from "happy-desktop-i18n";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
+import { Button } from "../../Button";
 import { EmptyState } from "../../EmptyState";
 import { FormRow } from "../../FormRow";
 import { IconTile } from "../../IconTile";
@@ -30,6 +31,8 @@ export interface HappyAgentDevicesSettingsProps {
     readonly loading: boolean;
     /** Why the list could not be read; a list already read stays under it. */
     readonly error?: string;
+    /** Signs a phone in from here, saying to which server. Absent where this window cannot. */
+    readonly phoneConnect?: { readonly detail: string; onConnect(): void };
 }
 
 const KIND_ICONS: Readonly<Record<HappyAgentDeviceKind, IoniconName>> = {
@@ -39,8 +42,39 @@ const KIND_ICONS: Readonly<Record<HappyAgentDeviceKind, IoniconName>> = {
     web: "globe-outline",
 };
 
-/** Settings › Devices on Happy Cloud: the devices signed in to the account. Read-only. */
+/** Settings › Devices on Happy Cloud: connecting a phone, over the devices signed in to the account. */
 export function HappyAgentDevicesSettings(props: HappyAgentDevicesSettingsProps) {
+    const { phoneConnect } = props;
+    const words = t().settingsGeneral.mobile;
+    return (
+        <>
+            {phoneConnect ? (
+                <HappyAgentSettingsSection rows="cards">
+                    <HappyAgentSettingsGroup>
+                        <FormRow
+                            control={
+                                <Button
+                                    data-testid="happy-agent-devices-phone-connect"
+                                    onClick={phoneConnect.onConnect}
+                                    size="small"
+                                    variant="secondary"
+                                >
+                                    {words.showQr}
+                                </Button>
+                            }
+                            description={phoneConnect.detail}
+                            icon={<IconTile ionicon="phone-portrait-outline" tone="green" />}
+                            label={words.connect}
+                        />
+                    </HappyAgentSettingsGroup>
+                </HappyAgentSettingsSection>
+            ) : null}
+            <DeviceList {...props} />
+        </>
+    );
+}
+
+function DeviceList(props: HappyAgentDevicesSettingsProps) {
     const words = t().settingsGeneral.devices;
     const error = props.error ? (
         <Banner tone="danger" title={words.unavailable}>

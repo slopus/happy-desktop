@@ -501,6 +501,7 @@ export default translation<"ru", typeof en>()({
         phoneTitle: "Установите Happy на телефон",
         phoneCopy:
             "Отсканируйте код, чтобы скачать Happy, затем войдите в {server} с аккаунтом Happy Cloud.",
+        phoneLinkCopy: "Так вы войдёте в {server} на телефоне.",
         phonePick: "Выберите {cloud}.",
         phoneSignInWith: "Войдите с адресом {email}.",
         phoneSameEmail: "Войдите с тем же адресом, что и здесь.",

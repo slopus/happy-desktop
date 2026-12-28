@@ -1,18 +1,66 @@
 import { formatDate, t } from "happy-desktop-i18n";
-import type { HappyCloudDevice, HappyCloudDevicesSnapshot } from "happy-desktop-state";
-import { HappyAgentDevicesSettings, type HappyAgentDeviceRow } from "happy-desktop-ui";
+import type {
+    HappyAgentClockStore,
+    HappyAgentPhonePairingStore,
+    HappyCloudDevice,
+    HappyCloudDevicesSnapshot,
+} from "happy-desktop-state";
+import {
+    CloudOnboardingPhoneHandoff,
+    HappyAgentDevicesSettings,
+    type HappyAgentDeviceRow,
+} from "happy-desktop-ui";
+import { useAppCloudPhoneSignIn } from "../components/appCloudPhoneSignIn";
 
 /** Settings › Devices on Happy Cloud, composed from its store's snapshot. */
-export function AppDevicesSettings(props: { readonly snapshot: HappyCloudDevicesSnapshot }) {
+export function AppDevicesSettings(props: {
+    readonly snapshot: HappyCloudDevicesSnapshot;
+    /** Signs a phone in to this server, where the desktop shell can. */
+    readonly phonePairing?: HappyAgentPhonePairingStore;
+    readonly clock?: HappyAgentClockStore;
+    readonly serverLabel?: string;
+    readonly onDevicesChanged: () => void;
+}) {
+    const pairing = props.phonePairing;
+    const { phone, shown } = useAppCloudPhoneSignIn(pairing, props.clock);
+    const words = t().onboarding;
     const { snapshot } = props;
     // Told against the read itself, so rendering stays pure; it is read again every half minute.
     const now = snapshot.readAt ?? 0;
     return (
-        <HappyAgentDevicesSettings
-            {...(snapshot.error ? { error: snapshot.error.message } : {})}
-            devices={snapshot.devices.map((device) => deviceRow(device, now))}
-            loading={snapshot.loading}
-        />
+        <>
+            <HappyAgentDevicesSettings
+                {...(snapshot.error ? { error: snapshot.error.message } : {})}
+                devices={snapshot.devices.map((device) => deviceRow(device, now))}
+                loading={snapshot.loading}
+                {...(pairing
+                    ? {
+                          phoneConnect: {
+                              detail: words.cloudOnboarding.phoneLinkCopy({
+                                  server: props.serverLabel ?? words.cloudOnboarding.yourServer,
+                              }),
+                              onConnect: pairing.pairingEnsure,
+                          },
+                      }
+                    : {})}
+            />
+            {pairing ? <span hidden ref={shown} /> : null}
+            {/* Open for as long as there is a code or how it ended; without either, how to sign in there. */}
+            {pairing && phone?.kind !== "offered" ? (
+                <CloudOnboardingPhoneHandoff
+                    appStoreUrl={null}
+                    copy={{ title: words.desktopMobile.linkPhoneTitle }}
+                    onClose={() => {
+                        pairing.pairingStop();
+                        props.onDevicesChanged();
+                    }}
+                    playStoreUrl={null}
+                    purpose="app"
+                    {...(phone ? { phone } : {})}
+                    {...(props.serverLabel ? { serverLabel: props.serverLabel } : {})}
+                />
+            ) : null}
+        </>
     );
 }
 

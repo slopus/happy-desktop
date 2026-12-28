@@ -1,6 +1,7 @@
 import { formatList, t } from "happy-desktop-i18n";
 import { useCallback, useSyncExternalStore } from "react";
 import {
+    type HappyAgentClockStore,
     type HappyAgentOnboardingComputerSnapshot,
     type HappyAgentThisComputerSnapshot,
     type HappyAgentCloudProvidersStore,
@@ -40,6 +41,7 @@ import {
     appPluginProviderDialogProps,
 } from "./appCloudProviderConnect";
 import { methodText, moneyText } from "../views/AppPaymentsSettings";
+import { useAppCloudPhoneSignIn } from "./appCloudPhoneSignIn";
 import { cloudOnboardingToolsDialog, cloudOnboardingToolsView } from "./AppCloudOnboardingTools";
 
 function stepLabel(kind: HappyAgentOnboardingGate["kind"]): string {
@@ -821,10 +823,18 @@ function useAppCloudOnboardingStep(
  * owns it. Which gate shows and whether it may be skipped is the server's.
  */
 export function AppCloudOnboarding(
-    props: AppCloudOnboardingStepInput & { readonly appearance: ThemeMode },
+    props: AppCloudOnboardingStepInput & {
+        readonly appearance: ThemeMode;
+        /** Counts the phone's code down. */
+        readonly clock?: HappyAgentClockStore;
+    },
 ) {
     // The boundary draws this only while the server has a gate on screen.
     const step = useAppCloudOnboardingStep(props, props.snapshot.flow?.current);
+    const { phone, shown } = useAppCloudPhoneSignIn(
+        step?.screen.view.kind === "mobileApp" ? props.store.phonePairing : undefined,
+        props.clock,
+    );
     if (!step) return null;
     const { gate, flow, screen, dialogs, finishing, proceed } = step;
     return (
@@ -853,6 +863,9 @@ export function AppCloudOnboarding(
                 {...(props.serverLabel ? { serverLabel: props.serverLabel } : {})}
                 {...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {})}
                 {...screen}
+                {...(screen.view.kind === "mobileApp" && phone
+                    ? { view: { ...screen.view, phone } }
+                    : {})}
                 {...(finishing
                     ? {
                           action: { ...proceed, busy: true },
@@ -863,6 +876,7 @@ export function AppCloudOnboarding(
                     : {})}
             />
             {dialogs}
+            {screen.view.kind === "mobileApp" ? <span hidden ref={shown} /> : null}
         </>
     );
 }

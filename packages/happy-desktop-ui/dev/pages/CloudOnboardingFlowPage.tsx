@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 import {
+    CloudOnboardingPhoneHandoff,
     CloudOnboardingScreen,
     type CloudOnboardingScreenProps,
     type CloudOnboardingStep,
 } from "../../src/CloudOnboardingScreen";
+import type { CloudOnboardingPhoneSignIn } from "../../src/CloudOnboardingPhoneSignIn";
 import { ThemeScope, type ThemeMode } from "../../src/ThemeScope";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 
@@ -44,6 +46,52 @@ function stepsBefore(current: string): readonly CloudOnboardingStep[] {
 const APP_STORE = "https://apps.apple.com/us/app/happy-claude-code-client/id6748571505";
 /** A sample phone code from the backend contract; opaque. */
 const PLAY_STORE = "https://play.google.com/store/apps/details?id=com.ex3ndr.happy";
+/** A sample phone code; opaque. */
+const PHONE_LINK = "https://link.happy.page/#1/phone?q2X8yR0pLkV3m9TfWc1nZb7Ha4Ue6sJdGo5iBtNwPxE";
+const PHONE_EMOJI = ["🐶", "🍕", "🚀", "🌵"] as const;
+
+/** The phone step while it signs the phone in from here, on its page and over the chat. */
+function phoneScreens(id: string, label: string, phone: CloudOnboardingPhoneSignIn): Screen[] {
+    return [
+        {
+            id: `mobile-${id}`,
+            label: `Phone · ${label}`,
+            props: {
+                currentStep: "mobileApp",
+                serverLabel: "Acme",
+                action: { label: "Continue", disabled: true, onSelect: noop },
+                skip: { onSelect: noop },
+                view: {
+                    kind: "mobileApp",
+                    appStoreUrl: APP_STORE,
+                    playStoreUrl: PLAY_STORE,
+                    registered: false,
+                    phone,
+                },
+            },
+        },
+        {
+            id: `mobile-chat-${id}`,
+            label: `Phone over the chat · ${label}`,
+            props: {
+                currentStep: "mobileApp",
+                serverLabel: "Acme",
+                view: { kind: "notice", reason: "unavailable", step: "Phone" },
+            },
+            dialog: (
+                <CloudOnboardingPhoneHandoff
+                    appStoreUrl={APP_STORE}
+                    onClose={noop}
+                    phone={phone}
+                    playStoreUrl={PLAY_STORE}
+                    purpose="app"
+                    serverLabel="Acme"
+                    skip={{ onSelect: noop }}
+                />
+            ),
+        },
+    ];
+}
 
 type Screen = {
     readonly id: string;
@@ -261,6 +309,39 @@ const screens: readonly Screen[] = [
             },
         },
     },
+    ...phoneScreens("offered", "get Happy first", { kind: "offered", onShow: noop }),
+    ...phoneScreens("making", "making the code", { kind: "making" }),
+    ...phoneScreens("code", "sign-in code", {
+        kind: "code",
+        link: PHONE_LINK,
+        expiresAt: 252_000,
+        now: 0,
+    }),
+    ...phoneScreens("claimed", "do the emoji match?", {
+        kind: "claimed",
+        emoji: PHONE_EMOJI,
+        onMatch: noop,
+        onMismatch: noop,
+    }),
+    ...phoneScreens("problem", "another phone scanned it", {
+        kind: "claimed",
+        emoji: PHONE_EMOJI,
+        problem: "Another phone scanned the code. Check the emoji again.",
+        onMatch: noop,
+        onMismatch: noop,
+    }),
+    ...phoneScreens("approved", "waiting for the phone", { kind: "approved" }),
+    ...phoneScreens("redeemed", "signed in", { kind: "redeemed" }),
+    ...phoneScreens("expired", "code expired", {
+        kind: "ended",
+        reason: "expired",
+        onRetry: noop,
+    }),
+    ...phoneScreens("failed", "failed", {
+        kind: "failed",
+        message: "Happy Cloud isn't reachable right now. Try again.",
+        onRetry: noop,
+    }),
     {
         id: "mobile-manual",
         label: "Phone · download and sign in (no sign-in code)",

@@ -130,7 +130,7 @@ function EncryptionLink(props: { onExternalOpen?(url: string): void }) {
 }
 
 /** Linking with Happy itself, in the code's heading once the person said Happy is installed. */
-function pairingSteps() {
+export function mobilePairingSteps() {
     const words = t().onboarding.desktopMobile;
     return [
         words.stepOpen,
@@ -244,7 +244,7 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
                     scanned={props.pairingOptions.verifying}
                     {...(phoneApp
                         ? {
-                              steps: pairingSteps(),
+                              steps: mobilePairingSteps(),
                               title: t().onboarding.mobileLinkCodes.scanWithAppLabel,
                           }
                         : {})}

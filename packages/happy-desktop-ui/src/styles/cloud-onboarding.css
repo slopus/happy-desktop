@@ -374,6 +374,13 @@
     white-space: nowrap;
 }
 
+/* The phone's sign-in code with its copy link and countdown, clear of the
+   footer: smaller in a short window, never under 144px. */
+.happy-cloud-onboarding--phone .happy-mobile-link-codes {
+    --happy-mobile-link-code: clamp(144px, 100cqh - 580px, 240px);
+    --happy-mobile-link-room: 44px;
+}
+
 .happy-cloud-onboarding__stores {
     display: flex;
     align-items: center;

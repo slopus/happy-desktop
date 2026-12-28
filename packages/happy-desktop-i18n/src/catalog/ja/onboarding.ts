@@ -507,6 +507,7 @@ export default translation<"ja", typeof en>()({
         phoneTitle: "スマートフォンに Happy を入れる",
         phoneCopy:
             "スキャンして Happy をダウンロードし、Happy Cloud アカウントで{server}にサインインしてください。",
+        phoneLinkCopy: "スマートフォンで {server} にサインインします。",
         phonePick: "{cloud}を選択します。",
         phoneSignInWith: "{email}でサインインします。",
         phoneSameEmail: "ここで使っているのと同じメールアドレスでサインインします。",

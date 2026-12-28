@@ -511,6 +511,7 @@ export default translation<"de", typeof en>()({
         phoneTitle: "Hol dir Happy auf dein Telefon",
         phoneCopy:
             "Scanne, um Happy herunterzuladen, und melde dich dann mit deinem Happy-Cloud-Konto bei {server} an.",
+        phoneLinkCopy: "Damit meldest du dein Telefon bei {server} an.",
         phonePick: "Wähle {cloud}.",
         phoneSignInWith: "Melde dich mit {email} an.",
         phoneSameEmail: "Melde dich mit derselben E-Mail-Adresse an, die du hier nutzt.",

@@ -34,6 +34,7 @@ import {
 } from "happy-desktop-state";
 import type {
     HappyAgentActivity,
+    HappyAgentPhonePairingHost,
     HappyAgentAttentionSource,
     HappyAgentClientToolsConnection,
     HappyAgentBot,
@@ -53,7 +54,7 @@ import type {
     HappyAgentWorkspaceMemoryPersistence,
     TerminalColorScheme,
 } from "happy-desktop-state";
-import type { HappyDesktopBridge } from "../shared/desktopContract";
+import type { DesktopHappyCloudPhonePairing, HappyDesktopBridge } from "../shared/desktopContract";
 import { happyCloudServerNameOf, happyCloudServerUrl } from "../shared/happyCloud";
 import { desktopApiFetchCreate } from "./desktopApiFetch";
 import type {
@@ -1680,6 +1681,14 @@ export function happyAgentDirectoryStoreCreate(
                                 ),
                             }
                           : {}),
+                      ...(bridge.happyCloud.phonePairing
+                          ? {
+                                phonePairingHost: desktopPhonePairingHostCreate(
+                                    bridge.happyCloud.phonePairing,
+                                    happyAgent.entry.remoteId,
+                                ),
+                            }
+                          : {}),
                       cloudServer: {
                           name: cloudName,
                           forget: cloudServerForgetOf(happyAgent.entry.remoteId),
@@ -2447,5 +2456,18 @@ export function happyAgentDirectoryStoreCreate(
                       : {}),
               }
             : {}),
+    };
+}
+
+/** The shell's phone pairing for one Happy Cloud server, by its connection ID. */
+function desktopPhonePairingHostCreate(
+    pairing: DesktopHappyCloudPhonePairing,
+    connectionId: string,
+): HappyAgentPhonePairingHost {
+    return {
+        begin: () => pairing.begin(connectionId),
+        wait: (attemptId, version) => pairing.wait(attemptId, version),
+        approve: (attemptId, claimId) => pairing.approve(attemptId, claimId),
+        cancel: (attemptId) => pairing.cancel(attemptId),
     };
 }

@@ -909,6 +909,7 @@ export {
     type InferenceDiscoveryStatus,
 } from "./InferenceDiscoveryList";
 export { ThisComputerRunsAs, type ThisComputerRunsAsProps } from "./ThisComputerRunsAs";
+export { type CloudOnboardingPhoneSignIn } from "./CloudOnboardingPhoneSignIn";
 export {
     CloudOnboardingScreen,
     CloudOnboardingPhoneHandoff,

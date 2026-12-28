@@ -2366,7 +2366,15 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                 ) : null
             ) : section === "devices" ? (
                 devicesShown ? (
-                    <AppDevicesSettings snapshot={devices} />
+                    <AppDevicesSettings
+                        snapshot={devices}
+                        onDevicesChanged={devicesShown.devicesChanged}
+                        {...(host?.session?.onboarding?.phonePairing
+                            ? { phonePairing: host.session.onboarding.phonePairing }
+                            : {})}
+                        {...(sessionClock ? { clock: sessionClock } : {})}
+                        {...(host?.label ? { serverLabel: host.label } : {})}
+                    />
                 ) : null
             ) : section === "teams" ? (
                 teamsShown ? (
