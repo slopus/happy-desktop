@@ -68,6 +68,22 @@ different drawing from `wand.json`, which keeps its own meaning.
 The scene means **a piece of work is about to begin**. It stands over the title
 of the page a new task is made on, where the clapper board stood before it.
 
+## Memo and checkmark
+
+`memo.json` and `checkmark.json` were supplied by the project owner on
+28 December 2026 as `memo.tgs` (64,148 bytes, SHA-256
+`200176f939c3d075e9696d567fa579180cd4eabb5aa96c0ef3351dba3e6a47e1`) and
+`checkmark.tgs` (2,281 bytes, SHA-256
+`4234e829565d50114f2a228cf69afe8d1d5f5497768933393e4794b645136b0b`). Each JSON
+is its file gunzipped and nothing else. Both are Lottie 5.5.2, 512×512, 60fps:
+memo frames 0–176, 39 layers; checkmark frames 0–180, 3 layers; neither has
+raster or external image assets. The supplied files record no author or
+upstream license metadata.
+
+`memo` means **a document**, and `checkmark` **a todo list**. Each is its
+kind's picture on a New Tab and the animated mark of a task holding one in the
+sidebar, where the task has no picture of its own.
+
 ## Stills
 
 `stills/<scene>.webp` is a 240×240 render of every scene at the frame

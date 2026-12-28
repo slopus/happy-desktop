@@ -40,7 +40,7 @@ interface TaskContentViewProps {
 export interface TaskContentKindEntry {
     /** Its mark, worn where the task has no picture of its own. */
     readonly icon: IconName;
-    /** Its picture on a New Tab. */
+    /** Its picture on a New Tab, and its animated mark in the sidebar where the task has no picture of its own. */
     readonly animation: NonNullable<NewTabCreate["animation"]>;
     readonly words: () => {
         readonly label: string;
@@ -66,7 +66,7 @@ export const TASK_CONTENT_KINDS: Readonly<Record<HappyAgentTaskContentKind, Task
     {
         document: {
             icon: "doc",
-            animation: "hatching-chick",
+            animation: "memo",
             words: () => {
                 const words = t().documents;
                 return {
@@ -101,7 +101,7 @@ export const TASK_CONTENT_KINDS: Readonly<Record<HappyAgentTaskContentKind, Task
         },
         todo_list: {
             icon: "tasks",
-            animation: "confetti-ball",
+            animation: "checkmark",
             words: () => {
                 const words = t().documents;
                 return {

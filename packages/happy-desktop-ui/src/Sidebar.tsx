@@ -42,6 +42,7 @@ import { ShimmerText } from "./ShimmerText";
 import { Spinner } from "./Spinner";
 import { Tooltip } from "./Tooltip";
 import { type ImageMark } from "./imageMark";
+import { LottieScene, type LottieSceneName } from "./LottieScene";
 import { RepositoryStack, type RepositoryStackEntry } from "./RepositoryStack";
 import { ScrollArea } from "./Scrollbar";
 import { useDevicePixelRatio } from "./devicePixelRatio";
@@ -159,6 +160,13 @@ export type SidebarItem = {
     imageTile?: EntityIconTile;
     /** Unframed entity artwork in the existing 20px leading lane. */
     imageMark?: ImageMark;
+    /**
+     * A shipped animation as the row's mark, in the same 20px lane, for a row
+     * that is one kind of thing and has no picture of its own, such as a
+     * document. It plays once as the row appears, again when a pointer enters
+     * it, and otherwise holds its last frame.
+     */
+    scene?: LottieSceneName;
     initials?: string;
     /**
      * The ID of what a `person`/`agent`/`project` row stands for, when it has no
@@ -2335,7 +2343,10 @@ function SidebarRow({
               ? "mentioned"
               : "unread";
     const leading = () =>
-        item().imageMark !== undefined || showsLeadingSlot(item()) || activityLeading();
+        item().imageMark !== undefined ||
+        item().scene !== undefined ||
+        showsLeadingSlot(item()) ||
+        activityLeading();
     /* The unread mark sits on the corner of the row's own mark, where the eye
        already is when it picks a row out, opposite the folded count. A row with
        no mark of its own wears it in the cell the activity spinner occupies,
@@ -2948,6 +2959,14 @@ function SidebarRow({
                             className="happy-sidebar__image-mark"
                             src={item().imageMark!.src}
                             srcSet={item().imageMark!.srcSet}
+                        />
+                    ) : item().scene && !activityLeading() ? (
+                        <LottieScene
+                            className="happy-sidebar__scene-mark"
+                            decorative
+                            name={item().scene!}
+                            replayLabel={item().label}
+                            size={20}
                         />
                     ) : activityLeading() ? (
                         activityMark()
