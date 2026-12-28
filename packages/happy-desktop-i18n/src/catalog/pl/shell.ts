@@ -673,6 +673,7 @@ export default translation<"pl", typeof en>()({
         separator: "Separator",
         separatorRole: "separator",
         renameNamed: "Zmień nazwę „{name}”",
+        sectionMove: "Przenieś sekcję",
         voiceFocus: "Fokus głosowy",
         voiceFocusInside: "Fokus głosowy wewnątrz",
         working: "pracuje",

@@ -598,6 +598,7 @@ export default translation<"zh-Hans", typeof en>()({
         separator: "分隔符",
         separatorRole: "分隔符",
         renameNamed: "重命名 {name}",
+        sectionMove: "移动分组",
         voiceFocus: "语音聚焦",
         voiceFocusInside: "语音聚焦在其中",
         working: "工作中",

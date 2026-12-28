@@ -626,6 +626,7 @@ export default source({
         separator: "Separator",
         separatorRole: "separator",
         renameNamed: "Rename {name}",
+        sectionMove: "Move section",
         voiceFocus: "Voice focus",
         voiceFocusInside: "Voice focus inside",
         working: "working",

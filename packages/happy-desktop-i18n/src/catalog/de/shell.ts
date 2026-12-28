@@ -637,6 +637,7 @@ export default translation<"de", typeof en>()({
         separator: "Trennlinie",
         separatorRole: "Trennlinie",
         renameNamed: "{name} umbenennen",
+        sectionMove: "Abschnitt verschieben",
         voiceFocus: "Sprachfokus",
         voiceFocusInside: "Sprachfokus darin",
         working: "arbeitet",

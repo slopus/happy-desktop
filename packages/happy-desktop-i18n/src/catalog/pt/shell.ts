@@ -661,6 +661,7 @@ export default translation<"pt", typeof en>()({
         separator: "Separador",
         separatorRole: "separador",
         renameNamed: "Renomear {name}",
+        sectionMove: "Mover seção",
         voiceFocus: "Foco de voz",
         voiceFocusInside: "Foco de voz interno",
         working: "trabalhando",

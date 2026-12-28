@@ -570,6 +570,8 @@ export type HappyAgentSidebarOp =
           /** The ID the new widget is shown under until the server names it. */
           readonly widgetId: string;
           readonly widgetKind: HappyAgentSidebarWidgetKind;
+          /** The widget it goes after, or first for `null`. */
+          readonly afterWidgetId: string | null;
       }
     | {
           readonly kind: "widgetMove";
@@ -1068,18 +1070,17 @@ function spacesOpApply(
             if (spaces.length <= 1) return layout;
             return { ...layout, spaces: spaces.filter((space) => space.id !== op.spaceId) };
         case "widgetCreate":
-            return spaceChange(op.spaceId, (space) =>
-                space.widgets.length >= HAPPY_AGENT_SIDEBAR_LIMITS.widgets
-                    ? undefined
-                    : {
-                          ...space,
-                          // A new widget goes on top, where it is asked for.
-                          widgets: [
-                              { id: op.widgetId, kind: op.widgetKind, items: [] },
-                              ...space.widgets,
-                          ],
-                      },
-            );
+            return spaceChange(op.spaceId, (space) => {
+                if (space.widgets.length >= HAPPY_AGENT_SIDEBAR_LIMITS.widgets) return undefined;
+                const created = { id: op.widgetId, kind: op.widgetKind, items: [] };
+                const after =
+                    op.afterWidgetId === null
+                        ? null
+                        : space.widgets.find((entry) => entry.id === op.afterWidgetId);
+                if (after === undefined) return undefined;
+                const widgets = placeAfter(space.widgets, created, after, sameId);
+                return widgets ? { ...space, widgets } : undefined;
+            });
         case "widgetMove":
             return spaceChange(op.spaceId, (space) => {
                 const widget = space.widgets.find((entry) => entry.id === op.widgetId);
@@ -1305,7 +1306,11 @@ export function happyAgentSidebarOpRequest(
             return {
                 method: "POST",
                 path: `${space(op.spaceId)}/widgets`,
-                body: { kind: op.widgetKind, afterWidgetId: null, mutationId },
+                body: {
+                    kind: op.widgetKind,
+                    afterWidgetId: op.afterWidgetId === null ? null : idOf(op.afterWidgetId),
+                    mutationId,
+                },
             };
         case "widgetMove":
             return {

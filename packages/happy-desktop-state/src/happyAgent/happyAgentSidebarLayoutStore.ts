@@ -88,7 +88,7 @@ export interface HappyAgentSidebarLayoutStore {
     widgetMove(widgetId: string, afterWidgetId: string | null): void;
     /**
      * Pins an item at the end of the shown space's first widget of `kind`,
-     * adding one when it has none.
+     * adding one after the last widget when it has none.
      */
     itemPin(key: HappyAgentSidebarItemKey, kind: HappyAgentSidebarWidgetKind): void;
     /** To the top of the shown space's recents. */
@@ -264,6 +264,12 @@ function opRenamed(op: HappyAgentSidebarOp, idOf: (id: string) => string): Happy
                 widgetId: idOf(op.widgetId),
                 afterWidgetId: op.afterWidgetId === null ? null : idOf(op.afterWidgetId),
             };
+        case "widgetCreate":
+            return {
+                ...op,
+                spaceId: idOf(op.spaceId),
+                afterWidgetId: op.afterWidgetId === null ? null : idOf(op.afterWidgetId),
+            };
         case "widgetRemove":
             return { ...op, spaceId: idOf(op.spaceId), widgetId: idOf(op.widgetId) };
         case "itemMove":
@@ -310,6 +316,7 @@ function opUnnamed(op: HappyAgentSidebarOp): boolean {
     const ids = [
         op.spaceId,
         ...(op.kind === "widgetMove" || op.kind === "widgetRemove" ? [op.widgetId] : []),
+        ...(op.kind === "widgetCreate" && op.afterWidgetId !== null ? [op.afterWidgetId] : []),
         ...(op.kind === "itemMove" && op.widgetId !== null ? [op.widgetId] : []),
         ...(op.kind === "itemMove" || op.kind === "itemRemove" || op.kind === "itemOpen"
             ? [madeOf(op.item)]
@@ -790,11 +797,13 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
             enqueue({ kind: "spaceRemove", spaceId });
         },
         widgetCreate(widgetKind) {
+            const space = shownSpace();
             enqueue({
                 kind: "widgetCreate",
-                spaceId: shownSpace().id,
+                spaceId: space.id,
                 widgetId: `${LOCAL_PREFIX}${deps.idCreate()}`,
                 widgetKind,
+                afterWidgetId: space.widgets.at(-1)?.id ?? null,
             });
         },
         widgetRemove(widgetId) {
@@ -805,7 +814,8 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
         },
         itemPin(item, kind) {
             const space = shownSpace();
-            let widgetId = space.widgets.find((widget) => widget.kind === kind)?.id;
+            const widget = space.widgets.find((entry) => entry.kind === kind);
+            let widgetId = widget?.id;
             if (widgetId === undefined) {
                 widgetId = `${LOCAL_PREFIX}${deps.idCreate()}`;
                 if (
@@ -814,11 +824,21 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
                         spaceId: space.id,
                         widgetId,
                         widgetKind: kind,
+                        afterWidgetId: space.widgets.at(-1)?.id ?? null,
                     })
                 )
                     return;
             }
-            enqueue({ kind: "itemMove", spaceId: space.id, item, widgetId });
+            // After its last item, so it joins the end whatever the server would choose.
+            const last = widget?.items.filter((entry) => entry !== item).at(-1);
+            // Out of another widget, that one goes with it when it was its last.
+            itemLeave(item, {
+                kind: "itemMove",
+                spaceId: space.id,
+                item,
+                widgetId,
+                ...(last === undefined ? {} : { afterItem: last }),
+            });
         },
         itemUnpin(item) {
             itemLeave(item, { kind: "itemMove", spaceId: shownSpace().id, item, widgetId: null });

@@ -663,6 +663,7 @@ export default translation<"fr", typeof en>()({
         separator: "Séparateur",
         separatorRole: "séparateur",
         renameNamed: "Renommer {name}",
+        sectionMove: "Déplacer la section",
         voiceFocus: "Focus vocal",
         voiceFocusInside: "Focus vocal à l’intérieur",
         working: "au travail",

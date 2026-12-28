@@ -19,6 +19,7 @@ import {
     shareMenuItem,
     type EntityIconTile,
     type MenuItem,
+    type SidebarDropSegment,
     type SidebarItem,
     type SidebarSection,
 } from "happy-desktop-ui";
@@ -326,6 +327,7 @@ export function sidebarLayoutView(
             return {
                 id,
                 layout: "avatars",
+                movable: { title: t().app.sidebar.pinLarge },
                 acceptsDrops: widget.items.length < HAPPY_AGENT_SIDEBAR_LIMITS.avatars,
                 items: blocks.map((block) => block[0]!),
             };
@@ -333,6 +335,7 @@ export function sidebarLayoutView(
             return {
                 id,
                 layout: "icons",
+                movable: { title: t().app.sidebar.pinSmall },
                 acceptsDrops: true,
                 items: blocks.map((block) => block[0]!),
             };
@@ -340,6 +343,7 @@ export function sidebarLayoutView(
         // place a carried row can land while a drag is on.
         return {
             id,
+            movable: { title: t().app.sidebar.pinnedRows },
             acceptsDrops: true,
             items: blocks.flat(),
         };
@@ -525,6 +529,76 @@ export function sidebarLayoutMenuItems(
               ] as const)
             : []),
     ];
+}
+
+const SEGMENT_UNPIN = "unpin";
+
+/**
+ * What a carried row may be let go of on to pin it: as a row, a small tile or
+ * a large face, whichever it is not already, or back among the recents when it
+ * is pinned. A split or a folder is a whole row, which no grid holds.
+ */
+export function sidebarLayoutDropSegments(
+    layout: HappyAgentSidebarLayoutSnapshot,
+    key: HappyAgentSidebarItemKey,
+): SidebarDropSegment[] {
+    const split = splitOfKey(layout, key);
+    const place = split ? happyAgentSidebarSplitKey(split.id) : key;
+    const widget = happyAgentSidebarWidgetOf(layout.space, place);
+    const rowOnly = split !== undefined || happyAgentSidebarFolderIdOf(key) !== undefined;
+    const avatars = layout.space.widgets.find((entry) => entry.kind === "avatars");
+    const avatarPinnable = !avatars || happyAgentSidebarWidgetAccepts(avatars, place);
+    return [
+        ...(widget?.kind === "list"
+            ? []
+            : [
+                  {
+                      id: "list",
+                      shape: "row" as const,
+                  },
+              ]),
+        ...(rowOnly || widget?.kind === "icons"
+            ? []
+            : [
+                  {
+                      id: "icons",
+                      shape: "icon" as const,
+                  },
+              ]),
+        ...(rowOnly || widget?.kind === "avatars" || !avatarPinnable
+            ? []
+            : [
+                  {
+                      id: "avatars",
+                      shape: "avatar" as const,
+                  },
+              ]),
+        ...(widget
+            ? [
+                  {
+                      id: SEGMENT_UNPIN,
+                      shape: "none" as const,
+                  },
+              ]
+            : []),
+    ];
+}
+
+/** Runs what a drop segment from `sidebarLayoutDropSegments` does with the row let go on it. */
+export function sidebarLayoutDropSegmentSelect(
+    store: {
+        itemPin(key: HappyAgentSidebarItemKey, kind: "list" | "icons" | "avatars"): void;
+        itemUnpin(key: HappyAgentSidebarItemKey): void;
+    },
+    layout: HappyAgentSidebarLayoutSnapshot,
+    key: HappyAgentSidebarItemKey,
+    segmentId: string,
+): void {
+    const split = splitOfKey(layout, key);
+    const place = split ? happyAgentSidebarSplitKey(split.id) : key;
+    if (segmentId === SEGMENT_UNPIN) store.itemUnpin(place);
+    else if (segmentId === "list") store.itemPin(place, "list");
+    else if (segmentId === "icons" || segmentId === "avatars") store.itemPin(key, segmentId);
 }
 
 /** Runs a layout menu entry; false when the entry was not one of the layout's. */

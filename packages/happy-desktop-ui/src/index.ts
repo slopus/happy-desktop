@@ -475,6 +475,7 @@ export {
     type SidebarReorder,
     type SidebarSplitSide,
     type SidebarRowsVisible,
+    type SidebarDropSegment,
     type SidebarSection,
 } from "./Sidebar";
 export {

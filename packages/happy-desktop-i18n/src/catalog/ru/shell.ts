@@ -671,6 +671,7 @@ export default translation<"ru", typeof en>()({
         separator: "Разделитель",
         separatorRole: "разделитель",
         renameNamed: "Переименовать «{name}»",
+        sectionMove: "Переместить раздел",
         voiceFocus: "Голосовой фокус",
         voiceFocusInside: "Голосовой фокус внутри",
         working: "работает",

@@ -607,6 +607,7 @@ export default translation<"ko", typeof en>()({
         separator: "구분선",
         separatorRole: "구분선",
         renameNamed: "{name} 이름 바꾸기",
+        sectionMove: "섹션 이동",
         voiceFocus: "음성 포커스",
         voiceFocusInside: "내부에 음성 포커스",
         working: "작업 중",

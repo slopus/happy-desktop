@@ -613,6 +613,7 @@ export default translation<"ja", typeof en>()({
         separator: "区切り",
         separatorRole: "区切り",
         renameNamed: "{name}の名前を変更",
+        sectionMove: "セクションを移動",
         voiceFocus: "音声フォーカス",
         voiceFocusInside: "内部に音声フォーカス",
         working: "作業中",

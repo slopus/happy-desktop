@@ -598,6 +598,7 @@ export default translation<"zh-Hant", typeof en>()({
         separator: "分隔線",
         separatorRole: "分隔線",
         renameNamed: "重新命名 {name}",
+        sectionMove: "移動分組",
         voiceFocus: "語音聚焦",
         voiceFocusInside: "語音聚焦在其中",
         working: "運作中",

@@ -48,6 +48,8 @@ import { ScrollArea } from "./Scrollbar";
 import { useDevicePixelRatio } from "./devicePixelRatio";
 import { SidebarSectionContext, SidebarSectionTail } from "./SidebarSectionDetails";
 import { sidebarSectionsReuser } from "./sidebarSectionsReuser";
+import { sidebarCarryObjectCreate, type SidebarCarryShape } from "./sidebarCarryObject";
+import { SidebarFade } from "./SidebarFade";
 import { SidebarIconGrid } from "./SidebarIconGrid";
 import {
     SidebarSearchField,
@@ -427,7 +429,26 @@ export type SidebarHeaderAction = {
  */
 export type SidebarSectionActionSource = "heading" | "secondary" | "empty";
 
+/**
+ * A place a carried row or tile can be let go of that does something with it
+ * rather than put it between others, such as pinning it as a large face.
+ */
+export type SidebarDropSegment = {
+    id: string;
+    /**
+     * What the carried thing would become, drawn as its ghost: a row, a small
+     * tile, a large face, or `none` for one that goes back down among the rest.
+     */
+    shape: "row" | "icon" | "avatar" | "none";
+};
+
 export type SidebarSection = {
+    /**
+     * Lets the section be carried whole to another place among the movable
+     * sections, reported to `onSectionReorder`. Its handle is hidden above it
+     * and says `title` once the pointer is on it.
+     */
+    movable?: { readonly title: string };
     /**
      * `icons` draws the section's rows as a grid of icon-only tiles, as Arc
      * pins its favourites, reordered among themselves with `onItemReorder`.
@@ -761,6 +782,15 @@ export type SidebarProps = Omit<HTMLAttributes<HTMLElement>, "style"> & {
      */
     onItemDropInto?: (id: string, folderId: string) => void;
     /**
+     * What a carried row or tile may be let go of on besides the places it can
+     * land: drawn as segments over the foot of the rows while it is carried,
+     * and reported to `onItemDropSegment`. Read only with `itemDragAcrossSections`.
+     */
+    dropSegmentsOf?: (id: string) => readonly SidebarDropSegment[];
+    onItemDropSegment?: (id: string, segmentId: string) => void;
+    /** A `movable` section carried after another, or first for `null`. */
+    onSectionReorder?: (sectionId: string, afterSectionId: string | null) => void;
+    /**
      * Lets a row nested one level under a top-level `folder` row be carried
      * out of it: held past the folder's own rows, it lands between rows as a
      * top-level row does, reported to `onItemReorder` without a `parentId`.
@@ -1018,10 +1048,20 @@ const LIFT_MS = 120;
 
 /** How long a dropped row takes to travel from where it was to where it now is. */
 const SETTLE_MS = 160;
+/** The gap between two sections, as the stylesheet states it. */
+const SIDEBAR_SECTION_GAP = 12;
+/** How tall the drop segments' shadows stand, and how far above the pinned sections they stay. */
+const SIDEBAR_SEGMENTS_HEIGHT = 56;
+const SIDEBAR_SEGMENTS_REACH = 48;
 /** How far outside the scrollport a stopped spinner starts turning again: about three rows. */
 const SPINNER_SIGHT_MARGIN = 96;
 // Keep a small final slope so WebKit does not pause before the last subpixel of a drop.
+// Nearly there well before its end: a drop hands a row on from one glide to the
+// next, and what a slower one had left would be seen to stop and creep.
 const SETTLE_EASING = "cubic-bezier(0.22, 1, 0.36, 0.95)";
+// For whole sections and rows changing sections, which go further: it sets off
+// gently enough that no frame covers most of the way, which reads as a jump.
+const GLIDE_EASING = "cubic-bezier(0.3, 0.5, 0.3, 0.95)";
 /**
  * How long the body takes to scroll an active row into view: a quarter of a
  * millisecond for each pixel on top of `REVEAL_MIN_MS`, up to `REVEAL_MAX_MS`,
@@ -1215,6 +1255,8 @@ interface SidebarDrag {
         readonly joins?: SidebarJoins;
         /** The row the held one is joined onto if it is let go now. */
         readonly split?: SidebarSplitTarget;
+        /** The drop segment it is held over, which takes it instead of any place. */
+        readonly segment?: string;
     };
     /**
      * Set when a row nested in a folder may be carried out of it: where it
@@ -1242,8 +1284,6 @@ interface SidebarJoins {
      * the peer's middle either way, so a row stays put while it is aimed at.
      */
     readonly passes: readonly { readonly down: number; readonly up: number }[];
-    readonly heldTop: number;
-    readonly heldHeight: number;
 }
 
 /** One row another can be joined onto, where it rests. */
@@ -1264,12 +1304,14 @@ interface SidebarSplitTarget {
     readonly side: SidebarSplitSide | "into";
     readonly top: number;
     /** Where the row it is joined onto ends, in the body content's coordinates. */
-    readonly bottom?: number;
+    readonly bottom: number;
 }
 
-/** How far into a row its middle begins, as a share of its height, and how far once it is aimed at. */
-const JOIN_EDGE = 0.25;
-const JOIN_EDGE_HELD = 0.1;
+/**
+ * How far into a row its middle begins, as a share of its height: the middle
+ * 40% joins, and the 30% above and below it land before and after the row.
+ */
+const JOIN_EDGE = 0.3;
 /** How long a carried row rests over another's middle before the two join. */
 const JOIN_DWELL_MS = 160;
 
@@ -1285,15 +1327,14 @@ function itemJoins(item: SidebarItem | undefined): boolean {
     );
 }
 
-/** The row whose middle a point is over, `held` counting for more of itself than the others. */
+/** The row whose middle a point is over. */
 function joinRowAt(
     rows: readonly SidebarJoinRow[],
     x: number,
     y: number,
-    held: string | undefined,
 ): SidebarJoinRow | undefined {
     return rows.find((row) => {
-        const edge = (row.bottom - row.top) * (row.id === held ? JOIN_EDGE_HELD : JOIN_EDGE);
+        const edge = (row.bottom - row.top) * JOIN_EDGE;
         return x >= row.left && x <= row.right && y >= row.top + edge && y <= row.bottom - edge;
     });
 }
@@ -2158,8 +2199,6 @@ const SidebarListRow = memo(function SidebarListRow({
      * then draw again with their owner, as a live card must.
      */
     card?: (item: SidebarItem) => ReactNode;
-    /** See `SidebarRow.joining`. */
-    joining?: SidebarSplitSide | "into";
 }) {
     if (rest.item.kind === "split")
         return (
@@ -2296,12 +2335,6 @@ function SidebarRow({
     card?: (item: SidebarItem) => ReactNode;
     /** Half of a `split` row, which is the row the list knows. */
     half?: boolean;
-    /**
-     * A carried row is held over this one's middle and takes this side of it
-     * when it is let go: the row draws itself in the other half. `into`, for a
-     * folder's row, outlines the row whole: the carried one goes into it.
-     */
-    joining?: SidebarSplitSide | "into";
 }) {
     const item = () => props.item;
     const renameFinished = useRef(false);
@@ -2636,7 +2669,6 @@ function SidebarRow({
                 aria-keyshortcuts={props.reorderable ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
                 aria-label={t().shell.widgetCard.open({ name: item().label })}
                 className="happy-sidebar__item happy-sidebar__widget"
-                data-joining={props.joining}
                 data-active={props.active ? "" : undefined}
                 data-dragging={props.dragging ? "" : undefined}
                 data-grabbed={props.grabbed ? "" : undefined}
@@ -2843,7 +2875,6 @@ function SidebarRow({
             data-fold-in-branch={props.onCollapseToggle && foldInBranch() ? "" : undefined}
             data-depth={depth() > 0 ? String(depth()) : undefined}
             data-item-id={item().id}
-            data-joining={props.joining}
             data-kind={item().kind}
             data-mentioned={mentioned() ? "" : undefined}
             data-happy-desktop-ui={props.half ? "sidebar-split-face" : "sidebar-item"}
@@ -3558,6 +3589,9 @@ export function Sidebar(props: SidebarProps) {
         "itemDragAcrossSections",
         "onItemSplit",
         "onItemDropInto",
+        "dropSegmentsOf",
+        "onItemDropSegment",
+        "onSectionReorder",
         "folderItemsLeave",
         "onInteractionChange",
         "onDragChange",
@@ -3832,6 +3866,7 @@ export function Sidebar(props: SidebarProps) {
         if (next === undefined) {
             joinWaitClear();
             joinHeld.current = undefined;
+            segmentsEnd();
         }
         dragRef.current = next;
         setDragPaint(next);
@@ -3927,11 +3962,7 @@ export function Sidebar(props: SidebarProps) {
         const target = drag.moved ? across.target : undefined;
         if (!target || target.sectionId === current.listId) {
             if (listId !== current.listId) return undefined;
-            // Joined onto a row, the lift is that row's own height: what the
-            // held one carries with it goes into the split and is not drawn.
-            return across.split && across.joins && drag.surface
-                ? { ...drag, surface: { ...drag.surface, height: across.joins.heldHeight } }
-                : drag;
+            return drag;
         }
         if (listId !== target.sectionId) return undefined;
         const index = items.findIndex((item) => item.id === drag.peers[drag.from]);
@@ -3964,14 +3995,23 @@ export function Sidebar(props: SidebarProps) {
         if (!root) return [];
         return [
             ...root.querySelectorAll<HTMLElement>(
-                '[data-happy-desktop-ui="sidebar-item"], [data-happy-desktop-ui="sidebar-section-head"]',
+                '[data-happy-desktop-ui="sidebar-item"], [data-happy-desktop-ui="sidebar-section-head"], [data-happy-desktop-ui="sidebar-icon-grid"], [data-happy-desktop-ui="sidebar-icon-grid-empty"], [data-happy-desktop-ui="sidebar-compose-divider"]',
             ),
-        ].map((node) => [
-            node.dataset.itemId
-                ? `row:${node.dataset.itemId}`
-                : `head:${node.closest<HTMLElement>("[data-section-id]")?.dataset.sectionId}`,
-            node,
-        ]);
+        ].map((node) => {
+            const sectionId = node.closest<HTMLElement>("[data-section-id]")?.dataset.sectionId;
+            const ui = node.dataset.happyDesktopUi;
+            // A grid glides whole, as a row does; its tiles keep their own places in it.
+            return [
+                node.dataset.itemId
+                    ? `row:${node.dataset.itemId}`
+                    : ui === "sidebar-icon-grid" || ui === "sidebar-icon-grid-empty"
+                      ? `grid:${sectionId}`
+                      : ui === "sidebar-compose-divider"
+                        ? "divider"
+                        : `head:${sectionId}`,
+                node,
+            ];
+        });
     };
     const previewCapture = (): void => {
         previewFirsts.current = new Map(
@@ -4027,7 +4067,7 @@ export function Sidebar(props: SidebarProps) {
             if (delta !== 0 && !reducedMotion())
                 node.animate([{ top: `${top + delta}px` }, { top: `${top}px` }], {
                     duration: SETTLE_MS,
-                    easing: SETTLE_EASING,
+                    easing: GLIDE_EASING,
                 });
         }
         previewFirsts.current = undefined;
@@ -4524,9 +4564,12 @@ export function Sidebar(props: SidebarProps) {
         heldId: string,
         clientX: number,
         clientY: number,
+        /** The grid a carried tile comes from, which aims it by itself. */
+        skipSectionId?: string,
     ): SidebarDropSlot | undefined => {
         for (const section of local.sections) {
             if (!sectionIsGrid(section) || section.acceptsDrops !== true) continue;
+            if (section.id === skipSectionId) continue;
             const grid = previewRoot.current?.querySelector<HTMLElement>(
                 `[data-happy-desktop-ui="sidebar-section"][data-section-id="${CSS.escape(section.id)}"] [data-happy-desktop-ui="sidebar-icon-grid"]`,
             );
@@ -4581,21 +4624,222 @@ export function Sidebar(props: SidebarProps) {
     // carried out of its split row lands the same way. Either is joined onto
     // the row whose middle it is held over.
     const [tileDrop, tileDropSet] = useState<
-        SidebarDropSlot & { readonly split?: SidebarSplitTarget }
+        SidebarDropSlot & {
+            readonly split?: SidebarSplitTarget;
+            readonly carried?: string;
+            /** The drop segment it is held over, which takes it instead of any place. */
+            readonly segment?: string;
+        }
     >();
+    // The tile being carried, which the drop segments show for.
+    const [tileCarried, tileCarriedSet] = useState<string>();
+    // The one picture a carried row or tile is while it is shown as something
+    // else, from its place to wherever it lands.
+    const [carryObject] = useState(sidebarCarryObjectCreate);
+    const [carryHost] = useState(
+        () =>
+            (node: HTMLElement | null): void =>
+                carryObject.host(node),
+    );
+    /** What a thing let go over a drop segment turns into, as it is held. */
+    const segmentShape = (id: string, segmentId: string): SidebarCarryShape => {
+        const shape = local.dropSegmentsOf?.(id).find((entry) => entry.id === segmentId)?.shape;
+        return shape === "icon" || shape === "avatar" ? shape : "row";
+    };
+    /** What a thing held over a grid's tiles is, or nothing over rows. */
+    const gridShape = (sectionId: string | undefined): SidebarCarryShape | undefined => {
+        const section = local.sections.find((entry) => entry.id === sectionId);
+        if (!sectionIsGrid(section)) return undefined;
+        return section?.layout === "avatars" ? "avatar" : "icon";
+    };
+    const segmentsRef = useRef<HTMLDivElement>(null);
+    /**
+     * Where the drop segments' shadows stand, under the pinned sections, in the
+     * body content's coordinates: only once the hand reaches the pinned
+     * sections, so the rows below them are not covered while a row is carried
+     * among those. They are laid over the rows, so nothing moves.
+     */
+    const [segmentsAt, segmentsAtSet] = useState<number>();
+    // The pinned sections' extent as the drag began, before any preview.
+    const segmentsRest = useRef<{ readonly top: number; readonly at: number }>(undefined);
+    const segmentsNear = (clientY: number): void => {
+        const root = previewRoot.current;
+        if (!root) return;
+        const origin = root.getBoundingClientRect().top;
+        if (!segmentsRest.current) {
+            const movable = new Set(
+                local.sections.filter((section) => section.movable).map((section) => section.id),
+            );
+            const nodes = [
+                ...root.querySelectorAll<HTMLElement>('[data-happy-desktop-ui="sidebar-section"]'),
+            ];
+            const pinned = nodes.filter((node) => movable.has(node.dataset.sectionId ?? ""));
+            const first = pinned[0] ?? nodes[0];
+            if (!first) return;
+            const top = first.getBoundingClientRect().top - origin;
+            const last = pinned.at(-1);
+            segmentsRest.current = {
+                top,
+                at: last
+                    ? last.getBoundingClientRect().bottom - origin + SIDEBAR_SECTION_GAP / 2
+                    : top,
+            };
+        }
+        const { top, at } = segmentsRest.current;
+        const y = clientY - origin;
+        // Shown, they stay for the hand to reach them, and go once it is past.
+        const foot = segmentsAt === undefined ? at : at + SIDEBAR_SEGMENTS_HEIGHT;
+        const next = y >= top - SIDEBAR_SEGMENTS_REACH && y <= foot ? at : undefined;
+        if (next !== segmentsAt) segmentsAtSet(next);
+    };
+    const segmentsEnd = (): void => {
+        segmentsRest.current = undefined;
+        segmentsAtSet(undefined);
+    };
+    /** The drop segment under a point of the window, while segments show. */
+    const segmentAt = (clientX: number, clientY: number): string | undefined => {
+        const nodes =
+            segmentsRef.current?.parentElement?.querySelectorAll<HTMLElement>(
+                '[data-shown] > [data-happy-desktop-ui="sidebar-drop-segment"]',
+            ) ?? [];
+        for (const node of nodes) {
+            const bounds = node.getBoundingClientRect();
+            if (
+                clientX >= bounds.left &&
+                clientX <= bounds.right &&
+                clientY >= bounds.top &&
+                clientY <= bounds.bottom
+            )
+                return node.dataset.segmentId;
+        }
+        return undefined;
+    };
+    /**
+     * A movable section carried by its handle: it follows the hand, the others
+     * hold still, and the line says where it lands, as a carried row's does.
+     */
+    const [sectionCarry, sectionCarrySet] = useState<{
+        readonly id: string;
+        readonly pointerId: number;
+        readonly startY: number;
+        readonly deltaY: number;
+        readonly moved: boolean;
+        /** Where its middle stood, in the body content's coordinates. */
+        readonly middle: number;
+        /** Between the other movable sections, in the body content's coordinates. */
+        readonly slots: readonly { readonly afterId: string | null; readonly y: number }[];
+        /** The section it stands after now, which landing after again moves nothing. */
+        readonly home: string | null;
+        readonly afterId: string | null;
+        readonly y: number;
+    }>();
+    const sectionCarryStart = (sectionId: string, event: ReactPointerEvent<HTMLElement>): void => {
+        const root = previewRoot.current;
+        if (!root || event.button !== 0 || !local.onSectionReorder) return;
+        const origin = root.getBoundingClientRect().top;
+        const boxes = local.sections
+            .filter((section) => section.movable)
+            .flatMap((section) => {
+                const node = root.querySelector<HTMLElement>(
+                    `[data-happy-desktop-ui="sidebar-section"][data-section-id="${CSS.escape(section.id)}"]`,
+                );
+                if (!node) return [];
+                const bounds = node.getBoundingClientRect();
+                return [
+                    { id: section.id, top: bounds.top - origin, bottom: bounds.bottom - origin },
+                ];
+            });
+        const at = boxes.findIndex((box) => box.id === sectionId);
+        const held = boxes[at];
+        if (!held) return;
+        const others = boxes.filter((box) => box.id !== sectionId);
+        // Halfway across the gap between two sections.
+        const half = SIDEBAR_SECTION_GAP / 2;
+        const slots = [
+            ...(others[0] ? [{ afterId: null, y: others[0].top - half }] : []),
+            ...others.map((box) => ({ afterId: box.id, y: box.bottom + half })),
+        ];
+        const home = at === 0 ? null : boxes[at - 1]!.id;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        event.preventDefault();
+        sectionCarrySet({
+            id: sectionId,
+            pointerId: event.pointerId,
+            startY: event.clientY,
+            deltaY: 0,
+            moved: false,
+            middle: (held.top + held.bottom) / 2,
+            slots,
+            home,
+            afterId: home,
+            y: 0,
+        });
+    };
+    const sectionCarryMove = (event: ReactPointerEvent<HTMLElement>): void => {
+        const carry = sectionCarry;
+        if (!carry || carry.pointerId !== event.pointerId) return;
+        const deltaY = event.clientY - carry.startY;
+        if (!carry.moved && Math.abs(deltaY) < DRAG_THRESHOLD) return;
+        const middle = carry.middle + deltaY;
+        let slot = carry.slots[0];
+        for (const candidate of carry.slots)
+            if (slot && Math.abs(candidate.y - middle) < Math.abs(slot.y - middle))
+                slot = candidate;
+        const afterId = slot ? slot.afterId : carry.home;
+        if (afterId !== carry.afterId) haptic("selection");
+        sectionCarrySet({ ...carry, deltaY, moved: true, afterId, y: slot?.y ?? 0 });
+    };
+    const sectionCarryEnd = (event: ReactPointerEvent<HTMLElement>, commit: boolean): void => {
+        const carry = sectionCarry;
+        if (!carry || carry.pointerId !== event.pointerId) return;
+        if (event.currentTarget.hasPointerCapture(event.pointerId))
+            event.currentTarget.releasePointerCapture(event.pointerId);
+        sectionCarrySet(undefined);
+        if (!carry.moved) return;
+        // Every section glides whole from where it stands, the carried one from
+        // the hand, to its new place or back home.
+        sectionFirsts.current = {
+            carriedId: carry.id,
+            tops: new Map(
+                sectionNodes().flatMap((node) => {
+                    const top = contentTopOf(node);
+                    return top === undefined ? [] : [[node.dataset.sectionId ?? "", top]];
+                }),
+            ),
+        };
+        if (!commit || carry.afterId === carry.home) return;
+        haptic("impact");
+        local.onSectionReorder?.(carry.id, carry.afterId);
+    };
+    const sectionNodes = (): HTMLElement[] => [
+        ...(previewRoot.current?.querySelectorAll<HTMLElement>(
+            '[data-happy-desktop-ui="sidebar-section"]',
+        ) ?? []),
+    ];
+    /** Where the sections stood when a carried one was let go, until they glide from there. */
+    const sectionFirsts = useRef<{
+        readonly carriedId: string;
+        readonly tops: ReadonlyMap<string, number>;
+    }>(undefined);
+    const sectionGlides = useRef<readonly Animation[]>([]);
     const carryLand = (
         id: string,
-        next: (SidebarDropSlot & { readonly split?: SidebarSplitTarget }) | undefined,
+        next:
+            | (SidebarDropSlot & { readonly split?: SidebarSplitTarget; readonly segment?: string })
+            | undefined,
     ): void => {
         if (
             next?.sectionId === tileDrop?.sectionId &&
             next?.afterId === tileDrop?.afterId &&
+            next?.segment === tileDrop?.segment &&
             next?.split?.id === tileDrop?.split?.id &&
             next?.split?.side === tileDrop?.split?.side
         )
             return;
         if (next) haptic("selection");
-        tileDropSet(next);
+        // A grid opening or closing a place may take another row of tiles.
+        if (gridShape(next?.sectionId) || gridShape(tileDrop?.sectionId)) previewCapture();
+        tileDropSet(next && { ...next, carried: id });
     };
     /** The row a point of the window is over the middle of, as a place to join `id` onto. */
     const carrySplitAt = (
@@ -4605,13 +4849,26 @@ export function Sidebar(props: SidebarProps) {
     ): SidebarSplitTarget | undefined => {
         const origin = previewRoot.current?.getBoundingClientRect().top;
         if (origin === undefined) return undefined;
-        const row = joinRowAt(joinRowsOf(heldIds), clientX, clientY - origin, tileDrop?.split?.id);
-        return row && { id: row.id, side: joinSideAt(row, clientX), top: row.top };
+        const row = joinRowAt(joinRowsOf(heldIds), clientX, clientY - origin);
+        return (
+            row && {
+                id: row.id,
+                side: joinSideAt(row, clientX),
+                top: row.top,
+                bottom: row.bottom,
+            }
+        );
     };
     const tileCarry = (id: string, clientX: number, clientY: number): boolean => {
-        const grid = previewRoot.current?.querySelector<HTMLElement>(
-            `[data-happy-desktop-ui="sidebar-icon-grid"]:has([data-item-id="${CSS.escape(id)}"])`,
+        const source = local.sections.find((section) =>
+            section.items.some((item) => item.id === id),
         );
+        // Its own grid, by section: a grid it is aimed at shows its tile too.
+        const grid = source
+            ? previewRoot.current?.querySelector<HTMLElement>(
+                  `[data-happy-desktop-ui="sidebar-section"][data-section-id="${CSS.escape(source.id)}"] [data-happy-desktop-ui="sidebar-icon-grid"]`,
+              )
+            : undefined;
         const bounds = grid?.getBoundingClientRect();
         const inside =
             bounds !== undefined &&
@@ -4619,23 +4876,44 @@ export function Sidebar(props: SidebarProps) {
             clientX <= bounds.right &&
             clientY >= bounds.top &&
             clientY <= bounds.bottom;
-        const source = local.sections.find((section) =>
-            section.items.some((item) => item.id === id),
-        );
+        if (tileCarried !== id) tileCarriedSet(id);
+        segmentsNear(clientY);
+        // Over a drop segment, the segment takes it.
+        const segment = inside ? undefined : segmentAt(clientX, clientY);
+        if (segment !== undefined) {
+            carryObject.carry(id, clientX, clientY, segmentShape(id, segment));
+            carryLand(id, { sectionId: "", afterId: null, y: 0, segment });
+            return true;
+        }
+        // Over another grid, it lands among that grid's tiles, large or small.
+        const tiled =
+            grid && !inside && source ? gridTargetAt(id, clientX, clientY, source.id) : undefined;
+        if (!tiled) gridAimed.current = undefined;
         const across =
-            grid && !inside && source ? dropSlotsOf(grid, source.id, id, clientY) : undefined;
+            grid && !inside && source && !tiled
+                ? dropSlotsOf(grid, source.id, id, clientY)
+                : undefined;
         const split = across ? carrySplitAt([id], clientX, clientY) : undefined;
-        const target = across
-            ? dropSlotNearest(
-                  across.slots.filter(
-                      (slot) =>
-                          !sectionIsGrid(
-                              local.sections.find((section) => section.id === slot.sectionId),
-                          ),
-                  ),
-                  across.startY,
-              )
-            : undefined;
+        const target = tiled
+            ? tiled
+            : across
+              ? dropSlotNearest(
+                    across.slots.filter(
+                        (slot) =>
+                            !sectionIsGrid(
+                                local.sections.find((section) => section.id === slot.sectionId),
+                            ),
+                    ),
+                    across.startY,
+                )
+              : undefined;
+        // Out of its grid, it is what it lands as.
+        carryObject.carry(
+            id,
+            clientX,
+            clientY,
+            target ? (gridShape(target.sectionId) ?? "chip") : "rest",
+        );
         carryLand(id, target && { ...target, ...(split ? { split } : {}) });
         return target !== undefined;
     };
@@ -4653,8 +4931,22 @@ export function Sidebar(props: SidebarProps) {
         const origin = previewRoot.current?.getBoundingClientRect().top;
         return node && origin !== undefined ? node.getBoundingClientRect().top - origin : undefined;
     };
+    /** Lets go of the carried picture: it flies to where the item stands next. */
+    const carryLandObject = (id: string, split: SidebarSplitTarget | undefined): void =>
+        carryObject.land(
+            id,
+            split ? (split.side === "into" ? { into: split.id } : { join: split.id }) : {},
+        );
     const tileCarryEnd = (id: string, commit: boolean): void => {
-        if (commit && tileDrop?.split) {
+        tileCarriedSet(undefined);
+        segmentsEnd();
+        carryLandObject(id, commit ? tileDrop?.split : undefined);
+        // Put back, whatever it had opened closes over time.
+        if (!commit && tileDrop) previewCapture();
+        if (commit && tileDrop?.segment) {
+            haptic("impact");
+            local.onItemDropSegment?.(id, tileDrop.segment);
+        } else if (commit && tileDrop?.split) {
             const { side } = tileDrop.split;
             haptic("impact");
             if (side === "into") local.onItemDropInto?.(id, tileDrop.split.id);
@@ -4664,7 +4956,26 @@ export function Sidebar(props: SidebarProps) {
             }
         } else if (commit && tileDrop)
             local.onItemReorder?.(tileDrop.sectionId, { id, afterId: tileDrop.afterId });
+        gridAimed.current = undefined;
         tileDropSet(undefined);
+    };
+    /** A grid's tiles, with a tile carried in from another grid open where it would land. */
+    const tileDropItems = (section: SidebarSection): readonly SidebarItem[] => {
+        if (tileDrop?.split || tileDrop?.segment || tileDrop?.sectionId !== section.id)
+            return section.items;
+        const id = tileDrop.carried;
+        if (id === undefined || section.items.some((item) => item.id === id)) return section.items;
+        const carried = local.sections
+            .flatMap((entry) => entry.items)
+            .find((item) => item.id === id);
+        if (!carried) return section.items;
+        const items = [...section.items];
+        const after =
+            tileDrop.afterId === null
+                ? -1
+                : items.findIndex((item) => item.id === tileDrop.afterId);
+        items.splice(after + 1, 0, carried);
+        return items;
     };
     const halfCarry = (splitId: string, id: string, clientX: number, clientY: number): void => {
         const row = previewRoot.current?.querySelector<HTMLElement>(
@@ -4676,15 +4987,18 @@ export function Sidebar(props: SidebarProps) {
         const bounds = row?.getBoundingClientRect();
         // Over its own row it is still where it was.
         if (!row || !source || !bounds || (clientY >= bounds.top && clientY <= bounds.bottom)) {
+            carryObject.carry(id, clientX, clientY, "rest");
             carryLand(id, undefined);
             return;
         }
         const across = dropSlotsOf(row, source.id, id, clientY);
         const target = across && dropSlotNearest(across.slots, across.startY);
         const split = carrySplitAt([id], clientX, clientY);
+        carryObject.carry(id, clientX, clientY, "chip");
         carryLand(id, target && { ...target, ...(split ? { split } : {}) });
     };
     const halfCarryEnd = (id: string, commit: boolean): void => {
+        carryLandObject(id, commit ? tileDrop?.split : undefined);
         if (commit && tileDrop) {
             const row = previewRoot.current?.querySelector<HTMLElement>(
                 `[data-kind="split"]:has([data-item-id="${CSS.escape(id)}"])`,
@@ -4825,8 +5139,6 @@ export function Sidebar(props: SidebarProps) {
                               up: row.top + row.height * JOIN_EDGE - contentTop,
                           };
                       }),
-                      heldTop: heldRow.top - contentTop,
-                      heldHeight: heldRow.height,
                   }
                 : undefined;
         previewHeldTops.current.clear();
@@ -4925,14 +5237,44 @@ export function Sidebar(props: SidebarProps) {
     const dragFollow = (current: { listId: SidebarListId; drag: SidebarDrag }): void => {
         const pointerDeltaY = dragTravel(current.drag);
         const across = current.drag.across;
+        const heldId = current.drag.peers[current.drag.from];
+        const carry = (shape: SidebarCarryShape | "rest"): void => {
+            const { clientX, clientY } = dragPointer.current;
+            if (heldId !== undefined) carryObject.carry(heldId, clientX, clientY, shape);
+        };
         if (across) {
+            segmentsNear(dragPointer.current.clientY);
+            // Over a drop segment, the segment takes it, and the rows stand as they did.
+            const segment = segmentAt(dragPointer.current.clientX, dragPointer.current.clientY);
+            if (segment !== undefined) {
+                if (heldId !== undefined) carry(segmentShape(heldId, segment));
+                joinWaitClear();
+                joinHeld.current = undefined;
+                if (
+                    current.drag.moved &&
+                    across.segment === segment &&
+                    pointerDeltaY === current.drag.deltaY
+                )
+                    return;
+                if (across.segment !== segment) haptic("selection");
+                if (across.target && across.target.sectionId !== current.listId) previewCapture();
+                dragSet({
+                    ...current,
+                    drag: {
+                        ...current.drag,
+                        across: { ...across, target: undefined, split: undefined, segment },
+                        deltaY: pointerDeltaY,
+                        moved: true,
+                        to: current.drag.from,
+                    },
+                });
+                return;
+            }
             const joins = across.joins;
             const pointerY = across.startY + pointerDeltaY;
             // Resting over another row's middle joins the two; until it has
             // rested there, that row stays where it is.
-            const aimed =
-                joins &&
-                joinRowAt(joins.rows, dragPointer.current.clientX, pointerY, joinHeld.current);
+            const aimed = joins && joinRowAt(joins.rows, dragPointer.current.clientX, pointerY);
             if (joinHeld.current !== undefined && joinHeld.current !== aimed?.id)
                 joinHeld.current = undefined;
             if (joinWait.current && joinWait.current.id !== aimed?.id) joinWaitClear();
@@ -4956,8 +5298,10 @@ export function Sidebar(props: SidebarProps) {
                       }
                     : undefined;
             // The row follows the hand wherever it goes; the line says where it lands.
+            // Aimed at a row to join, everything stays where the hand left it:
+            // the row is marked as the target and nothing moves until the drop.
             let target = split
-                ? across.home
+                ? (across.target ?? across.home)
                 : aimed && across.target
                   ? across.target
                   : ((across.grids
@@ -4971,7 +5315,7 @@ export function Sidebar(props: SidebarProps) {
                         [...across.slots, ...(across.home ? [across.home] : [])],
                         pointerY,
                     ));
-            let to = split ? current.drag.from : current.drag.to;
+            let to = current.drag.to;
             if (!split && target?.sectionId === current.listId) {
                 to = joins
                     ? joinPeerIndex(joins, current.drag.from, pointerY)
@@ -4984,14 +5328,9 @@ export function Sidebar(props: SidebarProps) {
                 );
                 target = { ...target, afterId: to === 0 ? null : (remaining[to - 1] ?? null) };
             }
-            // Joined, it stands in the row it is joined onto rather than under the hand.
-            // Into a folder, it stands just under the folder's row, which shows it is aimed at.
-            const deltaY =
-                split && joins
-                    ? split.side === "into"
-                        ? (split.bottom ?? split.top) + SIDEBAR_ROW_GAP - joins.heldTop
-                        : split.top - joins.heldTop
-                    : pointerDeltaY;
+            carry(split ? "chip" : (gridShape(target?.sectionId) ?? "rest"));
+            // It stays under the hand, joined or not.
+            const deltaY = pointerDeltaY;
             const rejoined = split?.id !== across.split?.id || split?.side !== across.split?.side;
             const retargeted =
                 target?.sectionId !== across.target?.sectionId ||
@@ -5000,6 +5339,7 @@ export function Sidebar(props: SidebarProps) {
                 current.drag.moved &&
                 !retargeted &&
                 !rejoined &&
+                across.segment === undefined &&
                 deltaY === current.drag.deltaY &&
                 to === current.drag.to
             )
@@ -5017,7 +5357,12 @@ export function Sidebar(props: SidebarProps) {
                 ...current,
                 drag: {
                     ...current.drag,
-                    across: { ...across, ...(target ? { target } : {}), split },
+                    across: {
+                        ...across,
+                        ...(target ? { target } : {}),
+                        split,
+                        segment: undefined,
+                    },
                     deltaY,
                     moved: true,
                     to,
@@ -5191,6 +5536,26 @@ export function Sidebar(props: SidebarProps) {
             dragClick.current = false;
         });
         const movedId = drag.peers[drag.from];
+        if (movedId !== undefined) carryLandObject(movedId, drag.across?.split);
+        // Let go on a drop segment: every row goes on from where it stands,
+        // the carried one from the hand, to wherever the segment puts it.
+        if (drag.across?.segment && movedId !== undefined) {
+            const segment = drag.across.segment;
+            const nodes = previewNodes();
+            restTops.current = new Map(
+                nodes.flatMap(([key, node]) => {
+                    const at = contentTopOf(node);
+                    return at === undefined ? [] : [[key, at]];
+                }),
+            );
+            for (const [, node] of nodes) node.style.transition = "none";
+            void nodes[0]?.[1].getBoundingClientRect();
+            restTransitionless.current = nodes.map(([, node]) => node);
+            dragSet(undefined);
+            haptic("impact");
+            local.onItemDropSegment?.(movedId, segment);
+            return;
+        }
         if (drag.across?.split && movedId !== undefined) {
             const { id, side, top } = drag.across.split;
             const into = side === "into";
@@ -5314,9 +5679,19 @@ export function Sidebar(props: SidebarProps) {
             previewRoot.current?.hasPointerCapture(event.pointerId)
         )
             return;
-        // Interrupted is still let go of: the rows snap back to the order they
-        // were already in, and the lift over them goes out the way it would have
-        // if the gesture had finished.
+        dragRelease(current);
+    };
+    /**
+     * Interrupted is still let go of: every row glides back to the order they
+     * were already in, the carried one from the hand, and the lift over it goes
+     * out the way it would have if the gesture had finished.
+     */
+    const dragRelease = (current: { listId: SidebarListId; drag: SidebarDrag }): void => {
+        const heldId = current.drag.peers[current.drag.from];
+        if (current.drag.moved) {
+            if (heldId !== undefined) carryLandObject(heldId, undefined);
+            previewCapture();
+        }
         liftFadeStart(current);
         dragSet(undefined);
     };
@@ -5342,8 +5717,7 @@ export function Sidebar(props: SidebarProps) {
         if (!current || (event as PointerEvent).pointerId !== current.drag.pointerId) return;
         if (current.drag.across && previewRoot.current?.hasPointerCapture(current.drag.pointerId))
             return;
-        liftFadeStart(current);
-        dragSet(undefined);
+        dragRelease(current);
     });
     // eslint-disable-next-line happy-react/no-layout-effect -- a capture lost with its own element is announced only to the document, which no declarative boundary exposes; the listener lives for one gesture and must be removed imperatively
     useLayoutEffect(() => {
@@ -5578,6 +5952,15 @@ export function Sidebar(props: SidebarProps) {
             restTops.current = undefined;
             return;
         }
+        // Sections still gliding whole carry their rows; those rest where they were read.
+        const sectionsFrom = sectionFirsts.current;
+        sectionFirsts.current = undefined;
+        if (
+            !sectionsFrom &&
+            restArrangement.current === arrangement &&
+            sectionGlides.current.some((glide) => glide.playState === "running")
+        )
+            return;
         const nodes = previewNodes();
         for (const node of restTransitionless.current) node.style.transition = "";
         restTransitionless.current = [];
@@ -5596,7 +5979,7 @@ export function Sidebar(props: SidebarProps) {
             return undefined;
         };
         const previous =
-            restArrangement.current !== arrangement && !reducedMotion()
+            restArrangement.current !== arrangement && !reducedMotion() && !sectionsFrom
                 ? restTops.current
                 : undefined;
         // Every read comes before every write, and the document's animations
@@ -5655,11 +6038,63 @@ export function Sidebar(props: SidebarProps) {
         for (const [node, delta] of glides)
             node.animate([{ top: `${String(delta)}px` }, { top: "0px" }], {
                 duration: SETTLE_MS,
-                easing: SETTLE_EASING,
+                easing: GLIDE_EASING,
             });
         restTops.current = tops;
         restArrangement.current = arrangement;
+        if (sectionsFrom && !reducedMotion())
+            sectionGlides.current = sectionNodes().flatMap((node) => {
+                const id = node.dataset.sectionId ?? "";
+                const first = sectionsFrom.tops.get(id);
+                const delta = first === undefined ? 0 : first - contentTopOf(node)!;
+                const carried = id === sectionsFrom.carriedId;
+                if (!carried && Math.abs(delta) < 0.5) return [];
+                // Over the ones it passes, opaque, until it has arrived; its shadow goes out.
+                const lift = carried
+                    ? { zIndex: 4, backgroundColor: "var(--groupped-background)" }
+                    : {};
+                const from = `translateY(${String(delta)}px)`;
+                const timing = { duration: SETTLE_MS, easing: GLIDE_EASING };
+                return [
+                    node.animate(
+                        [
+                            { transform: from, ...lift },
+                            { transform: "none", ...lift },
+                        ],
+                        timing,
+                    ),
+                ];
+            });
     });
+    // eslint-disable-next-line happy-react/no-layout-effect -- the carried picture lands on where each commit's layout puts the item, before that commit is painted
+    useLayoutEffect(() => carryObject.sync());
+
+    // What the drop segments offer the row or tile being carried, if anything.
+    const segmentsCarried =
+        dragPaint?.drag.moved && dragPaint.drag.across
+            ? dragPaint.drag.peers[dragPaint.drag.from]
+            : tileCarried;
+    const carrySegments =
+        segmentsCarried !== undefined && local.itemDragAcrossSections
+            ? (local.dropSegmentsOf?.(segmentsCarried) ?? [])
+            : [];
+    // The row a carried one is joined onto if it is let go now.
+    const joinTargeted = dragPaint?.drag.moved ? dragPaint.drag.across?.split : tileDrop?.split;
+    const segmentOver = dragPaint?.drag.across?.segment ?? tileDrop?.segment;
+    // The line where a section, a tile, a half or a row leaving its folder lands.
+    const dropLineOf = (): { readonly y: number; readonly section: boolean } | undefined => {
+        if (sectionCarry?.moved)
+            return sectionCarry.afterId === sectionCarry.home
+                ? undefined
+                : { y: sectionCarry.y, section: true };
+        if (tileDrop)
+            return tileDrop.split || tileDrop.segment || gridShape(tileDrop.sectionId)
+                ? undefined
+                : { y: tileDrop.y, section: false };
+        const leave = dragPaint?.drag.moved ? dragPaint.drag.leave?.target : undefined;
+        return leave && { y: leave.y, section: false };
+    };
+    const dropLine = dropLineOf();
 
     /** A heading's own controls, the same buttons in either heading layout. */
     const sectionMenuOpen = (
@@ -6095,21 +6530,86 @@ export function Sidebar(props: SidebarProps) {
                         if (event.target === event.currentTarget) dragCancel(event);
                     }}
                 >
-                    {tileDrop && !tileDrop.split ? (
-                        <span
-                            aria-hidden="true"
-                            className="happy-sidebar__drop-line"
-                            data-happy-desktop-ui="sidebar-drop-line"
-                            style={{ top: tileDrop.y }}
-                        />
-                    ) : dragPaint?.drag.moved && dragPaint.drag.leave?.target ? (
-                        <span
-                            aria-hidden="true"
-                            className="happy-sidebar__drop-line"
-                            data-happy-desktop-ui="sidebar-drop-line"
-                            style={{ top: dragPaint.drag.leave.target.y }}
-                        />
-                    ) : null}
+                    <span className="happy-sidebar__carry-host" ref={carryHost} />
+                    {/* Grey shadows of what the carried thing would become, under
+                        the pinned sections, laid over the rows. */}
+                    <SidebarFade
+                        value={
+                            // Aimed among a grid's tiles, it lands there, and they step aside.
+                            carrySegments.length > 0 &&
+                            segmentsAt !== undefined &&
+                            !gridShape((dragPaint?.drag.across?.target ?? tileDrop)?.sectionId)
+                                ? { at: segmentsAt, over: segmentOver, segments: carrySegments }
+                                : undefined
+                        }
+                    >
+                        {({ at, over, segments }, fadeShown, gone) => (
+                            <div
+                                className="happy-sidebar__drop-segments"
+                                data-happy-desktop-ui="sidebar-drop-segments"
+                                data-shown={fadeShown ? "" : undefined}
+                                onTransitionEnd={(event) => {
+                                    if (event.target === event.currentTarget) gone();
+                                }}
+                                ref={segmentsRef}
+                                style={{ top: at, height: SIDEBAR_SEGMENTS_HEIGHT }}
+                            >
+                                {segments.map((segment) => (
+                                    <div
+                                        className="happy-sidebar__drop-segment"
+                                        data-happy-desktop-ui="sidebar-drop-segment"
+                                        data-over={over === segment.id ? "" : undefined}
+                                        data-segment-id={segment.id}
+                                        data-shape={segment.shape}
+                                        key={segment.id}
+                                    >
+                                        <span className="happy-sidebar__drop-segment-shadow">
+                                            {segment.shape === "none" ? (
+                                                <Icon name="arrow-down" size={16} />
+                                            ) : (
+                                                <span className="happy-sidebar__drop-segment-face" />
+                                            )}
+                                            {segment.shape === "row" ||
+                                            segment.shape === "avatar" ? (
+                                                <span className="happy-sidebar__drop-segment-name" />
+                                            ) : null}
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </SidebarFade>
+                    {/* Outlines the target where it stands; nothing moves until the drop. */}
+                    <SidebarFade value={joinTargeted}>
+                        {(target, fadeShown, gone) => (
+                            <span
+                                aria-hidden="true"
+                                className="happy-sidebar__join-target"
+                                data-happy-desktop-ui="sidebar-join-target"
+                                data-shown={fadeShown ? "" : undefined}
+                                data-side={target.side}
+                                onTransitionEnd={(event) => {
+                                    if (event.propertyName === "opacity") gone();
+                                }}
+                                style={{ top: target.top, height: target.bottom - target.top }}
+                            />
+                        )}
+                    </SidebarFade>
+                    <SidebarFade value={dropLine}>
+                        {(line, fadeShown, gone) => (
+                            <span
+                                aria-hidden="true"
+                                className="happy-sidebar__drop-line"
+                                data-happy-desktop-ui="sidebar-drop-line"
+                                data-over-section={line.section ? "" : undefined}
+                                data-shown={fadeShown ? "" : undefined}
+                                onTransitionEnd={(event) => {
+                                    if (event.propertyName === "opacity") gone();
+                                }}
+                                style={{ top: line.y }}
+                            />
+                        )}
+                    </SidebarFade>
                     {local.bodyLeading ? (
                         <div
                             className="happy-sidebar__body-leading"
@@ -6409,17 +6909,11 @@ export function Sidebar(props: SidebarProps) {
                             const surfaceLift =
                                 sectionLift !== undefined ||
                                 (dropped?.carried === true && dropped.listId === section.id);
-                            // The row a carried one is joined onto if it is let go now,
-                            // and the side it takes.
-                            const joining = dragPaint?.drag.moved
-                                ? dragPaint.drag.across?.split
-                                : tileDrop?.split;
                             const carriedItemIds =
                                 sectionDrag?.moved === true
-                                    ? sectionDrag.units[sectionDrag.from]!.slice(
-                                          0,
-                                          joining && joining.side !== "into" ? 1 : undefined,
-                                      ).map((index) => shownItems[index]!.id)
+                                    ? sectionDrag.units[sectionDrag.from]!.map(
+                                          (index) => shownItems[index]!.id,
+                                      )
                                     : dropped?.carried === true && dropped.listId === section.id
                                       ? dropped.itemIds
                                       : [];
@@ -6451,7 +6945,50 @@ export function Sidebar(props: SidebarProps) {
                                             : undefined
                                     }
                                     data-section-id={section.id}
+                                    data-lifted={
+                                        sectionCarry?.moved && sectionCarry.id === section.id
+                                            ? ""
+                                            : undefined
+                                    }
+                                    style={
+                                        sectionCarry?.moved && sectionCarry.id === section.id
+                                            ? {
+                                                  transform: `translateY(${String(sectionCarry.deltaY)}px)`,
+                                              }
+                                            : undefined
+                                    }
                                 >
+                                    {section.movable && local.onSectionReorder && !empty ? (
+                                        /* In the gap above the section, taking no room. */
+                                        <div
+                                            aria-hidden="true"
+                                            className="happy-sidebar__section-handle-anchor"
+                                        >
+                                            <div
+                                                className="happy-sidebar__section-handle"
+                                                data-happy-desktop-ui="sidebar-section-handle"
+                                                data-held={
+                                                    sectionCarry?.id === section.id ? "" : undefined
+                                                }
+                                                onPointerCancel={(event) =>
+                                                    sectionCarryEnd(event, false)
+                                                }
+                                                onPointerDown={(event) =>
+                                                    sectionCarryStart(section.id, event)
+                                                }
+                                                onPointerMove={sectionCarryMove}
+                                                onPointerUp={(event) =>
+                                                    sectionCarryEnd(event, true)
+                                                }
+                                                title={t().shell.sidebar.sectionMove}
+                                            >
+                                                <span className="happy-sidebar__section-handle-bar" />
+                                                <span className="happy-sidebar__section-handle-title">
+                                                    {section.movable.title}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    ) : null}
                                     {section.label && local.foldControlPlacement === "trailing" ? (
                                         /* The heading in the rows' lanes: its name and what
                                        is waiting inside, then its controls with the fold
@@ -6731,8 +7268,12 @@ export function Sidebar(props: SidebarProps) {
                                                       carriedId:
                                                           dragPaint.drag.peers[dragPaint.drag.from],
                                                   }
-                                                : {})}
-                                            items={section.items}
+                                                : tileDrop?.carried !== undefined &&
+                                                    !tileDrop.split &&
+                                                    tileDrop.sectionId === section.id
+                                                  ? { carriedId: tileDrop.carried }
+                                                  : {})}
+                                            items={tileDropItems(section)}
                                             onContextMenu={openItemMenu}
                                             onReorder={
                                                 local.onItemReorder
@@ -6778,11 +7319,6 @@ export function Sidebar(props: SidebarProps) {
                                             data-connector-dragging={
                                                 surfaceLift && (!sectionLift || sectionLift.moved)
                                                     ? ""
-                                                    : undefined
-                                            }
-                                            data-joining={
-                                                sectionDrag?.moved && joining?.side !== "into"
-                                                    ? joining?.side
                                                     : undefined
                                             }
                                             data-happy-desktop-ui="sidebar-tree"
@@ -6876,9 +7412,6 @@ export function Sidebar(props: SidebarProps) {
                                                                           : { tabStop }),
                                                                   },
                                                               }
-                                                            : {})}
-                                                        {...(joining?.id === item.id
-                                                            ? { joining: joining.side }
                                                             : {})}
                                                         canAction={
                                                             local.onItemAction !== undefined &&

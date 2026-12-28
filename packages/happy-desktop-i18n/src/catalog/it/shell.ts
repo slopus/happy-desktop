@@ -660,6 +660,7 @@ export default translation<"it", typeof en>()({
         separator: "Separatore",
         separatorRole: "separatore",
         renameNamed: "Rinomina {name}",
+        sectionMove: "Sposta sezione",
         voiceFocus: "Focus vocale",
         voiceFocusInside: "Focus vocale all’interno",
         working: "al lavoro",

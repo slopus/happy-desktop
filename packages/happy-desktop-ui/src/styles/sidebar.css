@@ -387,6 +387,299 @@
     margin-top: 12px;
 }
 
+.happy-sidebar__section:has(> .happy-sidebar__section-handle-anchor) {
+    border-radius: var(--happy-radius-sm);
+    transition:
+        background-color 160ms ease,
+        box-shadow 160ms ease;
+}
+
+/* A movable section carried by its handle floats over the others, opaque, until
+   it is let go. */
+.happy-sidebar__section[data-lifted] {
+    position: relative;
+    z-index: 4;
+    border-radius: var(--happy-radius-sm);
+    background: var(--groupped-background);
+    box-shadow: 0 4px 12px var(--shadow-subtle);
+}
+
+/* The handle a movable section is carried by: hidden in the gap above it,
+   taking no room. The pointer over the section shows a thin bar there, and on
+   the bar it opens into the section's title, laid over the edge. */
+.happy-sidebar__section-handle-anchor {
+    position: relative;
+    z-index: 3;
+    flex: none;
+    height: 0;
+    /* Gives back the section's own gap after it. */
+    margin-bottom: -2px;
+}
+
+.happy-sidebar__section-handle {
+    position: absolute;
+    top: -7px;
+    right: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 10px;
+    cursor: grab;
+    touch-action: none;
+}
+
+.happy-sidebar__section-handle[data-held] {
+    cursor: grabbing;
+}
+
+.happy-sidebar__section-handle-bar {
+    width: 24px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--text-secondary);
+    opacity: 0;
+    transition: opacity 120ms ease;
+    pointer-events: none;
+}
+
+.happy-sidebar__section:hover .happy-sidebar__section-handle-bar {
+    opacity: 0.4;
+}
+
+.happy-sidebar__section-handle-title {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    box-sizing: border-box;
+    max-width: 100%;
+    height: 18px;
+    padding: 0 9px;
+    overflow: hidden;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--text) 16%, var(--groupped-background));
+    color: var(--text);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translate(-50%, -50%);
+    transition: opacity 120ms ease;
+    pointer-events: none;
+}
+
+/* After a moment, so a section let go under the pointer does not flash it. */
+.happy-sidebar__section-handle:hover .happy-sidebar__section-handle-title {
+    transition-delay: 150ms;
+}
+
+.happy-sidebar__section-handle:hover .happy-sidebar__section-handle-title,
+.happy-sidebar__section-handle[data-held] .happy-sidebar__section-handle-title {
+    opacity: 1;
+}
+
+/* Lifted, the section speaks for itself, and the landing line may run here. */
+.happy-sidebar__section[data-lifted] .happy-sidebar__section-handle > span {
+    opacity: 0;
+}
+
+/* A row or tile in hand is no time to offer the sections'. */
+.happy-sidebar__body-content[data-dragging] .happy-sidebar__section-handle {
+    visibility: hidden;
+}
+
+/* Grey shadows of what a carried row or tile becomes if let go on them: a
+   row, a small tile, a large face, or unpinned. They stand under the pinned
+   sections while the hand is near, laid over the rows, so nothing moves. */
+.happy-sidebar__drop-segments {
+    position: absolute;
+    /* Over every row, the carried one too: held over a shadow, the shadow
+       shows what it becomes. */
+    z-index: 6;
+    right: var(--happy-panel-inset);
+    left: var(--happy-panel-inset);
+    display: flex;
+    gap: 6px;
+    box-sizing: border-box;
+    padding: 4px 0;
+    background: var(--groupped-background);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 140ms ease;
+}
+
+.happy-sidebar__drop-segments[data-shown] {
+    opacity: 1;
+
+    @starting-style {
+        opacity: 0;
+    }
+}
+
+/* What a carried row or tile is while it is shown as something else: one
+   picture of it, over everything, from its place to wherever it lands. The item
+   itself is out of sight until the picture stands on it. */
+.happy-sidebar__carry-host {
+    position: absolute;
+    /* Over the shadows it is held over, and the outline of its target. */
+    z-index: 7;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+}
+
+.happy-sidebar__carry-object {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: block;
+    transform-origin: 0 0;
+    will-change: transform;
+}
+
+.happy-sidebar__carry-surface {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background:
+        linear-gradient(
+            color-mix(in srgb, var(--text) 6%, transparent),
+            color-mix(in srgb, var(--text) 6%, transparent)
+        ),
+        var(--groupped-background);
+}
+
+.happy-sidebar__carry-surface::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: 0 4px 12px var(--shadow-subtle);
+    opacity: var(--happy-carry-shadow, 1);
+    content: "";
+}
+
+.happy-sidebar__carry-object > .happy-sidebar__carry-rest {
+    position: absolute;
+    top: 0;
+    left: 0;
+    flex: none;
+    margin: 0;
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
+    transform: none;
+    transition: none;
+}
+
+.happy-sidebar__carry-object > .happy-sidebar__carry-face {
+    position: absolute;
+    top: 0;
+    left: 0;
+    margin: 0;
+    transform-origin: 0 0;
+}
+
+.happy-sidebar__carry-name {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-sidebar__body-content[data-carry-object] [data-carry-hidden] {
+    opacity: var(--happy-carry-own, 0);
+    transition: none;
+}
+
+/* What it carries under it, and the lift under it, go into the picture. */
+.happy-sidebar__body-content[data-carry-object="held"]
+    .happy-sidebar__item[data-dragging]:not([data-carry-hidden]),
+.happy-sidebar__body-content[data-carry-object] .happy-sidebar__tree-drag-surface,
+.happy-sidebar__body-content[data-carry-object] .happy-sidebar__tree-carried-surface {
+    opacity: 0;
+}
+
+.happy-sidebar__drop-segment {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    min-width: 0;
+}
+
+.happy-sidebar__drop-segment[data-shape="row"] {
+    flex-grow: 1.6;
+}
+
+.happy-sidebar__drop-segment-shadow {
+    /* The grey its face and name are blocked in with. */
+    --happy-drop-shadow-ink: color-mix(in srgb, var(--text) 14%, transparent);
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 0 8px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+    color: var(--text-secondary);
+    transition: background-color 120ms ease;
+}
+
+.happy-sidebar__drop-segment[data-shape="row"] .happy-sidebar__drop-segment-shadow {
+    justify-content: flex-start;
+}
+
+.happy-sidebar__drop-segment[data-shape="avatar"] .happy-sidebar__drop-segment-shadow {
+    flex-direction: column;
+    gap: 5px;
+}
+
+/* The one the hand is over is a darker grey. */
+.happy-sidebar__drop-segment[data-over] .happy-sidebar__drop-segment-shadow {
+    --happy-drop-shadow-ink: color-mix(in srgb, var(--text) 30%, transparent);
+    background: color-mix(in srgb, var(--text) 13%, transparent);
+    color: var(--text);
+}
+
+.happy-sidebar__drop-segment-face {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: var(--happy-drop-shadow-ink);
+    transition: background-color 120ms ease;
+}
+
+.happy-sidebar__drop-segment[data-shape="avatar"] .happy-sidebar__drop-segment-face {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+}
+
+.happy-sidebar__drop-segment-name {
+    width: 56px;
+    min-width: 0;
+    height: 8px;
+    border-radius: 4px;
+    background: var(--happy-drop-shadow-ink);
+    transition: background-color 120ms ease;
+}
+
+.happy-sidebar__drop-segment[data-shape="avatar"] .happy-sidebar__drop-segment-name {
+    width: 32px;
+    height: 5px;
+}
+
 /* New chat is a SidebarRow; keep the same 2px row rhythm before the first menu,
    and under Search above it. */
 .happy-sidebar__search-tooltip + .happy-sidebar__compose,
@@ -849,6 +1142,32 @@
     border-radius: 1px;
     background: var(--text-link);
     pointer-events: none;
+    opacity: 0;
+    /* It slides from one landing place to the next. */
+    transition:
+        opacity 120ms ease,
+        top 160ms cubic-bezier(0.3, 0.5, 0.3, 0.95);
+}
+
+.happy-sidebar__drop-line[data-shown] {
+    opacity: 1;
+
+    @starting-style {
+        opacity: 0;
+    }
+}
+
+/* Over the carried section, which floats over the rows. */
+.happy-sidebar__drop-line[data-over-section] {
+    z-index: 5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .happy-sidebar__drop-line,
+    .happy-sidebar__drop-segments,
+    .happy-sidebar__join-target {
+        transition: none;
+    }
 }
 
 .happy-sidebar__tree-geometry {

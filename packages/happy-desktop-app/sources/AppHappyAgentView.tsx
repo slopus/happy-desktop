@@ -755,6 +755,8 @@ import {
     sidebarRowsMap,
     sidebarLayoutBlocksOf,
     sidebarLayoutMenuItems,
+    sidebarLayoutDropSegmentSelect,
+    sidebarLayoutDropSegments,
     sidebarLayoutMenuSelect,
     sidebarLayoutEntriesShared,
     SIDEBAR_LAYOUT_MENU_SHARE,
@@ -8054,6 +8056,30 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                 },
                             }
                           : {}),
+                      // Let go on a segment, a row is pinned that way, or unpinned.
+                      dropSegmentsOf: (id: string) => {
+                          const key = sidebarLayoutKeyOf(id);
+                          return key ? sidebarLayoutDropSegments(sidebarLayout, key) : [];
+                      },
+                      onItemDropSegment: (id: string, segmentId: string) => {
+                          const key = sidebarLayoutKeyOf(id);
+                          if (key)
+                              sidebarLayoutDropSegmentSelect(
+                                  sidebarLayoutStore,
+                                  sidebarLayout,
+                                  key,
+                                  segmentId,
+                              );
+                      },
+                      onSectionReorder: (sectionId: string, afterSectionId: string | null) => {
+                          const widgetId = sidebarLayoutWidgetOfSection(sectionId);
+                          const after =
+                              afterSectionId === null
+                                  ? null
+                                  : sidebarLayoutWidgetOfSection(afterSectionId);
+                          if (widgetId !== undefined && after !== undefined)
+                              sidebarLayoutStore.widgetMove(widgetId, after);
+                      },
                   }
                 : {})}
             {...(sidebarLayoutShown && !sidebarHolding && SIDEBAR_SPACES_SHOWN

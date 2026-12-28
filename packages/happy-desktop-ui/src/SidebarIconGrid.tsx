@@ -169,6 +169,8 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
     // first time, has its tiles stand where they now are.
     const lastBoxes = useRef(new Map<string, DOMRect>());
     const lastOrder = useRef("");
+    /** The tile just let go of, with the lift it had, until it glides home. */
+    const landedRef = useRef<{ readonly id: string; readonly boxShadow: string }>(undefined);
     const glides = useRef(new Map<string, Animation>());
     /** A tile's box against the grid's own corner, so scrolling the sidebar moves nothing. */
     const boxOf = (node: HTMLElement): DOMRect => {
@@ -187,7 +189,11 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
             ...props.items.map((item) => item.id),
             ...(props.carriedId ? [`>${props.carriedId}`] : []),
         ].join("\n");
-        const reordered = lastOrder.current !== "" && order !== lastOrder.current;
+        // A drop glides too, the let-go tile from the hand, moved or not.
+        const landed = drag ? undefined : landedRef.current;
+        if (!drag) landedRef.current = undefined;
+        const reordered =
+            landed !== undefined || (lastOrder.current !== "" && order !== lastOrder.current);
         lastOrder.current = order;
         const last = lastBoxes.current;
         const next = new Map<string, DOMRect>();
@@ -208,13 +214,17 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                 was = new DOMRect(
                     was.left + seen.left - now.left,
                     was.top + seen.top - now.top,
-                    was.width + seen.width - now.width,
+                    seen.width,
                     was.height,
                 );
             }
             next.set(id, now);
             if (!was || !reordered || drag || node.hasAttribute("data-held") || reducedMotionGet())
                 continue;
+            const lift =
+                landed?.id === id
+                    ? [{ boxShadow: landed.boxShadow, zIndex: 1 }, { zIndex: 1 }]
+                    : [{}, {}];
             const dx = was.left - now.left;
             const dy = was.top - now.top;
             if (dx === 0 && dy === 0 && was.width === now.width) continue;
@@ -227,10 +237,15 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                         {
                             transform: `translate(${dx}px, ${dy}px)`,
                             flex: `0 0 ${was.width}px`,
+                            ...lift[0],
                         },
-                        { transform: "translate(0, 0)", flex: `0 0 ${now.width}px` },
+                        {
+                            transform: "translate(0, 0)",
+                            flex: `0 0 ${now.width}px`,
+                            ...lift[1],
+                        },
                     ],
-                    { duration: 160, easing: "cubic-bezier(0.22, 1, 0.36, 0.95)" },
+                    { duration: 160, easing: "cubic-bezier(0.3, 0.5, 0.3, 0.95)" },
                 ),
             );
         }
@@ -281,6 +296,10 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
             suppressClick.current = true;
             // Tiles still making room glide on from where they are.
             for (const [id, node] of tileNodes.current) lastBoxes.current.set(id, boxOf(node));
+            landedRef.current = {
+                id: drag.id,
+                boxShadow: getComputedStyle(event.currentTarget).boxShadow,
+            };
             if (props.onCarryEnd) props.onCarryEnd(drag.id, commit && drag.out);
             if (commit && !drag.out && drag.to !== drag.from) {
                 const rest = props.items.filter((item) => item.id !== drag.id);
@@ -347,6 +366,10 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                             className="happy-sidebar-icon-grid__tile"
                             data-active={item.id === props.activeItemId ? "" : undefined}
                             data-held={held ? "" : undefined}
+                            // Its place, held open: what is carried is drawn in the hand.
+                            data-preview={
+                                item.id === props.carriedId && drag?.id !== item.id ? "" : undefined
+                            }
                             data-happy-desktop-ui="sidebar-icon-grid-tile"
                             data-item-id={item.id}
                             data-kind={item.kind}
