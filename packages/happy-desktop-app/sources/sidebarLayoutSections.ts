@@ -95,6 +95,14 @@ export function sidebarLayoutActiveOf(view: SidebarLayoutView | undefined, rowId
     return view?.tileOfRow.get(rowId) ?? rowId;
 }
 
+/** Whether the space draws this row: as itself, as a half of a split, or as the tile standing for it. */
+export function sidebarLayoutDraws(view: SidebarLayoutView, rowId: string): boolean {
+    return (
+        view.tileOfRow.has(rowId) ||
+        view.sections.some((section) => section.items.some((item) => item.id === rowId))
+    );
+}
+
 /**
  * The entries with what people shared with the reader marked on their rows:
  * one not opened since wears the unread dot and a "New" pill, and each says who shared it, with

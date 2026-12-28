@@ -750,6 +750,7 @@ import {
     SPACE_MENU_LIST_ADD,
     SPACE_MENU_REMOVE,
     sidebarLayoutActiveOf,
+    sidebarLayoutDraws,
     sidebarLayoutHalfFocused,
     sidebarRowsMap,
     sidebarLayoutBlocksOf,
@@ -7752,6 +7753,28 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         return undefined;
     };
     const sidebarActiveRowId = sidebarActiveRowOwn() ?? sidebarActiveRowListed;
+    /**
+     * The row marked open. A subtask whose row the space does not draw, for the
+     * reader keeps subtasks out of the sidebar, is marked on its own entry
+     * there, or else on the bot or task it is under.
+     */
+    const sidebarMarkedRowId = ((): string => {
+        const chatId = props.chatId;
+        if (
+            !sidebarLayoutShown ||
+            !active ||
+            chatId === undefined ||
+            sidebarActiveRowId !== happyAgentItemId(active.id, chatId) ||
+            sidebarLayoutDraws(sidebarLayoutShown, sidebarActiveRowId)
+        )
+            return sidebarActiveRowId;
+        const entry = `agent:${chatId}`;
+        if (sidebarLayoutDraws(sidebarLayoutShown, entry)) return entry;
+        const root = [...active.bots, ...tasksShown(active)].find((candidate) =>
+            happyAgentBotSubtasks([candidate]).some((task) => task.conversation.id === chatId),
+        );
+        return root ? happyAgentItemId(active.id, root.workspaceId) : sidebarActiveRowId;
+    })();
     // The split the entry on screen is in, shown whole: that entry in the
     // window's own pane, and the other one in a pane beside it.
     const splitShown = (() => {
@@ -8156,7 +8179,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 active?.id,
                 addressedProject?.id,
             )}
-            activeItemId={sidebarLayoutActiveOf(sidebarLayoutShown, sidebarActiveRowId)}
+            activeItemId={sidebarLayoutActiveOf(sidebarLayoutShown, sidebarMarkedRowId)}
             // The integrated band holds the toggle and search in this lane, so
             // the product mark stands down.
             brand={false}

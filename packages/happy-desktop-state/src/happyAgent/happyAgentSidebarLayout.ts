@@ -1169,6 +1169,11 @@ function spacesOpApply(
             // What is no sidebar item, the server ignores.
             const item = happyAgentSidebarItemKeyRead(op.item);
             if (item === undefined || happyAgentSidebarSplitIdOf(item) !== undefined) return layout;
+            // A widget and the Widgets page are never placed by a visit, and a conversation only
+            // where nothing above it stands, which the server alone knows: drawn before its
+            // answer, a subtask opened under its task would come and go again.
+            if (item === "nav:widgets" || item.startsWith("widget:") || item.startsWith("agent:"))
+                return layout;
             const next = spaces.map((space) => spaceOpened(space, layout.folders, item) ?? space);
             return next.every((space, index) => space === spaces[index])
                 ? layout
