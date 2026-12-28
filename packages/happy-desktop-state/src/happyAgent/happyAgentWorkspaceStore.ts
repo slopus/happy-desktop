@@ -2718,6 +2718,7 @@ export interface HappyAgentWorkspaceStore {
     /** Shows or hides one finished turn's intermediate entries in the transcript. */
     turnTraceToggle(turnId: string): void;
     messageExpandedSet(messageId: string, expanded: boolean): void;
+    toolDetailsRead?(messageId: string, toolCallId: string): void;
     /** Reports the watched-to-the-end turns one view has on screen; see `HappyAgentChatStore`. */
     turnTracesSeen(viewer: HappyAgentTraceViewer, turnIds: ReadonlySet<string>): void;
     /**
@@ -12313,6 +12314,9 @@ export function happyAgentWorkspaceStoreCreate(
             recompute();
         },
         turnTraceToggle: (turnId) => chatStore?.turnTraceToggle(turnId),
+        toolDetailsRead(messageId, toolCallId) {
+            if (openId) client.toolDetailsRead?.(openId, messageId, toolCallId);
+        },
         messageExpandedSet: (messageId, expanded) =>
             chatStore?.messageExpandedSet(messageId, expanded),
         turnTracesSeen: (viewer, turnIds) => chatStore?.turnTracesSeen(viewer, turnIds),

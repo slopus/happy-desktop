@@ -14,7 +14,11 @@ import { cloudSchema } from "./cloud.js";
 import { cuid2Schema, type EventCursor, eventCursorSchema, Nullable } from "./common.js";
 import { daemonConfigSchema, healthResponseSchema, onboardingStateSchema } from "./daemon.js";
 import { happyIntegrationSchema } from "./integrations.js";
-import type { UserMessage } from "./messages.js";
+import {
+    messageHistoryResponseSchema,
+    type MessageHistoryResponse,
+    type UserMessage,
+} from "./messages.js";
 import type { BackgroundProcess } from "./processes.js";
 import { profileSchema } from "./profile.js";
 import { projectSchema } from "./projects.js";
@@ -40,6 +44,8 @@ export interface AgentBootstrapResponse
     processes?: BackgroundProcess[];
     /** Full child-agent activity, newest first. Absent on older compatible daemons. */
     subagents?: Agent[];
+    /** Included on a cloud server when the caller asks for the newest history page. */
+    history?: MessageHistoryResponse;
     cursor: EventCursor;
 }
 
@@ -154,6 +160,14 @@ export const desktopBootstrapResponseSchema = Type.Object({
     taskMemberships: Type.Optional(Type.Array(taskMembershipSchema)),
     /** Only joined active tasks and sidebar references when scoped, otherwise every task. */
     taskScope: Type.Optional(Type.Literal("sidebar")),
+    /** This server can bundle a conversation with startup or with a focused agent read. */
+    chatBootstrap: Type.Optional(Type.Boolean()),
+    chat: Type.Optional(
+        Type.Object({
+            bootstrap: Type.Unsafe<AgentBootstrapResponse>({ type: "object" }),
+            history: messageHistoryResponseSchema,
+        }),
+    ),
     tasks: Type.Optional(Type.Array(taskSchema)),
     /** Cloud sidebar view. Older servers ignore `view` and omit these fields. */
     sidebar: Type.Optional(sidebarSchema),

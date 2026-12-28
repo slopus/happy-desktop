@@ -281,6 +281,7 @@ import type {
     MessageHistoryResponse,
     SendMessageRequest,
     SendMessageResponse,
+    ToolCallBlock,
 } from "./protocol/messages.js";
 import type { BackgroundProcessResponse } from "./protocol/processes.js";
 import type { ProfileResponse, ProfileUpdateRequest } from "./protocol/profile.js";
@@ -4743,11 +4744,12 @@ export class HappyAgentClient {
     /** `GET /v0/agents/:agentId/bootstrap` — current agent state, activity, and cursor. */
     async getAgentBootstrap(
         agentId: Cuid2,
-        options: RequestOptions = {},
+        options: RequestOptions & { history?: boolean } = {},
     ): Promise<AgentBootstrapResponse> {
         return await this.#json({
             method: "GET",
             path: `v0/agents/${encodeURIComponent(agentId)}/bootstrap`,
+            query: { history: options.history },
             imageRefs: true,
             signal: options.signal,
         });
@@ -4796,7 +4798,23 @@ export class HappyAgentClient {
                 around: query.around,
                 limit: query.limit,
                 omitToolData: query.omitToolData,
+                toolData: query.toolData,
             },
+            signal: options.signal,
+        });
+    }
+
+    /** Full data for one summarized call, including its detailed presentation. */
+    async getToolCall(
+        agentId: Cuid2,
+        messageId: Cuid2,
+        toolCallId: Cuid2,
+        options: RequestOptions = {},
+    ): Promise<{ tool: ToolCallBlock }> {
+        return await this.#json({
+            method: "GET",
+            path: `v0/agents/${encodeURIComponent(agentId)}/messages/${encodeURIComponent(messageId)}/tools/${encodeURIComponent(toolCallId)}`,
+            imageRefs: true,
             signal: options.signal,
         });
     }
@@ -5278,7 +5296,12 @@ export class HappyAgentClient {
             method: "GET",
             path: "v0/events",
             imageRefs: true,
-            query: { after: query.after, until: query.until, limit: query.limit },
+            query: {
+                after: query.after,
+                until: query.until,
+                limit: query.limit,
+                toolData: query.toolData,
+            },
             signal: options.signal,
         });
     }
@@ -5298,7 +5321,7 @@ export class HappyAgentClient {
             method: "GET",
             path: "v0/events/stream",
             imageRefs: true,
-            query: { after: options.after },
+            query: { after: options.after, toolData: options.toolData },
             accept: "text/event-stream",
             lastEventId: options.lastEventId,
             signal: options.signal,
@@ -5337,12 +5360,12 @@ export class HappyAgentClient {
      * stream opened from it leaves no window for a change to fall through.
      */
     async getDesktopBootstrap(
-        options: RequestOptions & { view?: "sidebar" } = {},
+        options: RequestOptions & { view?: "sidebar"; agentId?: Cuid2 } = {},
     ): Promise<DesktopBootstrapResponse> {
         return await this.#json({
             method: "GET",
             path: "v0/bootstrap/desktop",
-            query: { view: options.view },
+            query: { view: options.view, agentId: options.agentId },
             imageRefs: true,
             signal: options.signal,
         });

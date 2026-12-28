@@ -970,6 +970,8 @@ interface ToolCallBlockBase {
     id: string;
     name: string;
     status: "running" | "completed" | "failed";
+    /** The summary contains the card, but arguments and results need a focused read. */
+    detailsOmitted?: boolean;
     /** Raw tool arguments; absent under `omitToolData`. */
     arguments?: Record<string, unknown>;
     /** Raw tool result; absent under `omitToolData` and until the call finishes. */
@@ -1211,6 +1213,8 @@ export interface SendMessageResponse {
 
 /** `GET /v0/agents/:agentId/messages` query parameters. */
 export interface MessageHistoryQuery {
+    /** Preserve card and action metadata while leaving raw arguments and results to a focused read. */
+    toolData?: "summary";
     /** A run ID; return runs older than it. Cannot be combined with `after`. */
     before?: Cuid2;
     /** A message ID; return the messages that came after it. */

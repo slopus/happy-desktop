@@ -1387,16 +1387,18 @@ function AgentToolActivity(props: {
 
     const hasBody = singleLine
         ? false
-        : presentation?.type === "fileDiff"
-          ? presentation.files.length > 0
-          : presentation?.type === "search"
-            ? (presentation.sources?.length ?? 0) > 0
-            : presentation?.type === "execCommand"
-              ? // A described command keeps the command itself one click away.
-                described || presentation.output.trim().length > 0
-              : presentation?.type === "backgroundTerminalInteraction"
-                ? presentation.input.trim().length > 0
-                : argsPresent;
+        : tool.details !== undefined
+          ? true
+          : presentation?.type === "fileDiff"
+            ? presentation.files.length > 0
+            : presentation?.type === "search"
+              ? (presentation.sources?.length ?? 0) > 0
+              : presentation?.type === "execCommand"
+                ? // A described command keeps the command itself one click away.
+                  described || presentation.output.trim().length > 0
+                : presentation?.type === "backgroundTerminalInteraction"
+                  ? presentation.input.trim().length > 0
+                  : argsPresent;
 
     // MCP results render as capped dim rows (≤5, then "… N more"); an interrupted
     // call collapses to a single "Interrupted." row, matching the TUI.
@@ -1741,7 +1743,11 @@ function AgentToolActivity(props: {
                 </div>
             ) : null}
 
-            {expanded && hasBody ? (
+            {expanded && tool.details ? (
+                <ChildRow tone={tool.details.error ? "error" : "muted"}>
+                    {tool.details.error ?? t().common.state.loading}
+                </ChildRow>
+            ) : expanded && hasBody ? (
                 <div
                     className="happy-agent-activity__body"
                     data-find-skip=""

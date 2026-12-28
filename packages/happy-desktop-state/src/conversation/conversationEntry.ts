@@ -619,6 +619,8 @@ export interface ConversationToolBrief {
 /** One tool invocation with everything a reader needs at a glance plus on demand. */
 export interface ConversationToolCall {
     readonly toolCallId: string;
+    /** Present while this call's arguments and result still need a focused read. */
+    readonly details?: { readonly messageId: string; readonly error?: string };
     readonly toolName: string;
     readonly arguments: ConversationJson;
     readonly status: ConversationActivityStatus;

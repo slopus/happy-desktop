@@ -20698,7 +20698,12 @@ function HappyAgentConversationSurface(props: {
                 onAttachmentOpen={(attachment) => {
                     conversationAttachmentOpen(workspace, props.happyAgentOnline(), attachment);
                 }}
-                onToolSelect={(entryId) => workspace.panel.previewOpen(entryId)}
+                onToolDetailsRead={workspace.toolDetailsRead}
+                onToolSelect={(entryId, tool) => {
+                    if (tool.details)
+                        workspace.toolDetailsRead?.(tool.details.messageId, tool.toolCallId);
+                    workspace.panel.previewOpen(entryId);
+                }}
                 onToolMediaOpen={(entryId, tool, index) => {
                     const item =
                         tool.presentation?.type === "media"

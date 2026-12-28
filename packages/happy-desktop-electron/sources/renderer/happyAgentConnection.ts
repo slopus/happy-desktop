@@ -660,6 +660,7 @@ function streamConnectionStoreCreate(connection: HappyAgentConnection): {
  * state with the small set of services that remain owned by the desktop host.
  */
 export function happyAgentConnectionOpen(input: {
+    readonly initialAgentId?: string | undefined;
     /** The local desktop pairs Happy Mobile through the guided setup. */
     readonly guidedMobileSetup?: boolean;
     /**
@@ -741,6 +742,9 @@ export function happyAgentConnectionOpen(input: {
         fetch: apiFetch,
         memberProfileRequired: input.memberProfileRequired,
         happyCloud: input.happyCloud === true,
+        ...(input.happyCloud && input.initialAgentId
+            ? { initialAgentId: input.initialAgentId }
+            : {}),
         ...(input.happyCloud && deviceKind === "desktop" && typeof indexedDB !== "undefined"
             ? {
                   cloudJournal: (identity) => desktopCloudJournal(input.happyAgentId, identity),
