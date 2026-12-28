@@ -14,6 +14,9 @@ import {
 /** PostHog's US ingestion host, shared with the phones' project. */
 const POSTHOG_HOST = "https://us.i.posthog.com";
 
+/** How long PostHog's `/flags` may take before it counts as no answer. */
+const FLAGS_TIMEOUT_MS = 10_000;
+
 /** Which client sent an event, as the shared spec names it. */
 const ANALYTICS_LIB = "happy-desktop";
 
@@ -35,6 +38,9 @@ export interface AnalyticsTrackOptions {
     readonly beacon?: boolean;
 }
 
+/** The flags that are on: the name of a flag's variant, or true for one without variants. */
+export type AnalyticsFlags = ReadonlyMap<string, string | true>;
+
 export interface AnalyticsClient {
     track<E extends AnalyticsEventName>(
         event: E,
@@ -42,10 +48,11 @@ export interface AnalyticsClient {
         options?: AnalyticsTrackOptions,
     ): void;
     /**
-     * Asks PostHog which of `keys` are on for this installation. Absent on a
-     * client that cannot ask, such as a test's.
+     * Asks PostHog for `keys`, for this installation: those on, each with the
+     * variant this installation has. Undefined when PostHog did not say, or was
+     * not asked. Absent on a client that cannot ask, such as a test's.
      */
-    flagsAsk?(keys: readonly string[]): Promise<ReadonlySet<string>>;
+    flagsAsk?(keys: readonly string[]): Promise<AnalyticsFlags | undefined>;
 }
 
 export interface AnalyticsClientOptions {
@@ -238,29 +245,41 @@ export function analyticsClientCreate(options: AnalyticsClientOptions): Analytic
         },
         /**
          * PostHog's `/flags` for `keys` under the same key and install ID as
-         * events: the keys whose `enabled` is true. A key it leaves out, any
-         * failure, and analytics being off all answer off, and nothing is
-         * asked while analytics is off.
+         * events: the keys whose `enabled` is true, a key it leaves out
+         * being off. A failure, or a key PostHog could not work out, is no
+         * answer, and nothing is asked while analytics is off.
          */
         async flagsAsk(keys) {
             const apiKey = sendable();
-            if (apiKey === undefined) return new Set();
+            if (apiKey === undefined) return undefined;
             try {
                 const response = await fetch(`${host}/flags?v=2`, {
                     ...REQUEST,
+                    signal: AbortSignal.timeout(FLAGS_TIMEOUT_MS),
                     body: JSON.stringify({
                         api_key: apiKey,
                         distinct_id: options.distinctId(),
                         flag_keys_to_evaluate: keys,
                     }),
                 });
-                if (!response.ok) return new Set();
+                if (!response.ok) return undefined;
                 const body = (await response.json()) as {
-                    readonly flags?: Readonly<Record<string, { readonly enabled?: unknown }>>;
+                    readonly flags?: Readonly<
+                        Record<string, { readonly enabled?: unknown; readonly variant?: unknown }>
+                    >;
+                    readonly errorsWhileComputingFlags?: unknown;
                 };
-                return new Set(keys.filter((key) => body.flags?.[key]?.enabled === true));
+                if (!body.flags) return undefined;
+                const on = new Map<string, string | true>();
+                for (const key of keys) {
+                    const flag = body.flags[key];
+                    if (!flag && body.errorsWhileComputingFlags === true) return undefined;
+                    if (flag?.enabled !== true) continue;
+                    on.set(key, typeof flag.variant === "string" ? flag.variant : true);
+                }
+                return on;
             } catch {
-                return new Set();
+                return undefined;
             }
         },
     };

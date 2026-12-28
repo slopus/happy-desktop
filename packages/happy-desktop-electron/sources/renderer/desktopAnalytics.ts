@@ -172,6 +172,7 @@ import type {
 } from "./desktopCloudInviteStore";
 import type { DesktopCloudWaitlistReport } from "./desktopCloudWaitlistStore";
 import type { DesktopAgentBrokenStore } from "./desktopAgentBroken";
+import { desktopFlagsCreate, type DesktopFlags } from "./desktopFlags";
 import { desktopOs } from "./desktopOs";
 import { localWebBuild } from "./localWebBuild";
 
@@ -196,6 +197,8 @@ const APP_OPENED_VERSION_WAIT_MS = 10_000;
 export interface DesktopAnalytics {
     /** The Settings switch, shared with the settings screen. */
     readonly preference: UsageAnalyticsStore;
+    /** PostHog's feature flags for this installation; all off while analytics is. */
+    readonly flags: DesktopFlags;
     /**
      * Reports this renderer start once, as soon as the active Happy Agent's
      * version is known or after a short wait without it.
@@ -1567,6 +1570,7 @@ function desktopAnalyticsDormant(preference: UsageAnalyticsStore): DesktopAnalyt
     analyticsStateMark(false);
     return {
         preference,
+        flags: desktopFlagsCreate({}).flags,
         appOpened: () => undefined,
         activity: () => undefined,
         cloudNetworkEvent: () => undefined,
@@ -1673,9 +1677,18 @@ export function desktopAnalyticsCreate(options: {
         });
     /** What analytics-only observers forget when analytics turns off. */
     const offResets = new Set<() => void>();
+    /** Asked at start, once analytics is on again, and after a failure as the window comes to the front. */
+    const flags = desktopFlagsCreate(client);
+    offResets.add(flags.reset);
+    const flagsAsk = (): void => {
+        if (reporting()) flags.ask();
+    };
     const preferenceChanged = (): void => {
         analyticsStateMark(reporting());
-        if (preference.get().usageAnalyticsEnabled) return;
+        if (preference.get().usageAnalyticsEnabled) {
+            flagsAsk();
+            return;
+        }
         installation = undefined;
         installationRenew = true;
         installationDelete();
@@ -1683,6 +1696,7 @@ export function desktopAnalyticsCreate(options: {
     };
     const preferenceUnsubscribe = preference.subscribe(preferenceChanged);
     analyticsStateMark(reporting());
+    flagsAsk();
     const os = desktopOs();
 
     /**
@@ -4024,6 +4038,7 @@ export function desktopAnalyticsCreate(options: {
     const foregroundChecks = new Set<() => void>();
     const windowChanged = (): void => {
         directoryChanged();
+        flagsAsk();
         for (const check of foregroundChecks) check();
     };
     if (typeof document !== "undefined")
@@ -4067,6 +4082,7 @@ export function desktopAnalyticsCreate(options: {
 
     return {
         preference: preferenceObserved,
+        flags: flags.flags,
         configObserve: { store: configStoreObserve },
         windowObserve: (kind, store) => {
             const known = configObserved.get(store);
