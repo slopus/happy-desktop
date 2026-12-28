@@ -562,8 +562,8 @@ export default translation<"pt", typeof en>()({
         storageUnavailable: "O Happy não pode salvar sessões sem armazenamento protegido.",
         serversFailed: "Não foi possível carregar estes servidores.",
         sessionEnded: "Entre novamente para ver seus servidores.",
-        noServers:
-            "Ainda não há servidores. Crie um aqui e leia o código de pareamento com o celular.",
+        noServers: "Ainda não há servidores",
+        noServersCopy: "Crie um aqui e leia o código de pareamento com o celular.",
         localSetup: "Configurar este computador",
         tryAgainIn: "{error} Tente de novo em {time}.",
         checking: "Verificando…",

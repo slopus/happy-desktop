@@ -513,8 +513,9 @@ body hangs under the words and scrolls inside its own area, so it never moves
 the title or the primary action. Anything that can appear in a body has its
 box reserved from the first frame, and a list that can outgrow its room
 scrolls in its own area and fades at its edges. Between stages only the words
-and the body crossfade; the frame stays mounted. Happy Cloud onboarding and the
-Cloud connect create and join steps use it.
+and the body crossfade; the frame stays mounted. Happy Cloud onboarding, the
+Cloud connect create and join steps, and its list of every account's servers use
+it.
 
 ## User-facing errors
 

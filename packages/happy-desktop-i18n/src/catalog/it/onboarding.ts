@@ -563,8 +563,8 @@ export default translation<"it", typeof en>()({
         storageUnavailable: "Happy non può salvare gli accessi senza un archivio protetto.",
         serversFailed: "Impossibile caricare questi server.",
         sessionEnded: "Accedi di nuovo per vedere i tuoi server.",
-        noServers:
-            "Ancora nessun server. Creane uno qui, poi scansiona il codice di abbinamento con il telefono.",
+        noServers: "Ancora nessun server",
+        noServersCopy: "Creane uno qui, poi scansiona il codice di abbinamento con il telefono.",
         localSetup: "Configura questo computer",
         tryAgainIn: "{error} Riprova tra {time}.",
         checking: "Verifica…",

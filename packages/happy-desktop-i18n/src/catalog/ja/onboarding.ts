@@ -565,8 +565,8 @@ export default translation<"ja", typeof en>()({
             "保護されたストレージがないため、Happy はログイン情報を保存できません。",
         serversFailed: "これらのサーバーを読み込めませんでした。",
         sessionEnded: "サーバーを表示するには再度ログインしてください。",
-        noServers:
-            "まだサーバーがありません。ここで作成してから、スマートフォンでペアリングコードを読み取ってください。",
+        noServers: "まだサーバーがありません",
+        noServersCopy: "ここで作成してから、スマートフォンでペアリングコードを読み取ってください。",
         localSetup: "このコンピュータを設定",
         tryAgainIn: "{error} {time}後にもう一度お試しください。",
         checking: "確認中…",

@@ -569,8 +569,8 @@ export default translation<"de", typeof en>()({
         storageUnavailable: "Ohne geschützten Speicher kann Happy keine Anmeldungen speichern.",
         serversFailed: "Diese Server konnten nicht geladen werden.",
         sessionEnded: "Melde dich erneut an, um deine Server zu sehen.",
-        noServers:
-            "Noch keine Server. Erstelle hier einen und scanne dann den Kopplungscode mit deinem Handy.",
+        noServers: "Noch keine Server",
+        noServersCopy: "Erstelle hier einen und scanne dann den Kopplungscode mit deinem Handy.",
         localSetup: "Diesen Computer einrichten",
         tryAgainIn: "{error} Versuche es in {time} erneut.",
         checking: "Wird geprüft…",

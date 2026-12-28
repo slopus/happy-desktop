@@ -572,8 +572,8 @@ export default translation<"fr", typeof en>()({
         storageUnavailable: "Happy ne peut pas enregistrer les connexions sans stockage sécurisé.",
         serversFailed: "Impossible de charger ces serveurs.",
         sessionEnded: "Reconnectez-vous pour voir vos serveurs.",
-        noServers:
-            "Aucun serveur pour le moment. Créez-en un ici, puis scannez son code d’association avec votre téléphone.",
+        noServers: "Aucun serveur pour le moment",
+        noServersCopy: "Créez-en un ici, puis scannez son code d’association avec votre téléphone.",
         localSetup: "Configurer cet ordinateur",
         tryAgainIn: "{error} Réessayez dans {time}.",
         checking: "Vérification…",

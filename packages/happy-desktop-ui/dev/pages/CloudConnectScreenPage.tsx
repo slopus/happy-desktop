@@ -11,6 +11,9 @@ export const componentNumber = "C-336";
 const WINDOW = { height: 760, width: 1100 } as const;
 const SMALL_WINDOW = { height: 560, width: 720 } as const;
 const MINIMUM_WINDOW = { height: 640, width: 960 } as const;
+/** The window Happy opens at, and the smallest it goes. */
+const OPENING_WINDOW = { height: 792, width: 1280 } as const;
+const NARROW_WINDOW = { height: 670, width: 760 } as const;
 const noop = () => undefined;
 
 /** Contains the fixed window inside its window-sized viewport. */
@@ -50,6 +53,121 @@ const CREATE_PICTURE: PictureChoice = {
 /** The create step's random pick, fixed here so every specimen wears the same one. */
 const CREATE_SEED = "0193f2a4-7c1e-7d3b-9a52-3e8f1c6b2d40";
 
+type AccountsView = Extract<CloudConnectView, { kind: "accounts" }>;
+/** Two owners of one team, each with a private server of their own. */
+const GROUPED: AccountsView = {
+    kind: "accounts",
+    protectedStorage: true,
+    profiles: [
+        {
+            id: "alex",
+            email: "alex@example.com",
+            name: "Alex Parker",
+            status: "ready",
+            servers: [
+                {
+                    id: "alex-private",
+                    name: "alex-studio",
+                    displayName: "Alex’s studio",
+                    private: true,
+                    inApp: true,
+                },
+                { id: "shared", name: "northstar", displayName: "Northstar", inApp: true },
+            ],
+        },
+        {
+            id: "jamie",
+            email: "jamie@example.org",
+            name: "Jamie Chen",
+            status: "ready",
+            servers: [
+                {
+                    id: "jamie-private",
+                    name: "jamie-lab",
+                    displayName: "Jamie’s lab",
+                    private: true,
+                    inApp: true,
+                },
+                { id: "shared", name: "northstar", displayName: "Northstar" },
+            ],
+        },
+    ],
+};
+const FIRST_SERVER: AccountsView = {
+    kind: "accounts",
+    protectedStorage: true,
+    start: true,
+    profiles: [
+        {
+            id: "alex",
+            email: "alex@example.com",
+            name: "Alex Parker",
+            status: "ready",
+            servers: [],
+        },
+    ],
+};
+const ACCOUNT_STATES: AccountsView = {
+    kind: "accounts",
+    protectedStorage: true,
+    start: true,
+    profiles: [
+        {
+            id: "a",
+            email: "alex@example.com",
+            name: "Alex Parker",
+            status: "ready",
+            servers: [{ id: "shared", name: "northstar", displayName: "Northstar", inApp: true }],
+        },
+        { id: "b", email: "sam@example.com", username: "sam", status: "failed", servers: [] },
+        { id: "c", email: "jules@example.com", status: "expired", servers: [] },
+        { id: "d", email: "chris@example.com", status: "ready", servers: [] },
+        { id: "e", email: "lee@example.com", status: "loading", servers: [] },
+    ],
+};
+const LONG_NAMES: AccountsView = {
+    kind: "accounts",
+    protectedStorage: false,
+    profiles: [
+        {
+            id: "long",
+            email: "alexandria.montgomery-featherstone@engineering.northstar-observatory.example",
+            name: "Alexandria Montgomery-Featherstone of the Northstar Observatory",
+            status: "ready",
+            servers: [
+                {
+                    id: "long-new",
+                    name: "observatory-staging",
+                    displayName: "Observatory staging",
+                    onboarding: true,
+                },
+                {
+                    id: "long-team",
+                    name: "northstar-observatory-engineering",
+                    displayName:
+                        "Northstar Observatory Engineering, Instrumentation and Long-Term Research",
+                    inApp: true,
+                },
+                { id: "long-join", name: "guild", displayName: "Design Guild" },
+            ],
+        },
+        {
+            id: "twin-one-1a2b3c4d",
+            email: "sam@example.com",
+            name: "Sam Lee",
+            status: "failed",
+            servers: [],
+        },
+        {
+            id: "twin-two-5e6f7a8b",
+            email: "sam@example.com",
+            name: "Sam Lee",
+            status: "expired",
+            servers: [],
+        },
+    ],
+};
+
 const SPECIMENS: readonly {
     readonly label: string;
     readonly detail: string;
@@ -60,93 +178,65 @@ const SPECIMENS: readonly {
 }[] = [
     {
         label: "Grouped servers",
-        detail: "The same team under two owners, two private servers and independent server actions",
-        view: {
-            kind: "accounts",
-            protectedStorage: true,
-            profiles: [
-                {
-                    id: "alex",
-                    email: "alex@example.com",
-                    name: "Alex Parker",
-                    status: "ready",
-                    servers: [
-                        {
-                            id: "alex-private",
-                            name: "alex-studio",
-                            displayName: "Alex’s studio",
-                            private: true,
-                            inApp: true,
-                        },
-                        { id: "shared", name: "northstar", displayName: "Northstar", inApp: true },
-                    ],
-                },
-                {
-                    id: "jamie",
-                    email: "jamie@example.org",
-                    name: "Jamie Chen",
-                    status: "ready",
-                    servers: [
-                        {
-                            id: "jamie-private",
-                            name: "jamie-lab",
-                            displayName: "Jamie’s lab",
-                            private: true,
-                            inApp: true,
-                        },
-                        { id: "shared", name: "northstar", displayName: "Northstar" },
-                    ],
-                },
-            ],
-        },
+        detail: "1280×792 · the same team under two owners, two private servers and independent server actions",
+        view: GROUPED,
+        window: OPENING_WINDOW,
+    },
+    {
+        label: "Grouped servers narrow",
+        detail: "760×670 · the accounts scroll between a title and a foot that hold still",
+        view: GROUPED,
+        window: NARROW_WINDOW,
     },
     {
         label: "First server",
-        detail: "A saved account can create its first server on this computer and then link a phone",
+        detail: "1280×792 · a saved account creates its first server on this computer and then links a phone",
+        view: FIRST_SERVER,
+        window: OPENING_WINDOW,
+    },
+    {
+        label: "First server narrow",
+        detail: "760×670 · the same words and action at the smallest window",
+        view: FIRST_SERVER,
+        window: NARROW_WINDOW,
+    },
+    {
+        label: "First server two accounts",
+        detail: "no account has a server · the pairing sentence is said once, under both",
         view: {
             kind: "accounts",
             protectedStorage: true,
             start: true,
-            profiles: [
-                {
-                    id: "alex",
-                    email: "alex@example.com",
-                    name: "Alex Parker",
-                    status: "ready",
-                    servers: [],
-                },
-            ],
+            profiles: GROUPED.profiles?.map((profile) => ({ ...profile, servers: [] })),
         },
+        window: OPENING_WINDOW,
     },
     {
         label: "Account states",
         detail: "Loaded, retrying, signed out and empty groups can coexist",
+        view: ACCOUNT_STATES,
+        window: { height: 960, width: 1280 },
+    },
+    {
+        label: "Account loading",
+        detail: "the account is known, its servers are on the way · the title is where it will stay",
         view: {
-            kind: "accounts",
-            protectedStorage: true,
-            start: true,
-            profiles: [
-                {
-                    id: "a",
-                    email: "alex@example.com",
-                    name: "Alex Parker",
-                    status: "ready",
-                    servers: [
-                        { id: "shared", name: "northstar", displayName: "Northstar", inApp: true },
-                    ],
-                },
-                {
-                    id: "b",
-                    email: "sam@example.com",
-                    username: "sam",
-                    status: "failed",
-                    servers: [],
-                },
-                { id: "c", email: "jules@example.com", status: "expired", servers: [] },
-                { id: "d", email: "chris@example.com", status: "ready", servers: [] },
-                { id: "e", email: "lee@example.com", status: "loading", servers: [] },
-            ],
+            ...FIRST_SERVER,
+            profiles: FIRST_SERVER.profiles?.map((profile) => ({ ...profile, status: "loading" })),
         },
+        window: OPENING_WINDOW,
+    },
+    {
+        label: "Accounts long names",
+        detail: "760×670 · names end in an ellipsis, actions stay whole · two sign-ins with one name and address · no protected storage",
+        view: LONG_NAMES,
+        window: NARROW_WINDOW,
+    },
+    {
+        label: "Accounts opening",
+        detail: "a server is being opened · every action waits",
+        view: { ...GROUPED, busy: true },
+        window: OPENING_WINDOW,
     },
     {
         label: "Welcome",
@@ -532,6 +622,7 @@ export function CloudConnectScreenPage() {
             number={componentNumber}
             summary="The sidebar's + to Happy Cloud, full window on the onboarding sky: welcome, account sign-in, servers, create, connecting, connected."
             title="CloudConnectScreen"
+            width={1400}
         >
             {specimens.map((specimen, index) => {
                 const number = String(index + 1).padStart(2, "0");
