@@ -93,12 +93,15 @@ export function happyAgentWidgetRead(
         !isNumber(widget.updatedAt)
     )
         return undefined;
+    // One this window cannot read leaves the place its whole card.
+    const sidebar = happyAgentGenUiRenderRead(recordOf(widget.renders)?.sidebar);
     const base = `${endpoint.replace(/\/$/u, "")}/v0/widgets/${encodeURIComponent(id)}/media/`;
     return {
         id,
         name: widget.name,
         description: isString(widget.description) ? widget.description : "",
         render,
+        ...(sidebar ? { renders: { sidebar } } : {}),
         images: imagesRead(widget.images, (index) => `${base}${String(index)}`),
         version: widget.version,
         ownerAgentId: widget.ownerAgentId,

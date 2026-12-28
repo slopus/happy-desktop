@@ -8240,7 +8240,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         images={widget.images}
                         name={widget.name}
                         placement="sidebar"
-                        render={widget.render}
+                        render={widget.renders?.sidebar ?? widget.render}
                     />
                 ) : null;
             }}

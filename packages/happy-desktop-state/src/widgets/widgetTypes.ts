@@ -22,7 +22,12 @@ export interface HappyAgentWidget {
     readonly description: string;
     /** The compiled Gen UI render document, the same shape an activity's card carries. */
     readonly render: ConversationGenUiDocument;
-    /** The pictures `render` names by `media/<n>`, at their bytes' addresses. */
+    /**
+     * The card where a place draws it differently, by place: `sidebar` with the
+     * nodes its author hides there left out. A place absent here draws `render`.
+     */
+    readonly renders?: { readonly sidebar?: ConversationGenUiDocument };
+    /** The pictures `render` and `renders` name by `media/<n>`, at their bytes' addresses. */
     readonly images: readonly ConversationGenUiImage[];
     /**
      * New on every write (a UUIDv7 on the wire): a copy with another version
