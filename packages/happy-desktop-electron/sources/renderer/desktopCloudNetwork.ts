@@ -12,7 +12,7 @@ const SILENCE_GRACE_MS = 15_000;
 
 /** The reads a window or an open chat waits for. No computer has a part in answering them. */
 const START_READ =
-    /\/v0\/(?:agents\/[^/]+\/(?:activity|bootstrap|messages|question)|bootstrap\/desktop|cloud\/providers|config|connections|health|messaging\/channels(?:\/[^/]+\/messages)?|onboarding|profile|users)$/u;
+    /\/v0\/(?:agents\/[^/]+\/(?:activity|question)|cloud\/providers|config|connections|health|messaging\/channels(?:\/[^/]+\/messages)?|onboarding|profile|users)$/u;
 const START_READ_MS = 15_000;
 /** Any other read, a little past the minute the server itself gives a computer to answer. */
 const READ_MS = 75_000;

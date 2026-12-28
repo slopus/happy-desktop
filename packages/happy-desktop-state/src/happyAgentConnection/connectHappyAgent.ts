@@ -200,7 +200,7 @@ const PRELOAD_DELAY_MS = 1_500;
 /** How often the read-ahead looks again while a session someone opened is loading. */
 const PRELOAD_BUSY_WAIT_MS = 100;
 /** How many sessions are read ahead at once: two requests each, so an open still finds a slot. */
-const PRELOAD_LANES = 4;
+const PRELOAD_LANES = 2;
 const GIT_WATCH_RENEW_MS = 2 * 60 * 1000;
 /** The most workspaces one git watch names besides the projects, the most recently active first. */
 const GIT_WATCH_WORKSPACE_LIMIT = 100;
@@ -4957,7 +4957,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             .getDesktopBootstrap({
                 signal: AbortSignal.any([
                     attemptSignal,
-                    AbortSignal.timeout(SNAPSHOT_RESPONSE_TIMEOUT_MS),
+                    // Only the optimistic read is short. The regular fallback gets the full minute.
+                    AbortSignal.timeout(happyCloud ? 15_000 : SNAPSHOT_RESPONSE_TIMEOUT_MS),
                 ]),
             })
             .then(

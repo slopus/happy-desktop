@@ -2523,14 +2523,14 @@ it("starts a read-ahead pass over when the sidebar scrolls during it, after the 
 
     const releaseHistory = daemon.pause("getMessages");
     connection.sidebarRowsUpdate({ agentIds, firstVisible: 0, lastVisible: 0 });
-    await vi.waitFor(() => expect(daemon.callCount("getMessages")).toBe(4));
+    await vi.waitFor(() => expect(daemon.callCount("getMessages")).toBe(2));
     connection.sidebarRowsUpdate({ agentIds, firstVisible: 11, lastVisible: 11 });
     releaseHistory();
-    await vi.waitFor(() => expect(daemon.callCount("getMessages")).toBe(10));
+    await vi.waitFor(() => expect(daemon.callCount("getMessages")).toBe(8));
     await new Promise((resolve) => setTimeout(resolve, 5));
-    // The rows of the first ranking after the four in flight were never read.
+    // The rows of the first ranking after the two in flight were never read.
     expect(historyReads(daemon)).toEqual(
-        [1, 2, 3, 4, 12, 11, 10, 9, 8, 7].map((index) => `agent-${String(index)}`),
+        [1, 2, 12, 11, 10, 9, 8, 7].map((index) => `agent-${String(index)}`),
     );
 });
 
