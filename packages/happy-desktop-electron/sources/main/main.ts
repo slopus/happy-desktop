@@ -554,6 +554,11 @@ const cloudNetwork = cloudNetworkCreate((name) =>
     electronSession.fromPartition(name, { cache: false }),
 );
 const cloudFetch = cloudNetwork.fetch;
+// Artifact files have connections of their own: every request on one connection shares its
+// receive window, and a few large files left half read fill it, so no other answer arrives.
+const artifactNetwork = cloudNetworkCreate((name) =>
+    electronSession.fromPartition(`artifact-files-${name}`, { cache: false }),
+);
 const cloudDevice = happyCloudDeviceCreate(app.getVersion(), cloudFetch, installId);
 const cloudAccounts = happyCloudAccountsCreate({
     path: join(app.getPath("userData"), "happy-cloud-accounts.bin"),
@@ -1295,7 +1300,7 @@ async function artifactSessionStart(): Promise<void> {
     const sites = artifactSitesCreate({
         codeModuleRead: () => readFile(join(dirname, "artifact-code", "code.js")),
         happyCloud: (connectionId) =>
-            happyCloudArtifactClient(connectionId, serverSessions, cloudNetwork.pageFetch),
+            happyCloudArtifactClient(connectionId, serverSessions, artifactNetwork.pageFetch),
     });
     artifactNetworkProxy = await artifactNetworkProxyCreate().catch(() => undefined);
     artifactGuests = new ArtifactGuests(sites);
