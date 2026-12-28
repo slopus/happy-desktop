@@ -2146,17 +2146,16 @@ function taskSidebarItem(
         // never stored, and its real title replaces it in the same box.
         ...taskNameShown(task),
         labelShimmer: titleShimmerEnabled,
-        ...taskContentFace(task),
+        // What it holds, animated, where it has no picture of its own.
+        ...(content && !task.avatar
+            ? { initials: "", scene: content.animation }
+            : taskContentFace(task)),
         ...(repositories.length > 0 ? { repositories } : {}),
         ...(changeStats ? { changeStats } : {}),
         // A draft says so in a lane of its own width, so the row keeps its
         // geometry when the first message publishes it and the mark goes.
         ...(task.draft === true
             ? { meta: t().app.rows.draft, trailingWidth: TASK_DRAFT_MARK_WIDTH }
-            : {}),
-        // What it holds, where its own picture hides that.
-        ...(content && task.avatar
-            ? { kindMark: { icon: content.icon, label: content.words().label } }
             : {}),
         // A private task wears a lock after its name, whoever made it so.
         ...(task.private === true

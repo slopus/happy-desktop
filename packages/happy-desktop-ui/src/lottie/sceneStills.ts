@@ -1,6 +1,7 @@
 import type { LottieSceneName } from "../LottieScene";
 import alienMonsterStill from "../assets/animations/stills/alien-monster.webp?inline";
 import cherryBlossomStill from "../assets/animations/stills/cherry-blossom.webp?inline";
+import checkmarkStill from "../assets/animations/stills/checkmark.webp?inline";
 import closedLockStill from "../assets/animations/stills/closed-lock.webp?inline";
 import cloudVariationStill from "../assets/animations/stills/cloud-variation.webp?inline";
 import confettiBallStill from "../assets/animations/stills/confetti-ball.webp?inline";
@@ -10,6 +11,7 @@ import frontFacingBabyChickStill from "../assets/animations/stills/front-facing-
 import hatchingChickStill from "../assets/animations/stills/hatching-chick.webp?inline";
 import llamaStill from "../assets/animations/stills/llama.webp?inline";
 import magicWandStill from "../assets/animations/stills/magic-wand.webp?inline";
+import memoStill from "../assets/animations/stills/memo.webp?inline";
 import mirrorBallStill from "../assets/animations/stills/mirror-ball.webp?inline";
 import monkeyHearNoEvilStill from "../assets/animations/stills/monkey-hear-no-evil.webp?inline";
 import openHandsStill from "../assets/animations/stills/open-hands.webp?inline";
@@ -39,6 +41,7 @@ import wandStill from "../assets/animations/stills/wand.webp?inline";
 export const SCENE_STILLS: Record<LottieSceneName, string> = {
     "alien-monster": alienMonsterStill,
     "cherry-blossom": cherryBlossomStill,
+    checkmark: checkmarkStill,
     "closed-lock": closedLockStill,
     "cloud-variation": cloudVariationStill,
     "confetti-ball": confettiBallStill,
@@ -48,6 +51,7 @@ export const SCENE_STILLS: Record<LottieSceneName, string> = {
     "hatching-chick": hatchingChickStill,
     llama: llamaStill,
     "magic-wand": magicWandStill,
+    memo: memoStill,
     "mirror-ball": mirrorBallStill,
     "monkey-hear-no-evil": monkeyHearNoEvilStill,
     "open-hands": openHandsStill,

@@ -38,6 +38,8 @@ const SECTIONS: readonly SidebarSection[] = [
                 label: "Rewrite onboarding guide",
                 placeholderSeed: "task-docs",
             },
+            { id: "task-doc", kind: "project", label: "Launch plan", scene: "memo" },
+            { id: "task-todo", kind: "project", label: "Release checklist", scene: "checkmark" },
         ],
     },
     {

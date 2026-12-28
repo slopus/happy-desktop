@@ -552,6 +552,11 @@
     object-fit: contain;
 }
 
+.happy-sidebar__scene-mark {
+    display: block;
+    flex: none;
+}
+
 .happy-sidebar__section-fold {
     display: flex;
     flex: none;

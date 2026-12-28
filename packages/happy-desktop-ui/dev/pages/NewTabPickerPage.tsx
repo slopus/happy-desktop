@@ -80,14 +80,14 @@ const GO_TO: readonly NewTabGoTo[] = [
 const CREATE: readonly NewTabCreate[] = [
     {
         id: "document",
-        animation: "hatching-chick",
+        animation: "memo",
         label: "Document",
         detail: "Write together",
         onCreate: noop,
     },
     {
         id: "todo-list",
-        animation: "confetti-ball",
+        animation: "checkmark",
         label: "Todo list",
         detail: "Tick off together",
         onCreate: noop,

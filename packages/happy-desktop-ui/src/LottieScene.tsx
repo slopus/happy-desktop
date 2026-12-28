@@ -21,6 +21,7 @@ import {
 import { SCENE_STILLS } from "./lottie/sceneStills";
 import alienMonsterUrl from "./assets/animations/alien-monster.json?url";
 import cherryBlossomUrl from "./assets/animations/cherry-blossom.json?url";
+import checkmarkUrl from "./assets/animations/checkmark.json?url";
 import closedLockUrl from "./assets/animations/closed-lock.json?url";
 import cloudVariationUrl from "./assets/animations/cloud-variation.json?url";
 import crowEatingWormUrl from "./assets/animations/crow-eating-worm.json?url";
@@ -30,6 +31,7 @@ import frontFacingBabyChickUrl from "./assets/animations/front-facing-baby-chick
 import hatchingChickUrl from "./assets/animations/hatching-chick.json?url";
 import llamaUrl from "./assets/animations/llama.json?url";
 import magicWandUrl from "./assets/animations/magic-wand.json?url";
+import memoUrl from "./assets/animations/memo.json?url";
 import mirrorBallUrl from "./assets/animations/mirror-ball.json?url";
 import monkeyHearNoEvilUrl from "./assets/animations/monkey-hear-no-evil.json?url";
 import openHandsUrl from "./assets/animations/open-hands.json?url";
@@ -52,6 +54,7 @@ import wandUrl from "./assets/animations/wand.json?url";
  *
  * - `alien-monster` — people and agents are together in one live session.
  * - `cherry-blossom` — a new friendship has begun.
+ * - `checkmark` — a todo list: things to do, ticked off one by one.
  * - `closed-lock` — access is secured.
  * - `cloud-variation` — work runs on hardware that is not this machine.
  * - `confetti-ball` — one milestone has just completed.
@@ -61,6 +64,7 @@ import wandUrl from "./assets/animations/wand.json?url";
  * - `hatching-chick` — something new has been created.
  * - `llama` — several models are being combined on one job.
  * - `magic-wand` — a piece of work is about to begin.
+ * - `memo` — a document: words written down to keep.
  * - `mirror-ball` — one session, channel, or moment a whole circle is in at once.
  * - `monkey-hear-no-evil` — nobody outside can listen to this, as over the
  *   new-thread page of a private task.
@@ -83,6 +87,7 @@ import wandUrl from "./assets/animations/wand.json?url";
 export type LottieSceneName =
     | "alien-monster"
     | "cherry-blossom"
+    | "checkmark"
     | "closed-lock"
     | "cloud-variation"
     | "confetti-ball"
@@ -92,6 +97,7 @@ export type LottieSceneName =
     | "hatching-chick"
     | "llama"
     | "magic-wand"
+    | "memo"
     | "mirror-ball"
     | "monkey-hear-no-evil"
     | "open-hands"
@@ -121,6 +127,7 @@ export type LottieScenePlay = "on-appear" | "on-demand" | "on-hover";
 const SOURCES: Record<LottieSceneName, string> = {
     "alien-monster": alienMonsterUrl,
     "cherry-blossom": cherryBlossomUrl,
+    checkmark: checkmarkUrl,
     "closed-lock": closedLockUrl,
     "cloud-variation": cloudVariationUrl,
     "confetti-ball": confettiBallUrl,
@@ -130,6 +137,7 @@ const SOURCES: Record<LottieSceneName, string> = {
     "hatching-chick": hatchingChickUrl,
     llama: llamaUrl,
     "magic-wand": magicWandUrl,
+    memo: memoUrl,
     "mirror-ball": mirrorBallUrl,
     "monkey-hear-no-evil": monkeyHearNoEvilUrl,
     "open-hands": openHandsUrl,
