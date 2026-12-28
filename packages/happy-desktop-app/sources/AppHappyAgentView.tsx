@@ -4127,6 +4127,7 @@ const conversationReadsNone = () => CONVERSATION_READS_NONE;
  */
 function rowMentions(
     happyAgent: AppHappyAgentEntry,
+    tasksByWorkspace: ReadonlyMap<string, HappyAgentTask>,
     automata: import("happy-desktop-state").HappyAgentAutomataSnapshot,
     reads: HappyAgentConversationReadsSnapshot,
     taskMentions: ReadonlyMap<string, number>,
@@ -4140,7 +4141,7 @@ function rowMentions(
     }
     const row = happyAgentItemParse(rowId);
     if (row.happyAgentId !== happyAgent.id) return 0;
-    const task = happyAgent.tasks?.find((entry) => entry.workspaceId === row.id);
+    const task = tasksByWorkspace.get(row.id);
     if (task) return taskMentions.get(task.id) ?? 0;
     const bot = happyAgent.bots.find((entry) => entry.workspaceId === row.id);
     if (bot) return reads.reads.get(bot.conversation.id)?.mentions ?? 0;
@@ -4151,6 +4152,7 @@ function rowMentions(
 /** The conversation whose GenUI Forms a row reports: a bot's, a task's, an automaton's, or the row's own. */
 function rowFormsAgentId(
     happyAgent: AppHappyAgentEntry,
+    tasksByWorkspace: ReadonlyMap<string, HappyAgentTask>,
     automata: import("happy-desktop-state").HappyAgentAutomataSnapshot,
     rowId: string,
 ): string {
@@ -4159,7 +4161,7 @@ function rowFormsAgentId(
         return automata.automata.find((entry) => entry.id === automatonId)?.agentId ?? rowId;
     const row = happyAgentItemParse(rowId);
     if (row.happyAgentId !== happyAgent.id) return rowId;
-    const task = happyAgent.tasks?.find((entry) => entry.workspaceId === row.id);
+    const task = tasksByWorkspace.get(row.id);
     if (task) return task.conversation.id;
     const bot = happyAgent.bots.find((entry) => entry.workspaceId === row.id);
     if (bot) return bot.conversation.id;
@@ -4529,12 +4531,14 @@ function sidebarLayoutEntriesOf(
         if (bot) add(`bot:${bot.id}`, block, true);
     }
     if (happyAgentTasksSupported(happyAgent)) {
-        const tasks = tasksShown(happyAgent);
+        const tasksByWorkspace = new Map<string, HappyAgentTask>(
+            tasksShown(happyAgent).map((task) => [task.workspaceId, task]),
+        );
         for (const block of sidebarLayoutBlocksOf(
             happyAgentTasksSection(happyAgent, titleShimmerEnabled, subtasks).items,
         )) {
             const workspaceId = happyAgentItemParse(block[0]!.id).id;
-            const task = tasks.find((entry) => entry.workspaceId === workspaceId);
+            const task = tasksByWorkspace.get(workspaceId);
             if (!task) continue;
             add(`task:${task.id}`, block, true);
         }
@@ -4626,6 +4630,9 @@ function sidebarLayoutEntriesOf(
         const imageTile = happyAgentEntityTile(avatar.icon);
         return { imageUrl: avatar.url, ...(imageTile ? { imageTile } : {}) };
     };
+    const taskAvatars = new Map<string, HappyAgentTask["avatar"]>(
+        happyAgent.tasks?.map((task) => [task.id, task.avatar]),
+    );
     for (const key of blocks.keys()) {
         const at = key.indexOf(":");
         const kind = key.slice(0, at);
@@ -4634,7 +4641,7 @@ function sidebarLayoutEntriesOf(
             kind === "bot"
                 ? faceOf(bots.find((bot) => bot.id === id)?.avatar)
                 : kind === "task"
-                  ? faceOf(happyAgent.tasks?.find((task) => task.id === id)?.avatar)
+                  ? faceOf(taskAvatars.get(id))
                   : kind === "channel"
                     ? faceOf(
                           [...messaging.channels, ...messaging.dms].find(
@@ -7417,11 +7424,21 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   ),
                   ...serverProjectsSections(serverProjects),
               ];
+    // Badges and form summaries ask about every row, including rows in folders
+    // and splits. Index the same snapshot once instead of rescanning it per row.
+    const tasksByWorkspace = new Map(active?.tasks?.map((task) => [task.workspaceId, task]));
     const taskMentions = taskMentionsOf(conversationReads);
     const sidebarSectionsCounted =
         active && conversationReads.availability === "available"
             ? sidebarMentionsCount(sidebarSectionsBase, (rowId) =>
-                  rowMentions(active, automata, conversationReads, taskMentions, rowId),
+                  rowMentions(
+                      active,
+                      tasksByWorkspace,
+                      automata,
+                      conversationReads,
+                      taskMentions,
+                      rowId,
+                  ),
               )
             : sidebarSectionsBase;
     // GenUI Forms waiting in a chat label its row with the server's words for the first.
@@ -7434,7 +7451,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     const sidebarSections =
         active && formRequestsSnapshot.summaries.size > 0
             ? sidebarFormsAttention(sidebarSectionsCounted, (rowId) =>
-                  formRequestsSnapshot.summaries.get(rowFormsAgentId(active, automata, rowId)),
+                  formRequestsSnapshot.summaries.get(
+                      rowFormsAgentId(active, tasksByWorkspace, automata, rowId),
+                  ),
               )
             : sidebarSectionsCounted;
     /** The Happy Space a sidebar row stands for, by its id as the old or new sidebar draws it. */
@@ -8051,6 +8070,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // The strip of spaces, and swiping between them, are put away for now
     // (Steve, 2026-12-19): the sidebar shows the current space alone.
     const SIDEBAR_SPACES_SHOWN = false as boolean;
+    // Cloud does not read ahead. Without a consumer, leave the viewport
+    // report off altogether: it measures every row and resolves each chat.
+    const readers = directory.happyAgents.filter(
+        (entry) => entry.status === "connected" && !entry.happyCloud,
+    );
     const sidebar = (
         <Sidebar
             actions={sidebarHolding ? [] : pinned}
@@ -8512,23 +8536,24 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         chatId as HappyAgentSessionId,
                     );
             }}
-            // Each connected Happy Agent reads ahead the conversations of its
-            // rows on screen, then the ones just off it.
-            onRowsVisibleChange={(rows) => {
-                for (const happyAgent of directory.happyAgents) {
-                    if (happyAgent.status !== "connected") continue;
-                    happyAgent.session?.workspace.sidebarRowsUpdate(
-                        sidebarReadAheadRows(rows, (itemId) =>
-                            (sidebarHalvesOf(itemId) ?? [itemId]).flatMap((rowId) => {
-                                const row = happyAgentItemParse(rowId);
-                                if (row.happyAgentId !== happyAgent.id) return [];
-                                const chatId = rowDestination(happyAgent, row.id)?.chatId;
-                                return chatId === undefined ? [] : [chatId];
-                            }),
-                        ),
-                    );
-                }
-            }}
+            {...(readers.length
+                ? {
+                      onRowsVisibleChange: (rows) => {
+                          for (const happyAgent of readers) {
+                              happyAgent.session?.workspace.sidebarRowsUpdate(
+                                  sidebarReadAheadRows(rows, (itemId) =>
+                                      (sidebarHalvesOf(itemId) ?? [itemId]).flatMap((rowId) => {
+                                          const row = happyAgentItemParse(rowId);
+                                          if (row.happyAgentId !== happyAgent.id) return [];
+                                          const chatId = rowDestination(happyAgent, row.id)?.chatId;
+                                          return chatId === undefined ? [] : [chatId];
+                                      }),
+                                  ),
+                              );
+                          }
+                      },
+                  }
+                : {})}
             onItemAction={(id) => {
                 const layoutKey = sidebarLayoutKeyOf(id);
                 if (layoutKey && sidebarLayoutTopRows.has(id)) {
