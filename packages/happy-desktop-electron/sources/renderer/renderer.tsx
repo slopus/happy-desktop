@@ -3029,6 +3029,19 @@ if (cloudWebJoinOpened) {
         appDisposers.push(() => network[Symbol.dispose]());
         const happyAgents = happyAgentDirectoryStoreCreate(desktopBridge, runtimeStore, {
             cloudHostFor: auth.hostFor,
+            initialAgentId(id) {
+                const router = connectionUis.get(id)?.router ?? happyAgentRouter;
+                const route = happyAgentRoutePathParse(router.history.location.pathname);
+                if (route?.kind === "chat" && route.happyAgentId === id) return route.chatId;
+                // A web link starts on Home until its owner can be resolved from the sidebar.
+                if (id !== LOCAL_HAPPY_AGENT_ID || route?.kind !== "home") return undefined;
+                const link = cloudWebLinkOpened?.link;
+                if (link?.type === "reference" && link.reference.kind === "agent")
+                    return link.reference.id;
+                if (link?.type === "message" && link.message.kind === "agent")
+                    return link.message.ownerId;
+                return undefined;
+            },
             network,
             ...(cloudWebSession
                 ? {

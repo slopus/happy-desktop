@@ -198,7 +198,13 @@ export function ToolCallPreview(props: ToolCallPreviewProps) {
                 viewportClassName="happy-tool-call-preview__scroll-viewport"
             >
                 <div className="happy-tool-call-preview__content">
-                    {known?.body}
+                    {tool.details ? (
+                        <div className="happy-tool-call-preview__section">
+                            {tool.details.error ?? t().common.state.loading}
+                        </div>
+                    ) : (
+                        known?.body
+                    )}
                     {presentation?.type === "agentSpawn" ? (
                         <>
                             {presentation.model ? (

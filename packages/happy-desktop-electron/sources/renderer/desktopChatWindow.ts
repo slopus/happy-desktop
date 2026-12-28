@@ -202,6 +202,7 @@ export function desktopChatWindowCreate(
     });
     disposers.push(clientTools.dispose);
     const directory = happyAgentDirectoryStoreCreate(bridge, desktopRuntimeStoreCreate(bridge), {
+        initialAgentId: () => (subject.route.kind === "chat" ? subject.route.chatId : undefined),
         only: {
             happyAgentId,
             workspaceMemory: desktopChatWindowMemoryPersistence(

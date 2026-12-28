@@ -465,6 +465,8 @@ export interface HappyAgentDirectoryDeps {
         readonly workspaceMemory: HappyAgentWorkspaceMemoryPersistence;
     };
     readonly cloudHostFor: (id: string) => HappyAgentCloudHost;
+    /** A restored or explicitly linked chat, scoped to the connection this window addresses. */
+    readonly initialAgentId?: (happyAgentId: string) => string | undefined;
     /**
      * Opens a link.happy.page share link a page or message asked to open as a
      * web page: it carries a Happy instance link, which opens in the app on
@@ -1641,6 +1643,7 @@ export function happyAgentDirectoryStoreCreate(
                 .catch(() => undefined);
         const connection: HappyAgentConnectionHandle = happyAgentConnectionOpen({
             cloudHost: deps.cloudHostFor(happyAgent.entry.id),
+            initialAgentId: deps.initialAgentId?.(happyAgent.entry.id),
             guidedMobileSetup: happyAgent.entry.id === LOCAL_HAPPY_AGENT_ID,
             // The local daemon is the one this app installed and runs solo;
             // only a remote Happy Agent, or the Happy Cloud server the web

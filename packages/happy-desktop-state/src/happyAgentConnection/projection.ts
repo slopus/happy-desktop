@@ -36,6 +36,7 @@ import type {
     SlashCommand,
     Task,
     TaskMembership,
+    ToolCallBlock,
     UsageBreakdown,
     Workspace,
 } from "happy-desktop-client";
@@ -86,11 +87,18 @@ import { deepEqual, happyAgentPermissionModeRead } from "../happyAgent/happyAgen
 import { sortedPatch } from "../utils/sortedPatch.js";
 import { t } from "happy-desktop-i18n";
 
+export type TranscriptToolDetails =
+    | { readonly kind: "loading"; readonly signal: AbortSignal }
+    | { readonly kind: "failed"; readonly error: string }
+    | { readonly kind: "ready"; readonly tool: ToolCallBlock };
+
 export interface TranscriptMessage {
     message: Message;
     runId: string | null;
     /** Present only until this client observes the durable message with the same ID. */
     pendingSend?: true;
+    /** Only calls whose details the reader asked for, held for this message's lifetime. */
+    readonly toolDetails?: ReadonlyMap<string, TranscriptToolDetails>;
 }
 
 /**
@@ -1835,6 +1843,7 @@ function projectSubagents(
  * updates affected user rows without invalidating every other message.
  */
 interface MessageElements {
+    readonly toolDetails: TranscriptMessage["toolDetails"];
     readonly profile: UserProfile | undefined;
     readonly own: boolean;
     readonly runId: string;
@@ -1874,6 +1883,7 @@ function projectMessage(
     const own = userId !== undefined && userId === reader.currentUserId;
     if (
         cached !== undefined &&
+        cached.toolDetails === entry.toolDetails &&
         cached.profile === profile &&
         cached.own === own &&
         cached.runId === runId &&
@@ -1884,6 +1894,7 @@ function projectMessage(
         return cached.elements;
     const elements = messageElementsProject(entry, runId, runStatus, reader);
     messageElements.set(entry.message, {
+        toolDetails: entry.toolDetails,
         runId,
         runStatus,
         reader,
@@ -2170,8 +2181,13 @@ function messageElementsProject(
         message.role === "service" ? happyAgentCloudAccountNoticeRead(message.notice) : undefined;
     const elements: ChatElement[] = [];
     for (let index = 0; index < message.content.length; index += 1) {
-        const block = message.content[index];
-        if (block === undefined) continue;
+        const source = message.content[index];
+        if (source === undefined) continue;
+        const detail =
+            source.type === "tool_call" && source.detailsOmitted
+                ? entry.toolDetails?.get(source.id)
+                : undefined;
+        const block = detail?.kind === "ready" ? detail.tool : source;
         const id = `message:${elementId}:${String(index)}`;
         if (block.type === "text") {
             if (message.role === "agent" || greetingStarter) {
@@ -2285,6 +2301,14 @@ function messageElementsProject(
                 kind: "tool_call",
                 messageId: message.id,
                 toolCallId: block.id,
+                ...(block.detailsOmitted
+                    ? {
+                          details: {
+                              messageId: message.id,
+                              ...(detail?.kind === "failed" ? { error: detail.error } : {}),
+                          },
+                      }
+                    : {}),
                 name: block.name,
                 arguments: block.arguments ?? {},
                 argumentsComplete: true,

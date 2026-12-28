@@ -150,6 +150,7 @@ import {
     type SessionProjectionInput,
     type TranscriptInvalidMessage,
     type TranscriptMessage,
+    type TranscriptToolDetails,
     computeProject,
 } from "./projection.js";
 import { stickerEchoBlock, stickerRefusalOf } from "../stickers/stickerRead.js";
@@ -490,6 +491,23 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     const nextId = cuid2Create(now);
     const happyCloud = options.happyCloud === true;
     const sessions = new Map<string, SessionEntry>();
+    let chatBootstrap = false;
+    const desktopRead = (signal: AbortSignal) => {
+        if (!happyCloud) return client.getDesktopBootstrap({ signal });
+        // Only this window's addressed chat. On a gap, prefer what it shows
+        // now to what the window opened on, and leave inactive caches alone.
+        const agentId =
+            config === undefined
+                ? options.initialAgentId
+                : [...sessions.values()].find((entry) => entry.subscribers.size > 0)?.id;
+        return client.getDesktopBootstrap({
+            view: "sidebar",
+            ...(agentId ? { agentId } : {}),
+            signal,
+        });
+    };
+    const historyOptions = (omitToolData = false) =>
+        chatBootstrap ? { omitToolData: true, toolData: "summary" as const } : { omitToolData };
     const userSessions = new Map<string, Set<SessionEntry>>();
     let userProfilesRevision = 0;
     const users = userProfilesCreate({
@@ -2509,7 +2527,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         return { runs, hasMore: runs[0]!.id === held[0]!.id ? entry.hasMore : true };
     };
 
-    const loadSession = (entry: SessionEntry): Promise<void> => {
+    const loadSession = (
+        entry: SessionEntry,
+        chat?: DesktopBootstrapCurrent["chat"],
+    ): Promise<void> => {
         if (entry.loading !== undefined) return entry.loading;
         // An agent this connection has named but not yet created has no history
         // anywhere to read, and asking the daemon for one would answer "no such
@@ -2537,13 +2558,25 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             !closed && entry.loading === loading && sessions.get(entry.id) === entry;
         const questionRead = () => optional(() => client.getPendingQuestion(entry.id, { signal }));
         const questionAhead = entry.agent?.pendingQuestionId ? questionRead() : undefined;
-        const loading = Promise.all([
+        const agentRead = chat
+            ? Promise.resolve(chat.bootstrap)
+            : client.getAgentBootstrap(entry.id, {
+                  signal,
+                  ...(chatBootstrap ? { history: true } : {}),
+              });
+        const historyRead = () =>
             client.getMessages(
                 entry.id,
-                { limit: DEFAULT_HISTORY_LIMIT, omitToolData: false },
+                { limit: DEFAULT_HISTORY_LIMIT, ...historyOptions() },
                 { signal },
-            ),
-            client.getAgentBootstrap(entry.id, { signal }).then(async (answer) => {
+            );
+        // Keep the two older, independent requests parallel on legacy hosts.
+        const loading = Promise.all([
+            chat?.history ??
+                (chatBootstrap
+                    ? agentRead.then((answer) => answer.history ?? historyRead())
+                    : historyRead()),
+            agentRead.then(async (answer) => {
                 // A link can name any subtask of an unlisted task. Only opening its
                 // conversation asks for the task (and the caller's membership).
                 const { taskId } = answer;
@@ -2596,9 +2629,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 entry.mode = agentModes.get(entry.id);
                 entry.slashCommands = bootstrap.slashCommands;
                 entry.usage = bootstrap.usage;
-                const pendingSends = [...entry.messages.values()].filter(
-                    (message) => message.pendingSend,
-                );
+                const heldMessages = [...entry.messages.values()];
+                const pendingSends = heldMessages.filter((message) => message.pendingSend);
                 // A window read around an older message that a reader is parked in stays,
                 // with the hole between it and the newest history read now.
                 const anchored = anchoredRunsKept(entry);
@@ -2623,6 +2655,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 if (kept !== undefined) ingestSessionHistory(entry, kept.runs, []);
                 if (anchored.length > 0) ingestSessionHistory(entry, anchored, []);
                 ingestSessionHistory(entry, history.runs, bootstrap.pending);
+                for (const held of heldMessages) {
+                    if (held.toolDetails) toolDetailsReconcile(entry, held);
+                }
                 // Only once the whole read is in, so none of it is let go of between its parts.
                 reactionsSweep();
                 entry.messageStreams = agentMessageStreamsAfterRead(
@@ -2950,13 +2985,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         });
         const running = (async (): Promise<void> => {
             const received: DesktopBootstrapCurrent =
-                read ??
-                (await client.getDesktopBootstrap({
-                    ...(happyCloud ? { view: "sidebar" } : {}),
-                    signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS),
-                }));
+                read ?? (await desktopRead(deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS)));
             const bootstrap = happyCloud ? desktopBootstrapCloud(received) : received;
             if (rootController.signal.aborted) return;
+            chatBootstrap = happyCloud && bootstrap.chatBootstrap === true;
             // A current daemon's bootstrap is its health as well, and the freshest one.
             if (bootstrap.health !== undefined) sync.writer.healthReceived(bootstrap.health);
             viewerIdentityUpdate(bootstrap.profile);
@@ -3048,6 +3080,14 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     entry.workspace = workspaceOf(known.workspaceId);
                 }
             }
+            // Install the selected chat through the normal cursor-bounded load
+            // before publishing its row or replaying any queued events.
+            const chat = chatBootstrap ? bootstrap.chat : undefined;
+            const selectedId = chat?.bootstrap.agent.id;
+            if (chat && selectedId) {
+                const entry = sessions.get(selectedId) ?? sessionEntryCreate(selectedId);
+                background(loadSession(entry, chat));
+            }
             const projectedProjects = projectGroups(
                 owners.projects,
                 owners.workspaces,
@@ -3081,7 +3121,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             let reconciledSessions = 0;
             for (const entry of sessions.values()) {
                 publishSession(entry);
-                if (!reconcileSessions) continue;
+                if (!reconcileSessions || entry.id === selectedId) continue;
                 entry.reconcileRequired = true;
                 if (entry.subscribers.size > 0) {
                     reconciledSessions += 1;
@@ -4575,6 +4615,79 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         });
     };
 
+    /** The row and the inspector share one read. Its identity belongs to the
+     * particular summary that was opened, never a later result for that call. */
+    const toolDetailsRead = (agentId: string, messageId: string, callId: string): void => {
+        const entry = sessions.get(agentId);
+        const held = entry?.messages.get(messageId);
+        if (closed || !entry || !held) return;
+        const source = held.message.content.find(
+            (item) => item.type === "tool_call" && item.id === callId,
+        );
+        if (source?.type !== "tool_call" || !source.detailsOmitted) return;
+        const previous = held.toolDetails?.get(callId);
+        if (previous && previous.kind !== "failed") return;
+        const loading: TranscriptToolDetails = { kind: "loading", signal: sessionReads.signal };
+        const set = (message: TranscriptMessage, value: TranscriptToolDetails): void => {
+            entry.messages.set(messageId, {
+                ...message,
+                toolDetails: new Map(message.toolDetails).set(callId, value),
+            });
+            publishSession(entry);
+        };
+        set(held, loading);
+        const finish = (result: TranscriptToolDetails): void => {
+            const current = entry.messages.get(messageId);
+            if (
+                closed ||
+                sessions.get(agentId) !== entry ||
+                loading.signal.aborted ||
+                current?.toolDetails?.get(callId) !== loading
+            )
+                return;
+            set(current, result);
+        };
+        const signal = AbortSignal.any([
+            sessionReads.signal,
+            deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS),
+        ]);
+        void client
+            .getToolCall(agentId, messageId, callId, { signal })
+            .then(({ tool }) => {
+                if (tool.id !== callId || tool.name !== source.name || tool.detailsOmitted)
+                    throw new UserError(t().desktop.connection.conversationOpenFailed);
+                finish({ kind: "ready", tool });
+            })
+            .catch((error: unknown) => {
+                finish({ kind: "failed", error: happyAgentUserError(error).message });
+            });
+    };
+
+    /** Only previously opened calls participate. A snapshot can replace an
+     * interrupted read or finish one call while leaving the others untouched. */
+    const toolDetailsReconcile = (entry: SessionEntry, previous: TranscriptMessage): void => {
+        const current = entry.messages.get(previous.message.id);
+        if (!current || !previous.toolDetails) return;
+        const kept = new Map<string, TranscriptToolDetails>();
+        const changed: string[] = [];
+        for (const block of current.message.content) {
+            if (block.type !== "tool_call" || !block.detailsOmitted) continue;
+            const detail = previous.toolDetails.get(block.id);
+            if (!detail) continue;
+            const before = previous.message.content.find(
+                (item) => item.type === "tool_call" && item.id === block.id,
+            );
+            if (before?.type !== "tool_call" || before.name !== block.name) continue;
+            if (deepEqual(before, block) && !(detail.kind === "loading" && detail.signal.aborted))
+                kept.set(block.id, detail);
+            else changed.push(block.id);
+        }
+        if (kept.size) entry.messages.set(current.message.id, { ...current, toolDetails: kept });
+        if (entry.subscribers.size > 0) {
+            for (const id of changed) toolDetailsRead(entry.id, current.message.id, id);
+        }
+    };
+
     const updateMessage = (agentId: string, message: Message, runId: string | null): void => {
         if (message.role === "user") sendConfirm(message.id);
         const entry = sessions.get(agentId);
@@ -4612,7 +4725,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         }
         if (entry === undefined) return;
         entry.invalidMessages.delete(message.id);
+        const previous = entry.messages.get(message.id);
         entry.messages.set(message.id, { message, runId });
+        if (previous?.toolDetails) toolDetailsReconcile(entry, previous);
         // A reaction announced before the message arrived waits for it here.
         reactionsAdopt(agentId, message);
         indexMessageUser(entry, message);
@@ -5021,7 +5136,11 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
 
     const updates = (signal: AbortSignal, after?: string) => {
         const open = (requestSignal: AbortSignal) =>
-            client.updates({ signal: requestSignal, ...(after === undefined ? {} : { after }) });
+            client.updates({
+                signal: requestSignal,
+                ...(happyCloud ? { toolData: "summary" } : {}),
+                ...(after === undefined ? {} : { after }),
+            });
         return happyCloud ? cloudUpdates(signal, open) : open(signal);
     };
 
@@ -5115,19 +5234,16 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         // it is called.
         const reading: Promise<
             { readonly bootstrap: DesktopBootstrapCurrent } | { readonly error: unknown }
-        > = client
-            .getDesktopBootstrap({
-                ...(happyCloud ? { view: "sidebar" } : {}),
-                signal: AbortSignal.any([
-                    attemptSignal,
-                    // Only the optimistic read is short. The regular fallback gets the full minute.
-                    AbortSignal.timeout(happyCloud ? 15_000 : SNAPSHOT_RESPONSE_TIMEOUT_MS),
-                ]),
-            })
-            .then(
-                (bootstrap: DesktopBootstrapCurrent) => ({ bootstrap }),
-                (error: unknown) => ({ error }),
-            );
+        > = desktopRead(
+            AbortSignal.any([
+                attemptSignal,
+                // Only the optimistic read is short. The regular fallback gets the full minute.
+                AbortSignal.timeout(happyCloud ? 15_000 : SNAPSHOT_RESPONSE_TIMEOUT_MS),
+            ]),
+        ).then(
+            (bootstrap: DesktopBootstrapCurrent) => ({ bootstrap }),
+            (error: unknown) => ({ error }),
+        );
         const feedController = new AbortController();
         const iterator = updates(AbortSignal.any([attemptSignal, feedController.signal]))[
             Symbol.asyncIterator
@@ -5824,7 +5940,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         if (pending !== undefined) return pending;
         const history = await client.getMessages(
             sessionId,
-            { limit: DEFAULT_HISTORY_LIMIT, omitToolData: true },
+            { limit: DEFAULT_HISTORY_LIMIT, ...historyOptions(true) },
             { signal },
         );
         return sent(history.runs.flatMap((run) => run.messages)) ?? null;
@@ -7209,6 +7325,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 },
             };
         },
+        toolDetailsRead,
         prefetchSession(sessionId) {
             if (closed) return;
             const known = sessions.get(sessionId);
@@ -8843,7 +8960,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         try {
             const page = await client.getMessages(
                 entry.id,
-                { before: token, limit: DEFAULT_HISTORY_LIMIT, omitToolData: false },
+                { before: token, limit: DEFAULT_HISTORY_LIMIT, ...historyOptions() },
                 { signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS) },
             );
             await ensureMessageUsers(page.runs.flatMap((run) => run.messages));
@@ -8883,7 +9000,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         try {
             page = await client.getMessages(
                 entry.id,
-                { around: messageId, limit: DEFAULT_HISTORY_LIMIT / 2, omitToolData: false },
+                { around: messageId, limit: DEFAULT_HISTORY_LIMIT / 2, ...historyOptions() },
                 { signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS) },
             );
         } catch (error) {
@@ -8971,7 +9088,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         try {
             const page = await client.getMessages(
                 entry.id,
-                { after: gap.messageId, limit: DEFAULT_HISTORY_LIMIT, omitToolData: false },
+                { after: gap.messageId, limit: DEFAULT_HISTORY_LIMIT, ...historyOptions() },
                 { signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS) },
             );
             await ensureMessageUsers(page.runs.flatMap((run) => run.messages));

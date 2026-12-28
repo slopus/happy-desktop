@@ -458,6 +458,7 @@ export interface ToolCallElement extends BaseChatElement {
     /** The durable message the call is part of; absent for one no message holds yet. */
     messageId?: string;
     toolCallId: string;
+    details?: { readonly messageId: string; readonly error?: string };
     name: string;
     arguments: unknown;
     argumentsComplete: boolean;
@@ -1377,6 +1378,8 @@ export interface ConnectHappyAgentOptions {
      * tasks, each named by its own ID, and nothing here calls a project or workspace route.
      */
     happyCloud?: boolean;
+    /** The one conversation the window addresses before this connection starts. */
+    initialAgentId?: string;
     /** Only opened with both identities from the authenticated bootstrap. */
     cloudJournal?: (identity: CloudIdentity) => CloudJournal;
     cloudNetworkEvent?: (event: CloudNetworkEvent) => void;
@@ -1512,6 +1515,8 @@ export interface HappyAgentConnection {
      * way stays cached, as one that was opened does.
      */
     prefetchSession: (sessionId: string) => void;
+    /** Read the full arguments, result and presentation of one summarized call. */
+    toolDetailsRead?(sessionId: string, messageId: string, toolCallId: string): void;
     /**
      * The conversations the sidebar draws, top to bottom, and which of them are on screen. The
      * read-ahead loads the ones on screen first, then the nearest off it, and lets go of any

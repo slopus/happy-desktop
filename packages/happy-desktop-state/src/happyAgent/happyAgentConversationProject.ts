@@ -1810,6 +1810,7 @@ function toolProject(
     return {
         toolCallId: element.toolCallId,
         toolName: element.name,
+        ...(element.details ? { details: element.details } : {}),
         arguments: jsonProject(element.arguments),
         status:
             waitWokeFromInput || element.status === "succeeded"
