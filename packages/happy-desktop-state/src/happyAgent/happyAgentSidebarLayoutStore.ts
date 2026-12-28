@@ -700,7 +700,13 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
         for await (const input of sync.follow({ signal, events: [...EVENTS] })) {
             if (input.kind === "bootstrap" || input.kind === "reconcile") {
                 dropped = false;
-                reread(signal);
+                const initial = input.kind === "bootstrap" ? input.bootstrap : input.startup;
+                const held = happyAgentSidebarLayoutRead(deps.endpoint, initial?.sidebar);
+                if (held !== undefined) {
+                    adopt(held);
+                    publish();
+                }
+                if (!held || held.revision < announced || creating.size > 0) reread(signal);
                 continue;
             }
             if (input.kind !== "update") continue;
@@ -754,7 +760,6 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
             if (!following) {
                 following = new AbortController();
                 void followLoop(following.signal).catch(noop);
-                reread(following.signal);
             }
             return () => {
                 listeners.delete(listener);

@@ -126,17 +126,22 @@ export function happyAgentVaultCatalogStoreCreate(
     });
     const profileOf = (
         profile: Profile,
-    ): Pick<HappyAgentSurfaceCatalogSnapshot, "viewer" | "profile"> => ({
-        viewer: { userId: profile.userId ?? null },
-        profile: happyAgentSurfacePersonOf(
+    ): Pick<HappyAgentSurfaceCatalogSnapshot, "viewer" | "profile" | "users"> => {
+        const person = happyAgentSurfacePersonOf(
             client.endpoint,
             profile.name,
             profile.photo,
             "/v0/profile/photo",
-        ),
-    });
+        );
+        const userId = profile.userId ?? null;
+        return {
+            viewer: { userId },
+            profile: person,
+            users: userId === null ? snapshot.users : new Map(snapshot.users).set(userId, person),
+        };
+    };
 
-    const reload = (): void => {
+    const reload = (initialProfile?: Profile): void => {
         if (following === undefined) return;
         if (reloadTimer !== undefined) clearTimeout(reloadTimer);
         reloadTimer = undefined;
@@ -151,7 +156,7 @@ export function happyAgentVaultCatalogStoreCreate(
             async () => {
                 const [list, profile] = await Promise.all([
                     offered ? client.listVaults({ signal }) : undefined,
-                    client.getProfile({ signal }),
+                    initialProfile ? { profile: initialProfile } : client.getProfile({ signal }),
                 ]);
                 return { vaults: list?.vaults ?? [], profile: profile.profile };
             },
@@ -193,10 +198,11 @@ export function happyAgentVaultCatalogStoreCreate(
                     surfaces,
                     joined: surfaces,
                 });
-                people.request([
-                    read.profile.userId ?? null,
-                    ...vaults.map((vault) => vault.creatorUserId),
-                ]);
+                people.request(
+                    vaults
+                        .map((vault) => vault.creatorUserId)
+                        .filter((id) => id !== read.profile.userId),
+                );
             })
             .catch(() => undefined)
             .finally(() => {
@@ -238,7 +244,13 @@ export function happyAgentVaultCatalogStoreCreate(
                     (input.kind === "update" && input.update.kind === "connected" && failed)
                 ) {
                     interrupted = false;
-                    reload();
+                    reload(
+                        input.kind === "bootstrap"
+                            ? input.bootstrap.profile
+                            : input.kind === "reconcile"
+                              ? input.startup?.settings?.profile
+                              : undefined,
+                    );
                     continue;
                 }
                 if (input.kind !== "update") continue;
@@ -251,9 +263,10 @@ export function happyAgentVaultCatalogStoreCreate(
                 if (input.update.kind !== "event") continue;
                 const event = input.update.event;
                 if (event.type === "profile.updated") {
-                    if (event.payload.profile !== undefined)
+                    if (event.payload.profile !== undefined) {
                         publish({ ...snapshot, ...profileOf(event.payload.profile) });
-                    else if (event.payload.userId !== undefined)
+                        if (reading) reload(event.payload.profile);
+                    } else if (event.payload.userId !== undefined)
                         people.request([], event.payload.userId);
                     continue;
                 }

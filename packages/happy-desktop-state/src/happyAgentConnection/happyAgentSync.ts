@@ -8,6 +8,53 @@ import type { HappyAgentProfileSuggestedPhoto } from "../happyAgent/happyAgentPr
 
 type DesktopBootstrap = Awaited<ReturnType<HappyAgentClient["getDesktopBootstrap"]>>;
 
+/** Only the startup fields that a surface first mounted after the bootstrap can still use. */
+interface Startup {
+    readonly settings?: Pick<DesktopBootstrap, "userSettings" | "profile"> | undefined;
+    readonly taskScope?: DesktopBootstrap["taskScope"];
+    readonly cursor?: DesktopBootstrap["cursor"];
+    readonly sidebar?: DesktopBootstrap["sidebar"];
+    readonly feedHighlightsUnread?: DesktopBootstrap["feedHighlightsUnread"];
+    readonly permissions?: DesktopBootstrap["permissions"];
+    readonly messagingChannels?: DesktopBootstrap["messagingChannels"];
+    readonly conversationMentions?: DesktopBootstrap["conversationMentions"];
+    readonly conversationMentionsComplete?: DesktopBootstrap["conversationMentionsComplete"];
+}
+
+/** Each endpoint becomes responsible for its own freshness after its first change. */
+function startupAfter(startup: Startup, type: string): Startup {
+    switch (type) {
+        case "profile.updated":
+        case "user_settings.updated":
+            return { ...startup, settings: undefined };
+        case "sidebar.updated":
+            return { ...startup, sidebar: undefined };
+        case "feed.unread.updated":
+        case "feed.highlights.updated":
+            return { ...startup, feedHighlightsUnread: undefined };
+        case "conversation.read.updated":
+            return { ...startup, conversationMentions: undefined };
+        case "policies.changed":
+        case "team.created":
+        case "team.updated":
+        case "team.removed":
+        case "member.updated":
+        case "member.removed":
+            return {
+                ...startup,
+                sidebar: undefined,
+                permissions: undefined,
+                messagingChannels: undefined,
+                conversationMentions: undefined,
+                feedHighlightsUnread: undefined,
+            };
+        default:
+            return startup.messagingChannels && type.startsWith("messaging.")
+                ? { ...startup, messagingChannels: undefined }
+                : startup;
+    }
+}
+
 /** What a daemon says about itself on `GET /v0/health`, and in a current daemon's bootstrap. */
 export type HappyAgentHealth = Awaited<ReturnType<HappyAgentClient["getHealth"]>>;
 
@@ -22,7 +69,7 @@ export interface HappyAgentOnboardingInput {
 /** Private authoritative input to feature stores, never a product/UI snapshot. */
 export type HappyAgentSyncInput =
     | { readonly kind: "bootstrap"; readonly bootstrap: DesktopBootstrap }
-    | { readonly kind: "reconcile" }
+    | { readonly kind: "reconcile"; readonly startup?: Startup }
     | { readonly kind: "update"; readonly update: HappyAgentUpdate }
     | { readonly kind: "error"; readonly error: Error };
 
@@ -160,12 +207,15 @@ export interface HappyAgentSync {
      * surface that only needs capabilities asks nothing of its own.
      */
     health(): HappyAgentHealth | undefined;
+    /** Cloud permissions from this snapshot, only until access could have changed. */
+    permissions?(): DesktopBootstrap["permissions"];
 }
 
 /**
  * The connection privately writes its bootstrap and ordered transport updates.
- * No aggregate product state or historical bootstrap is retained here. A late
- * surface reconciles its own endpoint with its subscription already installed.
+ * A late surface gets only startup fields for which nothing has changed. A
+ * dropped connection or a lost journal invalidates them all. Every other
+ * reconcile reads its own endpoint with the subscription already installed.
  * Before bootstrap, only the narrow onboarding input is replayed to opted-in
  * consumers. It is discarded on bootstrap or failed reachability; ordinary
  * surfaces remain parked until protected synchronization is initialized.
@@ -174,6 +224,15 @@ export function happyAgentSyncCreate() {
     const listeners = new Set<(input: QueuedSyncInput) => void>();
     let initialized = false;
     let closed = false;
+    let startup: Startup | undefined;
+    const startupForget = (): void => {
+        // Keep the negotiated scope so a late follow can still ask only for mentions.
+        startup = startup?.taskScope ? { taskScope: startup.taskScope } : undefined;
+    };
+    const reconcile = (): HappyAgentSyncInput => ({
+        kind: "reconcile",
+        ...(startup ? { startup } : {}),
+    });
     let connectionUpdate: HappyAgentUpdate | undefined;
     /** The latest connection, which names the stream documents subscribe on. */
     let connected: Extract<HappyAgentUpdate, { kind: "connected" }> | undefined;
@@ -222,7 +281,7 @@ export function happyAgentSyncCreate() {
                     // Before bootstrap there is no authorized reconciliation
                     // route for ordinary surfaces. Only replay narrow input.
                     if (initialized) {
-                        queue.push({ kind: "reconcile" });
+                        queue.push(reconcile());
                         // The connection that names the stream may be among what was dropped.
                         if (onClientTool && connected)
                             queue.push({ kind: "update", update: connected });
@@ -236,7 +295,7 @@ export function happyAgentSyncCreate() {
             try {
                 if (onOnboarding && onboarding) receive({ kind: "onboarding", input: onboarding });
                 if (initialized) {
-                    receive({ kind: "reconcile" });
+                    receive(reconcile());
                     // A draining connection is still the stream documents are
                     // subscribed on and tools registered on, which only its
                     // connection named.
@@ -272,6 +331,7 @@ export function happyAgentSyncCreate() {
             }
         },
         health: () => health,
+        permissions: () => startup?.permissions,
     };
     return {
         source,
@@ -289,9 +349,35 @@ export function happyAgentSyncCreate() {
             bootstrapReceived(bootstrap: DesktopBootstrap): void {
                 onboarding = undefined;
                 initialized = true;
+                const { userSettings, profile } = bootstrap;
+                const settings = userSettings === undefined ? undefined : { userSettings, profile };
+                startup =
+                    bootstrap.taskScope === "sidebar"
+                        ? {
+                              settings,
+                              taskScope: bootstrap.taskScope,
+                              cursor: bootstrap.cursor,
+                              sidebar: bootstrap.sidebar,
+                              feedHighlightsUnread: bootstrap.feedHighlightsUnread,
+                              permissions: bootstrap.permissions,
+                              messagingChannels: bootstrap.messagingChannels,
+                              conversationMentions: bootstrap.conversationMentions,
+                              conversationMentionsComplete: bootstrap.conversationMentionsComplete,
+                          }
+                        : settings
+                          ? { settings }
+                          : undefined;
                 publish({ kind: "bootstrap", bootstrap });
             },
             updateReceived(update: HappyAgentUpdate): void {
+                if (
+                    update.kind === "disconnected" ||
+                    update.kind === "state_lost" ||
+                    update.kind === "draining"
+                )
+                    startupForget();
+                if (startup && update.kind === "event")
+                    startup = startupAfter(startup, update.event.type);
                 if (update.kind === "connected") connected = update;
                 else if (update.kind === "disconnected") connected = undefined;
                 if (
@@ -303,6 +389,7 @@ export function happyAgentSyncCreate() {
                 publish({ kind: "update", update });
             },
             errorReceived(error: unknown): void {
+                startupForget();
                 onboardingPublish(undefined);
                 publish({
                     kind: "error",
@@ -311,6 +398,7 @@ export function happyAgentSyncCreate() {
             },
             close(): void {
                 closed = true;
+                startup = undefined;
                 // Wake parked iterators so their finally blocks release listeners.
                 for (const listener of listeners) listener({ kind: "reconcile" });
                 listeners.clear();

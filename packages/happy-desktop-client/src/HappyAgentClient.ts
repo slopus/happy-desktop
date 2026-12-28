@@ -5336,10 +5336,13 @@ export class HappyAgentClient {
      * The `cursor` it carries is the newest event as of the snapshot, so a
      * stream opened from it leaves no window for a change to fall through.
      */
-    async getDesktopBootstrap(options: RequestOptions = {}): Promise<DesktopBootstrapResponse> {
+    async getDesktopBootstrap(
+        options: RequestOptions & { view?: "sidebar" } = {},
+    ): Promise<DesktopBootstrapResponse> {
         return await this.#json({
             method: "GET",
             path: "v0/bootstrap/desktop",
+            query: { view: options.view },
             imageRefs: true,
             signal: options.signal,
         });

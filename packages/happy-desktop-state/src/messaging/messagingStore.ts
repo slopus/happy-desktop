@@ -1,4 +1,4 @@
-import type { DaemonConfig } from "happy-desktop-client";
+import type { DaemonConfig, DesktopBootstrapResponse } from "happy-desktop-client";
 import {
     happyCallsHistoryStoreCreate,
     type HappyCallsHistoryStore,
@@ -427,6 +427,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
     let follow: AbortController | undefined;
     let reading = false;
     let readAgain = false;
+    let revision = 0;
     /** The list has been read, so what the next read adds to it is news. */
     let listed = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
@@ -509,7 +510,9 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
         Pick<HappyMessagingSnapshot, "owner" | "channelCreate"> | undefined
     > => {
         try {
-            const answer = messagingRecordOf(await deps.request("GET", "v0/permissions"));
+            const answer =
+                deps.sync.permissions?.() ??
+                messagingRecordOf(await deps.request("GET", "v0/permissions"));
             const granted = messagingListOf(answer?.granted);
             if (!answer) return undefined;
             const owner = answer.owner === true;
@@ -519,22 +522,27 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
         }
     };
 
-    const listRead = async (): Promise<readonly HappyMessagingJoinedChannel[]> => {
-        const answer = messagingRecordOf(await deps.request("GET", CHANNELS_PATH));
+    const listRead = async (
+        initial?: DesktopBootstrapResponse["messagingChannels"],
+    ): Promise<readonly HappyMessagingJoinedChannel[]> => {
+        const channels =
+            initial ??
+            messagingListOf(messagingRecordOf(await deps.request("GET", CHANNELS_PATH))?.channels);
         const read: HappyMessagingJoinedChannel[] = [];
-        for (const entry of messagingListOf(answer?.channels)) {
+        for (const entry of channels) {
             const channel = messagingJoinedRead(entry, deps.endpoint);
             if (channel) read.push(channel);
         }
         return read;
     };
 
-    function load(): void {
+    function load(initial?: DesktopBootstrapResponse["messagingChannels"]): void {
         if (disposed || listeners.size === 0) return;
-        if (reading) {
+        if (reading && !initial) {
             readAgain = true;
             return;
         }
+        const current = ++revision;
         clearTimeout(retry);
         retry = undefined;
         reading = true;
@@ -542,10 +550,10 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
         // Only a channel held before the read was asked for can be gone from
         // its answer: one joined meanwhile is simply newer than the read.
         const joinedAsked = joined;
-        void Promise.all([listRead(), permissionRead()])
+        void Promise.all([listRead(initial), permissionRead()])
             .then(
                 ([channels, permitted]) => {
-                    if (disposed) return;
+                    if (disposed || current !== revision) return;
                     const arrived =
                         deps.messageArrived === undefined || !listed
                             ? []
@@ -583,7 +591,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                     for (const channelId of removed) deps.channelRemoved?.(channelId);
                 },
                 (error: unknown) => {
-                    if (disposed) return;
+                    if (disposed || current !== revision) return;
                     if (happyMessagingMissing(error)) {
                         joined = new Map();
                         listed = false;
@@ -601,6 +609,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                 },
             )
             .finally(() => {
+                if (current !== revision) return;
                 reading = false;
                 if (readAgain) load();
             });
@@ -611,16 +620,19 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
         const active = new AbortController();
         follow = active;
         void (async () => {
-            let greeted = false;
             let dropped = false;
             for await (const input of deps.sync.follow({
                 signal: active.signal,
                 events: HAPPY_MESSAGING_EVENT_TYPES,
             })) {
-                const greeting = !greeted;
-                greeted = true;
-                // The first read was asked for as this subscription was installed.
-                if (input.kind === "error" || (greeting && input.kind !== "update")) continue;
+                if (input.kind === "error") continue;
+                if (input.kind === "bootstrap" || input.kind === "reconcile") {
+                    const initial = input.kind === "bootstrap" ? input.bootstrap : input.startup;
+                    dropped = false;
+                    voiceCallsPublish();
+                    load(initial?.messagingChannels);
+                    continue;
+                }
                 if (input.kind === "update") {
                     const kind = input.update.kind;
                     if (kind === "disconnected" || kind === "state_lost") dropped = true;
@@ -642,7 +654,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                         }
                     }
                 }
-                if (input.kind !== "update" || input.update.kind !== "event") {
+                if (input.update.kind !== "event") {
                     dropped = false;
                     voiceCallsPublish();
                 }
@@ -826,11 +838,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
             listeners.add(listener);
             if (listeners.size === 1) {
                 followStart();
-                // Subscribing during React's commit never publishes synchronously.
-                queueMicrotask(load);
                 queueMicrotask(voiceCallsFollow);
-                // What `#` names and channel links read as, ready before a `#` is typed.
-                queueMicrotask(() => store.channelsPublicRead());
             }
             let released = false;
             return () => {

@@ -242,6 +242,8 @@ export type Agent = Static<typeof agentSchema>;
 /** Every single-agent route answers with this. */
 export interface AgentResponse extends SlashCommandCatalog, AgentProfileCatalog {
     agent: Agent;
+    /** The owning task, including for a subtask. Absent on older servers and local daemons. */
+    taskId?: Cuid2 | null;
 }
 
 /** `GET /v0/agents/:agentId/mode` */

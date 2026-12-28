@@ -12,11 +12,11 @@ import type {
 /*
  * The reader's reads of agent conversations (docs/sidebar-folders-mentions-presence.md, 3.3).
  *
- * A read carries no version, so the store counts what it hears: a
+ * A read carries no version, so the store remembers what it hears: a
  * `conversation.read.updated` heard after a listing started is newer than
  * what that listing says of the same conversation, and keeps its place when
- * the listing lands. The listing is read whole again on every bootstrap,
- * reconcile and reconnection after a drop.
+ * the listing lands. Sidebar bootstraps carry the first page of mentions.
+ * A later reconcile or a connection gap reads the same scope again.
  */
 
 const EVENTS = ["conversation.read.updated"] as const;
@@ -76,22 +76,31 @@ function readSame(left: HappyAgentConversationRead, right: HappyAgentConversatio
     );
 }
 
-/** `GET /v0/conversation-reads`, every page; `null` on a server without it. */
+interface FirstPage {
+    readonly reads: readonly HappyAgentConversationRead[];
+    readonly complete: boolean;
+}
+
+/** Continue the bootstrap page, or read from the start. `null` on a server without reads. */
 async function readsList(
     request: HappyCloudRequest,
     signal: AbortSignal,
+    mentionsOnly: boolean,
+    first?: FirstPage,
 ): Promise<HappyAgentConversationRead[] | null> {
-    const reads: HappyAgentConversationRead[] = [];
-    let after: string | undefined;
+    const reads = [...(first?.reads ?? [])];
+    if (first?.complete) return reads;
+    let after = reads.at(-1)?.agentId;
     for (;;) {
         let page: Record<string, unknown> | undefined;
+        const query = new URLSearchParams();
+        if (mentionsOnly) query.set("mentionsOnly", "true");
+        if (after !== undefined) query.set("after", after);
         try {
             page = recordOf(
                 await request(
                     "GET",
-                    after === undefined
-                        ? "v0/conversation-reads"
-                        : `v0/conversation-reads?after=${encodeURIComponent(after)}`,
+                    query.size === 0 ? "v0/conversation-reads" : `v0/conversation-reads?${query}`,
                     undefined,
                     undefined,
                     signal,
@@ -124,11 +133,15 @@ export function conversationReadsStoreCreate(deps: {
     };
     let following: AbortController | undefined;
     let disposed = false;
-    /** Counts what was heard; an event's count is kept per conversation. */
-    let tick = 0;
-    const heardAt = new Map<string, number>();
-    /** The listing being read, for the follow whose signal it runs under. */
-    let listing: { signal: AbortSignal; again: boolean; done: Promise<void> } | undefined;
+    let mentionsOnly = false;
+    let listing:
+        | {
+              signal: AbortSignal;
+              cancel: AbortController;
+              heard: Set<string>;
+              again: boolean;
+          }
+        | undefined;
 
     const publish = (next: Partial<HappyAgentConversationReadsSnapshot>): void => {
         const merged = { ...snapshot, ...next };
@@ -139,30 +152,41 @@ export function conversationReadsStoreCreate(deps: {
     };
 
     const adopt = (read: HappyAgentConversationRead): void => {
+        listing?.heard.add(read.agentId);
         const held = snapshot.reads.get(read.agentId);
+        if (mentionsOnly && read.mentions === 0) {
+            if (held === undefined) return;
+            const reads = new Map(snapshot.reads);
+            reads.delete(read.agentId);
+            publish({ reads });
+            return;
+        }
         if (held !== undefined && readSame(held, read)) return;
         const reads = new Map(snapshot.reads);
         reads.set(read.agentId, read);
         publish({ reads });
     };
 
-    const listRead = (signal: AbortSignal): Promise<void> => {
-        // One begun by a follow since stopped answers nobody; this follow reads its own.
-        if (listing?.signal === signal) {
+    const listRead = (following: AbortSignal, first?: FirstPage): void => {
+        if (listing?.signal === following && !first) {
             listing.again = true;
-            return listing.done;
+            return;
         }
+        // A new snapshot supersedes every page still in flight from the previous one.
+        listing?.cancel.abort();
         if (!happyAgentHealthCapability(sync.health(), "conversationMentions")) {
             publish({ availability: sync.health() === undefined ? "unknown" : "unsupported" });
-            return Promise.resolve();
+            return;
         }
-        const entry = { signal, again: false, done: Promise.resolve() };
-        entry.done = (async () => {
-            const started = tick;
+        const cancel = new AbortController();
+        const signal = AbortSignal.any([following, cancel.signal]);
+        const entry = { signal: following, cancel, heard: new Set<string>(), again: false };
+        listing = entry;
+        void (async () => {
             try {
                 const listed = await happyAgentSyncRead(
                     signal,
-                    () => readsList(request, signal),
+                    () => readsList(request, signal, mentionsOnly, first),
                     noop,
                 );
                 if (signal.aborted) return;
@@ -173,8 +197,7 @@ export function conversationReadsStoreCreate(deps: {
                 const reads = new Map<string, HappyAgentConversationRead>();
                 for (const read of listed) reads.set(read.agentId, read);
                 // What was heard after the listing started is newer than what it says.
-                for (const [agentId, at] of heardAt) {
-                    if (at <= started) continue;
+                for (const agentId of entry.heard) {
                     const heard = snapshot.reads.get(agentId);
                     if (heard === undefined) reads.delete(agentId);
                     else reads.set(agentId, heard);
@@ -188,10 +211,8 @@ export function conversationReadsStoreCreate(deps: {
             } finally {
                 if (listing === entry) listing = undefined;
             }
-            if (entry.again && !signal.aborted) await listRead(signal);
+            if (entry.again && !signal.aborted) listRead(following);
         })().catch(noop);
-        listing = entry;
-        return entry.done;
     };
 
     const followLoop = async (signal: AbortSignal): Promise<void> => {
@@ -199,14 +220,22 @@ export function conversationReadsStoreCreate(deps: {
         for await (const input of sync.follow({ signal, events: EVENTS })) {
             if (input.kind === "bootstrap" || input.kind === "reconcile") {
                 dropped = false;
-                void listRead(signal);
+                const initial = input.kind === "bootstrap" ? input.bootstrap : input.startup;
+                if (initial) mentionsOnly = initial.taskScope === "sidebar";
+                const first = initial?.conversationMentions;
+                listRead(
+                    signal,
+                    first
+                        ? { reads: first, complete: initial.conversationMentionsComplete === true }
+                        : undefined,
+                );
                 continue;
             }
             if (input.kind !== "update") continue;
             const update = input.update;
             if (update.kind === "disconnected" || update.kind === "state_lost") dropped = true;
             else if (update.kind === "connected") {
-                if (dropped) void listRead(signal);
+                if (dropped) listRead(signal);
                 dropped = false;
             } else if (update.kind === "event") {
                 const event = update.event as { readonly type: string; readonly payload: unknown };
@@ -214,13 +243,11 @@ export function conversationReadsStoreCreate(deps: {
                 if (snapshot.availability === "unsupported") continue;
                 const read = happyAgentConversationReadOf(recordOf(event.payload)?.read);
                 if (read === undefined) {
-                    void listRead(signal);
+                    listRead(signal);
                     continue;
                 }
-                tick += 1;
-                heardAt.set(read.agentId, tick);
                 adopt(read);
-                if (snapshot.availability !== "available") void listRead(signal);
+                if (snapshot.availability !== "available" && !listing) listRead(signal);
             }
         }
     };
