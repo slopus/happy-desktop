@@ -33,6 +33,13 @@ import {
 const CONNECTED = { connection: "connected", daemon: "ready", attempt: 0 } as const;
 const PANEL_CLOSED = { open: false, tabs: [] } as const;
 const MODELS_LOADING = { type: "loading" } as const;
+const AGENT_TITLES_EMPTY = new Map();
+const AGENT_TITLES = {
+    get: () => AGENT_TITLES_EMPTY,
+    subscribe: () => () => undefined,
+    request: () => undefined,
+    [Symbol.dispose]: () => undefined,
+};
 
 beforeAll(() => {
     // jsdom lays nothing out, so it has nothing to scroll into view.
@@ -120,6 +127,7 @@ function workspace(
     };
     return {
         get: () => snapshot,
+        agentTitles: () => AGENT_TITLES,
         deviceBridgeSupport: () => undefined,
         panel: {
             get: () => PANEL_CLOSED,
