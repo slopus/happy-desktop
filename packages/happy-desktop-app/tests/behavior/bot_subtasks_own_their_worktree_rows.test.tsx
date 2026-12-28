@@ -40,6 +40,13 @@ import {
 const CONNECTED = { connection: "connected", daemon: "ready", attempt: 0 } as const;
 const PANEL_CLOSED = { open: false, tabs: [] } as const;
 const MODELS_LOADING = { type: "loading" } as const;
+const AGENT_TITLES_EMPTY = new Map();
+const AGENT_TITLES = {
+    get: () => AGENT_TITLES_EMPTY,
+    subscribe: () => () => undefined,
+    request: () => undefined,
+    [Symbol.dispose]: () => undefined,
+};
 
 const conversation = (id: string, title: string) => ({
     id,
@@ -156,6 +163,7 @@ function workspace(actions: {
     };
     return {
         get: () => snapshot,
+        agentTitles: () => AGENT_TITLES,
         deviceBridgeSupport: () => undefined,
         conversationsRetained: HAPPY_AGENT_RETAINED_CONVERSATIONS_NONE,
         panel: {
