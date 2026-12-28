@@ -1,5 +1,6 @@
 import { afterEach, it, expect, vi } from "vitest";
-import { desktopCloudNetworkWatch, desktopCloudStreamWatch } from "./desktopCloudNetwork";
+import { cloudStreamWatch } from "../shared/cloudStreamWatch";
+import { desktopCloudNetworkWatch } from "./desktopCloudNetwork";
 import { desktopCloudOutgoingRead } from "./desktopCloudJournal";
 
 afterEach(() => vi.useRealTimers());
@@ -8,7 +9,7 @@ it("counts comment heartbeats with jitter but cancels a silent stream", async ()
     vi.useFakeTimers();
     const cancel = vi.fn();
     let source!: ReadableStreamDefaultController<Uint8Array>;
-    const response = desktopCloudStreamWatch(
+    const response = cloudStreamWatch(
         new Response(
             new ReadableStream<Uint8Array>({
                 start(controller) {

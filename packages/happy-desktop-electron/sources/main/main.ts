@@ -27,6 +27,7 @@ import { randomUUID } from "node:crypto";
 import { homedir, hostname, userInfo } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { cloudNetworkCreate } from "./cloudNetwork";
 import { DesktopRuntime } from "./desktopRuntime";
 import { desktopQuitListen } from "./desktopQuit";
 import { happyAgentDaemonPathsResolve } from "./happyAgentDaemonClient";
@@ -549,10 +550,10 @@ const serverOAuthRedirect = new URL(serverOAuthRedirectUri);
 const installId = happyCloudInstallIdRead(join(app.getPath("userData"), "install-id"));
 // The renderer's private happy-agent PAC must never decide how to reach Cloud.
 // This in-memory session follows Chromium's live system proxy configuration.
-const cloudSession = () => electronSession.fromPartition("happy-cloud", { cache: false });
-const cloudProxyResolve = (url: string) => cloudSession().resolveProxy(url);
-const cloudFetch: typeof fetch = (input, init) =>
-    cloudSession().fetch(input instanceof URL ? input.href : input, init);
+const cloudNetwork = cloudNetworkCreate((name) =>
+    electronSession.fromPartition(name, { cache: false }),
+);
+const cloudFetch = cloudNetwork.fetch;
 const cloudDevice = happyCloudDeviceCreate(app.getVersion(), cloudFetch, installId);
 const cloudAccounts = happyCloudAccountsCreate({
     path: join(app.getPath("userData"), "happy-cloud-accounts.bin"),
@@ -1294,7 +1295,7 @@ async function artifactSessionStart(): Promise<void> {
     const sites = artifactSitesCreate({
         codeModuleRead: () => readFile(join(dirname, "artifact-code", "code.js")),
         happyCloud: (connectionId) =>
-            happyCloudArtifactClient(connectionId, serverSessions, cloudFetch),
+            happyCloudArtifactClient(connectionId, serverSessions, cloudNetwork.pageFetch),
     });
     artifactNetworkProxy = await artifactNetworkProxyCreate().catch(() => undefined);
     artifactGuests = new ArtifactGuests(sites);
@@ -2341,7 +2342,7 @@ void app
                           connectionId,
                       );
             },
-            cloudProxyResolve,
+            cloudNetwork.resolveProxy,
         );
         htmlPreviewProxy = await htmlPreviewProxyCreate();
         await htmlPreviewSessionConfigure();
@@ -2460,7 +2461,7 @@ void app
                           happyCloudBrowser: happyCloudBrowserCreate({
                               remote: serverSessions,
                               fetch: cloudFetch,
-                              resolveProxy: cloudProxyResolve,
+                              resolveProxy: cloudNetwork.resolveProxy,
                           }),
                       }
                     : {}),

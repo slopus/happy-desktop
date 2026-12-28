@@ -94,6 +94,8 @@ export interface HappyAgentRemoteAuthorization {
     rosterSeen?(servers: ReadonlyMap<string, string>): void;
 }
 
+/** How long the local Happy Agent may take to list its connections. */
+const ROSTER_READ_MS = 15_000;
 /**
  * Roster reads in flight, by daemon socket. A request joins one already on
  * its way but never reuses a finished one, so each attach checks a roster read
@@ -291,7 +293,12 @@ export class HappyAgentDaemonClient {
         const pending = rosterReads.get(this.socketPath);
         if (pending) return pending;
         const read = this.#host
-            .json<ConnectionListResponse>({ method: "GET", path: "v0/connections" })
+            .json<ConnectionListResponse>({
+                method: "GET",
+                path: "v0/connections",
+                // Every caller shares this read, and sign-in refreshes wait on it.
+                signal: AbortSignal.timeout(ROSTER_READ_MS),
+            })
             .then(({ connections }) => {
                 const servers = new Map<string, string>();
                 for (const connection of connections) {

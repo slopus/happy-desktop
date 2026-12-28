@@ -26,6 +26,8 @@ const REFRESH_AT_LIFETIME = 0.8;
  * the server makes its tokens; one that expires first is refreshed on demand.
  */
 const REFRESH_MIN_MS = 10_000;
+/** How long a refresh may go unanswered. Every request to its server waits on it. */
+const REFRESH_ANSWER_MS = 15_000;
 /** A refresh that could not reach the server is tried again after this long, doubling. */
 const REFRESH_RETRY_MIN_MS = 5_000;
 const REFRESH_RETRY_MAX_MS = 5 * 60_000;
@@ -261,7 +263,10 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
             const send = direct?.servers().has(connectionId)
                 ? (direct.refreshFetch ?? deps.fetch)
                 : deps.fetch;
-            const response = await send(input, init);
+            const response = await send(input, {
+                ...init,
+                signal: AbortSignal.timeout(REFRESH_ANSWER_MS),
+            });
             if (response.status >= 500 || response.status === 429)
                 throw new TypeError(`The sign-in server answered ${String(response.status)}.`);
             return response;
