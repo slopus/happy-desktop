@@ -78,6 +78,7 @@ export function HappyAgentDebugLogPanel(props: HappyAgentDebugLogPanelProps) {
                     }
                     description={words.retained({ count })}
                     label={words.theLog}
+                    setting="state-log"
                 />
             </div>
         </HappyAgentSettingsSection>

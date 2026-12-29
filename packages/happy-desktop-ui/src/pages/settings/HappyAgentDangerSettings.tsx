@@ -27,6 +27,7 @@ export function HappyAgentDangerSettings(props: HappyAgentDangerSettingsProps) {
         <>
             <HappyAgentSettingsSection
                 description={words.deleteServerDescription}
+                setting="delete-server"
                 title={words.deleteServer}
             >
                 <Box className="happy-agent-members__actions">

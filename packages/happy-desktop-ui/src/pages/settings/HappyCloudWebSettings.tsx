@@ -25,6 +25,7 @@ export function HappyCloudWebSettings(props: HappyCloudWebSettingsProps) {
                     }
                     description={words.switchServerDescription}
                     label={`@${props.serverName}`}
+                    setting="switch-server"
                 />
             ) : null}
             <FormRow
@@ -39,6 +40,7 @@ export function HappyCloudWebSettings(props: HappyCloudWebSettingsProps) {
                         : words.signOutComputerDescription
                 }
                 label={props.onServerSwitch ? t().common.action.signOut : `@${props.serverName}`}
+                setting="sign-out"
             />
         </HappyAgentSettingsSection>
     );

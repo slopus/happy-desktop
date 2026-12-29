@@ -378,8 +378,13 @@ export function HappyAgentSettingsFlowPage() {
             <Screen id="experimental" number="13" screen="13-experimental">
                 <HappyAgentExperimentalSettings
                     features={[
-                        { id: "inbox", label: "Inbox", enabled: true },
-                        { id: "voice", label: "Voice calls", enabled: false },
+                        { id: "inbox", label: "Inbox", enabled: true, setting: "inbox" },
+                        {
+                            id: "voice",
+                            label: "Voice calls",
+                            enabled: false,
+                            setting: "voice-calls",
+                        },
                     ]}
                     onFeatureChange={noop}
                 />

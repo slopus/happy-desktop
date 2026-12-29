@@ -87,6 +87,7 @@ export function HappyAgentAutoJoinSettings(
                 description={props.description}
                 htmlFor={id}
                 label={props.label}
+                setting={props.entity === "task" ? "auto-join-tasks" : "auto-join-surfaces"}
             />
         </>
     );

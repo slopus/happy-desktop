@@ -74,6 +74,7 @@ export function HappyAgentFileTierSettings<TierId extends string>(
                     }
                     description={words.tiersDescription}
                     label={words.tiers}
+                    setting="add-file-tier"
                 />
             </HappyAgentSettingsSection>
             {props.tiers.length === 0 ? (
@@ -86,6 +87,7 @@ export function HappyAgentFileTierSettings<TierId extends string>(
             ) : (
                 <HappyAgentSettingsSection
                     description={words.inOrderDescription}
+                    setting="file-tier-order"
                     title={words.inOrder}
                 >
                     {props.tiers.map((tier, index) => (

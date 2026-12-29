@@ -32,7 +32,6 @@ import {
     type HappyLink,
     type HappyLinkMatch,
     type HappyReference,
-    type HappySettingsPage,
 } from "happy-desktop-state";
 import { t } from "happy-desktop-i18n";
 
@@ -451,17 +450,22 @@ function linkHere(link: HappyLink, references: MessageReferences | undefined): b
     return link.instanceId === undefined || link.instanceId === references?.instanceId;
 }
 
-/** The settings page a `happy://` address names here, or nothing for any other link. */
+/**
+ * The settings page a `happy://` address names here, with the setting it names on it, as
+ * `general?setting=theme`, or nothing for any other link.
+ */
 export function messageSettingsPageFromHref(
     href: string | undefined,
     references: MessageReferences | undefined,
-): HappySettingsPage | string | undefined {
+): string | undefined {
     const here = messageHrefHere(href, references);
     if (here === undefined) return undefined;
     const link = parseHappyUrl(here);
     if (link === undefined)
         return happyAgentProviderAddPageOf(here) ?? happyAgentComputerMonitorPageOf(here);
-    return link.type === "settings" && linkHere(link, references) ? link.page : undefined;
+    return link.type === "settings" && linkHere(link, references)
+        ? formatHappySettingsUrl(link.page, link.setting).slice("happy://settings/".length)
+        : undefined;
 }
 
 /**
@@ -673,7 +677,7 @@ export function messageReferencesResolve(
             if (link.type === "settings") {
                 const label =
                     labelEscape(match.label) || t().conversation.messageReferences.settings;
-                const href = formatHappySettingsUrl(link.page);
+                const href = formatHappySettingsUrl(link.page, link.setting);
                 return match.display === "button"
                     ? `[${label}](${href} "button")`
                     : `[${label}](${href})`;

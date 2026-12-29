@@ -45,7 +45,9 @@ import type {
     UsageAnalyticsStore,
 } from "happy-desktop-state";
 import {
-    HAPPY_SETTINGS_PAGES,
+    formatHappySettingsUrl,
+    parseHappyUrl,
+    type HappySettingsPage,
     EXPERIMENTAL_FEATURES,
     HAPPY_AGENT_CHANGE_TIERS_MAX,
     HAPPY_AGENT_INSTRUCTIONS_MAX_BYTES,
@@ -78,6 +80,7 @@ import {
     type HappyAgentCloudUsageSnapshot,
     type HappyAgentCloudUsageStore,
     happyAgentPoliciesStoreNoop,
+    type ExperimentalFeature,
     happyAgentRepositoriesStoreNoop,
     happyAgentPluginsStoreNone,
     happyAgentSkillsStoreNone,
@@ -175,6 +178,8 @@ import {
     HappyAgentProfileSettings,
     HappyAgentSecretSettings,
     HappyAgentSettingsShell,
+    type HappyAgentLinkedSetting,
+    type HappyAgentSettingId,
     HappyAgentTaskSettings,
     HappyAgentSurfaceSettings,
     GptLiveSettings,
@@ -263,8 +268,8 @@ type HappyAgentSettingsCategoryGroup = "server" | "agents" | "admin" | "advanced
  */
 export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly (Omit<
     HappyAgentSettingsCategory,
-    "label" | "group"
-> & { readonly group?: HappyAgentSettingsCategoryGroup })[] = [
+    "id" | "label" | "group"
+> & { readonly id: HappySettingsPage; readonly group?: HappyAgentSettingsCategoryGroup })[] = [
     // Listed in blocks of like things, the everyday ones first and unheaded.
     { icon: "settings", id: "general", tone: "gray" },
     // Local author identity and the optional WorkOS account share one category.
@@ -378,6 +383,14 @@ function happyAgentSettingsCategoryOf(
 
 export const HAPPY_AGENT_SETTINGS_DEFAULT_CATEGORY = "general";
 
+/** Each unfinished feature's switch as an individual setting; Voice calls is on the Voice page. */
+const EXPERIMENT_SETTINGS: Readonly<
+    Record<Exclude<ExperimentalFeature, "voice">, HappyAgentSettingId>
+> = {
+    inbox: "inbox",
+    genuiFormsPreview: "genui-forms-preview",
+};
+
 /** The Admin group's categories, listed and opened only for a server's owners. */
 const ADMIN_CATEGORIES: ReadonlySet<string> = new Set(["administration", "danger"]);
 
@@ -388,15 +401,12 @@ export const HAPPY_AGENT_SETTINGS_MOVED_CATEGORIES: Readonly<Record<string, stri
     // Team servers are added and removed by asking the Chief of Staff now.
     servers: "general",
     onboarding: "administration",
-    // Agents link to `happy://settings/policy`, which the published link
-    // grammar names; the page itself is Policies.
+    // Links already written name these pages as they once were.
     policy: "policies",
+    roles: "teams",
+    computes: "compute",
+    mcp: "plugins",
 };
-
-/**
- * The category a `happy://settings/<page>` link opens here, or nothing when
- * this window has no such page. Import lives on the Inference page.
- */
 
 /**
  * When a platform or device choice decides the theme instead of the default,
@@ -435,7 +445,12 @@ function appearanceSourceProps(appearance: AppearanceSnapshot): { appearanceSour
     };
 }
 
-export function happyAgentSettingsSectionOf(page: string): string | undefined {
+/**
+ * The category a `happy://settings/<page>` link opens here, or nothing when
+ * this window has no such page. Import lives on the Inference page.
+ */
+export function happyAgentSettingsSectionOf(address: string): string | undefined {
+    const page = settingsLinkOf(address)?.page ?? address;
     const section =
         page === "providers/import" || happyAgentProviderAddLinkParse(page) !== undefined
             ? "providers"
@@ -443,6 +458,17 @@ export function happyAgentSettingsSectionOf(page: string): string | undefined {
               ? "compute"
               : (HAPPY_AGENT_SETTINGS_MOVED_CATEGORIES[page] ?? page);
     return happyAgentSettingsCategoryExists(section) ? section : undefined;
+}
+
+/** The page and setting a listed `happy://settings/<address>` link names. */
+function settingsLinkOf(address: string) {
+    const link = parseHappyUrl(`happy://settings/${address}`);
+    return link?.type === "settings" ? link : undefined;
+}
+
+/** The setting a `happy://settings/<address>` link names on its page. */
+export function happyAgentSettingsSettingOf(address: string): string | undefined {
+    return settingsLinkOf(address)?.setting;
 }
 
 /**
@@ -764,6 +790,8 @@ export interface AppHappyAgentSettingsViewProps {
     consoleWatch?: ConsoleWatchStore;
     profiler?: AppHappyAgentProfilerStore;
     happyAgents: AppHappyAgentDirectoryStore;
+    /** The setting a link opened this page on. */
+    linkedSetting?: HappyAgentLinkedSetting;
     onClose(): void;
     onCategorySelect(id: string): void;
     /** Opens a person's profile on a Happy Cloud server. */
@@ -1456,11 +1484,9 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     const subpageHeading = teamHeading ?? pluginHeading ?? computerMonitorHeading;
     // A skill's page is a page inside Skills, its files beside the one shown.
     const skillHeading = section === "skills" ? appSkillsHeading(skills, skillsStore) : undefined;
-    // A page agents link to, `happy://settings/<page>`, is shared by that link.
+    // Every page is shared by its link, `happy://settings/<page>`.
     const settingsShares = host?.session?.shares?.();
-    const settingsPage = (HAPPY_SETTINGS_PAGES as readonly string[]).includes(section)
-        ? section
-        : undefined;
+    const settingsPage = HAPPY_AGENT_SETTINGS_CATEGORIES.find(({ id }) => id === section)?.id;
     const settingsTitle =
         categories.find((category) => category.id === section)?.label ?? t().common.word.settings;
     // The shell every category stands in.
@@ -1474,7 +1500,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                               settingsShares.shareOpen({
                                   kind: "settings",
                                   title: settingsTitle,
-                                  url: `happy://settings/${settingsPage}`,
+                                  url: formatHappySettingsUrl(settingsPage),
                               })
                           }
                       />
@@ -1502,6 +1528,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         windowTrafficLights: windowState.trafficLights,
         connectionRail: windowState.connectionRail,
         sidebarWidth: props.sidebarVisibility?.get().width,
+        ...(props.linkedSetting ? { linkedSetting: props.linkedSetting } : {}),
     };
     const page = (
         <HappyAgentSettingsShell
@@ -1536,6 +1563,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                             (feature) => ({
                                 ...feature,
                                 enabled: experiments[feature.id],
+                                setting: EXPERIMENT_SETTINGS[feature.id],
                             }),
                         ),
                     ]}

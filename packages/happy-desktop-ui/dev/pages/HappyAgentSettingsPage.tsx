@@ -999,8 +999,13 @@ export function HappyAgentSettingsBlueprintPage() {
                 >
                     <HappyAgentExperimentalSettings
                         features={[
-                            { id: "inbox", label: "Inbox", enabled: false },
-                            { id: "voice", label: "Voice calls", enabled: false },
+                            { id: "inbox", label: "Inbox", enabled: false, setting: "inbox" },
+                            {
+                                id: "voice",
+                                label: "Voice calls",
+                                enabled: false,
+                                setting: "voice-calls",
+                            },
                         ]}
                         onFeatureChange={noop}
                     />

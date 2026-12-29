@@ -65,6 +65,7 @@ export function HappyAgentDevicesSettings(props: HappyAgentDevicesSettingsProps)
                             description={phoneConnect.detail}
                             icon={<IconTile ionicon="phone-portrait-outline" tone="green" />}
                             label={words.connect}
+                            setting="connect-phone"
                         />
                     </HappyAgentSettingsGroup>
                 </HappyAgentSettingsSection>

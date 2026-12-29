@@ -2115,6 +2115,8 @@ export {
     type GenUiTeamComputersHost,
 } from "./genUi/GenUiArtifact";
 export type { GenUiInlineHost } from "./pages/artifacts/genUiInlineHost";
+export { HAPPY_AGENT_SETTING_IDS, type HappyAgentSettingId } from "./happyAgentSettingIds";
+export type { HappyAgentLinkedSetting } from "./happyAgentSettingLink";
 export { messageSettingsPageFromHref } from "./messageReferences";
 export {
     GenUiMessage,

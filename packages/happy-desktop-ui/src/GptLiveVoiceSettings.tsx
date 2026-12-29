@@ -91,6 +91,7 @@ export function GptLiveVoiceSettings(props: GptLiveVoiceSettingsProps) {
                     }
                     description={props.controllerNotice ?? words.controllerDescription}
                     label={words.model}
+                    setting="voice-model"
                 />
                 {props.speed ? (
                     <FormRow
@@ -115,12 +116,14 @@ export function GptLiveVoiceSettings(props: GptLiveVoiceSettingsProps) {
                         }
                         description={props.speedDefault ? words.speedDefault : words.speedCost}
                         label={words.speedLabel}
+                        setting="voice-speed"
                     />
                 ) : null}
             </HappyAgentSettingsSection>
             <HappyAgentSettingsSection
                 description={words.promptDescription}
                 rows="cards"
+                setting="voice-prompt"
                 title={words.voicePrompt}
             >
                 <div className="happy-gpt-live-voice-settings__prompt">

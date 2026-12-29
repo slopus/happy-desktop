@@ -50,6 +50,7 @@ export function HappyAgentStateSettings(props: HappyAgentStateSettingsProps) {
                     props.onPathWrite ? words.savedToFile({ count }) : words.heldInMemory({ count })
                 }
                 label={words.everySnapshot}
+                setting="raw-state"
             />
         </HappyAgentSettingsSection>
     );

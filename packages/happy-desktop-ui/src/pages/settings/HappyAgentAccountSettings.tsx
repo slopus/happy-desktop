@@ -37,6 +37,7 @@ export function HappyAgentAccountSettings(props: HappyAgentAccountSettingsProps)
                 <FormRow
                     icon={<IconTile ionicon="person-circle-outline" tone="blue" />}
                     label={words.label}
+                    setting="happy-account"
                     description={accountDescription(props)}
                     control={
                         <Button

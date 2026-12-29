@@ -49,10 +49,12 @@ export function GptLiveSettings(props: GptLiveSettingsProps) {
                     }
                     htmlFor={switchId}
                     label={t().conversation.gptLive.voiceCalls}
+                    setting="voice-calls"
                 />
                 {props.enabled || props.accountsVisible ? (
                     <FormRow
                         label={t().conversation.gptLive.account}
+                        setting="voice-account"
                         description={
                             props.accounts?.find((account) => account.id === props.accountId)
                                 ?.kind === "api"

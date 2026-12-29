@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
 import { SegmentedControl } from "../../SegmentedControl";
+import type { HappyAgentSettingId } from "../../happyAgentSettingIds";
+import { useHappyAgentSettingElement } from "../../happyAgentSettingLink";
 import { Select, type SelectOption } from "../../Select";
 import { Spinner } from "../../Spinner";
 import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
@@ -114,6 +116,7 @@ export function HappyAgentVersionsSettings(props: HappyAgentVersionsSettingsProp
     const serverShown = serverAgent || props.cluster !== undefined;
     const agent = props.agent;
     const words = t().settingsGeneral.versions;
+    const channelElement = useHappyAgentSettingElement("release-channel");
     const agentRow = agent ? (
         <VersionRow
             line={agentLine(props)}
@@ -138,6 +141,7 @@ export function HappyAgentVersionsSettings(props: HappyAgentVersionsSettingsProp
                 ) : undefined
             }
             scope={words.thisComputer}
+            setting="happy-agent-version"
             version={
                 agent.managed ? agent.installedVersion : (agent.runningVersion ?? words.external)
             }
@@ -146,7 +150,7 @@ export function HappyAgentVersionsSettings(props: HappyAgentVersionsSettingsProp
     return (
         <HappyAgentSettingsSection title={words.title}>
             {onPreviewUpdatesChange || props.onUpdatesCheck ? (
-                <Box className="happy-agent-versions__channel">
+                <Box className="happy-agent-versions__channel" {...channelElement}>
                     <Box className="happy-agent-versions__channel-text">
                         {onPreviewUpdatesChange ? (
                             <>
@@ -193,6 +197,7 @@ export function HappyAgentVersionsSettings(props: HappyAgentVersionsSettingsProp
                     )}
                     name={words.renderer}
                     scope={words.allServers}
+                    setting="renderer-version"
                     version={props.renderer.version}
                 />
             ) : null}
@@ -205,6 +210,7 @@ export function HappyAgentVersionsSettings(props: HappyAgentVersionsSettingsProp
                     )}
                     name={words.nativeApp}
                     scope={words.allServers}
+                    setting="native-app-version"
                     version={props.native.version}
                 />
             ) : null}
@@ -222,6 +228,7 @@ export function HappyAgentVersionsSettings(props: HappyAgentVersionsSettingsProp
                     }}
                     name={words.cluster}
                     scope={words.thisServerScope}
+                    setting="cluster-version"
                     version={props.cluster.version}
                 />
             ) : null}
@@ -247,11 +254,17 @@ function VersionRow(props: {
     name: string;
     picker?: ReactNode;
     scope: string;
+    setting: HappyAgentSettingId;
     version: string | undefined;
 }) {
     const { line } = props;
+    const settingElement = useHappyAgentSettingElement(props.setting);
     return (
-        <Box className="happy-agent-versions__row" data-happy-desktop-ui="happy-agent-versions-row">
+        <Box
+            className="happy-agent-versions__row"
+            data-happy-desktop-ui="happy-agent-versions-row"
+            {...settingElement}
+        >
             <Box className="happy-agent-versions__head">
                 <span className="happy-agent-versions__name">{props.name}</span>
                 <span className="happy-agent-versions__tag">{props.scope}</span>

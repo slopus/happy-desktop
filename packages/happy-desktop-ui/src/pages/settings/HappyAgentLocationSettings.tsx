@@ -72,6 +72,7 @@ export function HappyAgentLocationSettings(props: HappyAgentLocationSettingsProp
                     description={props.unavailable ?? words.profileDescription}
                     htmlFor={`${id}-profile`}
                     label={words.profile}
+                    setting="show-location"
                 />
                 {device ? (
                     <FormRow
@@ -90,6 +91,7 @@ export function HappyAgentLocationSettings(props: HappyAgentLocationSettingsProp
                         description={words.deviceDescription}
                         htmlFor={`${id}-device`}
                         label={words.device}
+                        setting="share-device-location"
                     />
                 ) : null}
             </HappyAgentSettingsGroup>

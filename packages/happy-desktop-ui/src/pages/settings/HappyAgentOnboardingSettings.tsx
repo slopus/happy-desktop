@@ -4,6 +4,7 @@ import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
 import { FormRow } from "../../FormRow";
+import type { HappyAgentSettingId } from "../../happyAgentSettingIds";
 import { SegmentedControl } from "../../SegmentedControl";
 import { Select } from "../../Select";
 import { Spinner } from "../../Spinner";
@@ -21,6 +22,8 @@ export interface HappyAgentOnboardingStepRow {
     /** Whether the reader may change it; otherwise it is shown, never offered. */
     readonly editable: boolean;
     readonly saving: boolean;
+    /** The step as an individual setting; absent on one this build does not know. */
+    readonly setting?: HappyAgentSettingId | undefined;
 }
 
 /** How long a task everyone has left waits before it is archived, as Administration shows it. */
@@ -181,6 +184,7 @@ export function HappyAgentOnboardingSettings(props: HappyAgentOnboardingSettings
                         }
                         description={props.server.name}
                         label={t().app.iconPicker.title}
+                        setting="server-icon"
                     />
                 </HappyAgentSettingsSection>
             ) : null}
@@ -217,6 +221,7 @@ export function HappyAgentOnboardingSettings(props: HappyAgentOnboardingSettings
                             description={step.description}
                             key={step.id}
                             label={step.label}
+                            setting={step.setting}
                         />
                     ))}
                 </HappyAgentSettingsSection>
@@ -246,6 +251,7 @@ export function HappyAgentOnboardingSettings(props: HappyAgentOnboardingSettings
                         description={words.archiveAfterDescription}
                         htmlFor="happy-agent-settings-task-auto-archive"
                         label={words.archiveAfter}
+                        setting="task-auto-archive"
                     />
                 </HappyAgentSettingsSection>
             ) : null}

@@ -73,6 +73,7 @@ export function HappyAgentInstructionsSettings(props: HappyAgentInstructionsSett
         <HappyAgentSettingsSection
             description={active.description}
             rows="cards"
+            setting="global-files"
             title={words.globalFiles}
         >
             {tabs}
