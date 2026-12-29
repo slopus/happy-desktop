@@ -30,34 +30,37 @@ enough to keep the card's foot in sight. Once found, they stay to the end of
 the card's life, so the card grows once.
 
 "Connect this Mac" has no rows: its words say why, in full, in a band of 60px
-that holds three lines (`whyFull`). It is 200px in every state.
+that holds three lines (`whyFull`). It is 208px in every state.
 
-A payment step's card (a card, credit) has no status line while it stands
-open: it is 136px, and 160px once it has something to say (Stripe's page is
-open, it failed, it is done or skipped). The status band glides open the same
-way, under the buttons, which do not move.
+A payment step's card (a card, credit) says nothing in its status line while
+it stands open, but the line keeps its room, so the card is 168px in every
+state. The line stands over the buttons: if it opened only once it had
+something to say (Stripe's page is open, it failed, it is done or skipped), it
+would push them down under the person's pointer.
 
 ## Anatomy
 
-One frame, four bands, always in this order. Two columns run through all of
+One frame, four bands, always in this order: whatever a card says comes before
+its buttons, which are the last thing in it. Two columns run through all of
 them: the **marks** (44px) and the **words** (12px after it).
 
-| Band               | Height     | Holds                                                                                                                                                                                                                                                                                                                                                              |
-| ------------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Header             | 44         | A 44×44 tile (radius 12) with one 20px glyph; the title, 17/24, weight 650; one line of why, 13/20, muted; up to three lines with `whyFull`. The same words in every state.                                                                                                                                                                                        |
-| Rows               | n × 56 + 1 | `StepCardRows`, reserved by count (`reserve`). Each `StepCardRow`: a mark in the marks column (glyph up to 24px), a label 14/20 weight 600, a detail 12/16, and an end box 96×28 that is always there. A rule over each row and one under the last.                                                                                                                |
-| Actions or summary | 36         | Open: `StepCardActions`, every way on or out at the card's right edge: Skip, words alone with no outline, the secondary, outlined, and the primary, the only filled one, always last (168px). No longer open: `StepCardSummary` in the same box. On the AI and code cards the status line stands in this box, left of the buttons (`note`), with no band under it. |
-| Status             | 20         | `StepCardStatus`, one line, 13/20, 8px under the actions. It says something on every card but an open payment step's.                                                                                                                                                                                                                                              |
+| Band               | Height     | Holds                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------ | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Header             | 44         | A 44×44 tile (radius 12) with one 20px glyph; the title, 17/24, weight 650; one line of why, 13/20, muted; up to three lines with `whyFull`. The same words in every state.                                                                                                                                                                                       |
+| Rows               | n × 56 + 1 | `StepCardRows`, reserved by count (`reserve`). Each `StepCardRow`: a mark in the marks column (glyph up to 24px), a label 14/20 weight 600, a detail 12/16, and an end box 96×28 that is always there. A rule over each row and one under the last.                                                                                                               |
+| Status             | 20         | `StepCardStatus`, one line, 13/20, over the actions. It says something on every card but an open payment step's, where its room is kept.                                                                                                                                                                                                                          |
+| Actions or summary | 36         | Open: `StepCardActions`, every way on or out at the card's right edge: Skip, words alone with no outline, the secondary, outlined, and the primary, the only filled one, always last (168px). No longer open: `StepCardSummary` in the same box. On the AI and code cards the status line stands in this box, left of the buttons (`note`), with no band over it. |
 
 - Frame: 1px edge (`--onboarding-panel-edge`) plus 19px padding, so content is
   20px from every side; radius 16, and 6 on the corners that join its run in
   the chat. Fill `--onboarding-panel`, shadow `0 8px 24px -16px
 var(--onboarding-panel-shadow)`: an agent bubble's own surface.
-- 16px between bands. The words column starts 76px from the frame's edge
+- 16px between bands, and 12px between the status line and the actions it
+  speaks for. The words column starts 76px from the frame's edge
   (20 + 44 + 12).
 - A step that is not rows (the phone's code to scan) uses `StepCardBody` with
   its own fixed height in the rows' place, and no rules.
-- Heights: no rows with `whyFull` 200px, one row 233px, two rows 289px, three rows 345px, the phone card 352px. Width 556px in
+- Heights: no rows with `whyFull` 208px, one row 241px, the phone and notifications cards 224px, a payment step's 168px. Width 556px in
   the chat (the 640px column, less its gutters and the face's lane).
 - Colour: onboarding roles only (`--onboarding-foreground`, `-muted`,
   `-panel`, `-panel-edge`, `-panel-shadow`, `-positive`, `-problem`, `-tag`,

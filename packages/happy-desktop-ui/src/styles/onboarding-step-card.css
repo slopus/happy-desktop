@@ -5,14 +5,14 @@
  *
  * The frame is 20px from its content on every side (`master-plans/11-design.md`):
  * the header's tile on the left and top, the rows' end boxes and Later's ink
- * on the right, the status line's ink at the bottom. Inside it, two columns:
+ * on the right, the buttons at the bottom. Inside it, two columns:
  * the marks, 44px wide, and the words, 12px after them.
  *
  * Band heights, top to bottom, with 16px between bands:
  *   header   44    the title's line and the why's
  *   rows     n×56  one rule over each row and one under the last (1px)
- *   actions  36    the buttons, or the summary that replaces them
- *   status   20    8px under the actions
+ *   status   20    its room is kept while it says nothing
+ *   actions  36    the buttons, or the summary that replaces them; 12px under the status
  */
 
 .happy-step-card {
@@ -24,9 +24,8 @@
     flex-direction: column;
     gap: 16px;
     min-width: 0;
-    /* The frame's edge is part of the inset: 1px of it, 19px of padding. The
-       last line's ink stops 4px short of its line box, which the bottom gives back. */
-    padding: 19px 19px 15px;
+    /* The frame's edge is part of the inset: 1px of it, 19px of padding. */
+    padding: 19px;
     border: 1px solid var(--onboarding-panel-edge);
     border-radius: var(--happy-peer-radius-top, 16px) var(--happy-peer-radius, 16px)
         var(--happy-peer-radius, 16px) var(--happy-peer-radius-bottom, 16px);
@@ -299,13 +298,14 @@
     opacity: 0.56;
 }
 
-/* ---- Footer: actions or summary, then status ---------------------------------- */
+/* ---- Footer: status, then actions or summary ---------------------------------- */
 
 .happy-step-card__footer {
     display: flex;
     flex: none;
     flex-direction: column;
-    gap: 8px;
+    /* Closer to the buttons it speaks for than the 16px to the band over it. */
+    gap: 12px;
     /* In the words' column. */
     padding-inline-start: calc(var(--happy-step-card-marks) + var(--happy-step-card-gutter));
 }
@@ -403,23 +403,6 @@
     color: var(--onboarding-muted);
     font-size: 13px;
     line-height: 20px;
-    /* Only a payment step's opens and closes; it glides as the rows band does. */
-    transition:
-        height 280ms cubic-bezier(0.2, 0, 0, 1),
-        margin-top 280ms cubic-bezier(0.2, 0, 0, 1);
-}
-
-/* Closed: the buttons over it end on the frame's inset, as the top does. */
-.happy-step-card__status[data-empty] {
-    height: 0;
-    margin-top: -4px;
-    overflow: hidden;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .happy-step-card__status {
-        transition-duration: 1ms;
-    }
 }
 
 .happy-step-card__status[data-tone="problem"] {
