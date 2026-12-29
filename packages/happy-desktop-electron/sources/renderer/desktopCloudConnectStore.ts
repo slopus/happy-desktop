@@ -1,4 +1,7 @@
-import { desktopCloudAccountGroupsCreate } from "./desktopCloudAccountGroups";
+import {
+    desktopCloudAccountGroupsCreate,
+    type DesktopCloudAccountGroup,
+} from "./desktopCloudAccountGroups";
 import {
     HAPPY_AGENT_NETWORK_FAILURE_CODES,
     happyCloudNetworkFailed,
@@ -378,7 +381,10 @@ export function desktopCloudConnectStoreCreate(input: {
     let showAccounts = false;
     let accountBusy = false;
     let accountError: string | undefined;
-    const groups = desktopCloudAccountGroupsCreate(cloud, () => publish());
+    const groups = desktopCloudAccountGroupsCreate(cloud, () => {
+        signInSettle();
+        publish();
+    });
     let groupTimer: ReturnType<typeof setInterval> | undefined;
     let selectedRevision: number | undefined;
     let opening = 0;
@@ -389,9 +395,14 @@ export function desktopCloudConnectStoreCreate(input: {
         const read = ++accountRead;
         const next = await accounts.get().catch(() => undefined);
         if (read !== accountRead) return;
-        if (!next && directory) return;
+        if (!next && directory) {
+            signInSettle();
+            publish();
+            return;
+        }
         directory = next ?? { profiles: [], protectedStorage: false };
-        if (showAccounts && flow.screen.kind === "signedOut") groups.sync(directory.profiles);
+        if ((showAccounts || signInCheck) && flow.screen.kind === "signedOut")
+            groups.sync(directory.profiles);
         if (
             accountId &&
             !directory.profiles.some(
@@ -400,6 +411,7 @@ export function desktopCloudConnectStoreCreate(input: {
         ) {
             send({ type: "sessionEnded" });
         }
+        signInSettle();
         publish();
     };
     // Each walk binds its directory operations to one account. A kept server
@@ -583,6 +595,16 @@ export function desktopCloudConnectStoreCreate(input: {
         | {
               readonly surface: DesktopCloudConnectSurface;
               readonly provider?: DesktopCloudConnectProvider;
+          }
+        | undefined;
+    // The account just signed in to, while its servers are read: the sign-in's own step
+    // stays on screen until they say whether it goes on to the chat or to the list.
+    let signInCheck:
+        | {
+              readonly id: string;
+              readonly surface: DesktopCloudConnectSurface;
+              readonly method?: CloudConnectSignInMethod;
+              readonly timer: ReturnType<typeof setTimeout>;
           }
         | undefined;
     const deviceHost = cloud.deviceSignIn;
@@ -828,6 +850,7 @@ export function desktopCloudConnectStoreCreate(input: {
             directory?.profiles.length &&
             view.kind !== "accounts" &&
             !accountBusy &&
+            !signInCheck &&
             !keptConnection
         )
             view = { ...view, switchAccounts: true };
@@ -1370,6 +1393,8 @@ export function desktopCloudConnectStoreCreate(input: {
     /** The sign-in's own step ends: its request and its browser are let go. */
     const signInReset = (): void => {
         signInLeft();
+        // Left before its servers answered: still a completed sign-in, without a list.
+        signInCheckEnd();
         signInWork = undefined;
         signInView = undefined;
         if (device) {
@@ -1585,22 +1610,66 @@ export function desktopCloudConnectStoreCreate(input: {
         publish();
     };
 
+    /** The sign-in just made is remembered and told, with whether its account had no server. */
+    const signInCheckEnd = (newAccount?: boolean): void => {
+        const check = signInCheck;
+        if (!check) return;
+        signInCheck = undefined;
+        clearTimeout(check.timer);
+        const { id, method } = check;
+        const email = directory?.profiles.find((profile) => profile.id === id)?.email;
+        memory?.remember({ ...(method ? { method } : {}), ...(email ? { email } : {}) });
+        report({
+            kind: "signInCompleted",
+            surface: check.surface,
+            ...(newAccount === undefined ? {} : { newAccount }),
+            ...(method ? { provider: method } : {}),
+        });
+    };
+
+    /** The accounts and their servers take the sign-in's place. */
+    const accountsShow = (): void => {
+        signInReset();
+        showAccounts = true;
+        publish();
+    };
+
+    /**
+     * Where the sign-in just made goes, once its account's servers are read. As in the shared
+     * flow, an account with no server starts its chat (or names its server, where the chat is
+     * off) and one with nothing but open chats goes on with the first. Any other, and one
+     * whose servers could not be read, is shown in the list.
+     */
+    const signInSettle = (): void => {
+        if (!signInCheck) return;
+        const group = groups.get(signInCheck.id);
+        if (group?.state === "loading") return;
+        if (group?.state !== "ready") return accountsShow();
+        const { servers } = group;
+        signInCheckEnd(servers.length === 0);
+        if (servers.length === 0) groupEnter(group);
+        else if (chatCall && servers.every((server) => server.onboardingChatOpen))
+            groupEnter(group, servers[0]);
+        else accountsShow();
+    };
+
     /** The account's session began: the flow reads its servers, and the sign-in is told then. */
     const signedIn = (method?: CloudConnectSignInMethod, id?: string): void => {
         if (accounts && !id)
             return signInSet({ kind: "failed", message: t().desktop.cloud.signInFailed });
-        if (accounts) {
+        if (accounts && id) {
             begun = undefined;
-            signInReset();
-            showAccounts = true;
             accountBusy = false;
-            const email = directory?.profiles.find((profile) => profile.id === id)?.email;
-            memory?.remember({ ...(method ? { method } : {}), ...(email ? { email } : {}) });
-            report({ kind: "signInCompleted", surface, ...(method ? { provider: method } : {}) });
-            // Stay on the directory while the new session reaches this window.
-            if (!directory?.profiles.length) directory = undefined;
+            // Read afresh: what an earlier sign-in of this account answered says nothing now.
+            groups.clear();
+            signInCheckEnd();
+            signInCheck = {
+                id,
+                surface,
+                ...(method ? { method } : {}),
+                timer: setTimeout(accountsShow, LIMIT_MS.load),
+            };
             void accountsRead();
-            publish();
             return;
         }
         accountId = id;
@@ -1621,6 +1690,8 @@ export function desktopCloudConnectStoreCreate(input: {
 
     /** A sign-in begins: told once per attempt, which then ends exactly one way. */
     const signInBegin = (provider?: DesktopCloudConnectProvider): void => {
+        // The list waits for this sign-in's end: the shell tells of the new account before that.
+        showAccounts = false;
         begun = { surface, ...(provider ? { provider } : {}) };
         report({ kind: "signInStarted", ...begun });
     };
@@ -1909,16 +1980,11 @@ export function desktopCloudConnectStoreCreate(input: {
         quiet = false;
         flowOpen(inPlace, OPENED);
     };
-    // A deliberate row or create action is the only way from a read-only
-    // group into CloudFlow. Seed its existing list state without an implicit
-    // load, which would otherwise create a chat for an empty account.
-    const groupOpen = (id: string, serverId?: string) => {
-        const group = groups.get(id);
-        if (!group || group.state !== "ready" || view?.kind !== "accounts" || accountBusy) return;
-        const server = group.servers.find((item) => item.id === serverId);
-        if (serverId !== undefined && !server) return;
+    // From a group into CloudFlow, on one of its servers or a new one. Seed its
+    // existing list state, whose servers were just read.
+    const groupEnter = (group: DesktopCloudAccountGroup, server?: HappyCloudServer): void => {
         const { owner, servers } = group;
-        accountId = id;
+        accountId = owner.id;
         selectedRevision = owner.revision;
         showAccounts = false;
         accountSeen = true;
@@ -1939,6 +2005,15 @@ export function desktopCloudConnectStoreCreate(input: {
         signInReset();
         flow = { ...flow, screen: { kind: "list", home, reload: undefined } };
         send(server ? { type: "serverTapped", server: server.name } : { type: "createTapped" });
+    };
+    // On the list itself only a deliberate row or create action enters: an
+    // account saved with no server never makes one just by being shown.
+    const groupOpen = (id: string, serverId?: string) => {
+        const group = groups.get(id);
+        if (!group || group.state !== "ready" || view?.kind !== "accounts" || accountBusy) return;
+        const server = group.servers.find((item) => item.id === serverId);
+        if (serverId !== undefined && !server) return;
+        groupEnter(group, server);
     };
     return {
         ...(picture ? { picture } : {}),

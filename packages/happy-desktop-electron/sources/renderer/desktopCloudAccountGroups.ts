@@ -1,7 +1,7 @@
 import type { DesktopHappyCloud, DesktopHappyCloudProfile } from "../shared/desktopContract";
 import type { HappyCloudServer } from "../shared/happyCloud";
 
-interface Group {
+export interface DesktopCloudAccountGroup {
     readonly owner: DesktopHappyCloudProfile;
     state: "loading" | "failed" | "expired" | "ready";
     servers: readonly HappyCloudServer[];
@@ -14,8 +14,8 @@ interface Group {
 /** Independent, read-only directory requests. A session replacement or a new visit
  * replaces the group object, so even a delayed picture cannot cross visits. */
 export function desktopCloudAccountGroupsCreate(cloud: DesktopHappyCloud, changed: () => void) {
-    const groups = new Map<string, Group>();
-    const load = async (group: Group) => {
+    const groups = new Map<string, DesktopCloudAccountGroup>();
+    const load = async (group: DesktopCloudAccountGroup) => {
         const { owner } = group;
         if (!owner.signedIn || group.pending || !cloud.serversRead) return;
         group.pending = true;
@@ -66,7 +66,7 @@ export function desktopCloudAccountGroupsCreate(cloud: DesktopHappyCloud, change
             }
             for (const owner of profiles) {
                 if (groups.has(owner.id)) continue;
-                const group: Group = {
+                const group: DesktopCloudAccountGroup = {
                     owner,
                     state: owner.signedIn ? "loading" : "expired",
                     servers: [],
