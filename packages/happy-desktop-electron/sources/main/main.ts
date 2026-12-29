@@ -1324,6 +1324,16 @@ function artifactSessionGet() {
 }
 
 /**
+ * Linux's menu bar takes focus when Alt is released, even if it was pressed
+ * with Shift held to switch keyboard layouts (electron/electron#55275). Such an
+ * Alt skips the menu but still reaches the page. A layout switch renames its
+ * `key`, so only `code` tells it is Alt.
+ */
+function menuBarAltShift(input: Electron.Input): boolean {
+    return process.platform === "linux" && input.shift && /^Alt(Left|Right)$/.test(input.code);
+}
+
+/**
  * Starts serving HTML artifacts. Without its network proxy the partition still
  * serves the artifact's own files and simply has no route to the web.
  */
@@ -1354,6 +1364,11 @@ async function artifactSessionStart(): Promise<void> {
 app.on("web-contents-created", (_event, contents) => {
     if (contents.getType() === "webview")
         contents.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");
+    else if (process.platform === "linux")
+        contents.on("before-input-event", (_inputEvent, input) => {
+            // Kept until the next press: the menu gets a key only after the page.
+            if (input.type === "keyDown") contents.setIgnoreMenuShortcuts(menuBarAltShift(input));
+        });
 });
 
 app.on("select-client-certificate", (event, webContents, _url, _list, callback) => {
@@ -1427,7 +1442,7 @@ function browserGuestAttach(window: BrowserWindow): void {
             const route = guestKeyRoute(input, process.platform, browsing ? "guest" : "window");
             // A focused browser tab keeps the core chords, and its Back and
             // Forward walk the tab rather than the window.
-            guest.setIgnoreMenuShortcuts(route === "guest");
+            guest.setIgnoreMenuShortcuts(route === "guest" || menuBarAltShift(input));
             if (route === "guest" && (input.key === "[" || input.key === "]")) {
                 inputEvent.preventDefault();
                 const history = guest.navigationHistory;
