@@ -467,6 +467,8 @@ export default translation<"zh-Hant", typeof en>()({
         token: "權杖",
         sendsHeaders: "傳送 {names}；值已隱藏。",
         replaceHeaders: "取代標頭",
+        supportsImages: "支援影像",
+        supportsImagesHint: "GPT 影像請求會傳送到此端點。僅當它支援 OpenAI 影像 API 時才開啟。",
     },
     signIn: {
         sourceSystem: "使用系統登入",

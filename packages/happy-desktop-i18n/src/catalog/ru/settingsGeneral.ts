@@ -524,6 +524,9 @@ export default translation<"ru", typeof en>()({
         token: "Токен",
         sendsHeaders: "Отправляет {names}; значения скрыты.",
         replaceHeaders: "Заменить заголовки",
+        supportsImages: "Поддерживает изображения",
+        supportsImagesHint:
+            "Запросы изображений GPT отправляются на этот эндпоинт. Включайте, только если он поддерживает API изображений OpenAI.",
     },
     signIn: {
         sourceSystem: "Системный вход",

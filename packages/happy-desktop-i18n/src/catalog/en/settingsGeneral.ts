@@ -492,6 +492,9 @@ export default source({
         token: "Token",
         sendsHeaders: "Sends {names}; values hidden.",
         replaceHeaders: "Replace headers",
+        supportsImages: "Supports images",
+        supportsImagesHint:
+            "GPT image requests go to this endpoint. Turn it on only if it supports OpenAI’s image API.",
     },
     signIn: {
         sourceSystem: "Using system login",

@@ -82,6 +82,8 @@ export interface HappyAgentCloudProviderAdd {
      * once the key is added or the dialog closes.
      */
     readonly headers?: readonly HappyAgentCloudHeaderRow[];
+    /** Whether GPT image requests may go to `endpoint`; only for an OpenAI key with one. */
+    readonly supportsImages: boolean;
     readonly destination: HappyAgentCloudProviderAddDestination;
     /**
      * - `idle`: waiting on the person.
@@ -179,6 +181,8 @@ export interface HappyAgentCloudProvidersSnapshot {
      * it signs requests there and headers of its own.
      */
     readonly endpoints: boolean;
+    /** Whether an OpenAI-compatible endpoint may be said to make images. */
+    readonly endpointImages: boolean;
     /** Whether the reader may drag a connection's credentials into an order it keeps. */
     readonly credentialOrder: boolean;
     /**
@@ -244,6 +248,8 @@ export interface HappyAgentCloudProvidersStore {
     addAuthUpdate(auth: HappyAgentCloudCredentialAuth): void;
     /** Types the headers the key being added sends to its endpoint. */
     addHeadersUpdate(headers: readonly HappyAgentCloudHeaderRow[]): void;
+    /** Says whether the endpoint of the OpenAI key being added makes images. */
+    addSupportsImagesUpdate(supportsImages: boolean): void;
     addDestinationSelect(connectionId: string): void;
     /** Keeps what is added in a new provider, named with `addDestinationNameUpdate`. */
     addDestinationNewSelect(): void;
@@ -328,13 +334,15 @@ export interface HappyAgentCloudProvidersStore {
      * Points the open token at `baseUrl` with `auth`, or back at the vendor's
      * own API when it is empty. `headers` replaces the stored ones and they
      * are kept when it is absent; `secret` replaces the key, as a token that
-     * took none needs one.
+     * took none needs one. `supportsImages` says whether an OpenAI key's
+     * endpoint makes images, and stays as it is when absent.
      */
     credentialConnectionSave(change: {
         readonly baseUrl: string;
         readonly auth: HappyAgentCloudCredentialAuth;
         readonly headers?: readonly HappyAgentCloudHeader[];
         readonly secret?: string;
+        readonly supportsImages?: boolean;
     }): void;
     /**
      * The same connections with an add of their own, made once: a sign-in
@@ -494,6 +502,11 @@ function endpointTaken(flow: HappyAgentCloudProviderAddFlow): boolean {
     return flow.kind === "apiKey" && flow.vendor !== "bedrock";
 }
 
+/** Whether a flow adds an API key whose endpoint may be said to make images: OpenAI's alone. */
+function endpointImagesTaken(flow: HappyAgentCloudProviderAddFlow): boolean {
+    return flow.kind === "apiKey" && flow.vendor === "openai";
+}
+
 function signInCliOf(flow: HappyAgentCloudProviderAddFlow): HappyAgentCloudSignInCli | undefined {
     if (flow.kind === "chatgpt") return "codex";
     if (flow.kind === "claude" && !flow.setupToken) return "claude";
@@ -530,6 +543,7 @@ export function happyAgentCloudProvidersStoreCreate(
         browserSignIns: NO_SIGN_INS,
         setupToken: false,
         endpoints: false,
+        endpointImages: false,
         credentialOrder: false,
         credentialMove: false,
         members: NO_MEMBERS,
@@ -746,12 +760,14 @@ export function happyAgentCloudProvidersStoreCreate(
             : NO_SIGN_INS;
         const setupToken = capabilities?.claudeSetupToken === true;
         const endpoints = capabilities?.credentialEndpoints === true;
+        const endpointImages = capabilities?.endpointImages === true;
         const credentialOrder = capabilities?.credentialOrder === true;
         const credentialMove = capabilities?.credentialMove === true;
         const current = store.getState();
         const same =
             current.setupToken === setupToken &&
             current.endpoints === endpoints &&
+            current.endpointImages === endpointImages &&
             current.credentialOrder === credentialOrder &&
             current.credentialMove === credentialMove &&
             current.signIns.size === signIns.size &&
@@ -765,6 +781,7 @@ export function happyAgentCloudProvidersStoreCreate(
                     browserSignIns,
                     setupToken,
                     endpoints,
+                    endpointImages,
                     credentialOrder,
                     credentialMove,
                 },
@@ -1191,6 +1208,8 @@ export function happyAgentCloudProvidersStoreCreate(
         const auth: HappyAgentCloudCredentialAuth = endpoint === "" ? "default" : add.auth;
         const sent = endpoint === "" ? [] : headersClean(headers ?? add.headers ?? []);
         if (!sent) return;
+        const supportsImages =
+            add.supportsImages && store.getState().endpointImages && endpointImagesTaken(add.flow);
         // Only an endpoint that takes no key goes without one.
         if (auth !== "none" && secret.trim() === "") return;
         if (add.destination.kind === "new" && add.destination.name.trim() === "") return;
@@ -1210,6 +1229,7 @@ export function happyAgentCloudProvidersStoreCreate(
                               baseUrl: endpoint,
                               ...(auth === "default" ? {} : { auth }),
                               ...(sent.length === 0 ? {} : { headers: sent }),
+                              ...(supportsImages ? { supportsImages } : {}),
                           }),
                     label: add.label.trim() || label,
                 });
@@ -1498,6 +1518,7 @@ export function happyAgentCloudProvidersStoreCreate(
                 label: "",
                 endpoint: "",
                 auth: "default",
+                supportsImages: false,
                 destination: destinationOf(
                     options?.connectionId === undefined
                         ? undefined
@@ -1529,6 +1550,7 @@ export function happyAgentCloudProvidersStoreCreate(
                 label: "",
                 endpoint: "",
                 auth: "default",
+                supportsImages: false,
                 destination: { kind: "existing", connectionId: connection.id },
                 phase: "idle",
             });
@@ -1566,6 +1588,7 @@ export function happyAgentCloudProvidersStoreCreate(
                 label: "",
                 endpoint: "",
                 auth: "default",
+                supportsImages: false,
                 destination: { kind: "existing", connectionId: connection.id },
                 phase: "idle",
             });
@@ -1634,6 +1657,12 @@ export function happyAgentCloudProvidersStoreCreate(
             if (disposed || !add || add.phase !== "idle") return;
             if (!store.getState().endpoints || !endpointTaken(add.flow)) return;
             addSet({ ...add, headers });
+        },
+        addSupportsImagesUpdate(supportsImages) {
+            const add = store.getState().add;
+            if (disposed || !add || add.phase !== "idle") return;
+            if (!store.getState().endpointImages || !endpointImagesTaken(add.flow)) return;
+            addSet({ ...add, supportsImages });
         },
         addDestinationSelect(connectionId) {
             const add = store.getState().add;
@@ -2037,13 +2066,22 @@ export function happyAgentCloudProvidersStoreCreate(
             if (headers === null) return;
             // A token that took no key needs one to sign with.
             if (before === "none" && auth !== "none" && secret === "") return;
+            // Left out when it stays, or where this server or key takes none.
+            const supportsImages =
+                baseUrl !== "" &&
+                store.getState().endpointImages &&
+                credential.vendor === "openai" &&
+                change.supportsImages !== undefined &&
+                change.supportsImages !== (credential.supportsImages === true)
+                    ? change.supportsImages
+                    : undefined;
             const same =
                 baseUrl === (credential.baseUrl ?? "") &&
                 auth === before &&
                 headers === undefined &&
                 secret === "";
             detailRun(
-                same
+                same && supportsImages === undefined
                     ? []
                     : [
                           () =>
@@ -2053,10 +2091,20 @@ export function happyAgentCloudProvidersStoreCreate(
                                   baseUrl === ""
                                       ? { baseUrl: null }
                                       : {
-                                            baseUrl,
-                                            auth,
-                                            ...(headers === undefined ? {} : { headers }),
-                                            ...(secret === "" || auth === "none" ? {} : { secret }),
+                                            // Sent alone it checks nothing: the key goes where it went.
+                                            ...(same
+                                                ? {}
+                                                : {
+                                                      baseUrl,
+                                                      auth,
+                                                      ...(headers === undefined ? {} : { headers }),
+                                                      ...(secret === "" || auth === "none"
+                                                          ? {}
+                                                          : { secret }),
+                                                  }),
+                                            ...(supportsImages === undefined
+                                                ? {}
+                                                : { supportsImages }),
                                         },
                               ),
                       ],
@@ -2096,6 +2144,7 @@ const INERT_SNAPSHOT: HappyAgentCloudProvidersSnapshot = {
     browserSignIns: NO_SIGN_INS,
     setupToken: false,
     endpoints: false,
+    endpointImages: false,
     credentialOrder: false,
     credentialMove: false,
     members: NO_MEMBERS,
@@ -2122,6 +2171,7 @@ export const happyAgentCloudProvidersStoreNoop: HappyAgentCloudProvidersStore = 
     addEndpointUpdate: () => undefined,
     addAuthUpdate: () => undefined,
     addHeadersUpdate: () => undefined,
+    addSupportsImagesUpdate: () => undefined,
     addDestinationSelect: () => undefined,
     addDestinationNewSelect: () => undefined,
     addDestinationNameUpdate: () => undefined,

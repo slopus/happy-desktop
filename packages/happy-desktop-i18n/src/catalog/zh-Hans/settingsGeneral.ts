@@ -466,6 +466,8 @@ export default translation<"zh-Hans", typeof en>()({
         token: "令牌",
         sendsHeaders: "发送 {names}；值已隐藏。",
         replaceHeaders: "替换请求头",
+        supportsImages: "支持图像",
+        supportsImagesHint: "GPT 图像请求会发送到此端点。仅当它支持 OpenAI 图像 API 时才开启。",
     },
     signIn: {
         sourceSystem: "使用系统登录",

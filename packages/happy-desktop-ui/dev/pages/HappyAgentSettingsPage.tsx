@@ -388,6 +388,7 @@ const customProviderValues = {
     baseUrl: "https://llm.acme.com/v1",
     protocol: "openai_responses",
     promptCacheKey: true,
+    supportsImages: true,
     models: [
         { id: "qwen-3", name: "Qwen 3", contextWindow: 128000, images: true, efforts: [] },
         {
@@ -1529,6 +1530,7 @@ export function HappyAgentSettingsBlueprintPage() {
                             providers={customProviders}
                         />
                         <HappyAgentCustomProviderDialog
+                            endpointImages
                             loading={false}
                             onClose={noop}
                             onModelsLoad={noop}
@@ -1563,6 +1565,7 @@ export function HappyAgentSettingsBlueprintPage() {
                             providers={[riverProviderRow, ...customProviders]}
                         />
                         <HappyAgentCustomProviderDialog
+                            endpointImages
                             endpointModels={{ status: "loading" }}
                             prefill={{ baseUrl: riverBaseUrl, apiKey: "sk-river-demo" }}
                             loading={false}
@@ -1599,6 +1602,7 @@ export function HappyAgentSettingsBlueprintPage() {
                             providers={[riverProviderRow, ...customProviders]}
                         />
                         <HappyAgentCustomProviderDialog
+                            endpointImages
                             endpointModels={riverModels}
                             prefill={{ baseUrl: riverBaseUrl, apiKey: "sk-river-demo" }}
                             loading={false}
@@ -1635,6 +1639,7 @@ export function HappyAgentSettingsBlueprintPage() {
                             providers={[riverProviderRow, ...customProviders]}
                         />
                         <HappyAgentCustomProviderDialog
+                            endpointImages
                             endpointModels={riverModels}
                             onRemove={noop}
                             providerId="river"
@@ -1673,6 +1678,7 @@ export function HappyAgentSettingsBlueprintPage() {
                             providers={[riverProviderRow, ...customProviders]}
                         />
                         <HappyAgentCustomProviderDialog
+                            endpointImages
                             endpointModels={riverModelsNotFound}
                             prefill={{ baseUrl: riverBaseUrl, apiKey: "sk-river-demo" }}
                             loading={false}
@@ -1736,6 +1742,7 @@ export function HappyAgentSettingsBlueprintPage() {
                             providers={customProviders}
                         />
                         <HappyAgentCustomProviderDialog
+                            endpointImages
                             error="`baseUrl` must be a public https URL such as https://llm.example.com/v1."
                             loading={false}
                             onClose={noop}

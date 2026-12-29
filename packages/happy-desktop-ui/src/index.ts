@@ -1950,6 +1950,7 @@ export {
     HappyAgentProviderAuthSelect,
     HappyAgentProviderConnectionDialog,
     HappyAgentProviderHeadersEditor,
+    HappyAgentProviderSupportsImages,
     type HappyAgentProviderAuth,
     type HappyAgentProviderConnection,
     type HappyAgentProviderConnectionChange,

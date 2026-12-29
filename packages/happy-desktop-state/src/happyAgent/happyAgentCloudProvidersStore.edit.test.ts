@@ -471,6 +471,7 @@ it("points a key at its own endpoint with its auth and headers, and back", async
                 claudeSetupToken: false,
                 claudeSignIn: false,
                 credentialEndpoints: true,
+                endpointImages: false,
                 credentialOrder: false,
                 credentialMove: false,
             },
@@ -560,6 +561,7 @@ it("asks a token that took no key for one before it signs again", async () => {
                 claudeSetupToken: false,
                 claudeSignIn: false,
                 credentialEndpoints: true,
+                endpointImages: false,
                 credentialOrder: false,
                 credentialMove: false,
             },
@@ -707,5 +709,105 @@ it("reads and sends a key's connection, and the server's word that it takes one"
                 label: "Proxy",
             },
         ],
+    ]);
+});
+
+it("changes whether an OpenAI key's endpoint makes images, alone or with its connection", async () => {
+    const baseUrl = "https://llm-proxy.example.com/v1";
+    const key = { ...TEAM.credentials![0]!, baseUrl, auth: "bearer" as const };
+    const read = async (endpointImages: boolean, supportsImages: boolean) => {
+        const { api, calls } = apiCreate({
+            providersRead: vi.fn(async () => ({
+                connections: [
+                    { ...TEAM, credentials: [{ ...key, supportsImages }] },
+                    {
+                        ...TEAM,
+                        id: "anthropic",
+                        credentials: [{ ...key, vendor: "anthropic" }],
+                    },
+                ],
+                capabilities: {
+                    claudeSetupToken: false,
+                    claudeSignIn: false,
+                    credentialEndpoints: true,
+                    endpointImages,
+                    credentialOrder: false,
+                    credentialMove: false,
+                },
+            })),
+        });
+        const { store } = await storeRead(api);
+        await vi.waitFor(() => expect(store.get().endpoints).toBe(true));
+        const save = async (
+            change: Parameters<typeof store.credentialConnectionSave>[0],
+            connectionId = "p-acme",
+        ) => {
+            store.detailOpen(connectionId);
+            store.credentialConnectionOpen("c-key");
+            store.credentialConnectionSave(change);
+            await vi.waitFor(() => expect(store.get().detail).toEqual(closed(connectionId)));
+            return calls.splice(0);
+        };
+        return { store, save };
+    };
+    const { store, save } = await read(true, false);
+    // Alone, so the server stores it without checking the key again.
+    expect(await save({ baseUrl, auth: "bearer", supportsImages: true })).toEqual([
+        'connection p-acme c-key {"supportsImages":true}',
+    ]);
+    expect(await save({ baseUrl, auth: "bearer", supportsImages: false })).toEqual([]);
+    expect(
+        await save({ baseUrl: `${baseUrl}/openai`, auth: "bearer", supportsImages: true }),
+    ).toEqual([
+        `connection p-acme c-key {"baseUrl":"${baseUrl}/openai","auth":"bearer","supportsImages":true}`,
+    ]);
+    // Only an OpenAI key's endpoint, and only its own: the server turns it off itself.
+    expect(await save({ baseUrl: "", auth: "bearer", supportsImages: true })).toEqual([
+        'connection p-acme c-key {"baseUrl":null}',
+    ]);
+    expect(await save({ baseUrl, auth: "bearer", supportsImages: true }, "anthropic")).toEqual([]);
+    store[Symbol.dispose]();
+
+    const on = await read(true, true);
+    expect(await on.save({ baseUrl, auth: "bearer", supportsImages: false })).toEqual([
+        'connection p-acme c-key {"supportsImages":false}',
+    ]);
+    on.store[Symbol.dispose]();
+
+    const older = await read(false, false);
+    expect(await older.save({ baseUrl, auth: "bearer", supportsImages: true })).toEqual([]);
+    older.store[Symbol.dispose]();
+});
+
+it("reads and sends whether a key's endpoint makes images", async () => {
+    const request = vi.fn(
+        async (_method: string, path: string): Promise<unknown> =>
+            path === "v0/cloud/providers"
+                ? {
+                      providers: [
+                          {
+                              ...TEAM,
+                              credentials: [
+                                  {
+                                      ...TEAM.credentials![0],
+                                      baseUrl: "https://proxy.example.com",
+                                      supportsImages: true,
+                                  },
+                              ],
+                          },
+                      ],
+                      capabilities: { endpointImages: true },
+                  }
+                : {},
+    );
+    const api = happyAgentCloudProvidersApiCreate(request);
+    const { connections, capabilities } = await api.providersRead();
+    expect(connections[0]?.credentials?.[0]?.supportsImages).toBe(true);
+    expect(capabilities?.endpointImages).toBe(true);
+    await api.credentialConnectionUpdate("p-acme", "c-key", { supportsImages: false });
+    expect(request.mock.lastCall).toEqual([
+        "PATCH",
+        "v0/cloud/providers/p-acme/credentials/c-key",
+        { supportsImages: false },
     ]);
 });

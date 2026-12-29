@@ -84,17 +84,21 @@ export interface HappyAgentCustomProviderDefinition {
     readonly protocol: HappyAgentCustomProviderProtocol;
     /** Sends a stable prompt cache key, for endpoints that route cache hits by it. */
     readonly promptCacheKey: boolean;
+    /** Whether GPT image requests may go to the endpoint; never for Anthropic Messages. */
+    readonly supportsImages: boolean;
     readonly models: readonly HappyAgentCustomProviderModel[];
 }
 
 /**
  * What saving a team's own provider sends. `apiKey` replaces its key; left out,
- * the key it has stays. A key is never read back.
+ * the key it has stays. A key is never read back. `supportsImages` left out
+ * stays too, as a server before it refuses the field.
  */
 export type HappyAgentCustomProviderInput = Omit<
     HappyAgentCustomProviderDefinition,
-    "providerId"
+    "providerId" | "supportsImages"
 > & {
+    readonly supportsImages?: boolean;
     readonly apiKey?: string;
 };
 
@@ -281,6 +285,7 @@ function customProviderRead(value: unknown): HappyAgentCustomProviderDefinition 
         baseUrl: provider.baseUrl,
         protocol,
         promptCacheKey: provider.promptCacheKey === true,
+        supportsImages: provider.supportsImages === true,
         models: provider.models.flatMap((entry: unknown) => {
             const model = (entry ?? {}) as Record<string, unknown>;
             if (typeof model.id !== "string") return [];
@@ -521,6 +526,9 @@ export function happyAgentProviderCredentialsApiCreate(options: {
                     baseUrl: input.baseUrl,
                     protocol: input.protocol,
                     promptCacheKey: input.promptCacheKey,
+                    ...(input.supportsImages === undefined
+                        ? {}
+                        : { supportsImages: input.supportsImages }),
                     models: input.models.map((model) => ({
                         id: model.id,
                         name: model.name,
