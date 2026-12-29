@@ -1005,6 +1005,12 @@ button.happy-message__forwarded:focus-visible {
     width: fit-content;
 }
 
+/* Keep the timestamp clear of the player's transport and download button. */
+.happy-message__attachments[data-peer-time="recording"] > .happy-message__media-time {
+    top: 8px;
+    bottom: auto;
+}
+
 .happy-message__attachments[data-peer-time="recording"] .happy-conversation-video__duration {
     top: 8px;
     right: auto;
@@ -1992,7 +1998,16 @@ button.happy-message__forwarded:focus-visible {
     background: var(--surface-high);
 }
 
-.happy-conversation-video > video,
+/* The bubble clips its corners. Scroll the speed list within the space above
+   its button, leaving the full player free to use its own height in fullscreen. */
+.happy-conversation-video > .happy-video-viewer {
+    container-type: size;
+}
+
+.happy-conversation-video .happy-video-viewer__rates > .happy-menu {
+    max-height: calc(100cqh - 64px);
+}
+
 .happy-conversation-video > button {
     position: relative;
     width: 100%;
@@ -2002,9 +2017,6 @@ button.happy-message__forwarded:focus-visible {
     border: 0;
     background: var(--surface-high) center / cover;
     object-fit: contain;
-}
-
-.happy-conversation-video > button {
     display: flex;
     align-items: center;
     justify-content: center;

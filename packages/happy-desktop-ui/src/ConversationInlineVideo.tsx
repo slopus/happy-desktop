@@ -1,6 +1,8 @@
 import { useState, type MouseEvent } from "react";
 import type { ConversationAttachment } from "happy-desktop-state";
+import { FileHeaderActions, useFileActionRunner } from "./FileMenu";
 import { Icon } from "./Icon";
+import { VideoViewer } from "./VideoViewer";
 import { mediaPictureArrived, mediaPictureHeld } from "./mediaPicture";
 import { thumbhashDataUrl } from "./thumbhashDataUrl";
 import { t } from "happy-desktop-i18n";
@@ -17,13 +19,16 @@ export function conversationVideoAspect(attachment: Linked): number {
 
 export function ConversationInlineVideo({
     attachment,
+    onDownload,
     onContextMenu,
 }: {
     attachment: Linked;
+    onDownload?: (() => Promise<void>) | undefined;
     /** Asks for the recording's own context menu, such as Save as…. */
     onContextMenu?: (event: MouseEvent<HTMLElement>) => void;
 }) {
     const [playing, setPlaying] = useState(false);
+    const runner = useFileActionRunner(attachment.id);
     const poster = attachment.thumbnailUrl;
     const hash = attachment.thumbhash && thumbhashDataUrl(attachment.thumbhash);
     const seconds = Math.floor((attachment.durationMs ?? 0) / 1000);
@@ -37,18 +42,23 @@ export function ConversationInlineVideo({
                 width: CONVERSATION_VIDEO_WIDTH,
             }}
         >
-            {playing ? (
-                <video
-                    aria-label={attachment.name}
-                    autoPlay
-                    controls
-                    playsInline
-                    poster={poster}
-                    preload="metadata"
-                    src={attachment.openUrl}
-                >
-                    <track kind="captions" />
-                </video>
+            {playing && attachment.openUrl ? (
+                <VideoViewer
+                    name={attachment.name}
+                    content={{ type: "url", url: attachment.openUrl }}
+                    playbackStart={() => ({
+                        time: 0,
+                        playing: true,
+                        volume: 1,
+                        muted: false,
+                        rate: 1,
+                    })}
+                    actions={
+                        onDownload ? (
+                            <FileHeaderActions actions={{ save: onDownload }} runner={runner} />
+                        ) : undefined
+                    }
+                />
             ) : (
                 <button
                     aria-label={t().conversation.media.play({ name: attachment.name })}
