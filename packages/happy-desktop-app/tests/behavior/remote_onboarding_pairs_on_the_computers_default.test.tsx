@@ -70,6 +70,8 @@ function boundary(initial: HappyMobileOnboardingSnapshot = pairing) {
         subscribe: () => () => undefined,
         onboardingBegin: () => undefined,
         onboardingChat: () => undefined,
+        // A remote Happy Agent: no computer of this app's own to set up.
+        computer: { thisComputer: undefined },
         mobile: {
             get: () => mobile,
             subscribe(listener: () => void) {
