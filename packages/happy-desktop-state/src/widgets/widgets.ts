@@ -2,10 +2,11 @@ import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredenti
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentWidgetsApiCreate } from "./widgetRead.js";
 import { widgetsAvailability, widgetsStoreCreate } from "./widgetsStore.js";
-import type { HappyAgentWidgets } from "./widgetTypes.js";
+import type { HappyAgentWidgetCore, HappyAgentWidgets } from "./widgetTypes.js";
 
 export * from "./widgetTypes.js";
 export { happyAgentWidgetIdRead } from "./widgetRead.js";
+export { happyAgentWidgetScriptsCreate, type HappyAgentWidgetScripts } from "./widgetScripts.js";
 
 /**
  * One server's widgets over its connection's own transport. The store is made
@@ -18,6 +19,8 @@ export function happyAgentWidgetsCreate(deps: {
     /** The server's public address, which widgets' pictures are read from. */
     readonly endpoint: string;
     readonly idCreate: () => string;
+    /** Loads what runs widgets' scripts; absent in an app that does not carry it. */
+    readonly core?: () => Promise<HappyAgentWidgetCore | undefined>;
 }): HappyAgentWidgets {
     const api = happyAgentWidgetsApiCreate(deps.request, deps.endpoint);
     let list: ReturnType<typeof widgetsStoreCreate> | undefined;
@@ -25,7 +28,12 @@ export function happyAgentWidgetsCreate(deps: {
     return {
         availability: () => widgetsAvailability(deps.sync),
         list: () =>
-            (list ??= widgetsStoreCreate({ api, sync: deps.sync, idCreate: deps.idCreate })),
+            (list ??= widgetsStoreCreate({
+                api,
+                sync: deps.sync,
+                idCreate: deps.idCreate,
+                ...(deps.core ? { core: deps.core } : {}),
+            })),
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;

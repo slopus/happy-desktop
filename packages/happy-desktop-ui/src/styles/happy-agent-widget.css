@@ -120,6 +120,11 @@ button.happy-agent-widget-card__title:focus-visible {
     min-width: 0;
 }
 
+/* One line, held while a widget that is code alone has not drawn yet. */
+.happy-agent-widget-card__body:empty {
+    min-height: 20px;
+}
+
 .happy-agent-widget-card__footer {
     display: flex;
     align-items: center;

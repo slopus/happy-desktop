@@ -4,7 +4,12 @@ import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
 } from "../happyAgent/happyAgentProviderCredentials.js";
-import type { HappyAgentWidget, HappyAgentWidgetId } from "./widgetTypes.js";
+import type {
+    HappyAgentWidget,
+    HappyAgentWidgetId,
+    HappyAgentWidgetScriptImage,
+    HappyAgentWidgetScriptSource,
+} from "./widgetTypes.js";
 
 /*
  * Widgets (happy-cluster, "Widgets"): a named live Gen UI card the whole
@@ -74,6 +79,41 @@ function imagesRead(value: unknown, mediaUrl: (index: number) => string): Conver
     });
 }
 
+/** The pictures a script may draw, by `src`; one this window cannot read is left out. */
+function scriptImagesRead(value: unknown): ReadonlyMap<string, HappyAgentWidgetScriptImage> {
+    const images = new Map<string, HappyAgentWidgetScriptImage>();
+    for (const [src, entry] of Object.entries(recordOf(value) ?? {})) {
+        const image = recordOf(entry);
+        if (
+            image &&
+            isString(image.file) &&
+            isNumber(image.width) &&
+            isNumber(image.height) &&
+            isString(image.thumbhash)
+        )
+            images.set(src, {
+                file: image.file,
+                width: image.width,
+                height: image.height,
+                thumbhash: image.thumbhash,
+            });
+    }
+    return images;
+}
+
+/** A widget's code, or undefined when there is none or this window cannot read it. */
+function scriptRead(value: unknown): HappyAgentWidgetScriptSource | undefined {
+    const script = recordOf(value);
+    if (!script || !isString(script.code)) return undefined;
+    const ui = recordOf(script.ui);
+    if (script.ui !== undefined && script.ui !== null && !ui) return undefined;
+    return {
+        code: script.code,
+        ...(ui ? { ui: JSON.stringify(ui) } : {}),
+        images: scriptImagesRead(script.images),
+    };
+}
+
 /** A widget with its card and pictures, read from `endpoint`; undefined when the value is not one. */
 export function happyAgentWidgetRead(
     value: unknown,
@@ -82,10 +122,16 @@ export function happyAgentWidgetRead(
     const widget = recordOf(value);
     const id = happyAgentWidgetIdRead(widget?.id);
     const render = happyAgentGenUiRenderRead(widget?.render);
+    const script = scriptRead(widget?.script);
+    // Only a widget that is code alone comes without its card.
+    const codeOnly =
+        (widget?.render === undefined || widget.render === null) &&
+        script !== undefined &&
+        script.ui === undefined;
     if (
         !widget ||
         !id ||
-        !render ||
+        (!render && !codeOnly) ||
         !isString(widget.name) ||
         !isString(widget.version) ||
         !isString(widget.ownerAgentId) ||
@@ -100,7 +146,8 @@ export function happyAgentWidgetRead(
         id,
         name: widget.name,
         description: isString(widget.description) ? widget.description : "",
-        render,
+        ...(render ? { render } : {}),
+        ...(script ? { script } : {}),
         ...(sidebar ? { renders: { sidebar } } : {}),
         images: imagesRead(widget.images, (index) => `${base}${String(index)}`),
         version: widget.version,

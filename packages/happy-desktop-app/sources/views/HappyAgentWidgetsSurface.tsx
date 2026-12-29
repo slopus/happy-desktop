@@ -88,16 +88,20 @@ export function HappyAgentWidgetsSurface(props: {
                       onSidebarRemove: (id: string) => sidebar.itemRemove(widgetSidebarKey(id)),
                   }
                 : {})}
-            widgets={[...list.items.values()].map((widget) => ({
-                id: widget.id,
-                name: widget.name,
-                description: widget.description,
-                render: widget.render,
-                images: widget.images,
-                inSidebar: layout !== undefined && widgetInSidebar(layout, widget.id),
-                deletable: props.deletable(widget),
-                deleting: list.deleting.has(widget.id),
-            }))}
+            widgets={[...list.items.values()].map((widget) => {
+                const script = props.widgets.widgetScript(widget);
+                return {
+                    id: widget.id,
+                    name: widget.name,
+                    description: widget.description,
+                    ...(widget.render ? { render: widget.render } : {}),
+                    ...(script ? { script } : {}),
+                    images: widget.images,
+                    inSidebar: layout !== undefined && widgetInSidebar(layout, widget.id),
+                    deletable: props.deletable(widget),
+                    deleting: list.deleting.has(widget.id),
+                };
+            })}
         />
     );
 }

@@ -1,5 +1,9 @@
-import type { ConversationGenUiDocument, ConversationGenUiImage } from "happy-desktop-state";
-import type { CSSProperties, ReactNode } from "react";
+import type {
+    ConversationGenUiDocument,
+    ConversationGenUiImage,
+    HappyAgentWidgetScript,
+} from "happy-desktop-state";
+import { useCallback, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { t } from "happy-desktop-i18n";
 import type { HappyAgentActivityCardActions } from "./HappyAgentActivityCard";
 import { Icon } from "./Icon";
@@ -18,8 +22,13 @@ export interface HappyAgentWidgetCardProps {
     readonly name: string;
     /** Shown on the Widgets page only; empty shows nothing. */
     readonly description?: string;
-    /** The widget's compiled Gen UI document. */
-    readonly render: ConversationGenUiDocument;
+    /** The widget's compiled Gen UI document; absent for one that is code alone. */
+    readonly render?: ConversationGenUiDocument;
+    /**
+     * The widget's running script, shared by every place that draws it. What
+     * it draws stands in place of `render`, and it runs while a card is on screen.
+     */
+    readonly script?: HappyAgentWidgetScript;
     /** The pictures its `image` elements name, by `file`; one not given keeps its placeholder. */
     readonly images?: readonly ConversationGenUiImage[];
     readonly placement: HappyAgentWidgetCardPlacement;
@@ -67,14 +76,57 @@ export function happyAgentWidgetActions(host: {
 /* An address that never loads: a picture the card was not given keeps its placeholder. */
 const MISSING_FILE = "data:,";
 
+const SUBSCRIBE_NONE = () => () => undefined;
+const SCRIPT_NONE = () => undefined;
+
+/** Tells a script whether this card is on screen, for as long as the card is drawn. */
+function scriptPlaceFollow(script: HappyAgentWidgetScript, node: HTMLElement): () => void {
+    const place = script.placeAdd();
+    if (typeof IntersectionObserver === "undefined") {
+        place.shownUpdate(true);
+        return () => place.remove();
+    }
+    const observer = new IntersectionObserver((entries) => {
+        const last = entries.at(-1);
+        if (last) place.shownUpdate(last.isIntersecting);
+    });
+    observer.observe(node);
+    return () => {
+        observer.disconnect();
+        place.remove();
+    };
+}
+
 /**
  * HappyAgentWidgetCard — a widget: a named live Gen UI card an agent keeps
  * current. Its name leads, the description follows on the Widgets page, then
  * the agent's own card, drawn as an activity's body is. In the sidebar the card
  * stands alone and its name is only its accessible label.
+ *
+ * A widget with a script draws its snapshot until the script draws, and keeps
+ * the last thing drawn when the script fails.
  */
 export function HappyAgentWidgetCard(props: HappyAgentWidgetCardProps) {
-    const document = genUiMessageDocumentParse(props.render);
+    const { script } = props;
+    // The script's own store, not the list's: a tick draws this card and nothing around it.
+    const drawn = useSyncExternalStore(
+        script?.subscribe ?? SUBSCRIBE_NONE,
+        script?.get ?? SCRIPT_NONE,
+        script?.get ?? SCRIPT_NONE,
+    );
+    /* Kept by identity: a new ref callback on each render would take the card
+       off the screen and put it back, pausing the script every time it draws. */
+    const scriptRef = useCallback(
+        (node: HTMLElement | null) => {
+            if (node && script) return scriptPlaceFollow(script, node);
+            return undefined;
+        },
+        [script],
+    );
+    const render = drawn?.render ?? props.render;
+    /** Code alone, and it has not drawn yet; one that cannot says so below. */
+    const waiting = render === undefined && drawn !== undefined && drawn.error === null;
+    const document = genUiMessageDocumentParse(render);
     const files = new Map((props.images ?? []).map((image) => [image.file, image.url]));
     const description =
         props.placement === "page" && props.description ? props.description : undefined;
@@ -86,7 +138,7 @@ export function HappyAgentWidgetCard(props: HappyAgentWidgetCardProps) {
     );
     return (
         <article
-            aria-busy={props.deleting ? true : undefined}
+            aria-busy={props.deleting || waiting ? true : undefined}
             aria-label={props.name}
             className={["happy-agent-widget-card", props.className].filter(Boolean).join(" ")}
             data-deleting={props.deleting ? "" : undefined}
@@ -94,6 +146,7 @@ export function HappyAgentWidgetCard(props: HappyAgentWidgetCardProps) {
             data-happy-desktop-ui="happy-agent-widget-card"
             data-placement={props.placement}
             data-testid={props["data-testid"]}
+            ref={scriptRef}
             style={props.style}
         >
             {title ? (
@@ -119,14 +172,17 @@ export function HappyAgentWidgetCard(props: HappyAgentWidgetCardProps) {
                 className="happy-agent-widget-card__body"
                 data-happy-desktop-ui="happy-agent-widget-card-body"
             >
-                <GenUiRenderView
-                    actionsSupported={props.actions?.actionsSupported ?? NO_ACTIONS}
-                    document={document}
-                    fileUrl={(path) => files.get(path) ?? MISSING_FILE}
-                    inCard
-                    {...(props.actions ? { onAction: props.actions.onAction } : {})}
-                    {...(props.still ? { still: true } : {})}
-                />
+                {waiting ? null : (
+                    <GenUiRenderView
+                        actionsSupported={props.actions?.actionsSupported ?? NO_ACTIONS}
+                        document={document}
+                        fileUrl={(path) => files.get(path) ?? MISSING_FILE}
+                        inCard
+                        {...(props.actions ? { onAction: props.actions.onAction } : {})}
+                        {...(script && drawn?.running ? { onWidgetTap: script.tap } : {})}
+                        {...(props.still ? { still: true } : {})}
+                    />
+                )}
             </div>
             {props.footer ? (
                 <footer className="happy-agent-widget-card__footer">{props.footer}</footer>

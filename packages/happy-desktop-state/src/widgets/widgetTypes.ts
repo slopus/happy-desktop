@@ -20,13 +20,19 @@ export interface HappyAgentWidget {
     readonly name: string;
     /** 0–500 characters; empty when the agent wrote none. */
     readonly description: string;
-    /** The compiled Gen UI render document, the same shape an activity's card carries. */
-    readonly render: ConversationGenUiDocument;
+    /**
+     * The compiled Gen UI render document, the same shape an activity's card
+     * carries. Absent only for a widget that is code alone: its `script` makes
+     * the whole card.
+     */
+    readonly render?: ConversationGenUiDocument;
     /**
      * The card where a place draws it differently, by place: `sidebar` with the
      * nodes its author hides there left out. A place absent here draws `render`.
      */
     readonly renders?: { readonly sidebar?: ConversationGenUiDocument };
+    /** Code that keeps the card on this device; absent for a widget that is its snapshot alone. */
+    readonly script?: HappyAgentWidgetScriptSource;
     /** The pictures `render` and `renders` name by `media/<n>`, at their bytes' addresses. */
     readonly images: readonly ConversationGenUiImage[];
     /**
@@ -40,6 +46,75 @@ export interface HappyAgentWidget {
     readonly createdByUserId: string | null;
     readonly createdAt: number;
     readonly updatedAt: number;
+}
+
+/**
+ * A widget's code, which runs on this device while the widget is on screen.
+ * It changes a typed component tree, and the widget core compiles that tree to
+ * the documents `render` holds.
+ */
+export interface HappyAgentWidgetScriptSource {
+    readonly code: string;
+    /**
+     * The authoring tree the code starts with, as JSON text: only the widget
+     * core reads it. Without it the code makes the tree itself.
+     */
+    readonly ui?: string;
+    /** The pictures the code may draw, by the `src` it names them with. */
+    readonly images: ReadonlyMap<string, HappyAgentWidgetScriptImage>;
+}
+
+/** A picture a script may draw; `file` is one of the widget's `images`. */
+export interface HappyAgentWidgetScriptImage {
+    readonly file: string;
+    readonly width: number;
+    readonly height: number;
+    readonly thumbhash: string;
+}
+
+/**
+ * The widget core as this app carries it: the interpreter, compiled once and
+ * shared by every script's Worker, and the address of its JavaScript.
+ */
+export interface HappyAgentWidgetCore {
+    readonly module: WebAssembly.Module;
+    /** Absolute, for a Worker to import. */
+    readonly glueUrl: string;
+}
+
+export interface HappyAgentWidgetScriptSnapshot {
+    /**
+     * What the script last drew, in place of the widget's own `render`. `null`
+     * until it draws, and for one that ended without ever drawing.
+     */
+    readonly render: ConversationGenUiDocument | null;
+    /** Whether `render` is this script's and its buttons answer. */
+    readonly running: boolean;
+    /** Why the last start, tap or timer failed, until one succeeds; for diagnosis, not for display. */
+    readonly error: string | null;
+}
+
+/** One place that draws a widget, such as its card in the sidebar. */
+export interface HappyAgentWidgetScriptPlace {
+    /** Whether the card is on screen there. */
+    shownUpdate(shown: boolean): void;
+    /** The card is no longer drawn there. */
+    remove(): void;
+}
+
+/**
+ * One widget's script at one version: a surface store of its own, because a
+ * ticking widget changes far more often than the list it is in, and only its
+ * own cards draw that. Every place that draws the widget shares it. It runs on
+ * a Worker of its own, started when a place is first on screen, paused while
+ * none is or the page is hidden, and ended a minute after the last place goes.
+ */
+export interface HappyAgentWidgetScript {
+    get(): HappyAgentWidgetScriptSnapshot;
+    subscribe(listener: () => void): () => void;
+    /** Taps the button whose `widget.tap` action names this handler; nothing while it is not running. */
+    tap(handler: number): void;
+    placeAdd(): HappyAgentWidgetScriptPlace;
 }
 
 /**
@@ -92,6 +167,11 @@ export interface HappyAgentWidgetsStore {
      * this call.
      */
     widgetsRequest(ids: readonly HappyAgentWidgetId[]): void;
+    /**
+     * The widget's running script, one for every place that draws it; undefined
+     * for a widget without one. It never publishes in this call.
+     */
+    widgetScript(widget: HappyAgentWidget): HappyAgentWidgetScript | undefined;
     /**
      * Deletes a widget, under one mutation ID for all its attempts. It leaves
      * `items` at once and stays in `deleting` until the server answers; a

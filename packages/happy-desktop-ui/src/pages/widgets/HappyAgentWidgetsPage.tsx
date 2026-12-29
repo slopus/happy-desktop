@@ -1,6 +1,10 @@
 import { useState, type CSSProperties } from "react";
 import { t } from "happy-desktop-i18n";
-import type { ConversationGenUiDocument, ConversationGenUiImage } from "happy-desktop-state";
+import type {
+    ConversationGenUiDocument,
+    ConversationGenUiImage,
+    HappyAgentWidgetScript,
+} from "happy-desktop-state";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import { ConfirmPopover } from "../../ConfirmPopover";
@@ -14,7 +18,10 @@ export interface HappyAgentWidgetsPageEntry {
     readonly id: string;
     readonly name: string;
     readonly description: string;
-    readonly render: ConversationGenUiDocument;
+    /** Absent for a widget that is code alone. */
+    readonly render?: ConversationGenUiDocument;
+    /** Its running script, shared with every other place that draws it. */
+    readonly script?: HappyAgentWidgetScript;
     readonly images: readonly ConversationGenUiImage[];
     /** Whether the reader's shown sidebar space holds it. */
     readonly inSidebar: boolean;
@@ -181,7 +188,8 @@ export function HappyAgentWidgetsPage(props: HappyAgentWidgetsPageProps) {
                                     images={widget.images}
                                     name={widget.name}
                                     placement="page"
-                                    render={widget.render}
+                                    {...(widget.render ? { render: widget.render } : {})}
+                                    {...(widget.script ? { script: widget.script } : {})}
                                     {...(props.actions ? { actions: props.actions } : {})}
                                 />
                             </div>

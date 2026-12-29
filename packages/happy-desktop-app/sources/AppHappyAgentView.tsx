@@ -8296,15 +8296,19 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             }
             itemCard={(item) => {
                 const widget = widgetsSnapshot?.items.get(item.id.slice("widget:".length) as never);
-                return widget ? (
+                if (!widget) return null;
+                const render = widget.renders?.sidebar ?? widget.render;
+                const script = widgetsStore?.widgetScript(widget);
+                return (
                     <HappyAgentWidgetCard
                         actions={widgetActions}
                         images={widget.images}
                         name={widget.name}
                         placement="sidebar"
-                        render={widget.renders?.sidebar ?? widget.render}
+                        {...(render ? { render } : {})}
+                        {...(script ? { script } : {})}
                     />
-                ) : null;
+                );
             }}
             itemMenuItems={(item) => {
                 // In the new sidebar a row's menu leads with where it stands.

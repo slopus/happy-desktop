@@ -382,7 +382,7 @@ import {
     type HappyAgentStickersAvailablePersistence,
 } from "../stickers/stickers.js";
 import { happyAgentWidgetsCreate } from "../widgets/widgets.js";
-import type { HappyAgentWidgets } from "../widgets/widgetTypes.js";
+import type { HappyAgentWidgetCore, HappyAgentWidgets } from "../widgets/widgetTypes.js";
 import { happyAgentMemoryCreate } from "../memory/memoryStores.js";
 import type { HappyAgentMemory } from "../memory/memoryTypes.js";
 import { happyAgentPreviewsCreate } from "../previews/previews.js";
@@ -1161,6 +1161,8 @@ export interface HappyAgentWorkspaceClientDeps {
     readonly workspaceMemoryPersistence?: HappyAgentWorkspaceMemoryPersistence;
     /** Where the server's last word on having any stickers is kept; omitted keeps nothing. */
     readonly stickersAvailablePersistence?: HappyAgentStickersAvailablePersistence;
+    /** Loads what runs widgets' scripts; omitted, or answering undefined, leaves their snapshots. */
+    readonly widgetCore?: () => Promise<HappyAgentWidgetCore | undefined>;
     /** Where this server's Projects section order is kept on the device; omitted keeps it in memory. */
     readonly serverProjectsOrderPersistence?: HappyAgentServerProjectsOrderPersistence;
     /**
@@ -1650,6 +1652,7 @@ export function happyAgentWorkspaceClientCreate(
             sync: deps.connection.sync,
             endpoint: deps.client.endpoint,
             idCreate: () => globalThis.crypto.randomUUID(),
+            ...(deps.widgetCore ? { core: deps.widgetCore } : {}),
         }));
     };
     let stickers: HappyAgentStickers | undefined;
