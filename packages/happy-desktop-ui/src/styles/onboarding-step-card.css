@@ -310,12 +310,23 @@
     padding-inline-start: calc(var(--happy-step-card-marks) + var(--happy-step-card-gutter));
 }
 
+/* The buttons stand together at the card's right edge, the primary always last. */
 .happy-step-card__actions {
     display: flex;
     flex: none;
     align-items: center;
+    justify-content: flex-end;
     gap: 8px;
     height: 36px;
+}
+
+.happy-step-card__secondary.happy-button {
+    min-width: 96px;
+}
+
+/* Alone at the edge, Later's words end on the frame's inset; its hover pill reaches past it. */
+.happy-step-card__later.happy-button:last-child {
+    margin-inline-end: -14px;
 }
 
 /* One width whatever it says, so nothing beside it moves when its words change. */
@@ -332,26 +343,20 @@
     width: 168px;
 }
 
-/* Later's ink ends on the frame's inset; its hover pill reaches past it. */
-.happy-step-card__later.happy-button {
-    margin-inline: auto -14px;
-}
-
-/* The way on in its place: a filled button, so its edge is what ends on the inset.
-   One width at rest and busy, so its box never changes under a press. */
-.happy-step-card__later.happy-button[data-variant="primary"] {
-    width: 144px;
-    margin-inline-end: 0;
+/* A card whose rows do the work: its one line stands beside the buttons. */
+.happy-step-card__actions > .happy-step-card__status {
+    flex: 1 1 0;
+    min-width: 0;
 }
 
 /*
- * What a step with nothing to press waits for, where its primary would be: a
+ * What a step with nothing to press waits for, at the band's start: a
  * spinner in the marks column and its words in the words', exactly where the
  * summary's mark and words then stand, so nothing moves as the step finishes.
  */
 .happy-step-card__waiting {
     display: flex;
-    flex: none;
+    flex: 1 1 0;
     align-items: center;
     gap: var(--happy-step-card-gutter);
     margin-inline-start: calc(-1 * (var(--happy-step-card-marks) + var(--happy-step-card-gutter)));

@@ -90,7 +90,7 @@ export function computerAccessDocument(props: ComputerAccessSheetProps): string 
     // The supervisor keeps a task's approval, so Forever needs no secure storage then.
     const forever = props.persistent || props.task !== undefined;
     const who = setup
-        ? `Happy wants to search this computer for AI accounts and import only the ones you select to the <strong>${text(props.server)}</strong> server. This access lets Happy run commands as you, read and change your files, and open network ports.`
+        ? `Happy wants to search this computer for AI accounts and git sign-ins and import only the ones you select to the <strong>${text(props.server)}</strong> server. This access lets Happy run commands as you, read and change your files, and open network ports.`
         : props.task
           ? `The task <strong>${text(props.task.name)}</strong>, ${kind} on <strong>${text(props.server)}</strong>, wants to run commands as you, read and change your files, and open network ports.`
           : `Agents on <strong>${text(props.server)}</strong> can run commands as you, read and change your files, and open network ports.`;
@@ -107,7 +107,7 @@ ${sheet}
 <form role="dialog" aria-modal="true" aria-labelledby="title" aria-describedby="description" autocomplete="off" action="${computerAccessAction}" method="get">
   <header><span class="brand" aria-hidden="true"></span>Computer access<small>Respond by ${text(props.deadline)}</small></header>
   <main><div class="content">
-    <h1 id="title">${setup ? "Allow access for AI account setup?" : "Allow access to this computer?"}</h1>
+    <h1 id="title">${setup ? "Allow access for AI and git setup?" : "Allow access to this computer?"}</h1>
     <p id="description">${who}</p>
     <fieldset class="scope"><legend>${setup ? "What can use this computer?" : "Where can agents use it?"}</legend>
       <div class="options">

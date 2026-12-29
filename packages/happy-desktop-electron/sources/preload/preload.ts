@@ -215,6 +215,8 @@ const bridge: HappyDesktopBridge = {
                           ipcRenderer.invoke(desktopIpc.happyCloudDeviceSignInCancel, attemptId),
                   },
                   supervisor: {
+                      gitAccess: true,
+                      windowsWork: true,
                       get: () => ipcRenderer.invoke(desktopIpc.happyCloudSupervisorGet),
                       subscribe(listener: (snapshot: DesktopSupervisorSnapshot) => void) {
                           const receive = (

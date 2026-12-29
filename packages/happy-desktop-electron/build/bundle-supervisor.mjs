@@ -12,7 +12,7 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 
 // The exact supervisor shipped by this version of the shell. No release feed or boot agent.
-const revision = "e63bcb9b6ae478a7b4d1d61a4a579e70ee98d538";
+const revision = "e4569c21ffdba08790951d057bc385482a948b74";
 const desktop = resolve(import.meta.dirname, "..");
 const cache = join(desktop, ".context", "supervisor");
 const upstream = "https://github.com/slopus/happy-supervisor.git";
@@ -78,7 +78,7 @@ function buildSupervisor(platform, arch, resources) {
         mkdirSync(folder, { recursive: true });
         copyFileSync(join(targetDir, target, "release", binary), join(folder, binary));
         chmodSync(join(folder, binary), 0o755);
-        for (const file of ["NOTICE", "src/sandbox/windows/LICENSE-codex", "vendor/yawc/LICENSE"]) {
+        for (const file of ["NOTICE", "src/sandbox/macos/LICENSE-codex", "vendor/yawc/LICENSE"]) {
             copyFileSync(join(source, file), join(folder, file.split("/").at(-1)));
         }
         return join(folder, binary);

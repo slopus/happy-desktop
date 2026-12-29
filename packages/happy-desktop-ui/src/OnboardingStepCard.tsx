@@ -154,8 +154,6 @@ export type StepCardRowEnd =
     | {
           readonly kind: "action";
           readonly label: string;
-          /** The one the card suggests: at most one row of a card. */
-          readonly emphasis?: "primary";
           readonly busy?: boolean;
           readonly disabled?: boolean;
           readonly onSelect?: () => void;
@@ -198,7 +196,7 @@ function RowEnd(props: { readonly end: StepCardRowEnd }) {
                     loading={end.busy}
                     onClick={end.onSelect}
                     size="small"
-                    variant={end.emphasis === "primary" ? "primary" : "secondary"}
+                    variant="secondary"
                 >
                     {end.label}
                 </Button>
@@ -302,30 +300,40 @@ export interface StepCardAction {
 }
 
 /**
- * The action band while a step is open: the primary in one box of one width,
- * whatever it says; one secondary beside it; and the quiet way out, Later, at
- * the far end. Each keeps its place whether or not the others are there. A
- * step with nothing to press says what it waits for instead, so the band is
- * never empty.
+ * The action band while a step is open. Every way on or out of a card is a
+ * button here, together at the card's right edge: Later first, words
+ * alone with no outline, then the secondary, and the primary, the only filled one, always last. Whatever only
+ * says something stands at the left: `waiting`, or `note`, the status line of
+ * a card whose rows do the work, which then has no band under this one.
  */
 export function StepCardActions(props: {
     readonly primary?: StepCardAction;
     readonly secondary?: StepCardAction;
-    /**
-     * Leaving the step for later, or another way through it, said quietly.
-     * With `emphasis`, the step has what it needs and this is the way on, in
-     * the same place, such as Continue where Skip was.
-     */
-    readonly later?: StepCardAction & { readonly emphasis?: "primary" };
+    /** Leaving the step for later, or another way through it. */
+    readonly later?: StepCardAction;
+    /** The card's one `StepCardStatus`, beside the buttons instead of under them. */
+    readonly note?: ReactNode;
     /**
      * For a step that finishes somewhere else, such as on the phone, and so
-     * has no primary: what it waits for, where the primary would be.
+     * has no primary: what it waits for, at the band's start.
      */
     readonly waiting?: string;
-    /** The secondary is the primary's equal: a bordered button of the same width, such as Not now. */
+    /** The secondary is as wide as the primary beside it, such as Connect Server. */
     readonly even?: true;
 }) {
     const { primary, secondary, later } = props;
+    const quiet = (action: StepCardAction, className: string, variant: "ghost" | "secondary") => (
+        <Button
+            className={className}
+            disabled={action.disabled || !action.onSelect}
+            loading={action.busy}
+            onClick={action.onSelect}
+            size="medium"
+            variant={variant}
+        >
+            {action.label}
+        </Button>
+    );
     return (
         <div
             className="happy-step-card__actions"
@@ -340,6 +348,9 @@ export function StepCardActions(props: {
                     {props.waiting}
                 </span>
             ) : null}
+            {props.note}
+            {later ? quiet(later, "happy-step-card__later", "ghost") : null}
+            {secondary ? quiet(secondary, "happy-step-card__secondary", "secondary") : null}
             {primary ? (
                 <Button
                     className="happy-step-card__primary"
@@ -351,30 +362,6 @@ export function StepCardActions(props: {
                     variant="primary"
                 >
                     {primary.label}
-                </Button>
-            ) : null}
-            {secondary ? (
-                <Button
-                    className="happy-step-card__secondary"
-                    disabled={secondary.disabled || !secondary.onSelect}
-                    loading={secondary.busy}
-                    onClick={secondary.onSelect}
-                    size="medium"
-                    variant={props.even ? "secondary" : "ghost"}
-                >
-                    {secondary.label}
-                </Button>
-            ) : null}
-            {later ? (
-                <Button
-                    className="happy-step-card__later"
-                    disabled={later.disabled || !later.onSelect}
-                    loading={later.busy}
-                    onClick={later.onSelect}
-                    size="medium"
-                    variant={later.emphasis === "primary" ? "primary" : "ghost"}
-                >
-                    {later.label}
                 </Button>
             ) : null}
         </div>

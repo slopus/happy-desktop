@@ -842,6 +842,7 @@ export default translation<"ja", typeof en>()({
         titleThisComputer: select("os", {
             mac: "この Mac を接続",
             linux: "このコンピュータを接続",
+            windows: "この PC を接続",
         }),
         titleMobileApp: "スマートフォンに Happy を入れる",
         titleNotifications: "通知",
@@ -855,7 +856,7 @@ export default translation<"ja", typeof en>()({
         whyComputer:
             "エージェントは実際のプロジェクトで作業し、あなたが離れている間も作業を続けます。",
         whyThisComputer:
-            "エージェントはここで作業し、プロジェクトを開いてコードを実行します。すでに使っている AI アカウントを Happy が見つけることもできます。使用できるのはあなたとあなたのエージェントだけです。",
+            "エージェントはここで作業し、プロジェクトを開いてコードを実行します。すでに使っている AI アカウントと git のサインインを Happy が見つけることもできます。使用できるのはあなたとあなたのエージェントだけです。",
         whyMobileApp: "どこからでも承認、回答、レビューができます。",
         whyNotifications: "任意",
         whyInference:
@@ -898,7 +899,7 @@ export default translation<"ja", typeof en>()({
         waitingJoin: "参加を待っています…",
         runOnce: "そのマシンでコマンドを1つ実行してください。1回限り、1時間有効です。",
         showCommand: "コマンドを表示",
-        advanced: "詳細設定",
+        connectServer: "サーバーを接続",
         computer: "コンピュータ",
     },
     chatStepMore: {
@@ -906,6 +907,7 @@ export default translation<"ja", typeof en>()({
         claudeOffer: "Claude プランでサインインします。",
         notOffered: "このサーバーでは提供されていません。",
         finishInBrowser: "ブラウザで完了してください。",
+        waitingNamed: "{name} を待っています…",
         finishSignIn: "ブラウザでサインインを完了してください…",
         openingChatGpt: "ブラウザで ChatGPT を開いています…",
         openAgain: "もう一度開く",
@@ -932,14 +934,24 @@ export default translation<"ja", typeof en>()({
         findAll: "すべて読込",
         findSignsOut: "{from} · 読み込むとサインアウトされます",
         lookingHere: "このコンピュータを探しています…",
-        addAnother: "別のものを追加",
+        happyCredits: "Happy クレジット",
+        happyCreditsDetail: "AI プランがなければカードを追加。",
         addMore: "さらに接続するか、続けてください。",
-        useSomethingElse: "ほかのものを使う",
+        skipCodeTitle: "コードの接続をスキップしますか？",
+        skipCodeBody:
+            "接続するまで、エージェントはリポジトリを読んだり、プルリクエストを作成したりできません。後で設定から接続できます。",
+        somethingElse: "その他",
+        somethingElseDetail: "別のプロバイダーまたは API キー。",
         aiAccounts: "AI アカウント",
+        quickStart: "GitHub CLI ですぐに始める",
+        quickStartDetail: "{account} として一時的にアクセス。",
+        quickStartUnnamed: "このコンピュータのサインインを一時的に使用。",
+        quickStartUse: "使う",
+        quickStartAccess: "Happy のウインドウでアクセスを許可してから、もう一度お試しください。",
+        githubAppDetail: "GitHub App でサインインします。",
         githubDetail: "リポジトリ、プルリクエスト、Actions。",
         gitlabDetail: "プロジェクト、マージリクエスト、CI。",
         loading: "読み込み中",
-        otherTools: "ほかのツール",
         codeHosts: "コードホスティング",
         waitingPhone: "スマートフォンを待っています…",
         scanPhone:

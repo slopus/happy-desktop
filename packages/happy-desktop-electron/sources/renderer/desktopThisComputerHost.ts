@@ -5,6 +5,7 @@ import {
 } from "happy-desktop-state";
 import type { DesktopSupervisor, DesktopSupervisorSnapshot } from "../shared/desktopContract";
 import { t } from "happy-desktop-i18n";
+import { desktopOs } from "./desktopOs";
 
 const NONE: HappyAgentThisComputerHostSnapshot = { state: { kind: "none" } };
 
@@ -55,6 +56,11 @@ function sameSnapshot(
     return left.user === right.user && JSON.stringify(left.state) === JSON.stringify(right.state);
 }
 
+/** Whether agents can work on this computer: on Windows, where this shell's runner is new enough. */
+export function desktopThisComputerWorks(supervisor: DesktopSupervisor): boolean {
+    return desktopOs() !== "win" || supervisor.windowsWork === true;
+}
+
 /**
  * This computer for one Happy Cloud server, through the shell's runner. The
  * shell holds the sign-in and the connect tokens, and connects; this window sees
@@ -78,6 +84,8 @@ export function desktopThisComputerHostCreate(
         if (!result.ok) throw new UserError(result.message, result.code);
     };
     return {
+        ...(supervisor.gitAccess === true ? { gitAccess: true as const } : {}),
+        works: desktopThisComputerWorks(supervisor),
         get: () => snapshot,
         subscribe(listener) {
             listeners.add(listener);

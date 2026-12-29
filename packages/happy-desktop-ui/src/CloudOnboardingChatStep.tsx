@@ -1,5 +1,5 @@
 import { t } from "happy-desktop-i18n";
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { Fragment, createContext, useContext, useState, type ReactNode } from "react";
 import { Button } from "./Button";
 import {
     CloudOnboardingProviderDialog,
@@ -8,6 +8,7 @@ import {
 import {
     CloudOnboardingProviderMark,
     CloudOnboardingProviderRows,
+    type CloudOnboardingDiscover,
     type CloudOnboardingProvider,
     type CloudOnboardingDiscoveredItem,
     type CloudOnboardingProviderRow,
@@ -18,7 +19,6 @@ import {
     type CloudOnboardingComputerOs,
     type CloudOnboardingComputerRow,
 } from "./CloudOnboardingComputer";
-import { CloudOnboardingToolsBody } from "./CloudOnboardingTools";
 import { Modal } from "./Modal";
 import { ModalOverlay } from "./ModalOverlay";
 import {
@@ -35,6 +35,7 @@ import {
     type StepCardRowEnd,
     type StepCardRowProps,
 } from "./OnboardingStepCard";
+import { Spinner } from "./Spinner";
 import { Ionicon, type IoniconName } from "./vectorIcons/VectorIcon";
 import type { SetupPageAction, SetupPageSecondaryAction } from "./SetupPage";
 
@@ -91,14 +92,12 @@ export interface CloudOnboardingChatStepProps {
     /**
      * This app connects the computer it runs on by itself, and agents can work
      * there: the computer card is then about connecting this computer, in
-     * every state of it. Never a Windows computer, which runs no agents' work
-     * yet, so what the card says would not be true of it.
+     * every state of it.
      */
-    readonly thisComputer?: Exclude<CloudOnboardingComputerOs, "windows">;
+    readonly thisComputer?: CloudOnboardingComputerOs;
     /**
      * What the agent put first: on the code step the code host, on the AI
-     * step the AI the person said they use. Its row leads; the code host's is
-     * also the primary one.
+     * step the AI the person said they use. Its row leads; none is highlighted.
      */
     readonly focus?: "github" | "gitlab" | "chatgpt" | "claude";
     /** Asked again further down: this card points there. */
@@ -122,15 +121,16 @@ export interface CloudOnboardingChatStepProps {
     readonly complete?: boolean;
     /**
      * The step has what it needs and stands until the person says to go on:
-     * Skip becomes this Continue, and more AI accounts can be connected.
-     * Absent, the step is still open, or ends by itself once it is done.
+     * Continue, on the AI and code cards, where more accounts or hosts can be
+     * connected first.
      */
     readonly proceed?: Omit<SetupPageAction, "label">;
     /** The step's own action, for the form a card opens over the chat, such as Add credit. */
     readonly action?: SetupPageAction;
     /**
-     * Skip: leaving the step for later, on every step's card whether or not
-     * it is required, from the moment the card is drawn.
+     * Skip: leaving the step for later, from the moment the card is drawn,
+     * whether or not the step is required. The computer card has none, the AI
+     * card has Happy credits in its place, and the code card asks first.
      */
     readonly later?: Omit<SetupPageSecondaryAction, "label">;
     /** The server needs the step to finish setup, as its gate says once it is read. */
@@ -235,7 +235,9 @@ function settledOf(props: CloudOnboardingChatStepProps): Settled | undefined {
               };
     if (props.superseded)
         return { state: "superseded", label: words.superseded, note: words.supersededNote };
-    if (props.view) return undefined;
+    // Continue is only given once the server counts the step done. After a restart the setup
+    // may no longer stand on it, so no view comes, and the card is open for Continue alone.
+    if (props.view || props.proceed) return undefined;
     return { state: "waiting", label: "", note: "" };
 }
 
@@ -245,6 +247,8 @@ type Row = StepCardRowProps & {
     readonly passing?: true;
     /** Names the row among its siblings, where they come and go. */
     readonly id?: string;
+    /** The row this one stands under, nested: an account, or a sign-in on its way to one. */
+    readonly under?: string;
 };
 
 /** What an open card last drew: its rows, or the phone step's view. */
@@ -324,9 +328,12 @@ function useRows(
     const had = live ?? memory?.get(step.id)?.rows;
     return {
         rows: had
-            ? had.map((row, index) =>
-                  rowKept(row, openingOf(row, index), settled?.state === "superseded"),
-              )
+            ? had
+                  // A sign-in that was on its way left nothing to keep.
+                  .filter((row) => !(row.under && row.passing))
+                  .map((row, index) =>
+                      rowKept(row, openingOf(row, index), settled?.state === "superseded"),
+                  )
             : opening,
         had: had !== undefined,
     };
@@ -352,6 +359,8 @@ function Card(props: {
     readonly actions: ReactNode;
     /** The status line while the step is open. */
     readonly status: ReactNode;
+    /** Its one line stands with its buttons (`note`), in every state of it. */
+    readonly oneLine?: true;
 }) {
     const copy = useContext(StepCopy);
     // Done and waiting for the server's word, whether the step is still the
@@ -381,7 +390,13 @@ function Card(props: {
             mark={<Ionicon name={MARKS[props.kind]} size={20} />}
             {...(props.remember ? { onElement: props.remember } : {})}
             state={moving ? "working" : settled ? settled.state : waiting ? "loading" : props.state}
-            status={settled ? <StepCardStatus>{settled.note}</StepCardStatus> : props.status}
+            status={
+                props.oneLine ? null : settled ? (
+                    <StepCardStatus>{settled.note}</StepCardStatus>
+                ) : (
+                    props.status
+                )
+            }
             step={props.kind}
             title={copy?.title ?? props.title ?? titles()[props.kind]}
             why={
@@ -405,11 +420,28 @@ function settledShown(
 
 /** A row without what only this file knows of it. */
 function rowDraw(row: Row, key?: string) {
-    const { passing: _passing, id, ...drawn } = row;
+    const { passing: _passing, under: _under, id, ...drawn } = row;
     return <StepCardRow key={id ?? key} {...drawn} />;
 }
 
-/** The way out at the action band's far end: another way through, or Later. */
+/** Each row with what stands under it, in a box that is there while empty, so it can glide open. */
+function rowGroups(rows: readonly Row[]) {
+    return rows
+        .filter((row) => !row.nested)
+        .map((row) => {
+            const under = rows.filter((entry) => entry.nested && entry.under === row.id);
+            return (
+                <Fragment key={row.id}>
+                    {rowDraw(row)}
+                    <StepCardNestedRows count={under.length}>
+                        {under.map((entry) => rowDraw(entry))}
+                    </StepCardNestedRows>
+                </Fragment>
+            );
+        });
+}
+
+/** The way out of the step: another way through, or Skip. */
 function laterOf(
     step: CloudOnboardingChatStepProps,
     disabled?: boolean,
@@ -427,16 +459,26 @@ function laterOf(
     };
 }
 
+/** Continue, at the card's right edge, once the step has what it needs. */
+function continueOf(proceed: CloudOnboardingChatStepProps["proceed"]): {
+    readonly primary?: StepCardAction;
+} {
+    return proceed ? { primary: { label: t().common.action.continue, ...proceed } } : {};
+}
+
 /** The server counts the step done: nothing is left to press, and no Continue is drawn. */
 function stepComplete(step: CloudOnboardingChatStepProps): boolean {
     return step.complete === true;
 }
 
-/** A card's standing note: what the step still needs, or that it may wait. */
-function standingNote(step: CloudOnboardingChatStepProps): string {
+/**
+ * A card's standing note: what the step still needs, or that it may wait. A
+ * card without Skip says that what is chosen can be changed instead.
+ */
+function standingNote(step: CloudOnboardingChatStepProps, skippable = true): string {
     if (step.footnote && step.action?.disabled) return step.footnote;
     const words = t().onboarding.chatStep;
-    return step.required ? words.required : words.optional;
+    return step.required ? words.required : skippable ? words.optional : words.doneNote;
 }
 
 /* ---- Pair your computer ---------------------------------------------------- */
@@ -483,7 +525,7 @@ function machineRow(row: CloudOnboardingComputerRow): Row {
 /**
  * Pairing the computer: one row for the machine in every state. Where the app
  * runs this computer itself, "Use this Mac" pairs it and the row and the
- * status line say how that goes; "Advanced", and a server the app cannot pair
+ * status line say how that goes; "Connect Server", and a server the app cannot pair
  * itself to, give the command for another machine in a dialog over the chat,
  * so the card never grows for it. Why pairing stopped is said in the status
  * line, with Try again; nothing opens over the chat by itself. Paired, the
@@ -492,7 +534,7 @@ function machineRow(row: CloudOnboardingComputerRow): Row {
  * Where the app connects this computer itself and agents can work on it
  * (`thisComputer`), the card is about that alone: what connecting is for, in
  * full, in the row's place, with "Use this Mac" and how it goes under it. The
- * command for another machine is still under "Advanced", and closing its
+ * command for another machine is still under "Connect Server", and closing its
  * dialog comes back to this computer.
  */
 function ComputerCard(props: {
@@ -542,7 +584,7 @@ function ComputerCard(props: {
     const { rows, had, remember } = useRows(step, settled, live ? [live] : undefined, [opening]);
     const commandFailed = view?.command?.kind === "failed" ? view.command.error : undefined;
     const joining = newest?.state.kind === "joining";
-    // Connected and not counted yet, the card about this computer keeps Skip.
+    // Connected and not counted yet, the card about this computer says it is moving on.
     const counting = here !== undefined && paired && !stepComplete(step);
     const moving = (paired && !counting) || stepComplete(step);
     const state: OnboardingStepCardState =
@@ -551,7 +593,12 @@ function ComputerCard(props: {
             : working || moving || counting || joining
               ? "working"
               : "idle";
-    const status = !view ? null : app ? (
+    const status = !view ? (
+        // Its line is there from the first frame, so the card is one height.
+        here ? (
+            <StepCardStatus>{standingNote(step, false)}</StepCardStatus>
+        ) : null
+    ) : app ? (
         counting ? (
             <StepCardStatus tone="working">{words.moving}</StepCardStatus>
         ) : working ? (
@@ -559,50 +606,54 @@ function ComputerCard(props: {
         ) : progress.kind === "failed" ? (
             <StepCardStatus tone="problem">{progress.reason}</StepCardStatus>
         ) : (
-            <StepCardStatus>{standingNote(step)}</StepCardStatus>
+            <StepCardStatus>{standingNote(step, false)}</StepCardStatus>
         )
     ) : commandFailed ? (
         <StepCardStatus tone="problem">{commandFailed}</StepCardStatus>
     ) : joining ? (
         <StepCardStatus tone="working">{words.waitingJoin}</StepCardStatus>
     ) : (
-        <StepCardStatus>{newest ? standingNote(step) : words.runOnce}</StepCardStatus>
+        <StepCardStatus>{newest ? standingNote(step, false) : words.runOnce}</StepCardStatus>
     );
     const commandShow = {
         label: step.copy?.primaryLabel ?? words.showCommand,
         onSelect: () => form.onOpen("main"),
     };
-    const actions = !view ? (
-        <StepCardActions later={laterOf(step)} />
-    ) : app ? (
-        <StepCardActions
-            // Connecting may never end by itself, so the way out stays open.
-            later={laterOf(step)}
-            primary={{
-                label:
-                    progress.kind === "failed"
-                        ? t().common.action.tryAgain
-                        : (step.copy?.primaryLabel ??
-                          t().onboarding.computer.use({ os: view.hostOs })),
-                busy: working || counting,
-                ...(view.onUse ? { onSelect: view.onUse } : {}),
-            }}
-            {...(view.onRemote
-                ? {
-                      secondary: {
-                          label: words.advanced,
-                          disabled: working || counting,
-                          onSelect: () => {
-                              form.onOpen("other");
-                              view.onRemote?.();
+    // Connecting is the one way on: this computer, or a server by its command.
+    const label =
+        progress.kind === "failed"
+            ? t().common.action.tryAgain
+            : (step.copy?.primaryLabel ?? (os ? t().onboarding.computer.use({ os }) : undefined));
+    const actions =
+        app || (!view && here !== undefined && label !== undefined) ? (
+            <StepCardActions
+                even
+                primary={{
+                    label: label ?? words.showCommand,
+                    busy: working || counting,
+                    ...(view?.onUse ? { onSelect: view.onUse } : {}),
+                }}
+                // There from the first frame, held until the server behind the card is.
+                {...(!view || view.onRemote
+                    ? {
+                          secondary: {
+                              // Connecting may never end by itself, so this way on stays open.
+                              label: words.connectServer,
+                              ...(view
+                                  ? {
+                                        onSelect: () => {
+                                            form.onOpen("other");
+                                            view.onRemote?.();
+                                        },
+                                    }
+                                  : {}),
                           },
-                      },
-                  }
-                : {})}
-        />
-    ) : (
-        <StepCardActions later={laterOf(step)} primary={commandShow} />
-    );
+                      }
+                    : {})}
+            />
+        ) : (
+            <StepCardActions {...(view ? { primary: commandShow } : {})} />
+        );
     const commandClose = () => {
         if (!here || !view?.onLocal) return form.onClose("closed");
         form.onClose("chosen");
@@ -635,11 +686,7 @@ function ComputerCard(props: {
             </Card>
             {view && view.setup !== "app" && !settled && form.open ? (
                 <ModalOverlay onDismiss={commandClose} onEscape={commandClose}>
-                    <Modal
-                        onClose={commandClose}
-                        size="large"
-                        title={t().onboarding.computer.connectTitle}
-                    >
+                    <Modal onClose={commandClose} size="large" title={words.connectServer}>
                         {(() => {
                             const {
                                 kind: _kind,
@@ -676,6 +723,196 @@ function ComputerCard(props: {
     );
 }
 
+/* ---- What a look at this computer found: the AI card and the code card ----- */
+
+/** What both cards' rows need of the card they stand in. */
+interface FindContext {
+    /** The step is over: nothing in it is offered any more. */
+    readonly complete: boolean;
+}
+
+/** One sign-in the look found: what it is, where it was kept, and its own Import. */
+function foundRow(
+    item: Pick<CloudOnboardingDiscoveredItem, "id" | "label" | "detail" | "signsOut" | "state">,
+    mark: ReactNode,
+    /** What an import that landed says, until the card lists it as an account. */
+    importedLabel: string,
+    { complete }: FindContext,
+): Row {
+    const words = t().onboarding.chatStepMore;
+    const { state, label } = item;
+    const base = {
+        id: `found:${item.id}`,
+        under: "find",
+        nested: true as const,
+        mark,
+        label,
+        detail: item.detail,
+    };
+    switch (state.kind) {
+        case "ready":
+            return {
+                ...base,
+                ...(item.signsOut ? { detail: words.findSignsOut({ from: item.detail }) } : {}),
+                ...(complete
+                    ? { quiet: true }
+                    : {
+                          end: {
+                              kind: "action",
+                              label: words.import,
+                              ariaLabel: words.importNamed({ label }),
+                              disabled: state.busy,
+                              onSelect: state.onImport,
+                          },
+                      }),
+            };
+        case "importing":
+            return { ...base, end: { kind: "action", label: words.import, busy: true } };
+        case "checking":
+            return { ...base, end: { kind: "working", label: words.checking } };
+        case "imported":
+            return { ...base, end: { kind: "done", label: importedLabel } };
+        case "connected":
+            return { ...base, end: { kind: "done", label: words.connected } };
+        case "duplicate":
+            return { ...base, end: { kind: "note", label: words.alreadyAdded } };
+        case "failed":
+            return {
+                ...base,
+                detail: state.message,
+                tone: "problem",
+                ...(state.onRetry && !complete
+                    ? {
+                          end: {
+                              kind: "action",
+                              label: t().common.action.tryAgain,
+                              ariaLabel: `${t().common.action.tryAgain}: ${label}`,
+                              onSelect: state.onRetry,
+                          },
+                      }
+                    : {}),
+            };
+    }
+}
+
+/** The look's row before anything is known of it: what it looks for. */
+function findOpeningRow(label: string): Row {
+    return {
+        id: "find",
+        mark: <Ionicon name="search-outline" size={20} />,
+        label,
+        detail: t().onboarding.chatStepMore.findDetail,
+        quiet: true,
+    };
+}
+
+/** The look at this computer: its one place, from connecting it to what it found. */
+function findRow(
+    opening: Row,
+    discover: CloudOnboardingDiscover | undefined,
+    found: readonly Pick<CloudOnboardingDiscoveredItem, "state">[],
+    context: FindContext & {
+        /** Names Import all by what it imports, for a screen reader. */
+        readonly importAll: string;
+    },
+): Row {
+    const words = t().onboarding.chatStepMore;
+    const { complete } = context;
+    const { quiet: _quiet, ...base } = opening;
+    const ready = found.filter((item) => item.state.kind === "ready");
+    const action = (label: string, onSelect: () => void) =>
+        complete
+            ? { quiet: true }
+            : {
+                  end: {
+                      kind: "action" as const,
+                      label,
+                      ariaLabel: `${label}: ${base.label}`,
+                      onSelect,
+                  },
+              };
+    switch (discover?.kind) {
+        case undefined:
+        case "unavailable":
+            return {
+                ...base,
+                detail:
+                    discover?.reason === "scope"
+                        ? words.privateSearch
+                        : t().desktop.inferenceDiscovery.runUnavailable,
+                quiet: true,
+            };
+        case "connect":
+            return {
+                ...base,
+                detail: discover.error ?? words.findConnect,
+                ...(discover.error ? { tone: "problem" as const } : {}),
+                ...action(
+                    discover.error ? t().common.action.tryAgain : t().common.action.connect,
+                    discover.onConnect,
+                ),
+            };
+        case "searching":
+            return {
+                ...base,
+                detail: discover.waiting
+                    ? t().onboarding.inferenceDiscovery.waiting
+                    : words.findLooking,
+                passing: true,
+                end: {
+                    kind: "working",
+                    label: discover.waiting ? words.findConnecting : words.looking,
+                },
+            };
+        case "found":
+        case "importing":
+            return {
+                ...base,
+                detail: complete ? words.findListed : words.findFound,
+                // One is imported from its own row; several, at once from here.
+                ...(discover.kind === "found" && ready.length > 1 && !complete
+                    ? {
+                          end: {
+                              kind: "action",
+                              label: words.findAll,
+                              ariaLabel: context.importAll,
+                              disabled: discover.busy,
+                              onSelect: discover.onImportAll,
+                          },
+                      }
+                    : {}),
+            };
+        case "ask":
+            return {
+                ...base,
+                ...(discover.failed
+                    ? {
+                          detail: discover.denied
+                              ? t().onboarding.inferenceDiscovery.denied
+                              : t().onboarding.inferenceDiscovery.failed,
+                          tone: "problem" as const,
+                      }
+                    : discover.none
+                      ? { detail: t().onboarding.providerRows.nothingToImport }
+                      : found.length > 0
+                        ? { detail: words.findListed }
+                        : {}),
+                ...action(
+                    discover.failed || discover.none ? t().common.action.tryAgain : words.find,
+                    discover.onSearch,
+                ),
+            };
+    }
+}
+
+/** The look stopped, or this computer could not be connected for it. */
+function findStopped(discover: CloudOnboardingDiscover | undefined): boolean {
+    return (
+        (discover?.kind === "connect" && discover.error !== undefined) ||
+        (discover?.kind === "ask" && discover.failed === true)
+    );
+}
+
 /* ---- Connect your AI ------------------------------------------------------- */
 
 type InferenceView = Extract<CloudOnboardingView, { readonly kind: "inference" }>;
@@ -709,13 +946,14 @@ function chatGptSigningIn(dialog: CloudOnboardingProviderDialogProps | undefined
  * each with its own Import; the card grows by those rows, and the rows after
  * them glide down with it. Then ChatGPT and Claude, one row each with its own
  * sign-in, whatever the look is doing. ChatGPT's sign-in waits in its row
- * while it runs in the browser. Every other provider's sign-in is under "Use
- * something else", in a dialog over the chat.
+ * while it runs in the browser: under it, where its account will be, with
+ * Cancel. Every account stands under its provider, which keeps Connect, so
+ * each press adds one more. "Something else" is a row like them: every
+ * other provider's sign-in, in a dialog over the chat.
  *
- * With an account connected, a card with `proceed` stays as it is and Skip
- * becomes Continue: more can be imported and connected until it is pressed.
- * Without it the step has what it needs: the card waits for the server's
- * word, then says it, each row as it was.
+ * No row waits for another: several can be under way at once. With one
+ * account connected, Continue (`proceed`) stands at the foot, and every row
+ * stays as it is, so more can be imported and connected first.
  */
 function AiCard(props: {
     readonly step: CloudOnboardingChatStepProps;
@@ -733,15 +971,13 @@ function AiCard(props: {
     );
     const connected = accounts.length > 0;
     const complete = stepComplete(step);
-    // The step has what it needs and stands: more can be connected, until
-    // Continue. It is there even while the server behind the card is still
-    // connecting, so a card opened again after a restart is never stuck.
-    const proceed =
-        !complete && (!settled || settled.state === "waiting") ? step.proceed : undefined;
     const discover = open ? view.discover : undefined;
     const looking = discover?.kind === "searching" && !discover.waiting;
     const dialog = open ? view.dialog : undefined;
-    const signingIn = dialog && chatGptSigningIn(dialog) ? dialog : undefined;
+    const signIn = open ? view.signIn : undefined;
+    const signingIn = signIn && chatGptSigningIn(signIn) ? signIn : undefined;
+    // Continue, once an account is connected: it holds nothing else.
+    const proceed = !settled && !complete ? step.proceed : undefined;
     const signInFailed = signingIn?.phase === "idle" && signingIn.error !== undefined;
     const browse = (url: string) => {
         if (signingIn?.onExternalOpen) signingIn.onExternalOpen(url);
@@ -752,6 +988,22 @@ function AiCard(props: {
         step.focus === "claude"
             ? (["claude", "chatgpt"] as const)
             : (["chatgpt", "claude"] as const);
+    /** Every other provider, and keys, in a dialog over the chat. */
+    const otherOpening: Row = {
+        id: "other",
+        mark: <Ionicon name="code-slash-outline" size={20} />,
+        label: words.somethingElse,
+        detail: words.somethingElseDetail,
+        quiet: true,
+    };
+    /** Going on without an AI of one's own: the chat then asks for a card. */
+    const creditsOpening: Row = {
+        id: "credits",
+        mark: <Ionicon name="wallet-outline" size={20} />,
+        label: words.happyCredits,
+        detail: words.happyCreditsDetail,
+        quiet: true,
+    };
     const openingOf = (id: (typeof AI_ROWS)[number]): Row => ({
         id,
         mark: <CloudOnboardingProviderMark provider={id} size={24} />,
@@ -764,26 +1016,20 @@ function AiCard(props: {
         const { mark, label } = openingOf(id);
         const row = viewRows.find((entry) => entry.id === id);
         if (!row) return { mark, label, detail: words.notOffered, quiet: true };
-        const own = row.accounts.filter((account) => account.removal?.kind !== "suggestion");
+        // Its own button opens the page again, or tries again; the sign-in itself, and its
+        // Cancel, stand under it, where the account will.
         if (id === "chatgpt" && signingIn)
-            return signInFailed
-                ? {
-                      mark,
-                      label,
-                      detail: signingIn.error ?? "",
-                      tone: "problem",
-                      end: {
+            return {
+                mark,
+                label,
+                detail: offers[id],
+                end: signInFailed
+                    ? {
                           kind: "action",
                           label: t().common.action.tryAgain,
                           ...(signingIn.onSignInStart ? { onSelect: signingIn.onSignInStart } : {}),
-                      },
-                  }
-                : {
-                      mark,
-                      label,
-                      detail: signingIn.signIn ? words.finishSignIn : words.openingChatGpt,
-                      passing: true,
-                      end: {
+                      }
+                    : {
                           kind: "action",
                           label: words.openAgain,
                           disabled: !signingIn.signIn,
@@ -793,19 +1039,6 @@ function AiCard(props: {
                               browse(signingIn.signIn.url);
                           },
                       },
-                  };
-        const first = own[0];
-        if (first)
-            return {
-                mark,
-                label,
-                detail:
-                    own.length > 1
-                        ? t().onboarding.providerRows.accounts({ count: own.length })
-                        : first.detail
-                          ? words.accountDetail({ label: first.label, detail: first.detail })
-                          : first.label,
-                end: { kind: "done", label: words.connected },
             };
         if (row.checking)
             return {
@@ -828,10 +1061,42 @@ function AiCard(props: {
                           kind: "action" as const,
                           label: t().common.action.connect,
                           ariaLabel: words.connectNamed({ name: label }),
-                          disabled: signingIn !== undefined,
                           ...(row.onOpen ? { onSelect: row.onOpen } : {}),
                       },
                   }),
+        };
+    };
+    const otherRow = (): Row => {
+        const { quiet: _quiet, ...base } = otherOpening;
+        return {
+            ...base,
+            ...(complete
+                ? {}
+                : {
+                      end: {
+                          kind: "action",
+                          label: t().common.action.connect,
+                          ariaLabel: words.connectNamed({ name: base.label }),
+                          disabled: viewRows.length === 0,
+                          onSelect: () => form.onOpen("other"),
+                      },
+                  }),
+        };
+    };
+    // Answers the card, so it is offered only until an account is connected.
+    const creditsRow = (): Row => {
+        const { quiet: _quiet, ...base } = creditsOpening;
+        const { later } = step;
+        if (!later || connected || settled || complete) return creditsOpening;
+        return {
+            ...base,
+            end: {
+                kind: "action",
+                label: t().common.action.continue,
+                ariaLabel: `${t().common.action.continue}: ${base.label}`,
+                disabled: later.disabled === true,
+                onSelect: later.onSelect,
+            },
         };
     };
     // Everything the look found, the two leading providers' first.
@@ -841,169 +1106,91 @@ function AiCard(props: {
             .filter((row) => !AI_ROWS.some((id) => id === row.id))
             .flatMap((row) => row.found ?? []),
     ];
-    const ready = found.filter((item) => item.state.kind === "ready");
-    /** One sign-in the look found: what it is, where it was kept, and its own Import. */
-    const foundRow = (item: CloudOnboardingDiscoveredItem): Row => {
-        const { state, label } = item;
-        const base = {
-            id: `found:${item.id}`,
-            nested: true as const,
-            mark: <CloudOnboardingProviderMark provider={item.provider} size={20} />,
-            label,
-            detail: item.detail,
-        };
-        switch (state.kind) {
-            case "ready":
-                return {
-                    ...base,
-                    ...(item.signsOut ? { detail: words.findSignsOut({ from: item.detail }) } : {}),
-                    ...(complete
-                        ? { quiet: true }
-                        : {
-                              end: {
-                                  kind: "action",
-                                  label: words.import,
-                                  ariaLabel: words.importNamed({ label }),
-                                  disabled: state.busy || signingIn !== undefined,
-                                  onSelect: state.onImport,
-                              },
-                          }),
-                };
-            case "importing":
-                return { ...base, end: { kind: "action", label: words.import, busy: true } };
-            case "checking":
-                return { ...base, end: { kind: "working", label: words.checking } };
-            case "imported":
-                return { ...base, end: { kind: "done", label: words.imported } };
-            case "connected":
-                return { ...base, end: { kind: "done", label: words.connected } };
-            case "duplicate":
-                return { ...base, end: { kind: "note", label: words.alreadyAdded } };
-            case "failed":
-                return {
-                    ...base,
-                    detail: state.message,
-                    tone: "problem",
-                    ...(state.onRetry && !complete
-                        ? {
-                              end: {
-                                  kind: "action",
-                                  label: t().common.action.tryAgain,
-                                  ariaLabel: `${t().common.action.tryAgain}: ${label}`,
-                                  disabled: signingIn !== undefined,
-                                  onSelect: state.onRetry,
-                              },
-                          }
-                        : {}),
-                };
-        }
-    };
-    const findOpening: Row = {
-        id: "find",
-        mark: <Ionicon name="search-outline" size={20} />,
-        label: t().onboarding.providerRows.discover,
-        detail: words.findDetail,
-        quiet: true,
-    };
-    /** The look at this computer: its one place, from connecting it to what it found. */
-    const findRow = (): Row => {
-        const { quiet: _quiet, ...base } = findOpening;
-        const action = (label: string, onSelect: () => void) =>
-            // Once the step ends with an account nothing is looked for here: the rest is in Settings.
-            (connected && !proceed) || complete
-                ? { quiet: true }
-                : {
+    // An account that came from here stands where it was found, not a second time.
+    const foundAccounts = new Set(
+        found.flatMap(({ state }) => (state.kind === "connected" ? [state.account.id] : [])),
+    );
+    /** The accounts one row holds, each in a row of its own under it. */
+    const accountRows = (row: CloudOnboardingProviderRow, under: string): Row[] =>
+        row.accounts
+            .filter(
+                (account) =>
+                    account.removal?.kind !== "suggestion" && !foundAccounts.has(account.id),
+            )
+            .map((account) => ({
+                id: `account:${account.id}`,
+                under,
+                nested: true,
+                mark:
+                    row.id === "plugin" ? null : (
+                        <CloudOnboardingProviderMark provider={row.id} size={20} />
+                    ),
+                label: account.label,
+                detail: account.detail ?? "",
+                end: { kind: "done", label: words.connected },
+            }));
+    const underOf = (id: (typeof AI_ROWS)[number]): Row[] => [
+        ...viewRows.filter((row) => row.id === id).flatMap((row) => accountRows(row, id)),
+        ...(id === "chatgpt" && signingIn
+            ? [
+                  {
+                      id: "signing-in",
+                      under: id,
+                      nested: true as const,
+                      passing: true as const,
+                      mark: signInFailed ? (
+                          <Ionicon name="alert-circle-outline" size={20} />
+                      ) : (
+                          <Spinner size={16} tone="muted" />
+                      ),
+                      label: signInFailed
+                          ? words.signInFailed
+                          : signingIn.signIn
+                            ? words.finishInBrowser
+                            : words.openingChatGpt,
+                      detail: signInFailed
+                          ? (signingIn.error ?? "")
+                          : words.waitingNamed({ name: AI_NAMES[id] }),
+                      ...(signInFailed ? { tone: "problem" as const } : {}),
                       end: {
                           kind: "action" as const,
-                          label,
-                          ariaLabel: `${label}: ${base.label}`,
-                          disabled: signingIn !== undefined,
-                          onSelect,
+                          label: t().common.action.cancel,
+                          onSelect: signingIn.onClose,
                       },
-                  };
-        switch (discover?.kind) {
-            case undefined:
-            case "unavailable":
-                return {
-                    ...base,
-                    detail:
-                        discover?.reason === "scope"
-                            ? words.privateSearch
-                            : t().desktop.inferenceDiscovery.runUnavailable,
-                    quiet: true,
-                };
-            case "connect":
-                return {
-                    ...base,
-                    detail: discover.error ?? words.findConnect,
-                    ...(discover.error ? { tone: "problem" as const } : {}),
-                    ...action(
-                        discover.error ? t().common.action.tryAgain : t().common.action.connect,
-                        discover.onConnect,
-                    ),
-                };
-            case "searching":
-                return {
-                    ...base,
-                    detail: discover.waiting
-                        ? t().onboarding.inferenceDiscovery.waiting
-                        : words.findLooking,
-                    passing: true,
-                    end: {
-                        kind: "working",
-                        label: discover.waiting ? words.findConnecting : words.looking,
-                    },
-                };
-            case "found":
-            case "importing":
-                return {
-                    ...base,
-                    detail: complete ? words.findListed : words.findFound,
-                    // One is imported from its own row; several, at once from here.
-                    ...(discover.kind === "found" && ready.length > 1 && !complete
-                        ? {
-                              end: {
-                                  kind: "action",
-                                  label: words.findAll,
-                                  ariaLabel: t().onboarding.providerRows.importAll,
-                                  disabled: discover.busy || signingIn !== undefined,
-                                  onSelect: discover.onImportAll,
-                              },
-                          }
-                        : {}),
-                };
-            case "ask":
-                return {
-                    ...base,
-                    ...(discover.failed
-                        ? {
-                              detail: discover.denied
-                                  ? t().onboarding.inferenceDiscovery.denied
-                                  : t().onboarding.inferenceDiscovery.failed,
-                              tone: "problem" as const,
-                          }
-                        : discover.none
-                          ? { detail: t().onboarding.providerRows.nothingToImport }
-                          : found.length > 0
-                            ? { detail: words.findListed }
-                            : {}),
-                    ...action(
-                        discover.failed || discover.none ? t().common.action.tryAgain : words.find,
-                        discover.onSearch,
-                    ),
-                };
-        }
-    };
+                  },
+              ]
+            : []),
+    ];
+    const context = { complete };
+    const findOpening = findOpeningRow(t().onboarding.providerRows.discover);
     const { rows, had, remember } = useRows(
         step,
         settled,
-        view ? [findRow(), ...found.map(foundRow), ...order.map(rowOf)] : undefined,
-        [findOpening, ...order.map(openingOf)],
+        view
+            ? [
+                  findRow(findOpening, discover, found, {
+                      ...context,
+                      importAll: t().onboarding.providerRows.importAll,
+                  }),
+                  ...found.map((item) =>
+                      foundRow(
+                          item,
+                          <CloudOnboardingProviderMark provider={item.provider} size={20} />,
+                          words.imported,
+                          context,
+                      ),
+                  ),
+                  ...order.flatMap((id) => [rowOf(id), ...underOf(id)]),
+                  otherRow(),
+                  ...viewRows
+                      .filter((row) => !AI_ROWS.some((id) => id === row.id))
+                      .flatMap((row) => accountRows(row, "other")),
+                  creditsRow(),
+              ]
+            : undefined,
+        [findOpening, ...order.map(openingOf), otherOpening, creditsOpening],
     );
-    const nested = rows.filter((row) => row.nested);
-    const findFailed =
-        (discover?.kind === "connect" && discover.error !== undefined) ||
-        (discover?.kind === "ask" && discover.failed === true);
+    const findFailed = findStopped(discover);
     const importing = found.some((item) => item.state.kind === "importing");
     const state: OnboardingStepCardState =
         view?.error || signInFailed || (findFailed && !connected && !signingIn)
@@ -1015,19 +1202,14 @@ function AiCard(props: {
                 : "idle";
     const status = view?.error ? (
         <StepCardStatus tone="problem">{view.error}</StepCardStatus>
-    ) : signInFailed ? (
-        <StepCardStatus tone="problem">{words.signInFailed}</StepCardStatus>
-    ) : signingIn ? (
-        <StepCardStatus tone="working">{words.finishInBrowser}</StepCardStatus>
     ) : importing ? (
         <StepCardStatus tone="working">{words.importing}</StepCardStatus>
-    ) : looking && (proceed || !connected) && !complete ? (
+    ) : looking && !connected && !complete ? (
         <StepCardStatus tone="working">{words.lookingHere}</StepCardStatus>
-    ) : proceed ? (
-        <StepCardStatus>{words.addMore}</StepCardStatus>
     ) : (
-        <StepCardStatus>{standingNote(step)}</StepCardStatus>
+        <StepCardStatus>{proceed ? words.addMore : standingNote(step, false)}</StepCardStatus>
     );
+    const passing = Boolean(view?.error) || importing;
     const othersClose = () => form.onClose("closed");
     // A provider picked in the dialog opens its own form in the dialog's place.
     // What the look found stands in the card alone.
@@ -1045,53 +1227,24 @@ function AiCard(props: {
     return (
         <>
             <Card
-                actions={
-                    <StepCardActions
-                        later={
-                            proceed
-                                ? {
-                                      label: t().common.action.continue,
-                                      emphasis: "primary",
-                                      busy: proceed.busy === true,
-                                      disabled:
-                                          proceed.disabled === true || signingIn !== undefined,
-                                      onSelect: proceed.onSelect,
-                                  }
-                                : laterOf(step, signingIn !== undefined)
-                        }
-                        secondary={
-                            signingIn
-                                ? { label: t().common.action.cancel, onSelect: signingIn.onClose }
-                                : {
-                                      label: connected ? words.addAnother : words.useSomethingElse,
-                                      disabled: viewRows.length === 0,
-                                      onSelect: () => form.onOpen("other"),
-                                  }
-                        }
-                    />
-                }
-                had={had && !proceed}
+                actions={<StepCardActions note={status} {...continueOf(proceed)} />}
+                had={had}
                 kind="inference"
-                moving={open && complete && !signingIn}
+                moving={open && !settled && stepComplete(step) && !passing}
+                oneLine
                 {...(remember ? { remember } : {})}
                 settled={settled}
                 state={state}
-                status={status}
+                status={null}
             >
                 <StepCardRows
                     label={words.aiAccounts}
-                    reserve={Math.max(AI_ROWS.length + 1, rows.length)}
+                    reserve={Math.max(AI_ROWS.length + 3, rows.length)}
                 >
-                    {rows.filter((row) => row.id === "find").map((row) => rowDraw(row))}
-                    <StepCardNestedRows count={nested.length}>
-                        {nested.map((row) => rowDraw(row))}
-                    </StepCardNestedRows>
-                    {rows
-                        .filter((row) => row.id !== "find" && !row.nested)
-                        .map((row) => rowDraw(row))}
+                    {rowGroups(rows)}
                 </StepCardRows>
             </Card>
-            {form.open && open && !signingIn && !complete ? (
+            {form.open && open && !complete ? (
                 <ModalOverlay onDismiss={othersClose} onEscape={othersClose}>
                     <Modal
                         onClose={othersClose}
@@ -1104,12 +1257,11 @@ function AiCard(props: {
                     </Modal>
                 </ModalOverlay>
             ) : null}
-            {/* Every other provider's own form, over the chat; ChatGPT's
+            {/* Every other provider's own form, over the chat; ChatGPT's browser
                 sign-in waits in the card itself. */}
-            {dialog &&
-            !chatGptSigningIn(dialog) &&
-            !(dialog.provider === "chatgpt" && dialog.phase === "done") ? (
-                <CloudOnboardingProviderDialog {...dialog} />
+            {dialog ? <CloudOnboardingProviderDialog {...dialog} /> : null}
+            {signIn && !signingIn && signIn.phase !== "done" ? (
+                <CloudOnboardingProviderDialog {...signIn} />
             ) : null}
         </>
     );
@@ -1130,12 +1282,25 @@ function codeHosts() {
     >;
 }
 
+/** The GitHub CLI's sign-in on this computer, offered as temporary access. */
+export interface CloudOnboardingQuickStart {
+    readonly state: "offered" | "importing" | "imported";
+    /** Whose it is; absent where this computer must allow the look first. */
+    readonly account?: string;
+    /** Why it could not be used; it can be tried again. */
+    readonly error?: string;
+    onUse(): void;
+}
+
 /**
- * Connecting the code: GitHub and GitLab, one row each, in every state, the
- * one the agent put first leading and suggested. Each connects through its
- * own sign-in; every other tool is under "Other tools", in a dialog over the
- * chat. With one connected the card waits for the server's word, then says
- * it, each row as it was.
+ * Connecting the code: GitHub and GitLab, one row each with its own sign-in.
+ * Where the GitHub CLI is signed in on this computer, a quick start with
+ * temporary access stands under GitHub, beside its lasting sign-in.
+ * The host the agent put first leads; no way in is highlighted over another.
+ * Only code hosts are here: other integrations are not part of this step.
+ *
+ * With one connected, Continue stands at the foot, as on the AI card. Until
+ * then Skip does, and asks before it leaves the step.
  */
 function CodeCard(props: {
     readonly step: CloudOnboardingChatStepProps;
@@ -1143,23 +1308,33 @@ function CodeCard(props: {
     readonly settled: Settled | undefined;
 }) {
     const { step, settled, view } = props;
-    const form = useForm(step);
     const open = view !== undefined && !settled;
     const order =
         step.focus === "gitlab" ? (["gitlab", "github"] as const) : (["github", "gitlab"] as const);
     const complete = stepComplete(step);
+    const proceed = !settled && !complete ? step.proceed : undefined;
+    // Skip asks first, as agents can do little with no code to read.
+    const [leaving, leavingSet] = useState(false);
+    const later = open && !complete ? laterOf(step) : undefined;
+    const quick = view?.quickStart;
     const busy = open && (view.github?.busy === true || view.gitlab?.busy === true);
     const words = t().onboarding.chatStepMore;
     const hosts = codeHosts();
     const openingOf = (id: "github" | "gitlab"): Row => ({
+        id,
         mark: <Ionicon name={hosts[id].glyph} size={24} />,
         label: hosts[id].name,
         detail: hosts[id].detail,
         quiet: true,
     });
     const rowOf = (id: "github" | "gitlab"): Row => {
-        const { quiet: _quiet, ...base } = openingOf(id);
+        const { quiet: _quiet, ...opening } = openingOf(id);
         const live = view?.[id];
+        // The way in beside what was found: the App, where the server has it.
+        const base =
+            id === "github" && view?.github?.app
+                ? { ...opening, detail: words.githubAppDetail }
+                : opening;
         if (!live)
             return view?.loading
                 ? { ...base, passing: true, end: { kind: "working", label: words.loading } }
@@ -1173,21 +1348,54 @@ function CodeCard(props: {
                 kind: "action",
                 label: t().common.action.connect,
                 ariaLabel: words.connectNamed({ name: base.label }),
-                ...(step.focus === id ? { emphasis: "primary" as const } : {}),
                 ...(live.busy ? { busy: true } : {}),
                 ...(live.onConnect ? { onSelect: live.onConnect } : {}),
             },
         };
     };
+    /** Under GitHub, while GitHub is not connected another way. */
+    const quickRow = (): Row[] => {
+        if (!quick || (view?.github?.connected && quick.state === "offered")) return [];
+        const { account, error, state: stands } = quick;
+        return [
+            {
+                id: "quick",
+                under: "github",
+                nested: true,
+                mark: <Ionicon name="flash-outline" size={20} />,
+                label: words.quickStart,
+                detail:
+                    error ??
+                    (account ? words.quickStartDetail({ account }) : words.quickStartUnnamed),
+                ...(error ? { tone: "problem" as const } : {}),
+                ...(stands === "imported"
+                    ? { end: { kind: "done", label: words.connected } }
+                    : complete
+                      ? { quiet: true }
+                      : {
+                            end: {
+                                kind: "action",
+                                label: error ? t().common.action.tryAgain : words.quickStartUse,
+                                ariaLabel: `${words.quickStartUse}: ${words.quickStart}`,
+                                ...(stands === "importing" ? { busy: true } : {}),
+                                onSelect: quick.onUse,
+                            },
+                        }),
+            },
+        ];
+    };
     const { rows, had, remember } = useRows(
         step,
         settled,
-        view ? order.map(rowOf) : undefined,
+        view
+            ? [...order.flatMap((id) => [rowOf(id), ...(id === "github" ? quickRow() : [])])]
+            : undefined,
         order.map(openingOf),
     );
+    const importing = open && quick?.state === "importing";
     const state: OnboardingStepCardState = view?.error
         ? "failed"
-        : busy || complete
+        : busy || importing || complete
           ? "working"
           : view?.loading
             ? "loading"
@@ -1196,39 +1404,62 @@ function CodeCard(props: {
         <StepCardStatus tone="problem">{view.error}</StepCardStatus>
     ) : busy ? (
         <StepCardStatus tone="working">{t().onboarding.chatStep.browser}</StepCardStatus>
+    ) : importing && !complete ? (
+        <StepCardStatus tone="working">{words.importing}</StepCardStatus>
     ) : (
-        <StepCardStatus>{standingNote(step)}</StepCardStatus>
+        <StepCardStatus>{proceed ? words.addMore : standingNote(step)}</StepCardStatus>
     );
-    const othersClose = () => form.onClose("closed");
+    const passing = Boolean(view?.error) || busy || importing;
+    const leavingClose = () => leavingSet(false);
     return (
         <>
             <Card
                 actions={
                     <StepCardActions
-                        later={laterOf(step)}
-                        secondary={{
-                            label: words.otherTools,
-                            disabled: !view || view.jobs.length === 0,
-                            onSelect: () => form.onOpen("other"),
-                        }}
+                        note={status}
+                        {...(proceed
+                            ? continueOf(proceed)
+                            : { later: later && { ...later, onSelect: () => leavingSet(true) } })}
                     />
                 }
                 had={had}
                 kind="plugins"
-                moving={open && complete}
+                moving={open && !settled && stepComplete(step) && !passing}
+                oneLine
                 {...(remember ? { remember } : {})}
                 settled={settled}
                 state={state}
-                status={status}
+                status={null}
             >
-                <StepCardRows label={words.codeHosts} reserve={order.length}>
-                    {rows.map((row, index) => rowDraw(row, order[index]))}
+                <StepCardRows label={words.codeHosts} reserve={Math.max(order.length, rows.length)}>
+                    {rowGroups(rows)}
                 </StepCardRows>
             </Card>
-            {form.open && open && !complete ? (
-                <ModalOverlay onDismiss={othersClose} onEscape={othersClose}>
-                    <Modal onClose={othersClose} size="medium" title={words.otherTools}>
-                        <CloudOnboardingToolsBody {...view} />
+            {leaving && later && !proceed ? (
+                <ModalOverlay onDismiss={leavingClose} onEscape={leavingClose}>
+                    <Modal
+                        footer={
+                            <>
+                                <Button
+                                    disabled={later.disabled}
+                                    onClick={() => {
+                                        leavingClose();
+                                        later.onSelect?.();
+                                    }}
+                                    variant="ghost"
+                                >
+                                    {t().common.action.skip}
+                                </Button>
+                                <Button autoFocus onClick={leavingClose}>
+                                    {t().common.action.back}
+                                </Button>
+                            </>
+                        }
+                        onClose={leavingClose}
+                        size="small"
+                        title={words.skipCodeTitle}
+                    >
+                        {words.skipCodeBody}
                     </Modal>
                 </ModalOverlay>
             ) : null}
@@ -1472,7 +1703,7 @@ function OtherCard(props: {
                         {...(paying
                             ? later
                                 ? {
-                                      // Beside the button it answers, not at the card's far end.
+                                      // As wide as the button it answers.
                                       secondary: {
                                           ...later,
                                           label:

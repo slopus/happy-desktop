@@ -872,6 +872,7 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
                     throw new Error("Happy is closing.");
                 target.owner = owner;
                 worker.trouble = undefined;
+                deps.access.setupAllow(owner);
                 const answer = await request(
                     target,
                     "link.add",

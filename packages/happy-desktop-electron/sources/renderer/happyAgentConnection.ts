@@ -111,7 +111,6 @@ import type {
     HappyAgentConfigObserve,
     HappyAgentMobilePairingObserve,
 } from "./desktopAnalytics";
-import { desktopOs } from "./desktopOs";
 import { t } from "happy-desktop-i18n";
 
 declare const __HAPPY_RENDERER_VERSION__: string;
@@ -886,8 +885,7 @@ export function happyAgentConnectionOpen(input: {
                   ...(input.thisComputerHost
                       ? {
                             thisComputer: () => client.thisComputer(),
-                            // A Windows computer can be connected, and runs no agents' work yet.
-                            linksComputer: desktopOs() !== "win",
+                            linksComputer: input.thisComputerHost.works,
                         }
                       : {}),
                   ...(input.phonePairingHost ? { phonePairing: input.phonePairingHost } : {}),

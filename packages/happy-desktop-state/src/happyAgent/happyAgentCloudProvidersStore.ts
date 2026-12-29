@@ -336,6 +336,12 @@ export interface HappyAgentCloudProvidersStore {
         readonly headers?: readonly HappyAgentCloudHeader[];
         readonly secret?: string;
     }): void;
+    /**
+     * The same connections with an add of their own, made once: a sign-in
+     * waiting in it, such as ChatGPT's in the browser, goes on while this
+     * store's add opens another. It ends with this store.
+     */
+    signInApart(): HappyAgentCloudProvidersStore;
     [Symbol.dispose](): void;
 }
 
@@ -543,6 +549,8 @@ export function happyAgentCloudProvidersStoreCreate(
     let listLanded = false;
     let permissionsLanded = false;
     let signInsLanded = false;
+    /** `signInApart`'s store, once one was asked for. */
+    let apart: HappyAgentCloudProvidersStore | undefined;
     /** What the dialog was opened for before those reads landed, until they do or the person chooses. */
     let addAsked:
         | {
@@ -2055,7 +2063,17 @@ export function happyAgentCloudProvidersStoreCreate(
                 () => t().desktop.cloudProviders.connectionNotChanged,
             );
         },
+        signInApart() {
+            apart ??= happyAgentCloudProvidersStoreCreate({
+                api: deps.api,
+                ...(deps.sync ? { sync: deps.sync } : {}),
+                ...(deps.listener ? { listener: deps.listener } : {}),
+            });
+            if (disposed) apart[Symbol.dispose]();
+            return apart;
+        },
         [Symbol.dispose]() {
+            apart?.[Symbol.dispose]();
             if (disposed) return;
             signInAbandon();
             disposed = true;
@@ -2130,5 +2148,6 @@ export const happyAgentCloudProvidersStoreNoop: HappyAgentCloudProvidersStore = 
     credentialSecretSave: () => undefined,
     credentialConnectionOpen: () => undefined,
     credentialConnectionSave: () => undefined,
+    signInApart: () => happyAgentCloudProvidersStoreNoop,
     [Symbol.dispose]: () => undefined,
 };

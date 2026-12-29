@@ -38,6 +38,7 @@ import {
     type CloudOnboardingDiscover,
     type CloudOnboardingProviderRow,
 } from "./CloudOnboardingProviderRows";
+import type { CloudOnboardingQuickStart } from "./CloudOnboardingChatStep";
 import { SetupPage, type SetupPageAction, type SetupPageSecondaryAction } from "./SetupPage";
 import { TextField } from "./TextField";
 import { Button } from "./Button";
@@ -127,10 +128,17 @@ export type CloudOnboardingView =
            */
           readonly discover?: CloudOnboardingDiscover;
           readonly dialog?: CloudOnboardingProviderDialogProps;
+          /**
+           * The chat's card: ChatGPT's sign-in, apart from `dialog`, so it
+           * waits for the browser in its row while another is added.
+           */
+          readonly signIn?: CloudOnboardingProviderDialogProps;
       }
     | ({
           /** GitHub in the Code box, then every other tool by the job it does. */
           readonly kind: "plugins";
+          /** The chat's card: temporary access with the GitHub CLI's sign-in on this computer. */
+          readonly quickStart?: CloudOnboardingQuickStart;
       } & CloudOnboardingToolsBodyProps)
     | ({
           readonly kind: "computer";

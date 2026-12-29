@@ -112,6 +112,8 @@ export function appCloudOnboardingChatProps(
         /** Keeps a picked look as the person's theme on the chat's server. */
         keep(mode: ThemeMode): void;
     },
+    /** The message whose card still looks at this computer (`useAppCloudChatHold`): not said yet. */
+    held?: string,
 ): AppCloudOnboardingChatProps {
     const over = chat.completing || chat.completed !== undefined;
     const cards = happyCloudOnboardingChatCards(chat);
@@ -134,7 +136,7 @@ export function appCloudOnboardingChatProps(
             // A step's result is no bubble: the card it finished says it, in place.
             ...chat.items.flatMap((item) => {
                 const card = cards.get(item.id);
-                if (item.step || (item.hidden && !card)) return [];
+                if (item.step || (item.hidden && !card) || item.id === held) return [];
                 return [
                     {
                         // Several messages may answer one agent item: each is keyed by
@@ -166,7 +168,10 @@ export function appCloudOnboardingChatProps(
                 : []),
         ],
         // Before the first read the agent is starting; after, it is typing while it works.
-        working: !over && !chat.error && (!chat.loaded || chat.typing || pending !== undefined),
+        working:
+            !over &&
+            !chat.error &&
+            (!chat.loaded || chat.typing || pending !== undefined || held !== undefined),
         input:
             chat.input.kind === "options"
                 ? {
@@ -184,7 +189,7 @@ export function appCloudOnboardingChatProps(
                   ? appCloudOnboardingChatThemes(chat.input.themes, theme.appearance)
                   : { kind: "none" },
         // The field is there only while the agent's question takes typed words.
-        ...(chat.textOpen && !over
+        ...(chat.textOpen && !over && held === undefined
             ? {
                   composer: {
                       value: chat.text,

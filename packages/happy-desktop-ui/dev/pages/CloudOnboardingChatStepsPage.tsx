@@ -154,8 +154,8 @@ const ai = (
         ...step,
     });
 
-/** One account or more connected: the card stands, with Continue. */
-const STANDS = { proceed: { onSelect: noop } } as const;
+/** One account or more connected: Continue is there, and the card's rows stay live. */
+const PROCEED = { proceed: { onSelect: noop } } as const;
 
 /** ChatGPT signing in in the browser, which its row waits for. */
 const chatGptDialog: NonNullable<AiView["dialog"]> = {
@@ -254,8 +254,8 @@ const AI_STATES: readonly CloudOnboardingChatMessage[] = [
         discover: { kind: "found", busy: false, onImportAll: noop },
     }),
     ai("ai-importing", {
-        rows: aiFound({ kind: "importing" }, true),
-        discover: { kind: "found", busy: true, onImportAll: noop },
+        rows: aiFound({ kind: "importing" }),
+        discover: { kind: "found", busy: false, onImportAll: noop },
     }),
     ai("ai-import-failed", {
         rows: aiFound({
@@ -273,7 +273,7 @@ const AI_STATES: readonly CloudOnboardingChatMessage[] = [
             ),
             discover: { kind: "found", busy: false, onImportAll: noop },
         },
-        STANDS,
+        PROCEED,
     ),
     ai("ai-none", { discover: { kind: "ask", none: true, onSearch: noop } }),
     ai("ai-failed", { discover: { kind: "ask", failed: true, none: false, onSearch: noop } }),
@@ -306,7 +306,7 @@ const AI_STATES: readonly CloudOnboardingChatMessage[] = [
         ],
         discover: AI_FIND,
     }),
-    ai("ai-signing-in", { discover: AI_FIND, dialog: chatGptDialog }),
+    ai("ai-signing-in", { discover: AI_FIND, signIn: chatGptDialog }),
     ai(
         "ai-connected",
         {
@@ -316,7 +316,7 @@ const AI_STATES: readonly CloudOnboardingChatMessage[] = [
             ],
             discover: { kind: "ask", none: true, onSearch: noop },
         },
-        STANDS,
+        PROCEED,
     ),
     ai(
         "ai-continuing",
@@ -327,7 +327,99 @@ const AI_STATES: readonly CloudOnboardingChatMessage[] = [
             ],
             discover: { kind: "ask", none: true, onSearch: noop },
         },
-        { proceed: { busy: true, onSelect: noop } },
+        { complete: true },
+    ),
+    ai(
+        "ai-several",
+        {
+            rows: [
+                {
+                    id: "chatgpt",
+                    accounts: [AI_ACCOUNT, { id: "b", label: "ops@tallyhq.io", detail: "Team" }],
+                    onOpen: noop,
+                },
+                { id: "claude", accounts: [], onOpen: noop },
+                {
+                    id: "xai",
+                    accounts: [{ id: "x", label: "Grok API key", detail: "Team" }],
+                    onOpen: noop,
+                },
+            ],
+            discover: { kind: "ask", none: true, onSearch: noop },
+            signIn: chatGptDialog,
+        },
+        PROCEED,
+    ),
+    ai("ai-sign-in-failed", {
+        discover: AI_FIND,
+        signIn: { ...chatGptDialog, phase: "idle", error: "ChatGPT closed the sign-in." },
+    }),
+];
+
+type CodeView = Extract<
+    NonNullable<CloudOnboardingChatStepProps["view"]>,
+    { readonly kind: "plugins" }
+>;
+
+/** The code card, by what its look at this computer and its hosts stand at. */
+const code = (
+    id: string,
+    view: Partial<CodeView>,
+    step: Partial<CloudOnboardingChatStepProps> = {},
+): CloudOnboardingChatMessage =>
+    agent(id, "", {
+        id: "plugins",
+        kind: "plugins",
+        focus: "github",
+        view: {
+            kind: "plugins",
+            github: { image: null, connected: false, app: true, onConnect: noop },
+            gitlab: { image: null, connected: false, busy: false, onConnect: noop },
+            jobs: [
+                {
+                    id: "issues",
+                    title: "Issues",
+                    kind: "job",
+                    tools: [
+                        {
+                            id: "linear",
+                            name: "Linear",
+                            image: null,
+                            summary: "Issues and projects",
+                            needs: "API key",
+                            connected: false,
+                        },
+                    ],
+                },
+            ],
+            ...view,
+        },
+        later: { onSelect: noop },
+        ...step,
+    });
+
+const QUICK = { state: "offered", account: "octocat", onUse: noop } as const;
+const GITHUB_CONNECTED = { image: null, connected: true, app: true, onConnect: noop } as const;
+
+/** Each state of the code card, in the order a person can meet them. */
+const CODE_STATES: readonly CloudOnboardingChatMessage[] = [
+    code("code-plain", {}),
+    code("code-quick", { quickStart: QUICK }),
+    code("code-quick-ask", { quickStart: { state: "offered", onUse: noop } }),
+    code("code-quick-importing", { quickStart: { ...QUICK, state: "importing" } }),
+    code("code-quick-failed", {
+        quickStart: { ...QUICK, error: "GitHub did not accept this token." },
+    }),
+    code(
+        "code-quick-imported",
+        { github: GITHUB_CONNECTED, quickStart: { ...QUICK, state: "imported" } },
+        PROCEED,
+    ),
+    code("code-signed-in", { github: GITHUB_CONNECTED }, PROCEED),
+    code(
+        "code-done",
+        { github: GITHUB_CONNECTED, quickStart: { ...QUICK, state: "imported" } },
+        { result: { outcome: "done", label: "Connected GitHub" } },
     ),
 ];
 
@@ -356,7 +448,15 @@ const SPECIMENS: readonly {
         detail: "this computer not connected, failed to, connecting; Find, looking; found, importing, one refused, one imported, at 556 × 513 for three; nothing found, failed, access denied, not allowed; a saved account being checked, and one that isn't working; ChatGPT signing in; connected · the others 556 × 345",
         mode,
         messages: AI_STATES,
-        height: 8450,
+        height: 11200,
+    })),
+    ...(["light", "dark"] as const).map((mode) => ({
+        screen: `steps-code-${mode}`,
+        label: "The code card in each state",
+        detail: "GitHub CLI not signed in; signed in, and where this computer must allow the look first; importing, refused, imported; GitHub App connected; done",
+        mode,
+        messages: CODE_STATES,
+        height: 3900,
     })),
     ...(["light", "dark"] as const).map((mode) => ({
         screen: `steps-${mode}`,

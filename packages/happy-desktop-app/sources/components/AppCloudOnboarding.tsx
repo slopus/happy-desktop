@@ -2,6 +2,8 @@ import { formatList, t } from "happy-desktop-i18n";
 import { useCallback, useSyncExternalStore } from "react";
 import {
     type HappyAgentClockStore,
+    type HappyAgentGithubCliSnapshot,
+    type HappyAgentGithubCliStore,
     type HappyAgentOnboardingComputerSnapshot,
     type HappyAgentThisComputerSnapshot,
     type HappyAgentCloudProvidersStore,
@@ -199,14 +201,25 @@ function hostOs(): CloudOnboardingComputerOs {
     return "linux";
 }
 
-/**
- * The computer this app runs on, where it connects it itself and agents can
- * work on it. A Windows computer can be connected and runs no agents' work
- * yet: nothing here speaks of one as a place they work.
- */
-function thisComputerWorks(runner: boolean): "mac" | "linux" | undefined {
-    const os = hostOs();
-    return runner && os !== "windows" ? os : undefined;
+/** Whether the reader may act on the step on screen, where the flow says. */
+function readerActs(stance: string | undefined): boolean {
+    return stance === undefined || stance === "act";
+}
+
+/** The GitHub CLI's sign-in on this computer as the code card offers it: nothing without one. */
+function quickStartView(
+    cli: HappyAgentGithubCliSnapshot,
+    store: HappyAgentGithubCliStore,
+): Pick<Extract<CloudOnboardingScreenProps["view"], { readonly kind: "plugins" }>, "quickStart"> {
+    if (cli.state !== "offered" && cli.state !== "importing" && cli.state !== "imported") return {};
+    return {
+        quickStart: {
+            state: cli.state,
+            ...(cli.account ? { account: cli.account } : {}),
+            ...(cli.error ? { error: cli.error } : {}),
+            onUse: store.signInImport,
+        },
+    };
 }
 
 function computerOs(os: string | null): CloudOnboardingComputerRow["os"] {
@@ -242,7 +255,11 @@ function thisComputerProgress(
         case "joining":
             return { kind: "working", label: t().app.thisComputer.joining };
         case "connecting":
-            return { kind: "working", label: t().app.cloudOnboarding.connecting };
+            // The runner tries again by itself; why the last try failed is said meanwhile.
+            return {
+                kind: "working",
+                label: state.detail?.replace(/[.…]+$/u, "") || t().app.cloudOnboarding.connecting,
+            };
         case "connected":
             return { kind: "connected" };
         case "revoked":
@@ -307,6 +324,10 @@ function useAppCloudOnboardingStep(
     const gateError = finishing ? undefined : flow?.error;
     const providersStore = gate?.kind === "inference" ? input?.cloudProviders?.() : undefined;
     const providers = useStepStore(providersStore);
+    // In the chat's card ChatGPT's sign-in waits for the browser in its row, so
+    // it has an add of its own: every other provider can be added meanwhile.
+    const chatGptStore = input?.chat ? providersStore?.signInApart() : undefined;
+    const chatGpt = useStepStore(chatGptStore);
     const pluginDialog =
         providers && providersStore
             ? appPluginProviderDialogProps(providers, providersStore)
@@ -330,35 +351,50 @@ function useAppCloudOnboardingStep(
     const cardBonus = useStepStore(
         gate?.kind === "paymentMethod" ? input?.store.cardBonus : undefined,
     )?.promotion;
-    // The AI step imports from this computer, as the computer step left it.
-    const computerStore =
-        gate?.kind === "computer" || gate?.kind === "inference" ? input?.store.computer : undefined;
+    // The AI step and the chat's code card import from this computer, as the
+    // computer step left it, each from its own look.
+    const imports = gate?.kind === "inference" || (gate?.kind === "plugins" && input?.chat);
+    const computerStore = gate?.kind === "computer" || imports ? input?.store.computer : undefined;
     const computer = useStepStore(computerStore);
     const thisComputerStore = computerStore?.thisComputer;
     const thisComputer = useStepStore(thisComputerStore);
     const discoveryStore =
-        gate?.kind === "inference" && !computer?.remote && (!flow?.stance || flow.stance === "act")
+        gate?.kind === "inference" && !computer?.remote && readerActs(flow?.stance)
             ? thisComputerStore?.discovery
             : undefined;
     const discovery = useStepStore(discoveryStore);
+    const cliStore =
+        gate?.kind === "plugins" && readerActs(flow?.stance) && !computer?.remote
+            ? thisComputerStore?.githubCli
+            : undefined;
+    const cli = useStepStore(cliStore);
     if (!input || !flow || !gate) return undefined;
-    // The chat's AI card looks at this computer by itself, once it is
-    // connected: once, never over a sign-in under way, and never for a card
-    // that is done.
+    // The chat's AI card looks at this computer by itself, once it is connected:
+    // once, never over a sign-in under way, and never for a card that is done.
+    // Its message already waited for that look (`cardLook`), where it could run.
     const looks =
         input.chat &&
         discoveryStore &&
         discovery &&
-        thisComputerWorks(true) &&
+        thisComputerStore?.works === true &&
         thisComputer?.state.kind === "connected" &&
         (gate.blocking || (gate.status !== "done" && gate.status !== "skipped")) &&
         !providers?.add &&
+        !chatGpt?.add &&
         !discovery.searched &&
         !discovery.sending &&
         !discovery.error &&
         (discovery.scopes.team || discovery.scopes.personal) &&
         (discovery.status === "unknown" || discovery.status === "none")
             ? { store: discoveryStore, ready: discovery.status === "none" }
+            : undefined;
+    const here =
+        thisComputerStore && thisComputer
+            ? {
+                  progress: thisComputerProgress(thisComputer),
+                  os: hostOs(),
+                  connect: thisComputerStore.thisComputerConnect,
+              }
             : undefined;
     const props = input;
     const { store, profile, profileSnapshot } = props;
@@ -481,6 +517,17 @@ function useAppCloudOnboardingStep(
                               browserOpen,
                           )
                         : undefined;
+                const signIn =
+                    chatGpt && chatGptStore
+                        ? appCloudProviderDialogProps(
+                              chatGpt,
+                              chatGptStore,
+                              props.serverLabel ?? words.thisServer,
+                              props.onExternalOpen,
+                              true,
+                              browserOpen,
+                          )
+                        : undefined;
                 const rows = appCloudProviderRows(
                     providers,
                     providersStore,
@@ -498,6 +545,9 @@ function useAppCloudOnboardingStep(
                               }
                             : undefined,
                         ...(browserOpen ? { browserOpen } : {}),
+                        ...(chatGpt && chatGptStore
+                            ? { chatGpt: { store: chatGptStore, providers: chatGpt } }
+                            : {}),
                     },
                 );
                 // What a look at this computer found goes under its provider.
@@ -507,13 +557,7 @@ function useAppCloudOnboardingStep(
                     discovery,
                     discoveryStore,
                     input.chat ? "onboarding" : undefined,
-                    thisComputerStore && thisComputer
-                        ? {
-                              progress: thisComputerProgress(thisComputer),
-                              os: hostOs(),
-                              connect: thisComputerStore.thisComputerConnect,
-                          }
-                        : undefined,
+                    here,
                     looks !== undefined,
                 );
                 const error =
@@ -528,6 +572,7 @@ function useAppCloudOnboardingStep(
                         kind: "inference",
                         ...discovered,
                         ...(dialog ? { dialog } : {}),
+                        ...(signIn ? { signIn } : {}),
                         ...(error ? { error } : {}),
                     },
                     action: {
@@ -545,6 +590,7 @@ function useAppCloudOnboardingStep(
                     view: {
                         kind: "plugins",
                         ...tools!,
+                        ...(cli && cliStore ? quickStartView(cli, cliStore) : {}),
                         ...((gateError ?? tools?.error)
                             ? { error: gateError ?? tools?.error }
                             : {}),
@@ -820,7 +866,11 @@ function useAppCloudOnboardingStep(
         finishing,
         proceed,
         /** This computer's look, to be started once the chat's card can be seen. */
-        look: looks?.ready ? looks.store : undefined,
+        look: looks?.ready
+            ? looks.store.searchOnce
+            : cliStore && cli?.state === "unknown" && thisComputer?.state.kind === "connected"
+              ? cliStore.lookOnce
+              : undefined,
     };
 }
 
@@ -972,28 +1022,25 @@ export function AppCloudOnboardingChatCard(props: {
         },
         [onboarding, props.gate],
     );
-    // The AI card looks at this computer once it can be seen, and only while it
+    // The AI or code card looks at this computer once it can be seen, and only while it
     // still can: a card that goes first takes the look with it.
     const look = step?.look;
     const looked = useCallback(
         (node: HTMLElement | null) => {
             if (!node || !look) return undefined;
             const gone = new AbortController();
-            cloudOnboardingChatCardShown(node, gone.signal).then(look.searchOnce, () => undefined);
+            cloudOnboardingChatCardShown(node, gone.signal).then(look, () => undefined);
             return () => gone.abort();
         },
         [look],
     );
     const thisComputer =
-        props.kind === "computer"
-            ? thisComputerWorks(
-                  onboarding
-                      ? onboarding.computer.thisComputer !== undefined
-                      : props.runner === true,
-              )
+        props.kind === "computer" &&
+        (onboarding ? onboarding.computer.thisComputer?.works : props.runner)
+            ? hostOs()
             : undefined;
-    // The AI card stands until its Continue, so the setup stays on its step
-    // while it is open. Every other step is left by itself: a step the server counts done (or
+    // The AI and code cards stand until their Continue, so the setup stays on
+    // their step while they are open. Every other step is left by itself: a step the server counts done (or
     // skipped) is left as soon as it is, so the setup behind the chat is on
     // the step the agent asks for next by the time its card is drawn. A card
     // that is over leaves its own step, so none is left behind it.
@@ -1016,18 +1063,28 @@ export function AppCloudOnboardingChatCard(props: {
     const gate = open ? snapshot?.flow?.gates.find((gate) => gate.id === props.gate) : undefined;
     // The server confirms completion, including work done on a different device.
     // Notification consent does not confirm that the phone has enabled push.
-    // The AI step's is the person's to send, with Continue.
+    // The AI and code steps' is the person's to send, with Continue.
     const answers =
         gate?.status === "done" && gate.kind !== "notifications" && !props.proceed
             ? props.answer
             : undefined;
+    // Going on lets go of a ChatGPT sign-in still waiting for the browser.
+    const signInLeave = () => {
+        if (props.kind === "inference") setup?.cloudProviders?.()?.signInApart().addClose();
+    };
+    const asked = props.proceed;
     const proceed =
-        gate?.status === "done" && !gate.blocking && props.proceed
+        gate?.status === "done" && !gate.blocking && asked
             ? {
-                  ...props.proceed,
-                  disabled: props.proceed.disabled === true || snapshot?.available !== true,
+                  ...asked,
+                  disabled: asked.disabled === true || snapshot?.available !== true,
+                  onSelect: () => {
+                      signInLeave();
+                      asked.onSelect();
+                  },
               }
             : undefined;
+    const skip = props.skip;
     const answered = (node: HTMLElement | null) => {
         if (node && answers) queueMicrotask(answers);
     };
@@ -1043,7 +1100,17 @@ export function AppCloudOnboardingChatCard(props: {
                 {...(props.result ? { result: props.result } : {})}
                 {...(props.superseded ? { superseded: true } : {})}
                 {...(props.copy ? { copy: props.copy } : {})}
-                {...(open && props.skip ? { later: props.skip } : {})}
+                {...(open && skip
+                    ? {
+                          later: {
+                              ...skip,
+                              onSelect: () => {
+                                  signInLeave();
+                                  skip.onSelect();
+                              },
+                          },
+                      }
+                    : {})}
                 {...(proceed ? { proceed } : {})}
                 {...(open && props.form ? { form: props.form } : {})}
                 {...(props.onSignInReopen ? { onSignInReopen: props.onSignInReopen } : {})}

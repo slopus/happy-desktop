@@ -127,4 +127,8 @@ export {
 } from "./clientTools/clientToolsWindow";
 export { happyNetworkPortalSignInOpen, happyNetworkProbeBrowser } from "./happyNetworkBrowser";
 
-export { appCloudChatCards, AppCloudChatHandoff } from "./components/HappyAgentOnboardingBoundary";
+export {
+    appCloudChatCards,
+    AppCloudChatHandoff,
+    useAppCloudChatHold,
+} from "./components/HappyAgentOnboardingBoundary";

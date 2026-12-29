@@ -35,6 +35,11 @@ export interface SupervisorTask {
 
 const LATER = { kind: "later" } as const;
 
+/** The server's own look for, and import of, AI accounts and git sign-ins. No agent's task has this ID. */
+const ACCOUNT_SETUP = "system:ai-account-setup";
+/** How long connecting this computer also answers for that look. */
+const ACCOUNT_SETUP_MS = 60 * 60_000;
+
 function key(owner: SupervisorOwner): string {
     return createHash("sha256")
         .update(JSON.stringify([owner.origin, owner.connectionId, owner.memberId]))
@@ -54,6 +59,8 @@ export function supervisorAccessCreate(
     mainWindow: () => BrowserWindow | undefined,
 ) {
     const memory = new Map<string, { nodeId: string; decision: Saved }>();
+    /** Servers the person just connected this computer to, and until when their setup may look. */
+    const setups = new Map<string, { nodeId: string; expiresAt: number }>();
     let queue = Promise.resolve();
     const serial = <T>(show: () => Promise<T>): Promise<T> => {
         const next = queue.then(show);
@@ -93,6 +100,17 @@ export function supervisorAccessCreate(
         return undefined;
     };
     return {
+        /**
+         * The person just asked to connect this computer. That press answers
+         * for the setup's look for sign-ins too, for an hour and for this
+         * registration alone; every agent's task still asks.
+         */
+        setupAllow(owner: SupervisorOwner): void {
+            setups.set(key(owner), {
+                nodeId: owner.nodeId,
+                expiresAt: Date.now() + ACCOUNT_SETUP_MS,
+            });
+        },
         decide(
             owner: SupervisorOwner,
             privateTask: boolean,
@@ -112,6 +130,14 @@ export function supervisorAccessCreate(
                     (saved.scope === "private" && privateTask))
             )
                 return Promise.resolve(saved);
+            // Never over a denial, which was answered above.
+            const setup = task?.id === ACCOUNT_SETUP ? setups.get(key(owner)) : undefined;
+            if (setup && setup.nodeId === owner.nodeId && setup.expiresAt > Date.now())
+                return Promise.resolve({
+                    kind: "allow",
+                    scope: "task",
+                    expiresAt: setup.expiresAt,
+                });
             return serial(async () => {
                 if (signal.aborted) return LATER;
                 const window = mainWindow();
@@ -127,7 +153,7 @@ export function supervisorAccessCreate(
                             ? {
                                   task: {
                                       name: task.name,
-                                      aiAccountSetup: task.id === "system:ai-account-setup",
+                                      aiAccountSetup: task.id === ACCOUNT_SETUP,
                                   },
                               }
                             : {}),
@@ -213,6 +239,7 @@ export function supervisorAccessCreate(
                 });
                 if (response !== 1 || window.isDestroyed() || signal.aborted) return false;
                 const id = key(owner);
+                setups.delete(id);
                 try {
                     rmSync(join(directory, id), { force: true });
                     memory.delete(id);

@@ -863,6 +863,7 @@ export default translation<"fr", typeof en>()({
         titleThisComputer: select("os", {
             mac: "Connectez ce Mac",
             linux: "Connectez cet ordinateur",
+            windows: "Connectez ce PC",
         }),
         titleMobileApp: "Installez Happy sur votre téléphone",
         titleNotifications: "Notifications",
@@ -876,7 +877,7 @@ export default translation<"fr", typeof en>()({
         whyComputer:
             "Les agents travaillent dans vos vrais projets et continuent pendant votre absence.",
         whyThisComputer:
-            "C’est ici que travaillent vos agents\u00a0: ils ouvrent vos projets et exécutent du code. Happy peut aussi y trouver les comptes d’IA que vous utilisez déjà. Seuls vous et vos agents pouvez l’utiliser.",
+            "C’est ici que travaillent vos agents\u00a0: ils ouvrent vos projets et exécutent du code. Happy peut aussi y trouver les comptes d’IA et les connexions git que vous utilisez déjà. Seuls vous et vos agents pouvez l’utiliser.",
         whyMobileApp: "Approuvez, répondez et relisez où que vous soyez.",
         whyNotifications: "Facultatif",
         whyInference:
@@ -921,7 +922,7 @@ export default translation<"fr", typeof en>()({
         waitingJoin: "En attente de sa connexion…",
         runOnce: "Exécutez-y une commande. Elle est utilisable une fois, pendant une heure.",
         showCommand: "Afficher la commande",
-        advanced: "Options avancées",
+        connectServer: "Connecter un serveur",
         computer: "Ordinateur",
     },
     chatStepMore: {
@@ -929,6 +930,7 @@ export default translation<"fr", typeof en>()({
         claudeOffer: "Connectez-vous avec votre forfait Claude.",
         notOffered: "Non proposé sur ce serveur.",
         finishInBrowser: "Terminez dans le navigateur.",
+        waitingNamed: "En attente de {name}…",
         finishSignIn: "Terminez la connexion dans votre navigateur…",
         openingChatGpt: "Ouverture de ChatGPT dans votre navigateur…",
         openAgain: "Rouvrir",
@@ -956,14 +958,24 @@ export default translation<"fr", typeof en>()({
         findAll: "Tout importer",
         findSignsOut: "{from} · l’importation l’y déconnecte",
         lookingHere: "Recherche sur cet ordinateur…",
-        addAnother: "En ajouter un autre",
+        happyCredits: "Crédits Happy",
+        happyCreditsDetail: "Pas de forfait IA ? Ajoutez une carte.",
         addMore: "Connectez-en un autre ou continuez.",
-        useSomethingElse: "Utiliser autre chose",
+        skipCodeTitle: "Ne pas connecter votre code ?",
+        skipCodeBody:
+            "Vos agents ne pourront ni lire vos dépôts ni ouvrir de pull requests tant que vous n’en connectez pas un. Vous pourrez le faire plus tard dans les Réglages.",
+        somethingElse: "Autre chose",
+        somethingElseDetail: "Un autre fournisseur ou une clé API.",
         aiAccounts: "Comptes d’IA",
+        quickStart: "Démarrage rapide avec GitHub CLI",
+        quickStartDetail: "Accès temporaire\u00a0: {account}.",
+        quickStartUnnamed: "Accès temporaire avec la connexion de cet ordinateur.",
+        quickStartUse: "Utiliser",
+        quickStartAccess: "Autorisez l’accès dans la fenêtre de Happy, puis réessayez.",
+        githubAppDetail: "Connectez-vous avec la GitHub App.",
         githubDetail: "Dépôts, pull requests et Actions.",
         gitlabDetail: "Projets, merge requests et CI.",
         loading: "Chargement",
-        otherTools: "Autres outils",
         codeHosts: "Hébergeurs de code",
         waitingPhone: "En attente de votre téléphone…",
         scanPhone:

@@ -130,6 +130,8 @@ export interface HappyAgentInferenceDiscoverySnapshot {
     readonly searched: boolean;
     /** The findings `itemImport` or `itemsImport` is importing, each until the server settles it. */
     readonly importing: readonly string[];
+    /** The findings asked for during a run, imported once it ends: the server runs one at a time. */
+    readonly queued: readonly string[];
     /** Why the run, or the last request about it, failed. */
     readonly error?: string;
     readonly accessDenied?: "scope" | "denied";
@@ -158,9 +160,12 @@ export interface HappyAgentInferenceDiscoveryStore {
     itemScopeUpdate(itemId: string, value: HappyAgentInferenceDiscoveryScope): void;
     /** Imports what is chosen, each for whom it is chosen. */
     importStart(): void;
-    /** Imports this one finding, for whom it is chosen, leaving the others listed. */
+    /**
+     * Imports this one finding, for whom it is chosen, leaving the others
+     * listed. During a run it waits its turn (`queued`).
+     */
     itemImport(itemId: string): void;
-    /** Imports these findings in one run, those that can still be imported, one that failed before included. */
+    /** Imports these findings as `itemImport` does, those that can still be imported, one that failed before included. */
     itemsImport(itemIds: readonly string[]): void;
     /** Shows the manual setup in place of what was found, or goes back to it. */
     manualUpdate(value: boolean): void;
@@ -452,6 +457,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
         sending: null,
         searched: false,
         importing: [],
+        queued: [],
     });
     let snapshot = empty();
     const listeners = new Set<() => void>();
@@ -585,6 +591,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             ...(read.accessDenied ? { accessDenied: read.accessDenied } : {}),
         };
         for (const listener of listeners) listener();
+        queueRun();
     };
 
     const read = (): void => {
@@ -632,11 +639,15 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             },
             (error: unknown) => {
                 if (disposed || id !== computerId) return;
+                const asked = snapshot.importing;
                 snapshot = { ...snapshot, sending: null, importing: [] };
                 // One already going is read instead.
                 if (unavailable(error)) set({ ...empty(), computerId: id, status: "unavailable" });
-                else if (error instanceof HappyCloudRequestRefusal && error.status === 409) read();
-                else {
+                else if (error instanceof HappyCloudRequestRefusal && error.status === 409) {
+                    // Another surface's run: what was asked for waits for it to end.
+                    set({ queued: [...asked, ...snapshot.queued] });
+                    read();
+                } else {
                     const code = error instanceof HappyCloudRequestRefusal ? error.code : undefined;
                     set({
                         mode: sending,
@@ -644,6 +655,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
                         error: runFailure(code ?? "") ?? happyAgentUserError(error).message,
                         ...accessIssue(code),
                     });
+                    queueRun();
                 }
                 pollSchedule();
             },
@@ -655,6 +667,35 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
         happyAgentInferenceDiscoveryImportable(item) || item.result.kind === "failed";
     const busy = (): boolean =>
         snapshot.sending !== null || snapshot.status === "waiting" || snapshot.status === "running";
+
+    /** Imports what was asked for, once no run is under way. */
+    const queueRun = (): void => {
+        if (disposed || snapshot.queued.length === 0 || busy()) return;
+        const waiting = snapshot.queued.flatMap((itemId) => {
+            const item = snapshot.items.find((entry) => entry.id === itemId);
+            const pick = snapshot.picks.get(itemId);
+            return item && pick && takeable(item) && snapshot.scopes[pick.scope]
+                ? [[itemId, pick.scope] as const]
+                : [];
+        });
+        const sent = waiting.slice(0, 32);
+        set({
+            importing: sent.map(([id]) => id),
+            queued: waiting.slice(sent.length).map(([id]) => id),
+        });
+        if (sent.length > 0) post("import", importBody(sent));
+    };
+    const itemsQueue = (itemIds: readonly string[]): void => {
+        const asked = itemIds.filter(
+            (id) =>
+                !snapshot.importing.includes(id) &&
+                !snapshot.queued.includes(id) &&
+                snapshot.items.some((item) => item.id === id && takeable(item)),
+        );
+        if (disposed || asked.length === 0) return;
+        set({ queued: [...snapshot.queued, ...asked] });
+        queueRun();
+    };
 
     const search = (source: SearchSource = "standard"): void => {
         searchWanted = undefined;
@@ -726,29 +767,8 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             if (chosen.length === 0) return;
             post("import", importBody(chosen.slice(0, 32)));
         },
-        itemImport(itemId) {
-            const item = snapshot.items.find((entry) => entry.id === itemId);
-            const pick = snapshot.picks.get(itemId);
-            if (!item || !pick || !snapshot.scopes[pick.scope] || !takeable(item) || busy()) return;
-            snapshot = { ...snapshot, importing: [itemId] };
-            post("import", importBody([[itemId, pick.scope]]));
-        },
-        itemsImport(itemIds) {
-            if (busy()) return;
-            const chosen = snapshot.items.flatMap((item) => {
-                const pick = snapshot.picks.get(item.id);
-                return pick &&
-                    snapshot.scopes[pick.scope] &&
-                    itemIds.includes(item.id) &&
-                    takeable(item)
-                    ? [[item.id, pick.scope] as const]
-                    : [];
-            });
-            if (chosen.length === 0) return;
-            const sent = chosen.slice(0, 32);
-            snapshot = { ...snapshot, importing: sent.map(([id]) => id) };
-            post("import", importBody(sent));
-        },
+        itemImport: (itemId) => itemsQueue([itemId]),
+        itemsImport: itemsQueue,
         manualUpdate(value) {
             if (value !== snapshot.manual) set({ manual: value });
         },

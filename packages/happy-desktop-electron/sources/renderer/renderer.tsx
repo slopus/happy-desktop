@@ -61,6 +61,7 @@ import {
     type CallMicrophoneAccess,
     viewersActivityCreate,
     appCloudChatCards,
+    useAppCloudChatHold,
     AppCloudChatHandoff,
     appCloudOnboardingChatProps,
     appCloudServerCreateSteps,
@@ -322,6 +323,7 @@ import { desktopSidebarCollapsePersistence } from "./desktopSidebarCollapse";
 import { DesktopBootGate, desktopBootSkip } from "./DesktopBootGate";
 import { desktopAnalyticsCreate, type DesktopAnalytics } from "./desktopAnalytics";
 import { desktopOs } from "./desktopOs";
+import { desktopThisComputerWorks } from "./desktopThisComputerHost";
 import { desktopAgentUpdateStoreCreate } from "./desktopAgentUpdateStore";
 import {
     DesktopAgentBrokenGate,
@@ -2291,6 +2293,8 @@ function DesktopCloudConnect(props: {
         view.connectedServer === chat.server.id
             ? chatServer.setup
             : undefined;
+    const hold = useAppCloudChatHold(chat, chatSetup?.onboarding);
+    const supervisor = window.happyDesktop?.happyCloud?.supervisor;
     const cardProps =
         chat && chatStore
             ? { chatStore, chat, setup: chatSetup, serverLabel: chatServer?.label }
@@ -2299,7 +2303,7 @@ function DesktopCloudConnect(props: {
         ? appCloudChatCards({
               ...cardProps,
               placeholderSeed: chatServerId ?? cardProps.chat.server.name,
-              runner: window.happyDesktop?.happyCloud?.supervisor !== undefined,
+              runner: supervisor !== undefined && desktopThisComputerWorks(supervisor),
               onExternalOpen: props.externalOpen,
           })
         : undefined;
@@ -2315,6 +2319,7 @@ function DesktopCloudConnect(props: {
     if ((tabSelected && desktopCloudConnectInTab(view)) !== (props.tab === true)) return null;
     return (
         <>
+            {hold.look}
             <CloudConnectScreen
                 signOut={signOut}
                 appearance={appearance.mode}
@@ -2339,6 +2344,7 @@ function DesktopCloudConnect(props: {
                                                     mode,
                                                 ),
                                   },
+                                  hold.held,
                               ),
                               ...(!chat.error &&
                               !chatSetup &&
@@ -3360,7 +3366,8 @@ if (cloudWebJoinOpened) {
                           gatesFollow: (connectionId, changed) =>
                               desktopCloudChatGatesFollow(happyAgents, connectionId, changed),
                           // As `linksComputer` says it for each server's onboarding.
-                          ...(desktopBridge.happyCloud.supervisor && desktopOs() !== "win"
+                          ...(desktopBridge.happyCloud.supervisor &&
+                          desktopThisComputerWorks(desktopBridge.happyCloud.supervisor)
                               ? {
                                     chatHold: (connectionId, host) =>
                                         desktopCloudChatHoldCreate(happyAgents, connectionId, host),

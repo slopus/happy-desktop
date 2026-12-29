@@ -847,6 +847,7 @@ export default translation<"ca", typeof en>()({
         titleThisComputer: select("os", {
             mac: "Connecta aquest Mac",
             linux: "Connecta aquest ordinador",
+            windows: "Connecta aquest PC",
         }),
         titleMobileApp: "Instal·la Happy al telèfon",
         titleNotifications: "Notificacions",
@@ -860,7 +861,7 @@ export default translation<"ca", typeof en>()({
         whyComputer:
             "Els agents treballen en els teus projectes reals i continuen mentre no hi ets.",
         whyThisComputer:
-            "Aquí és on treballen els teus agents: obren els teus projectes i hi executen codi. També permet que Happy trobi els comptes d'IA que ja fas servir. Només el podeu fer servir tu i els teus agents.",
+            "Aquí és on treballen els teus agents: obren els teus projectes i hi executen codi. També permet que Happy trobi els comptes d'IA i les sessions de git que ja fas servir. Només el podeu fer servir tu i els teus agents.",
         whyMobileApp: "Aprova, respon i revisa des de qualsevol lloc.",
         whyNotifications: "Opcional",
         whyInference:
@@ -904,7 +905,7 @@ export default translation<"ca", typeof en>()({
         waitingJoin: "S'està esperant que s'uneixi…",
         runOnce: "Executa-hi una ordre. Funciona una sola vegada, durant una hora.",
         showCommand: "Mostra l'ordre",
-        advanced: "Avançat",
+        connectServer: "Connecta un servidor",
         computer: "Ordinador",
     },
     chatStepMore: {
@@ -912,6 +913,7 @@ export default translation<"ca", typeof en>()({
         claudeOffer: "Inicia la sessió amb el teu pla de Claude.",
         notOffered: "No s'ofereix en aquest servidor.",
         finishInBrowser: "Acaba al navegador.",
+        waitingNamed: "S'està esperant {name}…",
         finishSignIn: "Acaba d'iniciar la sessió al navegador…",
         openingChatGpt: "S'està obrint ChatGPT al navegador…",
         openAgain: "Torna a obrir",
@@ -938,14 +940,24 @@ export default translation<"ca", typeof en>()({
         findAll: "Importa tot",
         findSignsOut: "{from} · en importar se'n tanca la sessió",
         lookingHere: "S'està cercant en aquest ordinador…",
-        addAnother: "Afegeix-ne un altre",
+        happyCredits: "Crèdits de Happy",
+        happyCreditsDetail: "Sense pla d’IA? Afegeix una targeta.",
         addMore: "Connecta'n un altre o continua.",
-        useSomethingElse: "Fes servir una altra cosa",
+        skipCodeTitle: "Vols ometre la connexió del codi?",
+        skipCodeBody:
+            "Els teus agents no podran llegir els teus repositoris ni obrir pull requests fins que en connectis un. Ho pots fer més tard a Configuració.",
+        somethingElse: "Una altra cosa",
+        somethingElseDetail: "Un altre proveïdor o una clau d'API.",
         aiAccounts: "Comptes d'IA",
+        quickStart: "Inici ràpid amb GitHub CLI",
+        quickStartDetail: "Accés temporal com a {account}.",
+        quickStartUnnamed: "Accés temporal amb la sessió d'aquest ordinador.",
+        quickStartUse: "Fes servir",
+        quickStartAccess: "Permet l'accés a la finestra de Happy i torna-ho a provar.",
+        githubAppDetail: "Inicia la sessió amb la GitHub App.",
         githubDetail: "Repositoris, pull requests i Actions.",
         gitlabDetail: "Projectes, merge requests i CI.",
         loading: "S'està carregant",
-        otherTools: "Altres eines",
         codeHosts: "Allotjament de codi",
         waitingPhone: "S'està esperant el telèfon…",
         scanPhone:

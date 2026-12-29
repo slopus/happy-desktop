@@ -93,7 +93,7 @@ function Anatomy(props: { readonly settled?: true }) {
                     <StepCardSummary label="Imported Claude Max (Claude Code)" outcome="done" />
                 ) : (
                     <StepCardActions
-                        later={{ label: "Later", onSelect: noop }}
+                        later={{ label: "Skip", onSelect: noop }}
                         primary={{ label: "Primary action", onSelect: noop }}
                         secondary={{ label: "Secondary", onSelect: noop }}
                     />
@@ -123,7 +123,6 @@ function Anatomy(props: { readonly settled?: true }) {
                               end: {
                                   kind: "action" as const,
                                   label: "Import",
-                                  emphasis: "primary" as const,
                                   onSelect: noop,
                               },
                           })}
@@ -145,7 +144,7 @@ const BANDS = [
     "frame · 1px edge + 19px padding = 20px inset on every side · radius 16, 6 where it joins the run",
     "header · 44 · tile 44×44 radius 12, glyph 20 · title 17/24 650 · why 13/20 muted, one line",
     "rows · n × 56 + 1 · mark in the 44px column, glyph ≤ 24 · label 14/20 600 · detail 12/16 · end box 96×28",
-    "actions or summary · 36 · primary 168 wide · secondary ghost · Later's ink on the right inset · the summary's mark and a waiting spinner stand in the marks column, their words on the buttons' centre line",
+    "actions or summary · 36 · the quiet ways at the left, the first one’s ink on the words’ edge · primary 168 wide at the right edge · the summary's mark and a waiting spinner stand in the marks column, their words on the buttons' centre line",
     "body, for a step that is not rows · its own height (the phone's code: 176), no rules",
     "status · 20 · 13/20 muted, 8 under the actions · always says something",
     "between bands · 16 · words column starts 76 from the frame (20 + 44 + 12)",

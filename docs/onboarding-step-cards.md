@@ -20,12 +20,11 @@ A step that starts, works, fails, finishes or is left for later changes what
 its card says and never how tall it is, so nothing above or below it moves.
 
 Anything that would make a card grow opens over the chat instead: the command
-for another machine, the other AI providers, the other tools, a step's own
-form.
+for another machine, the other AI providers, a step's own form.
 
-The one exception is the AI sign-ins found on this computer: they are listed in
-the card, under the row that looked for them, and the card grows by 56px for
-each. The rows band glides to its new height (280ms, the chat's own curve) and
+The one exception is the sign-ins found on this computer: they are listed in
+the card, the AI card's under the row that looked for them and the GitHub CLI's
+under GitHub, and the card grows by 56px for each. The rows band glides to its new height (280ms, the chat's own curve) and
 uncovers them; the chat's box follows it, and the chat scrolls on just far
 enough to keep the card's foot in sight. Once found, they stay to the end of
 the card's life, so the card grows once.
@@ -43,12 +42,12 @@ way, under the buttons, which do not move.
 One frame, four bands, always in this order. Two columns run through all of
 them: the **marks** (44px) and the **words** (12px after it).
 
-| Band               | Height     | Holds                                                                                                                                                                                                                                               |
-| ------------------ | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Header             | 44         | A 44×44 tile (radius 12) with one 20px glyph; the title, 17/24, weight 650; one line of why, 13/20, muted; up to three lines with `whyFull`. The same words in every state.                                                                         |
-| Rows               | n × 56 + 1 | `StepCardRows`, reserved by count (`reserve`). Each `StepCardRow`: a mark in the marks column (glyph up to 24px), a label 14/20 weight 600, a detail 12/16, and an end box 96×28 that is always there. A rule over each row and one under the last. |
-| Actions or summary | 36         | Open: `StepCardActions`, a primary in a 168px box, one ghost secondary, and the quiet way out (Skip) with its ink on the right inset. No longer open: `StepCardSummary` in the same box.                                                            |
-| Status             | 20         | `StepCardStatus`, one line, 13/20, 8px under the actions. It says something on every card but an open payment step's.                                                                                                                               |
+| Band               | Height     | Holds                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Header             | 44         | A 44×44 tile (radius 12) with one 20px glyph; the title, 17/24, weight 650; one line of why, 13/20, muted; up to three lines with `whyFull`. The same words in every state.                                                                                                                                                                                        |
+| Rows               | n × 56 + 1 | `StepCardRows`, reserved by count (`reserve`). Each `StepCardRow`: a mark in the marks column (glyph up to 24px), a label 14/20 weight 600, a detail 12/16, and an end box 96×28 that is always there. A rule over each row and one under the last.                                                                                                                |
+| Actions or summary | 36         | Open: `StepCardActions`, every way on or out at the card's right edge: Skip, words alone with no outline, the secondary, outlined, and the primary, the only filled one, always last (168px). No longer open: `StepCardSummary` in the same box. On the AI and code cards the status line stands in this box, left of the buttons (`note`), with no band under it. |
+| Status             | 20         | `StepCardStatus`, one line, 13/20, 8px under the actions. It says something on every card but an open payment step's.                                                                                                                                                                                                                                              |
 
 - Frame: 1px edge (`--onboarding-panel-edge`) plus 19px padding, so content is
   20px from every side; radius 16, and 6 on the corners that join its run in
@@ -127,23 +126,39 @@ dialogs it opened survive every one of them.
 - `gym:electron:onboarding-chat` numbers every card's node as it first sees
   it and fails a recording in which a card's number changes.
 
-### Moving on, and Continue
+### Moving on
 
-When a step has what it needs the server counts its gate done and writes the
-result into the chat by itself; the agent's next message follows. So a card
-does not ask for Continue: once its gate is done (`complete`) it says "Moving
-on…" and then becomes the done card. The step's own primary (Use this Mac,
+When a step has what it needs the server counts its gate done. For the computer
+and the phone app the server then writes the result into the chat by itself;
+for the other steps the app sends it (`installed`), hidden, as soon as it sees
+the gate done. The agent's next message follows. So a card does not ask for
+Continue: once its gate is done (`complete`) it says "Moving on…" and then
+becomes the done card. The step's own primary (Use this Mac,
 Show command, Invite people, Add credit) keeps the 168px box.
 
-**The AI card is the exception** (`happyAgentOnboardingGateStands`): a person
-may have more than one account, so it stands, live, however many are
-connected. Once the gate is done Continue takes Skip's place (`proceed`, a
-filled button 144px wide at rest and busy) and the status line says "Connect
-another, or continue." Only Continue answers the card, with the `installed`
-answer every server already takes. Pressed on a card the chat has left, it is
-`superseded` and dropped; the accounts stay. A chat reopened with the card
-still live shows Continue at once. A phone app from before this, left open on
-the same chat, still answers the card itself after the first account.
+**The AI card and the code card end with Continue** (`happyAgentOnboardingGateStands`,
+`proceed` on the card): a person may have more than one account, and code on
+more than one host. Continue appears at the foot once one is connected, and
+every row keeps its button, so more can be imported and connected first.
+
+**Nothing in a card waits for another row.** No button is disabled while
+something else is under way. An import pressed during another is queued by the
+app (`queued`), as the server runs one at a time per computer. ChatGPT's
+browser sign-in has an add of its own (`signInApart`, the view's `signIn`), so
+it waits in its row while another provider is added in the dialog. Continue
+and Happy credits let go of a sign-in still waiting.
+
+**The AI card has no Skip, and is never a dead end.** Its last row, Happy
+credits, is the way on for someone with no plan or key: it answers the card as
+skipped, and the chat asks for a card next. It loses its button once an account
+is connected.
+
+**Accounts stand under what holds them.** ChatGPT, Claude and Something else
+each keep Connect, and every account they hold is a nested row under them, so
+each press adds one more. A ChatGPT sign-in under way takes the next such row
+at once, with Cancel at its end, and the account then stands in that place.
+One that came from this computer stays under Find and is not listed twice.
+These rows open and close in one glide, as the findings do.
 
 The account works a step's result out as a chat read starts and as an answer
 is sent, not while a read waits. So when the window hears from the chat's
@@ -160,7 +175,7 @@ steps to the chat announces every change of a gate.
 
 The setup behind the chat moves on by itself too: while a step's card is
 drawn from the connected server, `AppCloudOnboardingChatCard` leaves any step
-the server counts done or skipped, but never the one its AI card stands on, so the setup is on the step the agent asks
+the server counts done or skipped, but never the one its AI or code card stands on, so the setup is on the step the agent asks
 for next by the time that card is drawn.
 
 ### Connecting this computer first
@@ -194,7 +209,8 @@ The AI card's first row, "Find AI sign-ins on this computer", is the one place
 for the look, in every state; what it found is listed under it, and ChatGPT's
 and Claude's own sign-in come after.
 
-**The first look starts by itself** (`searchOnce`), when all of these hold: the
+**The first look starts by itself** (`searchOnce`), before the card's message is
+shown ("The message waits for its card's look"), or else when all of these hold: the
 card is live, drawn and in a window that shows (`cloudOnboardingChatCardShown`),
 this computer is connected, the step is not done, and no sign-in is under way.
 Where the computer is not connected the row offers Connect, and the look starts
@@ -231,9 +247,40 @@ under Find, set in the words' column (`nested`): the provider's mark, the
 account or key, where it was kept (and that importing it signs that app out,
 where it does), and its own Import, then Connected. One that is refused says
 why and offers Try again, also after a restart; one no longer on this computer
-leaves the list. The findings are in the card alone, not in "Use
-something else". Importing one connects the step and leaves the rest to import; the chat
-moves on with Continue.
+leaves the list. The findings are in the card alone, not in
+"Something else". Importing one connects the step and moves the chat on; the rest can
+still be imported.
+
+### Quick start with GitHub CLI
+
+Where `gh` is signed in on this computer, the code card offers it as temporary
+access, nested under GitHub: "Quick start with GitHub CLI", "Temporary access
+as octocat.", Use. GitHub's own row, the GitHub App, stands over it with the
+same button.
+
+- **The look is the code card's own** (`happyAgentGithubCli.ts`), apart from
+  the AI card's: it names the account, reads no token and never brings up the
+  computer access sheet. Nothing found is nothing shown. Where the sheet has
+  still to be answered, the row says "Temporary access with this computer's
+  sign-in", and Use brings the sheet up.
+- **Use** has the server run `gh auth token` on this computer and keep what it
+  gives as the team's GitHub connection named "Temporary GitHub access". No
+  token passes through the app. It is not renewed: a sign-in made with
+  `gh` 2.108 or later gives one that ends within about eight hours, an older
+  one lasts until it is revoked. Once GitHub refuses it, agents ask the person
+  for the GitHub App.
+- It is not offered while GitHub is connected another way, in a shell whose
+  access sheet does not name git sign-ins (`gitAccess`), or by a server
+  without the route.
+
+### The message waits for its card's look
+
+The agent's message that brings the AI or the code card is held back, the
+agent shown typing, while that card's own look runs (`useAppCloudChatHold`,
+`cardWaits` and `cardLook` on the computer's store), so the card comes with
+what was found already in it. It waits for 3 seconds at most, and only where
+the look can run: this computer is connected and has not answered it yet.
+After that the card shows whatever the look is doing.
 
 ### A saved account that doesn't work
 
@@ -267,23 +314,24 @@ parsed for it.
 
 ## The cards
 
-| Step                    | Rows                                                                                                                                                                                                     | Primary                                                             | Secondary                        | Over the chat                          |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | -------------------------------- | -------------------------------------- |
-| Connect this Mac        | none: what connecting is for, in full. On a Mac or Linux whose app connects it itself                                                                                                                    | Use this Mac / Try again                                            | Advanced                         | The command for another machine        |
-| Pair your computer      | 1: this computer, or the machine joined by command                                                                                                                                                       | Use this Mac / Try again / Show command                             | Advanced                         | The command for another machine        |
-| Connect your AI         | 3, and one for each sign-in found: Find AI sign-ins on this computer, and what it found under it; then ChatGPT, Claude (their own sign-in), the agent's focus (the AI they said) first, none highlighted | none: each row acts. Continue in Skip's place once one is connected | Use something else / Add another | Other providers; a provider's own form |
-| Connect your code       | 2: GitHub, GitLab, the agent's focus first and suggested                                                                                                                                                 | none: each row acts                                                 | Other tools                      | The other tools                        |
-| Get Happy on your phone | The code and its four steps (176px)                                                                                                                                                                      | none: "Waiting for your phone…"                                     |                                  |                                        |
-| Notifications           | none: two lines of why in a 40px body                                                                                                                                                                    | Turn on mobile notifications (240px)                                |                                  |                                        |
-| Profile, team, unknown  | 1: what the step is and where it stands                                                                                                                                                                  | Opens the step's form                                               |                                  | The step's form                        |
+| Step                    | Rows                                                                                                                                                                                                                                    | Primary                                 | Secondary                | Over the chat                          |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------ | -------------------------------------- |
+| Connect this Mac        | none: what connecting is for, in full. On a Mac or Linux whose app connects it itself                                                                                                                                                   | Use this Mac / Try again                | Connect Server, bordered | The command for another machine        |
+| Pair your computer      | 1: this computer, or the machine joined by command                                                                                                                                                                                      | Use this Mac / Try again / Show command | Connect Server, bordered | The command for another machine        |
+| Connect your AI         | 5, and one for each sign-in found: Find AI sign-ins on this computer, and what it found under it; then ChatGPT, Claude (their own sign-in), Something else, Happy credits, the agent's focus (the AI they said) first, none highlighted | none: each row acts                     |                          | Other providers; a provider's own form |
+| Connect your code       | 2, and one more where the GitHub CLI is signed in: GitHub, its quick start under it, GitLab, the agent's focus first, none highlighted                                                                                                  | none: each row acts                     |                          | none                                   |
+| Get Happy on your phone | The code and its four steps (176px)                                                                                                                                                                                                     | none: "Waiting for your phone…"         |                          |                                        |
+| Notifications           | none: two lines of why in a 40px body                                                                                                                                                                                                   | Turn on mobile notifications (240px)    |                          |                                        |
+| Profile, team, unknown  | 1: what the step is and where it stands                                                                                                                                                                                                 | Opens the step's form                   |                          | The step's form                        |
 
-A card and credit have no rows: the title, one line of why, then Add a card
-or Add credit and Not now beside it at the same width (168px each). Not now
+A card and credit have no rows: the title, one line of why, then Not now and,
+at the right, Add a card or Add credit at the same width (168px each). Not now
 is these cards' Skip, in the agent's words where it gives some. The card is
 440px wide in every state.
 
-Every open card has Skip (the AI card until an account is connected), on every
-step whatever it requires, from the
+Every open card but the computer's and the AI's has Skip, on every step
+whatever it requires, except that the code card's asks first in a dialog, and
+gives its place to Continue once something is connected. It is there from the
 card's first frame: it comes from the chat alone, never from the step's gate,
 so nothing appears and then goes. Skip answers the card in the chat
 (`stepSkip`, `option_id: "skip"`); the server writes the step's skipped
@@ -499,8 +547,8 @@ the Chief of Staff's conversation, read on every painted frame (about 6,000).
 | A card's DOM nodes over its life                                   | 1 each, over 7 state changes                                                  |
 | Text under 30% of its contrast on the worst frame of Light to Dark | 7.4%, the soft edge passing (98.9% with a plain cross-fade)                   |
 
-Card sizes, light and dark, in every state: computer 556×233, AI 556×345 and 56 more for each sign-in found, code
-556×289, phone 556×352, card and credit 440×136 (160 with a status line), the others 556×233. The dock is 100px with one line in its field;
+Card sizes, light and dark, in every state: computer 556×233 (this computer 556×200), AI 556×429 and 56 more for each sign-in found, code
+556×317, or 556×373 with its quick start, phone 556×352, card and credit 440×136 (160 with a status line), the others 556×233. The dock is 100px with one line in its field;
 the theme picker 592×160.
 
 `gym:electron:onboarding-chat` holds the dock and the card nodes to this on
