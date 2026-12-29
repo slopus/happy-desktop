@@ -2162,6 +2162,7 @@ export {
     type HappyAgentWidgetCreateCardProps,
     type HappyAgentWidgetRemovedProps,
 } from "./HappyAgentWidgetCard";
+export { happyAgentWidgetCoreLoad } from "./widgetCore";
 export {
     HappyAgentWidgetsPage,
     type HappyAgentWidgetsPageEntry,

@@ -1,0 +1,166 @@
+import type {
+    ConversationGenUiDocument,
+    HappyAgentWidget,
+    HappyAgentWidgetId,
+    HappyAgentWidgetScriptSource,
+} from "happy-desktop-state";
+
+type Element = ConversationGenUiDocument["elements"][string];
+
+/** The authoring tree the server would keep for the Deploys widget. */
+const deploysTree = {
+    type: "card",
+    title: "Deploys",
+    children: [
+        { type: "stat", id: "count", label: "Today", value: "4" },
+        { type: "text", id: "last", text: "Last one at 09:12", variant: "caption" },
+        {
+            type: "button",
+            id: "log",
+            label: "Copy the count",
+            action: { type: "copy", text: "4" },
+        },
+    ],
+};
+
+/** That tree compiled, as the server sends it in `render`. */
+const deploysDocument: ConversationGenUiDocument = {
+    genuiRender: 1,
+    compiler: "1.1.0",
+    root: "n4",
+    elements: {
+        n4: {
+            type: "box",
+            props: { role: "card", gap: "blocks" },
+            children: ["n4.header", "count", "last", "log"],
+        },
+        "n4.header": {
+            type: "box",
+            props: {
+                role: "header",
+                direction: "row",
+                gap: "inline",
+                align: "start",
+                justify: "between",
+            },
+            children: ["n4.title"],
+        },
+        "n4.title": { type: "text", props: { spans: [{ text: "Deploys" }], role: "title" } },
+        count: {
+            type: "box",
+            props: { gap: "related" },
+            children: ["count.label", "count.line"],
+        },
+        "count.label": { type: "text", props: { spans: [{ text: "Today" }], role: "label" } },
+        "count.line": {
+            type: "box",
+            props: { direction: "row", gap: "inline", align: "baseline", wrap: true },
+            children: ["count.value"],
+        },
+        "count.value": {
+            type: "text",
+            props: { spans: [{ text: "4" }], role: "value", fixed: true },
+        },
+        last: { type: "text", props: { spans: [{ text: "Last one at 09:12" }], role: "note" } },
+        log: {
+            type: "button",
+            props: {
+                label: "Copy the count",
+                action: { type: "copy", text: "4" },
+                variant: "secondary",
+            },
+        },
+    } satisfies Record<string, Element>,
+};
+
+const deploysCode = `count = 4
+value = ui.get("count", Stat)
+last = ui.get("last", Text)
+
+def log() -> None:
+    global count
+    count += 1
+    value.value = str(count)
+    last.text = "Logged on this device"
+
+button = ui.get("log", Button)
+button.label = "Log a deploy"
+button.action = None
+button.on_tap = log
+`;
+
+const counterCode = `taps = 0
+seconds = 0
+tapped = Stat(label="Taps", value="0")
+running = Stat(label="Seconds", value="0")
+
+def add() -> None:
+    global taps
+    taps += 1
+    tapped.value = str(taps)
+
+def step() -> None:
+    global seconds
+    seconds += 1
+    running.value = str(seconds)
+
+def main() -> Component:
+    ui.every(1, step)
+    return Card(title="Counter", children=[
+        Row(children=[tapped, running]),
+        Button(label="Add", on_tap=add),
+    ])
+`;
+
+/** Draws, and then fails when tapped: what it drew last stands. */
+const failsOnTapCode = `value = Stat(label="Taps before it fails", value="0")
+
+def fail() -> None:
+    value.value = "1"
+    raise ValueError("this handler always fails")
+
+def main() -> Component:
+    return Card(children=[value, Button(label="Fail", on_tap=fail)])
+`;
+
+const script = (code: string, ui?: object): HappyAgentWidgetScriptSource => ({
+    code,
+    ...(ui ? { ui: JSON.stringify(ui) } : {}),
+    images: new Map(),
+});
+
+const widget = (
+    id: string,
+    name: string,
+    parts: Pick<HappyAgentWidget, "render" | "script">,
+    version = "1",
+): HappyAgentWidget => ({
+    id: id as HappyAgentWidgetId,
+    name,
+    description: "",
+    images: [],
+    version,
+    ownerAgentId: "blueprint",
+    createdByUserId: null,
+    createdAt: 0,
+    updatedAt: 0,
+    ...parts,
+});
+
+export const widgetSnapshot = widget("snapshot", "Snapshot", { render: deploysDocument });
+export const widgetSnapshotAndCode = widget("snapshot-and-code", "Snapshot and code", {
+    render: deploysDocument,
+    script: script(deploysCode, deploysTree),
+});
+export const widgetCode = (version: string): HappyAgentWidget =>
+    widget("code", "Code alone", { script: script(counterCode) }, version);
+export const widgetFailsOnTap = widget("fails-on-tap", "Fails when tapped", {
+    script: script(failsOnTapCode),
+});
+export const widgetNeverDraws = widget("never-draws", "Never draws", {
+    script: script("while True: pass"),
+});
+export const widgetSnapshotFails = widget("snapshot-fails", "Snapshot, and code that fails", {
+    render: deploysDocument,
+    script: script("undefined_name", deploysTree),
+});

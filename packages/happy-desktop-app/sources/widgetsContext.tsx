@@ -37,6 +37,7 @@ export function useConversationWidgets(): ConversationWidgets | undefined {
         items: snapshot.items,
         removed: snapshot.removed,
         widgetsRequest: host.store.widgetsRequest,
+        widgetScript: host.store.widgetScript,
         ...(host.actions ? { actions: host.actions } : {}),
         widgetOpen: host.open,
     };

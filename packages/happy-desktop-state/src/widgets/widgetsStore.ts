@@ -8,8 +8,10 @@ import {
     happyAgentWidgetEventRead,
     type HappyAgentWidgetsApi,
 } from "./widgetRead.js";
+import { happyAgentWidgetScriptsCreate } from "./widgetScripts.js";
 import type {
     HappyAgentWidget,
+    HappyAgentWidgetCore,
     HappyAgentWidgetId,
     HappyAgentWidgetsAvailability,
     HappyAgentWidgetsSnapshot,
@@ -58,10 +60,12 @@ export function widgetsStoreCreate(deps: {
     readonly api: HappyAgentWidgetsApi;
     readonly sync: HappyAgentSync;
     readonly idCreate: () => string;
+    readonly core?: () => Promise<HappyAgentWidgetCore | undefined>;
 }): HappyAgentWidgetsStore & { [Symbol.dispose](): void } {
     const { api, sync } = deps;
     const listeners = new Set<() => void>();
     const life = new AbortController();
+    const scripts = happyAgentWidgetScriptsCreate(deps.core ? { core: deps.core } : {});
     let snapshot: HappyAgentWidgetsSnapshot = {
         availability: "unknown",
         items: ITEMS_NONE,
@@ -89,7 +93,9 @@ export function widgetsStoreCreate(deps: {
             )
         )
             return;
+        const itemsChanged = merged.items !== snapshot.items;
         snapshot = merged;
+        if (itemsChanged) scripts.widgetsUpdate(snapshot.items);
         for (const listener of listeners) listener();
     };
 
@@ -293,6 +299,7 @@ export function widgetsStoreCreate(deps: {
                 });
             }
         },
+        widgetScript: scripts.script,
         widgetDelete(id) {
             const widget = snapshot.items.get(id);
             if (life.signal.aborted || snapshot.deleting.has(id) || !widget) return;
@@ -318,6 +325,7 @@ export function widgetsStoreCreate(deps: {
         },
         [Symbol.dispose]() {
             life.abort();
+            scripts[Symbol.dispose]();
             following?.abort();
             following = undefined;
             listeners.clear();

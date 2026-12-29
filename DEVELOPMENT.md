@@ -40,6 +40,16 @@ pnpm dev:web      # the same renderer in an ordinary browser, via Portless
 pnpm blueprint    # the happy-desktop-ui component blueprint
 ```
 
+## Widget scripts
+
+A widget's script runs in the widget core, an interpreter in WebAssembly whose
+source is private. Without it everything builds, and a widget shows its
+snapshot. To run scripts, put the built `happy_widget_core.js` and
+`happy_widget_core_bg.wasm` into `packages/happy-desktop-ui/widget-core/`
+before building or starting a development server. Git ignores that folder:
+never commit the core here. The Blueprint's Widget scripts page shows every
+shape.
+
 ## First-run sandbox
 
 ```sh

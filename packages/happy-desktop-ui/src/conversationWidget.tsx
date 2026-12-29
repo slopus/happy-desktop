@@ -1,4 +1,9 @@
-import type { ConversationEntry, HappyAgentWidget, HappyAgentWidgetId } from "happy-desktop-state";
+import type {
+    ConversationEntry,
+    HappyAgentWidget,
+    HappyAgentWidgetId,
+    HappyAgentWidgetScript,
+} from "happy-desktop-state";
 import type {
     ConversationInlinePage,
     ConversationInlinePageLocal,
@@ -22,6 +27,8 @@ export interface ConversationWidgets {
     readonly removed: ReadonlySet<HappyAgentWidgetId>;
     /** Asks the owner's store for these widgets; it never publishes in this call. */
     widgetsRequest(ids: readonly HappyAgentWidgetId[]): void;
+    /** A widget's running script, shared with every other place that draws it. */
+    widgetScript?(widget: HappyAgentWidget): HappyAgentWidgetScript | undefined;
     /** What a widget's buttons can do here. */
     readonly actions?: HappyAgentActivityCardActions;
     /** Opens a widget on the Widgets page. */
@@ -68,6 +75,7 @@ export function conversationWidget(
         ...(height === undefined ? {} : { height }),
     };
     const open = widgets.widgetOpen;
+    const script = widget && widgets.widgetScript?.(widget);
     return {
         geometry,
         props: {
@@ -86,7 +94,8 @@ export function conversationWidget(
                                     images={widget.images}
                                     name={widget.name}
                                     placement="chat"
-                                    render={widget.render}
+                                    {...(widget.render ? { render: widget.render } : {})}
+                                    {...(script ? { script } : {})}
                                     {...(widgets.actions ? { actions: widgets.actions } : {})}
                                     {...(open ? { onOpen: () => open(widgetId) } : {})}
                                 />

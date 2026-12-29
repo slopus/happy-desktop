@@ -76,6 +76,12 @@ export type GenUiRenderViewProps = {
     /** Which kinds of action the host can run; the others are drawn unavailable. */
     readonly actionsSupported?: ReadonlySet<GenUiActionType>;
     /**
+     * Taps a handler of the widget script that made this document. Given only
+     * while that script runs, it alone makes the `widget.tap` tool action
+     * available; every other `tool` action stays with `actionsSupported`.
+     */
+    readonly onWidgetTap?: (handler: number) => void;
+    /**
      * Elements whose action the host has finished for good, such as a secret
      * form that was saved: drawn done and never offered again.
      */
@@ -130,9 +136,18 @@ const ALL_ACTIONS: ReadonlySet<GenUiActionType> = new Set([
     "team_computers",
 ]);
 
+/** The handler a widget script's button names; undefined for every other action. */
+function genUiWidgetTapHandler(action: GenUiAction): number | undefined {
+    if (action.type !== "tool" || action.name !== "widget.tap") return undefined;
+    const handler = action.input?.handler;
+    return typeof handler === "number" && Number.isSafeInteger(handler) ? handler : undefined;
+}
+
 type Host = {
     readonly act: (elementKey: string, action: GenUiAction) => Promise<void>;
     readonly supported: (action: GenUiAction) => boolean;
+    /** Runs a widget script's own action; undefined for every other one. */
+    readonly widgetTap: (action: GenUiAction) => (() => void) | undefined;
     readonly fileUrl: (path: string) => string;
     readonly still: boolean;
     readonly compact: boolean;
@@ -154,6 +169,7 @@ type Host = {
 const HostContext = createContext<Host>({
     act: async () => {},
     supported: () => true,
+    widgetTap: () => undefined,
     fileUrl: (path) => path,
     still: false,
     compact: false,
@@ -244,9 +260,12 @@ function useActivation(
     given: string | undefined,
 ) {
     const host = useContext(HostContext);
+    const tap = action && host.widgetTap(action);
     /* A join card's answers are one choice whatever the document says: while one is
-       on its way the others wait, and a refusal lets them all go again. */
-    const group = action?.type === "compute_approval" ? COMPUTE_ANSWER_GROUP : given;
+       on its way the others wait, and a refusal lets them all go again. A script's
+       button is tapped as often as the person likes, so it is never a pick. */
+    const group =
+        action?.type === "compute_approval" ? COMPUTE_ANSWER_GROUP : tap ? undefined : given;
     const form = useContext(GenUiFormContext);
     const [pressed, setPress] = useState<Press>("idle");
     const [refusal, setRefusal] = useState<string>();
@@ -265,7 +284,7 @@ function useActivation(
             ? form !== undefined &&
               (form.closed ||
                   (form.open && (form.sending === undefined || form.sending === elementKey)))
-            : host.supported(action));
+            : tap !== undefined || host.supported(action));
     const picked = group === undefined ? undefined : host.picked.get(group);
     /* The server's newest answer settles a join card, decided or refused: only the
        element it names shows it, and every answer rests. */
@@ -304,6 +323,11 @@ function useActivation(
         // A plugin element or one with a result still acts; every other choice is made once.
         const made = chosen && action?.type !== "plugin" && result === undefined;
         if (!action || disabled || press !== "idle" || made) return;
+        // The script answers by drawing: no pending or done mark holds the next tap back.
+        if (tap) {
+            tap();
+            return;
+        }
         if (group !== undefined) host.pick(group, elementKey);
         setRefusal(undefined);
         setPress("pending");
@@ -1125,6 +1149,7 @@ export function GenUiRenderView(props: GenUiRenderViewProps) {
     const [viewing, setViewing] = useState<Viewing | null>(null);
     const supported = props.actionsSupported ?? ALL_ACTIONS;
     const onAction = props.onAction;
+    const onWidgetTap = props.onWidgetTap;
     const formHost = props.form;
     const inputs = genUiFormInputs(document.root);
     const formOpen = formHost !== undefined && formHost.state === "open" && formHost.writable;
@@ -1194,6 +1219,10 @@ export function GenUiRenderView(props: GenUiRenderViewProps) {
             await onAction?.(elementKey, action);
         },
         supported: (action) => supported.has(action.type),
+        widgetTap: (action) => {
+            const handler = genUiWidgetTapHandler(action);
+            return onWidgetTap && handler !== undefined ? () => onWidgetTap(handler) : undefined;
+        },
         fileUrl: props.fileUrl,
         still: props.still ?? false,
         compact,

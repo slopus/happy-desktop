@@ -73,7 +73,11 @@ import {
     happyAgentSidebarSplitOf,
     happyAgentSidebarWidgetOf,
 } from "happy-desktop-state";
-import { composerTypingFocusAtEnd, imageCropOpen } from "happy-desktop-ui";
+import {
+    composerTypingFocusAtEnd,
+    happyAgentWidgetCoreLoad,
+    imageCropOpen,
+} from "happy-desktop-ui";
 import { desktopDeviceLocation } from "./desktopDeviceLocation";
 import { desktopDeviceId, desktopEnvironmentWatch } from "./desktopEnvironment";
 import { desktopScrollMemoryPersistence } from "./desktopScrollMemory";
@@ -1052,6 +1056,7 @@ export function happyAgentConnectionOpen(input: {
         workspaceMemoryPersistence:
             input.workspaceMemory ?? workspaceMemoryPersistence(input.happyAgentId),
         stickersAvailablePersistence: stickersAvailablePersistence(input.happyAgentId),
+        widgetCore: happyAgentWidgetCoreLoad,
         serverProjectsOrderPersistence: serverProjectsOrderPersistence(input.happyAgentId),
         catalogSource,
         profileActions: profile.actions,

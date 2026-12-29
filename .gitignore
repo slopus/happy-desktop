@@ -19,6 +19,9 @@ __screenshots__
 *.db-wal
 packages/happy-desktop-electron/release
 
+# The built widget core (packages/happy-desktop-ui/src/widgetCore.ts). Its source is private: never commit it here.
+packages/happy-desktop-ui/widget-core/
+
 # local drafts, 3d party repos we pull in for research etc
 .local/
 .context/
