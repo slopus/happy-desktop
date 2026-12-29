@@ -325,8 +325,10 @@ export function ConversationDock(props: ConversationDockProps) {
     >(null);
     const quoteEditorDirty = useRef(false);
     const quoteField = useRef<HTMLTextAreaElement | null>(null);
-    // Where the caret was when the editor opened, given back when it closes.
+    // The quote row the keyboard opened the editor from, given focus back when it closes.
     const quoteOpener = useRef<HTMLElement | null>(null);
+    // The quote whose editor the press now under way closed, until the next press or key.
+    const quotePressClosed = useRef<string | undefined>(undefined);
     const dockRoot = useRef<HTMLDivElement | null>(null);
     // Open from a click on the disabled composer until the pointer leaves the dock.
     const [noteOpen, setNoteOpen] = useState(false);
@@ -430,6 +432,11 @@ export function ConversationDock(props: ConversationDockProps) {
     };
     const quoteEditorOpen = (asked: QuoteEditorRequest) => {
         if (quoteEditorHeld()) return;
+        // The press of this very click closed this quote's editor: a second
+        // click on a quote puts its editor away rather than opening it again.
+        const pressClosed = quotePressClosed.current;
+        quotePressClosed.current = undefined;
+        if (asked.kind === "edit" && asked.quoteId === pressClosed) return;
         // A passage quoted already opens its waiting reply rather than a second one.
         const waiting =
             asked.kind === "add"
@@ -438,9 +445,17 @@ export function ConversationDock(props: ConversationDockProps) {
         const request: QuoteEditorRequest = waiting
             ? { kind: "edit", quoteId: waiting.id, anchor: asked.anchor, side: "below" }
             : asked;
+        // Only a quote row reached with the keyboard is given focus back. After
+        // a passage or a click the draft takes it: selecting words focuses the
+        // message they are in, and handing focus back there would ring it.
         const active = document.activeElement;
         quoteOpener.current =
-            active instanceof HTMLElement && active !== document.body ? active : null;
+            asked.kind === "edit" &&
+            asked.side === "above" &&
+            active instanceof HTMLElement &&
+            active.matches(":focus-visible")
+                ? active
+                : null;
         quoteEditorDirty.current = false;
         const where = request.kind === "edit" ? quoteSources?.where(request.quoteId) : undefined;
         setQuoteEditor(
@@ -448,7 +463,7 @@ export function ConversationDock(props: ConversationDockProps) {
         );
     };
     // A press elsewhere leaves the caret where it went; any other close hands
-    // it back to where it was, or to the draft.
+    // it to the quote row the keyboard came from, or to the draft.
     const quoteEditorClose = (refocus: boolean) => {
         quoteEditorDirty.current = false;
         setQuoteEditor(null);
@@ -460,6 +475,21 @@ export function ConversationDock(props: ConversationDockProps) {
                 '[data-happy-desktop-ui="composer-textarea"]',
             )
         )?.focus();
+    };
+    /** A press outside a waiting quote's editor closes it, and is remembered as having done so. */
+    const quoteEditorPressClose = (quoteId: string) => {
+        quoteEditorClose(false);
+        quotePressClosed.current = quoteId;
+        const listening = new AbortController();
+        for (const type of ["pointerdown", "keydown"])
+            document.addEventListener(
+                type,
+                () => {
+                    listening.abort();
+                    quotePressClosed.current = undefined;
+                },
+                { capture: true, signal: listening.signal },
+            );
     };
     const quoteRemove = (quoteId: string) => {
         if (!quoteEditorHeld()) attachmentRemove(quoteId);
@@ -800,7 +830,7 @@ export function ConversationDock(props: ConversationDockProps) {
                             onDirtyChange={(dirty) => {
                                 quoteEditorDirty.current = dirty;
                             }}
-                            onOutside={() => quoteEditorClose(false)}
+                            onOutside={() => quoteEditorPressClose(editedQuote.id)}
                             onSubmit={(comment) => {
                                 props.onComposerQuoteCommentUpdate?.(editedQuote.id, comment);
                                 quoteEditorClose(true);

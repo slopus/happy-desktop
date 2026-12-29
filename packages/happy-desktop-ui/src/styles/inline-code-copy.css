@@ -1,0 +1,25 @@
+/* The copy button of the inline code under the pointer. It continues the code's
+ * own fill past its trailing edge, opaque over whatever words follow, and is
+ * placed by script (`InlineCodeCopy`), so nothing in the text moves for it. */
+.happy-inline-code-copy {
+    position: fixed;
+    z-index: var(--happy-z-overlay);
+    box-sizing: border-box;
+    display: flex;
+    padding-left: 2px;
+    border-radius: 0 4px 4px 0;
+    background: var(--surface-pressed);
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
+/* Only ever drawn for code already under the pointer, so it does not wait for a row's hover. */
+.happy-inline-code-copy > .happy-copy-button {
+    height: 100%;
+    border-radius: 4px;
+    opacity: 1;
+}
+
+.happy-inline-code-copy > .happy-copy-button:hover {
+    background-image: linear-gradient(var(--surface-ripple), var(--surface-ripple));
+}

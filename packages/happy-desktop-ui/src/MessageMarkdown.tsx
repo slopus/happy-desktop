@@ -23,6 +23,7 @@ import { FILE_SAVE_MENU_ITEM } from "./FileMenu";
 import { usePeekLink } from "./peekLinks";
 import { Icon } from "./Icon";
 import { CopyButton } from "./CopyButton";
+import { InlineCodeCopy, inlineCodeEndOf, type InlineCodeEnd } from "./InlineCodeCopy";
 import { filePreviewKind } from "./FilePreview";
 import { type MenuItem } from "./Menu";
 import { markdownFence, markdownFenceIsMermaid } from "./markdownFence";
@@ -1045,7 +1046,8 @@ const MarkdownTable = ({
 };
 /** Short inline code in a table cell keeps one line, by the same rule the
  * column solve floors its column with, so `agent = "claude"` never wraps at
- * its spaces. Longer code wraps like the prose around it. */
+ * its spaces. Longer code wraps like the prose around it. Inline code under the
+ * pointer offers its copy at its trailing edge; fenced code has its own. */
 const MarkdownCode = ({
     children,
     className,
@@ -1054,22 +1056,32 @@ const MarkdownCode = ({
 }: ComponentPropsWithoutRef<"code"> & ExtraProps) => {
     const inTable = useContext(MarkdownTableContext);
     const text = node?.children.length === 1 ? node.children[0] : undefined;
+    const [end, setEnd] = useState<InlineCodeEnd | undefined>(undefined);
     const keepsLine = inTable && text?.type === "text" && markdownTableCodeKeepsLine(text.value);
     return (
         <code
             {...props}
-            onMouseUp={(event) => {
-                if (event.detail !== 3) return;
+            // Read as the pointer moves over the code, so a copy put away by a
+            // press or a scroll comes back with the next movement. The button is
+            // the code's own child to React wherever it is drawn, so moving onto
+            // it is not leaving the code.
+            onPointerMove={(event) => {
                 const code = event.currentTarget;
-                if (code.closest("pre")) return;
-                const selection = code.ownerDocument.getSelection();
-                if (!selection) return;
-                // Extend only the completed triple click so double-click word
-                // selection and pointer-down drag selection stay native.
-                const range = code.ownerDocument.createRange();
-                range.selectNodeContents(code);
-                selection.removeAllRanges();
-                selection.addRange(range);
+                if (event.buttons !== 0 || !(event.target instanceof Node)) return;
+                if (!code.contains(event.target) || code.closest("pre")) return;
+                const next = inlineCodeEndOf(code);
+                if (
+                    next?.right !== end?.right ||
+                    next?.top !== end?.top ||
+                    next?.height !== end?.height
+                )
+                    setEnd(next);
+            }}
+            onPointerLeave={() => setEnd(undefined)}
+            // A press on the code may be starting a selection across its end.
+            onPointerDown={(event) => {
+                if (event.target instanceof Node && event.currentTarget.contains(event.target))
+                    setEnd(undefined);
             }}
             className={
                 keepsLine
@@ -1078,6 +1090,9 @@ const MarkdownCode = ({
             }
         >
             {children}
+            {end && text?.type === "text" ? (
+                <InlineCodeCopy end={end} onScroll={() => setEnd(undefined)} text={text.value} />
+            ) : null}
         </code>
     );
 };

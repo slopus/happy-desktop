@@ -42,6 +42,13 @@ const PASSAGE_HOVER_ATTRIBUTE = "data-happy-quote-passage-hover";
  */
 const READER_SCROLL_MS = 400;
 
+/**
+ * How long a selection rests before the Quote control comes up over it, so a
+ * double-click on its way to being a triple-click, or one made in passing,
+ * does not flash it.
+ */
+const QUOTE_CONTROL_DELAY_MS = 400;
+
 /** Controls in a message keep their own click, even on a quoted passage. */
 const INTERACTIVE =
     "a, button, input, select, textarea, summary, [contenteditable], [role='button']";
@@ -150,9 +157,12 @@ function selectionStage(root: HTMLElement): Staged | undefined {
  * draft brightens under the pointer, lights its row in the composer, and a
  * click on it, one that selects nothing, opens its quote's editor under it.
  *
+ * The Quote control comes up once a selection has rested a moment, and a new
+ * press takes it away.
+ *
  * Until something is quoted, being quoted, or the Quote control is up, it
- * hears only the release of a selection and the shortcut: the transcript's
- * pointer moves, scrolling and clicks are not watched at all.
+ * hears only the press and release of a selection and the shortcut: the
+ * transcript's pointer moves, scrolling and clicks are not watched at all.
  */
 export function MessageQuoteSelection(props: { readonly sources: QuoteSources }) {
     const [staged, setStaged] = useState<Staged | null>(null);
@@ -206,30 +216,50 @@ export function MessageQuoteSelection(props: { readonly sources: QuoteSources })
             watchListen(watching.signal);
         };
 
-        /** The selection quoted, with the shortcut, or staged under the Quote control. */
-        const stage = (event: Event, open: boolean) => {
-            if (away(event)) return;
+        let resting: ReturnType<typeof setTimeout> | undefined;
+        const restCancel = () => {
+            clearTimeout(resting);
+            resting = undefined;
+        };
+        /** What is selected now, staged under the Quote control. */
+        const stage = () => {
             const dock = sources.dock();
             const next = dock?.open ? selectionStage(root) : undefined;
-            if (open && next) event.preventDefault();
-            if (open && next && dock?.refusal === undefined) {
-                stagedSet(null);
-                dock?.open?.(next);
-                return;
-            }
-            if (open && !next) return;
             // Nothing staged and nothing shown: a plain click costs nothing more.
             if (!next && !sources.controlShown()) return;
             stagedSet(
                 next ? { ...next, ...(dock?.refusal ? { refusal: dock.refusal } : {}) } : null,
             );
         };
-        root.addEventListener("pointerup", (event) => stage(event, false), options);
+        /** Stages the selection once it has rested; whatever changes it starts the wait again. */
+        const stageRested = (event: Event) => {
+            if (away(event)) return;
+            restCancel();
+            if (document.getSelection()?.isCollapsed !== false) {
+                if (sources.controlShown()) stagedSet(null);
+                return;
+            }
+            resting = setTimeout(() => {
+                resting = undefined;
+                stage();
+            }, QUOTE_CONTROL_DELAY_MS);
+        };
+        // A press may be starting another selection, or growing this one.
+        root.addEventListener(
+            "pointerdown",
+            (event) => {
+                if (away(event)) return;
+                restCancel();
+                if (sources.controlShown()) stagedSet(null);
+            },
+            options,
+        );
+        root.addEventListener("pointerup", stageRested, options);
         root.addEventListener(
             "keyup",
             (event) => {
                 if (event.shiftKey || event.key === "Shift" || event.key.startsWith("Arrow"))
-                    stage(event, false);
+                    stageRested(event);
             },
             options,
         );
@@ -239,7 +269,19 @@ export function MessageQuoteSelection(props: { readonly sources: QuoteSources })
         document.addEventListener(
             "keydown",
             (event) => {
-                if (quoteShortcutMatches(event)) stage(event, true);
+                if (!quoteShortcutMatches(event) || away(event)) return;
+                const dock = sources.dock();
+                const next = dock?.open ? selectionStage(root) : undefined;
+                if (!next) return;
+                event.preventDefault();
+                restCancel();
+                // A draft that takes no quote now says why, on the control.
+                if (dock?.refusal !== undefined) {
+                    stage();
+                    return;
+                }
+                stagedSet(null);
+                dock?.open?.(next);
             },
             options,
         );
@@ -365,6 +407,7 @@ export function MessageQuoteSelection(props: { readonly sources: QuoteSources })
         watch();
         return () => {
             listening.abort();
+            restCancel();
             activeUnwatch();
             rootDetach();
             unwatch();
