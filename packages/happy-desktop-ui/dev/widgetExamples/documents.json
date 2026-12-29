@@ -1,0 +1,575 @@
+{
+    "release": {
+        "render": {
+            "genuiRender": 1,
+            "compiler": "1.2.0",
+            "root": "n4",
+            "elements": {
+                "n4": {
+                    "type": "box",
+                    "props": {
+                        "role": "card",
+                        "gap": "blocks"
+                    },
+                    "children": ["progress", "steps", "next"]
+                },
+                "progress": {
+                    "type": "box",
+                    "props": {
+                        "gap": "labeled"
+                    },
+                    "children": ["progress.line", "progress.bar"]
+                },
+                "progress.line": {
+                    "type": "box",
+                    "props": {
+                        "direction": "row",
+                        "gap": "inline",
+                        "align": "baseline",
+                        "justify": "between"
+                    },
+                    "children": ["progress.label", "progress.detail"]
+                },
+                "progress.label": {
+                    "type": "text",
+                    "props": {
+                        "spans": [
+                            {
+                                "text": "Release progress"
+                            }
+                        ],
+                        "role": "label"
+                    }
+                },
+                "progress.detail": {
+                    "type": "text",
+                    "props": {
+                        "spans": [
+                            {
+                                "text": "2 of 4"
+                            }
+                        ],
+                        "role": "detail",
+                        "align": "end"
+                    }
+                },
+                "progress.bar": {
+                    "type": "bar",
+                    "props": {
+                        "value": 0.5
+                    }
+                },
+                "steps": {
+                    "type": "box",
+                    "props": {
+                        "gap": "items"
+                    },
+                    "children": ["steps.0", "steps.1", "steps.2", "steps.3"]
+                },
+                "steps.0": {
+                    "type": "box",
+                    "props": {
+                        "direction": "row",
+                        "gap": "inline",
+                        "align": "start"
+                    },
+                    "children": ["steps.0.marker", "steps.0.texts"]
+                },
+                "steps.0.marker": {
+                    "type": "marker",
+                    "props": {
+                        "status": "done",
+                        "rail": true
+                    }
+                },
+                "steps.0.texts": {
+                    "type": "box",
+                    "props": {
+                        "gap": "related",
+                        "grow": true
+                    },
+                    "children": ["steps.0.title"]
+                },
+                "steps.0.title": {
+                    "type": "text",
+                    "props": {
+                        "spans": [
+                            {
+                                "text": "Changelog"
+                            }
+                        ],
+                        "role": "item"
+                    }
+                },
+                "steps.1": {
+                    "type": "box",
+                    "props": {
+                        "direction": "row",
+                        "gap": "inline",
+                        "align": "start"
+                    },
+                    "children": ["steps.1.marker", "steps.1.texts"]
+                },
+                "steps.1.marker": {
+                    "type": "marker",
+                    "props": {
+                        "status": "done",
+                        "rail": true
+                    }
+                },
+                "steps.1.texts": {
+                    "type": "box",
+                    "props": {
+                        "gap": "related",
+                        "grow": true
+                    },
+                    "children": ["steps.1.title"]
+                },
+                "steps.1.title": {
+                    "type": "text",
+                    "props": {
+                        "spans": [
+                            {
+                                "text": "Store screenshots"
+                            }
+                        ],
+                        "role": "item"
+                    }
+                },
+                "steps.2": {
+                    "type": "box",
+                    "props": {
+                        "direction": "row",
+                        "gap": "inline",
+                        "align": "start"
+                    },
+                    "children": ["steps.2.marker", "steps.2.texts"]
+                },
+                "steps.2.marker": {
+                    "type": "marker",
+                    "props": {
+                        "status": "active",
+                        "rail": true
+                    }
+                },
+                "steps.2.texts": {
+                    "type": "box",
+                    "props": {
+                        "gap": "related",
+                        "grow": true
+                    },
+                    "children": ["steps.2.title"]
+                },
+                "steps.2.title": {
+                    "type": "text",
+                    "props": {
+                        "spans": [
+                            {
+                                "text": "Sign builds"
+                            }
+                        ],
+                        "role": "item"
+                    }
+                },
+                "steps.3": {
+                    "type": "box",
+                    "props": {
+                        "direction": "row",
+                        "gap": "inline",
+                        "align": "start"
+                    },
+                    "children": ["steps.3.marker", "steps.3.texts"]
+                },
+                "steps.3.marker": {
+                    "type": "marker",
+                    "props": {
+                        "status": "pending"
+                    }
+                },
+                "steps.3.texts": {
+                    "type": "box",
+                    "props": {
+                        "gap": "related",
+                        "grow": true
+                    },
+                    "children": ["steps.3.title"]
+                },
+                "steps.3.title": {
+                    "type": "text",
+                    "props": {
+                        "spans": [
+                            {
+                                "text": "Submit"
+                            }
+                        ],
+                        "role": "item",
+                        "tone": "muted"
+                    }
+                },
+                "next": {
+                    "type": "button",
+                    "props": {
+                        "label": "Mark done",
+                        "action": {
+                            "type": "copy",
+                            "text": "Release 2026.12.6"
+                        },
+                        "variant": "primary"
+                    }
+                }
+            }
+        }
+    },
+    "deploys": {
+        "render": {
+            "genuiRender": 1,
+            "compiler": "1.2.0",
+            "root": "n6",
+            "elements": {
+                "n6": {
+                    "type": "box",
+                    "props": {
+                        "role": "card",
+                        "gap": "blocks"
+                    },
+                    "children": ["n3", "week", "updated"]
+                },
+                "n3": {
+                    "type": "box",
+                    "props": {
+                        "direction": "row",
+                        "gap": "blocks",
+                        "align": "start",
+                        "equal": true,
+                        "wrap": false
+                    },
+                    "children": ["today", "failed"]
+                },
+                "today": {
+                    "type": "box",
+                    "props": {
+                        "gap": "related"
+                    },
+                    "children": ["today.label", "today.line"]
+                },
+                "today.label": {
+                    "type": "text",
+                    "props": {
+                        "spans": [
+                            {
+                                "text": "Today"
+                            }
+                        ],
+                        "role": "label"
+                    }
+                },
+                "today.line": {
+                    "type": "box",
+                    "props": {
+                        "direction": "row",
+                        "gap": "inline",
+                        "align": "baseline",
+                        "wrap": true
+                    },
+                    "children": ["today.value"]
+                },
+                "today.value": {
+                    "type": "text",
+                    "props": {
+                        "spans": [
+                            {
+                                "text": "12"
+                            }
+                        ],
+                        "role": "value",
+                        "fixed": true
+                    }
+                },
+                "failed": {
+                    "type": "box",
+                    "props": {
+                        "gap": "related"
+                    },
+                    "children": ["failed.label", "failed.line"]
+                },
+                "failed.label": {
+                    "type": "text",
+                    "props": {
+                        "spans": [
+                            {
+                                "text": "Failed"
+                            }
+                        ],
+                        "role": "label"
+                    }
+                },
+                "failed.line": {
+                    "type": "box",
+                    "props": {
+                        "direction": "row",
+                        "gap": "inline",
+                        "align": "baseline",
+                        "wrap": true
+                    },
+                    "children": ["failed.value"]
+                },
+                "failed.value": {
+                    "type": "text",
+                    "props": {
+                        "spans": [
+                            {
+                                "text": "1"
+                            }
+                        ],
+                        "role": "value",
+                        "fixed": true
+                    }
+                },
+                "week": {
+                    "type": "plot",
+                    "props": {
+                        "kind": "bar",
+                        "x": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+                        "y": {
+                            "min": 0,
+                            "max": 20,
+                            "ticks": [
+                                {
+                                    "value": 0,
+                                    "label": "0"
+                                },
+                                {
+                                    "value": 5,
+                                    "label": "5"
+                                },
+                                {
+                                    "value": 10,
+                                    "label": "10"
+                                },
+                                {
+                                    "value": 15,
+                                    "label": "15"
+                                },
+                                {
+                                    "value": 20,
+                                    "label": "20"
+                                }
+                            ]
+                        },
+                        "series": [
+                            {
+                                "name": "Deploys",
+                                "values": [9, 14, 11, 16, 8, 3, 12],
+                                "labels": ["9", "14", "11", "16", "8", "3", "12"],
+                                "color": 1
+                            }
+                        ],
+                        "summary": "Bar chart, Mon to Sun. Deploys: Mon 9, Tue 14, Wed 11, Thu 16, Fri 8, Sat 3, Sun 12.",
+                        "maxHeight": "short"
+                    }
+                },
+                "updated": {
+                    "type": "text",
+                    "props": {
+                        "spans": [
+                            {
+                                "text": "Updated 14:05"
+                            }
+                        ],
+                        "role": "note"
+                    }
+                }
+            }
+        },
+        "sidebar": {
+            "genuiRender": 1,
+            "compiler": "1.2.0",
+            "root": "n6",
+            "elements": {
+                "n6": {
+                    "type": "box",
+                    "props": {
+                        "role": "card",
+                        "gap": "blocks"
+                    },
+                    "children": ["n3", "updated"]
+                },
+                "n3": {
+                    "type": "box",
+                    "props": {
+                        "direction": "row",
+                        "gap": "blocks",
+                        "align": "start",
+                        "equal": true,
+                        "wrap": false
+                    },
+                    "children": ["today", "failed"]
+                },
+                "today": {
+                    "type": "box",
+                    "props": {
+                        "gap": "related"
+                    },
+                    "children": ["today.label", "today.line"]
+                },
+                "today.label": {
+                    "type": "text",
+                    "props": {
+                        "spans": [
+                            {
+                                "text": "Today"
+                            }
+                        ],
+                        "role": "label"
+                    }
+                },
+                "today.line": {
+                    "type": "box",
+                    "props": {
+                        "direction": "row",
+                        "gap": "inline",
+                        "align": "baseline",
+                        "wrap": true
+                    },
+                    "children": ["today.value"]
+                },
+                "today.value": {
+                    "type": "text",
+                    "props": {
+                        "spans": [
+                            {
+                                "text": "12"
+                            }
+                        ],
+                        "role": "value",
+                        "fixed": true
+                    }
+                },
+                "failed": {
+                    "type": "box",
+                    "props": {
+                        "gap": "related"
+                    },
+                    "children": ["failed.label", "failed.line"]
+                },
+                "failed.label": {
+                    "type": "text",
+                    "props": {
+                        "spans": [
+                            {
+                                "text": "Failed"
+                            }
+                        ],
+                        "role": "label"
+                    }
+                },
+                "failed.line": {
+                    "type": "box",
+                    "props": {
+                        "direction": "row",
+                        "gap": "inline",
+                        "align": "baseline",
+                        "wrap": true
+                    },
+                    "children": ["failed.value"]
+                },
+                "failed.value": {
+                    "type": "text",
+                    "props": {
+                        "spans": [
+                            {
+                                "text": "1"
+                            }
+                        ],
+                        "role": "value",
+                        "fixed": true
+                    }
+                },
+                "updated": {
+                    "type": "text",
+                    "props": {
+                        "spans": [
+                            {
+                                "text": "Updated 14:05"
+                            }
+                        ],
+                        "role": "note"
+                    }
+                }
+            }
+        }
+    },
+    "flight": {
+        "render": {
+            "genuiRender": 1,
+            "compiler": "1.2.0",
+            "root": "n2",
+            "elements": {
+                "n2": {
+                    "type": "box",
+                    "props": {
+                        "role": "card",
+                        "gap": "blocks",
+                        "flush": true
+                    },
+                    "children": ["flight"]
+                },
+                "flight": {
+                    "type": "html",
+                    "props": {
+                        "file": "media/0",
+                        "title": "Flight SU543, Dubai to Moscow, leaves at 08:55, 45 minutes late",
+                        "height": "tall"
+                    }
+                }
+            }
+        }
+    },
+    "flightTitled": {
+        "render": {
+            "genuiRender": 1,
+            "compiler": "1.2.0",
+            "root": "n2",
+            "elements": {
+                "n2": {
+                    "type": "box",
+                    "props": {
+                        "role": "card",
+                        "gap": "blocks"
+                    },
+                    "children": ["n2.header", "flight"]
+                },
+                "n2.header": {
+                    "type": "box",
+                    "props": {
+                        "role": "header",
+                        "direction": "row",
+                        "gap": "inline",
+                        "align": "start",
+                        "justify": "between"
+                    },
+                    "children": ["n2.title"]
+                },
+                "n2.title": {
+                    "type": "text",
+                    "props": {
+                        "spans": [
+                            {
+                                "text": "Next flight"
+                            }
+                        ],
+                        "role": "title"
+                    }
+                },
+                "flight": {
+                    "type": "html",
+                    "props": {
+                        "file": "media/0",
+                        "title": "Flight SU543, Dubai to Moscow, leaves at 08:55, 45 minutes late",
+                        "height": "short"
+                    }
+                }
+            }
+        }
+    }
+}

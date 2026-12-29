@@ -1,4 +1,3 @@
-import type { ConversationGenUiImage } from "../conversation/conversationEntry.js";
 import { happyAgentGenUiRenderRead } from "../activities/activityRead.js";
 import {
     HappyCloudRequestRefusal,
@@ -7,7 +6,8 @@ import {
 import type {
     HappyAgentWidget,
     HappyAgentWidgetId,
-    HappyAgentWidgetScriptImage,
+    HappyAgentWidgetImage,
+    HappyAgentWidgetPageFile,
     HappyAgentWidgetScriptSource,
 } from "./widgetTypes.js";
 
@@ -45,60 +45,41 @@ export function happyAgentWidgetIdRead(value: unknown): HappyAgentWidgetId | und
         : undefined;
 }
 
-/**
- * A widget's pictures at their bytes' addresses: each `media/<n>` its render
- * names is `GET /v0/widgets/:id/media/:n?digest=`, addressed by the picture's
- * digest so a changed one is read again. One this window cannot read is left
- * out and keeps its placeholder.
- */
-function imagesRead(value: unknown, mediaUrl: (index: number) => string): ConversationGenUiImage[] {
+/** A SHA-256 in lowercase hex; anything else names nothing, and never reaches an address. */
+const hashRead = (value: unknown): string | undefined =>
+    isString(value) && /^[0-9a-f]{64}$/u.test(value) ? value : undefined;
+
+/** One of a widget's files; undefined when this window cannot read it, and it then keeps its placeholder. */
+function fileRead(value: unknown): HappyAgentWidgetPageFile | undefined {
+    const entry = recordOf(value);
+    const digest = hashRead(entry?.digest);
+    if (!digest || !isString(entry?.file) || !/^media\/(?:0|[1-9][0-9]{0,2})$/u.test(entry.file))
+        return undefined;
+    return { file: entry.file, digest };
+}
+
+function imagesRead(value: unknown): HappyAgentWidgetImage[] {
     if (!Array.isArray(value)) return [];
     return value.flatMap((entry) => {
+        const file = fileRead(entry);
         const image = recordOf(entry);
-        const index = isString(image?.file)
-            ? /^media\/(0|[1-9][0-9]{0,2})$/u.exec(image.file)?.[1]
-            : undefined;
         if (
-            !image ||
-            index === undefined ||
-            !isString(image.digest) ||
-            !isNumber(image.width) ||
+            !file ||
+            !isNumber(image?.width) ||
             !isNumber(image.height) ||
             !isString(image.thumbhash)
         )
             return [];
-        return [
-            {
-                file: image.file as string,
-                url: `${mediaUrl(Number(index))}?digest=${encodeURIComponent(image.digest)}`,
-                width: image.width,
-                height: image.height,
-                thumbhash: image.thumbhash,
-            },
-        ];
+        const { width, height, thumbhash } = image;
+        return [{ ...file, width, height, thumbhash }];
     });
 }
 
-/** The pictures a script may draw, by `src`; one this window cannot read is left out. */
-function scriptImagesRead(value: unknown): ReadonlyMap<string, HappyAgentWidgetScriptImage> {
-    const images = new Map<string, HappyAgentWidgetScriptImage>();
-    for (const [src, entry] of Object.entries(recordOf(value) ?? {})) {
-        const image = recordOf(entry);
-        if (
-            image &&
-            isString(image.file) &&
-            isNumber(image.width) &&
-            isNumber(image.height) &&
-            isString(image.thumbhash)
-        )
-            images.set(src, {
-                file: image.file,
-                width: image.width,
-                height: image.height,
-                thumbhash: image.thumbhash,
-            });
-    }
-    return images;
+function pagesRead(value: unknown): HappyAgentWidgetPageFile[] {
+    if (!Array.isArray(value)) return [];
+    return value.flatMap((entry) =>
+        recordOf(entry)?.mimeType === "text/html" ? (fileRead(entry) ?? []) : [],
+    );
 }
 
 /** A widget's code, or undefined when there is none or this window cannot read it. */
@@ -107,27 +88,22 @@ function scriptRead(value: unknown): HappyAgentWidgetScriptSource | undefined {
     if (!script || !isString(script.code)) return undefined;
     const ui = recordOf(script.ui);
     if (script.ui !== undefined && script.ui !== null && !ui) return undefined;
+    const files = recordOf(script.files);
     return {
         code: script.code,
         ...(ui ? { ui: JSON.stringify(ui) } : {}),
-        images: scriptImagesRead(script.images),
+        ...(files ? { files: JSON.stringify(files) } : {}),
     };
 }
 
-/** A preamble's hash; anything else names none, and never reaches an address. */
-const preambleRead = (value: unknown): string | undefined =>
-    isString(value) && /^[0-9a-f]{64}$/u.test(value) ? value : undefined;
-
-/** A widget with its card and pictures, read from `endpoint`; undefined when the value is not one. */
-export function happyAgentWidgetRead(
-    value: unknown,
-    endpoint: string,
-): HappyAgentWidget | undefined {
+/** A widget with its card and files; undefined when the value is not one. */
+export function happyAgentWidgetRead(value: unknown): HappyAgentWidget | undefined {
     const widget = recordOf(value);
     const id = happyAgentWidgetIdRead(widget?.id);
     const render = happyAgentGenUiRenderRead(widget?.render);
     const script = scriptRead(widget?.script);
-    const preamble = preambleRead(widget?.preamble);
+    const preamble = hashRead(widget?.preamble);
+    const pageStyle = hashRead(widget?.pageStyle);
     // Only a widget that is code alone comes without its card.
     const codeOnly =
         (widget?.render === undefined || widget.render === null) &&
@@ -146,7 +122,6 @@ export function happyAgentWidgetRead(
         return undefined;
     // One this window cannot read leaves the place its whole card.
     const sidebar = happyAgentGenUiRenderRead(recordOf(widget.renders)?.sidebar);
-    const base = `${endpoint.replace(/\/$/u, "")}/v0/widgets/${encodeURIComponent(id)}/media/`;
     return {
         id,
         name: widget.name,
@@ -155,7 +130,9 @@ export function happyAgentWidgetRead(
         ...(script ? { script } : {}),
         ...(preamble === undefined ? {} : { preamble }),
         ...(sidebar ? { renders: { sidebar } } : {}),
-        images: imagesRead(widget.images, (index) => `${base}${String(index)}`),
+        images: imagesRead(widget.images),
+        pages: pagesRead(widget.pages),
+        ...(pageStyle === undefined ? {} : { pageStyle }),
         version: widget.version,
         ownerAgentId: widget.ownerAgentId,
         createdByUserId: isString(widget.createdByUserId) ? widget.createdByUserId : null,
@@ -184,16 +161,34 @@ export interface HappyAgentWidgetsApi {
      * cached for good, so a try after a failed one has another address.
      */
     preamble(hash: string, attempt: number, signal?: AbortSignal): Promise<Blob | null>;
+    /** `GET /v0/widgets/page-styles/:hash`, as `preamble`. */
+    pageStyle(hash: string, attempt: number, signal?: AbortSignal): Promise<Blob | null>;
+    /** `GET /v0/widgets/:id/media/:n?digest=`, as `preamble`: `null` once another file is there. */
+    file(
+        id: HappyAgentWidgetId,
+        file: HappyAgentWidgetPageFile,
+        attempt: number,
+        signal?: AbortSignal,
+    ): Promise<Blob | null>;
     /** `DELETE /v0/widgets/:id`; a widget already gone counts as deleted. */
     delete(id: HappyAgentWidgetId, mutationId: string): Promise<void>;
 }
 
-export function happyAgentWidgetsApiCreate(
-    request: HappyCloudRequest,
-    /** The server's public address, which a widget's pictures are read from. */
-    endpoint: string,
-): HappyAgentWidgetsApi {
+export function happyAgentWidgetsApiCreate(request: HappyCloudRequest): HappyAgentWidgetsApi {
     const path = (id: HappyAgentWidgetId) => `v0/widgets/${encodeURIComponent(id)}`;
+    /** Bytes that never change at their address; `null` when nothing is there. */
+    const bytes = async (path: string, accept: string, signal?: AbortSignal) => {
+        try {
+            const answer = await request("GET", path, undefined, { accept }, signal);
+            if (!(answer instanceof Blob))
+                throw new Error("Happy Cloud answered without the file.");
+            return answer;
+        } catch (error) {
+            if (error instanceof HappyCloudRequestRefusal && error.status === 404) return null;
+            throw error;
+        }
+    };
+    const again = (attempt: number) => (attempt === 0 ? "" : `?attempt=${String(attempt)}`);
     return {
         async list(signal) {
             const answer = recordOf(
@@ -202,13 +197,12 @@ export function happyAgentWidgetsApiCreate(
             if (!answer || !Array.isArray(answer.widgets))
                 throw new Error("Happy Cloud answered without a list of widgets.");
             // One the window cannot read is left out rather than failing the list.
-            return answer.widgets.flatMap((item) => happyAgentWidgetRead(item, endpoint) ?? []);
+            return answer.widgets.flatMap((item) => happyAgentWidgetRead(item) ?? []);
         },
         async read(id, signal) {
             try {
                 const widget = happyAgentWidgetRead(
                     await request("GET", path(id), undefined, undefined, signal),
-                    endpoint,
                 );
                 if (!widget) throw new Error("Happy Cloud answered without the widget.");
                 return widget;
@@ -221,24 +215,16 @@ export function happyAgentWidgetsApiCreate(
                 throw error;
             }
         },
-        async preamble(hash, attempt, signal) {
-            try {
-                const again = attempt === 0 ? "" : `?attempt=${String(attempt)}`;
-                const answer = await request(
-                    "GET",
-                    `v0/widgets/preambles/${hash}${again}`,
-                    undefined,
-                    { accept: "text/plain" },
-                    signal,
-                );
-                if (!(answer instanceof Blob))
-                    throw new Error("Happy Cloud answered without the preamble.");
-                return answer;
-            } catch (error) {
-                if (error instanceof HappyCloudRequestRefusal && error.status === 404) return null;
-                throw error;
-            }
-        },
+        preamble: (hash, attempt, signal) =>
+            bytes(`v0/widgets/preambles/${hash}${again(attempt)}`, "text/plain", signal),
+        pageStyle: (hash, attempt, signal) =>
+            bytes(`v0/widgets/page-styles/${hash}${again(attempt)}`, "text/css", signal),
+        file: (id, { file, digest }, attempt, signal) =>
+            bytes(
+                `${path(id)}/${file}?digest=${digest}${attempt === 0 ? "" : `&attempt=${String(attempt)}`}`,
+                "*/*",
+                signal,
+            ),
         async delete(id, mutationId) {
             try {
                 await request("DELETE", path(id), { mutationId });

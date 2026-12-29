@@ -1,7 +1,5 @@
-import type {
-    ConversationGenUiDocument,
-    ConversationGenUiImage,
-} from "../conversation/conversationEntry.js";
+import type { ConversationGenUiDocument } from "../conversation/conversationEntry.js";
+import type { AppApiRequest } from "../spaces/appApi.js";
 import type { UserError } from "../types.js";
 
 declare const happyAgentWidgetIdBrand: unique symbol;
@@ -39,8 +37,15 @@ export interface HappyAgentWidget {
      * event. Absent from a server that names none, where scripts cannot start.
      */
     readonly preamble?: string;
-    /** The pictures `render` and `renders` name by `media/<n>`, at their bytes' addresses. */
-    readonly images: readonly ConversationGenUiImage[];
+    /** The pictures it holds, shown or not; documents name them by `file`. */
+    readonly images: readonly HappyAgentWidgetImage[];
+    /** The web pages it holds, which `html` elements name by `file`. */
+    readonly pages: readonly HappyAgentWidgetPageFile[];
+    /**
+     * The SHA-256, in lowercase hex, of the base styles its pages are drawn
+     * with. As `preamble`, it changes with no new `version` and no event.
+     */
+    readonly pageStyle?: string;
     /**
      * New on every write (a UUIDv7 on the wire): a copy with another version
      * is out of date. Compared for equality only, never parsed or ordered.
@@ -52,6 +57,77 @@ export interface HappyAgentWidget {
     readonly createdByUserId: string | null;
     readonly createdAt: number;
     readonly updatedAt: number;
+}
+
+/** A file of a widget. Its bytes are read through `HappyAgentWidgetMedia`. */
+interface HappyAgentWidgetFile {
+    /** How documents name it: `media/<n>`. The number may move from version to version. */
+    readonly file: string;
+    /** The SHA-256 of its bytes, which names them on this device for good. */
+    readonly digest: string;
+}
+
+export interface HappyAgentWidgetImage extends HappyAgentWidgetFile {
+    readonly width: number;
+    readonly height: number;
+    readonly thumbhash: string;
+}
+
+export type HappyAgentWidgetPageFile = HappyAgentWidgetFile;
+
+/** A picture's bytes once they are on this device, and an address that draws them here. */
+export interface HappyAgentWidgetPictureBytes {
+    readonly bytes: Blob;
+    readonly url: string;
+}
+
+/**
+ * One picture of a widget: read from this device, or from the server when it
+ * was never here, while anything subscribes. It keeps its identity across
+ * versions that keep the picture.
+ */
+export interface HappyAgentWidgetPicture {
+    readonly digest: string;
+    get(): HappyAgentWidgetPictureBytes | undefined;
+    subscribe(listener: () => void): () => void;
+}
+
+/**
+ * One web page of a widget, as `HappyAgentWidgetPicture`. What it answers is
+ * the whole document, with the base styles the widget named when it was first
+ * asked for; it stays the same while anything subscribes.
+ */
+export interface HappyAgentWidgetPage {
+    readonly digest: string;
+    get(): string | undefined;
+    subscribe(listener: () => void): () => void;
+    /** What the page asked under `/api/v1/`, sent as the reader. The page gets no credential. */
+    request(input: AppApiRequest): Promise<Response>;
+}
+
+/** A widget's files at one version, by the `file` its documents name them with. */
+export interface HappyAgentWidgetMedia {
+    readonly widgetId: HappyAgentWidgetId;
+    picture(file: string): HappyAgentWidgetPicture | undefined;
+    page(file: string): HappyAgentWidgetPage | undefined;
+}
+
+/**
+ * Where widgets' files are kept on this device, by the SHA-256 of their bytes.
+ * What it answers is checked, so it may lose or damage one. It drops the least
+ * recently read when they take too much room.
+ */
+export interface HappyAgentWidgetFilePersistence {
+    read(digest: string): Promise<Blob | undefined>;
+    write(digest: string, bytes: Blob): Promise<void>;
+}
+
+/** Where pages' base styles are kept on this device, by hash. */
+export interface HappyAgentWidgetPageStylePersistence {
+    read(hash: string): string | undefined;
+    write(hash: string, text: string): void;
+    /** The last one stored or read, whatever its hash. */
+    newest(): { readonly hash: string; readonly text: string } | undefined;
 }
 
 /**
@@ -66,16 +142,11 @@ export interface HappyAgentWidgetScriptSource {
      * core reads it. Without it the code makes the tree itself.
      */
     readonly ui?: string;
-    /** The pictures the code may draw, by the `src` it names them with. */
-    readonly images: ReadonlyMap<string, HappyAgentWidgetScriptImage>;
-}
-
-/** A picture a script may draw; `file` is one of the widget's `images`. */
-export interface HappyAgentWidgetScriptImage {
-    readonly file: string;
-    readonly width: number;
-    readonly height: number;
-    readonly thumbhash: string;
+    /**
+     * The files the code may show, by the `src` it names them with, as the
+     * server's own JSON text: only the widget core reads it.
+     */
+    readonly files?: string;
 }
 
 /**
@@ -150,7 +221,7 @@ export interface HappyAgentWidgetsSnapshot {
     /**
      * Every live widget, newest `updatedAt` first as last listed: one that
      * changes keeps its place, one made since leads. An entry keeps its
-     * object while its version and preamble are unchanged.
+     * object while its version, preamble and page styles are unchanged.
      */
     readonly items: ReadonlyMap<HappyAgentWidgetId, HappyAgentWidget>;
     /**
@@ -193,6 +264,8 @@ export interface HappyAgentWidgetsStore {
      * for a widget without one. It never publishes in this call.
      */
     widgetScript(widget: HappyAgentWidget): HappyAgentWidgetScript | undefined;
+    /** The widget's files, for as long as it is this version. It never publishes in this call. */
+    widgetMedia(widget: HappyAgentWidget): HappyAgentWidgetMedia;
     /**
      * Deletes a widget, under one mutation ID for all its attempts. It leaves
      * `items` at once and stays in `deleting` until the server answers; a

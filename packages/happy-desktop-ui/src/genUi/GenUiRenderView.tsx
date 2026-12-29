@@ -11,7 +11,7 @@ import {
 import { Button } from "../Button";
 import { CodeBlock } from "../CodeBlock";
 import { CopyButton } from "../CopyButton";
-import { Lightbox } from "../Lightbox";
+import { Lightbox, type LightboxProps } from "../Lightbox";
 import { Modal } from "../Modal";
 import { ModalOverlay } from "../ModalOverlay";
 import { thumbhashDataUrl } from "../thumbhashDataUrl";
@@ -27,7 +27,9 @@ import {
     genUiFormDraftOf,
     genUiFormInputs,
 } from "./genUiForm";
-import type { HappyAgentGenUiActionResult } from "happy-desktop-state";
+import type { HappyAgentGenUiActionResult, HappyAgentWidgetMedia } from "happy-desktop-state";
+import { GenUiHtmlView } from "./GenUiHtmlView";
+import { GenUiMovingPicture, usePictureBytes } from "./GenUiMovingPicture";
 import {
     genUiMaxHeights,
     type GenUiAction,
@@ -95,6 +97,10 @@ export type GenUiRenderViewProps = {
     readonly handbookPreviews?: ReadonlyMap<string, (fallback: ReactNode) => ReactNode>;
     /** The address of one of the artifact's files, through the host's file route. */
     readonly fileUrl: (path: string) => string;
+    /** A widget's files, which stand in place of `fileUrl` and alone draw its web pages. */
+    readonly media?: HappyAgentWidgetMedia;
+    /** The public address of the server the widget is on; the window's own when absent. */
+    readonly serverUrl?: string;
     /**
      * Told when the person taps an image that opens the viewer. The viewer is
      * not an action: when the host takes this, it owns the viewer; without it
@@ -149,6 +155,8 @@ type Host = {
     /** Runs a widget script's own action; undefined for every other one. */
     readonly widgetTap: (action: GenUiAction) => (() => void) | undefined;
     readonly fileUrl: (path: string) => string;
+    readonly media?: HappyAgentWidgetMedia;
+    readonly serverUrl?: string;
     readonly still: boolean;
     readonly compact: boolean;
     readonly viewerOpen: (
@@ -406,6 +414,10 @@ function Picture(props: { node: GenUiImage }) {
     const host = useContext(HostContext);
     const placeholder = thumbhashDataUrl(node.thumbhash);
     const viewer = node.viewer;
+    const held = host.media?.picture(node.file);
+    const bytes = usePictureBytes(held);
+    // Until a widget's picture is here its thumbhash stands alone.
+    const url = held ? bytes?.url : host.fileUrl(node.file);
     const picture = (
         <span
             className="gen-ui-image"
@@ -418,18 +430,28 @@ function Picture(props: { node: GenUiImage }) {
             <span aria-hidden="true" className="gen-ui-image__glyph">
                 <GenUiIcon name="image" size={20} />
             </span>
-            <img
-                alt={node.alt}
-                decoding="async"
-                draggable={false}
-                height={node.height}
-                loading="lazy"
-                onError={(event) => {
-                    event.currentTarget.dataset.failed = "";
-                }}
-                src={host.fileUrl(node.file)}
-                width={node.width}
-            />
+            {node.animate && host.media && held && bytes ? (
+                <GenUiMovingPicture
+                    alt={node.alt}
+                    animate={node.animate}
+                    bytes={bytes}
+                    still={host.still}
+                    pictureKey={`${host.media.widgetId} ${held.digest}`}
+                />
+            ) : url !== undefined ? (
+                <img
+                    alt={node.alt}
+                    decoding="async"
+                    draggable={false}
+                    height={node.height}
+                    loading="lazy"
+                    onError={(event) => {
+                        event.currentTarget.dataset.failed = "";
+                    }}
+                    src={url}
+                    width={node.width}
+                />
+            ) : null}
             {node.overlay !== undefined ? (
                 <span className="gen-ui-image__overlay">{node.overlay}</span>
             ) : null}
@@ -605,6 +627,7 @@ function BoxView(props: { node: GenUiBox }) {
             data-direction={node.direction}
             data-divide={node.divide}
             data-equal={node.equal ? "" : undefined}
+            data-flush={node.role === "card" && node.flush ? "" : undefined}
             data-gap={node.gap}
             data-grow={node.grow ? "" : undefined}
             data-happy-desktop-ui={`gen-ui-box-${node.role}`}
@@ -1056,6 +1079,19 @@ function Node(props: { node: GenUiRenderNode }): ReactNode {
         }
         case "image":
             return <Picture node={node} />;
+        case "html":
+            return (
+                <GenUiHtmlView
+                    node={node}
+                    onOpen={(url) => {
+                        const action = { type: "open", url } as const;
+                        // A refused link opens nothing, as a press the host cannot run.
+                        if (host.supported(action)) host.act(node.key, action).catch(() => {});
+                    }}
+                    page={host.media?.page(node.file)}
+                    {...(host.serverUrl === undefined ? {} : { serverUrl: host.serverUrl })}
+                />
+            );
         case "pill":
             return (
                 <span
@@ -1136,6 +1172,30 @@ type Viewing = {
     readonly index: number;
     readonly opener: HTMLButtonElement;
 };
+
+/** The viewer over one picture. The browser plays one of several frames, whatever `animate` says. */
+function ViewerLightbox(
+    props: {
+        readonly file: GenUiViewerItem;
+        readonly fileUrl: (path: string) => string;
+        readonly media: HappyAgentWidgetMedia | undefined;
+    } & Pick<LightboxProps, "onClose" | "onNext" | "onPrevious" | "position">,
+) {
+    const { file, fileUrl, media, ...rest } = props;
+    const held = media?.picture(file.file);
+    const bytes = usePictureBytes(held);
+    const thumbnail = thumbhashDataUrl(file.thumbhash);
+    return (
+        <Lightbox
+            {...rest}
+            alt={file.alt}
+            caption={file.caption ?? file.alt}
+            imageThumbnail={{ url: thumbnail, width: file.width, height: file.height }}
+            // The blurred one stands in while the widget's own is on its way.
+            imageUrl={held ? (bytes?.url ?? thumbnail ?? "data:,") : fileUrl(file.file)}
+        />
+    );
+}
 
 /**
  * GenUiRenderView — one render document as part of an agent's reply, on the
@@ -1224,6 +1284,8 @@ export function GenUiRenderView(props: GenUiRenderViewProps) {
             return onWidgetTap && handler !== undefined ? () => onWidgetTap(handler) : undefined;
         },
         fileUrl: props.fileUrl,
+        ...(props.media ? { media: props.media } : {}),
+        ...(props.serverUrl === undefined ? {} : { serverUrl: props.serverUrl }),
         still: props.still ?? false,
         compact,
         viewerOpen: (elementKey, { group, index }, opener) => {
@@ -1303,15 +1365,10 @@ export function GenUiRenderView(props: GenUiRenderViewProps) {
                         placement="fill"
                         returnFocusTo={viewing.opener}
                     >
-                        <Lightbox
-                            alt={shown.alt}
-                            caption={shown.caption ?? shown.alt}
-                            imageThumbnail={{
-                                url: thumbhashDataUrl(shown.thumbhash),
-                                width: shown.width,
-                                height: shown.height,
-                            }}
-                            imageUrl={props.fileUrl(shown.file)}
+                        <ViewerLightbox
+                            file={shown}
+                            fileUrl={props.fileUrl}
+                            media={props.media}
                             onClose={() => setViewing(null)}
                             {...(viewing.items.length > 1
                                 ? {

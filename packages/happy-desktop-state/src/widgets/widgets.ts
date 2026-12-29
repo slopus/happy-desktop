@@ -1,15 +1,20 @@
 import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredentials.js";
+import type { AppApiResponse } from "../spaces/appApi.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentWidgetsApiCreate } from "./widgetRead.js";
 import { widgetsAvailability, widgetsStoreCreate } from "./widgetsStore.js";
 import type {
     HappyAgentWidgetCore,
+    HappyAgentWidgetFilePersistence,
+    HappyAgentWidgetPageStylePersistence,
     HappyAgentWidgetPreamblePersistence,
     HappyAgentWidgets,
 } from "./widgetTypes.js";
 
 export * from "./widgetTypes.js";
-export { happyAgentWidgetIdRead } from "./widgetRead.js";
+export { happyAgentWidgetIdRead, happyAgentWidgetRead } from "./widgetRead.js";
+export type { AppApiRequest } from "../spaces/appApi.js";
+export { happyAgentWidgetMediaCreate, type HappyAgentWidgetMediaSource } from "./widgetMedia.js";
 export { happyAgentWidgetScriptsCreate, type HappyAgentWidgetScripts } from "./widgetScripts.js";
 
 /**
@@ -20,15 +25,18 @@ export { happyAgentWidgetScriptsCreate, type HappyAgentWidgetScripts } from "./w
 export function happyAgentWidgetsCreate(deps: {
     readonly request: HappyCloudRequest;
     readonly sync: HappyAgentSync;
-    /** The server's public address, which widgets' pictures are read from. */
-    readonly endpoint: string;
+    /** The connection's transport with its streams, which pages' requests go through. */
+    readonly response?: AppApiResponse;
     readonly idCreate: () => string;
     /** Loads what runs widgets' scripts; absent leaves their snapshots. */
     readonly core?: () => Promise<HappyAgentWidgetCore>;
     /** Where scripts' preambles are kept on this device; absent keeps none. */
     readonly preamblePersistence?: HappyAgentWidgetPreamblePersistence;
+    /** Where widgets' files and pages' base styles are kept; absent downloads them again. */
+    readonly filePersistence?: HappyAgentWidgetFilePersistence;
+    readonly pageStylePersistence?: HappyAgentWidgetPageStylePersistence;
 }): HappyAgentWidgets {
-    const api = happyAgentWidgetsApiCreate(deps.request, deps.endpoint);
+    const api = happyAgentWidgetsApiCreate(deps.request);
     let list: ReturnType<typeof widgetsStoreCreate> | undefined;
     let disposed = false;
     return {
@@ -42,6 +50,11 @@ export function happyAgentWidgetsCreate(deps: {
                 ...(deps.preamblePersistence
                     ? { preamblePersistence: deps.preamblePersistence }
                     : {}),
+                ...(deps.filePersistence ? { filePersistence: deps.filePersistence } : {}),
+                ...(deps.pageStylePersistence
+                    ? { pageStylePersistence: deps.pageStylePersistence }
+                    : {}),
+                ...(deps.response ? { response: deps.response } : {}),
             })),
         [Symbol.dispose]() {
             if (disposed) return;

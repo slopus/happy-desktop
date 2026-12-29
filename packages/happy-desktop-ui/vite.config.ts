@@ -8,17 +8,37 @@ import tailwindcss from "@tailwindcss/vite";
 import { playwright } from "@vitest/browser-playwright";
 import { configDefaults, defineConfig } from "vitest/config";
 import { lottieLocalWasmPlugin } from "./vite/lottiePlugin";
-import { widgetCorePlugin, widgetPreambleFile } from "./vite/widgetCorePlugin";
+import { widgetCorePlugin, widgetPageStyleFile, widgetPreambleFile } from "./vite/widgetCorePlugin";
 import { artifactViewerSandbox } from "./src/pages/artifacts/artifactViewerConnect";
 import { testDepthBrowsers, testDepthRead } from "happy-desktop-gym/test-depth";
 
 /*
- * Scripts on the Blueprint run after the server's preamble. The copy of it
- * beside the widget core's sources is served, never bundled, at the server's
- * own address, so pages read it as the app does.
+ * Widgets on the Blueprint need what the server serves by hash: the preamble
+ * their scripts run after and the base styles of their pages, both beside the
+ * widget core's sources, and the example page. All are served, never bundled,
+ * at the server's own addresses, so pages read them as the app does.
  */
+const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
+const widgetExample = (name: string) =>
+    readFileSync(resolve(import.meta.dirname, "dev/widgetExamples", name));
 const widgetPreamble = readFileSync(widgetPreambleFile);
-const widgetPreambleHash = createHash("sha256").update(widgetPreamble).digest("hex");
+const widgetPageStyle = readFileSync(widgetPageStyleFile);
+const widgetFlightPage = Buffer.from(
+    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\n${widgetExample(
+        "flight.html",
+    )
+        .toString("utf8")
+        .replaceAll(
+            "{{flight.webp}}",
+            `data:image/webp;base64,${widgetExample("flight.webp").toString("base64")}`,
+        )}`,
+);
+const widgetFiles = new Map([
+    [`/preambles/${sha256(widgetPreamble)}`, { bytes: widgetPreamble, type: "text/plain" }],
+    [`/page-styles/${sha256(widgetPageStyle)}`, { bytes: widgetPageStyle, type: "text/css" }],
+    ["/flight/media/0", { bytes: widgetFlightPage, type: "text/html" }],
+    ["/flight-titled/media/0", { bytes: widgetFlightPage, type: "text/html" }],
+]);
 
 const depth = testDepthRead(process.env.HAPPY_TEST_DEPTH);
 const browsers = testDepthBrowsers(depth);
@@ -42,7 +62,9 @@ const contextOptions = {
 export default defineConfig({
     define: {
         "import.meta.env.HAPPY_TEST_DEPTH": JSON.stringify(depth),
-        "import.meta.env.HAPPY_WIDGET_PREAMBLE": JSON.stringify(widgetPreambleHash),
+        "import.meta.env.HAPPY_WIDGET_PREAMBLE": JSON.stringify(sha256(widgetPreamble)),
+        "import.meta.env.HAPPY_WIDGET_PAGE_STYLE": JSON.stringify(sha256(widgetPageStyle)),
+        "import.meta.env.HAPPY_WIDGET_FLIGHT_PAGE": JSON.stringify(sha256(widgetFlightPage)),
     },
     plugins: [
         tailwindcss(),
@@ -89,18 +111,19 @@ export default defineConfig({
             },
         },
         {
-            name: "blueprint-widget-preamble",
+            name: "blueprint-widget-files",
             apply: "serve",
             configureServer(server) {
-                server.middlewares.use("/v0/widgets/preambles", (request, response) => {
-                    const hash = new URL(request.url ?? "/", "http://blueprint").pathname.slice(1);
-                    if (hash !== widgetPreambleHash) {
+                server.middlewares.use("/v0/widgets", (request, response) => {
+                    const path = new URL(request.url ?? "/", "http://blueprint").pathname;
+                    const file = widgetFiles.get(path);
+                    if (!file) {
                         response.statusCode = 404;
                         response.end();
                         return;
                     }
-                    response.setHeader("Content-Type", "text/plain; charset=utf-8");
-                    response.end(widgetPreamble);
+                    response.setHeader("Content-Type", `${file.type}; charset=utf-8`);
+                    response.end(file.bytes);
                 });
             },
         },

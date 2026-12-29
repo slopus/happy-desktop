@@ -58,8 +58,13 @@ app fails when the committed files are missing or were made from other sources.
 
 Every script also runs after a preamble, helper code the widget's own server
 serves by its hash and the app keeps on the device. The app never carries it:
-only the Blueprint's development server reads the copy's `preamble.py`. The
-Blueprint's Widget scripts page shows every shape.
+only the Blueprint's development server reads the copy's `preamble.py`. The base
+styles of a widget's web page come the same way.
+
+The Blueprint's Widget scripts and pages page shows every shape, with the
+widgets in `packages/happy-desktop-ui/dev/widgetExamples`. After changing one
+that is not only code, or after a new core, compile them again there with
+`node compile.mjs`.
 
 ## First-run sandbox
 

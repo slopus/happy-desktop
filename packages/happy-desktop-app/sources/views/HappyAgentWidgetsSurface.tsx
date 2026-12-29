@@ -42,6 +42,8 @@ export function HappyAgentWidgetsSurface(props: {
     readonly deletable: (widget: HappyAgentWidget) => boolean;
     readonly focusedId?: string;
     readonly actions?: HappyAgentActivityCardActions;
+    /** The server's public address; the window's own when absent. */
+    readonly serverUrl?: string | undefined;
     /** What the server calls its Chief of Staff; the generic name stands while unknown. */
     readonly chiefOfStaffName?: string | undefined;
     readonly onCreate: () => void;
@@ -69,6 +71,7 @@ export function HappyAgentWidgetsSurface(props: {
     return (
         <HappyAgentWidgetsPage
             {...(props.actions ? { actions: props.actions } : {})}
+            {...(props.serverUrl === undefined ? {} : { serverUrl: props.serverUrl })}
             error={list.error?.message ?? null}
             failure={list.failure?.message ?? null}
             {...(props.focusedId === undefined ? {} : { focusedId: props.focusedId })}
@@ -96,7 +99,7 @@ export function HappyAgentWidgetsSurface(props: {
                     description: widget.description,
                     ...(widget.render ? { render: widget.render } : {}),
                     ...(script ? { script } : {}),
-                    images: widget.images,
+                    media: props.widgets.widgetMedia(widget),
                     inSidebar: layout !== undefined && widgetInSidebar(layout, widget.id),
                     deletable: props.deletable(widget),
                     deleting: list.deleting.has(widget.id),

@@ -696,6 +696,15 @@
     visibility: hidden;
 }
 
+/* A picture that plays, drawn frame by frame, lies as a still one does. */
+.gen-ui-image canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
 /* A picture that failed keeps its tinted box and shows what was meant to be there. */
 .gen-ui-image__glyph {
     display: none;
@@ -796,6 +805,66 @@
     flex: none;
     width: 40px;
     border-radius: 6px;
+}
+
+/* ---- Web page ------------------------------------------------------------------- */
+
+/* The box is the author's height whatever the page does; the title stands in it
+   while the page is not drawn. */
+.gen-ui-html {
+    display: flex;
+    position: relative;
+    flex: none;
+    overflow: hidden;
+    width: 100%;
+    border-radius: 8px;
+}
+
+.gen-ui-html__title {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    padding: 12px;
+    background: var(--surface-highest);
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+    text-align: center;
+}
+
+.gen-ui-html__frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: transparent;
+}
+
+/* Loading out of sight: a page's first paint is never a flash of white. */
+.gen-ui-html:not([data-drawn]) .gen-ui-html__frame {
+    visibility: hidden;
+}
+
+.gen-ui-html[data-drawn] .gen-ui-html__title {
+    visibility: hidden;
+}
+
+/* A card that is one page: the page is the card, and as tall as it. */
+.gen-ui-box[data-role="card"][data-flush] {
+    overflow: hidden;
+}
+
+.gen-ui-box[data-role="card"][data-flush]:not([data-nested]) {
+    padding: 0;
+}
+
+.gen-ui-box[data-role="card"][data-flush] > .gen-ui-html {
+    flex: 1 0 auto;
+    border-radius: 0;
 }
 
 /* ---- Mosaic --------------------------------------------------------------------- */

@@ -3,9 +3,12 @@ import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { t } from "happy-desktop-i18n";
 import { artifactPageHostObserve, artifactPageHostStyle } from "../../artifactPageHost";
 import { EmptyState } from "../../EmptyState";
+import apiFetchGuest from "../artifacts/apiFetchGuest.js?raw";
 import { artifactViewerConnect, artifactViewerSandbox } from "../artifacts/artifactViewerConnect";
 import { spaceFrameBridge, type SpaceRequest } from "./spaceFrameBridge";
-import guest from "./spaceGuest.js?raw";
+import spaceGuest from "./spaceGuest.js?raw";
+
+const GUEST = `(() => {${apiFetchGuest}\n${spaceGuest}})()`;
 
 export interface HappyAgentSpaceFrameProps {
     readonly title: string;
@@ -65,7 +68,7 @@ export function HappyAgentSpaceFrame({
         return artifactViewerConnect({
             frame: element,
             serverUrl,
-            bootstrap: guest,
+            bootstrap: GUEST,
             connected: (port) => appStart(element, port, files, (input) => send(input)),
             failed: () => setUnavailable(true),
         });

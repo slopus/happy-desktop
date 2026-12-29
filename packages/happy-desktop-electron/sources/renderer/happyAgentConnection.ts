@@ -76,6 +76,8 @@ import {
 import {
     composerTypingFocusAtEnd,
     happyAgentWidgetCoreLoad,
+    happyAgentWidgetFilePersistence,
+    happyAgentWidgetPageStylePersistence,
     happyAgentWidgetPreamblePersistence,
     imageCropOpen,
 } from "happy-desktop-ui";
@@ -1059,6 +1061,8 @@ export function happyAgentConnectionOpen(input: {
         stickersAvailablePersistence: stickersAvailablePersistence(input.happyAgentId),
         widgetCore: happyAgentWidgetCoreLoad,
         widgetPreamblePersistence: happyAgentWidgetPreamblePersistence,
+        widgetFilePersistence: happyAgentWidgetFilePersistence,
+        widgetPageStylePersistence: happyAgentWidgetPageStylePersistence,
         serverProjectsOrderPersistence: serverProjectsOrderPersistence(input.happyAgentId),
         catalogSource,
         profileActions: profile.actions,

@@ -1,0 +1,29 @@
+{
+    "type": "card",
+    "children": [
+        {
+            "type": "progress",
+            "id": "progress",
+            "label": "Release progress",
+            "value": 0.5,
+            "detail": "2 of 4"
+        },
+        {
+            "type": "steps",
+            "id": "steps",
+            "items": [
+                { "title": "Changelog", "status": "done" },
+                { "title": "Store screenshots", "status": "done" },
+                { "title": "Sign builds", "status": "active" },
+                { "title": "Submit", "status": "pending" }
+            ]
+        },
+        {
+            "type": "button",
+            "id": "next",
+            "label": "Mark done",
+            "variant": "primary",
+            "action": { "type": "copy", "text": "Release 2026.12.6" }
+        }
+    ]
+}

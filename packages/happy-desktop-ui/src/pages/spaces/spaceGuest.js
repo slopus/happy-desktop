@@ -7,64 +7,7 @@
     // The handshake fragment is not an initial route for a hash-based app.
     location.replace("#");
     const networkFetch = window.fetch.bind(window);
-
-    // One pull across the port per chunk, including for the SDK's open-ended
-    // event streams. Cancelling a reader and aborting a fetch both stop I/O.
-    function apiFetch(input, signal) {
-        return new Promise((resolve, reject) => {
-            const { port1: reply, port2 } = new MessageChannel();
-            let controller;
-            let pulled;
-            function finish() {
-                signal.removeEventListener("abort", abort);
-                reply.onmessage = null;
-                reply.close();
-                pulled?.();
-            }
-            function cancel() {
-                reply.postMessage("cancel");
-                finish();
-            }
-            function abort() {
-                cancel();
-                if (controller) controller.error(signal.reason);
-                else reject(signal.reason);
-            }
-            signal.addEventListener("abort", abort, { once: true });
-            reply.onmessage = ({ data }) => {
-                if (data === "error") {
-                    const error = new TypeError("Space request failed");
-                    if (controller) controller.error(error);
-                    else reject(error);
-                    finish();
-                } else if (data === "end") {
-                    controller.close();
-                    finish();
-                } else if (data instanceof Uint8Array) {
-                    controller.enqueue(data);
-                    pulled();
-                } else {
-                    const body = data.body
-                        ? new ReadableStream({
-                              start(stream) {
-                                  controller = stream;
-                              },
-                              pull() {
-                                  return new Promise((ready) => {
-                                      pulled = ready;
-                                      reply.postMessage("pull");
-                                  });
-                              },
-                              cancel,
-                          })
-                        : null;
-                    resolve(new Response(body, { status: data.status, headers: data.headers }));
-                    if (!body) finish();
-                }
-            };
-            host.postMessage(input, input.body ? [port2, input.body.buffer] : [port2]);
-        });
-    }
+    const apiFetch = apiFetchConnect(host);
 
     // Resolve against the in-memory tree, never the URL of the renderer. SDK
     // assets have absolute keys and cannot be shadowed by app files.
@@ -134,7 +77,9 @@
             if (file && method === "GET")
                 return new Response(file.bytes, { headers: { "content-type": file.mimeType } });
             if (!reference.startsWith("/api/v1/")) throw new TypeError("Unknown Space resource");
-            const body = request.body ? new Uint8Array(await request.arrayBuffer()) : undefined;
+            // Firefox gives a request no `body` to ask about.
+            const sent = method === "GET" ? undefined : await request.arrayBuffer();
+            const body = sent?.byteLength ? new Uint8Array(sent) : undefined;
             signal.throwIfAborted();
             if (body && body.byteLength > 1024 * 1024) return new Response(null, { status: 413 });
             return apiFetch(
