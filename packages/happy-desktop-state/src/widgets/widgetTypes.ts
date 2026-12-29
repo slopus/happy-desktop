@@ -33,6 +33,12 @@ export interface HappyAgentWidget {
     readonly renders?: { readonly sidebar?: ConversationGenUiDocument };
     /** Code that keeps the card on this device; absent for a widget that is its snapshot alone. */
     readonly script?: HappyAgentWidgetScriptSource;
+    /**
+     * The SHA-256, in lowercase hex, of the preamble its script runs after.
+     * It is the server build's, so it changes with no new `version` and no
+     * event. Absent from a server that names none, where scripts cannot start.
+     */
+    readonly preamble?: string;
     /** The pictures `render` and `renders` name by `media/<n>`, at their bytes' addresses. */
     readonly images: readonly ConversationGenUiImage[];
     /**
@@ -80,6 +86,16 @@ export interface HappyAgentWidgetCore {
     readonly module: WebAssembly.Module;
     /** Absolute, for a Worker to import. */
     readonly glueUrl: string;
+}
+
+/**
+ * Where preambles, the helper code every script runs after, are kept on this
+ * device by the SHA-256 of their bytes. What it answers is checked against
+ * the hash, so it may lose or damage one. It keeps the last few used.
+ */
+export interface HappyAgentWidgetPreamblePersistence {
+    read(hash: string): string | undefined;
+    write(hash: string, text: string): void;
 }
 
 export interface HappyAgentWidgetScriptSnapshot {
@@ -134,7 +150,7 @@ export interface HappyAgentWidgetsSnapshot {
     /**
      * Every live widget, newest `updatedAt` first as last listed: one that
      * changes keeps its place, one made since leads. An entry keeps its
-     * object while its version is unchanged.
+     * object while its version and preamble are unchanged.
      */
     readonly items: ReadonlyMap<HappyAgentWidgetId, HappyAgentWidget>;
     /**

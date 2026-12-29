@@ -76,6 +76,7 @@ import {
 import {
     composerTypingFocusAtEnd,
     happyAgentWidgetCoreLoad,
+    happyAgentWidgetPreamblePersistence,
     imageCropOpen,
 } from "happy-desktop-ui";
 import { desktopDeviceId, desktopEnvironmentWatch } from "./desktopEnvironment";
@@ -1045,6 +1046,7 @@ export function happyAgentConnectionOpen(input: {
             input.workspaceMemory ?? workspaceMemoryPersistence(input.happyAgentId),
         stickersAvailablePersistence: stickersAvailablePersistence(input.happyAgentId),
         widgetCore: happyAgentWidgetCoreLoad,
+        widgetPreamblePersistence: happyAgentWidgetPreamblePersistence,
         serverProjectsOrderPersistence: serverProjectsOrderPersistence(input.happyAgentId),
         catalogSource,
         profileActions: profile.actions,

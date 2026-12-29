@@ -11,6 +11,7 @@ import {
     type HappyAgentWidgetCardPlacement,
 } from "../../src/HappyAgentWidgetCard";
 import { happyAgentWidgetCoreLoad } from "../../src/widgetCore";
+import { happyAgentWidgetPreamblePersistence } from "../../src/widgetPreamblePersistence";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 import {
     widgetCode,
@@ -25,10 +26,25 @@ import {
 /** The component plan this page documents. The selector and the page header read the same value. */
 export const componentNumber = "C-425";
 
+const scriptsCreate = () =>
+    happyAgentWidgetScriptsCreate({
+        core: happyAgentWidgetCoreLoad,
+        preamblePersistence: happyAgentWidgetPreamblePersistence,
+        preambleRead: async (hash, attempt, signal) => {
+            const response = await fetch(
+                `/v0/widgets/preambles/${hash}?attempt=${String(attempt)}`,
+                { signal },
+            );
+            if (response.status === 404) return null;
+            if (!response.ok) throw new Error(`answered ${String(response.status)}`);
+            return response.blob();
+        },
+        widgetReread: () => Promise.resolve(),
+    });
 /** Each specimen's scripts, owned as a server's widgets store owns its own. */
-const shapes = happyAgentWidgetScriptsCreate({ core: happyAgentWidgetCoreLoad });
-const sidebars = happyAgentWidgetScriptsCreate({ core: happyAgentWidgetCoreLoad });
-const failures = happyAgentWidgetScriptsCreate({ core: happyAgentWidgetCoreLoad });
+const shapes = scriptsCreate();
+const sidebars = scriptsCreate();
+const failures = scriptsCreate();
 const actions = happyAgentWidgetActions({
     actionsSupported: new Set(["copy", "open"]),
     onAction: () => undefined,

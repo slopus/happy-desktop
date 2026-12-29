@@ -47,7 +47,11 @@ source is private. Without it everything builds, and a widget shows its
 snapshot. To run scripts, put the built `happy_widget_core.js` and
 `happy_widget_core_bg.wasm` into `packages/happy-desktop-ui/widget-core/`
 before building or starting a development server. Git ignores that folder:
-never commit the core here. The Blueprint's Widget scripts page shows every
+never commit the core here. Every script also runs after a preamble, helper
+code the widget's own server serves by its hash and the app keeps on the
+device. The Blueprint has no server: put a copy of the preamble,
+`preamble.py`, into the same folder and its development server serves it. It is
+never bundled. The Blueprint's Widget scripts page shows every
 shape.
 
 ## First-run sandbox
