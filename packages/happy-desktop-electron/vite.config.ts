@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import { lottieLocalWasmPlugin } from "happy-desktop-ui/vite";
+import { widgetCorePlugin } from "happy-desktop-ui/vite/widget-core";
 import { browserLocalHappyAgentPlugin } from "./sources/main/browserDevServer";
 import { cloudWebOriginsRead } from "./sources/renderer/cloudWebOrigins";
 
@@ -146,6 +147,7 @@ export default defineConfig({
         // ships hardcoded CDN URLs for its binary. This cuts them out so the
         // renderer can only ever load the copy bundled here.
         lottieLocalWasmPlugin(),
+        widgetCorePlugin(),
         browserLocalHappyAgentPlugin(),
         ...(localWebBuild ? [localWebVersionPlugin(localWebBuild)] : []),
     ],

@@ -23,8 +23,8 @@ export function happyAgentWidgetsCreate(deps: {
     /** The server's public address, which widgets' pictures are read from. */
     readonly endpoint: string;
     readonly idCreate: () => string;
-    /** Loads what runs widgets' scripts; absent in an app that does not carry it. */
-    readonly core?: () => Promise<HappyAgentWidgetCore | undefined>;
+    /** Loads what runs widgets' scripts; absent leaves their snapshots. */
+    readonly core?: () => Promise<HappyAgentWidgetCore>;
     /** Where scripts' preambles are kept on this device; absent keeps none. */
     readonly preamblePersistence?: HappyAgentWidgetPreamblePersistence;
 }): HappyAgentWidgets {

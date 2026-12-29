@@ -42,7 +42,7 @@ interface WidgetScriptRun extends HappyAgentWidgetScript {
 
 function widgetScriptRunCreate(
     widget: HappyAgentWidget & { readonly script: NonNullable<HappyAgentWidget["script"]> },
-    core: (() => Promise<HappyAgentWidgetCore | undefined>) | undefined,
+    core: (() => Promise<HappyAgentWidgetCore>) | undefined,
     /** What the version before this one last drew, until this one draws. */
     previous: WidgetScriptDrawn | undefined,
     preambles: WidgetPreambles,
@@ -179,7 +179,7 @@ function widgetScriptRunCreate(
         }
         if (signal.aborted) return;
         if (!loaded || typeof Worker === "undefined") {
-            end("This app was built without the widget core, which runs widgets' scripts.");
+            end("This window has no widget core or no Workers, which run widgets' scripts.");
             return;
         }
         let preambleText: string;
@@ -311,10 +311,10 @@ export interface HappyAgentWidgetScripts {
 
 export function happyAgentWidgetScriptsCreate(deps: {
     /**
-     * Loads the interpreter, the same for every script. Absent, or answering
-     * undefined, in a build without it: a widget's snapshot then stands.
+     * Loads the interpreter, the same for every script. Absent, a widget's
+     * snapshot stands.
      */
-    readonly core?: () => Promise<HappyAgentWidgetCore | undefined>;
+    readonly core?: () => Promise<HappyAgentWidgetCore>;
     /** Asks the widgets' own server for a preamble; `null` when it serves no such one. */
     readonly preambleRead: (
         hash: string,

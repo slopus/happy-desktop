@@ -1165,8 +1165,8 @@ export interface HappyAgentWorkspaceClientDeps {
     readonly workspaceMemoryPersistence?: HappyAgentWorkspaceMemoryPersistence;
     /** Where the server's last word on having any stickers is kept; omitted keeps nothing. */
     readonly stickersAvailablePersistence?: HappyAgentStickersAvailablePersistence;
-    /** Loads what runs widgets' scripts; omitted, or answering undefined, leaves their snapshots. */
-    readonly widgetCore?: () => Promise<HappyAgentWidgetCore | undefined>;
+    /** Loads what runs widgets' scripts; omitted leaves their snapshots. */
+    readonly widgetCore?: () => Promise<HappyAgentWidgetCore>;
     /** Where the preambles of widgets' scripts are kept on the device; omitted keeps none. */
     readonly widgetPreamblePersistence?: HappyAgentWidgetPreamblePersistence;
     /** Where this server's Projects section order is kept on the device; omitted keeps it in memory. */
