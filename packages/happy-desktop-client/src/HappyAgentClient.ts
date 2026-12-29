@@ -4799,12 +4799,21 @@ export class HappyAgentClient {
     /** `GET /v0/agents/:agentId/bootstrap` — current agent state, activity, and cursor. */
     async getAgentBootstrap(
         agentId: Cuid2,
-        options: RequestOptions & { history?: boolean; toolView?: "labels"; priority?: "low" } = {},
+        options: RequestOptions & {
+            history?: boolean;
+            toolView?: "labels";
+            processView?: "summary";
+            priority?: "low";
+        } = {},
     ): Promise<AgentBootstrapResponse> {
         return await this.#json({
             method: "GET",
             path: `v0/agents/${encodeURIComponent(agentId)}/bootstrap`,
-            query: { history: options.history, toolView: options.toolView },
+            query: {
+                history: options.history,
+                toolView: options.toolView,
+                processView: options.processView,
+            },
             priority: options.priority,
             imageRefs: true,
             signal: options.signal,
@@ -5418,12 +5427,22 @@ export class HappyAgentClient {
      * stream opened from it leaves no window for a change to fall through.
      */
     async getDesktopBootstrap(
-        options: RequestOptions & { view?: "sidebar"; agentId?: Cuid2; toolView?: "labels" } = {},
+        options: RequestOptions & {
+            view?: "sidebar";
+            agentId?: Cuid2;
+            toolView?: "labels";
+            processView?: "summary";
+        } = {},
     ): Promise<DesktopBootstrapResponse> {
         return await this.#json({
             method: "GET",
             path: "v0/bootstrap/desktop",
-            query: { view: options.view, agentId: options.agentId, toolView: options.toolView },
+            query: {
+                view: options.view,
+                agentId: options.agentId,
+                toolView: options.toolView,
+                processView: options.processView,
+            },
             imageRefs: true,
             signal: options.signal,
         });

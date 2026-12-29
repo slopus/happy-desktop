@@ -458,6 +458,8 @@ export interface ToolCallElement extends BaseChatElement {
     /** The durable message the call is part of; absent for one no message holds yet. */
     messageId?: string;
     toolCallId: string;
+    /** Detached terminal identified by a compact tool label. */
+    terminalId?: number;
     details?: {
         readonly messageId: string;
         readonly error?: string;
@@ -769,6 +771,7 @@ export interface SessionState {
     backgroundProcesses: readonly {
         sessionId: number;
         command: string;
+        commandState?: "omitted" | "loading" | "failed";
         cwd: string;
         status: "running" | "exited";
         /** Absent while running, and after a kill that produced no code. */
@@ -1521,6 +1524,8 @@ export interface HappyAgentConnection {
     prefetchSession: (sessionId: string) => void;
     /** Read the full arguments, result and presentation of one summarized call. */
     toolDetailsRead?(sessionId: string, messageId: string, toolCallId: string): void;
+    /** Complete the exited commands when the reader unfolds Finished. */
+    processCommandsRead?(sessionId: string): void;
     /**
      * The conversations the sidebar draws, top to bottom, and which of them are on screen. The
      * read-ahead loads the ones on screen first, then the nearest off it, and lets go of any

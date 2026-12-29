@@ -17439,6 +17439,13 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                             now={now}
                             {...(availability.online
                                 ? {
+                                      onActivityCommandsRead:
+                                          conversation.type === "ready"
+                                              ? () =>
+                                                    props.workspace.processCommandsRead?.(
+                                                        conversation.value.conversationId,
+                                                    )
+                                              : undefined,
                                       onActivityProcessStop: (processId: number) => {
                                           void props.workspace
                                               .backgroundProcessStop(processId)
@@ -22148,6 +22155,7 @@ function HappyAgentPanelBody(
         onUsageOpen: () => void;
         /** Stops one background process from the Activity tab. */
         onActivityProcessStop?: (processId: number) => void;
+        onActivityCommandsRead?: () => void;
         /** Opens one delegated child session from the Activity tab. */
         onSubagentSelect?: (sessionId: string) => void;
         /** Shows the panel viewer's file in Finder, where the host can. */
@@ -22711,6 +22719,8 @@ function HappyAgentPanelBody(
                                   })}
                             now={props.now}
                             onBackgroundProcessStop={props.onActivityProcessStop}
+                            finishedSessionId={props.activity?.conversationId}
+                            onFinishedOpen={props.onActivityCommandsRead}
                             onSubagentSelect={props.onSubagentSelect}
                             placement="panel"
                             subagents={props.activity?.subagents ?? []}

@@ -1074,6 +1074,7 @@ export interface HappyAgentWorkspaceClient {
     /** Loads a session ahead of a likely `chat` acquisition, so that one opens at once. Only a hint. */
     chatPrefetch(sessionId: HappyAgentSessionId): void;
     toolDetailsRead?(sessionId: HappyAgentSessionId, messageId: string, toolCallId: string): void;
+    processCommandsRead?(sessionId: HappyAgentSessionId): void;
     /** The conversations the sidebar draws and which are on screen, which the read-ahead loads first. */
     sidebarRowsUpdate(rows: SidebarReadAheadRows): void;
     /** Stops background synchronization for an archived chat; its store remains subject to the bounded cache. */
@@ -3380,6 +3381,9 @@ export function happyAgentWorkspaceClientCreate(
         },
         toolDetailsRead(sessionId, messageId, toolCallId) {
             if (!disposed) deps.connection.toolDetailsRead?.(sessionId, messageId, toolCallId);
+        },
+        processCommandsRead(sessionId) {
+            if (!disposed) deps.connection.processCommandsRead?.(sessionId);
         },
         chatPrefetch(sessionId) {
             if (disposed || chats.get(sessionId)?.count) return;

@@ -143,6 +143,7 @@ export interface SessionProjectionInput {
     draft?: AgentDraftSnapshot;
     context?: AgentContextUsage | null;
     activity?: AgentActivityResponse;
+    processCommands?: "loading" | "failed";
     question?: Question | null;
     /** Every question seen answered while this connection followed the session, oldest first. */
     answeredQuestions: readonly Question[];
@@ -411,6 +412,7 @@ export function projectSession(input: SessionProjectionInput): SessionState {
         backgroundProcesses: (input.activity?.processes ?? []).map((process) => ({
             sessionId: projectNumericIdentity(process.id),
             command: process.command,
+            ...(process.commandOmitted ? { commandState: input.processCommands ?? "omitted" } : {}),
             cwd: workspacePath(workspace),
             status: process.status,
             ...(process.exitCode === null ? {} : { exitCode: process.exitCode }),
@@ -2298,6 +2300,9 @@ function messageElementsProject(
                     kind: "tool_call",
                     messageId: message.id,
                     toolCallId: block.id,
+                    ...(block.terminalId === undefined
+                        ? {}
+                        : { terminalId: projectNumericIdentity(block.terminalId) }),
                     name: block.name,
                     arguments: block.arguments ?? {},
                     argumentsComplete: true,

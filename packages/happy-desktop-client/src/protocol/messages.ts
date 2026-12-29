@@ -972,6 +972,8 @@ interface ToolCallBlockBase {
     status: "running" | "completed" | "failed";
     /** The summary contains the card, but arguments and results need a focused read. */
     detailsOmitted?: boolean;
+    /** A compact label can still identify its detached terminal without a presentation. */
+    terminalId?: string;
     /** Raw tool arguments; absent under `omitToolData`. */
     arguments?: Record<string, unknown>;
     /** Raw tool result; absent under `omitToolData` and until the call finishes. */
