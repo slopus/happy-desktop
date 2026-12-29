@@ -10,6 +10,35 @@ const sharing = Type.Union([
     Type.Object({ kind: Type.Literal("server") }),
     Type.Object({ kind: Type.Literal("users"), userIds: Type.Array(Type.String()) }),
 ]);
+/** The avatars this app knows. A newer server may send others; see `spaceKnown`. */
+const avatar = Type.Union([
+    Type.Object({ kind: Type.Literal("image"), thumbhash: Type.String({ minLength: 1 }) }),
+    Type.Object({
+        kind: Type.Literal("icon"),
+        source: Type.Literal("catalog"),
+        name: Type.String(),
+        color: Type.String(),
+        darkColor: Type.Optional(Type.String()),
+        thumbhash: Type.String({ minLength: 1 }),
+    }),
+    Type.Object({
+        kind: Type.Literal("icon"),
+        source: Type.Literal("custom"),
+        color: Type.String(),
+        darkColor: Type.Optional(Type.String()),
+        thumbhash: Type.String({ minLength: 1 }),
+    }),
+    Type.Object({
+        kind: Type.Literal("art"),
+        name: Type.String(),
+        thumbhash: Type.String({ minLength: 1 }),
+    }),
+    Type.Object({
+        kind: Type.Literal("emoji"),
+        emoji: Type.String(),
+    }),
+    Type.Null(),
+]);
 const space = Type.Object({
     id: Type.String(),
     type: Type.Literal("html"),
@@ -30,48 +59,20 @@ const space = Type.Object({
      * Its own icon, `null` for none; absent from servers without `capabilities.entityAvatars`.
      * Its bytes are served by `GET /v0/spaces/:spaceId/avatar`.
      */
-    avatar: Type.Optional(
-        Type.Union([
-            Type.Object({ kind: Type.Literal("image"), thumbhash: Type.String({ minLength: 1 }) }),
-            Type.Object({
-                kind: Type.Literal("icon"),
-                source: Type.Literal("catalog"),
-                name: Type.String(),
-                color: Type.String(),
-                darkColor: Type.Optional(Type.String()),
-                thumbhash: Type.String({ minLength: 1 }),
-            }),
-            Type.Object({
-                kind: Type.Literal("icon"),
-                source: Type.Literal("custom"),
-                color: Type.String(),
-                darkColor: Type.Optional(Type.String()),
-                thumbhash: Type.String({ minLength: 1 }),
-            }),
-            Type.Object({
-                kind: Type.Literal("art"),
-                name: Type.String(),
-                thumbhash: Type.String({ minLength: 1 }),
-            }),
-            Type.Object({
-                kind: Type.Literal("emoji"),
-                emoji: Type.String(),
-            }),
-            Type.Null(),
-        ]),
-    ),
+    avatar: Type.Optional(avatar),
     forkedFrom: Type.Union([
         Type.Object({ spaceId: Type.String(), version: revision }),
         Type.Null(),
     ]),
 });
-const detail = Type.Object({ space });
+/** A Space inside an answer, read on its own by `spaceKnown`. */
+const detail = Type.Object({ space: Type.Unknown() });
 const page = Type.Object({
-    spaces: Type.Array(space),
+    spaces: Type.Array(Type.Unknown()),
     nextPageCursor: Type.Union([Type.String(), Type.Null()]),
 });
 const version = Type.Object({
-    space,
+    space: Type.Unknown(),
     version: Type.Object({
         number: revision,
         title: Type.String(),
@@ -103,23 +104,46 @@ export function spacePath(id: string): string {
     return `v0/spaces/${id}`;
 }
 
-export function spaceRead(answer: unknown, id?: string): HappyAgentSpace {
-    if (
-        !Value.Check(detail, answer) ||
-        !happyAgentSpaceIdValid(answer.space.id) ||
-        (id !== undefined && answer.space.id !== id)
-    )
-        invalid();
-    return answer.space;
+/**
+ * One Space as a server sends it, or undefined when this app cannot read it. An avatar of a
+ * kind newer than this app reads as none, as it is only how the Space is drawn.
+ */
+function spaceKnown(value: unknown): HappyAgentSpace | undefined {
+    const read =
+        typeof value === "object" &&
+        value !== null &&
+        "avatar" in value &&
+        !Value.Check(avatar, value.avatar)
+            ? { ...value, avatar: null }
+            : value;
+    return Value.Check(space, read) && happyAgentSpaceIdValid(read.id) ? read : undefined;
 }
 
-export function spacePageRead(answer: unknown): DeepReadonly<Static<typeof page>> {
-    if (
-        !Value.Check(page, answer) ||
-        !answer.spaces.every((item) => happyAgentSpaceIdValid(item.id))
-    )
-        invalid();
-    return answer;
+export function spaceRead(answer: unknown, id?: string): HappyAgentSpace {
+    if (!Value.Check(detail, answer)) invalid();
+    const read = spaceKnown(answer.space);
+    if (read === undefined || (id !== undefined && read.id !== id)) invalid();
+    return read;
+}
+
+/** A page of Spaces. One this app cannot read is left out and said in `unread`. */
+export interface SpacePage {
+    readonly spaces: readonly HappyAgentSpace[];
+    /** Why some of the page's Spaces are missing from `spaces`; absent when none are. */
+    readonly unread?: UserError;
+    readonly nextPageCursor: string | null;
+}
+
+export function spacePageRead(answer: unknown): SpacePage {
+    if (!Value.Check(page, answer)) invalid();
+    const spaces = answer.spaces.flatMap((item) => spaceKnown(item) ?? []);
+    return {
+        spaces,
+        nextPageCursor: answer.nextPageCursor,
+        ...(spaces.length === answer.spaces.length
+            ? {}
+            : { unread: new UserError(t().desktop.space.invalidSpace) }),
+    };
 }
 
 export function spaceMembershipRead(answer: unknown, id: string): boolean {
@@ -131,13 +155,12 @@ export function spaceVersionRead(
     answer: unknown,
     id: string,
     preview: boolean,
-): DeepReadonly<Static<typeof version>> {
+): { readonly space: HappyAgentSpace; readonly version: SpaceVersion } {
+    if (!Value.Check(version, answer)) invalid();
+    const space = spaceRead(answer, id);
     if (
-        !Value.Check(version, answer) ||
-        answer.space.id !== id ||
         answer.version.spaceId !== id ||
-        answer.version.number !==
-            (preview ? answer.space.draftVersion : answer.space.publishedVersion)
+        answer.version.number !== (preview ? space.draftVersion : space.publishedVersion)
     )
         invalid();
     const seen = new Set<string>();
@@ -161,5 +184,5 @@ export function spaceVersionRead(
             invalid();
     }
     if (!seen.has(answer.version.entryPath)) invalid();
-    return answer;
+    return { space, version: answer.version };
 }

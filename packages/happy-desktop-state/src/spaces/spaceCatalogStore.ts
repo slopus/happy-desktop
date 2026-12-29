@@ -77,6 +77,7 @@ export function spaceCatalogStoreCreate(
             // Read back the whole visible range on a hint. A membership or access change
             // can remove an item even from an older page, or move a page boundary.
             const requested = loadingMore ? 1 : pages;
+            let unread: UserError | undefined;
             for (let page = 0; page < requested; page++) {
                 const params = new URLSearchParams({ limit: "50" });
                 if (query.trim()) params.set("q", query.trim());
@@ -87,6 +88,7 @@ export function spaceCatalogStoreCreate(
                 );
                 if (signal.aborted) return;
                 for (const item of answer.spaces) next.set(item.id, item);
+                unread ??= answer.unread;
                 after = answer.nextPageCursor;
                 if (!after) break;
             }
@@ -97,7 +99,8 @@ export function spaceCatalogStoreCreate(
                 loading: false,
                 loadingMore: false,
                 hasMore: !!cursor,
-                error: undefined,
+                // Spaces this app cannot read are left out, but never pass for having none.
+                error: next.size === 0 ? unread : undefined,
             });
         },
         (error) => state.setState({ loading: false, loadingMore: false, error }),
