@@ -89,6 +89,105 @@ button.action = None
 button.on_tap = log
 `;
 
+/** The authoring tree of a card that hides its log in the sidebar. */
+const releasesTree = {
+    type: "card",
+    title: "Releases",
+    children: [
+        { type: "stat", id: "count", label: "This week", value: "2" },
+        {
+            type: "text",
+            id: "log",
+            text: "Tuesday: preview 3. Thursday: preview 4.",
+            variant: "caption",
+            in: { sidebar: { hidden: true } },
+        },
+        { type: "button", id: "add", label: "Add a release", action: { type: "copy", text: "2" } },
+        {
+            type: "button",
+            id: "clear",
+            label: "Remove the log",
+            variant: "plain",
+            action: { type: "copy", text: "log" },
+        },
+    ],
+};
+
+/** That tree compiled for a place, as the server sends it in `render` and `renders.sidebar`. */
+const releasesDocument = (children: string[]): ConversationGenUiDocument => ({
+    genuiRender: 1,
+    compiler: "1.1.0",
+    root: "n5",
+    elements: {
+        n5: { type: "box", props: { role: "card", gap: "blocks" }, children },
+        "n5.header": {
+            type: "box",
+            props: {
+                role: "header",
+                direction: "row",
+                gap: "inline",
+                align: "start",
+                justify: "between",
+            },
+            children: ["n5.title"],
+        },
+        "n5.title": { type: "text", props: { spans: [{ text: "Releases" }], role: "title" } },
+        count: { type: "box", props: { gap: "related" }, children: ["count.label", "count.line"] },
+        "count.label": { type: "text", props: { spans: [{ text: "This week" }], role: "label" } },
+        "count.line": {
+            type: "box",
+            props: { direction: "row", gap: "inline", align: "baseline", wrap: true },
+            children: ["count.value"],
+        },
+        "count.value": {
+            type: "text",
+            props: { spans: [{ text: "2" }], role: "value", fixed: true },
+        },
+        log: {
+            type: "text",
+            props: { spans: [{ text: "Tuesday: preview 3. Thursday: preview 4." }], role: "note" },
+        },
+        add: {
+            type: "button",
+            props: {
+                label: "Add a release",
+                action: { type: "copy", text: "2" },
+                variant: "secondary",
+            },
+        },
+        clear: {
+            type: "button",
+            props: {
+                label: "Remove the log",
+                action: { type: "copy", text: "log" },
+                variant: "plain",
+            },
+        },
+    } satisfies Record<string, Element>,
+});
+
+/** Without the log the card is the same in the sidebar as everywhere else. */
+const releasesCode = `count = 2
+value = ui.get("count", Stat)
+log = ui.get("log", Text)
+
+def add() -> None:
+    global count
+    count += 1
+    value.value = str(count)
+    log.text = "Added on this device: " + str(count - 2)
+
+def clear() -> None:
+    root = ui.root
+    if isinstance(root, Card):
+        root.children = [child for child in root.children if child.id != "log"]
+
+for id, run in [("add", add), ("clear", clear)]:
+    button = ui.get(id, Button)
+    button.action = None
+    button.on_tap = run
+`;
+
 const counterCode = `taps = 0
 seconds = 0
 tapped = Stat(label="Taps", value="0")
@@ -132,7 +231,7 @@ const script = (code: string, ui?: object): HappyAgentWidgetScriptSource => ({
 const widget = (
     id: string,
     name: string,
-    parts: Pick<HappyAgentWidget, "render" | "script">,
+    parts: Pick<HappyAgentWidget, "render" | "renders" | "script">,
     version = "1",
 ): HappyAgentWidget => ({
     id: id as HappyAgentWidgetId,
@@ -154,6 +253,11 @@ export const widgetSnapshotAndCode = widget("snapshot-and-code", "Snapshot and c
 });
 export const widgetCode = (version: string): HappyAgentWidget =>
     widget("code", "Code alone", { script: script(counterCode) }, version);
+export const widgetSidebarHides = widget("sidebar-hides", "Hides its log in the sidebar", {
+    render: releasesDocument(["n5.header", "count", "log", "add", "clear"]),
+    renders: { sidebar: releasesDocument(["n5.header", "count", "add", "clear"]) },
+    script: script(releasesCode, releasesTree),
+});
 export const widgetFailsOnTap = widget("fails-on-tap", "Fails when tapped", {
     script: script(failsOnTapCode),
 });

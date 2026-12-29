@@ -16,6 +16,7 @@ import {
     widgetCode,
     widgetFailsOnTap,
     widgetNeverDraws,
+    widgetSidebarHides,
     widgetSnapshot,
     widgetSnapshotAndCode,
     widgetSnapshotFails,
@@ -26,6 +27,7 @@ export const componentNumber = "C-425";
 
 /** Each specimen's scripts, owned as a server's widgets store owns its own. */
 const shapes = happyAgentWidgetScriptsCreate({ core: happyAgentWidgetCoreLoad });
+const sidebars = happyAgentWidgetScriptsCreate({ core: happyAgentWidgetCoreLoad });
 const failures = happyAgentWidgetScriptsCreate({ core: happyAgentWidgetCoreLoad });
 const actions = happyAgentWidgetActions({
     actionsSupported: new Set(["copy", "open"]),
@@ -40,13 +42,15 @@ function WidgetCard(props: {
 }) {
     const { widget } = props;
     const script = props.scripts.script(widget);
+    const render =
+        (props.placement === "sidebar" ? widget.renders?.sidebar : undefined) ?? widget.render;
     return (
         <HappyAgentWidgetCard
             actions={actions}
             data-testid={props.testId}
             name={widget.name}
             placement={props.placement ?? "page"}
-            {...(widget.render ? { render: widget.render } : {})}
+            {...(render ? { render } : {})}
             {...(script ? { script } : {})}
         />
     );
@@ -145,10 +149,29 @@ export function WidgetScriptsBlueprintPage() {
                 <Modes />
             </FullScreenSpecimen>
             <FullScreenSpecimen
+                detail="A card that hides its log in the sidebar: one script draws both, the sidebar's without the log. With the log removed both draw the same card."
+                label="Its own card in the sidebar"
+                number="02"
+                screen="02-sidebar-640x620"
+                window={{ width: 640, height: 620 }}
+            >
+                <Stage>
+                    <WidgetCard scripts={sidebars} testId="hides" widget={widgetSidebarHides} />
+                    <div style={{ display: "flex", flexDirection: "column", width: 280 }}>
+                        <WidgetCard
+                            placement="sidebar"
+                            scripts={sidebars}
+                            testId="hides-sidebar"
+                            widget={widgetSidebarHides}
+                        />
+                    </div>
+                </Stage>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
                 detail="Code that fails keeps the last thing drawn: its own card, or the snapshot. Code alone that never draws says the card cannot be shown."
                 label="Failures"
-                number="02"
-                screen="02-failures-640x620"
+                number="03"
+                screen="03-failures-640x620"
                 window={{ width: 640, height: 620 }}
             >
                 <Stage>

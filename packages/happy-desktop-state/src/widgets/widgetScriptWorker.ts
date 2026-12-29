@@ -21,6 +21,8 @@ interface WidgetCoreWidget {
     tap(handler: number, now: number): void;
     tick(now: number): void;
     render(): string | undefined;
+    /** Read with each new `render()`; undefined then means the sidebar draws that one. */
+    sidebar(): string | undefined;
     due(): number | undefined;
 }
 
@@ -57,7 +59,12 @@ function run(entry: () => void): void {
         entry();
         due = widget?.due();
         const render = widget?.render();
-        scope.postMessage({ type: "answered", ...(render === undefined ? {} : { render }) });
+        const sidebar = render === undefined ? undefined : widget?.sidebar();
+        scope.postMessage({
+            type: "answered",
+            ...(render === undefined ? {} : { render }),
+            ...(sidebar === undefined ? {} : { sidebar }),
+        });
     } catch (error) {
         // A failing script stops ticking, so it cannot fail forever; a tap may still run.
         due = undefined;
