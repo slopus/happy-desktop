@@ -174,7 +174,8 @@
    and takes no pointer, and nothing under it starts a selection; in a desktop
    window it is also the band the window is held by, in the strip's place
    (app-shell.css). With one tab it paints nothing: what scrolls up runs to the
-   window's top edge in full ink, under controls that stand on it bare. */
+   window's top edge in full ink, under controls that stand on it in pills
+   (header-pill.css). */
 .happy-tabbed-pane__veil {
     display: none;
 }
@@ -441,6 +442,16 @@
     padding: 0 16px 0 8px;
 }
 
+/* Trailing controls in a pill stand at the height of the window's other header
+   pills, whose top is on whole device pixels (header-pill.css), rather than
+   centred in the bar half a pixel under them. */
+.happy-tabbed-pane__trailing:has(> .happy-header-pill) {
+    box-sizing: border-box;
+    align-items: flex-start;
+    align-self: flex-start;
+    padding-top: var(--happy-header-pill-top, 4px);
+}
+
 /* A trailing control with nothing to show keeps no gutter in the strip. */
 .happy-tabbed-pane__trailing:empty {
     display: none;
@@ -510,7 +521,8 @@
 }
 
 .happy-tabbed-pane[data-tab-sizing="content"] .happy-tabbed-pane__trailing {
-    padding: 0 var(--happy-panel-inset);
+    padding-right: var(--happy-panel-inset);
+    padding-left: var(--happy-panel-inset);
 }
 
 /* A long title stops short of the pane's own controls: the tab keeps its close

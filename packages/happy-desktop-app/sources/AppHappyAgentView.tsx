@@ -413,6 +413,7 @@ import {
     type AgentWaitStatus,
     AppShell,
     CopyButton,
+    HeaderPill,
     type HeaderPillAppearance,
     Icon,
     Banner,
@@ -2481,10 +2482,11 @@ const MENU_AGENT_LINK_COPY = "agent-link-copy";
 /** Opens the conversation a row or tab stands for in a window of its own. */
 const MENU_CHAT_WINDOW_OPEN = "chat-window-open";
 /**
- * How a task's header controls stand out from the chat scrolled under them:
- * filled capsules, or the chat's own surface feathered out around them.
+ * How a chat's header controls stand out from what scrolls under them, a
+ * task's, a bot's, and a session's alike: filled capsules, or the chat's own
+ * surface feathered out around them.
  */
-const TASK_HEADER_PILL: HeaderPillAppearance = "capsule";
+const CHAT_HEADER_PILL: HeaderPillAppearance = "capsule";
 
 /** Where a Happy Agent's links go when they leave the app. */
 interface LinkHome {
@@ -17253,21 +17255,18 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 // A chat narrower than this yields to the pane. The activity card
                 // overlays the chat and never changes the width it needs.
                 mainReadableWidth={420}
-                // A task's chat runs under the band, so its header controls
-                // stand in pills: who else is here and its link over the
-                // chat's column, the side pane's toggle in main's corner.
-                {...(taskPanes !== undefined
+                // A chat runs under the band, so its header controls stand in
+                // pills: who else is here and its link over the chat's
+                // column, the side pane's toggle in main's corner. A bot's or
+                // a session's first pill is its strip's, below.
+                {...(openGroup !== undefined ? { controlsAppearance: CHAT_HEADER_PILL } : {})}
+                // What a task holds has a header of its own for them.
+                {...(taskPanes !== undefined && taskContent === undefined
                     ? {
-                          controlsAppearance: TASK_HEADER_PILL,
-                          // What a task holds has a header of its own for them.
-                          ...(taskContent === undefined
-                              ? {
-                                    mainControls: {
-                                        label: t().app.view.peopleAndSharing,
-                                        content: taskHeaderPeople,
-                                    },
-                                }
-                              : {}),
+                          mainControls: {
+                              label: t().app.view.peopleAndSharing,
+                              content: taskHeaderPeople,
+                          },
                       }
                     : {})}
                 {...(!panelOffered
@@ -17651,23 +17650,29 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     }
                                     activeId={workspace.activeMainViewId ?? props.chatId ?? ""}
                                     // Who else is looking at the session, while the
-                                    // session is what the main pane shows.
-                                    // A task's stand in a pill over main's band instead.
+                                    // session is what the main pane shows, in the pill
+                                    // a task's stand in over main's band. It is the same
+                                    // pill with the strip or without it, so a second tab
+                                    // arriving moves none of them.
                                     trailing={
                                         taskPanes === undefined &&
                                         props.chatId !== undefined &&
                                         mainConversationShown ? (
-                                            <>
+                                            <HeaderPill
+                                                appearance={CHAT_HEADER_PILL}
+                                                label={t().app.view.peopleAndSharing}
+                                            >
                                                 {chatEdit}
                                                 {chatShare}
                                                 <HappyAgentViewersSlot
+                                                    compact
                                                     target={{
                                                         type: "agent",
                                                         id: props.chatId,
                                                     }}
                                                     viewers={props.viewers}
                                                 />
-                                            </>
+                                            </HeaderPill>
                                         ) : undefined
                                     }
                                     // One document needs no strip: the band floats over the
