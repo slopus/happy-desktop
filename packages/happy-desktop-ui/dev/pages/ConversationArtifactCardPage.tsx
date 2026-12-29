@@ -30,6 +30,16 @@ const CARDS: readonly { readonly label: string; readonly card: ConversationArtif
         },
     },
     {
+        label: "Link to a computer's localhost",
+        card: {
+            title: "Sales dashboard",
+            glyph: <Icon name="computer" size={20} />,
+            meta: ["On Studio PC", "http://localhost:3000/"],
+            openLabel: "Open",
+            onOpen: noop,
+        },
+    },
+    {
         label: "Wide cover",
         card: {
             title: "Q3 revenue review",

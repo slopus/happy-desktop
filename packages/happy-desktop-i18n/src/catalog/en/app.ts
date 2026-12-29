@@ -923,7 +923,8 @@ export default source({
         addressOnComputer: "{address} on {computer}",
         computerGone: "This computer is gone, or it isn't yours to use.",
         computerOffline: "This computer is offline.",
-        noAgentOnComputer: "No agent you can see is on this computer. Ask an agent to join it, then try again.",
+        noAgentOnComputer:
+            "No agent you can see is on this computer. Ask an agent to join it, then try again.",
         computerChanged: "The connection to this computer was lost. Try again.",
         desktopOnly: "Links to a computer open only in the Happy desktop app.",
         openTitle: "Open this link?",

@@ -122,6 +122,8 @@ export class DesktopBrowserGuest extends Component<
     private reopenUrl?: string;
     /** It opened anew on its own since its network last answered, and does so once. */
     private reopened = false;
+    /** Ends the watch over where a computer link's network leads. */
+    private networkWatch?: AbortController;
     private initialized = false;
     /** Response of the navigation that is loading or has just committed. */
     private status?: DesktopBrowserStatus;
@@ -157,6 +159,10 @@ export class DesktopBrowserGuest extends Component<
             this.command({ action: "load", url });
         },
         browserReload: () => {
+            if (this.networkGone) {
+                this.computerReopen();
+                return;
+            }
             this.navigationStart();
             if (this.element?.getURL() === "about:blank" && this.requested)
                 this.controller.browserLoad(this.requested);
@@ -310,18 +316,22 @@ export class DesktopBrowserGuest extends Component<
                     return;
                 }
                 let { message } = failure;
-                if (failure.refusal !== undefined && this.props.target?.computerId !== undefined) {
-                    this.networkGone = true;
-                    message =
-                        failure.refusal === "computeOffline"
-                            ? t().app.links.computerOffline
-                            : t().app.links.computerChanged;
+                if (this.props.target?.computerId !== undefined) {
+                    if (this.computerReopenOnce()) return;
+                    if (failure.refusal !== undefined)
+                        message =
+                            failure.refusal === "computeOffline"
+                                ? t().app.links.computerOffline
+                                : t().app.links.computerChanged;
                 }
-                this.tunnelFailure = { ...failure, message };
+                // A page that never loaded has no address yet but the one it was asked for.
+                const url =
+                    failure.url === "about:blank" && this.requested ? this.requested : failure.url;
+                this.tunnelFailure = { ...failure, message, url };
                 this.props.browserFailed({
                     code: -111,
                     description: "ERR_TUNNEL_CONNECTION_FAILED",
-                    url: failure.url,
+                    url,
                     message,
                 });
             },
@@ -341,10 +351,7 @@ export class DesktopBrowserGuest extends Component<
                 if (!this.initialized || this.networkRecoveryUsed) return;
                 if (missing.partition !== this.state.partition) return;
                 if (this.props.target?.computerId !== undefined) {
-                    this.networkGone = true;
-                    if (this.reopened) return;
-                    this.reopened = true;
-                    this.computerReopen(this.navigationUrl ?? this.props.source);
+                    this.computerReopenOnce();
                     return;
                 }
                 this.networkRecoveryUsed = true;
@@ -354,7 +361,8 @@ export class DesktopBrowserGuest extends Component<
         this.statusUnsubscribe = window.happyDesktop?.browserStatusSubscribe((status) => {
             if (!this.initialized) return;
             if (status.guestId !== this.element?.getWebContentsId()) return;
-            this.reopened = false;
+            // The app's own proxy answers a refused tunnel with an error status too.
+            if (status.status < 400) this.reopened = false;
             this.status = status;
             void this.statusVerify();
         });
@@ -376,6 +384,7 @@ export class DesktopBrowserGuest extends Component<
 
     componentWillUnmount(): void {
         this.proxyGeneration += 1;
+        this.networkWatch?.abort();
         this.statusUnsubscribe?.();
         this.statusUnsubscribe = undefined;
         this.tunnelFailureUnsubscribe?.();
@@ -427,6 +436,7 @@ export class DesktopBrowserGuest extends Component<
         const target = this.props.target;
         const desktop = window.happyDesktop;
         const generation = (this.proxyGeneration += 1);
+        this.networkWatch?.abort();
         this.elementApply(undefined);
         if (this.state.partition) this.setState({ partition: undefined });
         if (!target || !desktop) {
@@ -470,10 +480,19 @@ export class DesktopBrowserGuest extends Component<
             return;
         }
         if (target.computerId !== undefined) {
-            void target.networkResolve().then((networkId) => {
-                if (generation === this.proxyGeneration)
-                    this.profileOpen(target.connectionId, networkId, generation, failed);
-            }, failed);
+            const watch = (this.networkWatch = new AbortController());
+            void target
+                .networkResolve({
+                    signal: watch.signal,
+                    // `localhost` there is another machine's: the page is asked for again.
+                    moved: () => {
+                        if (generation === this.proxyGeneration) this.computerReopen();
+                    },
+                })
+                .then((networkId) => {
+                    if (generation === this.proxyGeneration)
+                        this.profileOpen(target.connectionId, networkId, generation, failed);
+                }, failed);
             return;
         }
         // A live artifact's network is fixed when the artifact is made.
@@ -505,10 +524,20 @@ export class DesktopBrowserGuest extends Component<
         this.profileOpen(target.connectionId, target.networkId, generation, failed);
     }
 
+    /** Asks for a refused network again, once until a page answers; false when it already has. */
+    private computerReopenOnce(): boolean {
+        this.networkGone = true;
+        if (this.reopened) return false;
+        this.reopened = true;
+        this.computerReopen();
+        return true;
+    }
+
     /** Opens a computer link's page anew, on whichever network reaches that computer now. */
-    private computerReopen(url: string): void {
+    private computerReopen(url?: string): void {
+        const shown = this.navigationUrl === "about:blank" ? undefined : this.navigationUrl;
         this.networkGone = false;
-        this.reopenUrl = url;
+        this.reopenUrl = url ?? shown ?? this.reopenUrl ?? this.requested;
         this.props.browserLoadingChanged(true);
         this.proxyApply();
     }

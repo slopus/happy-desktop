@@ -122,6 +122,7 @@ import {
     happyAgentWidgetActions,
     HappyAgentServerProjectPage,
     ComputerLinkPage,
+    LinkBlockedModal,
     ComputerNamesContext,
 } from "happy-desktop-ui";
 import {
@@ -9620,8 +9621,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                     target: {
                                         connectionId: active.remoteId ?? null,
                                         computerId: link.computerId,
-                                        networkResolve: () =>
-                                            linksStore.computerNetwork(link.computerId),
+                                        networkResolve: (watch) =>
+                                            linksStore.computerNetwork(link.computerId, watch),
                                     },
                                 })
                             }
@@ -10732,6 +10733,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         <AppStickersContext value={stickersHost}>
                             <AppWidgetsContext value={widgetsHost}>
                                 {props.pane !== "beside" ? <AppStickerPackPage /> : null}
+                                {links.offered && links.blocked && props.pane !== "beside" ? (
+                                    <LinkBlockedModal
+                                        onClose={() => linksStore?.linkBlockedDismiss()}
+                                    >
+                                        {t().app.links.noComputer}
+                                    </LinkBlockedModal>
+                                ) : null}
                                 {widgetDeleteConfirm && widgetsStore && props.pane !== "beside" ? (
                                     // Asked in place, light: a press anywhere else puts it away.
                                     <ModalOverlay
@@ -23755,8 +23763,8 @@ function happyAgentToolTabBody(
                                           target: {
                                               connectionId: context.browserConnectionId,
                                               computerId: tab.computer.id,
-                                              networkResolve: () =>
-                                                  context.store.computerNetwork(tab.id),
+                                              networkResolve: (watch) =>
+                                                  context.store.computerNetwork(tab.id, watch),
                                           },
                                           browserPopupRequested: (url) =>
                                               context.store.computerPopupAdd(tab.id, url),
@@ -24059,6 +24067,7 @@ function browserLinkContext(computerName: string | undefined): BrowserContext {
     const name = computerName ?? t().app.links.unknownComputer;
     return {
         kind: "computer",
+        link: true,
         label: name,
         description: t().app.links.onComputer({ computer: name }),
     };

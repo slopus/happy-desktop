@@ -1423,6 +1423,7 @@ export {
 } from "./pages/feed/HappyAgentFeedPage";
 export type { FeedScrollPosition } from "./pages/feed/FeedVirtualList";
 export { ComputerNamesContext } from "./computerNames";
+export { LinkBlockedModal } from "./pages/links/LinkBlockedModal";
 export { ComputerLinkPage, type ComputerLinkPageProps } from "./pages/links/ComputerLinkPage";
 export {
     HappyAgentServerProjectPage,

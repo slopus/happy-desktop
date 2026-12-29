@@ -1005,7 +1005,8 @@ export default translation<"fr", typeof en>()({
         addressOnComputer: "{address} sur {computer}",
         computerGone: "Cet ordinateur n’existe plus, ou vous ne pouvez pas l’utiliser.",
         computerOffline: "Cet ordinateur est hors ligne.",
-        noAgentOnComputer: "Aucun agent que vous pouvez voir n’est sur cet ordinateur. Demandez à un agent de le rejoindre, puis réessayez.",
+        noAgentOnComputer:
+            "Aucun agent que vous pouvez voir n’est sur cet ordinateur. Demandez à un agent de le rejoindre, puis réessayez.",
         computerChanged: "La connexion à cet ordinateur a été perdue. Réessayez.",
         desktopOnly: "Les liens vers un ordinateur ne s’ouvrent que dans l’app de bureau Happy.",
         openTitle: "Ouvrir ce lien\u00a0?",

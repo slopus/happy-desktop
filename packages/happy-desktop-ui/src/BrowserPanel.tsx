@@ -106,12 +106,16 @@ export type BrowserContentTarget =
     /**
      * A page a link opened on one computer, through whichever network reaches
      * that computer now. `networkResolve` asks for it, on every open and again
-     * once it is gone; it rejects with words for the person.
+     * once it is gone; it rejects with words for the person. `watch.moved` says
+     * that network now leads to another computer or none, until the signal ends.
      */
     | {
           readonly connectionId: string | null;
           readonly computerId: string;
-          networkResolve(): Promise<string>;
+          networkResolve(watch: {
+              readonly signal: AbortSignal;
+              readonly moved: () => void;
+          }): Promise<string>;
           readonly networkId?: undefined;
           readonly artifactId?: undefined;
           readonly local?: undefined;
@@ -269,6 +273,8 @@ export interface BrowserContext {
     readonly label: string;
     /** What browsing there means for the page, said by the tag's tooltip. */
     readonly description: string;
+    /** The page is a computer link's: its bar keeps the computer's name legible in any width. */
+    readonly link?: true;
     /** The computer cannot be reached now: it is offline, or none is attached. */
     readonly away?: true;
     /** A quiet word on its row in the menu of places, such as "Offline". */
@@ -611,6 +617,7 @@ export function BrowserPanel(props: BrowserPanelProps) {
             className="happy-browser-panel"
             data-unavailable={props.unavailable === undefined ? undefined : ""}
             data-closed={props.closed === undefined ? undefined : ""}
+            data-computer-link={props.context?.link ? "" : undefined}
             data-happy-desktop-ui="browser-panel"
             hidden={!props.active}
         >

@@ -995,7 +995,8 @@ export default translation<"ca", typeof en>()({
         addressOnComputer: "{address} a {computer}",
         computerGone: "Aquest ordinador ja no existeix o no el pots fer servir.",
         computerOffline: "Aquest ordinador està sense connexió.",
-        noAgentOnComputer: "No hi ha cap agent que puguis veure en aquest ordinador. Demana a un agent que s'hi uneixi i torna-ho a provar.",
+        noAgentOnComputer:
+            "No hi ha cap agent que puguis veure en aquest ordinador. Demana a un agent que s'hi uneixi i torna-ho a provar.",
         computerChanged: "S'ha perdut la connexió amb aquest ordinador. Torna-ho a provar.",
         desktopOnly: "Els enllaços a un ordinador només s'obren a l'app d'escriptori de Happy.",
         openTitle: "Vols obrir aquest enllaç?",

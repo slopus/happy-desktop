@@ -208,7 +208,7 @@
         // A link to a server on a computer is the app's to open, and the app asks
         // the reader first. The page is told nothing: not that, nor any answer.
         const linkClick = (event) => {
-            if (!links || !event.isTrusted || event.button > 1) return;
+            if (!links || event.button > 1) return;
             const anchor = event
                 .composedPath()
                 .find(
@@ -224,7 +224,8 @@
             )
                 return;
             event.preventDefault();
-            host.postMessage({ link: { url: anchor.href, computerId } });
+            // The page's own scripts can click too, and that opens nothing.
+            if (event.isTrusted) host.postMessage({ link: { url: anchor.href, computerId } });
         };
         addEventListener("click", linkClick, true);
         addEventListener("auxclick", linkClick, true);

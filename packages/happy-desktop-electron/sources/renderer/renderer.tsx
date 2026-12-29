@@ -137,6 +137,7 @@ import {
     type HappyAgentOnboardingStore,
     type HappyAgentClientToolsAllowedStore,
     happyAgentEntityTile,
+    happyAgentLoopbackUrl,
 } from "happy-desktop-state";
 import {
     CodeHighlightWorkers,
@@ -3749,6 +3750,15 @@ if (cloudWebJoinOpened) {
             // A Happy Cloud server's own link opens that server, as from outside.
             if (cloudConnect && happyCloudServerLinkParse(url) !== undefined) {
                 externalLinkReceive(url);
+                return;
+            }
+            // A page's link to `localhost` names no computer, so it opens nowhere.
+            if (happyAgentLoopbackUrl(url)) {
+                const { activeHappyAgentId, happyAgents: entries } = happyAgents.get();
+                entries
+                    .find((entry) => entry.id === activeHappyAgentId)
+                    ?.session?.links?.()
+                    ?.linkBlocked();
                 return;
             }
             if (parseHappyUrl(url)?.instanceId !== undefined) happyLinkInbox.linkReceive(url);

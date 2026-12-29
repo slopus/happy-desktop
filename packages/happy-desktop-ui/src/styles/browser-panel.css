@@ -73,6 +73,24 @@
     text-overflow: ellipsis;
 }
 
+/* A computer link's bar says whose `localhost` it is however narrow the pane:
+   the capture buttons go first, unless one is recording, then the address. */
+@container (max-width: 360px) {
+    .happy-browser-panel[data-computer-link] .happy-tooltip:has(> .happy-browser-panel__context) {
+        flex: none;
+    }
+
+    .happy-browser-panel[data-computer-link] .happy-browser-panel__address {
+        min-width: 64px;
+    }
+
+    .happy-browser-panel[data-computer-link]
+        .happy-pane-header__tools
+        > .happy-tooltip:not(:last-child, :has([data-recording])) {
+        display: none;
+    }
+}
+
 /* The same words as a menu of the places to browse from: a control now, so it
    has the ghost button's face, and gives way in a tight row the same way. */
 .happy-menu-button.happy-browser-panel__places {

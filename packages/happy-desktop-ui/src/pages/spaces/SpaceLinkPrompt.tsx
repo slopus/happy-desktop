@@ -1,11 +1,10 @@
 import { happyAgentComputerLinkRead, type HappyAgentComputerLink } from "happy-desktop-state";
 import { t } from "happy-desktop-i18n";
 import { useContext } from "react";
-import { Button } from "../../Button";
 import { ComputerNamesContext } from "../../computerNames";
 import { ConfirmPopover } from "../../ConfirmPopover";
-import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
+import { LinkBlockedModal } from "../links/LinkBlockedModal";
 import type { SpaceLink } from "./spaceFrameBridge";
 
 /**
@@ -21,23 +20,14 @@ export function SpaceLinkPrompt(props: {
     const computers = useContext(ComputerNamesContext);
     const words = t().app.links;
     const link = happyAgentComputerLinkRead(props.asked.computerId, props.asked.url);
+    // The prompt waits for the computers' names: it always says which one it is.
+    if (link && !computers) return null;
     const name = link && computers?.get(link.computerId);
-    if (!link || (computers && name === undefined))
+    if (!link || name === undefined)
         return (
-            <ModalOverlay onDismiss={props.onClose}>
-                <Modal
-                    footer={
-                        <Button onClick={props.onClose} variant="primary">
-                            {t().common.action.close}
-                        </Button>
-                    }
-                    onClose={props.onClose}
-                    size="small"
-                    title={words.blockedTitle}
-                >
-                    {link ? words.computerGone : words.noComputer}
-                </Modal>
-            </ModalOverlay>
+            <LinkBlockedModal onClose={props.onClose}>
+                {link ? words.computerGone : words.noComputer}
+            </LinkBlockedModal>
         );
     return (
         <ModalOverlay onDismiss={props.onClose}>
@@ -46,7 +36,7 @@ export function SpaceLinkPrompt(props: {
                 data-testid="space-link-prompt"
                 message={words.addressOnComputer({
                     address: link.url,
-                    computer: name ?? words.unknownComputer,
+                    computer: name,
                 })}
                 onCancel={props.onClose}
                 onConfirm={() => {

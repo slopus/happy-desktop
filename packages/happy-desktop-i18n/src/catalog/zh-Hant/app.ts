@@ -912,7 +912,8 @@ export default translation<"zh-Hant", typeof en>()({
         addressOnComputer: "{computer} 上的 {address}",
         computerGone: "這台電腦已不存在，或者你無權使用。",
         computerOffline: "這台電腦目前離線。",
-        noAgentOnComputer: "這台電腦上沒有你看得到的代理程式。請讓一個代理程式加入這台電腦，然後再試一次。",
+        noAgentOnComputer:
+            "這台電腦上沒有你看得到的代理程式。請讓一個代理程式加入這台電腦，然後再試一次。",
         computerChanged: "與這台電腦的連線已中斷。請再試一次。",
         desktopOnly: "指向電腦的連結只能在 Happy 桌面應用程式中開啟。",
         openTitle: "要開啟這個連結嗎？",

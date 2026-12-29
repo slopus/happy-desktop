@@ -936,7 +936,8 @@ export default translation<"ja", typeof en>()({
         addressOnComputer: "{computer} 上の {address}",
         computerGone: "このコンピュータはなくなったか、使用する権限がありません。",
         computerOffline: "このコンピュータはオフラインです。",
-        noAgentOnComputer: "あなたに見えるエージェントがこのコンピュータにいません。エージェントに参加を頼んでから、もう一度試してください。",
+        noAgentOnComputer:
+            "あなたに見えるエージェントがこのコンピュータにいません。エージェントに参加を頼んでから、もう一度試してください。",
         computerChanged: "このコンピュータとの接続が切れました。もう一度試してください。",
         desktopOnly: "コンピュータへのリンクは Happy のデスクトップアプリでのみ開けます。",
         openTitle: "このリンクを開きますか？",

@@ -1392,8 +1392,9 @@ export interface HappyDesktopBridge {
     /**
      * `happy://` and `happy-file://` links the reader followed in an artifact
      * or HTML preview page, to open in the app. Each is the address as the page
-     * wrote it; the window reads it with the shared grammar. Absent on native
-     * hosts that do not forward them.
+     * wrote it; the window reads it with the shared grammar. A link to
+     * `localhost` followed in an artifact comes here too, for the window to say
+     * it does not open. Absent on native hosts that do not forward them.
      */
     happyLinkOpenSubscribe?(listener: (url: string) => void): () => void;
     browserStatusSubscribe(listener: (status: DesktopBrowserStatus) => void): () => void;

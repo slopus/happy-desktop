@@ -1,3 +1,4 @@
+import type { HappyAgentNetworkWatch } from "../links/linksStore.js";
 import type {
     HappyAgentTerminalHandle,
     HappyAgentTerminalStore,
@@ -453,7 +454,7 @@ export interface HappyAgentPanelStore {
         agentId: HappyAgentSessionId,
     ): void;
     /** Asks which network reaches a computer link's page now, as the conversation it was clicked in. */
-    computerNetwork(tabId: HappyAgentPanelTabId): Promise<string>;
+    computerNetwork(tabId: HappyAgentPanelTabId, watch: HappyAgentNetworkWatch): Promise<string>;
     /** Adds a page a computer link's page opened, beside it and on the same computer. */
     computerPopupAdd(tabId: HappyAgentPanelTabId, url: string): void;
     /**
@@ -587,6 +588,7 @@ export interface HappyAgentPanelDeps {
     /** Asks the server which network reaches a computer now; rejects with words for the reader. */
     readonly computerNetwork?: (
         computerId: string,
+        watch: HappyAgentNetworkWatch,
         agentId: HappyAgentSessionId,
     ) => Promise<string>;
 }
@@ -1687,11 +1689,11 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             if (disposed || !groupId) return;
             popupAdd(url, groupId, agentId, undefined, false, computer);
         },
-        async computerNetwork(tabId) {
+        async computerNetwork(tabId, watch) {
             const tab = tabs.find((entry) => entry.id === tabId);
             if (disposed || !tab?.computer || tab.agentId === undefined || !deps.computerNetwork)
                 throw new UserError(t().app.links.unsupported);
-            return deps.computerNetwork(tab.computer.id, tab.agentId);
+            return deps.computerNetwork(tab.computer.id, watch, tab.agentId);
         },
         computerPopupAdd(tabId, url) {
             const opener = tabs.find((tab) => tab.id === tabId);

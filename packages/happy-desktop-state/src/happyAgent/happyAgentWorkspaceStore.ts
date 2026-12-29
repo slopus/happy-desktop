@@ -3048,10 +3048,10 @@ export function happyAgentWorkspaceStoreCreate(
             client.memory.recentTabRemember({ type: "artifact", artifactId });
             client.sidebarLayout()?.itemVisited(`artifact:${artifactId}`);
         },
-        computerNetwork: async (computerId, agentId) => {
+        computerNetwork: async (computerId, watch, agentId) => {
             const links = client.links();
             if (!links) throw new UserError(t().app.links.unsupported);
-            return links.computerNetwork(computerId, agentId);
+            return links.computerNetwork(computerId, watch, agentId);
         },
         // A file or its changes opened beside the conversation of a checkout
         // nobody has sized takes half the room, kept from then on; a size

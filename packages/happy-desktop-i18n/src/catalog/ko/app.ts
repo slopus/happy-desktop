@@ -921,7 +921,8 @@ export default translation<"ko", typeof en>()({
         addressOnComputer: "{computer}의 {address}",
         computerGone: "이 컴퓨터가 없어졌거나 사용할 권한이 없어요.",
         computerOffline: "이 컴퓨터는 오프라인이에요.",
-        noAgentOnComputer: "이 컴퓨터에 내가 볼 수 있는 에이전트가 없어요. 에이전트에게 참여를 부탁한 뒤 다시 시도하세요.",
+        noAgentOnComputer:
+            "이 컴퓨터에 내가 볼 수 있는 에이전트가 없어요. 에이전트에게 참여를 부탁한 뒤 다시 시도하세요.",
         computerChanged: "이 컴퓨터와의 연결이 끊겼어요. 다시 시도하세요.",
         desktopOnly: "컴퓨터 링크는 Happy 데스크톱 앱에서만 열려요.",
         openTitle: "이 링크를 열까요?",

@@ -66,7 +66,7 @@ export type HappyAgentSidebarVisitKey = Exclude<
     HappyAgentSidebarSplitKey | HappyAgentSidebarLinkKey
 >;
 
-/** The entry a link stands as, by the link's ID (`features.links`). */
+/** The entry a link stands as, by the link's ID (the `links` feature flag). */
 export type HappyAgentSidebarLinkKey = `link:${string}`;
 
 /** The entry two items joined side by side stand as, by the split's ID. */

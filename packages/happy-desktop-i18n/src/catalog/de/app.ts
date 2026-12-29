@@ -956,7 +956,8 @@ export default translation<"de", typeof en>()({
         addressOnComputer: "{address} auf {computer}",
         computerGone: "Diesen Computer gibt es nicht mehr, oder du darfst ihn nicht verwenden.",
         computerOffline: "Dieser Computer ist offline.",
-        noAgentOnComputer: "Auf diesem Computer ist kein Agent, den du sehen kannst. Bitte einen Agenten, ihm beizutreten, und versuche es dann erneut.",
+        noAgentOnComputer:
+            "Auf diesem Computer ist kein Agent, den du sehen kannst. Bitte einen Agenten, ihm beizutreten, und versuche es dann erneut.",
         computerChanged: "Die Verbindung zu diesem Computer ist abgebrochen. Versuche es erneut.",
         desktopOnly: "Links zu einem Computer öffnen sich nur in der Happy-Desktop-App.",
         openTitle: "Diesen Link öffnen?",

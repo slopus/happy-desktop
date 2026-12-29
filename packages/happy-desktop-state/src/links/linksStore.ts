@@ -1,7 +1,11 @@
 import type { DaemonConfig } from "happy-desktop-client";
 import { t } from "happy-desktop-i18n";
 import { createStore } from "zustand/vanilla";
-import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
+import type {
+    HappyAgentSync,
+    HappyAgentSyncInput,
+} from "../happyAgentConnection/happyAgentSync.js";
+import { computeProject } from "../happyAgentConnection/projection.js";
 import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
@@ -20,11 +24,19 @@ export interface HappyAgentLinksSnapshot {
     readonly computers?: ReadonlyMap<string, string>;
     /** The computer links the reader clicked since the app started, by `happyAgentComputerLinkKey`. */
     readonly opened: ReadonlySet<string>;
+    /** The reader followed a page's link to `localhost` that names no computer, and is told so. */
+    readonly blocked?: true;
 }
 
 /** Names a computer link: its computer and its address there. */
 export function happyAgentComputerLinkKey(link: HappyAgentComputerLink): string {
     return `${link.computerId} ${link.url}`;
+}
+
+/** How an open page learns that its network no longer leads to its computer, until the signal ends. */
+export interface HappyAgentNetworkWatch {
+    readonly signal: AbortSignal;
+    readonly moved: () => void;
 }
 
 /** What drawing and opening links needs of one Happy Cloud server. */
@@ -33,12 +45,21 @@ export interface HappyAgentLinksStore {
     subscribe(listener: () => void): () => void;
     /** The reader clicked a computer link, which is what lets its page load. */
     computerLinkOpen(link: HappyAgentComputerLink): void;
+    linkBlocked(): void;
+    linkBlockedDismiss(): void;
     /**
      * The network a computer's links open through now, asked for on every open
      * and never kept. `agentId` is the conversation the link was opened in.
      * Rejects with a displayable error that says why it cannot be opened.
+     *
+     * A network follows the agent the server chose to go through, so that agent
+     * is watched, and `watch.moved` called once it is on another computer or none.
      */
-    computerNetwork(computerId: string, agentId?: string): Promise<string>;
+    computerNetwork(
+        computerId: string,
+        watch: HappyAgentNetworkWatch,
+        agentId?: string,
+    ): Promise<string>;
     [Symbol.dispose](): void;
 }
 
@@ -128,6 +149,62 @@ export function happyAgentLinksStoreCreate(deps: {
         }))
             if (input.kind !== "error") void read();
     };
+    const networkRead = async (computerId: string, agentId?: string) => {
+        const query = agentId === undefined ? "" : `?agentId=${encodeURIComponent(agentId)}`;
+        const answer = recordOf(
+            await deps.request(
+                "GET",
+                `v0/computers/${encodeURIComponent(computerId)}/proxy${query}`,
+            ),
+        );
+        const networkId = answer?.networkId;
+        if (typeof networkId !== "string" || networkId === "") return undefined;
+        const agent = answer?.agentId;
+        return { networkId, agentId: typeof agent === "string" ? agent : undefined };
+    };
+
+    /** Whether a network an open page uses is still the one that reaches its computer. */
+    const networkStands = async (
+        computerId: string,
+        network: { readonly networkId: string; readonly agentId: string | undefined },
+    ): Promise<boolean> => {
+        try {
+            return deepEqual(await networkRead(computerId, network.agentId), network);
+        } catch (error) {
+            // Only the server's word that it is gone ends a page; a dropped connection does not.
+            return !(
+                error instanceof HappyCloudRequestRefusal && [403, 404, 409].includes(error.status)
+            );
+        }
+    };
+
+    const networkWatch = async (
+        computerId: string,
+        network: { readonly networkId: string; readonly agentId: string | undefined },
+        updates: AsyncIterator<HappyAgentSyncInput>,
+        watch: HappyAgentNetworkWatch,
+    ): Promise<void> => {
+        for (;;) {
+            const next = await updates.next();
+            if (next.done || watch.signal.aborted) return;
+            const input = next.value;
+            let stands = true;
+            if (input.kind === "update") {
+                const { update } = input;
+                if (update.kind !== "event" || update.event.type !== "agent.updated") continue;
+                const { agentId, changes } = update.event.payload;
+                if (agentId !== network.agentId || !changes.compute) continue;
+                const compute = computeProject(changes.compute);
+                stands = compute?.kind === "computer" && compute.computerId === computerId;
+            } else if (input.kind !== "error")
+                // Events may have been missed, so the server is asked where it leads.
+                stands = await networkStands(computerId, network);
+            if (stands || watch.signal.aborted) continue;
+            void updates.return?.();
+            watch.moved();
+            return;
+        }
+    };
     const stop = (): void => {
         following?.abort();
         following = undefined;
@@ -165,17 +242,31 @@ export function happyAgentLinksStoreCreate(deps: {
             const key = happyAgentComputerLinkKey(link);
             if (!opened.has(key)) state.setState({ opened: new Set(opened).add(key) });
         },
-        async computerNetwork(computerId, agentId) {
-            const query = agentId === undefined ? "" : `?agentId=${encodeURIComponent(agentId)}`;
-            const answer = await deps
-                .request("GET", `v0/computers/${encodeURIComponent(computerId)}/proxy${query}`)
-                .catch((error: unknown) => {
-                    throw computerNetworkFailure(error);
-                });
-            const networkId = recordOf(answer)?.networkId;
-            if (typeof networkId !== "string" || networkId === "")
-                throw new UserError(t().app.links.computerChanged);
-            return networkId;
+        linkBlocked() {
+            if (state.getState().offered) state.setState({ blocked: true });
+        },
+        linkBlockedDismiss() {
+            state.setState({ blocked: undefined });
+        },
+        async computerNetwork(computerId, watch, agentId) {
+            // Followed from before the server answers, so no move after that is missed.
+            const updates = deps.sync
+                .follow({ signal: watch.signal, events: ["agent.updated"] })
+                [Symbol.asyncIterator]();
+            const first = updates.next();
+            try {
+                const network = await networkRead(computerId, agentId);
+                if (!network) throw new UserError(t().app.links.computerChanged);
+                if (network.agentId === undefined) void updates.return?.();
+                else
+                    void first
+                        .then(() => networkWatch(computerId, network, updates, watch))
+                        .catch(() => undefined);
+                return network.networkId;
+            } catch (error) {
+                void updates.return?.();
+                throw computerNetworkFailure(error);
+            }
         },
         [Symbol.dispose]() {
             configStop?.();

@@ -909,7 +909,8 @@ export default translation<"zh-Hans", typeof en>()({
         addressOnComputer: "{computer} 上的 {address}",
         computerGone: "这台电脑已不存在，或者你无权使用。",
         computerOffline: "这台电脑处于离线状态。",
-        noAgentOnComputer: "这台电脑上没有你能看到的智能体。请让一个智能体加入这台电脑，然后再试一次。",
+        noAgentOnComputer:
+            "这台电脑上没有你能看到的智能体。请让一个智能体加入这台电脑，然后再试一次。",
         computerChanged: "与这台电脑的连接已断开。请再试一次。",
         desktopOnly: "指向电脑的链接只能在 Happy 桌面应用中打开。",
         openTitle: "打开这个链接？",

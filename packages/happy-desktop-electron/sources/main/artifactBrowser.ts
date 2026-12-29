@@ -224,7 +224,8 @@ export async function artifactSessionConfigure(
  * its site is refused, and a web link it follows, or a window it opens, goes
  * to the default browser instead — once per input from the reader, and never
  * to this machine or its network. A Happy link it follows goes to the app
- * itself, on the same terms, and never to the browser or the OS. A frame
+ * itself, on the same terms, and never to the browser or the OS. So does a
+ * link to `localhost`, which opens nowhere: the app says so. A frame
  * inside the page may show the web or the site's own files, and nothing else.
  * No window is ever opened from a guest.
  */
@@ -243,7 +244,10 @@ export function artifactGuestAttach(
             return;
         }
         const url = artifactExternalUrl(candidate);
-        if (url !== undefined && activation.consume()) externalOpen(url);
+        if (url !== undefined) {
+            if (activation.consume()) externalOpen(url);
+        } else if (/^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?:[:/?#]|$)/iu.test(candidate))
+            if (activation.consume()) happyLinkOpen(candidate);
     };
     guest.on("input-event", (_event, input) => activation.record(input.type));
     guest.on("did-start-navigation", (details) => {

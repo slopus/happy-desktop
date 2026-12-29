@@ -190,7 +190,7 @@ export interface HappyAgentConversationInput {
      * Their rows keep the shape they had while the turn ran.
      */
     readonly settlingGroupIds?: ReadonlySet<string>;
-    /** Whether links are drawn (`features.links`); off, a call that shows one is an ordinary call. */
+    /** Whether links are drawn (the `links` feature flag); off, a call that shows one is an ordinary call. */
     readonly links?: boolean;
     /** Children delegated from this session, matched to the call that spawned each. */
     readonly subagents: readonly SubagentSummary[];
