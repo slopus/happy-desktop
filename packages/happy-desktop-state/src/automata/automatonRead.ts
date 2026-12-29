@@ -7,8 +7,8 @@ import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
 } from "../happyAgent/happyAgentProviderCredentials.js";
-import { happyAgentThinkingLevelRead } from "../happyAgent/happyAgentSupport.js";
 import { happyAgentEntityAvatarProject } from "../happyAgent/happyAgentEntityIcon.js";
+import type { HappyAgentThinkingLevel } from "../happyAgent/happyAgentTypes.js";
 import type {
     HappyAgentAutomaton,
     HappyAgentAutomatonAudience,
@@ -122,13 +122,18 @@ function statusRead(value: unknown): HappyAgentAutomatonStatus | undefined {
 /** Who made it: a user id, or a user named by one. */
 function modelRead(value: unknown): HappyAgentAutomatonModel | undefined {
     const model = recordOf(value);
-    const effort = happyAgentThinkingLevelRead(model?.effort);
-    if (!model || !isString(model.providerId) || !isString(model.modelId) || !effort)
+    if (
+        !model ||
+        !isString(model.providerId) ||
+        !isString(model.modelId) ||
+        !isString(model.effort)
+    )
         return undefined;
     return {
         providerId: model.providerId,
         modelId: model.modelId,
-        effort,
+        // One this client has no label for, such as a custom endpoint's `auto`, is kept as it is.
+        effort: model.effort as HappyAgentThinkingLevel,
         serviceTier: isString(model.serviceTier) ? model.serviceTier : null,
     };
 }
