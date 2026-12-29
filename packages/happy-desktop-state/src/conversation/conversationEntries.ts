@@ -752,6 +752,12 @@ function presentationEqual(
             left.title === right.title &&
             left.shows === right.shows
         );
+    if (left.type === "link" && right.type === "link")
+        return (
+            left.title === right.title &&
+            left.computerName === right.computerName &&
+            JSON.stringify(left.link) === JSON.stringify(right.link)
+        );
     if (left.type === "page" && right.type === "page")
         return (
             left.url === right.url && left.title === right.title && left.display === right.display

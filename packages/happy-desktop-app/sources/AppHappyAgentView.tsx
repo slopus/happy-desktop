@@ -57,6 +57,14 @@ import {
     type HappyAgentPreviewId,
     type HappyAgentPreviewsAgentSnapshot,
     happyAgentEntityTile,
+    happyAgentComputerLinkKey,
+    happyAgentComputerLinkRead,
+    happyAgentLinksStoreNone,
+    happyAgentSidebarLinkIdOf,
+    happyAgentSidebarLinkKey,
+    type HappyAgentComputerLink,
+    type HappyAgentLinksSnapshot,
+    type HappyAgentSidebarLink,
     UserError,
 } from "happy-desktop-state";
 import {
@@ -113,6 +121,8 @@ import {
     HappyAgentWidgetCard,
     happyAgentWidgetActions,
     HappyAgentServerProjectPage,
+    ComputerLinkPage,
+    ComputerNamesContext,
 } from "happy-desktop-ui";
 import {
     AppStickerPackPage,
@@ -1463,6 +1473,8 @@ export interface AppHappyAgentSession {
     readonly serverProjects?: () =>
         | import("happy-desktop-state").HappyAgentServerProjectsStore
         | undefined;
+    /** Whether a Happy Cloud server has links, and how one opens; absent or undefined elsewhere. */
+    readonly links?: () => import("happy-desktop-state").HappyAgentLinksStore | undefined;
     /** What a Happy Cloud server's tasks hold besides their conversations; undefined elsewhere. */
     readonly taskContents?: () => HappyAgentTaskContents | undefined;
     readonly artifacts?: HappyAgentArtifacts;
@@ -1956,6 +1968,10 @@ export interface AppHappyAgentViewProps {
     serverProjectId?: string;
     /** Addresses one project agents made on a Happy Cloud server. */
     onServerProjectOpen?(happyAgentId: string, projectId: string): void;
+    /** The computer link the URL addresses, whose page opens once the reader clicked it. */
+    computerLink?: { readonly computerId: string; readonly address: string };
+    /** Addresses a computer link's page. */
+    onComputerLinkOpen?(happyAgentId: string, link: HappyAgentComputerLink): void;
     /** Whether the URL addresses the addressed Happy Agent's feed. */
     feedOpen?: boolean;
     /** Addresses that feed. */
@@ -4504,6 +4520,9 @@ function sidebarLayoutEntriesOf(
     widgets: ReadonlyMap<string, import("happy-desktop-state").HappyAgentWidget>,
     /** The server's projects, each a tab of its own, while its `projects` flag is on. */
     serverProjects: HappyAgentServerProjectsSnapshot,
+    /** The links the member's sidebar holds, by ID. */
+    sidebarLinks: ReadonlyMap<string, HappyAgentSidebarLink>,
+    links: HappyAgentLinksSnapshot,
 ): SidebarLayoutEntries {
     const blocks = new Map<HappyAgentSidebarItemKey, readonly SidebarItem[]>();
     const listed: HappyAgentSidebarItemKey[] = [];
@@ -4632,6 +4651,10 @@ function sidebarLayoutEntriesOf(
             false,
         );
     }
+    // Links agents placed, while the server has links.
+    if (links.offered)
+        for (const link of sidebarLinks.values())
+            add(happyAgentSidebarLinkKey(link.id), [linkSidebarItem(link, links.computers)], false);
     // The pictures entries were given, which a folder holding one first wears.
     const faces = new Map<HappyAgentSidebarItemKey, SidebarLayoutFace>();
     const faceOf = (
@@ -5318,6 +5341,8 @@ const SERVER_PROJECTS_NONE: HappyAgentServerProjectsSnapshot = {
     ordered: [],
 };
 const serverProjectsNone = () => SERVER_PROJECTS_NONE;
+/** A link's sidebar menu entry that deletes it from every space. */
+const SIDEBAR_LINK_MENU_DELETE = "link:delete";
 const TASK_CONTENTS_NONE: HappyAgentTaskContentsSnapshot = {
     enabled: false,
     loading: false,
@@ -5651,6 +5676,47 @@ function sidebarAgentWorkspace(
     if (subtask) return subtask.workspaceId;
     const agent = agents.get(agentId);
     return agent?.type === "ready" ? agent.workspaceId : undefined;
+}
+
+/**
+ * A link's row: its title, and the computer it opens on, for the title is an
+ * agent's words. One whose computer the reader cannot see says it cannot open.
+ */
+function linkSidebarItem(
+    { id, link, title }: HappyAgentSidebarLink,
+    computers: ReadonlyMap<string, string> | undefined,
+): SidebarItem {
+    const words = t().app.links;
+    const row = {
+        id: happyAgentSidebarLinkKey(id),
+        icon: link.type === "computer" ? "computer" : "globe",
+        kind: "project",
+        label: title || words.untitled,
+        splits: false,
+        tint: "blue",
+    } satisfies SidebarItem;
+    if (link.type === "web") return { ...row, mark: { icon: "link", label: link.url } };
+    const computer = link.type === "computer" ? computers?.get(link.computerId) : undefined;
+    if (link.type === "other" || (computers && computer === undefined))
+        return {
+            ...row,
+            archived: true,
+            mark: {
+                icon: "unlink",
+                label: link.type === "other" ? words.unsupported : words.computerGone,
+            },
+        };
+    return {
+        ...row,
+        ...(computer === undefined ? {} : { meta: computer }),
+        mark: {
+            icon: "link",
+            label: words.addressOnComputer({
+                address: link.url,
+                computer: computer ?? words.unknownComputer,
+            }),
+        },
+    };
 }
 
 function pipelinesSidebarItem(): SidebarItem {
@@ -6004,6 +6070,23 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             ? (pluginId: string, installationId?: string) =>
                   props.onPluginOpen?.(pluginId, installationId)
             : undefined;
+    // Links to servers on computers, drawn and opened only while the server has them.
+    const linksStore = active?.happyCloud ? active.session?.links?.() : undefined;
+    const { subscribe: linksSubscribe, get: linksGet } = linksStore ?? happyAgentLinksStoreNone;
+    const links = useSyncExternalStore(linksSubscribe, linksGet, linksGet);
+    /** Opens a computer link the reader clicked, on a page of its own. */
+    const computerLinkOpen =
+        active && linksStore && links.offered && props.onComputerLinkOpen
+            ? (link: HappyAgentComputerLink): void => {
+                  linksStore.computerLinkOpen(link);
+                  props.onComputerLinkOpen?.(active.id, link);
+              }
+            : undefined;
+    /** Opens a web page the way the reader chose links to open. */
+    const webLinkOpen = (url: string): void => {
+        if (settings.linkOpenPlacement !== "browser" && props.onWebLinkBeside?.(url)) return;
+        (props.onExternalLinkOpen ?? openExternalLink)(url);
+    };
     // What a card outside a conversation can do, wherever it is drawn: a
     // widget's, an activity's in the feed. It opens links in the side pane on
     // screen and pages of this window, and copies text; it sends no messages.
@@ -6011,10 +6094,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         ...(settingsLinks ? { settingsLinks } : {}),
         ...(props.onHappyLinkOpen ? { happyLinkOpen: props.onHappyLinkOpen } : {}),
         ...(pluginOpen ? { pluginOpen } : {}),
-        linkOpen: (url) => {
-            if (settings.linkOpenPlacement !== "browser" && props.onWebLinkBeside?.(url)) return;
-            (props.onExternalLinkOpen ?? openExternalLink)(url);
-        },
+        ...(computerLinkOpen ? { computerLinkOpen } : {}),
+        linkOpen: webLinkOpen,
     });
     const widgetActions = happyAgentWidgetActions(cardActions);
     /** Whether the reader may delete a widget: its creator or a server owner. The server decides. */
@@ -6769,6 +6850,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                           sidebarLayout.shared,
                           widgetsSnapshot?.items ?? WIDGETS_NONE,
                           serverProjects,
+                          sidebarLayout.links,
+                          links,
                       ),
                       sidebarPlaced,
                       active,
@@ -7789,6 +7872,17 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // What the new sidebar holds as an entry of its own is marked there.
     const sidebarActiveRowOwn = (): string | undefined => {
         const held = (rowId: string) => (sidebarLayoutKeyOf(rowId) ? rowId : undefined);
+        const shown = props.computerLink;
+        if (shown)
+            return [...sidebarLayout.links.values()]
+                .filter(
+                    ({ link }) =>
+                        link.type === "computer" &&
+                        link.computerId === shown.computerId &&
+                        link.url === shown.address,
+                )
+                .map((link) => held(happyAgentSidebarLinkKey(link.id)))
+                .find((rowId) => rowId !== undefined);
         if (props.artifactsOpen && props.artifactId !== undefined)
             return held(`artifact:${props.artifactId}`);
         if (props.serverProjectId !== undefined)
@@ -7937,6 +8031,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         if (left) sidebarRemovedForget(rowId, key);
         else sidebarRemovedClose(rowId);
     };
+    /** The link a row stands for. */
+    const sidebarLinkOf = (rowId: string): HappyAgentSidebarLink | undefined => {
+        const key = sidebarLayoutKeyOf(rowId);
+        const linkId = key && happyAgentSidebarLinkIdOf(key);
+        return linkId === undefined ? undefined : sidebarLayout.links.get(linkId);
+    };
     const rowSelect = (id: string): void => {
         const entry = messagingEntryOf(id);
         if (entry) {
@@ -7957,6 +8057,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         const serverProjectId = serverProjectRowParse(id);
         if (serverProjectId !== undefined) {
             serverProjectOpen(serverProjectId);
+            return;
+        }
+        const sidebarLink = sidebarLinkOf(id);
+        if (sidebarLink) {
+            const { link } = sidebarLink;
+            if (link.type === "computer") computerLinkOpen?.(link);
+            else if (link.type === "web") webLinkOpen(link.url);
             return;
         }
         if (id.startsWith("artifact:") && active) {
@@ -8310,15 +8417,17 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 const render = widget.renders?.sidebar ?? widget.render;
                 const script = widgetsStore?.widgetScript(widget);
                 return (
-                    <HappyAgentWidgetCard
-                        actions={widgetActions}
-                        media={widgetsStore?.widgetMedia(widget)}
-                        name={widget.name}
-                        placement="sidebar"
-                        serverUrl={active?.serverUrl}
-                        {...(render ? { render } : {})}
-                        {...(script ? { script } : {})}
-                    />
+                    <ComputerNamesContext value={links.computers}>
+                        <HappyAgentWidgetCard
+                            actions={widgetActions}
+                            media={widgetsStore?.widgetMedia(widget)}
+                            name={widget.name}
+                            placement="sidebar"
+                            serverUrl={active?.serverUrl}
+                            {...(render ? { render } : {})}
+                            {...(script ? { script } : {})}
+                        />
+                    </ComputerNamesContext>
                 );
             }}
             itemMenuItems={(item) => {
@@ -8373,6 +8482,17 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             kind: "item",
                             id: SIDEBAR_WIDGET_MENU_DELETE,
                             label: t().app.widgetsHost.deleteWidget,
+                            icon: "trash",
+                            danger: true,
+                        },
+                    );
+                if (sidebarLinkOf(item.id))
+                    layoutItems.push(
+                        { kind: "separator" },
+                        {
+                            kind: "item",
+                            id: SIDEBAR_LINK_MENU_DELETE,
+                            label: t().app.links.deleteLink,
                             icon: "trash",
                             danger: true,
                         },
@@ -8478,6 +8598,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     widgetsStore?.widgetDeleteConfirmOpen(
                         layoutKey.slice("widget:".length) as never,
                     );
+                    return;
+                }
+                const link = sidebarLinkOf(item.id);
+                if (link && actionId === SIDEBAR_LINK_MENU_DELETE) {
+                    sidebarLayoutStore.linkDelete(link.id);
+                    sidebarRemovedClose(item.id);
                     return;
                 }
                 const layoutShare = layoutKey && sidebarShareOf(layoutKey);
@@ -9380,6 +9506,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         ? {
                               spaceId: props.spaceId,
                               serverUrl: active?.serverUrl,
+                              ...(computerLinkOpen ? { onComputerLinkOpen: computerLinkOpen } : {}),
                               preview: props.spacePreview === true,
                           }
                         : {})}
@@ -9453,6 +9580,54 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             : {})}
                     />
                 </>
+            );
+        }
+
+        // A link's page on one of the server's computers, loaded through that
+        // computer once the reader has clicked the link, and never kept.
+        if (props.computerLink && active && linksStore) {
+            const link = happyAgentComputerLinkRead(
+                props.computerLink.computerId,
+                props.computerLink.address,
+            );
+            const { browserContent } = props;
+            const computerName = link && links.computers?.get(link.computerId);
+            const refusal =
+                !link || !links.offered
+                    ? t().app.links.unsupported
+                    : links.computers && computerName === undefined
+                      ? t().app.links.computerGone
+                      : browserContent
+                        ? undefined
+                        : t().app.links.desktopOnly;
+            return (
+                <ComputerLinkPage
+                    address={props.computerLink.address}
+                    {...(computerName === undefined ? {} : { computerName })}
+                    {...(refusal === undefined ? {} : { refusal })}
+                    onOpen={() => link && linksStore?.computerLinkOpen(link)}
+                >
+                    {link && browserContent && links.opened.has(happyAgentComputerLinkKey(link)) ? (
+                        <BrowserPanel
+                            active
+                            capture={PAGE_CAPTURE_SAVE}
+                            context={browserLinkContext(computerName)}
+                            initialUrl={link.url}
+                            key={happyAgentComputerLinkKey(link)}
+                            renderContent={(browserProps) =>
+                                browserContent({
+                                    ...browserProps,
+                                    target: {
+                                        connectionId: active.remoteId ?? null,
+                                        computerId: link.computerId,
+                                        networkResolve: () =>
+                                            linksStore.computerNetwork(link.computerId),
+                                    },
+                                })
+                            }
+                        />
+                    ) : undefined}
+                </ComputerLinkPage>
             );
         }
 
@@ -10361,6 +10536,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     }
                   : {}),
               ...(pluginOpen ? { pluginOpen } : {}),
+              ...(computerLinkOpen
+                  ? { computerLinkOpen, computerLinksBeside: props.browserContent !== undefined }
+                  : {}),
               ...(genUiActionResults ? { results: genUiActionResults } : {}),
               ...(genUiForms ? { forms: genUiForms } : {}),
               ...(automatonGenUiForms ? { automatonForms: automatonGenUiForms } : {}),
@@ -10397,64 +10575,67 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // the server's window is the router's error page, which fills
     // the window beside the rail.
     const content = (
-        <RenderErrorBoundary
-            fallback={(error, retry) => (
-                <ViewErrorFallback
-                    data-testid="happy-agent-view-failed"
-                    error={error}
-                    onRetry={retry}
-                    {...(props.happyAgents.happyAgentReset
-                        ? {
-                              onReset: () => {
-                                  props.happyAgents.happyAgentReset?.(props.happyAgentId);
-                                  retry();
-                              },
-                          }
-                        : {})}
-                    windowDragRegion={desktop}
-                />
-            )}
-            resetKey={[
-                props.happyAgentId,
-                props.groupId,
-                props.chatId,
-                props.surfaceId,
-                props.vaultId,
-                props.messagingChannelId,
-                props.artifactId,
-                props.pipelineId,
-                props.pipelineRunId,
-                props.userProfileId,
-                props.inboxOpen,
-                props.feedOpen,
-                props.artifactsOpen,
-                props.spacesOpen,
-                props.spaceId,
-                props.spacePreview,
-                props.pipelinesOpen,
-                props.automationsOpen,
-                props.widgetsOpen,
-                props.widgetId,
-                props.automatonId,
-                props.handbookOpen,
-                props.handbookItemId,
-                props.memoryOpen,
-                props.memoryEntityId,
-                props.filesOpen,
-                props.filesVaultId,
-                props.botCreateOpen,
-                props.taskCreateOpen,
-                props.bugReportCreateOpen,
-                props.blueprintOpen,
-            ].join("\u0000")}
-        >
-            <ThisComputerContext value={thisComputer}>
-                <EntityEditContext value={entityEditOf}>
-                    {feedViews(feedRouted)}
-                    {feedRouted ? null : pageSided(routed)}
-                </EntityEditContext>
-            </ThisComputerContext>
-        </RenderErrorBoundary>
+        <ComputerNamesContext value={links.computers}>
+            <RenderErrorBoundary
+                fallback={(error, retry) => (
+                    <ViewErrorFallback
+                        data-testid="happy-agent-view-failed"
+                        error={error}
+                        onRetry={retry}
+                        {...(props.happyAgents.happyAgentReset
+                            ? {
+                                  onReset: () => {
+                                      props.happyAgents.happyAgentReset?.(props.happyAgentId);
+                                      retry();
+                                  },
+                              }
+                            : {})}
+                        windowDragRegion={desktop}
+                    />
+                )}
+                resetKey={[
+                    props.happyAgentId,
+                    props.groupId,
+                    props.chatId,
+                    props.surfaceId,
+                    props.vaultId,
+                    props.messagingChannelId,
+                    props.artifactId,
+                    props.pipelineId,
+                    props.pipelineRunId,
+                    props.userProfileId,
+                    props.computerLink?.address,
+                    props.inboxOpen,
+                    props.feedOpen,
+                    props.artifactsOpen,
+                    props.spacesOpen,
+                    props.spaceId,
+                    props.spacePreview,
+                    props.pipelinesOpen,
+                    props.automationsOpen,
+                    props.widgetsOpen,
+                    props.widgetId,
+                    props.automatonId,
+                    props.handbookOpen,
+                    props.handbookItemId,
+                    props.memoryOpen,
+                    props.memoryEntityId,
+                    props.filesOpen,
+                    props.filesVaultId,
+                    props.botCreateOpen,
+                    props.taskCreateOpen,
+                    props.bugReportCreateOpen,
+                    props.blueprintOpen,
+                ].join("\u0000")}
+            >
+                <ThisComputerContext value={thisComputer}>
+                    <EntityEditContext value={entityEditOf}>
+                        {feedViews(feedRouted)}
+                        {feedRouted ? null : pageSided(routed)}
+                    </EntityEditContext>
+                </ThisComputerContext>
+            </RenderErrorBoundary>
+        </ComputerNamesContext>
     );
     // The window's own dialogs, mounted once beside whatever screen is
     // showing rather than inside one of them. Naming a row belongs to
@@ -12947,6 +13128,10 @@ interface GenUiMachineHost {
     readonly settingsLinks?: MessageSettingsLinks;
     /** Opens a Happy link a card's `open` or link names, as the same link in a message does. */
     readonly happyLinkOpen?: (url: string) => void;
+    /** Opens a link to a computer, on a page of its own; absent where links are off. */
+    readonly computerLinkOpen?: (link: HappyAgentComputerLink) => void;
+    /** Whether a conversation can open one beside itself, for the app has a browser of its own. */
+    readonly computerLinksBeside?: boolean;
     /** Whether the server saves the secret forms of inline cards it recorded with their calls. */
     readonly inlineCards?: boolean;
     /** Whether the server takes a computer owner's answer on a pending `join_computer` card. */
@@ -20294,7 +20479,34 @@ function HappyAgentConversationSurface(props: {
               }
             : {}),
     });
+    const computerNames = use(ComputerNamesContext);
+    // A computer link clicked in the chat opens beside it, on a host that has a
+    // browser for it, and is asked for as this conversation's.
+    const computerLinkOpen =
+        genUiMachine.computerLinkOpen &&
+        (genUiMachine.computerLinksBeside
+            ? (link: HappyAgentComputerLink, computerName?: string) =>
+                  workspace.panel.computerLinkAdd(
+                      link.url,
+                      {
+                          id: link.computerId,
+                          name:
+                              computerNames?.get(link.computerId) ??
+                              computerName ??
+                              t().app.links.unknownComputer,
+                      },
+                      conversation.conversationId as HappyAgentSessionId,
+                  )
+            : (link: HappyAgentComputerLink) => genUiMachine.computerLinkOpen?.(link));
     const inlinePages = conversationInlinePagesCreate({
+        ...(computerLinkOpen
+            ? {
+                  linkOpen: (link, computerName) =>
+                      link.type === "web"
+                          ? props.onLinkOpen(link.url, props.linkOpenDefault)
+                          : computerLinkOpen(link, computerName),
+              }
+            : {}),
         spaceOpen,
         artifacts: inlineArtifacts,
         store: inlineStore,
@@ -20335,6 +20547,7 @@ function HappyAgentConversationSurface(props: {
                         ? { settingsLinks: genUiMachine.settingsLinks }
                         : {}),
                     ...(genUiMachine.pluginOpen ? { pluginOpen: genUiMachine.pluginOpen } : {}),
+                    ...(computerLinkOpen ? { computerLinkOpen } : {}),
                     ...("plugins" in genUiMachine && genUiMachine.plugins
                         ? { plugins: genUiMachine.plugins }
                         : {}),
@@ -23484,13 +23697,15 @@ function happyAgentToolTabBody(
                 key={`${tab.id}:${String(tab.reopenings)}`}
                 {...browserPlaceProps(
                     tab.local ? "local" : "computer",
-                    context.browserComputer,
-                    // A live artifact's page stays on its own network.
-                    context.browserContent && tab.artifactId === undefined
+                    tab.computer ? browserLinkContext(tab.computer.name) : context.browserComputer,
+                    // A live artifact's page stays on its own network, and a
+                    // computer link's on its computer.
+                    context.browserContent && tab.artifactId === undefined && !tab.computer
                         ? (place, url) => context.store.browserPlaceUpdate(tab.id, place, url)
                         : undefined,
                 )}
-                onExternalOpen={context.externalOpen}
+                // `localhost` in the system's browser is the reader's own machine.
+                {...(tab.computer ? {} : { onExternalOpen: context.externalOpen })}
                 capture={context.pageCapture ?? PAGE_CAPTURE_SAVE}
                 {...(tab.closed === undefined ? {} : { closed: browserClosureOf(tab.closed) })}
                 onLocationChange={(url) => context.store.browserUpdate(tab.id, { url })}
@@ -23530,58 +23745,74 @@ function happyAgentToolTabBody(
                                             },
                                         },
                                     })
-                                  : tab.local
-                                    ? // The person's own profile: on no
-                                      // network, so nothing to bind, and no
-                                      // compute to refuse it. A page it
-                                      // opens stays in it, beside it, even
-                                      // at a loopback address.
+                                  : tab.computer
+                                    ? // A computer link's page, through that
+                                      // computer whichever the agent is on. A
+                                      // page it opens goes beside it, there too.
                                       context.browserContent!({
-                                          ...browserProps,
-                                          retention: { id: tab.id, owner: context.browsersLive },
-                                          target: { local: true },
-                                          browserPopupRequested: (url) =>
-                                              context.store.browserLocalPopupAdd(
-                                                  url,
-                                                  tab.workspaceId,
-                                                  tab.agentId,
-                                              ),
-                                      })
-                                    : context.browserContent!({
                                           ...browserProps,
                                           retention: { id: tab.id, owner: context.browsersLive },
                                           target: {
                                               connectionId: context.browserConnectionId,
-                                              workspaceId: tab.workspaceId,
-                                              agentId: tab.agentId,
-                                              ...(tab.networkId === undefined
-                                                  ? {}
-                                                  : { networkId: tab.networkId }),
+                                              computerId: tab.computer.id,
+                                              networkResolve: () =>
+                                                  context.store.computerNetwork(tab.id),
                                           },
-                                          browserRefused: (refusal) =>
-                                              context.store.browserTunnelRefused(tab.id, refusal),
-                                          browserNetworkResolved: (networkId) =>
-                                              context.store.browserNetworkBind(
-                                                  tab.id,
-                                                  networkId as HappyAgentBrowserNetworkId,
-                                              ),
-                                          // A page's popup opens beside it, on
-                                          // its own agent and network.
-                                          browserPopupRequested: (url) => {
-                                              const networkId = context.store
-                                                  .get()
-                                                  .browserTabs.find(
-                                                      (browser) => browser.id === tab.id,
-                                                  )?.networkId;
-                                              if (networkId === undefined) return;
-                                              context.store.browserPopupAdd(
-                                                  url,
-                                                  tab.workspaceId,
-                                                  tab.agentId,
-                                                  networkId,
-                                              );
-                                          },
+                                          browserPopupRequested: (url) =>
+                                              context.store.computerPopupAdd(tab.id, url),
                                       })
+                                    : tab.local
+                                      ? // The person's own profile: on no
+                                        // network, so nothing to bind, and no
+                                        // compute to refuse it. A page it
+                                        // opens stays in it, beside it, even
+                                        // at a loopback address.
+                                        context.browserContent!({
+                                            ...browserProps,
+                                            retention: { id: tab.id, owner: context.browsersLive },
+                                            target: { local: true },
+                                            browserPopupRequested: (url) =>
+                                                context.store.browserLocalPopupAdd(
+                                                    url,
+                                                    tab.workspaceId,
+                                                    tab.agentId,
+                                                ),
+                                        })
+                                      : context.browserContent!({
+                                            ...browserProps,
+                                            retention: { id: tab.id, owner: context.browsersLive },
+                                            target: {
+                                                connectionId: context.browserConnectionId,
+                                                workspaceId: tab.workspaceId,
+                                                agentId: tab.agentId,
+                                                ...(tab.networkId === undefined
+                                                    ? {}
+                                                    : { networkId: tab.networkId }),
+                                            },
+                                            browserRefused: (refusal) =>
+                                                context.store.browserTunnelRefused(tab.id, refusal),
+                                            browserNetworkResolved: (networkId) =>
+                                                context.store.browserNetworkBind(
+                                                    tab.id,
+                                                    networkId as HappyAgentBrowserNetworkId,
+                                                ),
+                                            // A page's popup opens beside it, on
+                                            // its own agent and network.
+                                            browserPopupRequested: (url) => {
+                                                const networkId = context.store
+                                                    .get()
+                                                    .browserTabs.find(
+                                                        (browser) => browser.id === tab.id,
+                                                    )?.networkId;
+                                                if (networkId === undefined) return;
+                                                context.store.browserPopupAdd(
+                                                    url,
+                                                    tab.workspaceId,
+                                                    tab.agentId,
+                                                    networkId,
+                                                );
+                                            },
+                                        })
                         : undefined
                 }
             />
@@ -23820,6 +24051,16 @@ function browserComputerContextOf(compute: HappyAgentCompute | undefined): Brows
         kind: "computer",
         label,
         description: t().app.browser.computerDescription({ name: label }),
+    };
+}
+
+/** What the bar of a computer link's page says about where it is browsed from. */
+function browserLinkContext(computerName: string | undefined): BrowserContext {
+    const name = computerName ?? t().app.links.unknownComputer;
+    return {
+        kind: "computer",
+        label: name,
+        description: t().app.links.onComputer({ computer: name }),
     };
 }
 

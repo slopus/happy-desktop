@@ -75,6 +75,8 @@ export type SidebarItemAction = {
 export type SidebarItem = {
     /** False for parent-owned entries whose ordering cannot be changed locally. */
     reorderable?: boolean;
+    /** False for an entry that stands in no split, though it moves and goes into folders. */
+    splits?: false;
     /** Marks a row as archived; the row keeps its position but paints muted. */
     archived?: boolean;
     badge?: number;
@@ -4651,15 +4653,19 @@ export function Sidebar(props: SidebarProps) {
     };
 
     /** Whether a carried row may be joined onto this one: split with it, or go into a folder. */
-    const joinTarget = (item: SidebarItem | undefined): boolean =>
+    const joinTarget = (item: SidebarItem | undefined, held?: SidebarItem): boolean =>
         itemTakesInto(item)
             ? local.onItemDropInto !== undefined
-            : local.onItemSplit !== undefined && itemJoins(item);
+            : local.onItemSplit !== undefined &&
+              itemJoins(item) &&
+              item?.splits !== false &&
+              held?.splits !== false;
     /** Whether a held row may be joined onto another at all. A folder goes into nothing. */
     const joinHeldMay = (item: SidebarItem | undefined): boolean =>
         itemJoins(item) &&
         item?.kind !== "folder" &&
-        (local.onItemSplit !== undefined || local.onItemDropInto !== undefined);
+        ((local.onItemSplit !== undefined && item?.splits !== false) ||
+            local.onItemDropInto !== undefined);
     /** Every row on screen another may be joined onto, as they stand now. */
     const joinRowsOf = (heldIds: readonly string[]): readonly SidebarJoinRow[] => {
         const content = previewRoot.current;
@@ -4670,13 +4676,16 @@ export function Sidebar(props: SidebarProps) {
                 .filter((section) => section.acceptsDrops !== false && !sectionIsGrid(section))
                 .flatMap((section) => section.items.map((item) => [item.id, item] as const)),
         );
+        const held = local.sections
+            .flatMap((section) => section.items)
+            .find((item) => heldIds.includes(item.id) && item.splits === false);
         return [
             ...content.querySelectorAll<HTMLElement>(
                 '[data-happy-desktop-ui="sidebar-tree"] > [data-happy-desktop-ui="sidebar-item"]',
             ),
         ].flatMap((node): SidebarJoinRow[] => {
             const id = node.dataset.itemId ?? "";
-            if (heldIds.includes(id) || !joinTarget(items.get(id))) return [];
+            if (heldIds.includes(id) || !joinTarget(items.get(id), held)) return [];
             const { top, bottom, left, right } = node.getBoundingClientRect();
             const into = itemTakesInto(items.get(id));
             return [
@@ -5409,7 +5418,8 @@ export function Sidebar(props: SidebarProps) {
                       passes: blocks.map((block, index) => {
                           const row = bounds[block[0]!]!;
                           const middle = (top(index) + bottom(block)) / 2 - contentTop;
-                          if (!joinTarget(items[block[0]!])) return { down: middle, up: middle };
+                          if (!joinTarget(items[block[0]!], items[rowIndex]))
+                              return { down: middle, up: middle };
                           return {
                               down: Math.max(
                                   middle,

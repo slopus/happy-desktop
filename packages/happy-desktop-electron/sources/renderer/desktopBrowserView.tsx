@@ -113,6 +113,15 @@ export class DesktopBrowserGuest extends Component<
      * the later one shows the page with both.
      */
     private tunnelFailure?: DesktopBrowserTunnelFailure;
+    /**
+     * A computer link's page has no network any more, or never got one: the
+     * next load asks for it again and opens the page anew.
+     */
+    private networkGone = false;
+    /** The address a computer link's page opens anew at, instead of its first. */
+    private reopenUrl?: string;
+    /** It opened anew on its own since its network last answered, and does so once. */
+    private reopened = false;
     private initialized = false;
     /** Response of the navigation that is loading or has just committed. */
     private status?: DesktopBrowserStatus;
@@ -136,6 +145,10 @@ export class DesktopBrowserGuest extends Component<
             // A link of the app's own is never a page: the window has it.
             if (this.props.appLinkTake?.(url, "load")) {
                 this.props.browserLoadingChanged(false);
+                return;
+            }
+            if (this.networkGone) {
+                this.computerReopen(url);
                 return;
             }
             this.navigationStart();
@@ -217,8 +230,9 @@ export class DesktopBrowserGuest extends Component<
             if (event.type === "dom-ready") {
                 this.initialized = true;
                 this.props.browserControllerReady(this.controller);
-                if (this.props.source !== "about:blank")
-                    this.controller.browserLoad(this.props.source);
+                const source = this.reopenUrl ?? this.props.source;
+                this.reopenUrl = undefined;
+                if (source !== "about:blank") this.controller.browserLoad(source);
                 return;
             }
             if (!["crashed", "render-process-gone", "did-fail-load"].includes(event.type)) return;
@@ -295,12 +309,20 @@ export class DesktopBrowserGuest extends Component<
                     this.props.browserRefused(failure.refusal);
                     return;
                 }
-                this.tunnelFailure = failure;
+                let { message } = failure;
+                if (failure.refusal !== undefined && this.props.target?.computerId !== undefined) {
+                    this.networkGone = true;
+                    message =
+                        failure.refusal === "computeOffline"
+                            ? t().app.links.computerOffline
+                            : t().app.links.computerChanged;
+                }
+                this.tunnelFailure = { ...failure, message };
                 this.props.browserFailed({
                     code: -111,
                     description: "ERR_TUNNEL_CONNECTION_FAILED",
                     url: failure.url,
-                    message: failure.message,
+                    message,
                 });
             },
         );
@@ -309,12 +331,22 @@ export class DesktopBrowserGuest extends Component<
             if (popup.guestId !== this.element?.getWebContentsId()) return;
             // The app's own link opens on the app's own screen, not in a tab.
             if (this.props.appLinkTake?.(popup.url, "popup")) return;
-            this.props.browserPopupRequested?.(popup.url);
+            if (this.props.browserPopupRequested) this.props.browserPopupRequested(popup.url);
+            // A computer link's page with no tabs beside it goes there itself.
+            else if (this.props.target?.computerId !== undefined)
+                this.controller.browserLoad(popup.url);
         });
         this.networkMissingUnsubscribe = window.happyDesktop?.browserNetworkMissingSubscribe?.(
             (missing) => {
                 if (!this.initialized || this.networkRecoveryUsed) return;
                 if (missing.partition !== this.state.partition) return;
+                if (this.props.target?.computerId !== undefined) {
+                    this.networkGone = true;
+                    if (this.reopened) return;
+                    this.reopened = true;
+                    this.computerReopen(this.navigationUrl ?? this.props.source);
+                    return;
+                }
                 this.networkRecoveryUsed = true;
                 this.networkRecover();
             },
@@ -322,6 +354,7 @@ export class DesktopBrowserGuest extends Component<
         this.statusUnsubscribe = window.happyDesktop?.browserStatusSubscribe((status) => {
             if (!this.initialized) return;
             if (status.guestId !== this.element?.getWebContentsId()) return;
+            this.reopened = false;
             this.status = status;
             void this.statusVerify();
         });
@@ -415,6 +448,11 @@ export class DesktopBrowserGuest extends Component<
         }
         const failed = (error: unknown) => {
             if (generation !== this.proxyGeneration) return;
+            if (target.computerId !== undefined) {
+                // "Try again" asks again, though there is no page to load yet.
+                this.networkGone = true;
+                this.props.browserControllerReady(this.controller);
+            }
             this.props.browserFailed({
                 message: browserIpcMessage(error) ?? t().desktop.browser.proxyFailed,
             });
@@ -428,6 +466,13 @@ export class DesktopBrowserGuest extends Component<
             }
             void desktop.browserLocalProfileOpen().then((partition) => {
                 if (generation === this.proxyGeneration) this.setState({ partition });
+            }, failed);
+            return;
+        }
+        if (target.computerId !== undefined) {
+            void target.networkResolve().then((networkId) => {
+                if (generation === this.proxyGeneration)
+                    this.profileOpen(target.connectionId, networkId, generation, failed);
             }, failed);
             return;
         }
@@ -460,6 +505,14 @@ export class DesktopBrowserGuest extends Component<
         this.profileOpen(target.connectionId, target.networkId, generation, failed);
     }
 
+    /** Opens a computer link's page anew, on whichever network reaches that computer now. */
+    private computerReopen(url: string): void {
+        this.networkGone = false;
+        this.reopenUrl = url;
+        this.props.browserLoadingChanged(true);
+        this.proxyApply();
+    }
+
     private profileOpen(
         connectionId: string | null,
         networkId: string,
@@ -481,7 +534,10 @@ export class DesktopBrowserGuest extends Component<
             ?.browserNetworkProfileOpen?.(
                 artifactId !== undefined
                     ? { connectionId, networkId, artifactId }
-                    : target && target.artifactId === undefined && !target.local
+                    : target &&
+                        target.artifactId === undefined &&
+                        !target.local &&
+                        target.computerId === undefined
                       ? {
                             connectionId,
                             networkId,
@@ -626,7 +682,15 @@ function browserTargetKey(target: BrowserContentTarget | undefined): string {
         target.local
             ? ["local"]
             : target.artifactId === undefined
-              ? ["tab", target.connectionId, target.workspaceId, target.agentId, target.networkId]
+              ? target.computerId !== undefined
+                  ? ["computer", target.connectionId, target.computerId]
+                  : [
+                        "tab",
+                        target.connectionId,
+                        target.workspaceId,
+                        target.agentId,
+                        target.networkId,
+                    ]
               : ["artifact", target.connectionId, target.artifactId, target.networkId],
     );
 }

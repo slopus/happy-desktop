@@ -1422,6 +1422,8 @@ export {
     type HappyAgentFeedPageProps,
 } from "./pages/feed/HappyAgentFeedPage";
 export type { FeedScrollPosition } from "./pages/feed/FeedVirtualList";
+export { ComputerNamesContext } from "./computerNames";
+export { ComputerLinkPage, type ComputerLinkPageProps } from "./pages/links/ComputerLinkPage";
 export {
     HappyAgentServerProjectPage,
     type HappyAgentServerProjectPageProps,

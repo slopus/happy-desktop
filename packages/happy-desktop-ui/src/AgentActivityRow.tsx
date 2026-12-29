@@ -272,7 +272,8 @@ function toolVerb(
         return status === "failed" ? words.failed : active ? words.compacting : words.compacted;
     }
     if (presentation?.type === "search") return active ? words.searching : words.searched;
-    if (presentation?.type === "gen_ui") return active ? words.showing : words.showed;
+    if (presentation?.type === "gen_ui" || presentation?.type === "link")
+        return active ? words.showing : words.showed;
     /* A read that turned out to be a picture still says it read it; every
        other call that presents files is named by what it presented. */
     if (presentation?.type === "media")
@@ -380,6 +381,7 @@ function toolGlyph(
     if (presentation?.type === "fileDiff") return { set: "ionicons", name: "document-outline" };
     if (presentation?.type === "artifact") return { set: "house", name: "package" };
     if (presentation?.type === "space") return { set: "ionicons", name: "layers-outline" };
+    if (presentation?.type === "link") return { set: "house", name: "link" };
     if (presentation?.type === "gen_ui") return { set: "house", name: "image" };
     if (presentation?.type === "page") return { set: "house", name: "globe" };
     if (presentation?.type === "checkout") return { set: "house", name: "repository" };
@@ -1200,6 +1202,9 @@ function AgentToolActivity(props: {
     } else if (presentation?.type === "gen_ui") {
         verb = toolVerb(tool.toolName, tool.status, presentation);
         primaryText = words.subject.ui;
+    } else if (presentation?.type === "link") {
+        verb = toolVerb(tool.toolName, tool.status, presentation);
+        primaryText = presentation.title;
     } else if (presentation?.type === "checkout") {
         verb = toolVerb(tool.toolName, tool.failed ? "failed" : tool.status, presentation);
         primaryText = `${presentation.repository} · ${presentation.branch}`;

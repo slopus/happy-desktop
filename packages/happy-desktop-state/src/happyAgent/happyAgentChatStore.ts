@@ -62,6 +62,7 @@ import {
     happyAgentTranscriptSenderIds,
     type HappyAgentAgentIdentitySource,
 } from "./happyAgentAgentIdentities.js";
+import type { HappyAgentLinksStore } from "../links/linksStore.js";
 import { stickerRefusalMessage } from "../stickers/stickerRead.js";
 import type { HappyAgentSticker } from "../stickers/stickerTypes.js";
 import type {
@@ -1014,6 +1015,8 @@ export interface HappyAgentChatDeps {
     readonly daemonProtocol?: () => number | undefined;
     /** How much of the transcript is shown, followed live; in full when absent. */
     readonly transcriptDisplay?: HappyAgentTranscriptDisplaySource;
+    /** Whether links are drawn, followed live; never when absent. */
+    readonly links?: Pick<HappyAgentLinksStore, "get" | "subscribe">;
 }
 
 /** How much of one conversation's transcript is shown, and word of it changing. */
@@ -1125,6 +1128,7 @@ export function happyAgentChatStoreCreate(
     let sentMessageIds: ReadonlySet<string> = new Set();
     let sentImageBytes = 0;
     const conversationCache = happyAgentConversationCacheCreate();
+    let linksOffered = deps.links?.get().offered === true;
     let transcriptDisplay: HappyAgentTranscriptDisplay = deps.transcriptDisplay?.get() ?? "full";
     /* The agents that sent messages into this transcript, as the window knows
        them. One map is kept while none of them changed, because the projection
@@ -1363,6 +1367,7 @@ export function happyAgentChatStoreCreate(
                       settlingGroupIds: settlingTurnIds,
                       subagents,
                       agentIdentities: senders,
+                      links: linksOffered,
                   });
         const reacted = reactionsApplied(built, connected?.reactions);
         const withHistory: readonly ConversationEntry[] =
@@ -1675,6 +1680,13 @@ export function happyAgentChatStoreCreate(
         const next = deps.transcriptDisplay?.get() ?? "full";
         if (disposed || next === transcriptDisplay) return;
         transcriptDisplay = next;
+        commit();
+    });
+
+    const unsubscribeLinks = deps.links?.subscribe(() => {
+        const next = deps.links?.get().offered === true;
+        if (disposed || next === linksOffered) return;
+        linksOffered = next;
         commit();
     });
 
@@ -2269,6 +2281,7 @@ export function happyAgentChatStoreCreate(
             unsubscribeMutationRejections();
             unsubscribeCatalog?.();
             unsubscribeTranscriptDisplay?.();
+            unsubscribeLinks?.();
             unsubscribeSenders?.();
             storeUnsubscribe();
             listeners.clear();

@@ -60,6 +60,7 @@ function toolSectionCall(
         presentation !== "gen_ui" &&
         presentation !== "artifact" &&
         presentation !== "space" &&
+        presentation !== "link" &&
         presentation !== "page" &&
         tool.brief === undefined &&
         toolCheckoutFailureLines(tool).length === 0

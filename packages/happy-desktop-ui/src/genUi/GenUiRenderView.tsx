@@ -10,6 +10,7 @@ import {
 } from "react";
 import { Button } from "../Button";
 import { CodeBlock } from "../CodeBlock";
+import { ComputerNamesContext } from "../computerNames";
 import { CopyButton } from "../CopyButton";
 import { Lightbox, type LightboxProps } from "../Lightbox";
 import { Modal } from "../Modal";
@@ -132,6 +133,7 @@ const REGULAR_MIN_WIDTH = 560;
 const ALL_ACTIONS: ReadonlySet<GenUiActionType> = new Set([
     "message",
     "open",
+    "open_link",
     "copy",
     "tool",
     "secret",
@@ -238,6 +240,18 @@ function approvalRefused(type: GenUiActionType): string | undefined {
     if (type === "compute_approval") return words.computeApproval;
     return undefined;
 }
+/** Where an `open_link` opens, which its label, an agent's words, need not say. */
+function useLinkWhere(action: GenUiAction | undefined) {
+    const computers = useContext(ComputerNamesContext);
+    if (action?.type !== "open_link") return undefined;
+    const words = t().app.links;
+    const computer = computers?.get(action.link.computerId) ?? words.unknownComputer;
+    return {
+        computer,
+        address: words.addressOnComputer({ address: action.link.url, computer }),
+    };
+}
+
 /** What a decided `compute_approval` button says in place of its label. */
 function computeDecisionLabel(decision: "approved" | "denied"): string {
     const words = t().conversation.genUiRender;
@@ -812,6 +826,7 @@ function ButtonView(props: { node: GenUiButton }) {
     const { node } = props;
     const { press, run, disabled, chosen, supported, result, failure, refusal, refusalClear } =
         useActivation(node.key, node.action, node.group);
+    const linkWhere = useLinkWhere(node.action);
     const chip = node.variant === "chip";
     const refused = node.action && approvalRefused(node.action.type);
     /* A join card's answer says why it was refused in a dialog, so nothing on the card moves. */
@@ -827,7 +842,11 @@ function ButtonView(props: { node: GenUiButton }) {
     const answerGlyph: GenUiIconName | undefined = answer && (answer.approve ? "check" : "x");
     const decided = answer !== undefined && result?.type === "success";
     const decision = decided ? result.approval?.state : undefined;
-    const label = decision ? computeDecisionLabel(decision) : node.label;
+    const label = decision
+        ? computeDecisionLabel(decision)
+        : linkWhere && supported
+          ? `${node.label} · ${linkWhere.computer}`
+          : node.label;
     const reserve = answer
         ? decision
             ? node.label
@@ -870,7 +889,7 @@ function ButtonView(props: { node: GenUiButton }) {
                     ? t().conversation.genUiRender.notSupported
                     : !approval && failed
                       ? failure?.message
-                      : undefined
+                      : linkWhere?.address
             }
             variant={buttonVariants[node.variant]}
             working={press === "pending"}
@@ -943,7 +962,11 @@ function ButtonView(props: { node: GenUiButton }) {
 /* A press without an action draws its child, not tappable. */
 function PressView(props: { node: GenUiPress }) {
     const { node } = props;
-    if (node.action) return <ActivePress action={node.action} node={node} />;
+    const host = useContext(HostContext);
+    const { action } = node;
+    // Without links it is an action this app does not know, which draws no press.
+    if (action && (action.type !== "open_link" || host.supported(action)))
+        return <ActivePress action={action} node={node} />;
     return (
         <div className="gen-ui-press" data-gen-ui-key={node.key} data-role={node.role}>
             {node.children.map((child) => (
@@ -960,6 +983,7 @@ function ActivePress(props: { node: GenUiPress; action: GenUiAction }) {
         props.action,
         node.group,
     );
+    const linkWhere = useLinkWhere(props.action);
     /* The same done mark a button has: for a moment after the action ran, and for good once chosen. */
     const marked = press === "done" || chosen || result?.type === "success";
     return (
@@ -973,7 +997,11 @@ function ActivePress(props: { node: GenUiPress; action: GenUiAction }) {
             data-press={press}
             disabled={disabled}
             onClick={run}
-            title={supported ? failure?.message : t().conversation.genUiRender.notSupported}
+            title={
+                supported
+                    ? (failure?.message ?? linkWhere?.address)
+                    : t().conversation.genUiRender.notSupported
+            }
             type="button"
         >
             <PressMarkContext value={marked}>

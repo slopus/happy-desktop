@@ -2,6 +2,7 @@ import { t } from "happy-desktop-i18n";
 import { useSyncExternalStore } from "react";
 import {
     happyAgentShareSpaceTarget,
+    type HappyAgentComputerLink,
     type HappyAgentSharesStore,
     type HappyAgentViewers,
     type HappyAgentSpaces,
@@ -79,6 +80,8 @@ export interface SpacesProps {
     readonly shares?: HappyAgentSharesStore;
     /** Who else views what this window views; a Space on screen is one of those. */
     readonly viewers?: HappyAgentViewers;
+    /** Opens a link to a computer the reader confirmed in a Space; absent where links are off. */
+    readonly onComputerLinkOpen?: (link: HappyAgentComputerLink) => void;
 }
 
 export function HappyAgentSpacesSurface(props: SpacesProps) {
@@ -252,6 +255,9 @@ function SpaceViewer(props: SpacesProps & { store: HappyAgentSpaceViewerStore })
                     title={viewer.page.title}
                     files={viewer.page.files}
                     request={store.appRequest}
+                    {...(props.onComputerLinkOpen
+                        ? { onComputerLinkOpen: props.onComputerLinkOpen }
+                        : {})}
                 />
             )}
         </HappyAgentSpaceViewer>

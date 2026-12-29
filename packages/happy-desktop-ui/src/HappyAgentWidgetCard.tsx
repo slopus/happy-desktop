@@ -53,7 +53,13 @@ export interface HappyAgentWidgetCardProps {
 
 const NO_ACTIONS: ReadonlySet<GenUiActionType> = new Set();
 /** The only actions a widget's card may hold: it sends no messages and asks for no secrets. */
-const WIDGET_ACTIONS: ReadonlySet<GenUiActionType> = new Set(["open", "copy", "plugin", "billing"]);
+const WIDGET_ACTIONS: ReadonlySet<GenUiActionType> = new Set([
+    "open",
+    "open_link",
+    "copy",
+    "plugin",
+    "billing",
+]);
 
 /**
  * What a widget's buttons can do in a host: the host's own actions, narrowed

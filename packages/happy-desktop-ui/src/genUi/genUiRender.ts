@@ -1,4 +1,5 @@
 import { t } from "happy-desktop-i18n";
+import { happyAgentComputerLinkRead, type HappyAgentComputerLink } from "happy-desktop-state";
 
 /*
  * Gen UI render documents: what the daemon compiles a model's Gen UI document
@@ -224,6 +225,8 @@ export type GenUiClusterSecretPrefill = GenUiClusterSecretCommon &
 export type GenUiAction =
     | { readonly type: "message"; readonly text: string }
     | { readonly type: "open"; readonly url: string }
+    /** Opens a server on one computer; a host without links draws it as it does an unknown action. */
+    | { readonly type: "open_link"; readonly link: HappyAgentComputerLink }
     | { readonly type: "copy"; readonly text: string }
     | {
           readonly type: "tool";
@@ -678,6 +681,14 @@ function action(value: unknown): GenUiAction | undefined {
         case "open": {
             const url = text(source.url);
             return url === undefined ? undefined : { type: "open", url };
+        }
+        case "open_link": {
+            const target = record(source.link);
+            const link =
+                target?.type === "computer"
+                    ? happyAgentComputerLinkRead(target.computerId, target.url)
+                    : undefined;
+            return link && { type: "open_link", link };
         }
         case "copy": {
             const body = text(source.text);

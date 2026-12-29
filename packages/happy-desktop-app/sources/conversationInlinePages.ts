@@ -1,5 +1,6 @@
 import type {
     HappyAgentArtifactId,
+    HappyAgentComputerLink,
     HappyAgentGenUiActions,
     HappyAgentGenUiClusterActions,
     HappyAgentInlineArtifactsSnapshot,
@@ -62,6 +63,8 @@ export function conversationInlinePagesCreate(input: {
     readonly artifactOpen: (artifactId: HappyAgentArtifactId, version?: number) => void;
     readonly spaceOpen?: (spaceId: string, preview: boolean) => void;
     readonly pageOpen: (url: string) => void;
+    /** Given only while the server has links. */
+    readonly linkOpen?: ConversationInlinePages["linkOpen"];
 }): ConversationInlinePages {
     return {
         artifacts: input.artifacts,
@@ -69,6 +72,7 @@ export function conversationInlinePagesCreate(input: {
         artifactOpen: input.artifactOpen,
         ...(input.spaceOpen ? { spaceOpen: input.spaceOpen } : {}),
         pageOpen: input.pageOpen,
+        ...(input.linkOpen ? { linkOpen: input.linkOpen } : {}),
     };
 }
 
@@ -93,6 +97,8 @@ export function genUiInlineHostCreate(input: {
     readonly happyLinkOpen?: (url: string) => void;
     readonly settingsLinks?: Parameters<typeof genUiLinkOpen>[1];
     readonly pluginOpen?: (pluginId: string, installationId?: string) => void;
+    /** Given only while the server has links. */
+    readonly computerLinkOpen?: (link: HappyAgentComputerLink) => void;
     readonly plugins?: GenUiPluginHost;
     readonly results?: GenUiInlineHost["results"];
     readonly secrets?: GenUiSecretHost;
@@ -105,6 +111,7 @@ export function genUiInlineHostCreate(input: {
     if (input.settingsLinks?.has(GEN_UI_BILLING_SETTINGS_PAGE)) supported.push("billing");
     if (messageSend) supported.push("message");
     if (input.pluginOpen) supported.push("plugin");
+    if (input.computerLinkOpen) supported.push("open_link");
     if (input.secrets) supported.push("secret");
     if (input.clusterSecrets) supported.push("cluster_secret");
     if (input.handbook) supported.push("handbook_apply");
@@ -128,6 +135,9 @@ export function genUiInlineHostCreate(input: {
                         input.linkOpen,
                         input.happyLinkOpen,
                     );
+                    return;
+                case "open_link":
+                    input.computerLinkOpen?.(action.link);
                     return;
                 case "copy":
                     await navigator.clipboard.writeText(action.text);

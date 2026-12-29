@@ -6,6 +6,12 @@ export interface SpaceRequest {
     readonly signal: AbortSignal;
 }
 
+/** A link to a computer the reader clicked in the page, as the page wrote it: unread. */
+export interface SpaceLink {
+    readonly url: unknown;
+    readonly computerId: unknown;
+}
+
 const requestHeaders = [
     "accept",
     "content-type",
@@ -79,6 +85,7 @@ function requestRead(value: unknown, signal: AbortSignal): SpaceRequest | undefi
 export function spaceFrameBridge(
     port: MessagePort,
     request: (input: SpaceRequest) => Promise<Response>,
+    linkClicked?: (link: SpaceLink) => void,
 ) {
     const pending = new Set<AbortController>();
     const dispose = () => {
@@ -165,6 +172,8 @@ export function spaceFrameBridge(
     port.onmessage = ({ data, ports }: MessageEvent<unknown>) => {
         if (data === "dispose") dispose();
         else if (ports.length === 1) void serve(ports[0], data);
+        else if (record(data) && record(data.link))
+            linkClicked?.({ url: data.link.url, computerId: data.link.computerId });
     };
     return dispose;
 }

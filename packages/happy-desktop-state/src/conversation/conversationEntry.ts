@@ -6,6 +6,7 @@ import type {
 } from "../artifacts/artifactTypes.js";
 import type { HappyAgentCloudAccountNotice } from "../happyAgent/happyAgentCloudChatAccount.js";
 import type { HappyAgentSpaceResult } from "../spaces/spaceResult.js";
+import type { HappyAgentLink } from "../links/linkRead.js";
 import type { HappyAgentWidgetId } from "../widgets/widgetTypes.js";
 import type { AgentTurnTraceSummary, UserError } from "../types.js";
 import type {
@@ -576,6 +577,15 @@ export type ConversationActivityPresentation =
           /** The title at publication; a surface with live titles prefers those. */
           readonly title: string;
           readonly shows: "latest" | "version";
+      }
+    /** A link the call showed, which opens on the reader's click. */
+    | {
+          readonly type: "link";
+          readonly link: HappyAgentLink;
+          /** What the agent calls it. */
+          readonly title: string;
+          /** The computer it opens on, as it was named when shown. */
+          readonly computerName?: string;
       }
     /** A web page the call asked the chat to show inline, through the agent's network. */
     | {

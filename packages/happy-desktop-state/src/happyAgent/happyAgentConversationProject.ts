@@ -145,6 +145,7 @@ interface ConversationContext {
     readonly subagents: readonly SubagentSummary[];
     readonly sentImages?: HappyAgentConversationInput["sentImages"];
     readonly agentIdentities?: HappyAgentConversationInput["agentIdentities"];
+    readonly links?: boolean;
 }
 
 /**
@@ -189,6 +190,8 @@ export interface HappyAgentConversationInput {
      * Their rows keep the shape they had while the turn ran.
      */
     readonly settlingGroupIds?: ReadonlySet<string>;
+    /** Whether links are drawn (`features.links`); off, a call that shows one is an ordinary call. */
+    readonly links?: boolean;
     /** Children delegated from this session, matched to the call that spawned each. */
     readonly subagents: readonly SubagentSummary[];
     /**
@@ -290,6 +293,7 @@ export function happyAgentConversationProject(
         subagents: input.subagents,
         ...(input.sentImages === undefined ? {} : { sentImages: input.sentImages }),
         ...(input.agentIdentities === undefined ? {} : { agentIdentities: input.agentIdentities }),
+        ...(input.links === undefined ? {} : { links: input.links }),
     };
     const contextStands =
         cache?.context !== undefined && conversationContextEqual(cache.context, context);
@@ -573,6 +577,7 @@ function conversationContextEqual(left: ConversationContext, right: Conversation
         left.showReasoning === right.showReasoning &&
         left.sentImages === right.sentImages &&
         left.agentIdentities === right.agentIdentities &&
+        left.links === right.links &&
         listEqual(left.ephemeral, right.ephemeral, referenceEqual) &&
         setEqual(left.expandedGroupIds, right.expandedGroupIds) &&
         setEqual(left.settlingGroupIds ?? NO_GROUP_IDS, right.settlingGroupIds ?? NO_GROUP_IDS) &&
@@ -1431,7 +1436,7 @@ function happyAgentConnectGroupProject(
                             sequence,
                             activity: {
                                 kind: "tool",
-                                tool: toolProject(element, groupSteered, input.agentIdentities),
+                                tool: toolProject(element, groupSteered, input),
                             },
                             // A call that shows something is part of what its message says.
                             ...(element.messageId !== undefined &&
@@ -1705,7 +1710,7 @@ function happyAgentConnectGroupProject(
             // standing over nothing.
             (entry.kind === "agentActivity" &&
                 (entry.activity.kind === "agentMessage" || entry.forwardedIn === true)) ||
-            // Presented media, Spaces and artifacts are results the reader
+            // Presented media, links, Spaces and artifacts are results the reader
             // can open, even when execution traces are folded. A file edit is a
             // step like any other and folds with the run it belongs to.
             (entry.kind === "agentActivity" &&
@@ -1713,6 +1718,7 @@ function happyAgentConnectGroupProject(
                 (entry.activity.tool.presentation?.type === "media" ||
                     entry.activity.tool.presentation?.type === "gen_ui" ||
                     entry.activity.tool.presentation?.type === "artifact" ||
+                    entry.activity.tool.presentation?.type === "link" ||
                     (entry.activity.tool.presentation?.type === "space" &&
                         spaceLast.get(entry.activity.tool.presentation.space.spaceId) === index) ||
                     entry.activity.tool.presentation?.type === "page")) ||
@@ -1776,12 +1782,13 @@ function happyAgentConnectGroupProject(
             entries[statusIndex] = { ...status, agentTrace: { ...turnTrace, quiet: true } };
         return entries;
     }
-    /* Folded, a Space or artifact stays as the turn's result: its card
+    /* Folded, a Space, artifact or link stays as the turn's result: its card
        alone, while the call that made it is one of the steps folded away. */
     const result = (entry: ConversationEntry): ConversationEntry =>
         entry.kind === "agentActivity" &&
         entry.activity.kind === "tool" &&
         (entry.activity.tool.presentation?.type === "artifact" ||
+            entry.activity.tool.presentation?.type === "link" ||
             entry.activity.tool.presentation?.type === "space")
             ? { ...entry, shownAlone: true }
             : entry;
@@ -1819,7 +1826,7 @@ function messageProject(input: {
 function toolProject(
     element: Extract<ChatElement, { kind: "tool_call" }>,
     groupSteered: boolean,
-    agents: HappyAgentConversationInput["agentIdentities"],
+    input: Pick<HappyAgentConversationInput, "agentIdentities" | "links">,
 ): ConversationToolCall {
     const waitWokeFromInput =
         groupSteered && element.name === "wait_agent" && element.status === "interrupted";
@@ -1843,7 +1850,7 @@ function toolProject(
                           ? {}
                           : { error: element.details.error }),
                       ...(element.details.preview
-                          ? { preview: toolProject(element.details.preview, groupSteered, agents) }
+                          ? { preview: toolProject(element.details.preview, groupSteered, input) }
                           : {}),
                   },
               }
@@ -1864,7 +1871,9 @@ function toolProject(
             ? {}
             : { result: jsonProject(element.resultValue) }),
         failed: element.status === "failed",
-        ...presentationEntry(element.presentation, agents),
+        ...(element.presentation?.kind === "link" && input.links !== true
+            ? {}
+            : presentationEntry(element.presentation, input.agentIdentities)),
         ...(element.checkoutFailures === undefined
             ? {}
             : { checkoutFailures: element.checkoutFailures }),
@@ -2159,6 +2168,15 @@ function presentationProject(
                 artifactType: happyAgentArtifactTypeProject(presentation.artifactType),
                 title: presentation.title,
                 shows: presentation.shows,
+            };
+        case "link":
+            return {
+                type: "link",
+                link: presentation.link,
+                title: presentation.title,
+                ...(presentation.computerName === undefined
+                    ? {}
+                    : { computerName: presentation.computerName }),
             };
         case "page":
             return {

@@ -333,6 +333,7 @@ export interface HappyAgentSession {
     readonly serverProjects: () =>
         | import("happy-desktop-state").HappyAgentServerProjectsStore
         | undefined;
+    readonly links: () => import("happy-desktop-state").HappyAgentLinksStore | undefined;
     readonly taskContents: () => import("happy-desktop-state").HappyAgentTaskContents | undefined;
     /** The reader's feed on this Happy Agent, materialized as its surfaces open. */
     readonly feed: import("happy-desktop-state").HappyAgentFeed;
@@ -1389,6 +1390,7 @@ export function happyAgentConnectionOpen(input: {
                     artifacts: client.artifacts(),
                     spaces: () => client.spaces(),
                     serverProjects: () => client.serverProjects(),
+                    links: () => client.links(),
                     taskContents: () => client.taskContents(),
                     feed: client.feed(),
                     activities: () => client.activities(),

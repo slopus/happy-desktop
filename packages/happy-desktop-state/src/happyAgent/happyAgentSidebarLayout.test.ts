@@ -15,6 +15,7 @@ const layout: HappyAgentSidebarLayout = {
     revision: 3,
     shared: new Map(),
     folders: new Map(),
+    links: new Map(),
     spaces: [
         {
             id: "home",

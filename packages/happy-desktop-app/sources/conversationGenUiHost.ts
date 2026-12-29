@@ -3,6 +3,7 @@ import {
     UserError,
     happyAgentSpaceLinkParse,
     parseHappyUrl,
+    type HappyAgentComputerLink,
     type HappyAgentGenUiActionResult,
     type HappyAgentGenUiSource,
     type HappyAgentSessionId,
@@ -78,6 +79,8 @@ export function conversationGenUiHostCreate(input: {
     readonly happyLinkOpen?: (url: string) => void;
     readonly settingsLinks?: MessageSettingsLinks;
     readonly pluginOpen?: (pluginId: string, installationId?: string) => void;
+    /** Given only while the server has links. */
+    readonly computerLinkOpen?: (link: HappyAgentComputerLink) => void;
     /** Given only where the server saves recorded cards' forms. */
     readonly clusterSecrets?: GenUiClusterSecretHost;
     /** Given only where the server takes owners' answers on join cards. */
@@ -97,6 +100,7 @@ export function conversationGenUiHostCreate(input: {
         : ["open", "copy", "team_computers"];
     if (input.settingsLinks?.has(GEN_UI_BILLING_SETTINGS_PAGE)) supported.push("billing");
     if (input.pluginOpen) supported.push("plugin");
+    if (input.computerLinkOpen) supported.push("open_link");
     if (input.clusterSecrets && input.writable) supported.push("cluster_secret");
     if (input.computeApprovals) supported.push("compute_approval");
     return {
@@ -122,6 +126,9 @@ export function conversationGenUiHostCreate(input: {
                         input.linkOpen,
                         input.happyLinkOpen,
                     );
+                    return;
+                case "open_link":
+                    input.computerLinkOpen?.(action.link);
                     return;
                 case "copy":
                     await navigator.clipboard.writeText(action.text);

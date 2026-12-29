@@ -735,6 +735,12 @@ const serverProjectRoute = createRoute({
     path: "/server-projects/$happyAgentId/$projectId",
 });
 
+/** A link's page on one of a Happy Cloud server's computers. */
+const computerLinkRoute = createRoute({
+    getParentRoute: () => workspaceRoute,
+    path: "/computer-links/$happyAgentId/$computerId/$address",
+});
+
 /**
  * Where a machine's plugins used to be addressed. Plugins live in Settings
  * now, so an old address lands on the same page there.
@@ -1133,6 +1139,7 @@ const routeTree = rootRoute.addChildren([
         feedRoute,
         userProfileRoute,
         serverProjectRoute,
+        computerLinkRoute,
         messagingChannelRoute,
         vaultRoute,
         vaultItemRoute,
@@ -1387,6 +1394,7 @@ function HappyAgentWorkspaceLayout() {
         bugReportCreate: matched.has(bugReportCreateRoute.id),
         userProfile: matched.has(userProfileRoute.id),
         serverProject: matched.has(serverProjectRoute.id),
+        computerLink: matched.has(computerLinkRoute.id),
     };
     // The router is constructed before RouterProvider supplies the real context,
     // so the very first render of a deep-linked URL can arrive with an empty
@@ -1619,6 +1627,17 @@ function HappyAgentWorkspaceLayout() {
                 void navigate({
                     params: { happyAgentId, projectId },
                     to: "/server-projects/$happyAgentId/$projectId",
+                })
+            }
+            {...(shows.computerLink &&
+            params.computerId !== undefined &&
+            params.address !== undefined
+                ? { computerLink: { computerId: params.computerId, address: params.address } }
+                : {})}
+            onComputerLinkOpen={(happyAgentId, { computerId, url }) =>
+                void navigate({
+                    params: { address: url, computerId, happyAgentId },
+                    to: "/computer-links/$happyAgentId/$computerId/$address",
                 })
             }
             onUserProfileOpen={(happyAgentId, userId) =>

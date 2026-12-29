@@ -1,3 +1,4 @@
+import { happyAgentLinkRead, type HappyAgentLink } from "../links/linkRead.js";
 import { happyAgentEntityAvatarProject } from "./happyAgentEntityIcon.js";
 import type { HappyAgentEntityIcon } from "./happyAgentTypes.js";
 
@@ -31,8 +32,8 @@ export type HappyAgentSidebarNavItem =
  * What one sidebar entry stands for, by the server's own ID for it: a bot, a
  * task, a channel or direct message, an automaton, a Happy Space, a widget
  * (drawn as its live card), a project, an artifact, a vault, a subtask's
- * conversation, one of the app's own pages, a split of two of them, or a
- * folder of several.
+ * conversation, one of the app's own pages, a link the reader keeps, a split
+ * of two of them, or a folder of several.
  */
 export type HappyAgentSidebarItemKey =
     | `nav:${HappyAgentSidebarNavItem}`
@@ -50,18 +51,23 @@ export type HappyAgentSidebarItemKey =
     | `vault:${string}`
     /** A conversation that is no bot's, task's or other entry's own: a subtask's or a helper's. */
     | `agent:${string}`
+    | HappyAgentSidebarLinkKey
     | HappyAgentSidebarSplitKey
     | HappyAgentSidebarFolderKey;
 
 /**
  * What the person opened, as a visit names it (`POST /v0/sidebar/entries/open`
- * without a space): any item an entry can stand for but a split. The server
- * makes an `agent:` of a root conversation its own entry's.
+ * without a space): any item an entry can stand for but a split, or a link,
+ * whose opening is no visit. The server makes an `agent:` of a root
+ * conversation its own entry's.
  */
 export type HappyAgentSidebarVisitKey = Exclude<
     HappyAgentSidebarItemKey,
-    HappyAgentSidebarSplitKey
+    HappyAgentSidebarSplitKey | HappyAgentSidebarLinkKey
 >;
+
+/** The entry a link stands as, by the link's ID (`features.links`). */
+export type HappyAgentSidebarLinkKey = `link:${string}`;
 
 /** The entry two items joined side by side stand as, by the split's ID. */
 export type HappyAgentSidebarSplitKey = `split:${string}`;
@@ -81,6 +87,7 @@ const ITEM_KEY_KINDS = [
     "artifact",
     "vault",
     "agent",
+    "link",
     "split",
     "folder",
 ] as const;
@@ -161,6 +168,23 @@ export function happyAgentSidebarSplitKey(splitId: string): HappyAgentSidebarSpl
 /** The ID of the split a key names, or undefined for any other item. */
 export function happyAgentSidebarSplitIdOf(key: HappyAgentSidebarItemKey): string | undefined {
     return key.startsWith("split:") ? key.slice("split:".length) : undefined;
+}
+
+/** A link in the reader's own sidebar, seen by nobody else. An agent placed it, and wrote its title. */
+export interface HappyAgentSidebarLink {
+    readonly id: string;
+    readonly title: string;
+    readonly link: HappyAgentLink;
+}
+
+/** The entry key a link stands under. */
+export function happyAgentSidebarLinkKey(linkId: string): HappyAgentSidebarLinkKey {
+    return `link:${linkId}`;
+}
+
+/** The ID of the link a key names, or undefined for any other item. */
+export function happyAgentSidebarLinkIdOf(key: HappyAgentSidebarItemKey): string | undefined {
+    return key.startsWith("link:") ? key.slice("link:".length) : undefined;
 }
 
 /**
@@ -252,6 +276,8 @@ export interface HappyAgentSidebarLayout {
     readonly shared: ReadonlyMap<HappyAgentSidebarItemKey, HappyAgentSidebarShared>;
     /** Every folder that stands in one of the reader's spaces, by its ID. */
     readonly folders: ReadonlyMap<string, HappyAgentSidebarFolder>;
+    /** Every link in the reader's sidebar, by its ID. */
+    readonly links: ReadonlyMap<string, HappyAgentSidebarLink>;
 }
 
 /**
@@ -367,6 +393,14 @@ function folderRead(endpoint: string, value: unknown): HappyAgentSidebarFolder |
     };
 }
 
+/** A link as the server lists it; one of a type this app cannot open is still an entry. */
+function linkRead(value: unknown): HappyAgentSidebarLink | undefined {
+    const link = recordOf(value);
+    return typeof link?.id === "string" && link.id !== "" && typeof link.title === "string"
+        ? { id: link.id, title: link.title, link: happyAgentLinkRead(link.link) }
+        : undefined;
+}
+
 const byKey = <T extends { readonly orderKey: string }>(a: T, b: T): number =>
     a.orderKey < b.orderKey ? -1 : a.orderKey > b.orderKey ? 1 : 0;
 
@@ -433,6 +467,12 @@ export function happyAgentSidebarLayoutRead(
         const folder = folderRead(endpoint, candidate);
         if (folder) folders.set(folder.id, folder);
     }
+    // A server without links, or with them off, lists none.
+    const links = new Map<string, HappyAgentSidebarLink>();
+    for (const candidate of Array.isArray(record.links) ? record.links : []) {
+        const link = linkRead(candidate);
+        if (link) links.set(link.id, link);
+    }
     const placed = new Map<string, { item: HappyAgentSidebarItemKey; orderKey: string }[]>();
     const shared = new Map<HappyAgentSidebarItemKey, HappyAgentSidebarShared>();
     for (const candidate of record.entries) {
@@ -459,6 +499,9 @@ export function happyAgentSidebarLayoutRead(
         // An entry of a folder this read does not describe names nothing to draw either.
         const folderId = happyAgentSidebarFolderIdOf(item);
         if (folderId !== undefined && !folders.has(folderId)) continue;
+        // Nor does one of a link it does not describe.
+        const linkId = happyAgentSidebarLinkIdOf(item);
+        if (linkId !== undefined && !links.has(linkId)) continue;
         // An entry of a widget this read does not hold has nowhere to stand.
         if (entry.widgetId !== null && widgetSpaces.get(entry.widgetId) !== entry.spaceId) continue;
         const place = `${entry.spaceId}\u0000${entry.widgetId ?? ""}`;
@@ -481,6 +524,7 @@ export function happyAgentSidebarLayoutRead(
         revision: record.revision,
         shared,
         folders,
+        links,
         spaces: spaces.map((space) => ({
             id: space.id,
             name: space.name,
@@ -630,6 +674,8 @@ export type HappyAgentSidebarOp =
           /** The new leading item's share of the width. */
           readonly ratio: number;
       }
+    /** Deletes a link everywhere it stands. */
+    | { readonly kind: "linkDelete"; readonly linkId: string }
     /** Separates a split: its leading item takes its place, the trailing one right after it. */
     | { readonly kind: "splitRemove"; readonly spaceId: string; readonly splitId: string }
     | {
@@ -1164,12 +1210,36 @@ function spacesOpApply(
                     hidden: [...space.hidden, op.item],
                 };
             });
+        case "linkDelete": {
+            if (!layout.links.has(op.linkId)) return layout;
+            const key = happyAgentSidebarLinkKey(op.linkId);
+            const links = new Map(layout.links);
+            links.delete(op.linkId);
+            const folder = [...layout.folders.values()].find((held) => held.items.includes(key));
+            return {
+                ...layout,
+                links,
+                ...(folder
+                    ? {
+                          folders: foldersChanged(layout.folders, folder.id, (items) =>
+                              items.filter((item) => item !== key),
+                          ),
+                      }
+                    : {}),
+                spaces: spaces.map((space) => spaceLeft(space, key)),
+            };
+        }
         case "itemOpen":
             return spaceChange(op.spaceId, (space) => spaceOpened(space, layout.folders, op.item));
         case "itemVisit": {
             // What is no sidebar item, the server ignores.
             const item = happyAgentSidebarItemKeyRead(op.item);
-            if (item === undefined || happyAgentSidebarSplitIdOf(item) !== undefined) return layout;
+            if (
+                item === undefined ||
+                happyAgentSidebarSplitIdOf(item) !== undefined ||
+                happyAgentSidebarLinkIdOf(item) !== undefined
+            )
+                return layout;
             // A widget and the Widgets page are never placed by a visit, and a conversation only
             // where nothing above it stands, which the server alone knows: drawn before its
             // answer, a subtask opened under its task would come and go again.
@@ -1188,6 +1258,8 @@ function spacesOpApply(
                     happyAgentSidebarSplitIdOf(op.onto) !== undefined ||
                     happyAgentSidebarFolderIdOf(op.item) !== undefined ||
                     happyAgentSidebarFolderIdOf(op.onto) !== undefined ||
+                    happyAgentSidebarLinkIdOf(op.item) !== undefined ||
+                    happyAgentSidebarLinkIdOf(op.onto) !== undefined ||
                     happyAgentSidebarSplitOf(held, op.onto) !== undefined
                 )
                     return undefined;
@@ -1409,6 +1481,12 @@ export function happyAgentSidebarOpRequest(
                 method: "POST",
                 path: `${folder(op.folderId)}/items/remove`,
                 body: { item: op.item, spaceId: idOf(op.spaceId), mutationId },
+            };
+        case "linkDelete":
+            return {
+                method: "DELETE",
+                path: `v0/sidebar/links/${encodeURIComponent(op.linkId)}`,
+                body: { mutationId },
             };
         case "folderDelete":
             return { method: "DELETE", path: folder(op.folderId), body: { mutationId } };

@@ -13,6 +13,7 @@ import type { ConversationGenUiImage } from "../conversation/conversationEntry.j
 import { conversationStickerRead, happyAgentStickerImagePath } from "../stickers/stickerRead.js";
 import type { HappyAgentWidgetId } from "../widgets/widgetTypes.js";
 import { happyAgentSpaceResultRead } from "../spaces/spaceResult.js";
+import { happyAgentLinkRead } from "../links/linkRead.js";
 import { happyAgentToolCheckoutsRead } from "../happyAgent/happyAgentCheckoutsStore.js";
 import { happyAgentCloudAccountNoticeRead } from "../happyAgent/happyAgentCloudChatAccount.js";
 import { gitSnapshotProject, type GitSnapshotState } from "./gitSnapshotState.js";
@@ -2674,6 +2675,13 @@ function projectToolPresentation(
                 artifactType: presentation.artifactType,
                 title: presentation.title,
                 shows: presentation.shows === "latest" ? "latest" : "version",
+            };
+        case "link":
+            return {
+                kind: "link",
+                link: happyAgentLinkRead(presentation.link),
+                title: presentation.title,
+                ...(presentation.computerName ? { computerName: presentation.computerName } : {}),
             };
         case "page":
             return {

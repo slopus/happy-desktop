@@ -35,14 +35,15 @@
     }
 
     const blob = (bytes, type) => URL.createObjectURL(new Blob([bytes], { type }));
-    host.onmessage = async ({ data: { files, style, lexer, insets } }) => {
+    host.onmessage = async ({ data: { files, style, lexer, insets, links } }) => {
         let liveTheme;
         const applyInsets = (root) => {
             for (const edge of ["top", "right", "bottom", "left"])
                 root.style.setProperty(`--happy-inset-${edge}`, `${insets[edge]}px`);
         };
         host.onmessage = ({ data }) => {
-            if (data.insets) {
+            if (data.links !== undefined) links = data.links;
+            else if (data.insets) {
                 insets = data.insets;
                 if (liveTheme) {
                     applyInsets(document.documentElement);
@@ -204,6 +205,29 @@
         // execute with their normal ordering and DOMContentLoaded semantics.
         document.open();
         addEventListener("pagehide", () => host.postMessage("dispose"), { once: true });
+        // A link to a server on a computer is the app's to open, and the app asks
+        // the reader first. The page is told nothing: not that, nor any answer.
+        const linkClick = (event) => {
+            if (!links || !event.isTrusted || event.button > 1) return;
+            const anchor = event
+                .composedPath()
+                .find(
+                    (node) => node instanceof HTMLAnchorElement || node instanceof HTMLAreaElement,
+                );
+            if (!anchor?.href) return;
+            const computerId = anchor.getAttribute("data-happy-computer");
+            const url = URL.parse(anchor.href);
+            if (
+                computerId === null &&
+                (url?.origin === location.origin ||
+                    !["localhost", "127.0.0.1", "[::1]"].includes(url?.hostname))
+            )
+                return;
+            event.preventDefault();
+            host.postMessage({ link: { url: anchor.href, computerId } });
+        };
+        addEventListener("click", linkClick, true);
+        addEventListener("auxclick", linkClick, true);
         // The SDK lazily installs its optional components using script.src.
         for (const element of [
             HTMLScriptElement,

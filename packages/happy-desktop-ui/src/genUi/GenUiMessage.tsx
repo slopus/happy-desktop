@@ -111,6 +111,7 @@ function formHostOf(
 const ACTIONS: ReadonlySet<GenUiActionType> = new Set([
     "message",
     "open",
+    "open_link",
     "copy",
     "plugin",
     "billing",

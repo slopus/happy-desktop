@@ -391,6 +391,18 @@ export const pagePresentationSchema = Type.Object({
 /** A legacy inline web page. New live pages use `ArtifactPresentation` and the artifact's `live`. */
 export type PagePresentation = Static<typeof pagePresentationSchema>;
 
+/**
+ * A link a `show_link` call showed, while the server's `links` flag is on. `link` is read apart,
+ * so that a type this app does not know fails no message.
+ */
+export const linkPresentationSchema = Type.Object({
+    type: Type.Literal("link"),
+    link: Type.Unknown(),
+    title: Type.String(),
+    /** The name of the computer it opens on, when it was shown. */
+    computerName: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+});
+
 /** One question a `request_user_input` call asked, as the person was shown it. */
 export const userInputPresentationQuestionSchema = Type.Object({
     id: Type.String({ minLength: 1, maxLength: 128 }),
@@ -453,6 +465,7 @@ export const toolPresentationSchema = Type.Union([
     genUiPresentationSchema,
     artifactPresentationSchema,
     pagePresentationSchema,
+    linkPresentationSchema,
     userInputPresentationSchema,
     legacyToolPresentationSchema,
 ]);

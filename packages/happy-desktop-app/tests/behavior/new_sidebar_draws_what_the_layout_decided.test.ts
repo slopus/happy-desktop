@@ -40,6 +40,7 @@ const space = (patch: Partial<HappyAgentSidebarSpace>): HappyAgentSidebarLayoutS
         shared: new Map(),
         splitsOffered: true,
         folders: new Map(),
+        links: new Map(),
         foldersOffered: false,
         folderSharesOffered: false,
         folderAvatarsOffered: false,

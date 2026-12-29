@@ -50,7 +50,7 @@ export interface MemoryEntityPanelProps {
 
 const NO_ACTIONS: ReadonlySet<GenUiActionType> = new Set();
 /** A card about memory only opens links and copies; it sends nothing. */
-const CARD_ACTIONS: ReadonlySet<GenUiActionType> = new Set(["open", "copy"]);
+const CARD_ACTIONS: ReadonlySet<GenUiActionType> = new Set(["open", "open_link", "copy"]);
 const MISSING_FILE = "data:,";
 /** How many changes the history shows before the reader asks for the rest. */
 const HISTORY_SHOWN = 12;

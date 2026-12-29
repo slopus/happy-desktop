@@ -147,6 +147,16 @@ export type HappyAgentRoute =
           readonly kind: "serverProject";
           readonly happyAgentId: string;
           readonly projectId: string;
+      }
+    /**
+     * A link's page on one of a Happy Cloud server's computers. Being here
+     * loads nothing: the page opens only once the reader has clicked the link.
+     */
+    | {
+          readonly kind: "computerLink";
+          readonly happyAgentId: string;
+          readonly computerId: string;
+          readonly address: string;
       };
 
 /** The place a window opens on before it has been anywhere. */
@@ -256,6 +266,8 @@ export function happyAgentRoutePath(route: HappyAgentRoute): string {
             return `/people/${part(route.happyAgentId)}/${part(route.userId)}`;
         case "serverProject":
             return `/server-projects/${part(route.happyAgentId)}/${part(route.projectId)}`;
+        case "computerLink":
+            return `/computer-links/${part(route.happyAgentId)}/${part(route.computerId)}/${part(route.address)}`;
     }
 }
 
@@ -412,6 +424,10 @@ export function happyAgentRoutePathParse(pathname: string): HappyAgentRoute | un
         case "server-projects":
             return first !== undefined && second !== undefined && segments.length === 3
                 ? { kind: "serverProject", happyAgentId: first, projectId: second }
+                : undefined;
+        case "computer-links":
+            return first && second && third && segments.length === 4
+                ? { kind: "computerLink", happyAgentId: first, computerId: second, address: third }
                 : undefined;
         case "settings":
             if (first === undefined) return { kind: "settings" };
@@ -702,6 +718,14 @@ export function happyAgentRouteParse(value: unknown): HappyAgentRoute | undefine
             const projectId = fieldOf(record, "projectId");
             return happyAgentId && projectId
                 ? { kind: "serverProject", happyAgentId, projectId }
+                : undefined;
+        }
+        case "computerLink": {
+            const happyAgentId = fieldOf(record, "happyAgentId");
+            const computerId = fieldOf(record, "computerId");
+            const address = fieldOf(record, "address");
+            return happyAgentId && computerId && address
+                ? { kind: "computerLink", happyAgentId, computerId, address }
                 : undefined;
         }
         default:

@@ -3,6 +3,7 @@ import type {
     ConversationEntry,
     HappyAgentArtifactId,
     HappyAgentInlineArtifactsSnapshot,
+    HappyAgentLink,
 } from "happy-desktop-state";
 import { Icon } from "./Icon";
 import type { InlinePageProps } from "./InlinePage";
@@ -31,6 +32,8 @@ export interface ConversationInlinePages {
     spaceOpen?(spaceId: string, preview: boolean): void;
     /** Opens a web page beside the conversation. */
     pageOpen(url: string): void;
+    /** Opens a link the conversation showed. `computerName` is what its card calls the computer. */
+    linkOpen?(link: Exclude<HappyAgentLink, { type: "other" }>, computerName?: string): void;
 }
 
 /** One row's artifact: its geometry for the row model and the props that draw it. */
@@ -103,6 +106,54 @@ export function conversationInlinePage(
                     openAriaLabel: words.actionTitle({ action, title }),
                     onOpen: () => open(space.spaceId, space.preview),
                     "data-testid": "conversation-inline-space",
+                },
+                onHeightChange: (next) => local.heightSet(rowKey, next),
+            },
+        };
+    }
+    if (presentation?.type === "link") {
+        const { link, computerName } = presentation;
+        const open = pages.linkOpen;
+        const words = t().app.links;
+        const action = t().common.action.open;
+        const title = presentation.title.trim() || words.untitled;
+        const glyph = <Icon name={link.type === "computer" ? "computer" : "globe"} size={20} />;
+        const geometry: InlinePageGeometry = {
+            placement: "card",
+            ...(entry.shownAlone ? { alone: true } : {}),
+        };
+        return {
+            geometry,
+            props: {
+                title,
+                glyph,
+                geometry,
+                card: {
+                    title,
+                    glyph,
+                    // The agent wrote the title, so the card itself says where it goes.
+                    meta:
+                        link.type === "other"
+                            ? [words.unsupported]
+                            : link.type === "computer"
+                              ? [
+                                    words.onComputer({
+                                        computer: computerName ?? words.unknownComputer,
+                                    }),
+                                    link.url,
+                                ]
+                              : [link.url],
+                    ...(link.type === "other" || !open
+                        ? {}
+                        : {
+                              openLabel: action,
+                              openAriaLabel: t().conversation.inlinePages.actionTitle({
+                                  action,
+                                  title,
+                              }),
+                              onOpen: () => open(link, computerName),
+                          }),
+                    "data-testid": "conversation-inline-link",
                 },
                 onHeightChange: (next) => local.heightSet(rowKey, next),
             },

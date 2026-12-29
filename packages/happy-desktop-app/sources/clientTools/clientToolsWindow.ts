@@ -585,6 +585,7 @@ function viewOf(route: HappyAgentRoute, session: AppHappyAgentSession): HappyAge
         case "automations":
         case "automaton":
         case "blueprint":
+        case "computerLink":
         case "inbox":
         case "memory":
         case "pipeline":

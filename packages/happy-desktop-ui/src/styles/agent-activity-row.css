@@ -609,7 +609,8 @@
    the focused tool's trailing inset would move its action when traces fold. */
 .happy-message--activity-lead
     .happy-agent-activity-row[data-treatment="focused"]:has(
-        .happy-agent-activity[data-presentation="space"] > .happy-artifact-card
+        .happy-agent-activity:is([data-presentation="space"], [data-presentation="link"])
+            > .happy-artifact-card
     ) {
     padding-right: 0;
 }

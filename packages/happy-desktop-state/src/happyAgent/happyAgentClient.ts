@@ -282,6 +282,7 @@ import {
     type HappyAgentServerProjectsOrderPersistence,
     type HappyAgentServerProjectsStore,
 } from "../serverProjects/serverProjectsStore.js";
+import { happyAgentLinksStoreCreate, type HappyAgentLinksStore } from "../links/linksStore.js";
 import {
     happyAgentSandboxesStoreCreate,
     type HappyAgentSandboxesStore,
@@ -640,6 +641,8 @@ export interface HappyAgentWorkspaceClient {
      * a Happy Agent daemon's own projects, its folders and repositories.
      */
     serverProjects(): HappyAgentServerProjectsStore | undefined;
+    /** Whether links are drawn here, and how one opens. Undefined on a Happy Agent daemon. */
+    links(): HappyAgentLinksStore | undefined;
     /**
      * The documents and todo lists that tasks of a Happy Cloud server hold,
      * and whether it shows them; undefined anywhere else.
@@ -1562,6 +1565,7 @@ export function happyAgentWorkspaceClientCreate(
     let tunnelsStore: HappyAgentTunnelsStore | undefined;
     let sandboxesStore: HappyAgentSandboxesStore | undefined;
     let serverProjectsStore: HappyAgentServerProjectsStore | undefined;
+    let linksStore: HappyAgentLinksStore | undefined;
     // Cloud includes the same effective settings in bootstrap and GET /v0/config.
     const configFollow = (listener: (config: DaemonConfig) => void) => {
         const stop = deps.connection.configSubscribe(listener);
@@ -2621,6 +2625,17 @@ export function happyAgentWorkspaceClientCreate(
             });
             return serverProjectsStore;
         },
+        links() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            linksStore ??= happyAgentLinksStoreCreate({
+                configFollow,
+                request,
+                sync: deps.connection.sync,
+            });
+            return linksStore;
+        },
         taskContents: () => taskContentsHost()?.store,
         taskContentsWriter: () => taskContentsHost()?.writer,
         cloudDevices() {
@@ -3353,6 +3368,7 @@ export function happyAgentWorkspaceClientCreate(
                             ? (event) => deps.chatOutput?.(sessionId, event)
                             : undefined,
                         transcriptDisplay: automataTranscriptDisplay(sessionId),
+                        links: workspace.links(),
                     };
                     const store = happyAgentChatStoreCreate(sessionId, chatDeps);
                     const current = chats.get(sessionId);
@@ -3498,6 +3514,8 @@ export function happyAgentWorkspaceClientCreate(
             sandboxesStore = undefined;
             serverProjectsStore?.[Symbol.dispose]();
             serverProjectsStore = undefined;
+            linksStore?.[Symbol.dispose]();
+            linksStore = undefined;
             taskContents?.store[Symbol.dispose]();
             taskContents = undefined;
             cloudDevicesStore?.[Symbol.dispose]();

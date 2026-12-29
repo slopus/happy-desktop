@@ -101,6 +101,20 @@ export type BrowserContentTarget =
           readonly networkId?: string;
           readonly artifactId?: undefined;
           readonly local?: undefined;
+          readonly computerId?: undefined;
+      }
+    /**
+     * A page a link opened on one computer, through whichever network reaches
+     * that computer now. `networkResolve` asks for it, on every open and again
+     * once it is gone; it rejects with words for the person.
+     */
+    | {
+          readonly connectionId: string | null;
+          readonly computerId: string;
+          networkResolve(): Promise<string>;
+          readonly networkId?: undefined;
+          readonly artifactId?: undefined;
+          readonly local?: undefined;
       }
     /**
      * A page in the person's own profile: loaded directly from this computer,
@@ -112,6 +126,7 @@ export type BrowserContentTarget =
           readonly local: true;
           readonly artifactId?: undefined;
           readonly networkId?: undefined;
+          readonly computerId?: undefined;
       }
     /**
      * A live artifact's page, on the network the artifact was made on, through
@@ -123,6 +138,7 @@ export type BrowserContentTarget =
           readonly artifactId: string;
           readonly networkId: string;
           readonly local?: undefined;
+          readonly computerId?: undefined;
           /**
            * The agent asked again for the network when Happy Agent no longer
            * knows it; the page is retried only if that agent names the same

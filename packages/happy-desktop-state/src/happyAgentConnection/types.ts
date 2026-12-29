@@ -70,6 +70,7 @@ import type { LinkPreviewReadsWriter } from "../linkPreviews/linkPreviewsStore.j
 import type { UserEnvironmentReport } from "./userEnvironment.js";
 import type { UserProfile } from "./userProfiles.js";
 import type { HappyAgentSpaceResult } from "../spaces/spaceResult.js";
+import type { HappyAgentLink } from "../links/linkRead.js";
 import type {
     HappyAgentCheckoutFailure,
     HappyAgentCheckoutResult,
@@ -182,6 +183,7 @@ export type ToolPresentation =
           /** Set when the card is a presented widget: the snapshot stands for the live one. */
           widget?: ConversationGenUiWidget;
       }
+    | { kind: "link"; link: HappyAgentLink; title: string; computerName?: string }
     | {
           kind: "page";
           url: string;

@@ -13,15 +13,16 @@ export const messageCheck = (() => {
     const local_6 = /^(.*)$/;
     const local_7 = /^(.*)$/;
     const local_8 = /^(.*)$/;
-    const local_9 = /^(?=.*\S)[^\x00-\x1f\x7f]+$/;
-    const local_10 = /^(.*)$/;
+    const local_9 = /^(.*)$/;
+    const local_10 = /^(?=.*\S)[^\x00-\x1f\x7f]+$/;
     const local_11 = /^(.*)$/;
     const local_12 = /^(.*)$/;
-    const local_13 = /^[a-z][a-z0-9]*$/;
-    const local_14 = /^ext_[a-z0-9]{1,64}$/;
-    const local_15 = /^(.*)$/;
-    const local_16 = /^[a-z][a-z0-9]*$/;
+    const local_13 = /^(.*)$/;
+    const local_14 = /^[a-z][a-z0-9]*$/;
+    const local_15 = /^ext_[a-z0-9]{1,64}$/;
+    const local_16 = /^(.*)$/;
     const local_17 = /^[a-z][a-z0-9]*$/;
+    const local_18 = /^[a-z][a-z0-9]*$/;
     function check_message5(value) {
         return (
             Array.isArray(value) &&
@@ -271,7 +272,7 @@ export const messageCheck = (() => {
                                 !(value instanceof Date) &&
                                 !(value instanceof Uint8Array) &&
                                 Object.entries(value).every(([key, value]) =>
-                                    local_12.test(key) ? true : true,
+                                    local_13.test(key) ? true : true,
                                 ))
                         )
                     ) {
@@ -670,6 +671,39 @@ export const messageCheck = (() => {
                 typeof value["document"]["root"] === "string" &&
                 value["document"]["root"].length <= 256 &&
                 value["document"]["root"].length >= 1 &&
+                (value["document"]["viewers"] !== undefined
+                    ? typeof value["document"]["viewers"] === "object" &&
+                      value["document"]["viewers"] !== null &&
+                      !Array.isArray(value["document"]["viewers"]) &&
+                      !(value["document"]["viewers"] instanceof Date) &&
+                      !(value["document"]["viewers"] instanceof Uint8Array) &&
+                      Object.entries(value["document"]["viewers"]).every(([key, value]) =>
+                          local_6.test(key)
+                              ? Array.isArray(value) &&
+                                ((array) => {
+                                    for (const value of array)
+                                        if (
+                                            !(
+                                                typeof value === "object" &&
+                                                value !== null &&
+                                                !Array.isArray(value) &&
+                                                typeof value["file"] === "string" &&
+                                                Number.isFinite(value["width"]) &&
+                                                Number.isFinite(value["height"]) &&
+                                                typeof value["thumbhash"] === "string" &&
+                                                typeof value["alt"] === "string" &&
+                                                (value["caption"] !== undefined
+                                                    ? typeof value["caption"] === "string"
+                                                    : true)
+                                            )
+                                        ) {
+                                            return false;
+                                        }
+                                    return true;
+                                })(value)
+                              : true,
+                      )
+                    : true) &&
                 typeof value["document"]["elements"] === "object" &&
                 value["document"]["elements"] !== null &&
                 !Array.isArray(value["document"]["elements"]) &&
@@ -678,7 +712,7 @@ export const messageCheck = (() => {
                 Object.getOwnPropertyNames(value["document"]["elements"]).length >= 1 &&
                 Object.getOwnPropertyNames(value["document"]["elements"]).length <= 4000 &&
                 Object.entries(value["document"]["elements"]).every(([key, value]) =>
-                    local_6.test(key)
+                    local_7.test(key)
                         ? typeof value === "object" &&
                           value !== null &&
                           !Array.isArray(value) &&
@@ -691,7 +725,7 @@ export const messageCheck = (() => {
                           !(value["props"] instanceof Date) &&
                           !(value["props"] instanceof Uint8Array) &&
                           Object.entries(value["props"]).every(([key, value]) =>
-                              local_7.test(key) ? true : true,
+                              local_8.test(key) ? true : true,
                           ) &&
                           (value["children"] !== undefined
                               ? Array.isArray(value["children"]) &&
@@ -718,7 +752,7 @@ export const messageCheck = (() => {
                                 !(value["slots"] instanceof Uint8Array) &&
                                 Object.getOwnPropertyNames(value["slots"]).length <= 16 &&
                                 Object.entries(value["slots"]).every(([key, value]) =>
-                                    local_8.test(key)
+                                    local_9.test(key)
                                         ? Array.isArray(value) &&
                                           value.length <= 4000 &&
                                           ((array) => {
@@ -800,7 +834,7 @@ export const messageCheck = (() => {
                 typeof value["title"] === "string" &&
                 value["title"].length <= 256 &&
                 value["title"].length >= 1 &&
-                local_9.test(value["title"]) &&
+                local_10.test(value["title"]) &&
                 (value["shows"] !== undefined
                     ? value["shows"] === "latest" || value["shows"] === "version"
                     : true)) ||
@@ -818,6 +852,16 @@ export const messageCheck = (() => {
                     value["display"] === "inline_expanded" ||
                     value["display"] === "side" ||
                     value["display"] === null)) ||
+            (typeof value === "object" &&
+                value !== null &&
+                !Array.isArray(value) &&
+                value["type"] === "link" &&
+                true &&
+                "link" in value &&
+                typeof value["title"] === "string" &&
+                (value["computerName"] !== undefined
+                    ? typeof value["computerName"] === "string" || value["computerName"] === null
+                    : true)) ||
             (typeof value === "object" &&
                 value !== null &&
                 !Array.isArray(value) &&
@@ -878,7 +922,7 @@ export const messageCheck = (() => {
                 !(value["answers"] instanceof Date) &&
                 !(value["answers"] instanceof Uint8Array) &&
                 Object.entries(value["answers"]).every(([key, value]) =>
-                    local_10.test(key)
+                    local_11.test(key)
                         ? Array.isArray(value) &&
                           value.length <= 33 &&
                           ((array) => {
@@ -906,7 +950,7 @@ export const messageCheck = (() => {
                 !(value instanceof Date) &&
                 !(value instanceof Uint8Array) &&
                 Object.entries(value).every(([key, value]) =>
-                    local_11.test(key) ? true : true,
+                    local_12.test(key) ? true : true,
                 )) ||
             (typeof value === "object" &&
                 value !== null &&
@@ -923,6 +967,7 @@ export const messageCheck = (() => {
                     value["type"] === "gen_ui" ||
                     value["type"] === "artifact" ||
                     value["type"] === "page" ||
+                    value["type"] === "link" ||
                     value["type"] === "user_input" ||
                     value["type"] === "ui" ||
                     value["type"] === "quick_replies"
@@ -1676,11 +1721,11 @@ export const messageCheck = (() => {
                 ? (typeof value["userId"] === "string" &&
                       value["userId"].length <= 32 &&
                       value["userId"].length >= 2 &&
-                      local_13.test(value["userId"])) ||
+                      local_14.test(value["userId"])) ||
                   (typeof value["userId"] === "string" &&
                       value["userId"].length <= 68 &&
                       value["userId"].length >= 5 &&
-                      local_14.test(value["userId"]))
+                      local_15.test(value["userId"]))
                 : true) &&
             (value["external"] !== undefined ? value["external"] === true : true)
         );
@@ -1729,7 +1774,7 @@ export const messageCheck = (() => {
                       !(value["clientMetadata"] instanceof Date) &&
                       !(value["clientMetadata"] instanceof Uint8Array) &&
                       Object.entries(value["clientMetadata"]).every(([key, value]) =>
-                          local_15.test(key) ? check_T3(value) : true,
+                          local_16.test(key) ? check_T3(value) : true,
                       )
                     : true) &&
                 (value["quote"] !== undefined
@@ -1742,7 +1787,7 @@ export const messageCheck = (() => {
                       ((typeof value["quote"]["userId"] === "string" &&
                           value["quote"]["userId"].length <= 32 &&
                           value["quote"]["userId"].length >= 2 &&
-                          local_16.test(value["quote"]["userId"])) ||
+                          local_17.test(value["quote"]["userId"])) ||
                           value["quote"]["userId"] === null) &&
                       ((typeof value["quote"]["caption"] === "string" &&
                           value["quote"]["caption"].length <= 200 &&
@@ -2472,7 +2517,7 @@ export const messageCheck = (() => {
                           ? typeof value["notice"]["userId"] === "string" &&
                             value["notice"]["userId"].length <= 32 &&
                             value["notice"]["userId"].length >= 2 &&
-                            local_17.test(value["notice"]["userId"])
+                            local_18.test(value["notice"]["userId"])
                           : true)
                     : true))
         );
