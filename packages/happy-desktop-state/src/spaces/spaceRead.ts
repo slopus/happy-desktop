@@ -65,13 +65,13 @@ const space = Type.Object({
         Type.Null(),
     ]),
 });
-const detail = Type.Object({ space });
+// Each Space inside an answer is read on its own, by `spaceKnown`.
+const detail = Type.Object({ space: Type.Unknown() });
 const page = Type.Object({
-    spaces: Type.Array(space),
+    spaces: Type.Array(Type.Unknown()),
     nextPageCursor: Type.Union([Type.String(), Type.Null()]),
 });
 const version = Type.Object({
-    space,
     version: Type.Object({
         number: revision,
         title: Type.String(),
@@ -103,23 +103,33 @@ export function spacePath(id: string): string {
     return `v0/spaces/${id}`;
 }
 
-export function spaceRead(answer: unknown, id?: string): HappyAgentSpace {
-    if (
-        !Value.Check(detail, answer) ||
-        !happyAgentSpaceIdValid(answer.space.id) ||
-        (id !== undefined && answer.space.id !== id)
-    )
-        invalid();
-    return answer.space;
+/** Undefined for a Space this app cannot read. An avatar of a kind it does not know reads as none. */
+function spaceKnown(value: unknown): HappyAgentSpace | undefined {
+    const read =
+        typeof value === "object" &&
+        value !== null &&
+        "avatar" in value &&
+        !Value.Check(space.properties.avatar, value.avatar)
+            ? { ...value, avatar: null }
+            : value;
+    return Value.Check(space, read) && happyAgentSpaceIdValid(read.id) ? read : undefined;
 }
 
-export function spacePageRead(answer: unknown): DeepReadonly<Static<typeof page>> {
-    if (
-        !Value.Check(page, answer) ||
-        !answer.spaces.every((item) => happyAgentSpaceIdValid(item.id))
-    )
-        invalid();
-    return answer;
+export function spaceRead(answer: unknown, id?: string): HappyAgentSpace {
+    const read = Value.Check(detail, answer) ? spaceKnown(answer.space) : undefined;
+    if (!read || (id !== undefined && read.id !== id)) invalid();
+    return read;
+}
+
+/** Leaves out the Spaces this app cannot read; `unread` is the error when there were any. */
+export function spacePageRead(answer: unknown) {
+    if (!Value.Check(page, answer)) invalid();
+    const spaces = answer.spaces.flatMap((item) => spaceKnown(item) ?? []);
+    const unread =
+        spaces.length < answer.spaces.length
+            ? new UserError(t().desktop.space.invalidSpace)
+            : undefined;
+    return { spaces, unread, nextPageCursor: answer.nextPageCursor };
 }
 
 export function spaceMembershipRead(answer: unknown, id: string): boolean {
@@ -131,13 +141,12 @@ export function spaceVersionRead(
     answer: unknown,
     id: string,
     preview: boolean,
-): DeepReadonly<Static<typeof version>> {
+): { readonly space: HappyAgentSpace; readonly version: SpaceVersion } {
+    const space = spaceRead(answer, id);
     if (
         !Value.Check(version, answer) ||
-        answer.space.id !== id ||
         answer.version.spaceId !== id ||
-        answer.version.number !==
-            (preview ? answer.space.draftVersion : answer.space.publishedVersion)
+        answer.version.number !== (preview ? space.draftVersion : space.publishedVersion)
     )
         invalid();
     const seen = new Set<string>();
@@ -161,5 +170,5 @@ export function spaceVersionRead(
             invalid();
     }
     if (!seen.has(answer.version.entryPath)) invalid();
-    return answer;
+    return { space, version: answer.version };
 }
