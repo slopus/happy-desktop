@@ -28,7 +28,6 @@ export default translation<"zh-Hant", typeof en>()({
         updateForWorkspaceBrowser: "請更新 Happy 以使用工作區瀏覽器。",
         proxyFailed: "無法開啟 Happy Agent 瀏覽器代理程式伺服器。",
         updateForOwnProfile: "請更新 Happy 以在你自己的瀏覽器設定檔中開啟連結。",
-        updateForPreviews: "請更新 Happy 以開啟預覽。",
         onlyLiveArtifactInline: "只有即時工件可以內嵌顯示。",
         tabNetworkEnded: "此分頁的網路已結束，其代理程式現在使用另一個網路。請開啟新分頁以繼續。",
         tabNetworkLost: "無法再次找到此分頁的網路。",

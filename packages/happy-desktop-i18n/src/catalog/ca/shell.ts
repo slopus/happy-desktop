@@ -991,10 +991,6 @@ export default translation<"ca", typeof en>()({
             other: "Aquí recentment: {count}",
         }),
     },
-    webPreview: {
-        path: "Camí",
-        title: "Previsualització web",
-    },
     workspaceLifecycle: {
         creatingTitle: "S'està creant «{name}»",
         creatingBody:

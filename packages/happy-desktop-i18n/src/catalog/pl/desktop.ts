@@ -31,7 +31,6 @@ export default translation<"pl", typeof en>()({
         proxyFailed: "Nie udało się otworzyć proxy przeglądarki Happy Agent.",
         updateForOwnProfile:
             "Zaktualizuj Happy, aby otwierać linki we własnym profilu przeglądarki.",
-        updateForPreviews: "Zaktualizuj Happy, aby otwierać podglądy.",
         onlyLiveArtifactInline: "W treści można pokazać tylko aktywny artefakt.",
         tabNetworkEnded:
             "Sieć tej karty przestała działać, a jej agent używa teraz innej. Otwórz nową kartę, aby kontynuować.",

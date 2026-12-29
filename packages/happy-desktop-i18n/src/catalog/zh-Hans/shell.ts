@@ -852,10 +852,6 @@ export default translation<"zh-Hans", typeof en>()({
         hereCount: plural({ other: "{count} 人正在此处" }),
         recentCount: plural({ other: "{count} 人最近来过" }),
     },
-    webPreview: {
-        path: "路径",
-        title: "网页预览",
-    },
     workspaceLifecycle: {
         creatingTitle: "正在创建“{name}”",
         creatingBody:

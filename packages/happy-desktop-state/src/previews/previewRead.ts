@@ -6,7 +6,6 @@ import type {
     HappyAgentPreview,
     HappyAgentPreviewClosedReason,
     HappyAgentPreviewId,
-    HappyAgentPreviewKind,
     HappyAgentPreviewState,
     HappyPreviewRelay,
     HappyPreviewViewerSession,
@@ -22,7 +21,6 @@ import type {
 /** The SSE event about a preview. It is a hint: the preview is read again by id. */
 export const HAPPY_AGENT_PREVIEW_EVENT = "previews.preview.updated" as const;
 
-const KINDS: ReadonlySet<string> = new Set<HappyAgentPreviewKind>(["web", "screen"]);
 const STATES: ReadonlySet<string> = new Set<HappyAgentPreviewState>(["starting", "open", "closed"]);
 const CLOSED_REASONS: ReadonlySet<string> = new Set<HappyAgentPreviewClosedReason>([
     "agent",
@@ -61,8 +59,7 @@ export function happyAgentPreviewRead(value: unknown): HappyAgentPreview | undef
         !id ||
         !isString(preview.agentId) ||
         !isString(preview.computerId) ||
-        !isString(preview.kind) ||
-        !KINDS.has(preview.kind) ||
+        preview.kind !== "screen" ||
         !isString(preview.title) ||
         !isString(preview.state) ||
         !STATES.has(preview.state) ||
@@ -70,21 +67,9 @@ export function happyAgentPreviewRead(value: unknown): HappyAgentPreview | undef
         !isNumber(preview.updatedAt)
     )
         return undefined;
-    const kind = preview.kind as HappyAgentPreviewKind;
     const state = preview.state as HappyAgentPreviewState;
-    const web = recordOf(preview.web);
     const screen = recordOf(preview.screen);
-    // A preview's kind and its details come together; either without the other is not a preview.
-    if (kind === "web") {
-        if (
-            !web ||
-            !isPositiveInt(web.port) ||
-            web.port > 65_535 ||
-            !isString(web.path) ||
-            !web.path.startsWith("/")
-        )
-            return undefined;
-    } else if (
+    if (
         !screen ||
         !isPositiveInt(screen.width) ||
         !isPositiveInt(screen.height) ||
@@ -100,20 +85,15 @@ export function happyAgentPreviewRead(value: unknown): HappyAgentPreview | undef
         id,
         agentId: preview.agentId,
         computerId: preview.computerId,
-        kind,
         title: preview.title,
         state,
         closedReason: state === "closed" ? (closedReason ?? "ended") : null,
-        web: kind === "web" ? { port: web!.port as number, path: web!.path as string } : null,
-        screen:
-            kind === "screen"
-                ? {
-                      display: isString(screen!.display) ? screen!.display : null,
-                      width: screen!.width as number,
-                      height: screen!.height as number,
-                      control: screen!.control as boolean,
-                  }
-                : null,
+        screen: {
+            display: isString(screen.display) ? screen.display : null,
+            width: screen.width,
+            height: screen.height,
+            control: screen.control,
+        },
         createdAt: preview.createdAt,
         updatedAt: preview.updatedAt,
         closedAt:

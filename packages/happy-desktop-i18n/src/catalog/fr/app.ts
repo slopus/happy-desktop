@@ -650,7 +650,6 @@ export default translation<"fr", typeof en>()({
         title: "Aperçu",
         missing: "Cet aperçu n’existe plus, ou vous ne pouvez plus voir son agent.",
         unavailable: "Aperçu indisponible",
-        closed: "Cet aperçu est fermé",
         closedAgent: "Son agent a fermé cet aperçu.",
         closedArchived: "Son agent a été archivé.",
         closedComputerLeft: "Son agent a quitté l’ordinateur sur lequel il tournait.",

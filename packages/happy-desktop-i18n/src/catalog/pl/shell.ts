@@ -1033,10 +1033,6 @@ export default translation<"pl", typeof en>()({
             other: "Niedawno tutaj: {count}",
         }),
     },
-    webPreview: {
-        path: "Ścieżka",
-        title: "Podgląd strony",
-    },
     workspaceLifecycle: {
         creatingTitle: "Tworzenie „{name}”",
         creatingBody:

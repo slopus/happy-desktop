@@ -642,7 +642,6 @@ export default translation<"es", typeof en>()({
         title: "Vista previa",
         missing: "Esta vista previa ya no existe o ya no puedes ver su agente.",
         unavailable: "Vista previa no disponible",
-        closed: "Esta vista previa está cerrada",
         closedAgent: "Su agente cerró esta vista previa.",
         closedArchived: "Su agente se archivó.",
         closedComputerLeft: "Su agente salió del ordenador en el que se ejecutaba.",

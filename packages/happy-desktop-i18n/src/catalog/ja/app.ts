@@ -604,7 +604,6 @@ export default translation<"ja", typeof en>()({
         title: "プレビュー",
         missing: "このプレビューは存在しないか、そのエージェントを表示できなくなっています。",
         unavailable: "プレビューを利用できません",
-        closed: "このプレビューは終了しました",
         closedAgent: "エージェントがこのプレビューを終了しました。",
         closedArchived: "エージェントがアーカイブされました。",
         closedComputerLeft: "エージェントが実行先のコンピュータから離脱しました。",

@@ -28,7 +28,6 @@ export default translation<"zh-Hans", typeof en>()({
         updateForWorkspaceBrowser: "请更新 Happy 以使用工作区浏览器。",
         proxyFailed: "无法打开 Happy Agent 浏览器代理。",
         updateForOwnProfile: "请更新 Happy 以在你自己的浏览器配置文件中打开链接。",
-        updateForPreviews: "请更新 Happy 以打开预览。",
         onlyLiveArtifactInline: "只有实时产物可以内嵌显示。",
         tabNetworkEnded: "此标签页的网络已结束，其智能体现在使用另一个网络。请打开新标签页以继续。",
         tabNetworkLost: "无法再次找到此标签页的网络。",

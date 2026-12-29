@@ -660,7 +660,6 @@ export default translation<"pl", typeof en>()({
         title: "Podgląd",
         missing: "Tego podglądu już nie ma albo nie widzisz już jego agenta.",
         unavailable: "Podgląd niedostępny",
-        closed: "Ten podgląd jest zamknięty",
         closedAgent: "Agent zamknął ten podgląd.",
         closedArchived: "Agent został zarchiwizowany.",
         closedComputerLeft: "Agent opuścił komputer, na którym działał.",

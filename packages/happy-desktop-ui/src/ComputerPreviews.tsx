@@ -2,30 +2,16 @@ import { t } from "happy-desktop-i18n";
 import { Button } from "./Button";
 import { MenuButton } from "./MenuButton";
 import { Tooltip } from "./Tooltip";
-import { Ionicon, type IoniconName } from "./vectorIcons/VectorIcon";
-
-/** What a computer preview shows: a web page on a port, or a screen stream. */
-export type ComputerPreviewKind = "web" | "screen";
+import { Ionicon } from "./vectorIcons/VectorIcon";
 
 /** One computer preview as a row or menu item names it. */
 export interface ComputerPreviewItem {
     readonly id: string;
-    readonly kind: ComputerPreviewKind;
     readonly title: string;
-    /** Where it is: `localhost:5173/`, or a screen's size. */
+    /** The screen's size. */
     readonly detail: string;
     /** Still starting on its computer: it can be opened, and shows so. */
     readonly starting?: boolean;
-}
-
-const KIND_GLYPH: Record<ComputerPreviewKind, IoniconName> = {
-    web: "globe-outline",
-    screen: "desktop-outline",
-};
-
-/** The glyph that stands for a preview's kind. */
-export function ComputerPreviewGlyph(props: { kind: ComputerPreviewKind; size?: 12 | 14 | 16 }) {
-    return <Ionicon name={KIND_GLYPH[props.kind]} size={props.size ?? 16} />;
 }
 
 export interface ComputerPreviewGroupProps {
@@ -35,8 +21,8 @@ export interface ComputerPreviewGroupProps {
 
 /**
  * ComputerPreviewGroup — the previews an agent opened on its computer, as a
- * group in its Activity: a web page or a screen stream per row, each opening
- * where the reader looks at it. With none, nothing is drawn.
+ * group in its Activity: a screen stream per row, each opening where the
+ * reader looks at it. With none, nothing is drawn.
  */
 export function ComputerPreviewGroup(props: ComputerPreviewGroupProps) {
     if (props.previews.length === 0) return null;
@@ -55,13 +41,12 @@ export function ComputerPreviewGroup(props: ComputerPreviewGroupProps) {
                     <button
                         className="computer-preview-row"
                         data-happy-desktop-ui="computer-preview-row"
-                        data-kind={preview.kind}
                         key={preview.id}
                         onClick={() => props.onOpen(preview.id)}
                         type="button"
                     >
                         <span className="computer-preview-row__mark" aria-hidden="true">
-                            <ComputerPreviewGlyph kind={preview.kind} />
+                            <Ionicon name="desktop-outline" size={16} />
                         </span>
                         <span className="computer-preview-row__text">
                             <span className="computer-preview-row__title">{preview.title}</span>
@@ -103,7 +88,7 @@ export function ComputerPreviewHeaderButton(props: ComputerPreviewHeaderButtonPr
                     aria-label={t().shell.computerPreviews.openNamed({ title: only.title })}
                     className="computer-preview-header-button"
                     data-testid="computer-preview-header-button"
-                    icon={only.kind === "web" ? "globe" : "laptop"}
+                    icon="laptop"
                     onClick={() => props.onOpen(only.id)}
                     size="small"
                     variant="ghost"
@@ -122,7 +107,7 @@ export function ComputerPreviewHeaderButton(props: ComputerPreviewHeaderButtonPr
                 kind: "item" as const,
                 id: preview.id,
                 label: preview.title,
-                icon: preview.kind === "web" ? ("globe" as const) : ("laptop" as const),
+                icon: "laptop" as const,
                 detail: preview.detail,
             }))}
             label={t().shell.computerPreviews.openAPreview}

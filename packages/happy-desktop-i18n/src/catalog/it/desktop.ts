@@ -28,7 +28,6 @@ export default translation<"it", typeof en>()({
         updateForWorkspaceBrowser: "Aggiorna Happy per usare il browser dell’area di lavoro.",
         proxyFailed: "Impossibile aprire il proxy del browser di Happy Agent.",
         updateForOwnProfile: "Aggiorna Happy per aprire i link nel tuo profilo del browser.",
-        updateForPreviews: "Aggiorna Happy per aprire le anteprime.",
         onlyLiveArtifactInline: "Solo un artefatto live può essere mostrato in linea.",
         tabNetworkEnded:
             "La rete di questa scheda è terminata e il suo agente ora ne usa un’altra. Apri una nuova scheda per continuare.",

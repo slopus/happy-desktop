@@ -644,7 +644,6 @@ export default translation<"ca", typeof en>()({
         title: "Previsualització",
         missing: "Aquesta previsualització ja no hi és, o ja no en pots veure l'agent.",
         unavailable: "Previsualització no disponible",
-        closed: "Aquesta previsualització està tancada",
         closedAgent: "El seu agent ha tancat aquesta previsualització.",
         closedArchived: "El seu agent s'ha arxivat.",
         closedComputerLeft: "El seu agent ha sortit de l'ordinador on s'executava.",

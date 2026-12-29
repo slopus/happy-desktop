@@ -1224,13 +1224,11 @@ export {
     type BrowserStartTool,
 } from "./BrowserPanel";
 export {
-    ComputerPreviewGlyph,
     ComputerPreviewGroup,
     ComputerPreviewHeaderButton,
     type ComputerPreviewGroupProps,
     type ComputerPreviewHeaderButtonProps,
     type ComputerPreviewItem,
-    type ComputerPreviewKind,
 } from "./ComputerPreviews";
 export {
     ScreenPreviewPanel,
@@ -1239,12 +1237,6 @@ export {
     type ScreenPreviewStage,
     type ScreenPreviewStats,
 } from "./ScreenPreviewPanel";
-export {
-    WebPreviewPanel,
-    webPreviewPathOf,
-    webPreviewUrlOf,
-    type WebPreviewPanelProps,
-} from "./WebPreviewPanel";
 export { PageCaptureButtons, type PageCaptureButtonsProps } from "./PageCaptureButtons";
 export { type PageCapture, type PageRecording } from "./pageCapture";
 export { WindowCover } from "./WindowOverlay";

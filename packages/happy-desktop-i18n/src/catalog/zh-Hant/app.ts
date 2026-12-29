@@ -588,7 +588,6 @@ export default translation<"zh-Hant", typeof en>()({
         title: "預覽",
         missing: "此預覽已不存在，或你已無法查看其代理程式。",
         unavailable: "無法預覽",
-        closed: "此預覽已關閉",
         closedAgent: "其代理程式關閉了此預覽。",
         closedArchived: "其代理程式已被封存。",
         closedComputerLeft: "其代理程式已離開所執行的電腦。",

@@ -16391,7 +16391,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 return {
                     id,
                     closable,
-                    icon: preview?.kind === "screen" ? "laptop" : "globe",
+                    icon: "laptop",
                     label: preview?.title ?? t().app.preview.title,
                 };
             }
@@ -16414,7 +16414,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     : tab.kind === "files"
                       ? "files"
                       : tab.kind === "preview"
-                        ? "globe"
+                        ? "laptop"
                         : "doc"
             }
             size="panel"
@@ -16601,8 +16601,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             case "preview":
                 return props.previews ? (
                     <ComputerPreviewTabView
-                        {...(props.browserContent ? { browserContent: props.browserContent } : {})}
-                        browserConnectionId={props.browserConnectionId}
                         chrome={chrome}
                         onClose={() => taskTabClose(tab.id)}
                         previewId={tab.previewId}
@@ -16616,7 +16614,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                 onClick: () => taskTabClose(tab.id),
                             }}
                             description={t().app.view.previewsUnsupported}
-                            icon="globe"
+                            icon="laptop"
                             size="panel"
                             title={t().app.view.noPreviews}
                         />,

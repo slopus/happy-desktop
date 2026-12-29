@@ -28,7 +28,6 @@ export default translation<"ko", typeof en>()({
         updateForWorkspaceBrowser: "워크스페이스 브라우저를 사용하려면 Happy를 업데이트하세요.",
         proxyFailed: "Happy Agent 브라우저 프록시를 열지 못했어요.",
         updateForOwnProfile: "내 브라우저 프로필에서 링크를 열려면 Happy를 업데이트하세요.",
-        updateForPreviews: "미리 보기를 열려면 Happy를 업데이트하세요.",
         onlyLiveArtifactInline: "라이브 아티팩트만 인라인으로 표시할 수 있어요.",
         tabNetworkEnded:
             "이 탭의 네트워크가 종료되어 에이전트가 이제 다른 네트워크를 사용해요. 계속하려면 새 탭을 여세요.",

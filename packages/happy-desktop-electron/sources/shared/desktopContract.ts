@@ -1122,19 +1122,6 @@ export interface DesktopBrowserProfileRequest extends DesktopBrowserNetwork {
     };
 }
 
-/** A web preview a tab shows: its server and the preview, never its address. */
-export interface DesktopBrowserPreviewRequest {
-    readonly connectionId: string;
-    readonly previewId: string;
-}
-
-/** A web preview's profile, and the one origin its pages may be on. */
-export interface DesktopBrowserPreviewProfile {
-    readonly partition: string;
-    /** `http://localhost:<port>`, as main read it from the preview's server. */
-    readonly origin: string;
-}
-
 /**
  * Happy Agent refused a profile's network as not found (404). A network can be
  * missing only until its agent is asked for it again, as a container's is after
@@ -1358,14 +1345,6 @@ export interface HappyDesktopBridge {
     browserNetworkResolve?(target: DesktopBrowserProxyTarget): Promise<string>;
     /** Returns the partition of a network's profile, opening it the first time. */
     browserNetworkProfileOpen?(network: DesktopBrowserProfileRequest): Promise<string>;
-    /**
-     * Returns a web preview's profile, opening it the first time: in memory,
-     * its pages reaching only the preview's port, through its server. Absent
-     * on hosts that predate previews.
-     */
-    browserPreviewProfileOpen?(
-        preview: DesktopBrowserPreviewRequest,
-    ): Promise<DesktopBrowserPreviewProfile>;
     /**
      * Returns the partition of the person's own profile, opening it the first
      * time: kept on disk, loaded directly from this computer, on no agent's
@@ -1676,7 +1655,6 @@ export const desktopIpc = {
     clipboardImagesRead: "happy:clipboard:images-read",
     browserNetworkResolve: "happy:browser:network-resolve",
     browserNetworkProfileOpen: "happy:browser:network-profile-open",
-    browserPreviewProfileOpen: "happy:browser:preview-profile-open",
     browserLocalProfileOpen: "happy:browser:local-profile-open",
     browserLocalDataClear: "happy:browser:local-data-clear",
     guestFitMeasure: "happy:guest:fit-measure",
