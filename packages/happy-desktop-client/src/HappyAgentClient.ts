@@ -485,6 +485,7 @@ export interface ConnectionClientOptions {
 
 /** One request, before it becomes a `fetch` call. */
 interface HttpRequest {
+    priority?: "low" | undefined;
     method: string;
     path: string;
     query?: QueryParameters;
@@ -4744,12 +4745,13 @@ export class HappyAgentClient {
     /** `GET /v0/agents/:agentId/bootstrap` — current agent state, activity, and cursor. */
     async getAgentBootstrap(
         agentId: Cuid2,
-        options: RequestOptions & { history?: boolean; toolView?: "labels" } = {},
+        options: RequestOptions & { history?: boolean; toolView?: "labels"; priority?: "low" } = {},
     ): Promise<AgentBootstrapResponse> {
         return await this.#json({
             method: "GET",
             path: `v0/agents/${encodeURIComponent(agentId)}/bootstrap`,
             query: { history: options.history, toolView: options.toolView },
+            priority: options.priority,
             imageRefs: true,
             signal: options.signal,
         });
@@ -5508,6 +5510,7 @@ export class HappyAgentClient {
                 // means signing in again; following it could carry the token elsewhere.
                 redirect: "manual",
                 signal: request.signal ?? null,
+                ...(request.priority ? { priority: request.priority } : {}),
             },
         );
         if (response.ok) return response;

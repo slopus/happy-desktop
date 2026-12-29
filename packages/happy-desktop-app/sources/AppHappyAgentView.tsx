@@ -8070,11 +8070,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // The strip of spaces, and swiping between them, are put away for now
     // (Steve, 2026-12-19): the sidebar shows the current space alone.
     const SIDEBAR_SPACES_SHOWN = false as boolean;
-    // Cloud does not read ahead. Without a consumer, leave the viewport
-    // report off altogether: it measures every row and resolves each chat.
-    const readers = directory.happyAgents.filter(
-        (entry) => entry.status === "connected" && !entry.happyCloud,
-    );
+    const readers = directory.happyAgents.filter((entry) => entry.status === "connected");
     const sidebar = (
         <Sidebar
             actions={sidebarHolding ? [] : pinned}
@@ -8545,8 +8541,23 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 ? {
                       onRowsVisibleChange: (rows) => {
                           for (const happyAgent of readers) {
+                              // Resolve only the visible destinations on Cloud. Resolving every
+                              // off-screen group in a dense sidebar would scan the task list per row.
+                              const visible = happyAgent.happyCloud
+                                  ? {
+                                        itemIds:
+                                            rows.firstVisible < 0
+                                                ? []
+                                                : rows.itemIds.slice(
+                                                      rows.firstVisible,
+                                                      rows.lastVisible + 1,
+                                                  ),
+                                        firstVisible: 0,
+                                        lastVisible: rows.lastVisible - rows.firstVisible,
+                                    }
+                                  : rows;
                               happyAgent.session?.workspace.sidebarRowsUpdate(
-                                  sidebarReadAheadRows(rows, (itemId) =>
+                                  sidebarReadAheadRows(visible, (itemId) =>
                                       (sidebarHalvesOf(itemId) ?? [itemId]).flatMap((rowId) => {
                                           const row = happyAgentItemParse(rowId);
                                           if (row.happyAgentId !== happyAgent.id) return [];
