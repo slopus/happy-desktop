@@ -1215,6 +1215,7 @@ export interface SendMessageResponse {
 export interface MessageHistoryQuery {
     /** Preserve card and action metadata while leaving raw arguments and results to a focused read. */
     toolData?: "summary";
+    toolView?: "labels";
     /** A run ID; return runs older than it. Cannot be combined with `after`. */
     before?: Cuid2;
     /** A message ID; return the messages that came after it. */

@@ -58,6 +58,7 @@ import type {
     BotGroup,
     BotSubtaskGroup,
     ChatElement,
+    ToolCallElement,
     GroupSession,
     HistoryGapElement,
     InvalidMessageElement,
@@ -2181,13 +2182,8 @@ function messageElementsProject(
         message.role === "service" ? happyAgentCloudAccountNoticeRead(message.notice) : undefined;
     const elements: ChatElement[] = [];
     for (let index = 0; index < message.content.length; index += 1) {
-        const source = message.content[index];
-        if (source === undefined) continue;
-        const detail =
-            source.type === "tool_call" && source.detailsOmitted
-                ? entry.toolDetails?.get(source.id)
-                : undefined;
-        const block = detail?.kind === "ready" ? detail.tool : source;
+        const block = message.content[index];
+        if (block === undefined) continue;
         const id = `message:${elementId}:${String(index)}`;
         if (block.type === "text") {
             if (message.role === "agent" || greetingStarter) {
@@ -2267,68 +2263,74 @@ function messageElementsProject(
                 complete: runStatus !== "running",
             });
         } else if (block.type === "tool_call") {
-            const space =
-                block.status === "completed"
-                    ? happyAgentSpaceResultRead(block.name, block.result)
-                    : undefined;
-            // A result tells the checkouts the call ran, failed included.
-            const checkouts =
-                block.status === "running"
-                    ? undefined
-                    : happyAgentToolCheckoutsRead(block.name, block.result);
-            let presentation: ToolPresentation | undefined;
-            if (space) presentation = { kind: "space", space };
-            else if (checkouts?.checkout)
-                presentation = { kind: "checkout", ...checkouts.checkout };
-            else if (block.presentation !== undefined)
-                presentation = projectToolPresentation(
-                    block.presentation,
-                    (index) => reader.mediaUrl(reader.agentId, block.id, index),
-                    {
-                        agentId: reader.agentId,
-                        callId: block.id,
-                        name: block.name,
-                        arguments: block.arguments,
-                        // The client package does not publish forms yet; the server sends one beside the presentation.
-                        form: (block as { readonly form?: unknown }).form,
-                        // Nor GenUI Forms (happy-cluster `genui-forms-api`): the call that raised one names it.
-                        formRef: (block as { readonly formRef?: unknown }).formRef,
-                    },
-                );
-            elements.push({
-                ...base,
-                id,
-                kind: "tool_call",
-                messageId: message.id,
-                toolCallId: block.id,
-                ...(block.detailsOmitted
-                    ? {
-                          details: {
-                              messageId: message.id,
-                              ...(detail?.kind === "failed" ? { error: detail.error } : {}),
-                          },
-                      }
-                    : {}),
-                name: block.name,
-                arguments: block.arguments ?? {},
-                argumentsComplete: true,
-                status: projectToolStatus(block.status, runStatus),
-                ...(block.result === undefined
-                    ? {}
-                    : { result: stringify(block.result), resultValue: block.result }),
-                ...(presentation === undefined ? {} : { presentation }),
-                ...toolPluginEntry(
-                    // The client package does not publish it yet; the server sends it beside the presentation.
-                    (block as { readonly plugin?: unknown }).plugin,
-                ),
-                ...(checkouts && checkouts.failures.length > 0
-                    ? { checkoutFailures: checkouts.failures }
-                    : {}),
-                // Only a reviewed call carries elevation, and only the granted
-                // one is worth carrying: "not elevated" is the ordinary case
-                // every unreviewed call is already in.
-                ...(block.elevated === true ? { elevated: true } : {}),
-            });
+            const project = (block: ToolCallBlock): ToolCallElement => {
+                const space =
+                    block.status === "completed"
+                        ? happyAgentSpaceResultRead(block.name, block.result)
+                        : undefined;
+                // A result tells the checkouts the call ran, failed included.
+                const checkouts =
+                    block.status === "running"
+                        ? undefined
+                        : happyAgentToolCheckoutsRead(block.name, block.result);
+                let presentation: ToolPresentation | undefined;
+                if (space) presentation = { kind: "space", space };
+                else if (checkouts?.checkout)
+                    presentation = { kind: "checkout", ...checkouts.checkout };
+                else if (block.presentation !== undefined)
+                    presentation = projectToolPresentation(
+                        block.presentation,
+                        (index) => reader.mediaUrl(reader.agentId, block.id, index),
+                        {
+                            agentId: reader.agentId,
+                            callId: block.id,
+                            name: block.name,
+                            arguments: block.arguments,
+                            // The client package does not publish forms yet; the server sends one beside the presentation.
+                            form: (block as { readonly form?: unknown }).form,
+                            // Nor GenUI Forms (happy-cluster `genui-forms-api`): the call that raised one names it.
+                            formRef: (block as { readonly formRef?: unknown }).formRef,
+                        },
+                    );
+                return {
+                    ...base,
+                    id,
+                    kind: "tool_call",
+                    messageId: message.id,
+                    toolCallId: block.id,
+                    name: block.name,
+                    arguments: block.arguments ?? {},
+                    argumentsComplete: true,
+                    status: projectToolStatus(block.status, runStatus),
+                    ...(block.result === undefined
+                        ? {}
+                        : { result: stringify(block.result), resultValue: block.result }),
+                    ...(presentation === undefined ? {} : { presentation }),
+                    ...toolPluginEntry(
+                        // The client package does not publish it yet; the server sends it beside the presentation.
+                        (block as { readonly plugin?: unknown }).plugin,
+                    ),
+                    ...(checkouts && checkouts.failures.length > 0
+                        ? { checkoutFailures: checkouts.failures }
+                        : {}),
+                    // Only a reviewed call carries elevation, and only the granted
+                    // one is worth carrying: "not elevated" is the ordinary case
+                    // every unreviewed call is already in.
+                    ...(block.elevated === true ? { elevated: true } : {}),
+                };
+            };
+            const call = project(block);
+            if (block.detailsOmitted) {
+                // The preview gets its full presentation without changing the transcript's
+                // label, grouping, or actions when a detail response arrives.
+                const detail = entry.toolDetails?.get(block.id);
+                call.details = {
+                    messageId: message.id,
+                    ...(detail?.kind === "failed" ? { error: detail.error } : {}),
+                    ...(detail?.kind === "ready" ? { preview: project(detail.tool) } : {}),
+                };
+            }
+            elements.push(call);
         } else if (block.type === "compaction") {
             elements.push({
                 ...base,
