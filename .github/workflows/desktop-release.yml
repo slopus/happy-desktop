@@ -80,7 +80,7 @@ jobs:
 
     verify:
         name: Verify release inputs and source
-        runs-on: macos-15
+        runs-on: namespace-profile-desktop-mac
         timeout-minutes: 60
         outputs:
             version: ${{ steps.inputs.outputs.version }}
@@ -193,12 +193,8 @@ jobs:
                     - flavor: ${{ inputs.nightly_only && 'standard' || 'none' }}
                     - arch: x64
                       flavor: ${{ inputs.skip_local_web_x64 && 'local-web' || 'none' }}
-                include:
-                    - arch: arm64
-                      runner: macos-15
-                    - arch: x64
-                      runner: macos-15-intel
-        runs-on: ${{ matrix.runner }}
+        # Both architectures build on the same Apple silicon profile; x64 is cross-built.
+        runs-on: namespace-profile-desktop-mac
         timeout-minutes: 60
         env:
             RELEASE_VERSION: ${{ needs.verify.outputs.version }}
@@ -275,8 +271,8 @@ jobs:
                   RELEASE_ARCH: ${{ matrix.arch }}
                   RELEASE_FLAVOR: ${{ matrix.flavor }}
               run: |
-                  # GitHub's Intel runners drop Apple's CloudKit ticket lookup during
-                  # electron-builder's `stapler staple`, which has no retry of its own.
+                  # Apple's CloudKit ticket lookup can drop during electron-builder's
+                  # `stapler staple`, which has no retry of its own.
                   set -o pipefail
                   for attempt in 1 2 3; do
                     log="$RUNNER_TEMP/desktop-mac-release-$attempt.log"
