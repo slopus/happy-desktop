@@ -1,7 +1,7 @@
 import { t } from "happy-desktop-i18n";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import Markdown, { type Components } from "react-markdown";
-import chiefOfStaffPicture from "./assets/animations/chief-of-staff.webp?url";
+import chiefOfStaffPicture from "./assets/animations/chief-of-staff.webp?inline";
 import kirillFounder from "./assets/people/kirill-founder.jpg?inline";
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
@@ -91,7 +91,10 @@ export type CloudOnboardingChatAvatar = "founder" | "happy";
 
 export interface CloudOnboardingChatProps {
     readonly appearance: ThemeMode;
-    /** The face beside the agent's messages; none without it. */
+    /**
+     * The face beside the agent's messages; none without it, once the chat
+     * has been read. Until then it is Happy's, so the first dots have a face.
+     */
     readonly avatar?: CloudOnboardingChatAvatar;
     /**
      * The chat has been read once. Until then nothing is drawn in the
@@ -657,6 +660,7 @@ function AgentFace(props: { readonly avatar: CloudOnboardingChatAvatar | undefin
 export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
     const { messages, input, composer } = props;
     const loaded = props.loaded ?? true;
+    const avatar = props.avatar ?? (loaded ? undefined : "happy");
     const captionTrailing = useWindowCaptionTrailing();
     // Whether the chat had been read as it came on screen: if not, what the
     // first read shows opens as one glide.
@@ -827,7 +831,7 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
             <div
                 className="happy-cloud-chat"
                 data-appearance={props.appearance}
-                data-avatar={props.avatar}
+                data-avatar={avatar}
                 data-backdrop="sky"
                 data-happy-desktop-ui="cloud-onboarding-chat"
                 data-testid="cloud-onboarding-chat"
@@ -932,10 +936,10 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                         {...common}
                                     >
                                         <div className="happy-cloud-chat__row">
-                                            {entry.role === "agent" && props.avatar ? (
+                                            {entry.role === "agent" && avatar ? (
                                                 closes &&
                                                 !(slot === "typing" && entry === latest) ? (
-                                                    <AgentFace avatar={props.avatar} />
+                                                    <AgentFace avatar={avatar} />
                                                 ) : (
                                                     <span
                                                         aria-hidden
@@ -1046,12 +1050,12 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                     key={slot === "typing" ? slot : `${slot}:${under}`}
                                     ref={slot === "typing" ? undefined : typingAfter}
                                 >
-                                    {props.avatar && slot !== "typing" ? (
+                                    {avatar && slot !== "typing" ? (
                                         <span aria-hidden className="happy-cloud-chat__face" />
                                     ) : null}
                                     {slot === "typing" ? (
                                         <>
-                                            <AgentFace avatar={props.avatar} />
+                                            <AgentFace avatar={avatar} />
                                             <div
                                                 aria-label={words.typing}
                                                 className="happy-cloud-chat__typing"
