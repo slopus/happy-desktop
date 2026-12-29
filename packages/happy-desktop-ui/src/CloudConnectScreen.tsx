@@ -339,6 +339,12 @@ function CloudConnectServerImage(props: {
     readonly size: 36 | 44 | 72;
 }) {
     const { image } = props.server;
+    // Set here for both, so a picture never falls back to its own pixel size.
+    const box = {
+        width: props.size,
+        height: props.size,
+        borderRadius: props.size === 72 ? 18 : 10,
+    };
     if (!image)
         return (
             <Avatar
@@ -346,11 +352,7 @@ function CloudConnectServerImage(props: {
                 // The same placeholder the server wears in the rail.
                 placeholderSeed={props.server.name}
                 size="lg"
-                style={{
-                    width: props.size,
-                    height: props.size,
-                    borderRadius: props.size === 72 ? 18 : 10,
-                }}
+                style={box}
                 type="agent"
             />
         );
@@ -359,10 +361,9 @@ function CloudConnectServerImage(props: {
         <img
             alt=""
             className="happy-cloud-connect__image"
-            data-size={props.size}
             draggable={false}
             src={image.url}
-            style={placeholder ? { backgroundImage: `url(${placeholder})` } : undefined}
+            style={placeholder ? { ...box, backgroundImage: `url(${placeholder})` } : box}
         />
     );
 }

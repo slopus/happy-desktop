@@ -232,18 +232,6 @@
     background-size: cover;
 }
 
-.happy-cloud-connect__image[data-size="44"] {
-    width: 44px;
-    height: 44px;
-    border-radius: 10px;
-}
-
-.happy-cloud-connect__image[data-size="72"] {
-    width: 72px;
-    height: 72px;
-    border-radius: 18px;
-}
-
 .happy-cloud-connect__links {
     display: flex;
     flex-wrap: wrap;

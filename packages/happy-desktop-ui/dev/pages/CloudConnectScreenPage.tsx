@@ -72,7 +72,13 @@ const GROUPED: AccountsView = {
                     private: true,
                     inApp: true,
                 },
-                { id: "shared", name: "northstar", displayName: "Northstar", inApp: true },
+                {
+                    id: "shared",
+                    name: "northstar",
+                    displayName: "Northstar",
+                    image: ACME.image,
+                    inApp: true,
+                },
             ],
         },
         {
@@ -88,7 +94,12 @@ const GROUPED: AccountsView = {
                     private: true,
                     inApp: true,
                 },
-                { id: "shared", name: "northstar", displayName: "Northstar" },
+                {
+                    id: "shared",
+                    name: "northstar",
+                    displayName: "Northstar",
+                    image: ACME.image,
+                },
             ],
         },
     ],
