@@ -65,7 +65,7 @@ export function widgetsStoreCreate(deps: {
     readonly api: HappyAgentWidgetsApi;
     readonly sync: HappyAgentSync;
     readonly idCreate: () => string;
-    readonly core?: () => Promise<HappyAgentWidgetCore | undefined>;
+    readonly core?: () => Promise<HappyAgentWidgetCore>;
     readonly preamblePersistence?: HappyAgentWidgetPreamblePersistence;
 }): HappyAgentWidgetsStore & { [Symbol.dispose](): void } {
     const { api, sync } = deps;

@@ -42,17 +42,24 @@ pnpm blueprint    # the happy-desktop-ui component blueprint
 
 ## Widget scripts
 
-A widget's script runs in the widget core, an interpreter in WebAssembly whose
-source is private. Without it everything builds, and a widget shows its
-snapshot. To run scripts, put the built `happy_widget_core.js` and
-`happy_widget_core_bg.wasm` into `packages/happy-desktop-ui/widget-core/`
-before building or starting a development server. Git ignores that folder:
-never commit the core here. Every script also runs after a preamble, helper
-code the widget's own server serves by its hash and the app keeps on the
-device. The Blueprint has no server: put a copy of the preamble,
-`preamble.py`, into the same folder and its development server serves it. It is
-never bundled. The Blueprint's Widget scripts page shows every
-shape.
+A widget's script runs in the widget core, an interpreter in WebAssembly. Its
+Rust source is `packages/happy-widget-core`, a copy made in happy-cluster: never
+edit it here. The web build of it is committed in
+`packages/happy-desktop-ui/widget-core`, so building the app needs no Rust.
+After a new copy, rebuild it and commit both together:
+
+```sh
+pnpm widget-core:build
+```
+
+That needs Rust with the `wasm32-unknown-unknown` target, and
+`wasm-bindgen-cli` at the version the copy's `Cargo.lock` names. A build of the
+app fails when the committed files are missing or were made from other sources.
+
+Every script also runs after a preamble, helper code the widget's own server
+serves by its hash and the app keeps on the device. The app never carries it:
+only the Blueprint's development server reads the copy's `preamble.py`. The
+Blueprint's Widget scripts page shows every shape.
 
 ## First-run sandbox
 

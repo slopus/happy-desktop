@@ -8,20 +8,17 @@ import tailwindcss from "@tailwindcss/vite";
 import { playwright } from "@vitest/browser-playwright";
 import { configDefaults, defineConfig } from "vitest/config";
 import { lottieLocalWasmPlugin } from "./vite/lottiePlugin";
+import { widgetCorePlugin, widgetPreambleFile } from "./vite/widgetCorePlugin";
 import { artifactViewerSandbox } from "./src/pages/artifacts/artifactViewerConnect";
 import { testDepthBrowsers, testDepthRead } from "happy-desktop-gym/test-depth";
 
 /*
- * Scripts on the Blueprint run after the server's preamble, a file its private
- * repository keeps. A copy beside the built widget core is served, never
- * bundled, at the server's own address, so pages read it as the app does.
+ * Scripts on the Blueprint run after the server's preamble. The copy of it
+ * beside the widget core's sources is served, never bundled, at the server's
+ * own address, so pages read it as the app does.
  */
-const widgetPreambleFile = resolve(import.meta.dirname, "widget-core/preamble.py");
-const widgetPreamble = existsSync(widgetPreambleFile)
-    ? readFileSync(widgetPreambleFile)
-    : undefined;
-const widgetPreambleHash =
-    widgetPreamble && createHash("sha256").update(widgetPreamble).digest("hex");
+const widgetPreamble = readFileSync(widgetPreambleFile);
+const widgetPreambleHash = createHash("sha256").update(widgetPreamble).digest("hex");
 
 const depth = testDepthRead(process.env.HAPPY_TEST_DEPTH);
 const browsers = testDepthBrowsers(depth);
@@ -45,13 +42,14 @@ const contextOptions = {
 export default defineConfig({
     define: {
         "import.meta.env.HAPPY_TEST_DEPTH": JSON.stringify(depth),
-        "import.meta.env.HAPPY_WIDGET_PREAMBLE": JSON.stringify(widgetPreambleHash ?? ""),
+        "import.meta.env.HAPPY_WIDGET_PREAMBLE": JSON.stringify(widgetPreambleHash),
     },
     plugins: [
         tailwindcss(),
         react(),
         babel({ presets: [reactCompilerPreset()] }),
         lottieLocalWasmPlugin(),
+        widgetCorePlugin(),
         {
             name: "pending-test-image",
             apply: (_config, { mode }) => mode === "test",
@@ -96,7 +94,7 @@ export default defineConfig({
             configureServer(server) {
                 server.middlewares.use("/v0/widgets/preambles", (request, response) => {
                     const hash = new URL(request.url ?? "/", "http://blueprint").pathname.slice(1);
-                    if (!widgetPreamble || hash !== widgetPreambleHash) {
+                    if (hash !== widgetPreambleHash) {
                         response.statusCode = 404;
                         response.end();
                         return;

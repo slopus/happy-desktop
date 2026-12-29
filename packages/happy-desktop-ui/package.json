@@ -10,7 +10,8 @@
         "./styles.css": "./src/styles.css",
         "./testing": "./src/testing/index.ts",
         "./artifact-code": "./src/artifactCodeRenderer.ts",
-        "./vite": "./vite/lottiePlugin.ts"
+        "./vite": "./vite/lottiePlugin.ts",
+        "./vite/widget-core": "./vite/widgetCorePlugin.ts"
     },
     "scripts": {
         "dev": "vite --host 127.0.0.1",

@@ -151,7 +151,7 @@ export function WidgetScriptsBlueprintPage() {
         <ComponentPage
             contract="Surface store"
             number={componentNumber}
-            summary="A widget may carry code that runs on this device, on a thread of its own, while its card is on screen. It keeps the server's card or makes the whole card itself. A build without the widget core shows snapshots alone."
+            summary="A widget may carry code that runs on this device, on a thread of its own, while its card is on screen. It keeps the server's card or makes the whole card itself."
             title="Widget scripts"
             width={1400}
         >
