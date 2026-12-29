@@ -170,6 +170,8 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
     /** The tile just let go of, with the lift it had, until it glides home. */
     const landedRef = useRef<{ readonly id: string; readonly boxShadow: string }>(undefined);
     const glides = useRef(new Map<string, Animation>());
+    /** The names under gliding tiles, held at the width they end with. */
+    const captions = useRef(new Map<string, Animation>());
     /** A tile's box against the grid's own corner, so scrolling the sidebar moves nothing. */
     const boxOf = (node: HTMLElement): DOMRect => {
         const box = node.getBoundingClientRect();
@@ -205,6 +207,7 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                 }
                 const seen = now;
                 glide.cancel();
+                captions.current.get(id)?.cancel();
                 now = boxOf(node);
                 was = new DOMRect(
                     was.left + seen.left - now.left,
@@ -223,6 +226,14 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
             const dx = was.left - now.left;
             const dy = was.top - now.top;
             if (dx === 0 && dy === 0 && was.width === now.width) continue;
+            const glideTiming = { duration: 160, easing: "cubic-bezier(0.3, 0.5, 0.3, 0.95)" };
+            // A name wraps for the width it ends with from the first frame, so
+            // the grid has its final height at once and no row below it jumps.
+            const caption = node.querySelector<HTMLElement>(".happy-sidebar-icon-grid__caption");
+            if (caption && was.width !== now.width) {
+                const width = `${caption.getBoundingClientRect().width}px`;
+                captions.current.set(id, caption.animate([{ width }, { width }], glideTiming));
+            }
             // Its width goes with it, for the rows may hold different numbers;
             // its face keeps its size and the tile's middle all the way.
             glides.current.set(
@@ -240,7 +251,7 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                             ...lift[1],
                         },
                     ],
-                    { duration: 160, easing: "cubic-bezier(0.3, 0.5, 0.3, 0.95)" },
+                    glideTiming,
                 ),
             );
         }
