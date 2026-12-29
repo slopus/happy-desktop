@@ -32,21 +32,25 @@ const UNSUPPORTED: HappyAgentAutoJoinSettingsSnapshot = { status: "unsupported" 
 export const HAPPY_AGENT_SURFACE_AUTO_JOIN_PROTOCOL_VERSION = 31;
 
 /**
- * A server-owned boolean preference that is on unless explicitly `false`. No
- * device fallback: only the server can apply these preferences or join
- * entities, and the reader's other devices follow the sidebar's.
+ * A server-owned boolean preference. Each is on unless explicitly `false`,
+ * except `sidebar.hideSubtasks`, which is off unless explicitly `true`; going
+ * back to the default clears the stored value. No device fallback: only the
+ * server can apply these preferences or join entities, and the reader's other
+ * devices follow the sidebar's.
  */
 export function happyAgentAutoJoinSettingsCreate(
     source: HappyAgentUserSettingsSource,
     key: "tasks.autoJoin" | "surfaces.autoJoin" | "sidebar.hideSubtasks" | "receipts.send",
 ): HappyAgentAutoJoinSettingsStore {
+    const enabledByDefault = key !== "sidebar.hideSubtasks";
     const driver = happyAgentUserSettingsCreate<boolean>({
-        empty: true,
+        empty: enabledByDefault,
         equal: (left, right) => left === right,
         keyAccept: (candidate) => candidate === key,
-        decode: (values) => values.get(key) !== false,
-        encode: (enabled) => new Map([[key, enabled ? null : false]]),
-        deviceParse: () => true,
+        decode: (values) =>
+            enabledByDefault ? values.get(key) !== false : values.get(key) === true,
+        encode: (enabled) => new Map([[key, enabled === enabledByDefault ? null : enabled]]),
+        deviceParse: () => enabledByDefault,
         deviceSerialize: () => undefined,
     });
     const listeners = new Set<() => void>();
