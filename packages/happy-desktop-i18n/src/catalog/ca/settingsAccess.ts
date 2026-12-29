@@ -903,6 +903,7 @@ export default translation<"ca", typeof en>()({
         noComputers: "Encara no s'ha unit cap ordinador.",
         notSaved: "No s'ha desat",
         restricted: "Aquí no es poden executar ordres restringides",
+        failed: "No s'executa res en aquest ordinador",
         agentsHeading: "Agents · {agents} de {limit}",
         agentsHeadingUnlimited: "Agents · {agents} · Il·limitat",
         noAgents: "No hi ha cap agent en aquest ordinador.",

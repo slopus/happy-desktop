@@ -873,6 +873,7 @@ export default translation<"de", typeof en>()({
         noComputers: "Noch ist kein Computer beigetreten.",
         notSaved: "Nicht gespeichert",
         restricted: "Eingeschränkte Befehle können hier nicht laufen",
+        failed: "Auf diesem Computer läuft nichts",
         agentsHeading: "Agenten · {agents} von {limit}",
         agentsHeadingUnlimited: "Agenten · {agents} · Unbegrenzt",
         noAgents: "Auf diesem Computer ist kein Agent.",

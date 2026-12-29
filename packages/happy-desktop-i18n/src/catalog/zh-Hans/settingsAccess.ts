@@ -803,6 +803,7 @@ export default translation<"zh-Hans", typeof en>()({
         noComputers: "还没有计算机加入。",
         notSaved: "未保存",
         restricted: "受限命令无法在此运行",
+        failed: "此电脑上不会运行任何命令",
         agentsHeading: "智能体 · {agents}/{limit}",
         agentsHeadingUnlimited: "智能体 · {agents} · 无限制",
         noAgents: "这台计算机上没有智能体。",

@@ -834,6 +834,7 @@ export default source({
         noComputers: "No computer has joined yet.",
         notSaved: "Not saved",
         restricted: "Restricted commands can't run here",
+        failed: "Nothing runs on this computer",
         agentsHeading: "Agents · {agents} of {limit}",
         agentsHeadingUnlimited: "Agents · {agents} · Unlimited",
         noAgents: "No agent is on this computer.",

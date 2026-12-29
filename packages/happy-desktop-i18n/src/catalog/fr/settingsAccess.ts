@@ -921,6 +921,7 @@ export default translation<"fr", typeof en>()({
         noComputers: "Aucun ordinateur n’a encore rejoint le serveur.",
         notSaved: "Non enregistré",
         restricted: "Les commandes restreintes ne peuvent pas s’exécuter ici",
+        failed: "Rien ne s’exécute sur cet ordinateur",
         agentsHeading: "Agents · {agents} sur {limit}",
         agentsHeadingUnlimited: "Agents · {agents} · Illimité",
         noAgents: "Aucun agent sur cet ordinateur.",

@@ -943,6 +943,7 @@ export default translation<"ru", typeof en>()({
         noComputers: "Пока не подключён ни один компьютер.",
         notSaved: "Не сохранено",
         restricted: "Ограниченные команды здесь не выполняются",
+        failed: "На этом компьютере ничего не выполняется",
         agentsHeading: "Агенты · {agents} из {limit}",
         agentsHeadingUnlimited: "Агенты · {agents} · Без ограничения",
         noAgents: "На этом компьютере нет агентов.",

@@ -944,6 +944,7 @@ export default translation<"pl", typeof en>()({
         noComputers: "Nie dołączył jeszcze żaden komputer.",
         notSaved: "Nie zapisano",
         restricted: "Polecenia z ograniczeniami nie mogą tu działać",
+        failed: "Na tym komputerze nic nie działa",
         agentsHeading: "Agenci · {agents} z {limit}",
         agentsHeadingUnlimited: "Agenci · {agents} · Bez limitu",
         noAgents: "Na tym komputerze nie ma agentów.",

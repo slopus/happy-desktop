@@ -222,7 +222,11 @@ function machineRow(
             : {}),
         agentCount: machine.agents.length,
         concurrency: machine.concurrency,
-        ...(machine.boundary.available ? {} : { boundary: { reason: machine.boundary.reason } }),
+        ...(machine.failed
+            ? { failed: machine.failed }
+            : machine.boundary.available
+              ? {}
+              : { boundary: { reason: machine.boundary.reason } }),
         manageable: machine.manageable,
         ...appPolicyNoticeField(policies, machine.policy),
     };

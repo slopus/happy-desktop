@@ -88,6 +88,8 @@ export interface HappyAgentComputeMachine {
     /** The agents on it now. */
     readonly agents: readonly HappyAgentComputeAgent[];
     readonly boundary: HappyAgentComputeBoundary;
+    /** Why nothing runs on it in any permission mode, such as a sandbox that does not start. */
+    readonly failed: string | null;
     /** What agents read about it in `list_compute`. */
     readonly description: string | null;
     /** Whether the reader may edit it and remove agents from it. */
@@ -433,6 +435,7 @@ function computerRead(value: unknown, reader: Reader): HappyAgentComputeMachine 
         maxConcurrency: countOrNull(computer.maxConcurrency),
         agents: listRead(computer, "agents", agentRead),
         boundary: boundaryRead(computer.boundary),
+        failed: textOrNull(computer.failed),
         description: textOrNull(computer.description),
         manageable:
             reader.access === "manage" ||

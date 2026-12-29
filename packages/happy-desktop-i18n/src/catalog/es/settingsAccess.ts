@@ -900,6 +900,7 @@ export default translation<"es", typeof en>()({
         noComputers: "Aún no se ha unido ningún ordenador.",
         notSaved: "No guardado",
         restricted: "Aquí no se pueden ejecutar comandos restringidos",
+        failed: "No se ejecuta nada en este ordenador",
         agentsHeading: "Agentes · {agents} de {limit}",
         agentsHeadingUnlimited: "Agentes · {agents} · Sin límite",
         noAgents: "No hay ningún agente en este ordenador.",
