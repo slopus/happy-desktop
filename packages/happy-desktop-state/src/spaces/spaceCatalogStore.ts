@@ -70,14 +70,14 @@ export function spaceCatalogStoreCreate(
     const follow = spaceFollowCreate(
         sync,
         async (signal) => {
-            const { query, filter, loadingMore, spaces } = state.getState();
+            const { query, filter, loadingMore, spaces, error } = state.getState();
             const next = new Map<string, HappyAgentSpace>();
             let after = loadingMore ? cursor : null;
             if (loadingMore) for (const item of spaces) next.set(item.id, item);
             // Read back the whole visible range on a hint. A membership or access change
             // can remove an item even from an older page, or move a page boundary.
             const requested = loadingMore ? 1 : pages;
-            let unread: UserError | undefined;
+            let unread = loadingMore ? error : undefined;
             for (let page = 0; page < requested; page++) {
                 const params = new URLSearchParams({ limit: "50" });
                 if (query.trim()) params.set("q", query.trim());
