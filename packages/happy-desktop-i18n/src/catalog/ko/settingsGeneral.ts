@@ -283,6 +283,17 @@ export default translation<"ko", typeof en>()({
         notSavedOff:
             "이 창에서는 분석이 꺼져 있지만 Happy가 이 설정을 저장하지 못해서, 다시 시작하면 다시 켜질 수 있어요. 다시 전환해 보세요.",
     },
+    location: {
+        title: "위치",
+        profile: "프로필에 내 위치 표시",
+        profileDescription: "팀원에게는 도시나 국가만 보이며 좌표는 보이지 않습니다.",
+        device: "기기 위치 공유",
+        deviceDescription:
+            "대략적인 위치를 앱이 열려 있는 동안에만 읽습니다. 에이전트에게는 알리지 않습니다. 직접 여는 아티팩트와 스페이스는 읽을 수 있습니다. 이 기기의 이 서버에만 적용됩니다.",
+        deviceDenied:
+            "시스템에서 Happy가 이 기기의 위치를 읽도록 허용하지 않아 공유가 꺼져 있습니다. 시스템 개인정보 보호 설정에서 허용한 다음 공유를 켜세요.",
+        deviceUnavailable: "이 기기의 위치를 확인할 수 없습니다.",
+    },
     profile: {
         unavailable: "프로필을 불러올 수 없음",
         reading: "프로필 읽는 중…",

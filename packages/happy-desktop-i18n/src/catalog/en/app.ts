@@ -604,6 +604,11 @@ export default source({
         closePreview: "Close preview",
     },
     profile: {
+        cityCountry: "{city}, {country}",
+        placeNetwork: "{place} (estimated from network)",
+        placeDevice: "{place} (from device)",
+        placeDeviceWithin: "{place}, within {distance} (from device)",
+        deviceWithin: "Within {distance} (from device)",
         archivedAgo: "Archived · {ago}",
         workingAgo: "Working · {ago}",
         never: "Never",

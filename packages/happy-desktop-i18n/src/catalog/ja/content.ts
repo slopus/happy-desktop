@@ -641,6 +641,12 @@ export default translation<"ja", typeof en>()({
         viewerUnavailable: "このサーバーではアーティファクトビューアを利用できません。",
     },
     profile: {
+        localTime: "現地時刻",
+        languages: "言語",
+        lastDevice: "最後に使ったデバイス",
+        location: "位置情報",
+        coordinates: "座標",
+        about: "場所と時刻",
         title: "プロフィール",
         unavailable: "プロフィールを利用できません",
         reading: "プロフィールを読み込み中…",

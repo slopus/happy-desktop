@@ -613,6 +613,11 @@ export default translation<"ja", typeof en>()({
         closePreview: "プレビューを閉じる",
     },
     profile: {
+        cityCountry: "{city}、{country}",
+        placeNetwork: "{place}（ネットワークからの推定）",
+        placeDevice: "{place}（デバイスから取得）",
+        placeDeviceWithin: "{place}、{distance}以内（デバイスから取得）",
+        deviceWithin: "{distance}以内（デバイスから取得）",
         archivedAgo: "アーカイブ済み · {ago}",
         workingAgo: "作業中 · {ago}",
         never: "なし",

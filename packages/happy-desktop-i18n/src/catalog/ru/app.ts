@@ -674,6 +674,11 @@ export default translation<"ru", typeof en>()({
         closePreview: "Закрыть предпросмотр",
     },
     profile: {
+        cityCountry: "{city}, {country}",
+        placeNetwork: "{place} (оценка по сети)",
+        placeDevice: "{place} (с устройства)",
+        placeDeviceWithin: "{place}, в пределах {distance} (с устройства)",
+        deviceWithin: "В пределах {distance} (с устройства)",
         archivedAgo: "В архиве · {ago}",
         workingAgo: "Работает · {ago}",
         never: "Никогда",

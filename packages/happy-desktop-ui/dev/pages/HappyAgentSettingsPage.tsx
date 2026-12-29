@@ -15,6 +15,8 @@ import {
     HappyAgentProfilerSettings,
     HappyAgentProfileSettings,
     HappyAgentSecretSettings,
+    HappyAgentLocationSettings,
+    type HappyAgentLocationSettingsProps,
     HappyAgentStatusSettings,
     type HappyAgentStatusSettingsProps,
     HappyAgentSettingsShell,
@@ -731,6 +733,7 @@ const statuses: readonly {
     readonly label: string;
     readonly detail: string;
     readonly status: Partial<HappyAgentStatusSettingsProps>;
+    readonly location?: Partial<HappyAgentLocationSettingsProps>;
 }[] = [
     {
         screen: "status-empty",
@@ -753,6 +756,23 @@ const statuses: readonly {
             dirty: true,
             error: "This server is not taking changes right now.",
         },
+    },
+    {
+        screen: "location-device",
+        label: "Location, shared from this device",
+        detail: "A device that can read its own location also offers to share it; both are on.",
+        status: {},
+        location: {
+            profile: { shown: true, onChange: noop },
+            device: { sharing: true, onChange: noop },
+        },
+    },
+    {
+        screen: "location-denied",
+        label: "Location, not allowed by the system",
+        detail: "The system's permission is missing, so sharing went off and says why.",
+        status: {},
+        location: { device: { sharing: false, problem: "denied", onChange: noop } },
     },
 ];
 
@@ -797,7 +817,7 @@ export function HappyAgentSettingsBlueprintPage() {
                     />
                 </HappyAgentSettingsShell>
             </FullScreenSpecimen>
-            {statuses.map(({ screen, label, detail, status }) => (
+            {statuses.map(({ screen, label, detail, status, location }) => (
                 <FullScreenSpecimen
                     detail={detail}
                     key={screen}
@@ -834,6 +854,10 @@ export function HappyAgentSettingsBlueprintPage() {
                             stored={false}
                             text=""
                             {...status}
+                        />
+                        <HappyAgentLocationSettings
+                            profile={{ shown: false, onChange: noop }}
+                            {...location}
                         />
                     </HappyAgentSettingsShell>
                 </FullScreenSpecimen>

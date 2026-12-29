@@ -124,6 +124,15 @@ import {
 } from "../typing/typingStore.js";
 import { happyOwnStatusStoreCreate, type HappyOwnStatusStore } from "../presence/ownStatusStore.js";
 import {
+    happyDeviceLocationStoreCreate,
+    type HappyDeviceLocationHost,
+    type HappyDeviceLocationStore,
+} from "../location/deviceLocationStore.js";
+import {
+    happyLocationSharingStoreCreate,
+    type HappyLocationSharingStore,
+} from "../location/locationSharingStore.js";
+import {
     happyUserPresenceStoreCreate,
     type HappyUserPresenceStore,
 } from "../presence/userPresenceStore.js";
@@ -764,6 +773,18 @@ export interface HappyAgentWorkspaceClient {
     userPresence(userId: string): HappyUserPresenceStore | undefined;
     /** The reader's own status and its editor, on a server that says `capabilities.userStatus`. */
     ownStatus(): HappyOwnStatusStore | undefined;
+    /**
+     * Whether teammates see the reader's location on their profile, on a server that says
+     * `capabilities.userLocation`.
+     */
+    locationSharing(): HappyLocationSharingStore | undefined;
+    /**
+     * Whether this device's own location is shared with this server, where the host can read it
+     * and the server says `capabilities.userLocation`.
+     */
+    deviceLocation(): HappyDeviceLocationStore | undefined;
+    /** Starts keeping the server's record of this device's location as the person chose, if ever. */
+    deviceLocationFollow(): void;
     /** Who is typing in one conversation, on a server that says `capabilities.typing`. */
     typing(conversation: HappyTypingConversation): HappyTypingStore | undefined;
     /** The authenticated person's Surface autojoin preference, materialized on first access. */
@@ -1181,6 +1202,10 @@ export interface HappyAgentWorkspaceClientDeps {
     readonly viewersActivity?: HappyAgentViewersActivity;
     /** The kind of device this window is, said with `active` to a server that hears it; omitted, never said. */
     readonly viewersDeviceKind?: UserDeviceKind;
+    /** This device's ID, as its environment report names it, said with `active` to a server that keeps locations. */
+    readonly viewersDeviceId?: string;
+    /** The host's location service; omitted where it has none, and nothing about it is offered. */
+    readonly deviceLocation?: HappyDeviceLocationHost;
     /** This installation as a GenUI Form's answer names it in the audit trail. */
     readonly formsDevice?: HappyAgentFormsDevice;
 }
@@ -1622,6 +1647,15 @@ export function happyAgentWorkspaceClientCreate(
     const typingStores = new Map<string, HappyTypingStore>();
     const userPresenceStores = new Map<string, HappyUserPresenceStore>();
     let ownStatusStore: HappyOwnStatusStore | undefined;
+    let locationSharingStore: HappyLocationSharingStore | undefined;
+    let deviceLocationStore: HappyDeviceLocationStore | undefined;
+    const deviceLocationOf = (host: HappyDeviceLocationHost): HappyDeviceLocationStore =>
+        (deviceLocationStore ??= happyDeviceLocationStoreCreate({
+            client: deps.client,
+            sync: deps.connection.sync,
+            host,
+            viewerId: () => deps.connection.team().viewerId,
+        }));
     let surfaceSettingsStore: HappyAgentSurfaceSettingsStore | undefined;
     let instructionsStore: HappyAgentInstructionsStore | undefined;
     let securityPolicyStore: HappyAgentSecurityPolicyStore | undefined;
@@ -2104,6 +2138,7 @@ export function happyAgentWorkspaceClientCreate(
                 team: () => deps.connection.team(),
                 ...(deps.viewersActivity ? { activity: deps.viewersActivity } : {}),
                 ...(deps.viewersDeviceKind ? { deviceKind: deps.viewersDeviceKind } : {}),
+                ...(deps.viewersDeviceId ? { deviceId: deps.viewersDeviceId } : {}),
                 // Who views something is kept as long as the thing itself is:
                 // a chat while its store is in the recent-chat cache above, so
                 // going back to a chat shows its header as it was left, and a
@@ -2808,6 +2843,9 @@ export function happyAgentWorkspaceClientCreate(
             if (!store) {
                 store = happyAgentUserProfileStoreCreate({
                     userId,
+                    environmentOffered: () =>
+                        happyAgentHealthCapability(deps.connection.sync.health(), "userLocation"),
+                    self: () => deps.connection.team().viewerId === userId,
                     request,
                     endpoint: deps.client.endpoint,
                 });
@@ -2973,6 +3011,24 @@ export function happyAgentWorkspaceClientCreate(
                 return undefined;
             ownStatusStore ??= happyOwnStatusStoreCreate({ request, sync });
             return ownStatusStore;
+        },
+        locationSharing() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const { sync } = deps.connection;
+            if (!happyAgentHealthCapability(sync.health(), "userLocation")) return undefined;
+            locationSharingStore ??= happyLocationSharingStoreCreate({ client: deps.client, sync });
+            return locationSharingStore;
+        },
+        deviceLocation() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const host = deps.deviceLocation;
+            if (!host || !happyAgentHealthCapability(deps.connection.sync.health(), "userLocation"))
+                return undefined;
+            return deviceLocationOf(host);
+        },
+        deviceLocationFollow() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            if (deps.deviceLocation) deviceLocationOf(deps.deviceLocation);
         },
         typing(conversation) {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -3496,6 +3552,8 @@ export function happyAgentWorkspaceClientCreate(
             for (const store of userPresenceStores.values()) store[Symbol.dispose]();
             userPresenceStores.clear();
             ownStatusStore?.[Symbol.dispose]();
+            locationSharingStore?.[Symbol.dispose]();
+            deviceLocationStore?.[Symbol.dispose]();
             activityInboxStore?.[Symbol.dispose]();
             activityInboxStore = undefined;
             surfaceSettingsStore?.[Symbol.dispose]();

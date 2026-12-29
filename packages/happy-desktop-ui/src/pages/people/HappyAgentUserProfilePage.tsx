@@ -33,6 +33,19 @@ export interface HappyAgentUserProfileIdentity {
     readonly placeholderSeed: string;
 }
 
+/** Where and how the person works, already worded; a row that is not known is absent. */
+export interface HappyAgentUserProfileEnvironment {
+    /** Their time now and its zone: "3:40 PM · Central European Time". */
+    readonly localTime?: string;
+    readonly languages?: string;
+    /** The kind of device they were last active on, and when: "Phone · 12m". */
+    readonly device?: string;
+    /** The place and how precisely it is known: "Berlin, Germany (estimated from network)". */
+    readonly location?: string;
+    /** Only ever on the reader's own profile. */
+    readonly coordinates?: string;
+}
+
 /** The person a profile shows, with everything already worded but the counts. */
 export interface HappyAgentUserProfileView {
     readonly name: string;
@@ -60,6 +73,8 @@ export interface HappyAgentUserProfileView {
     };
     /** Newest activity first. */
     readonly recentTasks: readonly HappyAgentUserProfileTaskRow[];
+    /** Absent where the server does not say. */
+    readonly environment?: HappyAgentUserProfileEnvironment;
 }
 
 /** What stands by the person's name: their status emoji, and the line under it. */
@@ -186,6 +201,11 @@ export function HappyAgentUserProfilePage(props: HappyAgentUserProfilePageProps)
                                         .join(" · "),
                                 )}
                             />
+                            {profile.environment ? (
+                                <HappyAgentUserProfileEnvironmentRows
+                                    environment={profile.environment}
+                                />
+                            ) : null}
                             <section className="happy-agent-user-profile__section">
                                 <h3 className="happy-agent-user-profile__section-title">
                                     {words.usage}
@@ -360,5 +380,38 @@ function HappyAgentUserProfileTokens(props: {
                 />
             ))}
         </div>
+    );
+}
+
+/** Their time, languages, last device and place, one line each under their names. */
+function HappyAgentUserProfileEnvironmentRows(props: {
+    readonly environment: HappyAgentUserProfileEnvironment;
+}) {
+    const words = t().content.profile;
+    const rows = [
+        { key: "localTime", label: words.localTime },
+        { key: "languages", label: words.languages },
+        { key: "device", label: words.lastDevice },
+        { key: "location", label: words.location },
+        { key: "coordinates", label: words.coordinates },
+    ] as const;
+    return (
+        <section className="happy-agent-user-profile__section">
+            <h3 className="happy-agent-user-profile__section-title">{words.about}</h3>
+            <dl
+                className="happy-agent-user-profile__facts"
+                data-happy-desktop-ui="happy-agent-user-profile-facts"
+            >
+                {rows.map(({ key, label }) => {
+                    const value = props.environment[key];
+                    return value === undefined ? null : (
+                        <div className="happy-agent-user-profile__fact" key={key}>
+                            <dt className="happy-agent-user-profile__fact-label">{label}</dt>
+                            <dd className="happy-agent-user-profile__fact-value">{value}</dd>
+                        </div>
+                    );
+                })}
+            </dl>
+        </section>
     );
 }

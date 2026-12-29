@@ -604,6 +604,11 @@ export default translation<"ko", typeof en>()({
         closePreview: "미리 보기 닫기",
     },
     profile: {
+        cityCountry: "{city}, {country}",
+        placeNetwork: "{place}(네트워크 기반 추정)",
+        placeDevice: "{place}(기기 제공)",
+        placeDeviceWithin: "{place}, {distance} 이내(기기 제공)",
+        deviceWithin: "{distance} 이내(기기 제공)",
         archivedAgo: "보관됨 · {ago}",
         workingAgo: "작업 중 · {ago}",
         never: "없음",

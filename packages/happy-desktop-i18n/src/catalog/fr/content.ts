@@ -704,6 +704,12 @@ export default translation<"fr", typeof en>()({
         viewerUnavailable: "La visionneuse d’artefacts n’est pas disponible sur ce serveur.",
     },
     profile: {
+        localTime: "Heure locale",
+        languages: "Langues",
+        lastDevice: "Dernier appareil",
+        location: "Position",
+        coordinates: "Coordonnées",
+        about: "Où et quand",
         title: "Profil",
         unavailable: "Profil indisponible",
         reading: "Lecture du profil…",

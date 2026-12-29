@@ -596,6 +596,11 @@ export default translation<"zh-Hans", typeof en>()({
         closePreview: "关闭预览",
     },
     profile: {
+        cityCountry: "{city}，{country}",
+        placeNetwork: "{place}（根据网络估算）",
+        placeDevice: "{place}（来自设备）",
+        placeDeviceWithin: "{place}，{distance}范围内（来自设备）",
+        deviceWithin: "{distance}范围内（来自设备）",
         archivedAgo: "已归档 · {ago}",
         workingAgo: "工作中 · {ago}",
         never: "从未",

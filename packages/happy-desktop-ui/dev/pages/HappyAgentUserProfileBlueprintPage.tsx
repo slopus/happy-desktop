@@ -33,6 +33,15 @@ const profile: HappyAgentUserProfileView = {
 /** As a server that says who is online shows it: without the tasks' last activity. */
 const { lastActive: _lastActive, ...profilePresent } = profile;
 
+/** The reader's own, with coordinates; a teammate's has none. */
+const environmentOwn = {
+    localTime: "3:40 PM · Central European Time",
+    languages: "German and English",
+    device: "Phone · 12m",
+    location: "Within 1.2 km (from device)",
+    coordinates: "52.52 · 13.40",
+};
+
 const newcomer: HappyAgentUserProfileView = {
     name: "Theo Lindqvist",
     placeholderSeed: "user-theo",
@@ -81,6 +90,40 @@ export function HappyAgentUserProfileBlueprintPage() {
                         statusText: "On vacation until Monday",
                     }}
                     profile={profilePresent}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The reader's own profile on a server that keeps locations: their time, languages, last device and place, with coordinates."
+                label="With where they are"
+                number="01d"
+                screen="01d-environment-1100x760"
+                window={WINDOW}
+            >
+                <HappyAgentUserProfilePage
+                    loading={false}
+                    onTaskOpen={() => undefined}
+                    profile={{ ...profilePresent, environment: environmentOwn }}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A teammate who shows their location, in a side pane: the place alone, and only the rows that are known."
+                label="A teammate's, in a side pane"
+                number="01e"
+                screen="01e-environment-420x760"
+                window={{ width: 420, height: 760 }}
+            >
+                <HappyAgentUserProfilePage
+                    loading={false}
+                    onTaskOpen={() => undefined}
+                    placement="panel"
+                    profile={{
+                        ...profilePresent,
+                        environment: {
+                            localTime: environmentOwn.localTime,
+                            device: environmentOwn.device,
+                            location: "Berlin, Germany (estimated from network)",
+                        },
+                    }}
                 />
             </FullScreenSpecimen>
             <FullScreenSpecimen

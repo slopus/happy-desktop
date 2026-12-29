@@ -716,6 +716,12 @@ export default translation<"pl", typeof en>()({
         viewerUnavailable: "Przeglądarka artefaktów jest niedostępna na tym serwerze.",
     },
     profile: {
+        localTime: "Czas lokalny",
+        languages: "Języki",
+        lastDevice: "Ostatnie urządzenie",
+        location: "Lokalizacja",
+        coordinates: "Współrzędne",
+        about: "Gdzie i kiedy",
         title: "Profil",
         unavailable: "Profil niedostępny",
         reading: "Wczytywanie profilu…",

@@ -651,6 +651,11 @@ export default translation<"es", typeof en>()({
         closePreview: "Cerrar vista previa",
     },
     profile: {
+        cityCountry: "{city}, {country}",
+        placeNetwork: "{place} (estimada por la red)",
+        placeDevice: "{place} (del dispositivo)",
+        placeDeviceWithin: "{place}, en un radio de {distance} (del dispositivo)",
+        deviceWithin: "En un radio de {distance} (del dispositivo)",
         archivedAgo: "Archivado · {ago}",
         workingAgo: "Trabajando · {ago}",
         never: "Nunca",

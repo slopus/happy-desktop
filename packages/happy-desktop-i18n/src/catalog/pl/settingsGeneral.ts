@@ -311,6 +311,17 @@ export default translation<"pl", typeof en>()({
         notSavedOff:
             "Analityka jest wyłączona w tym oknie, ale Happy nie może tego zapisać, więc po ponownym uruchomieniu może znów być włączona. Spróbuj przełączyć ponownie.",
     },
+    location: {
+        title: "Lokalizacja",
+        profile: "Pokazuj moją lokalizację w profilu",
+        profileDescription: "Zespół widzi miasto lub kraj, nigdy współrzędne.",
+        device: "Udostępniaj lokalizację urządzenia",
+        deviceDescription:
+            "Przybliżona lokalizacja, odczytywana tylko przy otwartej aplikacji. Agenci jej nie otrzymują. Otwierane przez Ciebie artefakty i Przestrzenie mogą ją odczytać. Dotyczy tego serwera na tym urządzeniu.",
+        deviceDenied:
+            "Udostępnianie jest wyłączone, ponieważ system nie pozwala Happy odczytać lokalizacji tego urządzenia. Zezwól na to w ustawieniach prywatności systemu, a potem włącz udostępnianie.",
+        deviceUnavailable: "Urządzenie nie mogło ustalić swojej lokalizacji.",
+    },
     profile: {
         unavailable: "Profil niedostępny",
         reading: "Wczytywanie profilu…",

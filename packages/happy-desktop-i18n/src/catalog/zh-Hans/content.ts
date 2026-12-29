@@ -608,6 +608,12 @@ export default translation<"zh-Hans", typeof en>()({
         viewerUnavailable: "此服务器上没有可用的产物查看器。",
     },
     profile: {
+        localTime: "当地时间",
+        languages: "语言",
+        lastDevice: "上次使用的设备",
+        location: "位置",
+        coordinates: "坐标",
+        about: "地点与时间",
         title: "个人资料",
         unavailable: "个人资料不可用",
         reading: "正在读取个人资料…",

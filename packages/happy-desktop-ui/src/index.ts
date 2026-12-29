@@ -1264,6 +1264,7 @@ export {
     type HappyAgentUserProfileIdentity,
     type HappyAgentUserProfilePresence,
     type HappyAgentUserProfileView,
+    type HappyAgentUserProfileEnvironment,
 } from "./pages/people/HappyAgentUserProfilePage";
 export {
     type HappyAgentArtifactFace,
@@ -2025,6 +2026,10 @@ export {
     HappyAgentStatusSettings,
     type HappyAgentStatusSettingsProps,
 } from "./pages/settings/HappyAgentStatusSettings";
+export {
+    HappyAgentLocationSettings,
+    type HappyAgentLocationSettingsProps,
+} from "./pages/settings/HappyAgentLocationSettings";
 export {
     HappyAgentStateSettings,
     type HappyAgentStateDocument,

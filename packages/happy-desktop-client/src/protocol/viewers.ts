@@ -7,7 +7,7 @@ import { type Static, Type } from "@sinclair/typebox";
 
 import { timestampSchema } from "./common.js";
 import { surfaceIdSchema } from "./surfaces.js";
-import { userDeviceKindSchema } from "./userEnvironment.js";
+import { userDeviceIdSchema, userDeviceKindSchema } from "./userEnvironment.js";
 import { userIdSchema } from "./userId.js";
 
 /**
@@ -85,7 +85,8 @@ const putViewersTargetsSchema = Type.Array(viewerRequestTargetSchema, {
  * What one event stream views now, and optionally whether the person is at its device (`active`,
  * absent leaves it unchanged) and what kind of device it is. Send `active` and `deviceKind` only
  * when health reports `capabilities.viewersPresence`; other servers refuse them. `active: true`
- * needs `deviceKind`.
+ * needs `deviceKind`. `deviceId`, the ID `PUT /v0/environment` reports, makes that device the
+ * person's last active one; send it only when health reports `capabilities.userLocation`.
  */
 export const putViewersRequestSchema = Type.Union([
     Type.Object(
@@ -101,6 +102,7 @@ export const putViewersRequestSchema = Type.Union([
             targets: putViewersTargetsSchema,
             active: Type.Literal(true),
             deviceKind: userDeviceKindSchema,
+            deviceId: Type.Optional(userDeviceIdSchema),
         },
         { additionalProperties: false },
     ),

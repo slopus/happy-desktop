@@ -699,6 +699,12 @@ export default translation<"ca", typeof en>()({
         viewerUnavailable: "El visor d'artefactes no està disponible en aquest servidor.",
     },
     profile: {
+        localTime: "Hora local",
+        languages: "Idiomes",
+        lastDevice: "Últim dispositiu",
+        location: "Ubicació",
+        coordinates: "Coordenades",
+        about: "On i quan",
         title: "Perfil",
         unavailable: "Perfil no disponible",
         reading: "S'està llegint el perfil…",

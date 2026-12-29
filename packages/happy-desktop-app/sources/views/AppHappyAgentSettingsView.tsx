@@ -1,4 +1,5 @@
 import { AppHappyAgentStatusSettings } from "./AppHappyAgentStatusSettings";
+import { AppLocationSettings } from "./AppLocationSettings";
 import { formatDate, formatList, formatTime, t } from "happy-desktop-i18n";
 import { useCallback, useSyncExternalStore } from "react";
 import type {
@@ -1057,6 +1058,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         profileStore.get,
     );
     const ownStatusStore = section === "account" ? host?.session?.ownStatus?.() : undefined;
+    const locationSharingStore =
+        section === "account" ? host?.session?.locationSharing?.() : undefined;
     // The connection keeps both identities synchronized. This category only
     // observes their already-warm snapshots while it is visible.
     const cloudStore =
@@ -1898,6 +1901,13 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                     {ownStatusStore ? (
                         <AppHappyAgentStatusSettings
                             store={ownStatusStore}
+                            {...(unavailable === undefined ? {} : { unavailable })}
+                        />
+                    ) : null}
+                    {locationSharingStore ? (
+                        <AppLocationSettings
+                            device={host?.session?.deviceLocation?.()}
+                            sharing={locationSharingStore}
                             {...(unavailable === undefined ? {} : { unavailable })}
                         />
                     ) : null}

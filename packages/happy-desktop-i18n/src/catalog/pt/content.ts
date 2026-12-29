@@ -699,6 +699,12 @@ export default translation<"pt", typeof en>()({
         viewerUnavailable: "O visualizador de artefatos não está disponível neste servidor.",
     },
     profile: {
+        localTime: "Hora local",
+        languages: "Idiomas",
+        lastDevice: "Último dispositivo",
+        location: "Localização",
+        coordinates: "Coordenadas",
+        about: "Onde e quando",
         title: "Perfil",
         unavailable: "Perfil indisponível",
         reading: "Lendo o perfil…",

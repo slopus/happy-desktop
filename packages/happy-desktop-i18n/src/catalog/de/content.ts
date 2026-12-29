@@ -655,6 +655,12 @@ export default translation<"de", typeof en>()({
         viewerUnavailable: "Die Artefaktansicht ist auf diesem Server nicht verfügbar.",
     },
     profile: {
+        localTime: "Ortszeit",
+        languages: "Sprachen",
+        lastDevice: "Letztes Gerät",
+        location: "Standort",
+        coordinates: "Koordinaten",
+        about: "Wo und wann",
         title: "Profil",
         unavailable: "Profil nicht verfügbar",
         reading: "Profil wird gelesen…",

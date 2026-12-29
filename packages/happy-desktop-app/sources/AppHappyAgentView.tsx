@@ -1424,6 +1424,14 @@ export interface AppHappyAgentSession {
     ) => import("happy-desktop-state").HappyUserPresenceStore | undefined;
     /** The reader's own status and its editor, where the server keeps one. */
     readonly ownStatus?: () => import("happy-desktop-state").HappyOwnStatusStore | undefined;
+    /** Whether teammates see the reader's location, where the server keeps one. */
+    readonly locationSharing?: () =>
+        | import("happy-desktop-state").HappyLocationSharingStore
+        | undefined;
+    /** Whether this device's own location is shared, where it can be read and the server takes it. */
+    readonly deviceLocation?: () =>
+        | import("happy-desktop-state").HappyDeviceLocationStore
+        | undefined;
     /** This connection's authenticated person's Surface membership preference. */
     readonly surfaceSettings?: () => import("happy-desktop-state").HappyAgentSurfaceSettingsStore;
     /** This Happy Agent's machine-wide instructions, as the settings window edits them. */

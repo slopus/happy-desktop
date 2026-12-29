@@ -653,6 +653,11 @@ export default translation<"ca", typeof en>()({
         closePreview: "Tanca la previsualització",
     },
     profile: {
+        cityCountry: "{city}, {country}",
+        placeNetwork: "{place} (estimada per la xarxa)",
+        placeDevice: "{place} (del dispositiu)",
+        placeDeviceWithin: "{place}, en un radi de {distance} (del dispositiu)",
+        deviceWithin: "En un radi de {distance} (del dispositiu)",
         archivedAgo: "Arxivat · {ago}",
         workingAgo: "Treballant · {ago}",
         never: "Mai",

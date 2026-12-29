@@ -294,6 +294,9 @@ import {
     type UserSettingsResponse,
 } from "./protocol/userSettings.js";
 import type {
+    EnvironmentResponse,
+    EnvironmentSharingRequest,
+    ReportEnvironmentLocationRequest,
     ReportEnvironmentRequest,
     ReportEnvironmentResponse,
 } from "./protocol/userEnvironment.js";
@@ -1571,6 +1574,57 @@ export class HappyAgentClient {
         return await this.#json({
             method: "PUT",
             path: "v0/environment",
+            json: request,
+            signal: options.signal,
+        });
+    }
+
+    /**
+     * `GET /v0/environment`: the caller's own environment, devices, and whether teammates see their
+     * location. This and the three below need `capabilities.userLocation`.
+     */
+    async getEnvironment(options: RequestOptions = {}): Promise<EnvironmentResponse> {
+        return await this.#json({
+            method: "GET",
+            path: "v0/environment",
+            signal: options.signal,
+        });
+    }
+
+    /** `PUT /v0/environment/location`: where this device's own location service says it is. */
+    async reportEnvironmentLocation(
+        request: ReportEnvironmentLocationRequest,
+        options: RequestOptions = {},
+    ): Promise<EnvironmentResponse> {
+        return await this.#json({
+            method: "PUT",
+            path: "v0/environment/location",
+            json: request,
+            signal: options.signal,
+        });
+    }
+
+    /** `DELETE /v0/environment/location`: forgets what the device itself reported. */
+    async deleteEnvironmentLocation(
+        deviceId: string,
+        options: RequestOptions = {},
+    ): Promise<EnvironmentResponse> {
+        return await this.#json({
+            method: "DELETE",
+            path: "v0/environment/location",
+            query: { deviceId },
+            signal: options.signal,
+        });
+    }
+
+    /** `PUT /v0/environment/sharing`: whether teammates see the caller's location. */
+    async updateEnvironmentSharing(
+        request: EnvironmentSharingRequest,
+        options: RequestOptions = {},
+    ): Promise<EnvironmentResponse> {
+        return await this.#json({
+            method: "PUT",
+            path: "v0/environment/sharing",
             json: request,
             signal: options.signal,
         });
