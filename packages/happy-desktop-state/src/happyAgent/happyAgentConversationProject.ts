@@ -348,7 +348,7 @@ export function happyAgentConversationProject(
         }
         const elements = input.elements.slice(start, end);
         const turn = happyAgentConnectGroupProject(
-            elements,
+            turnStandaloneSettled(elements),
             input,
             userInputs,
             omittedInboundMessageIds,
@@ -934,7 +934,8 @@ export function happyAgentTurnStartedAt(
  * It does when the earlier run was steered (or ended without a footer of its
  * own) and the new run opens with nothing the reader said: only messages from
  * agents and collaboration transport. A run that opens with no message at all,
- * such as a compaction, starts a turn of its own. The omission set was classified once
+ * such as a compaction, starts a turn of its own, as does any run after a
+ * standalone one, which is over without a footer. The omission set was classified once
  * before grouping, so this never reclassifies a message.
  */
 function runContinuesTurn(
@@ -943,6 +944,7 @@ function runContinuesTurn(
     start: number,
     omittedInboundMessageIds: ReadonlySet<string>,
 ): boolean {
+    if (elements[start - 1]?.kind === "run_standalone") return false;
     let previousEnd: Extract<ChatElement, { kind: "group_end" }> | undefined;
     for (let index = start - 1; index >= previousStart; index -= 1) {
         const element = elements[index]!;
@@ -979,6 +981,20 @@ function replyOpened(entries: readonly ConversationEntry[]): readonly Conversati
     const opened = [...entries];
     opened[index] = { ...entries[index]!, opensGroup: true };
     return opened;
+}
+
+/**
+ * A turn whose last run is standalone, since the agent skipped it: what steered
+ * it on needed nothing more, so the turn is over as the run before left it. That
+ * run's end closes the turn after the standalone run's own messages, where the
+ * live status stood.
+ */
+function turnStandaloneSettled(elements: readonly ChatElement[]): readonly ChatElement[] {
+    if (elements.at(-1)?.kind !== "run_standalone") return elements;
+    const index = elements.map((element) => element.kind).lastIndexOf("group_end");
+    const end = elements[index];
+    if (end?.kind !== "group_end") return elements;
+    return [...elements.slice(0, index), ...elements.slice(index + 1), end];
 }
 
 function happyAgentConnectGroupProject(
@@ -1240,6 +1256,9 @@ function happyAgentConnectGroupProject(
                 // This is an empty live protocol placeholder, not transcript
                 // content. The conversation footer owns the one live status
                 // and replaces "Waiting for model" when real output arrives.
+                break;
+            case "run_standalone":
+                // It only closes its run: a standalone run ends no turn to show.
                 break;
             case "agent_text": {
                 const text = element.complete
@@ -1546,22 +1565,28 @@ function happyAgentConnectGroupProject(
                 /* A run the turn continued past ends nothing the reader sees. */
                 if (element.groupId !== lastGroupId) break;
                 groupEnd = element;
+                // Steered on into a run the agent skipped, the turn ended here after all.
+                const reason =
+                    element.reason === "steering" &&
+                    elements.some((candidate) => candidate.kind === "run_standalone")
+                        ? "completed"
+                        : element.reason;
                 /* A run that finished without a model turn — a note the Happy
                    Agent wrote itself — took no time worth reading, so it ends
                    without "Completed in 0s"; its own row says what happened. */
-                if (element.reason === "completed" && !element.modelTurn) break;
+                if (reason === "completed" && !element.modelTurn) break;
                 entries.push({
                     kind: "turnStatus",
                     id: `${element.id}:status`,
                     runId: element.runId,
                     sequence: sequenceOf(entries.length),
                     status:
-                        element.reason === "steering"
+                        reason === "steering"
                             ? "steered"
-                            : element.reason === "error" || element.reason === "abort"
+                            : reason === "error" || reason === "abort"
                               ? "failed"
                               : "complete",
-                    reason: element.reason,
+                    reason,
                     durationMs: Math.max(0, element.endedAt - turnStartedAt),
                     endedAt: element.endedAt,
                     ...(turnUsedTokens === undefined ? {} : { usedTokens: turnUsedTokens }),

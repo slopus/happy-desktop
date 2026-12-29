@@ -273,31 +273,13 @@ export function conversationAgentRowStartsGroup(
     return agentOwnedRow(entry) && !agentGroupContinues(entries, index);
 }
 
-/** Whether the live footer is the first agent-owned thing after the user turn. */
-export function conversationWorkingStatusStartsGroup(
-    entries: readonly ConversationEntry[],
-): boolean {
-    return !agentGroupContinues(entries, entries.length);
-}
-
 /**
- * Whether this status is the only thing its turn has left to show for itself.
- *
- * A turn whose entire visible history is hidden reasoning ends as one bare
- * "Completed in 3s" under the reader's own message, owned by nobody. There is no
- * agent content to attribute — that is what hiding reasoning means — so the
- * status takes the identity header a tool-first or notice-first turn takes,
- * rather than inventing a row to carry it.
- *
- * It is deliberately not part of `agentOwnedRow`: a status closing a turn that
- * did real work must keep reading as the end of that turn, not as something a
- * later turn's first row has to scan past.
+ * Whether this status is the only thing its turn has to show for itself: it
+ * was stopped, steered, or finished before it said or did anything the reader
+ * sees. It takes no author header, as the live status it replaces had none:
+ * bringing one in would move the rows under it.
  */
-export function conversationTurnStatusStartsGroup(
-    entries: readonly ConversationEntry[],
-    index: number,
-): boolean {
-    if (entries[index]?.kind !== "turnStatus") return false;
+function turnStatusBare(entries: readonly ConversationEntry[], index: number): boolean {
     for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
         const entry = entries[cursor];
         if (!entry) break;
@@ -305,18 +287,19 @@ export function conversationTurnStatusStartsGroup(
         if (conversationFailureFollowsStatus(entries, cursor)) return true;
         if (agentOwnedRow(entry)) return false;
         if (entry.kind === "message") return entry.message.sender?.kind !== "agent";
-        // Another turn's status: this one opens everything after it.
+        // Another turn's status: nothing of this one stands between them.
         if (entry.kind === "turnStatus") return true;
     }
     return true;
 }
 
 /**
- * Whether this status closes a run of activity directly. Those rows are tight,
- * so the status opens its own clearance above them. Prose ending the turn is not
- * tight — it closes on the status like one paragraph on the next — so a status
- * under an answer takes no clearance of its own even when the turn ran tools
- * earlier.
+ * Whether this status opens its own clearance above it, exactly the live
+ * status's. It does where it closes a run of activity directly, since those
+ * rows are tight, and where its turn has nothing else to show. Prose ending
+ * the turn is not tight — it closes on the status like one paragraph on the
+ * next — so a status under an answer takes no clearance of its own even when
+ * the turn ran tools earlier.
  */
 export function conversationTurnStatusAfterActivity(
     entries: readonly ConversationEntry[],
@@ -324,7 +307,11 @@ export function conversationTurnStatusAfterActivity(
 ): boolean {
     if (entries[index]?.kind !== "turnStatus") return false;
     const previous = entries[index - 1];
-    return previous?.kind === "agentActivity" || previous?.kind === "delegation";
+    return (
+        previous?.kind === "agentActivity" ||
+        previous?.kind === "delegation" ||
+        turnStatusBare(entries, index)
+    );
 }
 
 /**

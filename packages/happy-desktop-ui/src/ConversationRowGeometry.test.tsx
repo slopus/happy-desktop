@@ -23,7 +23,6 @@ import {
     conversationMessageClosedByStatus,
     conversationMessageGrouped,
     conversationTurnStatusAfterActivity,
-    conversationTurnStatusStartsGroup,
 } from "./conversationMessageGrouped";
 import { Message, MessageList } from "./Message";
 import {
@@ -560,8 +559,7 @@ function GeometrySpecimen(props: Specimen & { readonly width: number }) {
                     return (
                         <ConversationEntryView
                             activityAuthor={
-                                conversationAgentRowStartsGroup(props.entries, index) ||
-                                conversationTurnStatusStartsGroup(props.entries, index)
+                                conversationAgentRowStartsGroup(props.entries, index)
                                     ? agent
                                     : undefined
                             }

@@ -473,6 +473,7 @@ export function elementsReuse<T>(previous: readonly T[], next: readonly T[]): re
  * edited, so it is projected once per run.
  */
 const inferenceElements = new WeakMap<Run, Extract<ChatElement, { kind: "inference" }>>();
+const runStandaloneElements = new WeakMap<Run, Extract<ChatElement, { kind: "run_standalone" }>>();
 const historyGapElements = new WeakMap<Run, HistoryGapElement>();
 
 function projectHistoryGap(run: Run): HistoryGapElement {
@@ -501,6 +502,20 @@ function projectInference(run: Run): Extract<ChatElement, { kind: "inference" }>
         state: "waiting",
     } as const;
     inferenceElements.set(run, element);
+    return element;
+}
+
+function projectRunStandalone(run: Run): Extract<ChatElement, { kind: "run_standalone" }> {
+    const cached = runStandaloneElements.get(run);
+    if (cached !== undefined) return cached;
+    const element = {
+        id: `standalone:${run.id}`,
+        groupId: run.id,
+        runId: run.id,
+        createdAt: run.endedAt ?? run.startedAt,
+        kind: "run_standalone",
+    } as const;
+    runStandaloneElements.set(run, element);
     return element;
 }
 
@@ -598,6 +613,8 @@ export function projectElements(input: SessionProjectionInput): readonly ChatEle
         }
         const end = projectRunEnd(run, input.runFinalContextTokens?.get(run.id));
         if (end !== undefined) elements.push(end);
+        if (run.kind === "standalone" && run.status !== "running")
+            elements.push(projectRunStandalone(run));
         if (run.id === input.gapAfterRunId) elements.push(projectHistoryGap(run));
     }
     for (const entry of transcriptOrdered(pending, invalidByRun.get(null))) {
@@ -691,6 +708,7 @@ export function chatElementRunOutput(element: ChatElement): boolean {
     return (
         !chatElementRequest(element) &&
         element.kind !== "history_gap" &&
+        element.kind !== "run_standalone" &&
         !(element.kind === "agent_text" && element.greetingStarter)
     );
 }

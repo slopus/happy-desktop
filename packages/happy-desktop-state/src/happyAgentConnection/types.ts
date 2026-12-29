@@ -345,6 +345,14 @@ export interface InferenceElement extends BaseChatElement {
     state: "waiting";
 }
 
+/**
+ * Closes a run that is no turn: one stored outside any turn, or one the agent
+ * skipped. It draws nothing, and no later run continues it.
+ */
+export interface RunStandaloneElement extends BaseChatElement {
+    kind: "run_standalone";
+}
+
 export interface AgentTextElement extends BaseChatElement {
     kind: "agent_text";
     /** The durable message this text block belongs to. */
@@ -558,6 +566,7 @@ export type ChatElement =
     | InboundAgentMessageElement
     | SystemNoticeElement
     | InferenceElement
+    | RunStandaloneElement
     | HistoryGapElement
     | AgentTextElement
     | AgentAttachmentsElement

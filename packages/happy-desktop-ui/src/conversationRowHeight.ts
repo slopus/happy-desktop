@@ -31,7 +31,6 @@ import {
     type ConversationBubbles,
     type ConversationPeopleRun,
     conversationTurnStatusAfterActivity,
-    conversationTurnStatusStartsGroup,
 } from "./conversationMessageGrouped";
 import {
     asideTimeWidth,
@@ -126,16 +125,9 @@ import { t } from "happy-desktop-i18n";
 /** The same footer geometry for the live row and the room a queued turn will need. */
 export function conversationWorkingStatusHeight(input: {
     readonly visible: boolean;
-    readonly startsGroup: boolean;
     readonly closesMessage: boolean;
 }): number {
-    return input.visible
-        ? input.startsGroup
-            ? 68
-            : input.closesMessage
-              ? 32
-              : AGENT_WORKING_STATUS_ROW_HEIGHT
-        : 0;
+    return input.visible ? (input.closesMessage ? 32 : AGENT_WORKING_STATUS_ROW_HEIGHT) : 0;
 }
 
 /**
@@ -1989,20 +1981,14 @@ export function conversationRowHeight(
             },
         );
     }
-    /* A settled footer owns the clearance above it when prior activity exists. */
+    /* A settled footer owns the clearance above it unless prose does. */
     if (entry.kind === "turnStatus") {
         const afterActivity = conversationTurnStatusAfterActivity(entries, index);
-        const startsGroup =
-            context.surface === "conversation" && conversationTurnStatusStartsGroup(entries, index);
         return rowHeightCached(
             cache,
             entry,
-            [
-                "turn-status",
-                afterActivity ? "after-activity" : "plain",
-                startsGroup ? "leading" : "continuous",
-            ].join(":"),
-            () => (afterActivity ? 36 : 32) + (startsGroup ? ACTIVITY_LEAD_CHROME : 0),
+            `turn-status:${afterActivity ? "after-activity" : "plain"}`,
+            () => (afterActivity ? 36 : 32),
         );
     }
     if (entry.kind === "delegation") {

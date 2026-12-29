@@ -134,10 +134,3 @@
 .happy-conversation-turn-status.happy-agent-working-status:not([data-active]) {
     margin-top: 0;
 }
-
-/* When the status itself opens the agent turn, Message already owns the same
-   content inset and author clearance as a tool-first row. */
-.happy-message--activity-lead .happy-conversation-turn-status {
-    margin-top: 0;
-    padding: 0;
-}

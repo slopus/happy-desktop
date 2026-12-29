@@ -638,15 +638,11 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
         );
     }
     if (entry.kind === "turnStatus") {
-        const summary = (
+        return (
             <TurnSummary
-                className={
-                    props.activityAuthor
-                        ? "happy-conversation-turn-status"
-                        : ["happy-conversation-turn-status", props.className]
-                              .filter(Boolean)
-                              .join(" ")
-                }
+                className={["happy-conversation-turn-status", props.className]
+                    .filter(Boolean)
+                    .join(" ")}
                 copyText={entry.copyText}
                 data-testid={props["data-testid"]}
                 durationMs={entry.durationMs}
@@ -661,28 +657,8 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                         ? undefined
                         : traceControl(entry.agentTrace, props.traceOpen, props.onTraceToggle)
                 }
-                {...(props.activityAuthor ? {} : { style: props.style })}
-            />
-        );
-        /* A turn whose only visible history was hidden reasoning has nothing
-           else to be attributed to, so its status carries the identity itself
-           rather than closing a turn that appears to belong to no one. */
-        return props.activityAuthor ? (
-            <Message
-                agent
-                author={props.activityAuthor.displayName}
-                body=""
-                className={["happy-message--activity-lead", props.className]
-                    .filter(Boolean)
-                    .join(" ")}
-                initials={initialsOf(props.activityAuthor.displayName)}
-                {...authorAvatar(props.activityAuthor)}
                 style={props.style}
-            >
-                {summary}
-            </Message>
-        ) : (
-            summary
+            />
         );
     }
     if (entry.kind === "notice") {

@@ -47,7 +47,6 @@ import type { MessageReceiptState } from "./Message";
 import { MessageQuoteSelection } from "./MessageQuoteSelection";
 import { QuoteSourcesContext, quoteSourcesCreate } from "./quoteSources";
 import {
-    authorAvatar,
     ConversationEntryView,
     type ConversationEntryFailureProps,
     type ConversationEntryViewProps,
@@ -75,8 +74,6 @@ import {
     conversationOwnRun,
     conversationOwnRunContinues,
     conversationTurnStatusAfterActivity,
-    conversationTurnStatusStartsGroup,
-    conversationWorkingStatusStartsGroup,
     type ConversationPeople,
 } from "./conversationMessageGrouped";
 import {
@@ -103,7 +100,6 @@ import {
 import { EmptyState } from "./EmptyState";
 import {
     DayDivider,
-    Message,
     MessageList,
     type MessageListLegacyScrollPosition,
     type MessageListScrollPosition,
@@ -1115,8 +1111,7 @@ export function ConversationView(props: ConversationViewProps) {
      * its own rather than a continuation of the turn: the conversation is still
      * working, but nothing of the parent's is running, so the line takes the
      * loader and the children's clock instead of the finished turn's phase,
-     * label, and wait — and it never claims the identity header, because the
-     * work it reports was set going by the turn above it.
+     * label, and wait.
      */
     const delegating =
         props.running !== true &&
@@ -1137,11 +1132,6 @@ export function ConversationView(props: ConversationViewProps) {
      * so, rather than leaving the transcript looking finished.
      */
     const statusVisible = props.running === true || awaitingInput || delegating || awaitingReply;
-    const workingStatusStartsGroup =
-        statusVisible &&
-        !delegating &&
-        props.agentAuthor !== undefined &&
-        conversationWorkingStatusStartsGroup(transcript);
     const workingStatusClosesMessage =
         statusVisible && conversationMessageClosedByStatus(transcript, transcript.length - 1, true);
     const workingStatus = (
@@ -1179,6 +1169,9 @@ export function ConversationView(props: ConversationViewProps) {
             waiting={scheduledWait}
         />
     );
+    /* The line never carries the author header: the agent's turn opens in the
+       transcript with the first thing it says or does, and one that ends
+       without any leaves nothing behind. */
     const workingStatusLine = (
         <div
             className="happy-conversation__status-line"
@@ -1188,21 +1181,6 @@ export function ConversationView(props: ConversationViewProps) {
             {workingStatus}
         </div>
     );
-    const workingStatusRow =
-        workingStatusStartsGroup && props.agentAuthor ? (
-            <Message
-                agent
-                author={props.agentAuthor.displayName}
-                body=""
-                className="happy-message--activity-lead happy-message--working-lead"
-                initials={initialsOf(props.agentAuthor.displayName)}
-                {...authorAvatar(props.agentAuthor)}
-            >
-                {workingStatusLine}
-            </Message>
-        ) : (
-            workingStatusLine
-        );
     const rowContext = (index: number, width: number): ConversationRowContext => {
         const entry = listEntries[index];
         const inlinePage = inlinePageOf(entry);
@@ -1253,7 +1231,6 @@ export function ConversationView(props: ConversationViewProps) {
         [conversationRowSource(index), index, rowContext(index, width), rowHeightCache] as const;
     const workingStatusHeight = conversationWorkingStatusHeight({
         visible: statusVisible,
-        startsGroup: workingStatusStartsGroup,
         closesMessage: workingStatusClosesMessage,
     });
     /* Sends waiting to be taken up have a turn coming whose status will show
@@ -1265,7 +1242,6 @@ export function ConversationView(props: ConversationViewProps) {
             ? 0
             : conversationWorkingStatusHeight({
                   visible: true,
-                  startsGroup: props.agentAuthor !== undefined,
                   closesMessage: false,
               });
     return (
@@ -1416,7 +1392,7 @@ export function ConversationView(props: ConversationViewProps) {
                         })}
                         estimateRowWidth={props.people ? contentWidth : agentContentWidth}
                         estimateVersion={textLayoutGeneration}
-                        footer={workingStatusRow}
+                        footer={workingStatusLine}
                         footerBefore={transcript.length}
                         /* The status and any queued message arrive with a
                            send, whoever made it, or with a retry or switch of a
@@ -1553,8 +1529,7 @@ export function ConversationView(props: ConversationViewProps) {
                                         : {})}
                                     activityAuthor={
                                         props.agentAuthor &&
-                                        (conversationAgentRowStartsGroup(source, index) ||
-                                            conversationTurnStatusStartsGroup(source, index))
+                                        conversationAgentRowStartsGroup(source, index)
                                             ? props.agentAuthor
                                             : undefined
                                     }
@@ -1763,13 +1738,4 @@ const ConversationRow = memo(function ConversationRow(
 /** Delegated agents draw their clock from the current time. */
 function conversationEntryReadsNow(entry: ConversationEntry): boolean {
     return entry.kind === "delegation";
-}
-
-function initialsOf(displayName: string): string {
-    return displayName
-        .split(/\s+/u)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((part) => part[0]?.toUpperCase() ?? "")
-        .join("");
 }
