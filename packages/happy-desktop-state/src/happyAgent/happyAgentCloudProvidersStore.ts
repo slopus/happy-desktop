@@ -8,6 +8,7 @@ import type {
     HappyAgentCloudCredential,
     HappyAgentCloudCredentialAuth,
     HappyAgentCloudHeader,
+    HappyAgentCloudHeaderRow,
     HappyAgentCloudKeyVendor,
     HappyAgentCloudMember,
     HappyAgentCloudPluginProvider,
@@ -75,6 +76,12 @@ export interface HappyAgentCloudProviderAdd {
     readonly endpoint: string;
     /** How the key signs requests to `endpoint`; `none` takes no key. Only with an endpoint. */
     readonly auth: HappyAgentCloudCredentialAuth;
+    /**
+     * Headers typed for `endpoint`, where the dialog keeps them here so a
+     * refused key is tried again with them. Their values are secrets: they go
+     * once the key is added or the dialog closes.
+     */
+    readonly headers?: readonly HappyAgentCloudHeaderRow[];
     readonly destination: HappyAgentCloudProviderAddDestination;
     /**
      * - `idle`: waiting on the person.
@@ -235,6 +242,8 @@ export interface HappyAgentCloudProvidersStore {
     addEndpointUpdate(endpoint: string): void;
     /** Picks how the key being added signs requests to its endpoint. */
     addAuthUpdate(auth: HappyAgentCloudCredentialAuth): void;
+    /** Types the headers the key being added sends to its endpoint. */
+    addHeadersUpdate(headers: readonly HappyAgentCloudHeaderRow[]): void;
     addDestinationSelect(connectionId: string): void;
     /** Keeps what is added in a new provider, named with `addDestinationNameUpdate`. */
     addDestinationNewSelect(): void;
@@ -248,7 +257,10 @@ export interface HappyAgentCloudProvidersStore {
         options?: {
             /** The region every team Bedrock key routes to. */
             readonly region?: string;
-            /** Headers for the key's own endpoint; their values are secrets, held only until sent. */
+            /**
+             * Headers for the key's own endpoint, instead of those kept with
+             * `addHeadersUpdate`; their values are secrets, held only until sent.
+             */
             readonly headers?: readonly HappyAgentCloudHeader[];
         },
     ): void;
@@ -1104,7 +1116,8 @@ export function happyAgentCloudProvidersStoreCreate(
         signIn = undefined;
         listenerClose();
         created = undefined;
-        addSet(add.anchor ? undefined : { ...addFresh(add), phase: "done", done });
+        const { headers: _headers, ...added } = addFresh(add);
+        addSet(add.anchor ? undefined : { ...added, phase: "done", done });
         listRead();
     };
 
@@ -1123,6 +1136,17 @@ export function happyAgentCloudProvidersStoreCreate(
         });
     };
 
+    /** Lets go of a provider this dialog created that nothing was added to. */
+    const createdAbandon = (): void => {
+        if (!created) return;
+        const { id } = created;
+        created = undefined;
+        void deps.api.connectionRemove(id).then(
+            () => listRead(),
+            () => undefined,
+        );
+    };
+
     /**
      * The ID of the connection the dialog keeps what it adds in, creating the
      * new provider it names the first time it is needed.
@@ -1132,6 +1156,7 @@ export function happyAgentCloudProvidersStoreCreate(
         if (destination.kind === "existing") return destination.connectionId;
         const name = destination.name.trim();
         if (created && created.name === name && created.to === add.to) return created.id;
+        createdAbandon();
         const { id } = await deps.api.connectionCreate(name, add.to);
         created = { name, to: add.to, id };
         return id;
@@ -1156,7 +1181,7 @@ export function happyAgentCloudProvidersStoreCreate(
         const endpoint =
             store.getState().endpoints && endpointTaken(add.flow) ? add.endpoint.trim() : "";
         const auth: HappyAgentCloudCredentialAuth = endpoint === "" ? "default" : add.auth;
-        const sent = endpoint === "" ? [] : headersClean(headers ?? []);
+        const sent = endpoint === "" ? [] : headersClean(headers ?? add.headers ?? []);
         if (!sent) return;
         // Only an endpoint that takes no key goes without one.
         if (auth !== "none" && secret.trim() === "") return;
@@ -1452,7 +1477,7 @@ export function happyAgentCloudProvidersStoreCreate(
         addOpen(options) {
             if (disposed) return;
             signInAbandon();
-            created = undefined;
+            createdAbandon();
             addAsked =
                 options && !(listLanded && permissionsLanded && signInsLanded)
                     ? options
@@ -1481,7 +1506,7 @@ export function happyAgentCloudProvidersStoreCreate(
             if (disposed || !detail || detail.phase === "busy" || !connection) return;
             if (!manageable(connection)) return;
             signInAbandon();
-            created = undefined;
+            createdAbandon();
             detailSet({ connectionId: detail.connectionId, phase: "idle" });
             const preferred = flowDefault();
             const flow = happyAgentCloudProviderAddFlowTaken(connection, preferred)
@@ -1523,7 +1548,7 @@ export function happyAgentCloudProvidersStoreCreate(
             if (credential.imported ? flow.kind === "apiKey" : !store.getState().signIns.has(cli))
                 return;
             signInAbandon();
-            created = undefined;
+            createdAbandon();
             detailSet({ connectionId: detail.connectionId, phase: "idle" });
             addSet({
                 flow,
@@ -1559,7 +1584,7 @@ export function happyAgentCloudProvidersStoreCreate(
         addClose() {
             if (disposed || !store.getState().add) return;
             signInAbandon();
-            created = undefined;
+            createdAbandon();
             addSet(undefined);
         },
         addScopeUpdate(to) {
@@ -1595,6 +1620,12 @@ export function happyAgentCloudProvidersStoreCreate(
             if (disposed || !add || add.phase !== "idle") return;
             if (!store.getState().endpoints || !endpointTaken(add.flow)) return;
             addSet({ ...add, auth });
+        },
+        addHeadersUpdate(headers) {
+            const add = store.getState().add;
+            if (disposed || !add || add.phase !== "idle") return;
+            if (!store.getState().endpoints || !endpointTaken(add.flow)) return;
+            addSet({ ...add, headers });
         },
         addDestinationSelect(connectionId) {
             const add = store.getState().add;
@@ -2072,6 +2103,7 @@ export const happyAgentCloudProvidersStoreNoop: HappyAgentCloudProvidersStore = 
     addLabelUpdate: () => undefined,
     addEndpointUpdate: () => undefined,
     addAuthUpdate: () => undefined,
+    addHeadersUpdate: () => undefined,
     addDestinationSelect: () => undefined,
     addDestinationNewSelect: () => undefined,
     addDestinationNameUpdate: () => undefined,

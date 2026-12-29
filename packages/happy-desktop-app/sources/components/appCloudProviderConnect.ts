@@ -25,6 +25,7 @@ import type {
     CloudOnboardingProviderDialogProvider,
     CloudOnboardingProviderRow,
     CloudOnboardingProviderWay,
+    HappyAgentCustomProviderDialogProps,
     HappyAgentPluginProviderDialogProps,
 } from "happy-desktop-ui";
 
@@ -630,24 +631,40 @@ export function appCloudProviderDialogProps(
     const add = providers.add;
     if (!add || add.anchor) return undefined;
     const opened = flowProvider(add.flow);
+    // A custom endpoint is added to a provider of its own name, with a key alone.
+    const customName =
+        providers.endpoints && add.destination.kind === "new" ? add.destination.name : undefined;
     return {
-        onAddAnother: () =>
-            providerOpen(
-                store,
-                opened.provider,
-                initialWay(opened.provider, providers, onboarding),
-                add.to,
-                onboarding,
-                browserOpen,
-            ),
+        ...(customName === undefined
+            ? {
+                  onAddAnother: () =>
+                      providerOpen(
+                          store,
+                          opened.provider,
+                          initialWay(opened.provider, providers, onboarding),
+                          add.to,
+                          onboarding,
+                          browserOpen,
+                      ),
+              }
+            : {}),
         onApiKeySubmit: (secret, region) =>
             store.apiKeySubmit(secret, region ? { region } : undefined),
         onAwsKeysSubmit: store.awsKeysSubmit,
         onClose: store.addClose,
         // A sign-in already started was asked for the other place: it is let
         // go and started again for this one.
-        onSaveToChange: (to) =>
-            providerOpen(store, opened.provider, opened.way, to, onboarding, browserOpen),
+        onSaveToChange: (to) => {
+            providerOpen(store, opened.provider, opened.way, to, onboarding, browserOpen);
+            // A custom endpoint keeps its name, address, auth and headers.
+            if (customName !== undefined) {
+                store.addDestinationNewSelect();
+                store.addDestinationNameUpdate(customName);
+                store.addEndpointUpdate(add.endpoint);
+                store.addAuthUpdate(add.auth);
+                store.addHeadersUpdate(add.headers ?? []);
+            }
+        },
         onSetupTokenSubmit: store.setupTokenSubmit,
         onSignInCodeSubmit: store.signInCodeSubmit,
         onSignInStart: () => store.signInStart(browserOpen ? { browserOpen } : undefined),
@@ -662,12 +679,24 @@ export function appCloudProviderDialogProps(
             providerOpen(store, opened.provider, way, add.to, onboarding, browserOpen),
         phase: add.phase,
         provider: opened.provider,
+        ...(customName !== undefined
+            ? {
+                  endpoint: {
+                      url: add.endpoint,
+                      auth: add.auth,
+                      headers: add.headers ?? [],
+                      onUrlChange: store.addEndpointUpdate,
+                      onAuthChange: store.addAuthUpdate,
+                      onHeadersChange: store.addHeadersUpdate,
+                  },
+              }
+            : {}),
         regionEditable: providers.teamAllowed,
         saveTo: add.to,
         saveToSwitchable: providers.privateAllowed && providers.teamAllowed,
         team,
         way: opened.way,
-        ways: providerWays(opened.provider, providers),
+        ways: customName === undefined ? providerWays(opened.provider, providers) : [opened.way],
         ...(add.signIn
             ? {
                   signIn: {
@@ -680,6 +709,30 @@ export function appCloudProviderDialogProps(
             : {}),
         ...(add.error ? { error: add.error.message } : {}),
         ...(onExternalOpen ? { onExternalOpen } : {}),
+    };
+}
+
+/**
+ * Adds an endpoint that speaks Anthropic's API as an Anthropic provider of its
+ * own name, from the dialog of the team's own providers: that dialog closes,
+ * and the key form takes over with what was typed. Absent where the server
+ * takes no endpoints or the reader may not add for the team.
+ */
+export function appAnthropicEndpointAdd(
+    providers: HappyAgentCloudProvidersSnapshot | undefined,
+    store: HappyAgentCloudProvidersStore | undefined,
+    close: () => void,
+): HappyAgentCustomProviderDialogProps["onAnthropicAdd"] {
+    if (!store || !providers?.endpoints || !providers.teamAllowed) return undefined;
+    return (name, baseUrl, apiKey, headers) => {
+        close();
+        store.addOpen({ flow: { kind: "apiKey", vendor: "anthropic" }, to: "team" });
+        store.addDestinationNewSelect();
+        store.addDestinationNameUpdate(name);
+        store.addEndpointUpdate(baseUrl);
+        store.addHeadersUpdate(headers);
+        // The key is the endpoint's: without its address it would go to Anthropic.
+        if (store.get().add?.endpoint === baseUrl) store.apiKeySubmit(apiKey);
     };
 }
 

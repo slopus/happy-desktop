@@ -519,6 +519,7 @@ export default translation<"zh-Hans", typeof en>()({
         apiKey: "API 密钥",
         unchanged: "未更改",
         protocolHint: "Happy 与端点通信的方式。",
+        anthropicHint: "包含所有 Claude 模型的自定义 Anthropic 提供商，无需逐一列出模型。",
         protocolNotServedHint: "Happy Cloud 尚不支持此协议，因此该提供商不提供任何模型。",
         protocol: "协议",
         promptCacheKey: "发送提示词缓存键，适用于据此路由缓存提示词的端点",

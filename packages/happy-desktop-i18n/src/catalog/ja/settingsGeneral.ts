@@ -553,6 +553,8 @@ export default translation<"ja", typeof en>()({
         apiKey: "API キー",
         unchanged: "変更なし",
         protocolHint: "Happy がエンドポイントと通信する方法。",
+        anthropicHint:
+            "すべての Claude モデルを使えるカスタム Anthropic プロバイダです。モデルの入力は不要です。",
         protocolNotServedHint:
             "Happy Cloud はまだこのプロトコルに対応していないため、このプロバイダではモデルを利用できません。",
         protocol: "プロトコル",

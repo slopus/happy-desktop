@@ -12,6 +12,14 @@ import { ModalOverlay } from "./ModalOverlay";
 import { SegmentedControl } from "./SegmentedControl";
 import { Spinner } from "./Spinner";
 import { TextField } from "./TextField";
+import { HAPPY_AGENT_PROVIDER_ENDPOINT_VENDORS } from "./pages/settings/HappyAgentProviderAddDialog";
+import {
+    HappyAgentProviderAuthSelect,
+    HappyAgentProviderHeadersEditor,
+    happyAgentProviderHeadersComplete,
+    type HappyAgentProviderAuth,
+    type HappyAgentProviderHeaderRow,
+} from "./pages/settings/HappyAgentProviderConnectionFields";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 
 /** A provider that is connected in this dialog: every one but a custom endpoint. */
@@ -54,6 +62,20 @@ export interface CloudOnboardingProviderDialogProps {
     readonly waiting?: string;
     /** Why the last attempt failed, said where it happened. */
     readonly error?: string;
+    /**
+     * For a custom Anthropic endpoint: where its requests go instead of
+     * Anthropic's own API, how it signs them there and the headers it adds.
+     * Absent for an ordinary account.
+     */
+    readonly endpoint?: {
+        /** Empty for Anthropic itself. */
+        readonly url: string;
+        readonly auth: HappyAgentProviderAuth;
+        readonly headers: readonly HappyAgentProviderHeaderRow[];
+        onUrlChange(url: string): void;
+        onAuthChange(auth: HappyAgentProviderAuth): void;
+        onHeadersChange(headers: readonly HappyAgentProviderHeaderRow[]): void;
+    };
     /** Whether the reader may set the region every team Bedrock key routes to. */
     readonly regionEditable: boolean;
     onWaySelect(way: CloudOnboardingProviderWay): void;
@@ -409,7 +431,9 @@ function providerForm(
     const error = props.error;
     let body: ReactNode;
     // The primary stays pressable, as drawn: the store ignores an empty field.
-    let primary: { readonly label: string; onClick(): void } | undefined;
+    let primary:
+        | { readonly label: string; readonly disabled?: boolean; onClick(): void }
+        | undefined;
     if (done)
         body = (
             <div
@@ -856,46 +880,91 @@ function providerForm(
             onClick: keySubmit,
         };
     } else {
+        const endpoint = props.provider === "claude" ? props.endpoint : undefined;
+        const custom = endpoint !== undefined && endpoint.url.trim() !== "";
+        const keyless = custom && endpoint.auth === "none";
+        const anthropic = HAPPY_AGENT_PROVIDER_ENDPOINT_VENDORS.anthropic;
         body = (
             <>
-                <TextField
-                    autoComplete="off"
-                    disabled={locked}
-                    fullWidth
-                    label={vendor.keyLabel}
-                    onSubmit={keySubmit}
-                    onValueChange={setText}
-                    placeholder={vendor.keyPlaceholder}
-                    type="password"
-                    value={text}
-                    {...(error
-                        ? { error }
-                        : {
-                              hint: words.keyHint({ vendor: vendor.keyVendor }),
-                          })}
-                />
-                <div
-                    className="happy-cloud-provider-help"
-                    data-happy-desktop-ui="cloud-onboarding-provider-help"
-                >
-                    <div className="happy-cloud-provider-help__text">
-                        <span className="happy-cloud-provider-help__title">{words.noKey}</span>
-                        <span className="happy-cloud-provider-note">
-                            {words.createKey({ vendor: vendor.keyVendor })}
-                        </span>
-                    </div>
-                    <Button
-                        onClick={() => open(vendor.keysUrl)}
-                        size="small"
-                        trailingIcon="open-external"
-                        variant="secondary"
+                {endpoint ? (
+                    <TextField
+                        autoComplete="off"
+                        disabled={locked}
+                        fullWidth
+                        hint={t().settingsGeneral.providerAdd.endpointHint({
+                            vendor: anthropic.name,
+                        })}
+                        label={t().settingsGeneral.providerAdd.endpoint}
+                        onSubmit={keySubmit}
+                        onValueChange={endpoint.onUrlChange}
+                        placeholder={anthropic.official}
+                        value={endpoint.url}
+                        {...(keyless && error ? { error } : {})}
+                    />
+                ) : null}
+                {custom ? (
+                    <HappyAgentProviderAuthSelect
+                        disabled={locked}
+                        onChange={endpoint.onAuthChange}
+                        value={endpoint.auth}
+                        vendor={anthropic}
+                    />
+                ) : null}
+                {keyless ? null : (
+                    <TextField
+                        autoComplete="off"
+                        disabled={locked}
+                        fullWidth
+                        label={custom ? t().settingsGeneral.customProvider.apiKey : vendor.keyLabel}
+                        onSubmit={keySubmit}
+                        onValueChange={setText}
+                        {...(custom ? {} : { placeholder: vendor.keyPlaceholder })}
+                        type="password"
+                        value={text}
+                        {...(error
+                            ? { error }
+                            : custom
+                              ? {}
+                              : {
+                                    hint: words.keyHint({ vendor: vendor.keyVendor }),
+                                })}
+                    />
+                )}
+                {custom ? (
+                    <HappyAgentProviderHeadersEditor
+                        disabled={locked}
+                        onChange={endpoint.onHeadersChange}
+                        rows={endpoint.headers}
+                    />
+                ) : (
+                    <div
+                        className="happy-cloud-provider-help"
+                        data-happy-desktop-ui="cloud-onboarding-provider-help"
                     >
-                        {words.openSite({ site: vendor.keyVendor })}
-                    </Button>
-                </div>
+                        <div className="happy-cloud-provider-help__text">
+                            <span className="happy-cloud-provider-help__title">{words.noKey}</span>
+                            <span className="happy-cloud-provider-note">
+                                {words.createKey({ vendor: vendor.keyVendor })}
+                            </span>
+                        </div>
+                        <Button
+                            onClick={() => open(vendor.keysUrl)}
+                            size="small"
+                            trailingIcon="open-external"
+                            variant="secondary"
+                        >
+                            {words.openSite({ site: vendor.keyVendor })}
+                        </Button>
+                    </div>
+                )}
             </>
         );
-        primary = { label: words.addKey, onClick: keySubmit };
+        primary = {
+            label: words.addKey,
+            // A named header without its value is not sent.
+            disabled: custom && !happyAgentProviderHeadersComplete(endpoint.headers),
+            onClick: keySubmit,
+        };
     }
     return {
         body: (
@@ -938,7 +1007,12 @@ function providerForm(
                 </Button>
             </>
         ) : primary ? (
-            <Button loading={locked} onClick={primary.onClick} width={128}>
+            <Button
+                disabled={primary.disabled === true && !locked}
+                loading={locked}
+                onClick={primary.onClick}
+                width={128}
+            >
                 {primary.label}
             </Button>
         ) : undefined,

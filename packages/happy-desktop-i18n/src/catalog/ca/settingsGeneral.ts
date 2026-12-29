@@ -580,6 +580,8 @@ export default translation<"ca", typeof en>()({
         apiKey: "Clau d'API",
         unchanged: "Sense canvis",
         protocolHint: "Com es comunica Happy amb el punt d'accés.",
+        anthropicHint:
+            "Un proveïdor d’Anthropic personalitzat amb tots els models de Claude, així que no cal indicar-ne cap.",
         protocolNotServedHint:
             "Happy Cloud encara no admet aquest protocol, així que el proveïdor no ofereix cap model.",
         protocol: "Protocol",

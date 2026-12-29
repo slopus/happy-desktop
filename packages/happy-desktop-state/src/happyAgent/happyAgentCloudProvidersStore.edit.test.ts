@@ -80,6 +80,7 @@ function apiCreate(overrides: Partial<HappyAgentCloudProvidersApi> = {}) {
         connectionRename: async (connectionId, name) => {
             calls.push(`rename ${connectionId} ${name}`);
         },
+        connectionRemove: vi.fn(() => Promise.resolve()),
         connectionCreate: async (name, scope) => {
             calls.push(`create ${scope} ${name}`);
             return { id: "p-new" };

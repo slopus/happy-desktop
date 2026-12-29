@@ -577,6 +577,8 @@ export default translation<"pl", typeof en>()({
         apiKey: "Klucz API",
         unchanged: "Bez zmian",
         protocolHint: "Jak Happy komunikuje się z punktem końcowym.",
+        anthropicHint:
+            "Własny dostawca Anthropic ze wszystkimi modelami Claude, więc nie trzeba ich wymieniać.",
         protocolNotServedHint:
             "Happy Cloud nie obsługuje jeszcze tego protokołu, więc dostawca nie oferuje modeli.",
         protocol: "Protokół",

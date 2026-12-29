@@ -542,6 +542,8 @@ export default translation<"ko", typeof en>()({
         apiKey: "API 키",
         unchanged: "변경 안 됨",
         protocolHint: "Happy가 엔드포인트와 통신하는 방식이에요.",
+        anthropicHint:
+            "모든 Claude 모델을 쓸 수 있는 사용자 지정 Anthropic 제공업체예요. 모델을 직접 입력할 필요가 없어요.",
         protocolNotServedHint:
             "Happy Cloud는 아직 이 프로토콜을 제공하지 않아서 이 제공업체에는 모델이 없어요.",
         protocol: "프로토콜",

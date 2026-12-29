@@ -548,6 +548,8 @@ export default source({
         apiKey: "API key",
         unchanged: "Unchanged",
         protocolHint: "How Happy talks to the endpoint.",
+        anthropicHint:
+            "A custom Anthropic provider with every Claude model, so there is nothing to list.",
         protocolNotServedHint:
             "Happy Cloud doesn’t serve this protocol yet, so the provider offers no models.",
         protocol: "Protocol",

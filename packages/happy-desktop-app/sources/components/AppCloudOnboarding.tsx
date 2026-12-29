@@ -36,6 +36,7 @@ import type { AppHappyAgentSetup } from "../AppHappyAgentView";
 import { AppCustomProviderDialog } from "../views/AppHappyAgentSettingsView";
 import {
     appCloudDiscovered,
+    appAnthropicEndpointAdd,
     appCloudProviderDialogProps,
     appCloudProviderRows,
     appPluginProviderDialogProps,
@@ -800,7 +801,13 @@ function useAppCloudOnboardingStep(
                 : null}
             {pluginDialog ? <HappyAgentPluginProviderDialog {...pluginDialog} /> : null}
             {customStore && custom ? (
-                <AppCustomProviderDialog snapshot={custom} store={customStore} />
+                <AppCustomProviderDialog
+                    onAnthropicAdd={appAnthropicEndpointAdd(providers, providersStore, () =>
+                        customStore.customProviderEditorClose(),
+                    )}
+                    snapshot={custom}
+                    store={customStore}
+                />
             ) : null}
         </>
     );

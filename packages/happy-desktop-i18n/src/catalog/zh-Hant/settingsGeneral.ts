@@ -520,6 +520,7 @@ export default translation<"zh-Hant", typeof en>()({
         apiKey: "API 金鑰",
         unchanged: "未變更",
         protocolHint: "Happy 與端點溝通的方式。",
+        anthropicHint: "包含所有 Claude 模型的自訂 Anthropic 供應商，無需逐一列出模型。",
         protocolNotServedHint: "Happy Cloud 尚不支援此協定，因此此供應商不提供任何模型。",
         protocol: "協定",
         promptCacheKey: "傳送提示詞快取鍵，適用於據此路由快取提示詞的端點",

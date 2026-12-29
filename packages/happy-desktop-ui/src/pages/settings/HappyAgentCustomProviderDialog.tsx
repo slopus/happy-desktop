@@ -10,6 +10,11 @@ import { ScrollArea } from "../../Scrollbar";
 import { Select } from "../../Select";
 import { Spinner } from "../../Spinner";
 import { TextField } from "../../TextField";
+import {
+    HappyAgentProviderHeadersEditor,
+    happyAgentProviderHeadersComplete,
+    type HappyAgentProviderHeaderRow,
+} from "./HappyAgentProviderConnectionFields";
 
 /** The wire protocol a team's own provider speaks. */
 export type HappyAgentCustomProviderProtocolId =
@@ -104,6 +109,17 @@ export interface HappyAgentCustomProviderDialogProps {
      */
     onModelsLoad?: (baseUrl: string, apiKey: string) => void;
     onSave: (values: HappyAgentCustomProviderValues) => void;
+    /**
+     * Adds an endpoint that speaks Anthropic Messages as an Anthropic provider
+     * of its own name, which serves every Claude model without a list. Absent
+     * where the server takes none.
+     */
+    onAnthropicAdd?: (
+        name: string,
+        baseUrl: string,
+        apiKey: string,
+        headers: readonly HappyAgentProviderHeaderRow[],
+    ) => void;
     onRemove?: () => void;
     onClose: () => void;
 }
@@ -174,6 +190,8 @@ interface Draft {
     readonly baseUrl: string;
     readonly apiKey: string;
     readonly protocol: HappyAgentCustomProviderProtocolId;
+    /** Headers added to every request, for a custom Anthropic provider alone. */
+    readonly headers: readonly HappyAgentProviderHeaderRow[];
     readonly promptCacheKey: boolean;
     readonly models: readonly ModelDraft[];
     readonly nextKey: number;
@@ -240,6 +258,7 @@ function draftOf(
         baseUrl: values?.baseUrl ?? prefill?.baseUrl ?? "",
         apiKey: values ? "" : (prefill?.apiKey ?? ""),
         protocol: values?.protocol ?? "openai_responses",
+        headers: [],
         promptCacheKey: values?.promptCacheKey ?? false,
         models,
         nextKey: models.length,
@@ -299,6 +318,10 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
     const [draft, setDraft] = useState<Draft>(() => draftOf(props.values, props.prefill));
     const editing = props.providerId !== undefined;
     const busy = props.saving || props.removing;
+    const words = t().settingsGeneral.customProvider;
+    /* A custom Anthropic provider: a name, a URL and a key, and no models to list. */
+    const anthropic =
+        !editing && props.onAnthropicAdd !== undefined && draft.protocol === "anthropic_messages";
     const update = (change: Partial<Draft>): void => {
         const { invalid: _cleared, ...rest } = draft;
         setDraft({ ...rest, ...change });
@@ -311,12 +334,20 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
         });
     const submit = (): void => {
         if (busy) return;
+        if (anthropic) {
+            const baseUrl = draft.baseUrl.trim();
+            const name = draft.name.trim();
+            if (!name) update({ invalid: words.nameMissing });
+            else if (!/^https:\/\/\S+$/u.test(baseUrl)) update({ invalid: words.urlInvalid });
+            else if (happyAgentProviderHeadersComplete(draft.headers))
+                props.onAnthropicAdd?.(name, baseUrl, draft.apiKey.trim(), draft.headers);
+            return;
+        }
         const values = valuesOf(draft);
         if (typeof values === "string") setDraft({ ...draft, invalid: values });
         else props.onSave(values);
     };
     const message = draft.invalid ?? props.error;
-    const words = t().settingsGeneral.customProvider;
     /* The list can be asked for once the endpoint is named and, for a new
        provider, its key is typed; editing, the stored key stands in. */
     const listable =
@@ -332,7 +363,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
     };
     /** Asks once both are complete and the person leaves either field with something new. */
     const modelsLoadOnBlur = (): void => {
-        if (draft.asked !== asked) modelsLoad();
+        if (!anthropic && draft.asked !== asked) modelsLoad();
     };
     const listed = listing?.status === "loaded" ? listing.models : [];
     const filter = draft.filter.trim().toLowerCase();
@@ -363,16 +394,19 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
         update({ models: draft.models.filter((model) => model.id.trim() !== id) });
     const unpicked = listed.filter((model) => !present.has(model.id)).length;
     const full = draft.models.filter((model) => !modelBlank(model)).length >= LIMIT;
+    const protocolOffered = (protocol: HappyAgentCustomProviderProtocolId): boolean =>
+        OFFERED.has(protocol) ||
+        (protocol === "anthropic_messages" && !editing && props.onAnthropicAdd !== undefined);
     const protocolOptions = (
         Object.keys(
             HAPPY_AGENT_CUSTOM_PROVIDER_PROTOCOL_LABELS,
         ) as HappyAgentCustomProviderProtocolId[]
     ).map((protocol) => ({
         value: protocol,
-        label: OFFERED.has(protocol)
+        label: protocolOffered(protocol)
             ? HAPPY_AGENT_CUSTOM_PROVIDER_PROTOCOL_LABELS[protocol]
             : words.notServed({ protocol: HAPPY_AGENT_CUSTOM_PROVIDER_PROTOCOL_LABELS[protocol] }),
-        disabled: !OFFERED.has(protocol) && protocol !== props.values?.protocol,
+        disabled: !protocolOffered(protocol) && protocol !== props.values?.protocol,
     }));
     const footer = draft.confirmingRemove ? (
         <>
@@ -406,7 +440,14 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
             <Button disabled={busy} onClick={props.onClose} variant="ghost">
                 {t().common.action.cancel}
             </Button>
-            <Button disabled={props.removing} loading={props.saving} onClick={submit}>
+            <Button
+                disabled={
+                    props.removing ||
+                    (anthropic && !happyAgentProviderHeadersComplete(draft.headers))
+                }
+                loading={props.saving}
+                onClick={submit}
+            >
                 {editing ? t().common.action.save : words.addProvider}
             </Button>
         </>
@@ -452,17 +493,19 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                         placeholder={words.namePlaceholder}
                         value={draft.name}
                     />
-                    <TextField
-                        disabled={busy || editing}
-                        fullWidth
-                        hint={editing ? words.cantChange : words.idHint}
-                        label={words.providerId}
-                        onValueChange={(providerId) =>
-                            update({ providerId, providerIdFollows: false })
-                        }
-                        placeholder={words.idPlaceholder}
-                        value={draft.providerId}
-                    />
+                    {anthropic ? null : (
+                        <TextField
+                            disabled={busy || editing}
+                            fullWidth
+                            hint={editing ? words.cantChange : words.idHint}
+                            label={words.providerId}
+                            onValueChange={(providerId) =>
+                                update({ providerId, providerIdFollows: false })
+                            }
+                            placeholder={words.idPlaceholder}
+                            value={draft.providerId}
+                        />
+                    )}
                 </Box>
                 <TextField
                     disabled={busy}
@@ -492,9 +535,11 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                     disabled={busy}
                     fullWidth
                     hint={
-                        OFFERED.has(draft.protocol)
-                            ? words.protocolHint
-                            : words.protocolNotServedHint
+                        anthropic
+                            ? words.anthropicHint
+                            : OFFERED.has(draft.protocol)
+                              ? words.protocolHint
+                              : words.protocolNotServedHint
                     }
                     label={words.protocol}
                     onValueChange={(protocol) =>
@@ -503,6 +548,13 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                     options={protocolOptions}
                     value={draft.protocol}
                 />
+                {anthropic ? (
+                    <HappyAgentProviderHeadersEditor
+                        disabled={busy}
+                        onChange={(headers) => update({ headers })}
+                        rows={draft.headers}
+                    />
+                ) : null}
                 {draft.protocol === "anthropic_messages" ? null : (
                     <Checkbox
                         checked={draft.promptCacheKey}
@@ -511,254 +563,256 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                         onChange={(promptCacheKey) => update({ promptCacheKey })}
                     />
                 )}
-                <Box className="happy-agent-custom-provider__models">
-                    <Box className="happy-agent-custom-provider__models-head">
-                        <Box className="happy-agent-custom-provider__models-heading">
-                            <span className="happy-agent-custom-provider__models-title">
-                                {words.models}
-                            </span>
-                            <span className="happy-agent-custom-provider__models-note">
-                                {words.modelsNote}
-                            </span>
+                {anthropic ? null : (
+                    <Box className="happy-agent-custom-provider__models">
+                        <Box className="happy-agent-custom-provider__models-head">
+                            <Box className="happy-agent-custom-provider__models-heading">
+                                <span className="happy-agent-custom-provider__models-title">
+                                    {words.models}
+                                </span>
+                                <span className="happy-agent-custom-provider__models-note">
+                                    {words.modelsNote}
+                                </span>
+                            </Box>
+                            {props.onModelsLoad ? (
+                                <Button
+                                    disabled={
+                                        !listable ||
+                                        busy ||
+                                        (listing?.status === "loaded" && draft.asked === asked)
+                                    }
+                                    icon="list"
+                                    loading={listing?.status === "loading"}
+                                    onClick={modelsLoad}
+                                    size="small"
+                                    variant="secondary"
+                                >
+                                    {words.loadModels}
+                                </Button>
+                            ) : null}
                         </Box>
-                        {props.onModelsLoad ? (
+                        {listing?.status === "loading" ? (
+                            <Box
+                                className="happy-agent-custom-provider__listing-pending"
+                                data-happy-desktop-ui="happy-agent-custom-provider-listing"
+                            >
+                                <Spinner size={16} />
+                                <span>{words.asking}</span>
+                            </Box>
+                        ) : listing?.status === "failed" ? (
+                            <Banner tone="warning" title={words.noList}>
+                                {words.listFailed({ message: listing.message })}
+                            </Banner>
+                        ) : listing?.status === "loaded" ? (
+                            <Box
+                                className="happy-agent-custom-provider__listing"
+                                data-happy-desktop-ui="happy-agent-custom-provider-listing"
+                            >
+                                <Box className="happy-agent-custom-provider__listing-bar">
+                                    {listed.length > FILTER_FROM ? (
+                                        <TextField
+                                            aria-label={words.filter}
+                                            disabled={busy}
+                                            leadingIcon="search"
+                                            onValueChange={(value) => update({ filter: value })}
+                                            placeholder={words.filter}
+                                            size="small"
+                                            value={draft.filter}
+                                        />
+                                    ) : null}
+                                    <span className="happy-agent-custom-provider__listing-count">
+                                        {words.serves({ count: listed.length })}
+                                    </span>
+                                    <Button
+                                        disabled={busy || unpicked === 0 || full}
+                                        icon="plus"
+                                        onClick={() => modelsPick(listed)}
+                                        size="small"
+                                        variant="ghost"
+                                    >
+                                        {words.addAll}
+                                    </Button>
+                                </Box>
+                                {listed.length === 0 ? (
+                                    <span className="happy-agent-custom-provider__listing-empty">
+                                        {words.listedNone}
+                                    </span>
+                                ) : (
+                                    <ScrollArea className="happy-agent-custom-provider__listing-scroll">
+                                        <Box className="happy-agent-custom-provider__listing-rows">
+                                            {shown.map((model) => (
+                                                <Box
+                                                    className="happy-agent-custom-provider__listing-row"
+                                                    data-happy-desktop-ui="happy-agent-custom-provider-listed-model"
+                                                    key={model.id}
+                                                >
+                                                    <Checkbox
+                                                        checked={present.has(model.id)}
+                                                        disabled={
+                                                            busy || (!present.has(model.id) && full)
+                                                        }
+                                                        label={model.id}
+                                                        onChange={(checked) =>
+                                                            checked
+                                                                ? modelsPick([model])
+                                                                : modelUnpick(model.id)
+                                                        }
+                                                    />
+                                                    {model.contextWindow === undefined ? null : (
+                                                        <span className="happy-agent-custom-provider__listing-meta">
+                                                            {contextLabel(model.contextWindow)}
+                                                        </span>
+                                                    )}
+                                                </Box>
+                                            ))}
+                                            {shown.length === 0 ? (
+                                                <span className="happy-agent-custom-provider__listing-empty">
+                                                    {words.noMatch({ filter: draft.filter.trim() })}
+                                                </span>
+                                            ) : null}
+                                        </Box>
+                                    </ScrollArea>
+                                )}
+                                {listed.length > LIMIT ? (
+                                    <span className="happy-agent-custom-provider__listing-note">
+                                        {words.addAllLimit({ limit: LIMIT })}
+                                    </span>
+                                ) : null}
+                            </Box>
+                        ) : null}
+                        <Box
+                            className="happy-agent-custom-provider__table"
+                            data-happy-desktop-ui="happy-agent-custom-provider-models"
+                        >
+                            {draft.models.length > 0 ? (
+                                <Box
+                                    className="happy-agent-custom-provider__model happy-agent-custom-provider__model--head"
+                                    data-happy-desktop-ui="happy-agent-custom-provider-model-head"
+                                >
+                                    <span>{words.modelName}</span>
+                                    <span>{words.displayName}</span>
+                                    <span>{words.context}</span>
+                                </Box>
+                            ) : null}
+                            {draft.models.map((model) => (
+                                <Box
+                                    className="happy-agent-custom-provider__model"
+                                    data-happy-desktop-ui="happy-agent-custom-provider-model"
+                                    key={model.key}
+                                >
+                                    <TextField
+                                        aria-label={words.modelName}
+                                        disabled={busy}
+                                        fullWidth
+                                        onValueChange={(id) => modelUpdate(model.key, { id })}
+                                        placeholder={words.modelPlaceholder}
+                                        value={model.id}
+                                    />
+                                    <TextField
+                                        aria-label={words.displayName}
+                                        disabled={busy}
+                                        fullWidth
+                                        onValueChange={(name) => modelUpdate(model.key, { name })}
+                                        placeholder={model.id.trim() || words.shownInHappy}
+                                        value={model.name}
+                                    />
+                                    <TextField
+                                        aria-label={words.contextWindow}
+                                        disabled={busy}
+                                        fullWidth
+                                        onValueChange={(contextWindow) =>
+                                            modelUpdate(model.key, { contextWindow })
+                                        }
+                                        placeholder={words.tokens}
+                                        value={model.contextWindow}
+                                    />
+                                    <Checkbox
+                                        checked={model.images}
+                                        disabled={busy}
+                                        label={words.images}
+                                        onChange={(images) => modelUpdate(model.key, { images })}
+                                    />
+                                    <Button
+                                        aria-label={words.removeModel({
+                                            name: model.id || words.thisModel,
+                                        })}
+                                        disabled={busy}
+                                        icon="trash"
+                                        onClick={() =>
+                                            update({
+                                                models: draft.models.filter(
+                                                    (entry) => entry.key !== model.key,
+                                                ),
+                                            })
+                                        }
+                                        size="small"
+                                        variant="ghost"
+                                    />
+                                    <Box
+                                        aria-label={words.effortsOf({
+                                            name: model.id.trim() || words.thisModel,
+                                        })}
+                                        className="happy-agent-custom-provider__efforts"
+                                        data-happy-desktop-ui="happy-agent-custom-provider-efforts"
+                                        role="group"
+                                    >
+                                        <span className="happy-agent-custom-provider__efforts-label">
+                                            {words.efforts}
+                                        </span>
+                                        {EFFORTS.map((effort) => (
+                                            <Checkbox
+                                                checked={model.efforts.includes(effort)}
+                                                disabled={busy}
+                                                key={effort}
+                                                label={t().desktop.thinking[effort]}
+                                                onChange={(checked) =>
+                                                    modelUpdate(model.key, {
+                                                        efforts: EFFORTS.filter((entry) =>
+                                                            entry === effort
+                                                                ? checked
+                                                                : model.efforts.includes(entry),
+                                                        ),
+                                                    })
+                                                }
+                                            />
+                                        ))}
+                                    </Box>
+                                </Box>
+                            ))}
+                        </Box>
+                        {draft.models.length > 0 ? (
+                            <span className="happy-agent-custom-provider__models-note">
+                                {words.effortsNote}
+                            </span>
+                        ) : null}
+                        <Box className="happy-agent-custom-provider__models-add">
                             <Button
-                                disabled={
-                                    !listable ||
-                                    busy ||
-                                    (listing?.status === "loaded" && draft.asked === asked)
+                                disabled={busy || draft.models.length >= LIMIT}
+                                icon="plus"
+                                onClick={() =>
+                                    update({
+                                        models: [
+                                            ...draft.models,
+                                            {
+                                                key: draft.nextKey,
+                                                id: "",
+                                                name: "",
+                                                contextWindow: "",
+                                                images: false,
+                                                efforts: [],
+                                            },
+                                        ],
+                                        nextKey: draft.nextKey + 1,
+                                    })
                                 }
-                                icon="list"
-                                loading={listing?.status === "loading"}
-                                onClick={modelsLoad}
                                 size="small"
                                 variant="secondary"
                             >
-                                {words.loadModels}
+                                {words.addModel}
                             </Button>
-                        ) : null}
-                    </Box>
-                    {listing?.status === "loading" ? (
-                        <Box
-                            className="happy-agent-custom-provider__listing-pending"
-                            data-happy-desktop-ui="happy-agent-custom-provider-listing"
-                        >
-                            <Spinner size={16} />
-                            <span>{words.asking}</span>
                         </Box>
-                    ) : listing?.status === "failed" ? (
-                        <Banner tone="warning" title={words.noList}>
-                            {words.listFailed({ message: listing.message })}
-                        </Banner>
-                    ) : listing?.status === "loaded" ? (
-                        <Box
-                            className="happy-agent-custom-provider__listing"
-                            data-happy-desktop-ui="happy-agent-custom-provider-listing"
-                        >
-                            <Box className="happy-agent-custom-provider__listing-bar">
-                                {listed.length > FILTER_FROM ? (
-                                    <TextField
-                                        aria-label={words.filter}
-                                        disabled={busy}
-                                        leadingIcon="search"
-                                        onValueChange={(value) => update({ filter: value })}
-                                        placeholder={words.filter}
-                                        size="small"
-                                        value={draft.filter}
-                                    />
-                                ) : null}
-                                <span className="happy-agent-custom-provider__listing-count">
-                                    {words.serves({ count: listed.length })}
-                                </span>
-                                <Button
-                                    disabled={busy || unpicked === 0 || full}
-                                    icon="plus"
-                                    onClick={() => modelsPick(listed)}
-                                    size="small"
-                                    variant="ghost"
-                                >
-                                    {words.addAll}
-                                </Button>
-                            </Box>
-                            {listed.length === 0 ? (
-                                <span className="happy-agent-custom-provider__listing-empty">
-                                    {words.listedNone}
-                                </span>
-                            ) : (
-                                <ScrollArea className="happy-agent-custom-provider__listing-scroll">
-                                    <Box className="happy-agent-custom-provider__listing-rows">
-                                        {shown.map((model) => (
-                                            <Box
-                                                className="happy-agent-custom-provider__listing-row"
-                                                data-happy-desktop-ui="happy-agent-custom-provider-listed-model"
-                                                key={model.id}
-                                            >
-                                                <Checkbox
-                                                    checked={present.has(model.id)}
-                                                    disabled={
-                                                        busy || (!present.has(model.id) && full)
-                                                    }
-                                                    label={model.id}
-                                                    onChange={(checked) =>
-                                                        checked
-                                                            ? modelsPick([model])
-                                                            : modelUnpick(model.id)
-                                                    }
-                                                />
-                                                {model.contextWindow === undefined ? null : (
-                                                    <span className="happy-agent-custom-provider__listing-meta">
-                                                        {contextLabel(model.contextWindow)}
-                                                    </span>
-                                                )}
-                                            </Box>
-                                        ))}
-                                        {shown.length === 0 ? (
-                                            <span className="happy-agent-custom-provider__listing-empty">
-                                                {words.noMatch({ filter: draft.filter.trim() })}
-                                            </span>
-                                        ) : null}
-                                    </Box>
-                                </ScrollArea>
-                            )}
-                            {listed.length > LIMIT ? (
-                                <span className="happy-agent-custom-provider__listing-note">
-                                    {words.addAllLimit({ limit: LIMIT })}
-                                </span>
-                            ) : null}
-                        </Box>
-                    ) : null}
-                    <Box
-                        className="happy-agent-custom-provider__table"
-                        data-happy-desktop-ui="happy-agent-custom-provider-models"
-                    >
-                        {draft.models.length > 0 ? (
-                            <Box
-                                className="happy-agent-custom-provider__model happy-agent-custom-provider__model--head"
-                                data-happy-desktop-ui="happy-agent-custom-provider-model-head"
-                            >
-                                <span>{words.modelName}</span>
-                                <span>{words.displayName}</span>
-                                <span>{words.context}</span>
-                            </Box>
-                        ) : null}
-                        {draft.models.map((model) => (
-                            <Box
-                                className="happy-agent-custom-provider__model"
-                                data-happy-desktop-ui="happy-agent-custom-provider-model"
-                                key={model.key}
-                            >
-                                <TextField
-                                    aria-label={words.modelName}
-                                    disabled={busy}
-                                    fullWidth
-                                    onValueChange={(id) => modelUpdate(model.key, { id })}
-                                    placeholder={words.modelPlaceholder}
-                                    value={model.id}
-                                />
-                                <TextField
-                                    aria-label={words.displayName}
-                                    disabled={busy}
-                                    fullWidth
-                                    onValueChange={(name) => modelUpdate(model.key, { name })}
-                                    placeholder={model.id.trim() || words.shownInHappy}
-                                    value={model.name}
-                                />
-                                <TextField
-                                    aria-label={words.contextWindow}
-                                    disabled={busy}
-                                    fullWidth
-                                    onValueChange={(contextWindow) =>
-                                        modelUpdate(model.key, { contextWindow })
-                                    }
-                                    placeholder={words.tokens}
-                                    value={model.contextWindow}
-                                />
-                                <Checkbox
-                                    checked={model.images}
-                                    disabled={busy}
-                                    label={words.images}
-                                    onChange={(images) => modelUpdate(model.key, { images })}
-                                />
-                                <Button
-                                    aria-label={words.removeModel({
-                                        name: model.id || words.thisModel,
-                                    })}
-                                    disabled={busy}
-                                    icon="trash"
-                                    onClick={() =>
-                                        update({
-                                            models: draft.models.filter(
-                                                (entry) => entry.key !== model.key,
-                                            ),
-                                        })
-                                    }
-                                    size="small"
-                                    variant="ghost"
-                                />
-                                <Box
-                                    aria-label={words.effortsOf({
-                                        name: model.id.trim() || words.thisModel,
-                                    })}
-                                    className="happy-agent-custom-provider__efforts"
-                                    data-happy-desktop-ui="happy-agent-custom-provider-efforts"
-                                    role="group"
-                                >
-                                    <span className="happy-agent-custom-provider__efforts-label">
-                                        {words.efforts}
-                                    </span>
-                                    {EFFORTS.map((effort) => (
-                                        <Checkbox
-                                            checked={model.efforts.includes(effort)}
-                                            disabled={busy}
-                                            key={effort}
-                                            label={t().desktop.thinking[effort]}
-                                            onChange={(checked) =>
-                                                modelUpdate(model.key, {
-                                                    efforts: EFFORTS.filter((entry) =>
-                                                        entry === effort
-                                                            ? checked
-                                                            : model.efforts.includes(entry),
-                                                    ),
-                                                })
-                                            }
-                                        />
-                                    ))}
-                                </Box>
-                            </Box>
-                        ))}
                     </Box>
-                    {draft.models.length > 0 ? (
-                        <span className="happy-agent-custom-provider__models-note">
-                            {words.effortsNote}
-                        </span>
-                    ) : null}
-                    <Box className="happy-agent-custom-provider__models-add">
-                        <Button
-                            disabled={busy || draft.models.length >= LIMIT}
-                            icon="plus"
-                            onClick={() =>
-                                update({
-                                    models: [
-                                        ...draft.models,
-                                        {
-                                            key: draft.nextKey,
-                                            id: "",
-                                            name: "",
-                                            contextWindow: "",
-                                            images: false,
-                                            efforts: [],
-                                        },
-                                    ],
-                                    nextKey: draft.nextKey + 1,
-                                })
-                            }
-                            size="small"
-                            variant="secondary"
-                        >
-                            {words.addModel}
-                        </Button>
-                    </Box>
-                </Box>
+                )}
             </Box>
         </Modal>
     );

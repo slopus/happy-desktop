@@ -62,6 +62,7 @@ function apiCreate(overrides: Partial<HappyAgentCloudProvidersApi> = {}) {
         credentialMove: async () => undefined,
         credentialRemove: async () => undefined,
         connectionRename: async () => undefined,
+        connectionRemove: vi.fn(() => Promise.resolve()),
         connectionCreate: vi.fn(async (name: string, scope) => {
             calls.push(`create ${scope} ${name}`);
             return { id: "p-new" };

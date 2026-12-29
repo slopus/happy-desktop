@@ -579,6 +579,8 @@ export default translation<"ru", typeof en>()({
         apiKey: "API-ключ",
         unchanged: "Без изменений",
         protocolHint: "Как Happy общается с эндпоинтом.",
+        anthropicHint:
+            "Свой провайдер Anthropic со всеми моделями Claude, перечислять их не нужно.",
         protocolNotServedHint:
             "Happy Cloud пока не поддерживает этот протокол, поэтому у провайдера нет моделей.",
         protocol: "Протокол",

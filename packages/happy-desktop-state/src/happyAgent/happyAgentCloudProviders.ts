@@ -91,6 +91,11 @@ export interface HappyAgentCloudHeader {
     readonly value: string;
 }
 
+/** A header while it is typed; `id` keeps its row in place as rows come and go. */
+export interface HappyAgentCloudHeaderRow extends HappyAgentCloudHeader {
+    readonly id: number;
+}
+
 /**
  * A change to where and how an API key connects. `baseUrl: null` sends it
  * to the vendor's own API again; `headers` replaces the whole set, and the
@@ -353,6 +358,8 @@ export interface HappyAgentCloudProvidersApi {
     connectionRename(connectionId: string, name: string): Promise<void>;
     /** Creates a named connection for the team or the reader; answers its ID. */
     connectionCreate(name: string, scope: HappyAgentCloudScope): Promise<{ readonly id: string }>;
+    /** Removes a named provider; the server keeps any credential it held. */
+    connectionRemove(connectionId: string): Promise<void>;
     credentialLabelUpdate(connectionId: string, credentialId: string, label: string): Promise<void>;
     /** Changes where and how an API key connects, or replaces its key in place. */
     credentialConnectionUpdate(
@@ -762,6 +769,9 @@ export function happyAgentCloudProvidersApiCreate(
             await request("PATCH", `v0/cloud/providers/${encodeURIComponent(connectionId)}`, {
                 name,
             });
+        },
+        connectionRemove: async (connectionId) => {
+            await request("DELETE", `v0/cloud/providers/${encodeURIComponent(connectionId)}`);
         },
         connectionCreate: async (name, scope) => {
             const id = recordOf(

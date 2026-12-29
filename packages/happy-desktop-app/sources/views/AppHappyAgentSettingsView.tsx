@@ -220,6 +220,7 @@ import { HappyAgentPluginsSurface } from "./HappyAgentPluginsSurface";
 import { openExternalLink } from "../externalLink";
 import { APP_VENDOR_TILES } from "../components/appVendorTile";
 import {
+    appAnthropicEndpointAdd,
     appCloudProviderDialogProps,
     appPluginProviderDialogProps,
     appCloudProviderPlanBrowser,
@@ -2230,7 +2231,15 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                             {...(unavailable === undefined ? {} : { unavailable })}
                         />
                     )}
-                    <AppCustomProviderDialog snapshot={providers} store={providersStore} />
+                    <AppCustomProviderDialog
+                        onAnthropicAdd={appAnthropicEndpointAdd(
+                            cloudProviders,
+                            cloudProvidersStore,
+                            () => providersStore.customProviderEditorClose(),
+                        )}
+                        snapshot={providers}
+                        store={providersStore}
+                    />
                 </>
             ) : section === "plugins" ? (
                 pluginsShown ? (
@@ -4122,12 +4131,15 @@ function providerAddFormProps(
 export function AppCustomProviderDialog(props: {
     readonly snapshot: HappyAgentProvidersSnapshot;
     readonly store: HappyAgentProvidersStore;
+    /** Adds an endpoint that speaks Anthropic's API as a custom Anthropic provider. */
+    readonly onAnthropicAdd?: HappyAgentCustomProviderDialogProps["onAnthropicAdd"] | undefined;
 }) {
     const { snapshot: providers, store: providersStore } = props;
     if (!providers.customProviderEditor) return null;
     return (
         <HappyAgentCustomProviderDialog
             {...customProviderDialogValues(providers.customProviderEditor)}
+            {...(props.onAnthropicAdd ? { onAnthropicAdd: props.onAnthropicAdd } : {})}
             onClose={() => providersStore.customProviderEditorClose()}
             onModelsLoad={(baseUrl, apiKey) =>
                 providersStore.customProviderModelsLoad(baseUrl, apiKey)
@@ -4164,7 +4176,7 @@ export function AppCustomProviderDialog(props: {
 /** The open provider dialog's state, as the dialog takes it. */
 function customProviderDialogValues(
     editor: HappyAgentCustomProviderEditor,
-): Omit<HappyAgentCustomProviderDialogProps, "onSave" | "onRemove" | "onClose"> {
+): Omit<HappyAgentCustomProviderDialogProps, "onSave" | "onAnthropicAdd" | "onRemove" | "onClose"> {
     const definition = editor.definition;
     return {
         loading: editor.loading,
