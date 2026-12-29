@@ -6,6 +6,7 @@ import {
     ARTIFACT_PAGE_INSET,
     artifactPageAppCloseResolve,
     artifactPageAppModeStyle,
+    artifactPageScrollbarStyle,
 } from "../../artifactPageHost";
 
 /**
@@ -192,7 +193,7 @@ export function artifactHtmlDocument(input: {
     canvas.textContent =
         input.surface === "sidebar"
             ? ":where(html) { color-scheme: light dark; overflow: hidden; } :where(body) { margin: 0; font: 13px/18px system-ui, sans-serif; }"
-            : `:where(html) { color-scheme: light; } :where(body) { margin: 0; padding: ${ARTIFACT_PAGE_INSET}; }\n${artifactPageAppModeStyle()}`;
+            : `:where(html) { color-scheme: light; } :where(body) { margin: 0; padding: ${ARTIFACT_PAGE_INSET}; }\n${artifactPageScrollbarStyle("panel")}\n${artifactPageAppModeStyle()}`;
     head.prepend(policy, referrer, canvas);
     if (input.surface !== "sidebar" && document.querySelector(ARTIFACT_PAGE_APP_MODE)) {
         document.documentElement.setAttribute(ARTIFACT_PAGE_APP_MODE_ATTRIBUTE, "app");

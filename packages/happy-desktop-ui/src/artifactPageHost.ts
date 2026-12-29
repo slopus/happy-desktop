@@ -32,9 +32,8 @@ const ARTIFACT_PAGE_HOST_TOKENS: readonly (readonly [input: string, token: strin
     ["diff-removed", "--diff-removed-border"],
     ["font", "--happy-font-ui"],
     ["mono", "--happy-font-mono"],
-    /* A native bar cannot fade the way the app's own does, so the page's thumb
-       always shows at the quiet strength and takes the interaction one under
-       the pointer. */
+    /* The thumb colours the bar below (`artifactPageScrollbarStyle`); all three
+       are also public, for a scrollbar a page draws itself. */
     ["scrollbar-size", "--happy-scrollbar-track"],
     ["scrollbar-thumb", "--happy-scrollbar-quiet-color"],
     ["scrollbar-thumb-hover", "--happy-scrollbar-interaction-color"],
@@ -107,6 +106,25 @@ const ARTIFACT_PAGE_APP_CLOSE_HUB = "__happyAppClose";
 export const ARTIFACT_PAGE_INSET = "24px 32px";
 
 /**
+ * A page's scrollbars: the engine's own, only coloured, so they lie over the
+ * content and nothing moves when one arrives or leaves. Any
+ * `::-webkit-scrollbar` rule makes a bar take layout space; Chromium ignores
+ * those rules, the standard styles' and a page's own, wherever
+ * `scrollbar-color` is set, and it is inherited from the root.
+ *
+ * Where the system draws classic bars, a page on a surface of its own keeps
+ * the lane from the start, so its content still never moves. The lane is
+ * nothing under overlay bars.
+ */
+export function artifactPageScrollbarStyle(placement: ArtifactPagePlacement): string {
+    const gutter = placement === "panel" ? " scrollbar-gutter: stable;" : "";
+    return [
+        `:root { scrollbar-color: var(--happy-host-scrollbar-thumb, rgb(128 128 128 / 0.32)) transparent;${gutter} }`,
+        ":where(*) { scrollbar-width: thin; }",
+    ].join("\n");
+}
+
+/**
  * Lays a page that declared itself an app across the whole of its frame: no
  * inset, no margin, the root and body exactly the frame's height, and nothing
  * that scrolls or bounces as a page. The insets an app keeps its controls
@@ -124,6 +142,8 @@ export function artifactPageAppModeStyle(): string {
         `${app} { --happy-host-page-inset: 0px; --happy-page-inset: 0px; --happy-app-inset-top: env(safe-area-inset-top, 0px); --happy-app-inset-right: env(safe-area-inset-right, 0px); --happy-app-inset-bottom: env(safe-area-inset-bottom, 0px); --happy-app-inset-left: env(safe-area-inset-left, 0px); }`,
         `${app}, ${app} > body { height: 100%; margin: 0; padding: 0; }`,
         `${app}, ${app} > body { overflow: hidden !important; overscroll-behavior: none !important; }`,
+        // It never scrolls as a page, so it keeps no lane for a bar.
+        `${app} { scrollbar-gutter: auto; }`,
         // The rect of the host's close button over the page. A desktop host
         // draws none: its way out is the header's, outside the page.
         ...["x", "y", "width", "height"].map(
@@ -241,7 +261,11 @@ export function artifactPageHostStyle(host: Element, placement: ArtifactPagePlac
         // What standard styles from before host inputs read the inset from.
         `--happy-page-inset: ${inset};`,
     );
-    const rules = [ARTIFACT_PAGE_FONT_FACES, `:root { ${declarations.join(" ")} }`];
+    const rules = [
+        ARTIFACT_PAGE_FONT_FACES,
+        `:root { ${declarations.join(" ")} }`,
+        artifactPageScrollbarStyle(placement),
+    ];
     // An app is never laid inline; on a surface of its own it fills it.
     if (placement === "panel") rules.push(artifactPageAppModeStyle());
     // A guest has no backdrop of its own. A page that names no colour scheme
