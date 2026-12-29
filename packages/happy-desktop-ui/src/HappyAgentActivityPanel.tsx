@@ -75,6 +75,10 @@ export type HappyAgentActivityPanelProps = {
     backgroundProcesses: readonly HappyAgentBackgroundProcess[];
     /** Requests termination of one background terminal (`/stop`); omit to hide the control. */
     onBackgroundProcessStop?: (processId: number) => void;
+    /** A new conversation starts with its own Finished disclosure folded. */
+    finishedSessionId?: string;
+    /** Requested only when the fold contains omitted terminal commands. */
+    onFinishedOpen?: () => void;
     /** Opens one delegated child session through the owning workspace. */
     onSubagentSelect?: (sessionId: string) => void;
     /** Reference "now" (epoch millis) for computing subagent elapsed time. */
@@ -440,8 +444,10 @@ function AgentSection(props: {
 function TerminalSection(props: {
     processes: readonly HappyAgentBackgroundProcess[];
     onStop?: (processId: number) => void;
+    onCommandsRead?: () => void;
 }) {
     if (props.processes.length === 0) return null;
+    const commandState = props.processes.find((process) => process.commandState)?.commandState;
     return (
         <section
             className="happy-agent-activity__section"
@@ -451,17 +457,37 @@ function TerminalSection(props: {
                 count={props.processes.length}
                 label={t().conversation.activityPanel.terminals}
             />
+            {commandState ? (
+                <div className="happy-agent-activity__empty" role="status">
+                    {!props.onCommandsRead ? (
+                        t().desktop.connection.agentUnavailable
+                    ) : commandState === "loading" ? (
+                        t().common.state.loading
+                    ) : (
+                        <>
+                            {commandState === "failed" ? t().common.state.failed : null}
+                            <Button size="small" variant="ghost" onClick={props.onCommandsRead}>
+                                {commandState === "failed"
+                                    ? t().common.action.tryAgain
+                                    : t().common.action.showMore}
+                            </Button>
+                        </>
+                    )}
+                </div>
+            ) : null}
             <ul
                 className="happy-agent-activity__list"
                 data-happy-desktop-ui="happy-agent-activity-list"
             >
-                {props.processes.map((process) => (
-                    <BackgroundProcessRow
-                        key={process.id}
-                        process={process}
-                        onStop={props.onStop}
-                    />
-                ))}
+                {props.processes.map((process) =>
+                    process.commandState ? null : (
+                        <BackgroundProcessRow
+                            key={process.id}
+                            process={process}
+                            onStop={props.onStop}
+                        />
+                    ),
+                )}
             </ul>
         </section>
     );
@@ -586,8 +612,16 @@ export function HappyAgentActivityPanel(props: HappyAgentActivityPanelProps) {
 
                     {hasFinished ? (
                         <details
+                            key={props.finishedSessionId}
                             className="happy-agent-activity__fold"
                             data-happy-desktop-ui="happy-agent-activity-finished"
+                            onToggle={(event) => {
+                                if (
+                                    event.currentTarget.open &&
+                                    exitedProcesses.some((process) => process.commandState)
+                                )
+                                    props.onFinishedOpen?.();
+                            }}
                         >
                             <summary className="happy-agent-activity__fold-summary">
                                 <span>{t().conversation.activityPanel.finished}</span>
@@ -602,7 +636,10 @@ export function HappyAgentActivityPanel(props: HappyAgentActivityPanelProps) {
                                     now={props.now}
                                     onSelect={props.onSubagentSelect}
                                 />
-                                <TerminalSection processes={exitedProcesses} />
+                                <TerminalSection
+                                    processes={exitedProcesses}
+                                    onCommandsRead={props.onFinishedOpen}
+                                />
                             </div>
                         </details>
                     ) : null}

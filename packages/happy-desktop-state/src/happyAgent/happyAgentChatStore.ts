@@ -326,6 +326,7 @@ function transcriptBackgroundProcessesProject(
     return session.backgroundProcesses.map((process) => ({
         id: process.sessionId,
         command: process.command,
+        ...(process.commandState ? { commandState: process.commandState } : {}),
         cwd: process.cwd,
         status: process.status,
         ...(process.exitCode === undefined ? {} : { exitCode: process.exitCode }),
@@ -338,6 +339,7 @@ function detachedProcessIdsFromElements(elements: readonly ChatElement[]): Reado
     const ids = new Set<number>();
     for (const element of elements) {
         if (element.kind !== "tool_call") continue;
+        if (element.terminalId !== undefined) ids.add(element.terminalId);
         const presentation = element.presentation;
         if (presentation?.kind === "command" && presentation.terminalId !== undefined)
             ids.add(presentation.terminalId);

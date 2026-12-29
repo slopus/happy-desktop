@@ -14,6 +14,8 @@ export interface BackgroundProcess {
     agentId: Cuid2;
     /** The command line the process was started with. */
     command: string;
+    /** In compact snapshots only, an exited command available from agent activity. */
+    commandOmitted?: boolean;
     status: "running" | "exited";
     /** `null` while running, and after a kill that produced no code. */
     exitCode: number | null;

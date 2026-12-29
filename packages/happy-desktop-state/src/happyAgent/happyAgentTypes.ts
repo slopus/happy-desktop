@@ -803,6 +803,7 @@ export interface HappyAgentSessionUsage {
 export interface HappyAgentBackgroundProcess {
     readonly id: number;
     readonly command: string;
+    readonly commandState?: "omitted" | "loading" | "failed";
     readonly cwd: string;
     /** An exited process stays listed as a record of what ran. */
     readonly status: "running" | "exited";

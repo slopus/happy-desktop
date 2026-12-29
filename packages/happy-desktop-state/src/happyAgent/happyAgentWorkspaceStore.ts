@@ -2426,6 +2426,7 @@ export interface HappyAgentWorkspaceStore {
     historyLoadMore(): void;
     /** Requests termination of one background terminal in the active session (`/stop`). */
     backgroundProcessStop(processId: number): Promise<void>;
+    processCommandsRead?(sessionId: HappyAgentSessionId): void;
     /** Reads the active session's token/cost usage snapshot for the `/usage` panel. */
     usageGet(): Promise<HappyAgentSessionUsage>;
     usagePanelOpen(): void;
@@ -11598,6 +11599,9 @@ export function happyAgentWorkspaceStoreCreate(
         },
         backgroundProcessStop: (processId) =>
             withChat((store) => store.backgroundProcessStop(processId)),
+        processCommandsRead(sessionId) {
+            if (openId === sessionId) client.processCommandsRead?.(sessionId);
+        },
         // These four speak to the session rather than to the directory: the host
         // takes them, orders them behind whatever else that session has pending,
         // and runs them when it can. So they are refused only where a chat is

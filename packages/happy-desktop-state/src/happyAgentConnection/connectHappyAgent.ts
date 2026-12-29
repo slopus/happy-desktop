@@ -418,6 +418,7 @@ interface SessionEntry {
     bufferedEvents: HappyAgentEvent[];
     activityLoading: Promise<void> | undefined;
     activityRevision: number;
+    processCommands?: AbortController | "failed";
     /** A journal gap made this cached session incomplete; reconcile when it is next observed. */
     reconcileRequired: boolean;
     /**
@@ -493,6 +494,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     const reportDebug = (entry: HappyAgentDebugLogInput): void => options.onDebugEntry?.(entry);
     const nextId = cuid2Create(now);
     const happyCloud = options.happyCloud === true;
+    const processView = happyCloud ? { processView: "summary" as const } : {};
     const sessions = new Map<string, SessionEntry>();
     let chatBootstrap = false;
     const desktopRead = (signal: AbortSignal) => {
@@ -506,6 +508,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         return client.getDesktopBootstrap({
             view: "sidebar",
             toolView: "labels",
+            ...processView,
             ...(agentId ? { agentId } : {}),
             signal,
         });
@@ -1462,6 +1465,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             ...(entry.draft === undefined ? {} : { draft: entry.draft }),
             ...(entry.context === undefined ? {} : { context: entry.context }),
             ...(entry.activity === undefined ? {} : { activity: entry.activity }),
+            ...(entry.processCommands
+                ? { processCommands: entry.processCommands === "failed" ? "failed" : "loading" }
+                : {}),
             ...(entry.question === undefined ? {} : { question: entry.question }),
             answeredQuestions: entry.answeredQuestions,
             slashCommands: entry.slashCommands,
@@ -2162,6 +2168,33 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         publishGroups();
     };
 
+    // A compact snapshot can reuse commands already read. Conversely a slow
+    // activity response can fill the commands without replacing newer activity.
+    const commandsFilled = (
+        activity: AgentActivityResponse,
+        source?: AgentActivityResponse,
+    ): AgentActivityResponse => {
+        if (!source || !activity.processes.some((process) => process.commandOmitted))
+            return activity;
+        const records = new Map(source.processes.map((process) => [process.id, process]));
+        return {
+            ...activity,
+            processes: activity.processes.map((process) => {
+                if (!process.commandOmitted || process.status !== "exited") return process;
+                const full = records.get(process.id);
+                if (
+                    !full ||
+                    full.commandOmitted ||
+                    full.status !== "exited" ||
+                    full.agentId !== process.agentId ||
+                    full.version !== process.version
+                )
+                    return process;
+                return { ...process, command: full.command, commandOmitted: false };
+            }),
+        };
+    };
+
     const setActivity = (entry: SessionEntry, activity: AgentActivityResponse): void => {
         for (const [processId, agentId] of processOwners) {
             if (agentId === entry.id) processOwners.delete(processId);
@@ -2570,6 +2603,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             ? Promise.resolve(chat.bootstrap)
             : client.getAgentBootstrap(entry.id, {
                   signal,
+                  ...processView,
                   ...(chatBootstrap ? { history: true, toolView: "labels" } : {}),
                   ...(readAhead ? { priority: "low" } : {}),
               });
@@ -2723,7 +2757,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                             tailRunId: tail.id,
                         };
                 }
-                if (activity !== undefined) setActivity(entry, activity);
+                if (activity !== undefined)
+                    setActivity(entry, commandsFilled(activity, entry.activity));
                 if (question !== undefined) entry.question = question.question;
                 entry.historyLoaded = true;
                 entry.snapshotReads += 1;
@@ -3189,6 +3224,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 sessionReads = new AbortController();
                 hydrationBroadcastEvents.length = 0;
                 for (const entry of sessions.values()) {
+                    delete entry.processCommands;
                     entry.loading = undefined;
                     entry.hydrating = false;
                     entry.broadcastMissed = false;
@@ -3733,7 +3769,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             const answer = all
                 ? await client.listTasks({ scope: "all", signal })
                 : await client
-                      .getDesktopBootstrap({ view: "sidebar", toolView: "labels", signal })
+                      .getDesktopBootstrap({
+                          view: "sidebar",
+                          toolView: "labels",
+                          ...processView,
+                          signal,
+                      })
                       .then((bootstrap) => ({
                           tasks: bootstrap.tasks ?? [],
                           memberships: bootstrap.taskMemberships ?? [],
@@ -5126,6 +5167,43 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         publishSession(entry);
     };
 
+    const processCommandsRead = (agentId: string): void => {
+        const entry = sessions.get(agentId);
+        if (
+            closed ||
+            !entry?.subscribers.size ||
+            entry.processCommands instanceof AbortController ||
+            !entry.activity?.processes.some((process) => process.commandOmitted)
+        )
+            return;
+        const request = new AbortController();
+        entry.processCommands = request;
+        publishSession(entry);
+        const signal = AbortSignal.any([
+            request.signal,
+            sessionReads.signal,
+            deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS),
+        ]);
+        const finish = (source?: AgentActivityResponse): void => {
+            if (
+                closed ||
+                sessions.get(agentId) !== entry ||
+                entry.processCommands !== request ||
+                !entry.activity
+            )
+                return;
+            const filled = commandsFilled(entry.activity, signal.aborted ? undefined : source);
+            // Filling text keeps the same running owners and activity revision.
+            // A concurrent recovery of live state can still land.
+            entry.activity = filled;
+            if (filled.processes.some((process) => process.commandOmitted))
+                entry.processCommands = "failed";
+            else delete entry.processCommands;
+            publishSession(entry);
+        };
+        void client.getAgentActivity(agentId, { signal }).then(finish, () => finish());
+    };
+
     const loadActivity = (entry: SessionEntry): Promise<void> => {
         if (entry.activityLoading !== undefined) return entry.activityLoading;
         const revision = entry.activityRevision;
@@ -6052,7 +6130,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     message.id === messageId && message.role === "user",
             );
         // Pending first: a message a run takes between the two reads is in the second.
-        const bootstrap = await client.getAgentBootstrap(sessionId, { signal });
+        const bootstrap = await client.getAgentBootstrap(sessionId, { signal, ...processView });
         const pending = sent(bootstrap.pending);
         if (pending !== undefined) return pending;
         const history = await client.getMessages(
@@ -7443,6 +7521,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             };
         },
         toolDetailsRead,
+        processCommandsRead,
         prefetchSession(sessionId) {
             if (closed) return;
             if (happyCloud) {
@@ -7548,6 +7627,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     subscriber.closed = true;
                     connectedEntry.subscribers.delete(subscriber);
                     if (connectedEntry.subscribers.size === 0) {
+                        if (connectedEntry.processCommands instanceof AbortController) {
+                            connectedEntry.processCommands.abort();
+                            delete connectedEntry.processCommands;
+                        }
                         cloudChatStale.delete(connectedEntry.id);
                         outbox?.refreshed(connectedEntry.id);
                         cloudReady();
@@ -8485,6 +8568,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             const previous = agentDrafts.get(sessionId);
             const bootstrap = await client.getAgentBootstrap(sessionId, {
                 signal: deadlineSignal(),
+                ...processView,
             });
             if (closed || writesHeld()) throw new Error(t().desktop.connection.agentUnavailable);
             if (bootstrap.agent.archivedAt !== null)
