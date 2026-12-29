@@ -950,6 +950,36 @@ type MarkdownTableSolve = {
 };
 const markdownTablesPending = new Set<MarkdownTableSolve>();
 /**
+ * Content-box inline size of a table scroll viewport, matching ResizeObserver's
+ * `contentBoxSize[0].inlineSize`. `.happy-message *` uses `border-box`, and in
+ * a transcript the scrollport bleeds to the window's edges with `padding-inline`
+ * bringing its content back to the column measure; reading `style.width` alone
+ * would solve columns against the full transcript width instead of the column.
+ * `getComputedStyle` serializes lengths to ~6 significant digits, so subtracting
+ * two paddings can drift past `markdownTableLayout`'s 1/64px floor tolerance;
+ * snap back to the 1/64px layout quantum so the synchronous solve agrees with
+ * ResizeObserver at fractional widths.
+ */
+function markdownTableViewportContentWidth(viewport: HTMLElement): number {
+    const view = viewport.ownerDocument.defaultView;
+    if (!view) return 0;
+    const style = view.getComputedStyle(viewport);
+    const width = Number.parseFloat(style.width);
+    if (!(width > 0)) return 0;
+    const content =
+        style.boxSizing !== "border-box"
+            ? width
+            : Math.max(
+                  0,
+                  width -
+                      (Number.parseFloat(style.paddingLeft) || 0) -
+                      (Number.parseFloat(style.paddingRight) || 0) -
+                      (Number.parseFloat(style.borderLeftWidth) || 0) -
+                      (Number.parseFloat(style.borderRightWidth) || 0),
+              );
+    return Math.round(content * 64) / 64;
+}
+/**
  * Read all newly mounted table measures before writing any column widths.
  * Scroll-height and marker readers flush this batch before measuring; standalone
  * tables use their ResizeObserver. Both paths solve before the first paint.
@@ -958,9 +988,7 @@ export function markdownTablesSolve(): void {
     if (markdownTablesPending.size === 0) return;
     const pending = [...markdownTablesPending];
     markdownTablesPending.clear();
-    const measures = pending.map(({ viewport }) =>
-        Number.parseFloat(getComputedStyle(viewport).width),
-    );
+    const measures = pending.map(({ viewport }) => markdownTableViewportContentWidth(viewport));
     for (const [index, table] of pending.entries()) table.apply(measures[index]!);
 }
 /**
