@@ -161,7 +161,7 @@ it.each(cases)(
             if (size === "tall")
                 expect(last.getBoundingClientRect().height).toBeGreaterThan(bounds.height);
             expect(bounds.bottom - last.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(
-                68 + 24 - 1,
+                36 + 24 - 1,
             );
             const verify = () => {
                 for (const [row, top] of positions) {

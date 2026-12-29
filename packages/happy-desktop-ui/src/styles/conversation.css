@@ -132,13 +132,6 @@
     padding: 0;
 }
 
-/* When the live status opens the agent turn, Message supplies identity rather
-   than prose. Drop its prose-only right reserve so the line keeps the same
-   30px inset it owns on every other live status line. */
-.happy-message[data-agent].happy-message--working-lead {
-    padding-right: 0;
-}
-
 .happy-conversation
     .happy-message[data-agent].happy-conversation__resumed:not([data-own])
     .happy-message__gutter {

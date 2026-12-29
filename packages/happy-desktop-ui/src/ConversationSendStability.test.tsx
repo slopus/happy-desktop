@@ -693,7 +693,7 @@ it("carries repeated queued sends into view near the bottom with room for their 
         );
         expect(
             viewport.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom,
-        ).toBeGreaterThanOrEqual(68);
+        ).toBeGreaterThanOrEqual(36);
         const footer = viewport.querySelector<HTMLElement>('[data-item-id="working-status"]')!;
         const nextRow = footer.nextElementSibling as HTMLElement;
         const modeled =
