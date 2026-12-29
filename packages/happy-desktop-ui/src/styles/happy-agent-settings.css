@@ -284,6 +284,28 @@
     padding-block: 12px;
 }
 
+/* The setting a link opened the page on: it glows a moment, a step wider than
+   its own words, then settles, as a message the reader was taken to does. */
+[data-setting-linked] {
+    animation: happy-agent-setting-linked 2.4s ease-out;
+}
+
+@keyframes happy-agent-setting-linked {
+    0%,
+    40% {
+        background: var(--surface-selected);
+        box-shadow: 0 0 0 8px var(--surface-selected);
+    }
+    0%,
+    100% {
+        clip-path: inset(0 -8px round 8px);
+    }
+    100% {
+        background: transparent;
+        box-shadow: 0 0 0 8px transparent;
+    }
+}
+
 /* Every row draws the hairline under it, however deep a list nests it. The
    card's own edge closes the group, so a 1px strip of the card's fill is laid
    over the last row's hairline: whichever row ends the card, it keeps its

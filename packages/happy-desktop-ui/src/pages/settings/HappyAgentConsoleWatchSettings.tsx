@@ -31,6 +31,7 @@ export function HappyAgentConsoleWatchSettings(props: HappyAgentConsoleWatchSett
                 description={words.showDescription}
                 htmlFor={CONTROL_ID}
                 label={words.show}
+                setting="console-watch"
             />
         </HappyAgentSettingsSection>
     );

@@ -85,6 +85,7 @@ export function HappyAgentProfilerSettings(props: HappyAgentProfilerSettingsProp
                     }
                     description={statusDescription(props.status, props.partialReason)}
                     label={words.capture}
+                    setting="performance-capture"
                 />
                 <FormRow
                     control={
@@ -99,6 +100,7 @@ export function HappyAgentProfilerSettings(props: HappyAgentProfilerSettingsProp
                     }
                     description={words.reactAttributionDescription}
                     label={words.reactAttribution}
+                    setting="react-attribution"
                 />
                 <FormRow
                     control={
@@ -113,6 +115,7 @@ export function HappyAgentProfilerSettings(props: HappyAgentProfilerSettingsProp
                     }
                     description={words.liveDebuggerDescription}
                     label={words.liveDebugger}
+                    setting="live-debugger"
                 />
                 <FormRow
                     control={
@@ -129,12 +132,14 @@ export function HappyAgentProfilerSettings(props: HappyAgentProfilerSettingsProp
                     }
                     description={words.devtoolsDescription}
                     label={words.devtools}
+                    setting="react-devtools"
                 />
                 {props.artifactPath ? (
                     <FormRow
                         control={<CopyButton label={words.copyPath} text={props.artifactPath} />}
                         description={props.artifactPath}
                         label={words.lastArtifact}
+                        setting="last-capture"
                     />
                 ) : null}
             </HappyAgentSettingsSection>

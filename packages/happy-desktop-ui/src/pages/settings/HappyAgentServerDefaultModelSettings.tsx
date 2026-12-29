@@ -56,6 +56,7 @@ export function HappyAgentServerDefaultModelSettings(
                 }
                 description={words.serverDefaultDescription}
                 label={words.serverDefault}
+                setting="server-default-model"
             />
             {save.error ? (
                 <Banner tone="danger" title={t().settingsGeneral.aiProviders.notChanged}>

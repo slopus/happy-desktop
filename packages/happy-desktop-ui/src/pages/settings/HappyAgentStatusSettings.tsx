@@ -85,6 +85,7 @@ export function HappyAgentStatusSettings(props: HappyAgentStatusSettingsProps) {
                         }
                         description={props.unavailable ?? words.statusDescription}
                         label={words.status}
+                        setting="status"
                     />
                 </HappyAgentSettingsGroup>
                 <Box className="happy-agent-profile__actions">

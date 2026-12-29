@@ -4,6 +4,7 @@ import { Box } from "../../Box";
 import { Button } from "../../Button";
 import { CopyButton } from "../../CopyButton";
 import { FormRow } from "../../FormRow";
+import type { HappyAgentSettingId } from "../../happyAgentSettingIds";
 import { Spinner } from "../../Spinner";
 import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
 
@@ -95,6 +96,7 @@ export function HappyAgentDebugSettings(props: HappyAgentDebugSettingsProps) {
                     }
                     description={words.allDescription}
                     label={words.all}
+                    setting="all-debuggers"
                 />
             </HappyAgentSettingsSection>
             <HappyAgentSettingsSection
@@ -104,6 +106,7 @@ export function HappyAgentDebugSettings(props: HappyAgentDebugSettingsProps) {
                 <DebuggerRow
                     copyLabel={words.copyMain}
                     label={words.main}
+                    setting="main-debugger"
                     onStart={props.onMainStart}
                     onStop={props.onMainStop}
                     target={props.main}
@@ -111,6 +114,7 @@ export function HappyAgentDebugSettings(props: HappyAgentDebugSettingsProps) {
                 <DebuggerRow
                     copyLabel={words.copyRenderer}
                     label={words.renderer}
+                    setting="renderer-debugger"
                     onStart={props.onRendererStart}
                     onStop={props.onRendererStop}
                     target={props.renderer}
@@ -119,6 +123,7 @@ export function HappyAgentDebugSettings(props: HappyAgentDebugSettingsProps) {
                     copyLabel={words.copyDaemon}
                     disabled={!props.daemonConnected}
                     label={words.daemon}
+                    setting="daemon-debugger"
                     onStart={props.onDaemonStart}
                     onStop={props.onDaemonStop}
                     target={props.daemon}
@@ -133,6 +138,7 @@ function DebuggerRow(props: {
     readonly copyLabel: string;
     readonly disabled?: boolean;
     readonly label: string;
+    readonly setting: HappyAgentSettingId;
     readonly onStart: () => void;
     readonly onStop: () => void;
     readonly target: HappyAgentDebugTarget;
@@ -173,6 +179,7 @@ function DebuggerRow(props: {
             }
             description={targetDescription(props.target, props.disabled, props.unavailable)}
             label={props.label}
+            setting={props.setting}
         />
     );
 }

@@ -92,7 +92,11 @@ export function HappyAgentThisComputerSettings(props: HappyAgentThisComputerSett
                 ? words.removedNote
                 : props.error;
     return (
-        <HappyAgentSettingsSection description={words.description} title={words.title}>
+        <HappyAgentSettingsSection
+            description={words.description}
+            setting="this-computer"
+            title={words.title}
+        >
             <Box
                 className="happy-agent-this-computer"
                 data-happy-desktop-ui="happy-agent-this-computer"

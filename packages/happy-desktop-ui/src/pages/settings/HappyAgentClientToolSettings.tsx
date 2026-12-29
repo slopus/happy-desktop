@@ -18,7 +18,7 @@ export function HappyAgentClientToolSettings(props: HappyAgentClientToolSettings
     return (
         <HappyAgentSettingsSection description={words.description} title={words.title}>
             {props.tools.length === 0 ? (
-                <FormRow control={null} label={words.none} />
+                <FormRow control={null} label={words.none} setting="always-allowed-tools" />
             ) : (
                 props.tools.map((tool) => (
                     <FormRow
@@ -33,6 +33,7 @@ export function HappyAgentClientToolSettings(props: HappyAgentClientToolSettings
                         }
                         key={tool.id}
                         label={tool.label}
+                        setting="always-allowed-tools"
                     />
                 ))
             )}

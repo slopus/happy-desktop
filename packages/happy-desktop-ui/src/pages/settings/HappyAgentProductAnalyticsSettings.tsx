@@ -73,6 +73,7 @@ export function HappyAgentProductAnalyticsSettings(props: HappyAgentProductAnaly
                     description={words.shareDescription}
                     htmlFor="happy-agent-settings-product-analytics"
                     label={words.share}
+                    setting="share-analytics"
                 />
                 <DataDisclosure
                     data-testid="happy-agent-settings-product-analytics-disclosure"

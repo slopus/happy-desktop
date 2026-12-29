@@ -6,6 +6,12 @@ import { Icon, type IconName } from "../../Icon";
 import { IconTile, type IconTileTone } from "../../IconTile";
 import { PanelHeader } from "../../PanelHeader";
 import { ScrollArea } from "../../Scrollbar";
+import type { HappyAgentSettingId } from "../../happyAgentSettingIds";
+import {
+    HappyAgentLinkedSettingContext,
+    useHappyAgentSettingElement,
+    type HappyAgentLinkedSetting,
+} from "../../happyAgentSettingLink";
 import { Sidebar, type SidebarSection } from "../../Sidebar";
 
 export interface HappyAgentSettingsCategory {
@@ -82,6 +88,8 @@ export type HappyAgentSettingsShellProps = {
      * since its traffic lights need the column's lane.
      */
     panes?: "auto" | "single";
+    /** The setting a link opened the page on, brought into view and marked a moment. */
+    linkedSetting?: HappyAgentLinkedSetting;
     /** In a single pane, whether the list of categories shows first. */
     defaultCategoriesShown?: boolean;
     /** Native macOS window chrome, matching the workspace shell it replaces. */
@@ -254,7 +262,9 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
                     data-happy-desktop-ui="happy-agent-settings-body"
                     viewportClassName="happy-agent-settings__body-viewport"
                 >
-                    <Box className="happy-agent-settings__content">{props.children}</Box>
+                    <HappyAgentLinkedSettingContext.Provider value={props.linkedSetting}>
+                        <Box className="happy-agent-settings__content">{props.children}</Box>
+                    </HappyAgentLinkedSettingContext.Provider>
                 </ScrollArea>
             )}
         </>
@@ -361,14 +371,18 @@ export interface HappyAgentSettingsSectionProps {
      * printed directly above it.
      */
     title?: string;
+    /** The one setting this whole block is, by its stable ID, where it is no list of rows. */
+    setting?: HappyAgentSettingId;
 }
 
 /** One block of settings rows inside a category body, titled or not: a heading over its group. */
 export function HappyAgentSettingsSection(props: HappyAgentSettingsSectionProps) {
+    const settingElement = useHappyAgentSettingElement(props.setting);
     return (
         <section
             className="happy-agent-settings__section"
             data-happy-desktop-ui="happy-agent-settings-section"
+            {...settingElement}
         >
             {props.title === undefined && props.description === undefined ? null : (
                 <Box className="happy-agent-settings__section-heading">

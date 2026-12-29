@@ -199,6 +199,7 @@ export function HappyAgentProfileSettings(props: HappyAgentProfileSettingsProps)
                             }
                             description={props.photoUnavailable ?? words.photoFormats}
                             label={words.photo}
+                            setting="profile-photo"
                         />
                         <FormRow
                             control={
@@ -213,6 +214,7 @@ export function HappyAgentProfileSettings(props: HappyAgentProfileSettingsProps)
                             }
                             description={words.nameDescription}
                             label={t().common.word.name}
+                            setting="profile-name"
                         />
                         <FormRow
                             control={
@@ -228,6 +230,7 @@ export function HappyAgentProfileSettings(props: HappyAgentProfileSettingsProps)
                             }
                             description={words.emailDescription}
                             label={words.email}
+                            setting="git-email"
                         />
                     </HappyAgentSettingsGroup>
                     {/* No saved-state line: both controls are disabled until

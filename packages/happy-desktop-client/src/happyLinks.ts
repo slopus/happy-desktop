@@ -22,6 +22,8 @@
  *
  * A settings link, `happy://settings/providers`, names a page of the client's own settings rather
  * than an entity. Opening it only navigates; it never changes a setting or performs an action.
+ * `happy://settings/general?setting=hide-subtasks` names one setting of a page too, by its stable ID:
+ * the page opens on that setting, or as it always does when it has no such one to show.
  *
  * Three more kinds name what people share from the apps: a Space, `happy://spaces/<id>`; one
  * message, `happy://agents/<agentId>/messages/<messageId>` in an agent's conversation or
@@ -66,15 +68,32 @@ export const HAPPY_SETTINGS_PAGES = [
     "general",
     "account",
     "sharing",
-    "servers",
+    "mobile-access",
+    "devices",
+    "voice",
+    "browser",
+    "members",
+    "teams",
+    "policies",
+    "system-monitor",
     "instructions",
-    "secrets",
     "providers",
     "providers/import",
+    "compute",
+    "tunnels",
+    "repositories",
     "usage",
-    "voice",
-    "mobile-access",
-    "members",
+    "secrets",
+    "plugins",
+    "skills",
+    "administration",
+    "payments",
+    "danger",
+    "file-tiers",
+    "experimental",
+    "debug",
+    // Names pages had before; each still opens the page it became.
+    "servers",
     "roles",
     "policy",
     "mcp",
@@ -173,7 +192,7 @@ export interface HappyVaultFileLink {
 export type HappyLink =
     | { type: "reference"; reference: HappyReference; instanceId?: string }
     | { type: "file"; file: HappyFileLink; instanceId?: string }
-    | { type: "settings"; page: HappySettingsPage; instanceId?: string }
+    | { type: "settings"; page: HappySettingsPage; setting?: string; instanceId?: string }
     | { type: "space"; spaceId: string; instanceId?: string }
     | { type: "folder"; folderId: string; instanceId?: string }
     | { type: "message"; message: HappyMessageLinkTarget; instanceId?: string }
@@ -203,7 +222,9 @@ const FILE_URL = new RegExp(
 const HAPPY_FILE_URL = new RegExp(
     `^happy-file://(agents|workspaces)/(${ID_PATTERN})/(${ENCODED_PATH_PATTERN})(?:${LINES_PATTERN})?$`,
 );
-const SETTINGS_URL = /^happy:\/\/settings\/([a-z][a-z/-]*)$/;
+const SETTINGS_URL = /^happy:\/\/settings\/([a-z][a-z/-]*)(?:\?setting=([a-z0-9-]*))?$/;
+/** A setting's stable ID: lowercase words joined by hyphens. */
+const SETTING_ID = /^(?=.{1,64}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SPACE_URL = new RegExp(`^happy://spaces/(${ID_PATTERN})$`);
 const FOLDER_URL = new RegExp(`^happy://folders/(${ID_PATTERN})$`);
 const MESSAGE_URL = new RegExp(
@@ -243,7 +264,9 @@ function parseInstanceFreeUrl(url: string): HappyLink | undefined {
     const settings = SETTINGS_URL.exec(url);
     if (settings !== null) {
         const page = HAPPY_SETTINGS_PAGES.find((candidate) => candidate === settings[1]);
-        return page === undefined ? undefined : { type: "settings", page };
+        const setting = settings[2];
+        if (page === undefined || !isValidSetting(page, setting)) return undefined;
+        return { type: "settings", page, ...(setting === undefined ? {} : { setting }) };
     }
     const space = SPACE_URL.exec(url);
     if (space !== null) return { type: "space", spaceId: space[1] ?? "" };
@@ -326,7 +349,7 @@ function formatInstanceFreeUrl(link: HappyLink): string {
         case "file":
             return formatHappyFileUrl(link.file);
         case "settings":
-            return formatHappySettingsUrl(link.page);
+            return formatHappySettingsUrl(link.page, link.setting);
         case "space":
             if (!Value.Check(idSchema, link.spaceId))
                 throw new TypeError("The Space ID is invalid.");
@@ -369,12 +392,23 @@ export function formatHappyVaultFileUrl(file: HappyVaultFileLink): string {
     return url;
 }
 
-/** The URL for a settings page, such as `happy://settings/providers`. */
-export function formatHappySettingsUrl(page: HappySettingsPage): string {
-    if (!(HAPPY_SETTINGS_PAGES as readonly string[]).includes(page)) {
+/**
+ * The URL for a settings page, such as `happy://settings/providers`, or for one setting of it, such
+ * as `happy://settings/general?setting=theme`.
+ */
+export function formatHappySettingsUrl(page: HappySettingsPage, setting?: string): string {
+    if (
+        !(HAPPY_SETTINGS_PAGES as readonly string[]).includes(page) ||
+        !isValidSetting(page, setting)
+    ) {
         throw new TypeError("The Happy settings page is invalid.");
     }
-    return `happy://settings/${page}`;
+    return `happy://settings/${page}${setting === undefined ? "" : `?setting=${setting}`}`;
+}
+
+/** Whether a link to `page` may name `setting`: a well-formed ID, and never on a page inside another. */
+function isValidSetting(page: HappySettingsPage, setting: string | undefined): boolean {
+    return setting === undefined || (!page.includes("/") && SETTING_ID.test(setting));
 }
 
 /** The canonical URL for an entity, such as `happy://artifacts/<id>?version=2`. */

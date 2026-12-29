@@ -50,6 +50,7 @@ export function HappyAgentBrowserSettings(props: HappyAgentBrowserSettingsProps)
                 <FormRow
                     icon={<IconTile ionicon="globe-outline" tone="teal" />}
                     label={words.cookies}
+                    setting="clear-browsing-data"
                     description={cleared ? words.cleared : words.kept}
                     control={
                         <Button

@@ -184,6 +184,7 @@ export function HappyAgentPaymentsSettings(props: HappyAgentPaymentsSettingsProp
                     description={words.addCreditDescription}
                     label={words.addCredit}
                     layout="stacked"
+                    setting="add-credit"
                 />
             </HappyAgentSettingsSection>
             {subscriptions}
@@ -203,6 +204,7 @@ export function HappyAgentPaymentsSettings(props: HappyAgentPaymentsSettingsProp
                     }
                     description={props.method ? words.methodCharged : words.methodOptional}
                     label={props.method ?? words.methodNone}
+                    setting="payment-method"
                 />
                 {props.portal ? (
                     <FormRow
@@ -219,6 +221,7 @@ export function HappyAgentPaymentsSettings(props: HappyAgentPaymentsSettingsProp
                         }
                         description={words.historyDescription}
                         label={words.history}
+                        setting="payment-history"
                     />
                 ) : null}
             </HappyAgentSettingsSection>
@@ -251,6 +254,7 @@ export function HappyAgentPaymentsSettings(props: HappyAgentPaymentsSettingsProp
                     }
                     description={props.cap.summary}
                     label={words.cap}
+                    setting="spending-cap"
                 />
                 {props.cap.used === undefined ? null : (
                     <Box

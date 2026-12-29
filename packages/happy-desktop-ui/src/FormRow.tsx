@@ -1,5 +1,7 @@
 import { partitionComponentProps } from "./componentProps";
 import { type CSSProperties, type ReactNode } from "react";
+import type { HappyAgentSettingId } from "./happyAgentSettingIds";
+import { useHappyAgentSettingElement } from "./happyAgentSettingLink";
 export type FormRowLayout = "inline" | "stacked";
 export type FormRowAlign = "start" | "center";
 /**
@@ -22,6 +24,11 @@ export type FormRowProps = {
     layout?: FormRowLayout;
     align?: FormRowAlign;
     density?: FormRowDensity;
+    /**
+     * The individual setting this row is, by its stable ID, which is what
+     * links find it by. Absent on a row that is no setting.
+     */
+    setting?: HappyAgentSettingId;
 };
 /**
  * C-029 FormRow — a settings row. An optional leading mark and a left-aligned
@@ -42,8 +49,10 @@ export function FormRow(props: FormRowProps) {
         "icon",
         "label",
         "layout",
+        "setting",
         "style",
     ]);
+    const settingElement = useHappyAgentSettingElement(local.setting);
     const layout = () => local.layout ?? "inline";
     const align = () => local.align ?? "center";
     const text = (
@@ -73,6 +82,7 @@ export function FormRow(props: FormRowProps) {
             data-density={local.density === "compact" ? "compact" : undefined}
             data-layout={layout()}
             data-happy-desktop-ui="form-row"
+            {...settingElement}
             style={local.style}
         >
             {local.icon === undefined ? (

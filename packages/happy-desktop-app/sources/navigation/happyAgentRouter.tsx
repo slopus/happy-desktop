@@ -8,7 +8,9 @@ import {
     Navigate,
     Outlet,
     redirect,
+    type HistoryState,
     type RouterHistory,
+    useLocation,
     useMatches,
     useNavigate,
     useParams,
@@ -92,6 +94,7 @@ import {
     ViewErrorFallback,
     WindowDragRegion,
     type BrowserContentRenderer,
+    type HappyAgentLinkedSetting,
     type HtmlPreviewRenderer,
     type LivePerformanceStore,
     type ConsoleWatchStore,
@@ -1067,6 +1070,11 @@ const settingsPluginInstallationRoute = createRoute({
     path: "/settings/plugins/$pluginId/$installationId",
 });
 
+/** What a settings place keeps of the setting a link named. */
+function linkedSettingState(setting: string | undefined): HistoryState {
+    return setting === undefined ? {} : { linkedSetting: { id: setting, at: Date.now() } };
+}
+
 /** Where a plugin opens: its page, or one installation's setup over it. */
 function settingsPluginTo(pluginId: string, installationId?: string) {
     return installationId === undefined
@@ -1800,13 +1808,14 @@ function HappyAgentWorkspaceLayout() {
             // Settings has one destination per category, and the palette offers
             // them by name. The address stays this file's business: the view is
             // handed the one destination it asked for and never the router.
-            onSettingsSectionOpen={(section) =>
+            onSettingsSectionOpen={(section, setting) =>
                 void navigate({
                     params: {
                         section: happyAgentSettingsCategoryExists(section)
                             ? section
                             : HAPPY_AGENT_SETTINGS_DEFAULT_CATEGORY,
                     },
+                    state: linkedSettingState(setting),
                     to: "/settings/$section",
                 })
             }
@@ -1871,6 +1880,7 @@ function HappyAgentSettingsRoute() {
     const navigate = useNavigate();
     const router = useRouter();
     const params = useParams({ strict: false });
+    const linkedSetting = useLocation({ select: (location) => location.state.linkedSetting });
     return (
         <AppHappyAgentSettingsView
             appearance={context.appearance}
@@ -1936,6 +1946,7 @@ function HappyAgentSettingsRoute() {
                 : { pluginInstallationId: params.installationId })}
             {...(params.computerId === undefined ? {} : { computerMonitorId: params.computerId })}
             {...(params.secretId === undefined ? {} : { clusterSecretId: params.secretId })}
+            {...(linkedSetting ? { linkedSetting } : {})}
             section={
                 params.pluginId !== undefined
                     ? "plugins"
@@ -2350,7 +2361,12 @@ export function happyAgentRouterHappyLinkOpen(
     const link =
         unlistedPage === undefined
             ? parseHappyUrl(url)
-            : { type: "settings" as const, page: unlistedPage, instanceId: undefined };
+            : {
+                  type: "settings" as const,
+                  page: unlistedPage,
+                  setting: undefined,
+                  instanceId: undefined,
+              };
     if (link === undefined) return linkRefused("unsupported");
     if (link.instanceId !== undefined && link.instanceId !== target?.instanceId)
         return linkRefused("otherServer");
@@ -2390,7 +2406,11 @@ export function happyAgentRouterHappyLinkOpen(
             void router.navigate(settingsComputerMonitorTo(computerId));
             return LINK_OPENED;
         }
-        void router.navigate({ params: { section }, to: "/settings/$section" });
+        void router.navigate({
+            params: { section },
+            state: linkedSettingState(link.setting),
+            to: "/settings/$section",
+        });
         happyAgentSettingsPageOpen(session, link.page);
         return LINK_OPENED;
     }
@@ -3034,5 +3054,9 @@ export type HappyAgentRouter = ReturnType<typeof happyAgentRouterCreate>;
 declare module "@tanstack/react-router" {
     interface Register {
         router: HappyAgentRouter;
+    }
+    interface HistoryState {
+        /** The setting a link opened this settings page on; the address names the page alone. */
+        linkedSetting?: HappyAgentLinkedSetting;
     }
 }

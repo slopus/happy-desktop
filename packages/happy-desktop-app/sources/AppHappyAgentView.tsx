@@ -803,6 +803,7 @@ import type {
 import {
     happyAgentSettingsPageOpen,
     happyAgentSettingsSectionOf,
+    happyAgentSettingsSettingOf,
 } from "./views/AppHappyAgentSettingsView";
 import type {
     AppHappyAgentOutageStore,
@@ -1857,9 +1858,10 @@ export interface AppHappyAgentViewProps {
     };
     /**
      * Opens one settings category by id, as the palette's settings rows name
-     * them. Absent in a host whose settings surface has no sections of its own.
+     * them, at one setting of it where a link names one. Absent in a host whose
+     * settings surface has no sections of its own.
      */
-    onSettingsSectionOpen?(section: string): void;
+    onSettingsSectionOpen?(section: string, setting?: string): void;
     /**
      * Opens Settings › Browser, from the gear on a browser tab. Absent in a
      * host that keeps no browser profile of the person's own to manage.
@@ -5992,7 +5994,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       props.onComputerMonitorOpen(computerId);
                       return;
                   }
-                  onSettingsSectionOpen(section);
+                  onSettingsSectionOpen(section, happyAgentSettingsSettingOf(page));
                   happyAgentSettingsPageOpen(active?.session, page);
               },
           }

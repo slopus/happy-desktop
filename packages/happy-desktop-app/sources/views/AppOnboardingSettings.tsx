@@ -6,8 +6,23 @@ import {
     type HappyAgentOnboardingSettingsSnapshot,
     type HappyAgentOnboardingSettingsStore,
 } from "happy-desktop-state";
-import { HappyAgentOnboardingSettings, type HappyAgentOnboardingStepRow } from "happy-desktop-ui";
+import {
+    HappyAgentOnboardingSettings,
+    type HappyAgentOnboardingStepRow,
+    type HappyAgentSettingId,
+} from "happy-desktop-ui";
 import { AppEntityIconPicker } from "./AppEntityIconPicker";
+
+/** Each step's choice as an individual setting; a step this build does not know has none. */
+const STEP_SETTINGS: Readonly<Record<string, HappyAgentSettingId | undefined>> = {
+    inference: "onboarding-ai",
+    plugins: "onboarding-plugins",
+    computer: "onboarding-computer",
+    teammates: "onboarding-team",
+    mobileApp: "onboarding-phone",
+    notifications: "onboarding-notifications",
+    paymentMethod: "onboarding-payment",
+};
 
 /** What each step the server names is called here; a step this build does not know shows its ID. */
 function steps(): Readonly<
@@ -82,6 +97,7 @@ export function AppOnboardingSettings(props: {
                         requirement: gate.requirement,
                         editable: gate.editable,
                         saving: gate.saving,
+                        setting: STEP_SETTINGS[gate.id],
                     }),
                 )}
                 {...(snapshot.taskAutoArchive ? { taskAutoArchive: snapshot.taskAutoArchive } : {})}

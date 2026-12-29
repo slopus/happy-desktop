@@ -185,6 +185,7 @@ export function HappyAgentMobileSettings(props: HappyAgentMobileSettingsProps) {
                                 }
                                 icon={<IconTile ionicon="qr-code-outline" tone="green" />}
                                 label={pairingTitle}
+                                setting="connect-phone"
                             />
                         )}
                         {relayShown(props) ? (
@@ -202,6 +203,7 @@ export function HappyAgentMobileSettings(props: HappyAgentMobileSettingsProps) {
                                 }
                                 icon={<IconTile ionicon="cloud-outline" tone="blue" />}
                                 label={words.happyServer}
+                                setting="happy-server-link"
                             />
                         ) : null}
                         {props.direct}
@@ -231,6 +233,7 @@ export function HappyAgentMobileSettings(props: HappyAgentMobileSettingsProps) {
                         }
                         icon={<IconTile icon="unlink" tone="red" />}
                         label={words.disconnectComputer}
+                        setting="disconnect-computer"
                     />
                 </HappyAgentSettingsSection>
             ) : null}

@@ -11,6 +11,7 @@ import { Box } from "../../Box";
 import { ComposerModelControl, type ComposerModelControlProps } from "../../ComposerModelControl";
 import { FormRow } from "../../FormRow";
 import { HappyAgentSessionControls } from "../../HappyAgentSessionControls";
+import type { HappyAgentSettingId } from "../../happyAgentSettingIds";
 import { SegmentedControl } from "../../SegmentedControl";
 import { Select } from "../../Select";
 import { Spinner } from "../../Spinner";
@@ -165,7 +166,8 @@ function keepAwakeOptions() {
 }
 
 function statusBarRow(
-    id: string,
+    id: "theme" | "keep-awake",
+    setting: HappyAgentSettingId,
     label: string,
     ariaLabel: string,
     shown: boolean,
@@ -184,6 +186,7 @@ function statusBarRow(
             }
             htmlFor={`happy-agent-settings-status-bar-${id}`}
             label={label}
+            setting={setting}
         />
     );
 }
@@ -257,6 +260,7 @@ function languageRow(language: NonNullable<HappyAgentGeneralSettingsProps["langu
             }
             description={words.description}
             label={words.title}
+            setting="language"
         />
     );
 }
@@ -316,6 +320,7 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                     }
                     {...(props.appearanceSource ? { description: props.appearanceSource } : {})}
                     label={words.theme}
+                    setting="theme"
                 />
                 {props.appearanceDeviceOnly !== undefined &&
                 props.onAppearanceDeviceOnlyChange !== undefined ? (
@@ -332,11 +337,13 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                         description={words.deviceOnlyDescription}
                         htmlFor="happy-agent-settings-theme-device-only"
                         label={words.deviceOnly}
+                        setting="theme-this-device-only"
                     />
                 ) : null}
                 {props.statusBar
                     ? statusBarRow(
                           "theme",
+                          "theme-in-status-bar",
                           words.themeInStatusBar,
                           words.showThemeInStatusBar,
                           props.statusBar.themeShown,
@@ -358,6 +365,7 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                     }
                     description={words.scrollbarsDescription}
                     label={words.scrollbars}
+                    setting="scrollbars"
                 />
                 <FormRow
                     control={
@@ -372,6 +380,7 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                     description={words.shimmerDescription}
                     htmlFor="happy-agent-settings-title-shimmer"
                     label={words.shimmer}
+                    setting="title-shimmer"
                 />
                 {props.onAvatarsAnimatedChange ? (
                     <FormRow
@@ -387,6 +396,7 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                         description={words.avatarsAnimatedDescription}
                         htmlFor="happy-agent-settings-avatars-animated"
                         label={words.avatarsAnimated}
+                        setting="animated-avatars"
                     />
                 ) : null}
                 {props.onToolCallsGroupedChange ? (
@@ -403,6 +413,7 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                         description={words.toolCallsGroupedDescription}
                         htmlFor="happy-agent-settings-tool-calls-grouped"
                         label={words.toolCallsGrouped}
+                        setting="group-tool-calls"
                     />
                 ) : null}
                 {props.onProjectsHiddenChange ? (
@@ -419,6 +430,7 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                         description={words.projectsHiddenDescription}
                         htmlFor="happy-agent-settings-projects-hidden"
                         label={words.projectsHidden}
+                        setting="hide-projects"
                     />
                 ) : null}
                 {props.onSubtasksHiddenChange ? (
@@ -435,6 +447,7 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                         description={words.subtasksHiddenDescription}
                         htmlFor="happy-agent-settings-subtasks-hidden"
                         label={words.subtasksHidden}
+                        setting="hide-subtasks"
                     />
                 ) : null}
             </HappyAgentSettingsSection>
@@ -459,10 +472,12 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                         description={words.keepComputerAwakeDescription}
                         htmlFor="happy-agent-settings-keep-awake"
                         label={words.keepComputerAwake}
+                        setting="keep-awake"
                     />
                     {props.statusBar
                         ? statusBarRow(
                               "keep-awake",
+                              "keep-awake-in-status-bar",
                               words.keepAwakeInStatusBar,
                               words.showKeepAwakeInStatusBar,
                               props.statusBar.keepAwakeShown,
@@ -493,6 +508,7 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                             }
                             description={words.completionSoundDescription}
                             label={words.completionSound}
+                            setting="completion-sound"
                         />
                     ) : null}
                     {props.messageSound && props.onMessageSoundChange ? (
@@ -512,6 +528,7 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                             }
                             description={words.messageSoundDescription}
                             label={words.messageSound}
+                            setting="message-sound"
                         />
                     ) : null}
                     {props.onDockBadgeShownChange ? (
@@ -528,6 +545,7 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                             description={words.unreadBadgeDescription}
                             htmlFor="happy-agent-settings-dock-badge"
                             label={words.unreadBadge}
+                            setting="unread-badge"
                         />
                     ) : null}
                     {props.onSubtaskUnreadShownChange ? (
@@ -544,6 +562,7 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                             description={words.subtaskUnreadDescription}
                             htmlFor="happy-agent-settings-subtask-unread"
                             label={words.subtaskUnread}
+                            setting="subtask-unread"
                         />
                     ) : null}
                 </HappyAgentSettingsSection>
@@ -565,6 +584,7 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                     }
                     description={words.openLinksInDescription}
                     label={words.openLinksIn}
+                    setting="open-links-in"
                 />
             </HappyAgentSettingsSection>
             <HappyAgentSettingsSection
@@ -597,6 +617,7 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                                       : words.startDefaultModelDescription
                             }
                             label={words.newSessionsStartOn}
+                            setting="new-sessions-start-on"
                         />
                         <FormRow
                             control={
@@ -622,6 +643,7 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                                     : words.defaultModelDescription
                             }
                             label={words.defaultModel}
+                            setting="default-model"
                         />
                     </>
                 ) : null}
@@ -645,6 +667,7 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                     }
                     description={words.defaultAccessDescription}
                     label={words.defaultAccess}
+                    setting="default-access"
                 />
             </HappyAgentSettingsSection>
             {props.versions ? <HappyAgentVersionsSettings {...props.versions} /> : null}
