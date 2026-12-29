@@ -62,7 +62,7 @@ export function ThemeScope(props: ThemeScopeProps) {
                         style={
                             {
                                 "--happy-device-pixel": `${devicePixel}px`,
-                                ...(colors ? themeColorsStyle(colors, palette === "light") : null),
+                                ...(colors ? themeColorsStyle(colors, palette) : null),
                             } as CSSProperties
                         }
                     >
@@ -81,7 +81,11 @@ const PERSON_NAMES = {
 } as const;
 const OWN_READ = "#8ff5c4";
 
-function themeColorsStyle(colors: CustomTheme["colors"], light: boolean): CSSProperties {
+function themeColorsStyle(
+    colors: CustomTheme["colors"],
+    base: "dark" | "light" | "midnight" | "system",
+): CSSProperties {
+    const light = base === "light";
     const style: Record<string, string> = {};
     // Grounds and fills it leaves out are tinted from those it sets.
     const tints = themeTints(colors, light);
@@ -133,6 +137,22 @@ function themeColorsStyle(colors: CustomTheme["colors"], light: boolean): CSSPro
     // the panel itself.
     if (floor && !light)
         style["--gen-ui-card"] = "color-mix(in srgb, var(--text) 4%, var(--surface))";
+    // In dark a Gen UI card's primary button is the theme's own primary where it
+    // sets one, exactly as it says, and else the inverse pair. The words a theme
+    // leaves out are black or white, whichever reads on the fill it does set.
+    const primary = light ? undefined : colors["button-primary-background"];
+    if (primary) {
+        style["--gen-ui-button-primary-background"] = primary;
+        style["--gen-ui-button-primary-tint"] =
+            colors["button-primary-tint"] ?? inkReadable(primary);
+    } else if (base === "dark") {
+        const fill = colors["surface-inverse"];
+        const words = colors["text-inverse"];
+        if (fill && !words) style["--gen-ui-button-primary-tint"] = inkReadable(fill);
+        // Light words alone would vanish on dark's own light fill.
+        if (words && !fill && inkReadable(words) === "#000000")
+            style["--gen-ui-button-primary-tint"] = "#000000";
+    }
     // The window as cards (shell-cards.css) paints the sidebar's ground and the
     // side pane from shell colours, which are not roles either: the floor is
     // the ground, and the side pane a shade back from the panel towards it.

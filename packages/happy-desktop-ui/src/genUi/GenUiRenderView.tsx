@@ -17,7 +17,7 @@ import { ModalOverlay } from "../ModalOverlay";
 import { thumbhashDataUrl } from "../thumbhashDataUrl";
 import { genUiGridExtents, genUiGridTemplate, type GenUiGridExtents } from "./genUiGridColumns";
 import { GenUiIcon } from "./GenUiIcon";
-import { genUiFill, genUiInk, genUiMarkerTones, genUiText } from "./genUiTheme";
+import { genUiFill, genUiInk, genUiInkLabel, genUiMarkerTones, genUiText } from "./genUiTheme";
 import { GenUiPlot } from "./GenUiPlot";
 import { GenUiInputView } from "./GenUiInputView";
 import { GenUiFormContext, type GenUiFormHost, type GenUiFormView } from "./genUiFormContext";
@@ -859,7 +859,10 @@ function ButtonView(props: { node: GenUiButton }) {
                 node.tone === "neutral"
                     ? undefined
                     : node.variant === "primary"
-                      ? { backgroundColor: genUiInk(node.tone) }
+                      ? ({
+                            backgroundColor: genUiInk(node.tone),
+                            "--button-primary-tint": genUiInkLabel(node.tone),
+                        } as CSSProperties)
                       : { color: genUiText(node.tone) }
             }
             title={
@@ -879,7 +882,13 @@ function ButtonView(props: { node: GenUiButton }) {
                     size={chip ? 14 : 16}
                     style={
                         failed
-                            ? { color: genUiInk("danger") }
+                            ? {
+                                  /* A dark primary's fill is light, where dark's red is too pale. */
+                                  color:
+                                      node.variant === "primary"
+                                          ? `light-dark(${genUiInk("danger")}, currentcolor)`
+                                          : genUiInk("danger"),
+                              }
                             : node.tone === "neutral" || node.variant === "primary"
                               ? undefined
                               : { color: genUiInk(node.tone) }

@@ -112,7 +112,10 @@ runtime selector. `ThemeScope` applies `.happy-theme-light`,
 when the user selects an explicit appearance; the same classes remain available
 for deterministic blueprint and test fixtures. Midnight is the dark palette
 taken down to a neutral near-black (`#0b0b0b` app, `#121212` surface) with a
-white primary action. A saved theme (Happy Theme v1, from the active server's
+white primary action. On a Gen UI card, whose dark face is a grey the app's
+black primary sinks into, the primary button is the inverse pair in dark
+(`--surface-inverse` with `--text-inverse`), or the theme's own primary where a
+saved theme sets one. A saved theme (Happy Theme v1, from the active server's
 library in the person's user settings, shared with iOS and Android) is its
 base's class, light or dark, plus its `colors` declared as role variables on
 the same scope element (see `docs/custom-theme.md`). It is the only place
@@ -1038,10 +1041,10 @@ Tiles, in `Avatar` (`imageTile`):
 1. The name, beside a preview.
 2. **Upload image**, which always goes through the crop.
 3. The tabs:
-   - **Icons**: art, under its sections.
-   - **Minimal**: the tinted set, with the colour row.
-   - **Emoji**: search, plus a list by category that draws only the lines in
-     view.
+    - **Icons**: art, under its sections.
+    - **Minimal**: the tinted set, with the colour row.
+    - **Emoji**: search, plus a list by category that draws only the lines in
+      view.
 4. **Remove icon**, at the bottom, while one is worn.
 
 It opens on the tab of what is worn, else on Icons. The preview shows the

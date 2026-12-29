@@ -1,3 +1,4 @@
+import { inkReadable } from "../colorLegible";
 import theme from "./shared/theme.json";
 import {
     genUiColorNames,
@@ -30,6 +31,14 @@ const swatches: Readonly<Record<GenUiTone, Swatch>> = { ...theme.colors, ...them
 /** The colour that paints a tone's icons, bars, sparklines and markers. */
 export function genUiInk(tone: GenUiTone): string {
     return pair(swatches[tone].ink);
+}
+
+/**
+ * The words of a primary button filled with a tone's ink: the button's own in
+ * light, and in dark, whose inks are bright, black or white, whichever reads.
+ */
+export function genUiInkLabel(tone: GenUiTone): string {
+    return `light-dark(var(--gen-ui-button-primary-tint), ${inkReadable(swatches[tone].ink.dark)})`;
 }
 
 /** Text in a tone, pill labels included: its ink adjusted to 4.5:1 on the card. */
