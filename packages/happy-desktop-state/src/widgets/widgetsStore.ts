@@ -12,6 +12,7 @@ import { happyAgentWidgetScriptsCreate } from "./widgetScripts.js";
 import type {
     HappyAgentWidget,
     HappyAgentWidgetCore,
+    HappyAgentWidgetPreamblePersistence,
     HappyAgentWidgetId,
     HappyAgentWidgetsAvailability,
     HappyAgentWidgetsSnapshot,
@@ -42,6 +43,10 @@ function pause(milliseconds: number, signal: AbortSignal): Promise<void> {
     });
 }
 
+/** Whether a widget read again is the one held. A deploy changes its preamble and not its version. */
+const widgetSame = (held: HappyAgentWidget, read: HappyAgentWidget): boolean =>
+    held.version === read.version && held.preamble === read.preamble;
+
 const setWith = <T>(set: ReadonlySet<T>, value: T): ReadonlySet<T> =>
     set.has(value) ? set : new Set([...set, value]);
 const setWithout = <T>(set: ReadonlySet<T>, value: T): ReadonlySet<T> => {
@@ -61,11 +66,18 @@ export function widgetsStoreCreate(deps: {
     readonly sync: HappyAgentSync;
     readonly idCreate: () => string;
     readonly core?: () => Promise<HappyAgentWidgetCore | undefined>;
+    readonly preamblePersistence?: HappyAgentWidgetPreamblePersistence;
 }): HappyAgentWidgetsStore & { [Symbol.dispose](): void } {
     const { api, sync } = deps;
     const listeners = new Set<() => void>();
     const life = new AbortController();
-    const scripts = happyAgentWidgetScriptsCreate(deps.core ? { core: deps.core } : {});
+    const scripts = happyAgentWidgetScriptsCreate({
+        ...(deps.core ? { core: deps.core } : {}),
+        ...(deps.preamblePersistence ? { preamblePersistence: deps.preamblePersistence } : {}),
+        preambleRead: api.preamble,
+        widgetReread: (id) =>
+            following && snapshot.items.has(id) ? readOne(id, following.signal) : Promise.resolve(),
+    });
     let snapshot: HappyAgentWidgetsSnapshot = {
         availability: "unknown",
         items: ITEMS_NONE,
@@ -81,7 +93,10 @@ export function widgetsStoreCreate(deps: {
     let listing = 0;
     let touched = new Set<HappyAgentWidgetId>();
     /** Reads by id on their way, and whether another hint came while each was. */
-    const reading = new Map<HappyAgentWidgetId, { again: boolean; readonly signal: AbortSignal }>();
+    const reading = new Map<
+        HappyAgentWidgetId,
+        { again: boolean; readonly signal: AbortSignal; answered: Promise<void> }
+    >();
     /** Ids asked for by `widgetsRequest` whose read has not started yet. */
     const requested = new Set<HappyAgentWidgetId>();
 
@@ -116,7 +131,7 @@ export function widgetsStoreCreate(deps: {
             return;
         }
         const removed = setWithout(snapshot.removed, id);
-        if (held?.version === widget.version) {
+        if (held && widgetSame(held, widget)) {
             publish({ removed });
             return;
         }
@@ -127,17 +142,20 @@ export function widgetsStoreCreate(deps: {
         publish({ items, removed });
     };
 
-    /** Reads one widget again; one asked for while its read is on its way is read once more after. */
-    const readOne = (id: HappyAgentWidgetId, signal: AbortSignal): void => {
+    /**
+     * Reads one widget again; one asked for while its read is on its way is read once more after.
+     * Settles with the read on its way, whether or not it succeeds.
+     */
+    const readOne = (id: HappyAgentWidgetId, signal: AbortSignal): Promise<void> => {
         const held = reading.get(id);
         // One cut short by its last follower leaving answers nobody; it is read anew.
         if (held && !held.signal.aborted) {
             held.again = true;
-            return;
+            return held.answered;
         }
-        const entry = { again: false, signal };
+        const entry = { again: false, signal, answered: Promise.resolve() };
         reading.set(id, entry);
-        void api
+        entry.answered = api
             .read(id, signal)
             .then(
                 (widget) => {
@@ -150,8 +168,9 @@ export function widgetsStoreCreate(deps: {
             .finally(() => {
                 if (reading.get(id) !== entry) return;
                 reading.delete(id);
-                if (entry.again && !signal.aborted) readOne(id, signal);
+                if (entry.again && !signal.aborted) void readOne(id, signal);
             });
+        return entry.answered;
     };
 
     const listRead = async (signal: AbortSignal): Promise<void> => {
@@ -169,7 +188,7 @@ export function widgetsStoreCreate(deps: {
                 // Deleted while the list was read; the read again below has the last word.
                 if (touched.has(widget.id) && snapshot.removed.has(widget.id)) continue;
                 const known = snapshot.items.get(widget.id);
-                items.set(widget.id, known?.version === widget.version ? known : widget);
+                items.set(widget.id, known && widgetSame(known, widget) ? known : widget);
             }
             const same =
                 items.size === snapshot.items.size &&
@@ -191,7 +210,7 @@ export function widgetsStoreCreate(deps: {
             if (listing === 0 && !signal.aborted) {
                 const again = touched;
                 touched = new Set();
-                for (const id of again) readOne(id, signal);
+                for (const id of again) void readOne(id, signal);
             }
         }
     };
@@ -231,7 +250,7 @@ export function widgetsStoreCreate(deps: {
                 }
                 if (snapshot.items.get(hint.widgetId)?.version === hint.version) continue;
                 if (listing > 0) touched.add(hint.widgetId);
-                else readOne(hint.widgetId, signal);
+                else void readOne(hint.widgetId, signal);
             }
         }
     };
@@ -295,7 +314,7 @@ export function widgetsStoreCreate(deps: {
                 // Asked for during a render: read after it.
                 queueMicrotask(() => {
                     requested.delete(id);
-                    if (!signal.aborted) readOne(id, signal);
+                    if (!signal.aborted) void readOne(id, signal);
                 });
             }
         },

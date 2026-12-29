@@ -10,6 +10,7 @@ import type { WidgetScriptReply, WidgetScriptRequest } from "./widgetScriptProto
 interface WidgetCoreGlue {
     readonly default: (input: { readonly module_or_path: WebAssembly.Module }) => Promise<unknown>;
     readonly WebWidget: new (
+        preamble: string,
         code: string,
         ui: string | undefined,
         images: string | undefined,
@@ -94,7 +95,13 @@ async function start(request: Extract<WidgetScriptRequest, { type: "start" }>): 
     }
     scope.postMessage({ type: "ready" });
     run(() => {
-        widget = new glue.WebWidget(request.code, request.ui, request.images, performance.now());
+        widget = new glue.WebWidget(
+            request.preamble,
+            request.code,
+            request.ui,
+            request.images,
+            performance.now(),
+        );
     });
 }
 

@@ -10,6 +10,8 @@ export type WidgetScriptRequest =
           /** The core's JavaScript, absolute: a Worker resolves nothing against the page. */
           readonly glueUrl: string;
           readonly module: WebAssembly.Module;
+          /** The helper code that runs before `code`, checked by the page. */
+          readonly preamble: string;
           readonly code: string;
           /** The authoring tree, as JSON text. */
           readonly ui?: string;

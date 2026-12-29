@@ -2,7 +2,11 @@ import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredenti
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentWidgetsApiCreate } from "./widgetRead.js";
 import { widgetsAvailability, widgetsStoreCreate } from "./widgetsStore.js";
-import type { HappyAgentWidgetCore, HappyAgentWidgets } from "./widgetTypes.js";
+import type {
+    HappyAgentWidgetCore,
+    HappyAgentWidgetPreamblePersistence,
+    HappyAgentWidgets,
+} from "./widgetTypes.js";
 
 export * from "./widgetTypes.js";
 export { happyAgentWidgetIdRead } from "./widgetRead.js";
@@ -21,6 +25,8 @@ export function happyAgentWidgetsCreate(deps: {
     readonly idCreate: () => string;
     /** Loads what runs widgets' scripts; absent in an app that does not carry it. */
     readonly core?: () => Promise<HappyAgentWidgetCore | undefined>;
+    /** Where scripts' preambles are kept on this device; absent keeps none. */
+    readonly preamblePersistence?: HappyAgentWidgetPreamblePersistence;
 }): HappyAgentWidgets {
     const api = happyAgentWidgetsApiCreate(deps.request, deps.endpoint);
     let list: ReturnType<typeof widgetsStoreCreate> | undefined;
@@ -33,6 +39,9 @@ export function happyAgentWidgetsCreate(deps: {
                 sync: deps.sync,
                 idCreate: deps.idCreate,
                 ...(deps.core ? { core: deps.core } : {}),
+                ...(deps.preamblePersistence
+                    ? { preamblePersistence: deps.preamblePersistence }
+                    : {}),
             })),
         [Symbol.dispose]() {
             if (disposed) return;

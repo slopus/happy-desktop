@@ -114,6 +114,10 @@ function scriptRead(value: unknown): HappyAgentWidgetScriptSource | undefined {
     };
 }
 
+/** A preamble's hash; anything else names none, and never reaches an address. */
+const preambleRead = (value: unknown): string | undefined =>
+    isString(value) && /^[0-9a-f]{64}$/u.test(value) ? value : undefined;
+
 /** A widget with its card and pictures, read from `endpoint`; undefined when the value is not one. */
 export function happyAgentWidgetRead(
     value: unknown,
@@ -123,6 +127,7 @@ export function happyAgentWidgetRead(
     const id = happyAgentWidgetIdRead(widget?.id);
     const render = happyAgentGenUiRenderRead(widget?.render);
     const script = scriptRead(widget?.script);
+    const preamble = preambleRead(widget?.preamble);
     // Only a widget that is code alone comes without its card.
     const codeOnly =
         (widget?.render === undefined || widget.render === null) &&
@@ -148,6 +153,7 @@ export function happyAgentWidgetRead(
         description: isString(widget.description) ? widget.description : "",
         ...(render ? { render } : {}),
         ...(script ? { script } : {}),
+        ...(preamble === undefined ? {} : { preamble }),
         ...(sidebar ? { renders: { sidebar } } : {}),
         images: imagesRead(widget.images, (index) => `${base}${String(index)}`),
         version: widget.version,
@@ -172,6 +178,12 @@ export interface HappyAgentWidgetsApi {
     list(signal?: AbortSignal): Promise<readonly HappyAgentWidget[]>;
     /** `GET /v0/widgets/:id`: the widget, or `null` when it is deleted or unknown. */
     read(id: HappyAgentWidgetId, signal?: AbortSignal): Promise<HappyAgentWidget | null>;
+    /**
+     * `GET /v0/widgets/preambles/:hash`: the bytes the server gives for it, not
+     * yet checked, or `null` when it serves no such preamble. The answer may be
+     * cached for good, so a try after a failed one has another address.
+     */
+    preamble(hash: string, attempt: number, signal?: AbortSignal): Promise<Blob | null>;
     /** `DELETE /v0/widgets/:id`; a widget already gone counts as deleted. */
     delete(id: HappyAgentWidgetId, mutationId: string): Promise<void>;
 }
@@ -206,6 +218,24 @@ export function happyAgentWidgetsApiCreate(
                     (error.status === 403 || error.status === 404 || error.status === 410)
                 )
                     return null;
+                throw error;
+            }
+        },
+        async preamble(hash, attempt, signal) {
+            try {
+                const again = attempt === 0 ? "" : `?attempt=${String(attempt)}`;
+                const answer = await request(
+                    "GET",
+                    `v0/widgets/preambles/${hash}${again}`,
+                    undefined,
+                    { accept: "text/plain" },
+                    signal,
+                );
+                if (!(answer instanceof Blob))
+                    throw new Error("Happy Cloud answered without the preamble.");
+                return answer;
+            } catch (error) {
+                if (error instanceof HappyCloudRequestRefusal && error.status === 404) return null;
                 throw error;
             }
         },

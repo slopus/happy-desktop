@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { availableParallelism } from "node:os";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -9,6 +10,18 @@ import { configDefaults, defineConfig } from "vitest/config";
 import { lottieLocalWasmPlugin } from "./vite/lottiePlugin";
 import { artifactViewerSandbox } from "./src/pages/artifacts/artifactViewerConnect";
 import { testDepthBrowsers, testDepthRead } from "happy-desktop-gym/test-depth";
+
+/*
+ * Scripts on the Blueprint run after the server's preamble, a file its private
+ * repository keeps. A copy beside the built widget core is served, never
+ * bundled, at the server's own address, so pages read it as the app does.
+ */
+const widgetPreambleFile = resolve(import.meta.dirname, "widget-core/preamble.py");
+const widgetPreamble = existsSync(widgetPreambleFile)
+    ? readFileSync(widgetPreambleFile)
+    : undefined;
+const widgetPreambleHash =
+    widgetPreamble && createHash("sha256").update(widgetPreamble).digest("hex");
 
 const depth = testDepthRead(process.env.HAPPY_TEST_DEPTH);
 const browsers = testDepthBrowsers(depth);
@@ -30,7 +43,10 @@ const contextOptions = {
 };
 
 export default defineConfig({
-    define: { "import.meta.env.HAPPY_TEST_DEPTH": JSON.stringify(depth) },
+    define: {
+        "import.meta.env.HAPPY_TEST_DEPTH": JSON.stringify(depth),
+        "import.meta.env.HAPPY_WIDGET_PREAMBLE": JSON.stringify(widgetPreambleHash ?? ""),
+    },
     plugins: [
         tailwindcss(),
         react(),
@@ -71,6 +87,22 @@ export default defineConfig({
                     if (!existsSync(file)) return next();
                     response.setHeader("Content-Type", "image/png");
                     response.end(readFileSync(file));
+                });
+            },
+        },
+        {
+            name: "blueprint-widget-preamble",
+            apply: "serve",
+            configureServer(server) {
+                server.middlewares.use("/v0/widgets/preambles", (request, response) => {
+                    const hash = new URL(request.url ?? "/", "http://blueprint").pathname.slice(1);
+                    if (!widgetPreamble || hash !== widgetPreambleHash) {
+                        response.statusCode = 404;
+                        response.end();
+                        return;
+                    }
+                    response.setHeader("Content-Type", "text/plain; charset=utf-8");
+                    response.end(widgetPreamble);
                 });
             },
         },

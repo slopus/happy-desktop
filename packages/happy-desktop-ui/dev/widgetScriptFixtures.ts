@@ -228,6 +228,9 @@ const script = (code: string, ui?: object): HappyAgentWidgetScriptSource => ({
     images: new Map(),
 });
 
+/** The hash of the preamble the Blueprint's server holds; empty when it holds none. */
+const preamble = String(import.meta.env.HAPPY_WIDGET_PREAMBLE ?? "");
+
 const widget = (
     id: string,
     name: string,
@@ -238,6 +241,7 @@ const widget = (
     name,
     description: "",
     images: [],
+    ...(preamble ? { preamble } : {}),
     version,
     ownerAgentId: "blueprint",
     createdByUserId: null,

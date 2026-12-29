@@ -2163,6 +2163,7 @@ export {
     type HappyAgentWidgetRemovedProps,
 } from "./HappyAgentWidgetCard";
 export { happyAgentWidgetCoreLoad } from "./widgetCore";
+export { happyAgentWidgetPreamblePersistence } from "./widgetPreamblePersistence";
 export {
     HappyAgentWidgetsPage,
     type HappyAgentWidgetsPageEntry,

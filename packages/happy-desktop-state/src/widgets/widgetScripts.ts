@@ -1,9 +1,11 @@
 import { happyAgentGenUiRenderRead } from "../activities/activityRead.js";
+import { widgetPreamblesCreate, type WidgetPreambles } from "./widgetPreambles.js";
 import type { WidgetScriptReply, WidgetScriptRequest } from "./widgetScriptProtocol.js";
 import type {
     HappyAgentWidget,
     HappyAgentWidgetCore,
     HappyAgentWidgetId,
+    HappyAgentWidgetPreamblePersistence,
     HappyAgentWidgetScript,
     HappyAgentWidgetScriptPlace,
     HappyAgentWidgetScriptSnapshot,
@@ -33,6 +35,8 @@ const DRAWN_NONE: WidgetScriptDrawn = { render: null, sidebar: null };
 
 interface WidgetScriptRun extends HappyAgentWidgetScript {
     pageHiddenUpdate(): void;
+    /** The preamble the widget names now, for the script's next start. */
+    preambleUpdate(preamble: string | undefined): void;
     close(): void;
 }
 
@@ -41,6 +45,9 @@ function widgetScriptRunCreate(
     core: (() => Promise<HappyAgentWidgetCore | undefined>) | undefined,
     /** What the version before this one last drew, until this one draws. */
     previous: WidgetScriptDrawn | undefined,
+    preambles: WidgetPreambles,
+    /** Reads the widget again, whose preamble the server no longer serves. */
+    reread: () => Promise<void>,
 ): WidgetScriptRun {
     const { script } = widget;
     const listeners = new Set<() => void>();
@@ -51,7 +58,12 @@ function widgetScriptRunCreate(
         running: false,
         error: null,
     };
-    let phase: "idle" | "loading" | "running" | "ended" = "idle";
+    let phase: "idle" | "loading" | "running" | "ended" | "closed" = "idle";
+    /** Whether this version has drawn: what it drew then stands through any error. */
+    let drew = false;
+    let { preamble } = widget;
+    /** Ends the start that still loads. */
+    let loading: AbortController | undefined;
     let worker: Worker | undefined;
     let paused = false;
     /** Entries the Worker has not answered yet, and the limit the next answer is held to. */
@@ -78,12 +90,11 @@ function widgetScriptRunCreate(
 
     /** The script cannot go on: what it last drew stands, and its buttons no longer answer. */
     const end = (error: string): void => {
-        if (phase === "ended") return;
-        // Only what this version drew stands; a version that never drew leaves nothing.
-        const drew = phase === "running" && snapshot.running;
+        if (phase === "ended" || phase === "closed") return;
         phase = "ended";
         workerEnd();
         console.warn(`The script of the widget "${widget.name}" ended: ${error}`);
+        // Only what this version drew stands; a version that never drew leaves nothing.
         publish({ running: false, error, ...(drew ? {} : DRAWN_NONE) });
     };
 
@@ -139,6 +150,7 @@ function widgetScriptRunCreate(
                 reply.sidebar === undefined
                     ? undefined
                     : happyAgentGenUiRenderRead(JSON.parse(reply.sidebar));
+            drew = true;
             publish({ render, sidebar: sidebar ?? null, running: true, error: null });
         }
     };
@@ -151,24 +163,34 @@ function widgetScriptRunCreate(
         !(typeof document !== "undefined" && document.hidden);
 
     const start = async (): Promise<void> => {
+        if (preamble === undefined) {
+            end("The server names no preamble, which every script runs after.");
+            return;
+        }
         phase = "loading";
+        loading = new AbortController();
+        const { signal } = loading;
         let loaded: HappyAgentWidgetCore | undefined;
         try {
             loaded = await core?.();
         } catch (error) {
-            end(`The widget core did not load: ${String(error)}`);
+            if (!signal.aborted) end(`The widget core did not load: ${String(error)}`);
             return;
         }
-        if (phase !== "loading") return;
+        if (signal.aborted) return;
         if (!loaded || typeof Worker === "undefined") {
             end("This app was built without the widget core, which runs widgets' scripts.");
             return;
         }
-        // Gone from the screen while the core loaded: it starts when it is back.
-        if (!active()) {
-            phase = "idle";
+        let preambleText: string;
+        try {
+            // Until it comes the snapshot stands, or the placeholder of a widget that is code alone.
+            preambleText = await preambles.load(preamble, { signal, gone: reread });
+        } catch {
+            // Only given up when this start is.
             return;
         }
+        if (signal.aborted) return;
         phase = "running";
         paused = false;
         worker = new Worker(new URL("./widgetScriptWorker.ts", import.meta.url), {
@@ -188,16 +210,24 @@ function widgetScriptRunCreate(
             type: "start",
             glueUrl: loaded.glueUrl,
             module: loaded.module,
+            preamble: preambleText,
             code: script.code,
             ...(ui === undefined ? {} : { ui }),
             ...(images.size === 0 ? {} : { images: JSON.stringify(Object.fromEntries(images)) }),
         });
     };
 
+    /** Gone from the screen, or another preamble named, while it loaded: it starts anew. */
+    const loadingStop = (): void => {
+        phase = "idle";
+        loading?.abort();
+    };
+
     /** Starts, pauses or resumes the script as the places that show it come and go. */
     const activeUpdate = (): void => {
         const shown = active();
         if (phase === "idle" && shown) void start();
+        else if (phase === "loading" && !shown) loadingStop();
         else if (phase === "running" && paused === shown) {
             paused = !shown;
             send({ type: "paused", paused });
@@ -206,13 +236,16 @@ function widgetScriptRunCreate(
 
     /** Nobody draws it any more: its thread ends, and it starts anew when next on screen. */
     const rest = (): void => {
+        if (phase === "closed") return;
         phase = "idle";
+        loading?.abort();
         workerEnd();
         publish({ running: false, error: null });
     };
 
     const close = (): void => {
-        phase = "ended";
+        phase = "closed";
+        loading?.abort();
         clearTimeout(unplaced);
         workerEnd();
         if (snapshot.running) publish({ running: false });
@@ -251,6 +284,15 @@ function widgetScriptRunCreate(
             return place;
         },
         pageHiddenUpdate: activeUpdate,
+        preambleUpdate(next) {
+            if (next === preamble) return;
+            preamble = next;
+            // A running script keeps the one it started with: starting it anew loses its state.
+            // One that ended has none to lose, and the new preamble may be what it needed.
+            if (phase === "loading") loadingStop();
+            else if (phase === "ended") phase = "idle";
+            activeUpdate();
+        },
         close,
     };
 }
@@ -259,7 +301,10 @@ function widgetScriptRunCreate(
 export interface HappyAgentWidgetScripts {
     /** The widget's script, made on first ask and started when first on screen. Never publishes. */
     script(widget: HappyAgentWidget): HappyAgentWidgetScript | undefined;
-    /** Closes the scripts of widgets that are gone or have another version. */
+    /**
+     * Closes the scripts of widgets that are gone or have another version, and
+     * tells the others which preamble their widget names now.
+     */
     widgetsUpdate(items: ReadonlyMap<HappyAgentWidgetId, HappyAgentWidget>): void;
     [Symbol.dispose](): void;
 }
@@ -270,6 +315,15 @@ export function happyAgentWidgetScriptsCreate(deps: {
      * undefined, in a build without it: a widget's snapshot then stands.
      */
     readonly core?: () => Promise<HappyAgentWidgetCore | undefined>;
+    /** Asks the widgets' own server for a preamble; `null` when it serves no such one. */
+    readonly preambleRead: (
+        hash: string,
+        attempt: number,
+        signal: AbortSignal,
+    ) => Promise<Blob | null>;
+    readonly preamblePersistence?: HappyAgentWidgetPreamblePersistence;
+    /** Reads a widget again, whose preamble the server no longer serves. */
+    readonly widgetReread: (id: HappyAgentWidgetId) => Promise<void>;
 }): HappyAgentWidgetScripts {
     const runs = new Map<
         string,
@@ -277,6 +331,10 @@ export function happyAgentWidgetScriptsCreate(deps: {
     >();
     /** What a widget whose version changed last drew, for its next version to stand on. */
     const drawn = new Map<HappyAgentWidgetId, WidgetScriptDrawn>();
+    const preambles = widgetPreamblesCreate({
+        read: deps.preambleRead,
+        ...(deps.preamblePersistence ? { persistence: deps.preamblePersistence } : {}),
+    });
     let disposed = false;
 
     const pageHiddenUpdate = (): void => {
@@ -302,6 +360,8 @@ export function happyAgentWidgetScriptsCreate(deps: {
                 { ...widget, script },
                 deps.core,
                 widget.render ? undefined : drawn.get(widget.id),
+                preambles,
+                () => deps.widgetReread(widget.id),
             );
             drawn.delete(widget.id);
             runs.set(key, { widget, run });
@@ -310,7 +370,10 @@ export function happyAgentWidgetScriptsCreate(deps: {
         widgetsUpdate(items) {
             for (const [key, { widget, run }] of runs) {
                 const now = items.get(widget.id);
-                if (now?.version === widget.version) continue;
+                if (now?.version === widget.version) {
+                    run.preambleUpdate(now.preamble);
+                    continue;
+                }
                 const { render, sidebar } = run.get();
                 if (now?.script && !now.render && render) drawn.set(widget.id, { render, sidebar });
                 drop(key);
@@ -320,6 +383,7 @@ export function happyAgentWidgetScriptsCreate(deps: {
         [Symbol.dispose]() {
             disposed = true;
             for (const key of runs.keys()) drop(key);
+            preambles[Symbol.dispose]();
             drawn.clear();
         },
     };
