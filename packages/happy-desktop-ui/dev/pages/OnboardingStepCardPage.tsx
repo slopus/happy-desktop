@@ -144,10 +144,10 @@ const BANDS = [
     "frame · 1px edge + 19px padding = 20px inset on every side · radius 16, 6 where it joins the run",
     "header · 44 · tile 44×44 radius 12, glyph 20 · title 17/24 650 · why 13/20 muted, one line",
     "rows · n × 56 + 1 · mark in the 44px column, glyph ≤ 24 · label 14/20 600 · detail 12/16 · end box 96×28",
-    "actions or summary · 36 · the quiet ways at the left, the first one’s ink on the words’ edge · primary 168 wide at the right edge · the summary's mark and a waiting spinner stand in the marks column, their words on the buttons' centre line",
     "body, for a step that is not rows · its own height (the phone's code: 176), no rules",
-    "status · 20 · 13/20 muted, 8 under the actions · always says something",
-    "between bands · 16 · words column starts 76 from the frame (20 + 44 + 12)",
+    "status · 20 · 13/20 muted, over the actions · its room is kept while it says nothing",
+    "actions or summary · 36 · the quiet ways at the left, the first one’s ink on the words’ edge · primary 168 wide at the right edge · the summary's mark and a waiting spinner stand in the marks column, their words on the buttons' centre line",
+    "between bands · 16, and 12 from the status to the actions · words column starts 76 from the frame (20 + 44 + 12)",
 ];
 
 export function OnboardingStepCardPage() {
@@ -155,7 +155,7 @@ export function OnboardingStepCardPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="The one card every setup step of the onboarding chat is drawn in: a header, rows, actions and a status line, each band one height in every state, so a card never changes size as its step goes from waiting to done."
+            summary="The one card every setup step of the onboarding chat is drawn in: a header, rows, a status line and the actions, each band one height in every state, so a card never changes size as its step goes from waiting to done."
             title="OnboardingStepCard"
         >
             {(["light", "dark"] as const).map((mode, index) => (
@@ -176,7 +176,7 @@ export function OnboardingStepCardPage() {
                 </Specimen>
             ))}
             <DimensionRule
-                label={`${String(CARD_WIDTH)} px in the chat · 1 row: 233 px · 2 rows: 289 px · 3 rows: 345 px · the phone's code: 352 px`}
+                label={`${String(CARD_WIDTH)} px in the chat · 1 row: 241 px · 2 rows: 297 px · 3 rows: 353 px`}
             />
             <ul style={{ margin: 0, paddingLeft: 20, font: "12px/20px var(--happy-font-ui)" }}>
                 {BANDS.map((band) => (

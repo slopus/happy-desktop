@@ -8,17 +8,19 @@ import { Ionicon } from "./vectorIcons/VectorIcon";
  * C-410 OnboardingStepCard — the one card every setup step of the onboarding
  * chat is drawn in, and its parts. Four bands in one frame, always in this
  * order: the header (a mark, the title, one line of why), the rows, the
- * actions, the status line. A card's height is the sum of its bands, and every
- * band has one height in every state: the rows are reserved by count, the
- * actions and the summary that replaces them share one box, and the status
- * line always says something. So a step that starts, works, fails, finishes
- * or is left for later changes what its card says and never how tall it is.
+ * status line, the actions, so the buttons are the last thing in the card. A
+ * card's height is the sum of its bands, and every band has one height in
+ * every state: the rows are reserved by count, the status line keeps its room
+ * even with nothing to say, and the actions and the summary that replaces them
+ * share one box. So a step that starts, works, fails, finishes or is left for
+ * later changes what its card says and never how tall it is or where its
+ * buttons stand.
  * The one exception is a list the person asked for, such as the sign-ins found
  * on this computer: its rows open under the row that asked, in one glide.
  *
  * Two columns run through the whole card: the marks (the header's tile, each
  * row's mark, the summary's check) and the words (title, why, row text,
- * buttons, status). Props only; see `docs/onboarding-step-cards.md`.
+ * status, buttons). Props only; see `docs/onboarding-step-cards.md`.
  */
 
 /** Where a step stands, as its card shows it. */
@@ -57,10 +59,10 @@ export interface OnboardingStepCardProps {
     readonly caution?: { readonly title: string; readonly text: string };
     /** The body band: `StepCardRows` or `StepCardBody`; none where the why is the body. */
     readonly children?: ReactNode;
-    /** The action band: `StepCardActions` while the step is open, `StepCardSummary` once it is not. */
-    readonly footer: ReactNode;
-    /** The status band: one `StepCardStatus`. */
+    /** The status band, over the actions: one `StepCardStatus`; none where the actions hold it (`note`). */
     readonly status: ReactNode;
+    /** The action band, last: `StepCardActions` while the step is open, `StepCardSummary` once it is not. */
+    readonly footer: ReactNode;
     /** Called with the card's element once it is on screen, and with `null` as it leaves. */
     readonly onElement?: (element: HTMLElement | null) => void;
 }
@@ -109,8 +111,8 @@ export function OnboardingStepCard(props: OnboardingStepCardProps) {
             </header>
             {props.children}
             <div className="happy-step-card__footer" data-happy-desktop-ui="step-card-footer">
-                {props.footer}
                 {props.status}
+                {props.footer}
             </div>
         </section>
     );
@@ -318,14 +320,14 @@ export interface StepCardAction {
  * button here, together at the card's right edge: Later first, words
  * alone with no outline, then the secondary, and the primary, the only filled one, always last. Whatever only
  * says something stands at the left: `waiting`, or `note`, the status line of
- * a card whose rows do the work, which then has no band under this one.
+ * a card whose rows do the work, which then has no band over this one.
  */
 export function StepCardActions(props: {
     readonly primary?: StepCardAction;
     readonly secondary?: StepCardAction;
     /** Leaving the step for later, or another way through it. */
     readonly later?: StepCardAction;
-    /** The card's one `StepCardStatus`, beside the buttons instead of under them. */
+    /** The card's one `StepCardStatus`, beside the buttons instead of over them. */
     readonly note?: ReactNode;
     /**
      * For a step that finishes somewhere else, such as on the phone, and so
@@ -417,10 +419,10 @@ export function StepCardSummary(props: {
 }
 
 /**
- * The status band: one line under the actions that always says something.
- * Quiet, it is the step's standing note; `working`, what is under way, with a
- * spinner; `problem`, why it stopped. With no words it is closed, and glides
- * open once it has some: a payment step's card says nothing while it stands.
+ * The status band: one line over the actions. Quiet, it is the step's standing
+ * note; `working`, what is under way, with a spinner; `problem`, why it
+ * stopped. With no words, as while a payment step stands open, it keeps its
+ * room, so the buttons under it never move when it has some.
  */
 export function StepCardStatus(props: {
     readonly tone?: "quiet" | "working" | "problem";
@@ -430,7 +432,6 @@ export function StepCardStatus(props: {
     return (
         <p
             className="happy-step-card__status"
-            data-empty={props.children === undefined ? "" : undefined}
             data-happy-desktop-ui="step-card-status"
             data-tone={tone}
             role={tone === "problem" ? "alert" : "status"}
