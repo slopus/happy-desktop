@@ -458,7 +458,11 @@ export interface ToolCallElement extends BaseChatElement {
     /** The durable message the call is part of; absent for one no message holds yet. */
     messageId?: string;
     toolCallId: string;
-    details?: { readonly messageId: string; readonly error?: string };
+    details?: {
+        readonly messageId: string;
+        readonly error?: string;
+        readonly preview?: ToolCallElement;
+    };
     name: string;
     arguments: unknown;
     argumentsComplete: boolean;

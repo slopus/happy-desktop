@@ -20,6 +20,7 @@ const REPLACEMENT_WINDOW_MS = 2 * 60_000;
 /** Options for the client's reconnecting event feed. */
 export interface HappyAgentUpdatesOptions {
     toolData?: "summary";
+    toolView?: "labels";
     /** The last event the caller has already applied. */
     after?: EventCursor | undefined;
     /** Stops reconnecting and ends the iteration. */
@@ -95,6 +96,7 @@ export async function* reconnectingUpdates(
         try {
             for await (const frame of openEventStream({
                 ...(options.toolData ? { toolData: options.toolData } : {}),
+                ...(options.toolView ? { toolView: options.toolView } : {}),
                 ...(cursor === undefined ? {} : { after: cursor }),
                 ...(options.signal === undefined ? {} : { signal: options.signal }),
             })) {

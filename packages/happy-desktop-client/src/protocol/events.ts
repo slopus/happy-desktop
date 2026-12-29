@@ -963,6 +963,7 @@ export type HappyAgentEventType = HappyAgentEvent["type"];
 /** `GET /v0/events` query parameters. */
 export interface EventPageQuery {
     toolData?: "summary";
+    toolView?: "labels";
     /** The cursor to read from, exclusive; omitted, reading starts at the oldest. */
     after?: EventCursor;
     /** An inclusive upper bound, for pulling the changes between two cursors. */
@@ -1025,6 +1026,7 @@ export type EventStreamFrame =
 /** `GET /v0/events/stream` options. */
 export interface EventStreamOptions {
     toolData?: "summary";
+    toolView?: "labels";
     /** The cursor to resume from, sent as the `after` query parameter. */
     after?: EventCursor | undefined;
     /**

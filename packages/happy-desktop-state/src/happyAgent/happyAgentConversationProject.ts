@@ -1810,7 +1810,19 @@ function toolProject(
     return {
         toolCallId: element.toolCallId,
         toolName: element.name,
-        ...(element.details ? { details: element.details } : {}),
+        ...(element.details
+            ? {
+                  details: {
+                      messageId: element.details.messageId,
+                      ...(element.details.error === undefined
+                          ? {}
+                          : { error: element.details.error }),
+                      ...(element.details.preview
+                          ? { preview: toolProject(element.details.preview, groupSteered, agents) }
+                          : {}),
+                  },
+              }
+            : {}),
         arguments: jsonProject(element.arguments),
         status:
             waitWokeFromInput || element.status === "succeeded"

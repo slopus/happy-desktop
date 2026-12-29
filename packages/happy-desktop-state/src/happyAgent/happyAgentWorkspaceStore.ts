@@ -4143,6 +4143,31 @@ export function happyAgentWorkspaceStoreCreate(
         return next;
     };
 
+    // Only an open Preview tab follows changes to a call. A hidden, previously
+    // inspected command must not fetch its output again on an update or reconnect.
+    const previewRead = (): void => {
+        const side = panel.get();
+        if (
+            !active ||
+            !openId ||
+            !side.open ||
+            (side.taskSide && (!side.taskSide.shown || side.taskSide.front !== "local")) ||
+            side.activeViewId !== "preview" ||
+            !side.previewEntryId ||
+            side.previewMediaIndex !== undefined ||
+            conversation.type !== "ready" ||
+            conversation.value.conversationId !== openId
+        )
+            return;
+        const entry = conversation.value.entries.find(
+            (item) => item.kind === "agentActivity" && item.id === side.previewEntryId,
+        );
+        if (entry?.kind !== "agentActivity" || entry.activity.kind !== "tool") return;
+        const { details, toolCallId } = entry.activity.tool;
+        if (details && !details.preview && details.error === undefined)
+            client.toolDetailsRead?.(openId, details.messageId, toolCallId);
+    };
+
     // Rebuilds the combined snapshot only when a component snapshot actually
     // changed, so `get()` stays referentially stable across no-op ticks.
     const recompute = (): void => {
@@ -4186,6 +4211,7 @@ export function happyAgentWorkspaceStoreCreate(
                   : conversationAcquiring(openId, draft, conversationSummaryFind(openId));
             if (conversation.type !== "ready" || !conversationEqual(conversation.value, next)) {
                 conversation = { type: "ready", value: next };
+                previewRead();
             }
         }
         const groupComposerDraft = groupComposer && composerSourceOf(groupComposer);
@@ -4403,6 +4429,7 @@ export function happyAgentWorkspaceStoreCreate(
 
     const unsubscribePanel = panel.subscribe(() => {
         if (disposed) return;
+        previewRead();
         // A tool tab the main content was showing can end from the panel's own
         // side — its shell exits, or it is closed — and the main content must
         // not go on naming a view that is gone.

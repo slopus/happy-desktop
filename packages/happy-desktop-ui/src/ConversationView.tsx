@@ -406,8 +406,6 @@ export type ConversationViewProps = {
     onPersonOpen?: ConversationEntryViewProps["onPersonOpen"];
     /** Opens one tool entry in the workspace's replaceable Preview tab. */
     onToolSelect?: (entryId: string, tool: ConversationToolCall) => void;
-    /** Called on explicit expansion of a tool whose raw details were omitted. */
-    onToolDetailsRead?: (messageId: string, toolCallId: string) => void;
     /** Opens one file a tool call presented: a picture full size, a file in its preview. */
     onToolMediaOpen?: ConversationEntryViewProps["onToolMediaOpen"];
     /** Opens a child session from an inline delegated-agent row. */
@@ -796,12 +794,7 @@ export function ConversationView(props: ConversationViewProps) {
             onMessageExpandedChange(entry.message.id, expanded);
         else rowExpandedChange(entry, expanded);
     };
-    const onToolDetailsRead = props.onToolDetailsRead;
     const entryExpandedChange = (entry: ConversationEntry, expanded: boolean) => {
-        if (expanded && entry.kind === "agentActivity" && entry.activity.kind === "tool") {
-            const { tool } = entry.activity;
-            if (tool.details) onToolDetailsRead?.(tool.details.messageId, tool.toolCallId);
-        }
         if (entry.kind === "message") messageExpandedChange(entry, expanded);
         else rowExpandedChange(entry, expanded);
     };

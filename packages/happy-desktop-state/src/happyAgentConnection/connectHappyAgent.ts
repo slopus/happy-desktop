@@ -502,12 +502,14 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 : [...sessions.values()].find((entry) => entry.subscribers.size > 0)?.id;
         return client.getDesktopBootstrap({
             view: "sidebar",
+            toolView: "labels",
             ...(agentId ? { agentId } : {}),
             signal,
         });
     };
+    const compactTools = { toolData: "summary", toolView: "labels" } as const;
     const historyOptions = (omitToolData = false) =>
-        chatBootstrap ? { omitToolData: true, toolData: "summary" as const } : { omitToolData };
+        chatBootstrap ? { omitToolData: true, ...compactTools } : { omitToolData };
     const userSessions = new Map<string, Set<SessionEntry>>();
     let userProfilesRevision = 0;
     const users = userProfilesCreate({
@@ -2562,7 +2564,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             ? Promise.resolve(chat.bootstrap)
             : client.getAgentBootstrap(entry.id, {
                   signal,
-                  ...(chatBootstrap ? { history: true } : {}),
+                  ...(chatBootstrap ? { history: true, toolView: "labels" } : {}),
               });
         const historyRead = () =>
             client.getMessages(
@@ -3611,7 +3613,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             const answer = all
                 ? await client.listTasks({ scope: "all", signal })
                 : await client
-                      .getDesktopBootstrap({ view: "sidebar", signal })
+                      .getDesktopBootstrap({ view: "sidebar", toolView: "labels", signal })
                       .then((bootstrap) => ({
                           tasks: bootstrap.tasks ?? [],
                           memberships: bootstrap.taskMemberships ?? [],
@@ -4615,8 +4617,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         });
     };
 
-    /** The row and the inspector share one read. Its identity belongs to the
-     * particular summary that was opened, never a later result for that call. */
+    /** One focused read belongs to the particular summary the preview opened. */
     const toolDetailsRead = (agentId: string, messageId: string, callId: string): void => {
         const entry = sessions.get(agentId);
         const held = entry?.messages.get(messageId);
@@ -4663,13 +4664,11 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             });
     };
 
-    /** Only previously opened calls participate. A snapshot can replace an
-     * interrupted read or finish one call while leaving the others untouched. */
+    /** Invalidate changed details here. Only an open preview asks for them again. */
     const toolDetailsReconcile = (entry: SessionEntry, previous: TranscriptMessage): void => {
         const current = entry.messages.get(previous.message.id);
         if (!current || !previous.toolDetails) return;
         const kept = new Map<string, TranscriptToolDetails>();
-        const changed: string[] = [];
         for (const block of current.message.content) {
             if (block.type !== "tool_call" || !block.detailsOmitted) continue;
             const detail = previous.toolDetails.get(block.id);
@@ -4680,12 +4679,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             if (before?.type !== "tool_call" || before.name !== block.name) continue;
             if (deepEqual(before, block) && !(detail.kind === "loading" && detail.signal.aborted))
                 kept.set(block.id, detail);
-            else changed.push(block.id);
         }
         if (kept.size) entry.messages.set(current.message.id, { ...current, toolDetails: kept });
-        if (entry.subscribers.size > 0) {
-            for (const id of changed) toolDetailsRead(entry.id, current.message.id, id);
-        }
     };
 
     const updateMessage = (agentId: string, message: Message, runId: string | null): void => {
@@ -5138,7 +5133,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         const open = (requestSignal: AbortSignal) =>
             client.updates({
                 signal: requestSignal,
-                ...(happyCloud ? { toolData: "summary" } : {}),
+                ...(happyCloud ? compactTools : {}),
                 ...(after === undefined ? {} : { after }),
             });
         return happyCloud ? cloudUpdates(signal, open) : open(signal);

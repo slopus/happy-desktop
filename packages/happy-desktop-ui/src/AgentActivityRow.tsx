@@ -1088,7 +1088,18 @@ function AgentToolActivity(props: {
     time?: string;
 }) {
     const { tool } = props;
-    const presentation = tool.presentation;
+    // Older Cloud summaries still carry the command or the files. Keep these
+    // in Preview, even when the server has not learned to send just the label.
+    const compact =
+        props.singleLine &&
+        tool.details !== undefined &&
+        (tool.presentation === undefined ||
+            tool.presentation.type === "execCommand" ||
+            tool.presentation.type === "fileDiff" ||
+            tool.presentation.type === "search" ||
+            tool.presentation.type === "exploration" ||
+            tool.presentation.type === "backgroundTerminalInteraction");
+    const presentation = compact ? undefined : tool.presentation;
     /* What this call draws under its line: its files, less any a reply placed. */
     const mediaVisible =
         presentation?.type === "media"
@@ -1149,7 +1160,11 @@ function AgentToolActivity(props: {
     const words = t().conversation.activityRow;
     /** The row's one word is the tool's own name, said as plain words rather than typed out. */
     let named = false;
-    if (mcp) {
+    if (compact && summary === undefined && !mcp && !stillGlyph && !tool.plugin && !tool.brief) {
+        verb = humanizeToolName(tool.toolName);
+        named = true;
+        primaryText = "";
+    } else if (mcp) {
         verb = toolVerb(tool.toolName, tool.status, presentation);
         primaryText = `${mcp.server} · ${mcp.tool}`;
     } else if (presentation?.type === "agentSpawn" && spawned !== undefined) {
@@ -1292,7 +1307,7 @@ function AgentToolActivity(props: {
     const described = summary !== undefined && primaryText === summary;
     /* Said as what it did, in plain words, rather than as the tool it was. */
     const action =
-        mcp || tool.plugin !== undefined
+        compact || mcp || tool.plugin !== undefined
             ? undefined
             : toolAction(tool, presentation, summary, props.references);
     if (action) {

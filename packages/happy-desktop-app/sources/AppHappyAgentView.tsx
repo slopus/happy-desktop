@@ -3097,7 +3097,7 @@ function previewToolFind(
         (candidate) => candidate.kind === "agentActivity" && candidate.id === entryId,
     );
     return entry?.kind === "agentActivity" && entry.activity.kind === "tool"
-        ? entry.activity.tool
+        ? (entry.activity.tool.details?.preview ?? entry.activity.tool)
         : undefined;
 }
 
@@ -20736,9 +20736,8 @@ function HappyAgentConversationSurface(props: {
                 onAttachmentOpen={(attachment) => {
                     conversationAttachmentOpen(workspace, props.happyAgentOnline(), attachment);
                 }}
-                onToolDetailsRead={workspace.toolDetailsRead}
                 onToolSelect={(entryId, tool) => {
-                    if (tool.details)
+                    if (tool.details?.error)
                         workspace.toolDetailsRead?.(tool.details.messageId, tool.toolCallId);
                     workspace.panel.previewOpen(entryId);
                 }}

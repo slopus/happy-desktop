@@ -4744,12 +4744,12 @@ export class HappyAgentClient {
     /** `GET /v0/agents/:agentId/bootstrap` — current agent state, activity, and cursor. */
     async getAgentBootstrap(
         agentId: Cuid2,
-        options: RequestOptions & { history?: boolean } = {},
+        options: RequestOptions & { history?: boolean; toolView?: "labels" } = {},
     ): Promise<AgentBootstrapResponse> {
         return await this.#json({
             method: "GET",
             path: `v0/agents/${encodeURIComponent(agentId)}/bootstrap`,
-            query: { history: options.history },
+            query: { history: options.history, toolView: options.toolView },
             imageRefs: true,
             signal: options.signal,
         });
@@ -4799,6 +4799,7 @@ export class HappyAgentClient {
                 limit: query.limit,
                 omitToolData: query.omitToolData,
                 toolData: query.toolData,
+                toolView: query.toolView,
             },
             signal: options.signal,
         });
@@ -5301,6 +5302,7 @@ export class HappyAgentClient {
                 until: query.until,
                 limit: query.limit,
                 toolData: query.toolData,
+                toolView: query.toolView,
             },
             signal: options.signal,
         });
@@ -5321,7 +5323,7 @@ export class HappyAgentClient {
             method: "GET",
             path: "v0/events/stream",
             imageRefs: true,
-            query: { after: options.after, toolData: options.toolData },
+            query: { after: options.after, toolData: options.toolData, toolView: options.toolView },
             accept: "text/event-stream",
             lastEventId: options.lastEventId,
             signal: options.signal,
@@ -5360,12 +5362,12 @@ export class HappyAgentClient {
      * stream opened from it leaves no window for a change to fall through.
      */
     async getDesktopBootstrap(
-        options: RequestOptions & { view?: "sidebar"; agentId?: Cuid2 } = {},
+        options: RequestOptions & { view?: "sidebar"; agentId?: Cuid2; toolView?: "labels" } = {},
     ): Promise<DesktopBootstrapResponse> {
         return await this.#json({
             method: "GET",
             path: "v0/bootstrap/desktop",
-            query: { view: options.view, agentId: options.agentId },
+            query: { view: options.view, agentId: options.agentId, toolView: options.toolView },
             imageRefs: true,
             signal: options.signal,
         });
