@@ -48,6 +48,13 @@
     margin-bottom: var(--happy-scrollbar-end-inset, 0px);
 }
 
+/* A transcript runs under the controls its pane stands over its top, and its bar
+   starts below them. On the transcript's own track, so nothing that scrolls
+   inside it takes the inset. */
+.happy-message-list__viewport::-webkit-scrollbar-track:vertical {
+    margin-top: var(--happy-main-cover-top, 0px);
+}
+
 ::-webkit-scrollbar-button {
     display: none;
     width: 0;

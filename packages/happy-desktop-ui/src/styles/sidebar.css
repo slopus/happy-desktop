@@ -2064,6 +2064,23 @@
 }
 
 /*
+ * A count badge and a meta stand in the row just before the lane, so the lane
+ * claiming its room would push them toward the name. They give way to the
+ * controls on the same two conditions instead, leaving the row entirely: the
+ * controls then keep the same room as in a row with nothing to report.
+ */
+.happy-sidebar__item:hover
+    > :is(.happy-sidebar__item-badge, .happy-sidebar__item-meta):has(
+        ~ .happy-sidebar__item-trailing[data-swaps]
+    ),
+.happy-sidebar__item
+    > :is(.happy-sidebar__item-badge, .happy-sidebar__item-meta):has(
+        ~ .happy-sidebar__item-trailing[data-swaps] :focus-visible
+    ) {
+    display: none;
+}
+
+/*
  * Whether a row has news for the reader: a red dot on the top corner of the
  * row's mark; a mention turns that dot blue. Neither
  * carries a number: the only number on a row is what a fold hides.
