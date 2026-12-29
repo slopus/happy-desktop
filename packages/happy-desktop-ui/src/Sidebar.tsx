@@ -698,6 +698,8 @@ export type SidebarProps = Omit<HTMLAttributes<HTMLElement>, "style"> & {
      * and only when something changed. A folded row is not drawn.
      */
     onRowsVisibleChange?: (rows: SidebarRowsVisible) => void;
+    /** A speculative reader only needs the viewport where scrolling comes to rest. */
+    rowsVisibleTiming?: "frame" | "settled";
     /** Compact context anchored at the trailing edge of the 56px top heading. */
     headerTrailing?: ReactNode;
     /**
@@ -3671,6 +3673,7 @@ export function Sidebar(props: SidebarProps) {
         "foldControlReveal",
         "headerAccessory",
         "onRowsVisibleChange",
+        "rowsVisibleTiming",
         "revealRequest",
         "headerAction",
         "onHeaderMenuSelect",
@@ -4420,12 +4423,19 @@ export function Sidebar(props: SidebarProps) {
                     `${String(Math.min(viewport.scrollTop + viewport.clientHeight, viewport.scrollHeight))}px`,
                 );
         };
-        // Which rows are on screen, reported once per frame and only when it changed.
+        // Report at most once a frame, and only when the visible rows change.
         let sightFrame = 0;
+        let sightTimer: ReturnType<typeof setTimeout> | undefined;
+        let settled = false;
         let sighted = "";
         let sightReport: SidebarProps["onRowsVisibleChange"];
         let sightViewport: HTMLElement | undefined;
-        const rowsSight = (viewport: HTMLElement): void => {
+        const sightCancel = (): void => {
+            clearTimeout(sightTimer);
+            cancelAnimationFrame(sightFrame);
+            sightFrame = 0;
+        };
+        const sightSchedule = (viewport: HTMLElement): void => {
             if (sightFrame !== 0) return;
             sightFrame = requestAnimationFrame(() => {
                 sightFrame = 0;
@@ -4453,13 +4463,26 @@ export function Sidebar(props: SidebarProps) {
                 report({ itemIds, firstVisible, lastVisible });
             });
         };
+        const rowsSight = (viewport: HTMLElement): void => {
+            if (!sightReport) return;
+            if (!settled) return sightSchedule(viewport);
+            // Measuring every row can take an entire frame in a dense sidebar.
+            // Idle readers only need the rows where scrolling or a fold ends.
+            sightCancel();
+            sightTimer = setTimeout(() => sightSchedule(viewport), 120);
+        };
         return {
             hold,
-            /** Who hears which rows are on screen; the first listener hears it at once. */
-            rowsReportSet: (report: SidebarProps["onRowsVisibleChange"]) => {
-                const first = sightReport === undefined && report !== undefined;
+            rowsReportSet: (
+                report: SidebarProps["onRowsVisibleChange"],
+                timing: SidebarProps["rowsVisibleTiming"],
+            ) => {
+                const nextSettled = timing === "settled";
+                const changed = !!sightReport !== !!report || settled !== nextSettled;
                 sightReport = report;
-                if (!first || !sightViewport) return;
+                settled = nextSettled;
+                if (!changed || !sightViewport) return;
+                sightCancel();
                 sighted = "";
                 rowsSight(sightViewport);
             },
@@ -4474,8 +4497,7 @@ export function Sidebar(props: SidebarProps) {
                 activeArrowViewportSet(viewport);
                 observer?.disconnect();
                 mutations?.disconnect();
-                cancelAnimationFrame(sightFrame);
-                sightFrame = 0;
+                sightCancel();
                 sighted = "";
                 sightViewport = viewport ?? undefined;
                 observer = undefined;
@@ -6445,7 +6467,7 @@ export function Sidebar(props: SidebarProps) {
             renameStart,
             tileCarry,
         };
-        floor.rowsReportSet(local.onRowsVisibleChange);
+        floor.rowsReportSet(local.onRowsVisibleChange, local.rowsVisibleTiming);
     });
     const [rowHandlers] = useState((): SidebarRowHandlers => {
         const latest = () => rowLatest.current!;

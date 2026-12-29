@@ -8549,6 +8549,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             }}
             {...(readers.length
                 ? {
+                      rowsVisibleTiming: readers.every((reader) => reader.happyCloud)
+                          ? "settled"
+                          : "frame",
                       onRowsVisibleChange: (rows) => {
                           for (const happyAgent of readers) {
                               // Resolve only the visible destinations on Cloud. Resolving every
