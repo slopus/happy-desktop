@@ -1075,6 +1075,17 @@ button.gen-ui-press[data-role="tile"]:hover:not(:disabled) .gen-ui-image {
     max-width: 100%;
 }
 
+/* The primary's own pair on a card (theme.css), a waiting form's in the tray
+   too. The button's rules and its spinner read these roles, so every state
+   follows. */
+.gen-ui-button.happy-button[data-variant="primary"],
+.happy-genui-form__actions .happy-button[data-variant="primary"] {
+    --button-primary-background: var(--gen-ui-button-primary-background);
+    --button-primary-tint: var(--gen-ui-button-primary-tint);
+    --button-primary-ripple: var(--gen-ui-button-primary-ripple);
+    --button-primary-disabled: var(--gen-ui-button-primary-disabled);
+}
+
 .gen-ui-approval {
     display: flex;
     flex-direction: column;

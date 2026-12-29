@@ -184,6 +184,12 @@
        and bar tracks, a step off the face either way. */
     --gen-ui-card-divider: var(--divider);
     --gen-ui-card-well: #f0f0f2;
+    /* The primary button on a Gen UI card: the app's own, but the inverse pair
+       in dark, where the app's black would sink into the card's grey face. */
+    --gen-ui-button-primary-background: var(--button-primary-background);
+    --gen-ui-button-primary-tint: var(--button-primary-tint);
+    --gen-ui-button-primary-ripple: var(--button-primary-ripple);
+    --gen-ui-button-primary-disabled: var(--button-primary-disabled);
     --groupped-chevron: #49454f;
     --groupped-section-title: #49454f;
     --header-background: #ffffff;
@@ -616,6 +622,14 @@
         --gen-ui-card-shadow: 0 1px 2px rgb(0 0 0 / 0.15), 0 8px 24px rgb(0 0 0 / 0.1);
         --gen-ui-card-divider: rgb(255 255 255 / 0.08);
         --gen-ui-card-well: rgb(255 255 255 / 0.08);
+        --gen-ui-button-primary-background: var(--surface-inverse);
+        --gen-ui-button-primary-disabled: var(--gen-ui-button-primary-background);
+        --gen-ui-button-primary-tint: var(--text-inverse);
+        --gen-ui-button-primary-ripple: color-mix(
+            in srgb,
+            var(--gen-ui-button-primary-tint) 12%,
+            transparent
+        );
         --groupped-chevron: #cac4d0;
         --groupped-section-title: #cac4d0;
         --header-background: #212121;
@@ -894,6 +908,14 @@
     --gen-ui-card-shadow: 0 1px 2px rgb(0 0 0 / 0.15), 0 8px 24px rgb(0 0 0 / 0.1);
     --gen-ui-card-divider: rgb(255 255 255 / 0.08);
     --gen-ui-card-well: rgb(255 255 255 / 0.08);
+    --gen-ui-button-primary-background: var(--surface-inverse);
+    --gen-ui-button-primary-disabled: var(--gen-ui-button-primary-background);
+    --gen-ui-button-primary-tint: var(--text-inverse);
+    --gen-ui-button-primary-ripple: color-mix(
+        in srgb,
+        var(--gen-ui-button-primary-tint) 12%,
+        transparent
+    );
     --groupped-chevron: #cac4d0;
     --groupped-section-title: #cac4d0;
     --header-background: #212121;
@@ -1134,6 +1156,10 @@
     --gen-ui-card-rim: rgb(255 255 255 / 0.07);
     --gen-ui-card-divider: rgb(255 255 255 / 0.07);
     --gen-ui-card-well: rgb(255 255 255 / 0.07);
+    --gen-ui-button-primary-background: var(--button-primary-background);
+    --gen-ui-button-primary-tint: var(--button-primary-tint);
+    --gen-ui-button-primary-ripple: var(--button-primary-ripple);
+    --gen-ui-button-primary-disabled: var(--button-primary-disabled);
     --groupped-chevron: #8f8f8f;
     --groupped-section-title: #8f8f8f;
     --header-background: #121212;
