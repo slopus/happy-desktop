@@ -2227,9 +2227,8 @@ function tasksShown(happyAgent: {
 }
 
 /**
- * How a server's subtasks stand in the sidebar: left out, as the reader's
- * account asks by default, or nested under their roots with or without their
- * unread dots.
+ * How a server's subtasks stand in the sidebar: nested under their roots with
+ * or without their unread dots, or left out where the reader's account asks.
  */
 type SubtaskRows = "hidden" | "shown" | "unread";
 
@@ -7242,14 +7241,16 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // Until a Happy Cloud server has said which sidebar it draws, and the new
     // one has read its layout, the sidebar holds its body empty: drawing the
     // old sidebar, or a default Home, first would only move under the reader
-    // when the real one arrives.
+    // when the real one arrives. So would drawing subtasks before the reader's
+    // account has said whether it hides them; a failed read stops the wait.
     const sidebarHolding =
         active?.happyCloud === true &&
         (!active.session ||
             (active.session.sidebarLayoutOffered !== undefined &&
                 active.session.sidebarLayoutOffered() === undefined) ||
             (sidebarLayoutStore !== happyAgentSidebarLayoutStoreNone &&
-                sidebarLayout.status === "loading"));
+                sidebarLayout.status === "loading") ||
+            (sidebarSettings.status === "loading" && sidebarSettings.error === undefined));
     const sidebarLayoutKeyOf = (rowId: string): HappyAgentSidebarItemKey | undefined =>
         sidebarLayoutShown?.keyOfRow.get(rowId);
     /** Shares a channel or direct message, as its surface, under its title. */

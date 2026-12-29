@@ -10,7 +10,7 @@ export type HappyAgentSidebarSettingsSnapshot =
     | { readonly status: "unsupported" }
     | {
           readonly status: "ready";
-          /** Subtasks are left out of the sidebar, its folders and Recent; on unless turned off. */
+          /** Subtasks are left out of the sidebar, its folders and Recent; off unless turned on. */
           readonly subtasksHidden: boolean;
           readonly online: boolean;
           readonly saving: boolean;
