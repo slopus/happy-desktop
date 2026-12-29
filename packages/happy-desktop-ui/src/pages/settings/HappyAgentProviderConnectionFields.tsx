@@ -1,8 +1,9 @@
 import { t } from "happy-desktop-i18n";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
+import { Checkbox } from "../../Checkbox";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
 import { Select } from "../../Select";
@@ -72,6 +73,33 @@ export function HappyAgentProviderAuthSelect(props: {
             options={authOptions(props.vendor)}
             value={props.value}
         />
+    );
+}
+
+/** Whether an endpoint of the team's own makes images, so GPT image requests may go to it. */
+export function HappyAgentProviderSupportsImages(props: {
+    readonly checked: boolean;
+    readonly disabled?: boolean;
+    onChange: (supportsImages: boolean) => void;
+}) {
+    const words = t().settingsGeneral.connectionFields;
+    const hint = useId();
+    return (
+        <Box
+            className="happy-agent-provider-images"
+            data-happy-desktop-ui="happy-agent-provider-supports-images"
+        >
+            <Checkbox
+                aria-describedby={hint}
+                checked={props.checked}
+                disabled={props.disabled === true}
+                label={words.supportsImages}
+                onChange={props.onChange}
+            />
+            <span className="happy-agent-provider-images__hint" id={hint}>
+                {words.supportsImagesHint}
+            </span>
+        </Box>
     );
 }
 
@@ -167,14 +195,20 @@ export interface HappyAgentProviderConnection {
     readonly auth: HappyAgentProviderAuth;
     /** The headers it sends, by name: their values never come back. */
     readonly headerNames: readonly string[];
+    /** Whether its endpoint makes images; absent where the server or the vendor takes no such word. */
+    readonly supportsImages?: boolean;
 }
 
-/** What the editor saves. `headers` only when they were replaced; `secret` only when typed. */
+/**
+ * What the editor saves. `headers` only when they were replaced; `secret` only
+ * when typed; `supportsImages` only when it was asked.
+ */
 export interface HappyAgentProviderConnectionChange {
     readonly baseUrl: string;
     readonly auth: HappyAgentProviderAuth;
     readonly headers?: readonly HappyAgentProviderHeader[];
     readonly secret?: string;
+    readonly supportsImages?: boolean;
 }
 
 /**
@@ -196,6 +230,7 @@ export function HappyAgentProviderConnectionDialog(props: {
     const [baseUrl, setBaseUrl] = useState(stored.url ?? "");
     const [auth, setAuth] = useState<HappyAgentProviderAuth>(stored.auth);
     const [secret, setSecret] = useState("");
+    const [supportsImages, setSupportsImages] = useState(stored.supportsImages === true);
     // Undefined while the stored headers are kept.
     const [rows, setRows] = useState<readonly HappyAgentProviderHeaderRow[] | undefined>(undefined);
     const busy = props.busy;
@@ -214,6 +249,7 @@ export function HappyAgentProviderConnectionDialog(props: {
             auth: custom ? auth : "default",
             ...(custom && rows !== undefined ? { headers: happyAgentProviderHeadersOf(rows) } : {}),
             ...(keyNeeded ? { secret } : {}),
+            ...(custom && stored.supportsImages !== undefined ? { supportsImages } : {}),
         });
     };
     const words = t().settingsGeneral.connectionFields;
@@ -307,6 +343,13 @@ export function HappyAgentProviderConnectionDialog(props: {
                                     disabled={busy}
                                     onChange={setRows}
                                     rows={rows ?? []}
+                                />
+                            )}
+                            {stored.supportsImages === undefined ? null : (
+                                <HappyAgentProviderSupportsImages
+                                    checked={supportsImages}
+                                    disabled={busy}
+                                    onChange={setSupportsImages}
                                 />
                             )}
                         </>

@@ -285,6 +285,7 @@ it("sends a key to its own endpoint with its auth and headers", async () => {
                 claudeSetupToken: true,
                 claudeSignIn: false,
                 credentialEndpoints: true,
+                endpointImages: false,
                 credentialOrder: false,
                 credentialMove: false,
             },
@@ -321,6 +322,7 @@ it("sends no key to an endpoint that takes none", async () => {
                 claudeSetupToken: true,
                 claudeSignIn: false,
                 credentialEndpoints: true,
+                endpointImages: false,
                 credentialOrder: false,
                 credentialMove: false,
             },
@@ -387,4 +389,76 @@ it("creates a named provider and reads a sign-in's stored credential", async () 
         "v0/cloud/providers",
         { name: "Research", scope: "team" },
     ]);
+});
+
+it("says an OpenAI key's own endpoint makes images, and nothing for any other key", async () => {
+    const capabilities = {
+        claudeSetupToken: false,
+        claudeSignIn: false,
+        credentialEndpoints: true,
+        endpointImages: true,
+        credentialOrder: false,
+        credentialMove: false,
+    };
+    const { api } = apiCreate({
+        providersRead: vi.fn(async () => ({ connections: CONNECTIONS, capabilities })),
+    });
+    const store = await storeRead(api);
+    await vi.waitFor(() => expect(store.get().endpointImages).toBe(true));
+    const add = async (vendor: "openai" | "anthropic", endpoint: string, images: boolean) => {
+        store.addOpen({ flow: { kind: "apiKey", vendor: "openai" }, to: "team" });
+        expect(store.get().add?.supportsImages).toBe(false);
+        store.addSupportsImagesUpdate(images);
+        if (vendor !== "openai") store.addFlowSelect({ kind: "apiKey", vendor });
+        store.addEndpointUpdate(endpoint);
+        store.apiKeySubmit("sk-proxy");
+        await vi.waitFor(() => expect(store.get().add?.phase).toBe("done"));
+        return vi.mocked(api.credentialAdd).mock.lastCall?.[1];
+    };
+    const endpoint = "https://llm-proxy.example.com/v1";
+    expect(await add("openai", endpoint, true)).toEqual({
+        vendor: "openai",
+        kind: "api_key",
+        secret: "sk-proxy",
+        baseUrl: endpoint,
+        supportsImages: true,
+        label: "OpenAI API key",
+    });
+    expect(await add("openai", endpoint, false)).not.toHaveProperty("supportsImages");
+    expect(await add("openai", "", true)).not.toHaveProperty("supportsImages");
+    expect(await add("anthropic", endpoint, true)).not.toHaveProperty("supportsImages");
+    store[Symbol.dispose]();
+});
+
+it("never says an endpoint makes images to a server that takes no such word", async () => {
+    const request = vi.fn(async (_method: string, path: string): Promise<unknown> => {
+        if (path === "v0/cloud/providers")
+            return { providers: [], capabilities: { credentialEndpoints: true } };
+        if (path === "v0/permissions") return { granted: ["providers.manage"] };
+        if (path === "v0/provider-clis") return { providerClis: [{ id: "codex" }] };
+        return { credentialId: "c-new", duplicate: false };
+    });
+    const store = await storeRead(happyAgentCloudProvidersApiCreate(request));
+    await vi.waitFor(() => expect(store.get().endpoints).toBe(true));
+    expect(store.get().endpointImages).toBe(false);
+    store.addOpen({ flow: { kind: "apiKey", vendor: "openai" }, to: "team" });
+    store.addEndpointUpdate("https://llm-proxy.example.com/v1");
+    store.addSupportsImagesUpdate(true);
+    expect(store.get().add?.supportsImages).toBe(false);
+    store.apiKeySubmit("sk-proxy");
+    await vi.waitFor(() => expect(store.get().add?.phase).toBe("done"));
+    expect(request.mock.calls.filter(([method]) => method === "POST")).toEqual([
+        [
+            "POST",
+            "v0/cloud/providers/openai/credentials",
+            {
+                vendor: "openai",
+                kind: "api_key",
+                secret: "sk-proxy",
+                baseUrl: "https://llm-proxy.example.com/v1",
+                label: "OpenAI API key",
+            },
+        ],
+    ]);
+    store[Symbol.dispose]();
 });

@@ -495,6 +495,9 @@ export default translation<"ja", typeof en>()({
         token: "トークン",
         sendsHeaders: "{names}を送信します。値は非表示です。",
         replaceHeaders: "ヘッダを置き換える",
+        supportsImages: "画像に対応",
+        supportsImagesHint:
+            "GPT の画像リクエストをこのエンドポイントに送信します。OpenAI の画像 API に対応している場合のみオンにしてください。",
     },
     signIn: {
         sourceSystem: "システムのログインを使用",

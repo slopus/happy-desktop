@@ -1322,6 +1322,21 @@ button.happy-agent-members__row:focus-visible {
     line-height: 16px;
 }
 
+/* The line under the label, past the 18px box and its 8px gap. */
+.happy-agent-provider-images {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+}
+
+.happy-agent-provider-images__hint {
+    padding-left: 26px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
 .happy-agent-provider-add__link {
     padding: 0;
     border: 0;

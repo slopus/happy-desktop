@@ -521,6 +521,9 @@ export default translation<"pl", typeof en>()({
         token: "Token",
         sendsHeaders: "Wysyła {names}; wartości ukryte.",
         replaceHeaders: "Zastąp nagłówki",
+        supportsImages: "Obsługuje obrazy",
+        supportsImagesHint:
+            "Żądania obrazów GPT trafiają do tego punktu końcowego. Włącz tylko wtedy, gdy obsługuje on API obrazów OpenAI.",
     },
     signIn: {
         sourceSystem: "Logowanie systemowe",

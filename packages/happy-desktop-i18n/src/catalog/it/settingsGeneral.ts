@@ -514,6 +514,9 @@ export default translation<"it", typeof en>()({
         token: "Token",
         sendsHeaders: "Invia {names}; valori nascosti.",
         replaceHeaders: "Sostituisci header",
+        supportsImages: "Supporta le immagini",
+        supportsImagesHint:
+            "Le richieste di immagini GPT vanno a questo endpoint. Attivalo solo se supporta l’API per le immagini di OpenAI.",
     },
     signIn: {
         sourceSystem: "Usa l’accesso di sistema",

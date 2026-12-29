@@ -2302,6 +2302,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         />
                     )}
                     <AppCustomProviderDialog
+                        endpointImages={cloudProviders.endpointImages}
                         onAnthropicAdd={appAnthropicEndpointAdd(
                             cloudProviders,
                             cloudProvidersStore,
@@ -4105,6 +4106,9 @@ function cloudCredentialConnection(
             ...(credential.baseUrl === undefined ? {} : { url: credential.baseUrl }),
             auth: credential.auth ?? "default",
             headerNames: credential.headerNames ?? [],
+            ...(snapshot.endpointImages && vendor === "openai"
+                ? { supportsImages: credential.supportsImages === true }
+                : {}),
         },
     };
 }
@@ -4204,10 +4208,13 @@ function providerAddFormProps(
         endpoints: snapshot.endpoints,
         endpoint: add.endpoint,
         auth: add.auth,
+        endpointImages: snapshot.endpointImages,
+        supportsImages: add.supportsImages,
         onFlowSelect: (flow) => store.addFlowSelect(flow),
         onLabelChange: (label) => store.addLabelUpdate(label),
         onEndpointChange: (endpoint) => store.addEndpointUpdate(endpoint),
         onAuthChange: (auth) => store.addAuthUpdate(auth),
+        onSupportsImagesChange: (supportsImages) => store.addSupportsImagesUpdate(supportsImages),
         onApiKeySubmit: (secret, options) => store.apiKeySubmit(secret, options),
         onAwsKeysSubmit: (input) => store.awsKeysSubmit(input),
         onSetupTokenSubmit: (token) => store.setupTokenSubmit(token),
@@ -4233,6 +4240,8 @@ export function AppCustomProviderDialog(props: {
     readonly store: HappyAgentProvidersStore;
     /** Adds an endpoint that speaks Anthropic's API as a custom Anthropic provider. */
     readonly onAnthropicAdd?: HappyAgentCustomProviderDialogProps["onAnthropicAdd"] | undefined;
+    /** Whether this server lets an endpoint be said to make images. */
+    readonly endpointImages: boolean;
 }) {
     const { snapshot: providers, store: providersStore } = props;
     if (!providers.customProviderEditor) return null;
@@ -4240,6 +4249,7 @@ export function AppCustomProviderDialog(props: {
         <HappyAgentCustomProviderDialog
             {...customProviderDialogValues(providers.customProviderEditor)}
             {...(props.onAnthropicAdd ? { onAnthropicAdd: props.onAnthropicAdd } : {})}
+            endpointImages={props.endpointImages}
             onClose={() => providersStore.customProviderEditorClose()}
             onModelsLoad={(baseUrl, apiKey) =>
                 providersStore.customProviderModelsLoad(baseUrl, apiKey)
@@ -4250,6 +4260,9 @@ export function AppCustomProviderDialog(props: {
                     baseUrl: values.baseUrl,
                     protocol: values.protocol,
                     promptCacheKey: values.promptCacheKey,
+                    ...(values.supportsImages === undefined
+                        ? {}
+                        : { supportsImages: values.supportsImages }),
                     models: values.models.map((model) => ({
                         id: model.id,
                         name: model.name,
@@ -4294,6 +4307,7 @@ function customProviderDialogValues(
                       baseUrl: definition.baseUrl,
                       protocol: definition.protocol,
                       promptCacheKey: definition.promptCacheKey,
+                      supportsImages: definition.supportsImages,
                       models: definition.models.map((model) => ({
                           id: model.id,
                           name: model.name,

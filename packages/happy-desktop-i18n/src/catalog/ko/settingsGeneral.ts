@@ -484,6 +484,9 @@ export default translation<"ko", typeof en>()({
         token: "토큰",
         sendsHeaders: "{names}을(를) 보내요. 값은 숨겨져요.",
         replaceHeaders: "헤더 바꾸기",
+        supportsImages: "이미지 지원",
+        supportsImagesHint:
+            "GPT 이미지 요청을 이 엔드포인트로 보내요. OpenAI 이미지 API를 지원하는 경우에만 켜세요.",
     },
     signIn: {
         sourceSystem: "시스템 로그인 사용 중",

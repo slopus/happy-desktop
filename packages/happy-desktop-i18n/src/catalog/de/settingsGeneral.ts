@@ -508,6 +508,9 @@ export default translation<"de", typeof en>()({
         token: "Token",
         sendsHeaders: "Sendet {names}; Werte verborgen.",
         replaceHeaders: "Header ersetzen",
+        supportsImages: "Unterstützt Bilder",
+        supportsImagesHint:
+            "GPT-Bildanfragen gehen an diesen Endpunkt. Nur aktivieren, wenn er die Bild-API von OpenAI unterstützt.",
     },
     signIn: {
         sourceSystem: "System-Login wird verwendet",

@@ -12,6 +12,7 @@ import { Spinner } from "../../Spinner";
 import { TextField } from "../../TextField";
 import {
     HappyAgentProviderHeadersEditor,
+    HappyAgentProviderSupportsImages,
     happyAgentProviderHeadersComplete,
     type HappyAgentProviderHeaderRow,
 } from "./HappyAgentProviderConnectionFields";
@@ -64,6 +65,8 @@ export interface HappyAgentCustomProviderValues {
     readonly baseUrl: string;
     readonly protocol: HappyAgentCustomProviderProtocolId;
     readonly promptCacheKey: boolean;
+    /** Whether GPT image requests may go to the endpoint; absent where it wasn't asked. */
+    readonly supportsImages?: boolean;
     readonly models: readonly HappyAgentCustomProviderModelValues[];
     /** A new key for the endpoint; absent keeps the one it has. Never shown back. */
     readonly apiKey?: string;
@@ -94,6 +97,8 @@ export interface HappyAgentCustomProviderDialogProps {
     readonly providerId?: string;
     /** What the server stores for the provider being edited, once read. */
     readonly values?: HappyAgentCustomProviderValues;
+    /** Whether this server lets an OpenAI-compatible endpoint be said to make images. */
+    readonly endpointImages?: boolean;
     readonly loading: boolean;
     readonly saving: boolean;
     readonly removing: boolean;
@@ -193,6 +198,7 @@ interface Draft {
     /** Headers added to every request, for a custom Anthropic provider alone. */
     readonly headers: readonly HappyAgentProviderHeaderRow[];
     readonly promptCacheKey: boolean;
+    readonly supportsImages: boolean;
     readonly models: readonly ModelDraft[];
     readonly nextKey: number;
     /** Why the form can't be sent, shown once the person tries. */
@@ -260,6 +266,7 @@ function draftOf(
         protocol: values?.protocol ?? "openai_responses",
         headers: [],
         promptCacheKey: values?.promptCacheKey ?? false,
+        supportsImages: values?.supportsImages ?? false,
         models,
         nextKey: models.length,
         confirmingRemove: false,
@@ -274,7 +281,7 @@ function draftOf(
 }
 
 /** The values to send, or the first reason they can't be sent. */
-function valuesOf(draft: Draft): HappyAgentCustomProviderValues | string {
+function valuesOf(draft: Draft, endpointImages: boolean): HappyAgentCustomProviderValues | string {
     const words = t().settingsGeneral.customProvider;
     const name = draft.name.trim();
     if (!name) return words.nameMissing;
@@ -309,6 +316,10 @@ function valuesOf(draft: Draft): HappyAgentCustomProviderValues | string {
         baseUrl,
         protocol: draft.protocol,
         promptCacheKey: draft.protocol === "anthropic_messages" ? false : draft.promptCacheKey,
+        // Left out for Anthropic Messages, where the server turns it off itself.
+        ...(endpointImages && draft.protocol !== "anthropic_messages"
+            ? { supportsImages: draft.supportsImages }
+            : {}),
         models,
         ...(draft.apiKey.trim() ? { apiKey: draft.apiKey.trim() } : {}),
     };
@@ -343,7 +354,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                 props.onAnthropicAdd?.(name, baseUrl, draft.apiKey.trim(), draft.headers);
             return;
         }
-        const values = valuesOf(draft);
+        const values = valuesOf(draft, props.endpointImages === true);
         if (typeof values === "string") setDraft({ ...draft, invalid: values });
         else props.onSave(values);
     };
@@ -563,6 +574,13 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                         onChange={(promptCacheKey) => update({ promptCacheKey })}
                     />
                 )}
+                {props.endpointImages && draft.protocol !== "anthropic_messages" ? (
+                    <HappyAgentProviderSupportsImages
+                        checked={draft.supportsImages}
+                        disabled={busy}
+                        onChange={(supportsImages) => update({ supportsImages })}
+                    />
+                ) : null}
                 {anthropic ? null : (
                     <Box className="happy-agent-custom-provider__models">
                         <Box className="happy-agent-custom-provider__models-head">

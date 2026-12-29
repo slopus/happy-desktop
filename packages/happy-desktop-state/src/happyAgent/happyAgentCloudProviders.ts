@@ -47,6 +47,8 @@ export interface HappyAgentCloudCredential {
     readonly auth?: HappyAgentCloudCredentialAuth;
     /** The headers it adds to every request to `baseUrl`, by name only: their values never come back. */
     readonly headerNames?: readonly string[];
+    /** Whether GPT image requests may go to `baseUrl`; an OpenAI key's alone. */
+    readonly supportsImages?: boolean;
     /**
      * A subscription's sign-in copied from one of the reader's computers
      * (`type: imported_oauth`) rather than signed in here: it may stop
@@ -100,12 +102,14 @@ export interface HappyAgentCloudHeaderRow extends HappyAgentCloudHeader {
  * A change to where and how an API key connects. `baseUrl: null` sends it
  * to the vendor's own API again; `headers` replaces the whole set, and the
  * stored ones are kept when it is absent; `secret` replaces the key in place.
+ * `supportsImages` alone is stored without checking the key again.
  */
 export interface HappyAgentCloudConnectionChange {
     readonly baseUrl?: string | null;
     readonly auth?: HappyAgentCloudCredentialAuth;
     readonly headers?: readonly HappyAgentCloudHeader[];
     readonly secret?: string;
+    readonly supportsImages?: boolean;
 }
 
 /**
@@ -146,6 +150,8 @@ export interface HappyAgentCloudCapabilities {
     readonly claudeSignIn: boolean;
     /** Whether an API key may name its own endpoint, and may then have no key at all. */
     readonly credentialEndpoints: boolean;
+    /** Whether an endpoint of the team's own may be said to make images (`supportsImages`). */
+    readonly endpointImages: boolean;
     /**
      * Whether each connection keeps its credentials in an order people set,
      * listing them in it. The order is the list's alone: routing ignores it.
@@ -185,6 +191,8 @@ export interface HappyAgentCloudCredentialInput {
     readonly auth?: HappyAgentCloudCredentialAuth;
     /** Headers added to every request to `baseUrl`; only with one. */
     readonly headers?: readonly HappyAgentCloudHeader[];
+    /** Whether GPT image requests may go to `baseUrl`; only for an OpenAI key with one. */
+    readonly supportsImages?: boolean;
     readonly label: string;
     /** Settings to start with, as when a key is replaced; the server's defaults when absent. */
     readonly enabled?: boolean;
@@ -502,6 +510,7 @@ function credentialRead(value: unknown): HappyAgentCloudCredential | undefined {
         ...(Array.isArray(entry.headerNames) && entry.headerNames.length > 0
             ? { headerNames: stringsOf(entry.headerNames) }
             : {}),
+        ...(entry.supportsImages === true ? { supportsImages: true } : {}),
     };
 }
 
@@ -712,6 +721,7 @@ export function happyAgentCloudProvidersApiCreate(
                               claudeSetupToken: capabilities.claudeSetupToken === true,
                               claudeSignIn: capabilities.claudeSignIn === true,
                               credentialEndpoints: capabilities.credentialEndpoints === true,
+                              endpointImages: capabilities.endpointImages === true,
                               credentialOrder: capabilities.credentialOrder === true,
                               credentialMove: capabilities.credentialMove === true,
                           },
@@ -729,6 +739,9 @@ export function happyAgentCloudProvidersApiCreate(
                     ...(input.baseUrl === undefined ? {} : { baseUrl: input.baseUrl }),
                     ...(input.auth === undefined ? {} : { auth: input.auth }),
                     ...(input.headers === undefined ? {} : { headers: headersOf(input.headers) }),
+                    ...(input.supportsImages === undefined
+                        ? {}
+                        : { supportsImages: input.supportsImages }),
                     label: input.label,
                     ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
                     ...(input.usage === undefined ? {} : { usage: input.usage }),
@@ -797,6 +810,9 @@ export function happyAgentCloudProvidersApiCreate(
                     ...(change.auth === undefined ? {} : { auth: change.auth }),
                     ...(change.headers === undefined ? {} : { headers: headersOf(change.headers) }),
                     ...(change.secret === undefined ? {} : { secret: change.secret }),
+                    ...(change.supportsImages === undefined
+                        ? {}
+                        : { supportsImages: change.supportsImages }),
                 },
             );
         },

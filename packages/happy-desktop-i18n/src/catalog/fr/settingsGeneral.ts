@@ -516,6 +516,9 @@ export default translation<"fr", typeof en>()({
         token: "Jeton",
         sendsHeaders: "Envoie {names}\u00a0; valeurs masquées.",
         replaceHeaders: "Remplacer les en-têtes",
+        supportsImages: "Prend en charge les images",
+        supportsImagesHint:
+            "Les requêtes d’images GPT sont envoyées à ce point de terminaison. Activez cette option uniquement s’il prend en charge l’API d’images d’OpenAI.",
     },
     signIn: {
         sourceSystem: "Connexion système utilisée",

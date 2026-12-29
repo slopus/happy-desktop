@@ -848,6 +848,7 @@ function useAppCloudOnboardingStep(
             {pluginDialog ? <HappyAgentPluginProviderDialog {...pluginDialog} /> : null}
             {customStore && custom ? (
                 <AppCustomProviderDialog
+                    endpointImages={providers?.endpointImages === true}
                     onAnthropicAdd={appAnthropicEndpointAdd(providers, providersStore, () =>
                         customStore.customProviderEditorClose(),
                     )}

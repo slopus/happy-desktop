@@ -522,6 +522,9 @@ export default translation<"ca", typeof en>()({
         token: "Token",
         sendsHeaders: "Envia {names}; valors ocults.",
         replaceHeaders: "Substitueix les capçaleres",
+        supportsImages: "Admet imatges",
+        supportsImagesHint:
+            "Les sol·licituds d'imatges de GPT s'envien a aquest punt d'accés. Activa-ho només si admet l'API d'imatges d'OpenAI.",
     },
     signIn: {
         sourceSystem: "Amb l'inici de sessió del sistema",

@@ -15,6 +15,7 @@ import { TextField } from "../../TextField";
 import {
     HappyAgentProviderAuthSelect,
     HappyAgentProviderHeadersEditor,
+    HappyAgentProviderSupportsImages,
     happyAgentProviderHeadersComplete,
     happyAgentProviderHeadersOf,
     type HappyAgentProviderAuth,
@@ -93,10 +94,15 @@ export interface HappyAgentProviderAddFormProps {
     readonly endpoint: string;
     /** How the key signs requests to `endpoint`; `none` takes no key. */
     readonly auth: HappyAgentProviderAuth;
+    /** Whether an OpenAI key's `endpoint` may be said to make images. */
+    readonly endpointImages: boolean;
+    /** Whether GPT image requests may go to `endpoint`. */
+    readonly supportsImages: boolean;
     onFlowSelect: (flow: HappyAgentProviderAddFlow) => void;
     onLabelChange: (label: string) => void;
     onEndpointChange: (endpoint: string) => void;
     onAuthChange: (auth: HappyAgentProviderAuth) => void;
+    onSupportsImagesChange: (supportsImages: boolean) => void;
     /**
      * A Bedrock key may name the region every team Bedrock key routes to; a
      * key with an endpoint of its own may add headers.
@@ -519,6 +525,13 @@ function useProviderAddForm(
                             disabled={!idle}
                             onChange={(headers) => update({ headers })}
                             rows={draft.headers}
+                        />
+                    ) : null}
+                    {custom && props.endpointImages && flow.vendor === "openai" ? (
+                        <HappyAgentProviderSupportsImages
+                            checked={props.supportsImages}
+                            disabled={!idle}
+                            onChange={props.onSupportsImagesChange}
                         />
                     ) : null}
                     {flow.vendor === "bedrock" && props.teamRoutingEditable ? (

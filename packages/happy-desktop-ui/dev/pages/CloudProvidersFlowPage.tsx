@@ -143,6 +143,23 @@ const aiProviderFixtures: readonly AiProviderFixture[] = [
                     vendor: HAPPY_AGENT_PROVIDER_ENDPOINT_VENDORS.openai,
                     auth: "default",
                     headerNames: [],
+                    supportsImages: false,
+                },
+            },
+            {
+                id: "c7",
+                label: "Gateway key",
+                plan: "API key",
+                meta: "OpenAI · API key",
+                enabled: true,
+                state: "ready",
+                replaceWith: "key",
+                connection: {
+                    vendor: HAPPY_AGENT_PROVIDER_ENDPOINT_VENDORS.openai,
+                    url: "https://llm-gateway.acme.dev/openai/v1",
+                    auth: "default",
+                    headerNames: [],
+                    supportsImages: true,
                 },
             },
         ],
@@ -230,6 +247,7 @@ type AiProvidersForm = Pick<
     readonly label?: string;
     readonly endpoint?: string;
     readonly auth?: HappyAgentProviderAuth;
+    readonly supportsImages?: boolean;
 };
 
 /** The add dialog a specimen opens on. */
@@ -329,8 +347,11 @@ function formProps(
         endpoints: true,
         endpoint: form.endpoint ?? "",
         auth: form.auth ?? "default",
+        endpointImages: true,
+        supportsImages: form.supportsImages ?? false,
         onEndpointChange: (endpoint) => set({ ...form, endpoint }),
         onAuthChange: (auth) => set({ ...form, auth }),
+        onSupportsImagesChange: (supportsImages) => set({ ...form, supportsImages }),
         onFlowSelect: (flow) => set({ flow, phase: "idle" }),
         onLabelChange: (label) => set({ ...form, label }),
         onApiKeySubmit: noop,
@@ -835,6 +856,20 @@ export function CloudProvidersFlowPage() {
                         detail={{
                             id: "anthropic",
                             action: { kind: "connection", credentialId: "c2" },
+                        }}
+                    />
+                )}
+            </Screens>
+            <Screens
+                detail="An OpenAI key's own endpoint also says whether it makes images, so GPT image requests may go there"
+                label="An OpenAI key's connection"
+                step="17b-connection-images"
+            >
+                {() => (
+                    <AiProvidersSpecimen
+                        detail={{
+                            id: "p-research",
+                            action: { kind: "connection", credentialId: "c7" },
                         }}
                     />
                 )}
