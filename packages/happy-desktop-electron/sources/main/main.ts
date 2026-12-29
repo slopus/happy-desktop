@@ -1525,6 +1525,11 @@ function browserPageAttach(
         const contents = popup.webContents;
         // A window is not a webview, so the app-wide WebRTC rule misses it.
         contents.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");
+        // Its network may lead to another computer once its page is opened anew.
+        if (browser.computerLink)
+            page.once("destroyed", () => {
+                if (!popup.isDestroyed()) popup.destroy();
+            });
         browserPageAttach(window, browser, contents, tabId);
     });
     const navigationGuard = (event: Electron.Event, candidate: string) => {

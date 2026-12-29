@@ -159,28 +159,14 @@ export function happyAgentLinksStoreCreate(deps: {
         );
         const networkId = answer?.networkId;
         if (typeof networkId !== "string" || networkId === "") return undefined;
-        const agent = answer?.agentId;
-        return { networkId, agentId: typeof agent === "string" ? agent : undefined };
-    };
-
-    /** Whether a network an open page uses is still the one that reaches its computer. */
-    const networkStands = async (
-        computerId: string,
-        network: { readonly networkId: string; readonly agentId: string | undefined },
-    ): Promise<boolean> => {
-        try {
-            return deepEqual(await networkRead(computerId, network.agentId), network);
-        } catch (error) {
-            // Only the server's word that it is gone ends a page; a dropped connection does not.
-            return !(
-                error instanceof HappyCloudRequestRefusal && [403, 404, 409].includes(error.status)
-            );
-        }
+        // Without its agent, nothing would tell that the network leads elsewhere.
+        const via = answer?.agentId;
+        return typeof via === "string" && via !== "" ? { networkId, agentId: via } : undefined;
     };
 
     const networkWatch = async (
         computerId: string,
-        network: { readonly networkId: string; readonly agentId: string | undefined },
+        network: { readonly networkId: string; readonly agentId: string },
         updates: AsyncIterator<HappyAgentSyncInput>,
         watch: HappyAgentNetworkWatch,
     ): Promise<void> => {
@@ -197,8 +183,12 @@ export function happyAgentLinksStoreCreate(deps: {
                 const compute = computeProject(changes.compute);
                 stands = compute?.kind === "computer" && compute.computerId === computerId;
             } else if (input.kind !== "error")
-                // Events may have been missed, so the server is asked where it leads.
-                stands = await networkStands(computerId, network);
+                // Events may have been missed, so the server is asked where it leads. Any
+                // answer but the same one ends the page's network, a refusal too.
+                stands = await networkRead(computerId, network.agentId).then(
+                    (now) => deepEqual(now, network),
+                    () => false,
+                );
             if (stands || watch.signal.aborted) continue;
             void updates.return?.();
             watch.moved();
@@ -257,11 +247,9 @@ export function happyAgentLinksStoreCreate(deps: {
             try {
                 const network = await networkRead(computerId, agentId);
                 if (!network) throw new UserError(t().app.links.computerChanged);
-                if (network.agentId === undefined) void updates.return?.();
-                else
-                    void first
-                        .then(() => networkWatch(computerId, network, updates, watch))
-                        .catch(() => undefined);
+                void first
+                    .then(() => networkWatch(computerId, network, updates, watch))
+                    .catch(() => undefined);
                 return network.networkId;
             } catch (error) {
                 void updates.return?.();

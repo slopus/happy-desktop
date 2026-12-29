@@ -74,6 +74,16 @@ export function desktopBrowserNetworkValidate(value: unknown): DesktopBrowserNet
     if (!Value.Check(networkIdSchema, network.networkId))
         throw new Error("The Happy Agent browser network is invalid.");
     const artifactId = (value as { readonly artifactId?: unknown }).artifactId;
+    const computerId = (value as { readonly computerId?: unknown }).computerId;
+    if (computerId !== undefined) {
+        if (artifactId !== undefined)
+            throw new Error("The Happy Agent browser network is invalid.");
+        return {
+            connectionId,
+            networkId: network.networkId,
+            computerId: boundedString(computerId, "The link's computer", 128),
+        };
+    }
     if (artifactId === undefined) return { connectionId, networkId: network.networkId };
     return {
         connectionId,

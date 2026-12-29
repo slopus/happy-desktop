@@ -1117,6 +1117,11 @@ export interface DesktopBrowserNetwork {
      * artifact: its cookies and storage belong to the artifact alone.
      */
     readonly artifactId?: string;
+    /**
+     * Names the computer a link opened. A network follows its agent, so what a
+     * page on one computer's `localhost` stores is kept from another computer's.
+     */
+    readonly computerId?: string;
 }
 
 /**

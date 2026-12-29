@@ -64,7 +64,13 @@ export class HappyAgentBrowser {
             return `persist:happy-browser-direct-${identity}`;
         }
         const identity = createHash("sha256")
-            .update(JSON.stringify([network.connectionId, network.networkId]))
+            .update(
+                JSON.stringify([
+                    network.connectionId,
+                    network.networkId,
+                    ...(network.computerId === undefined ? [] : [network.computerId]),
+                ]),
+            )
             .digest("hex");
         return `persist:happy-browser-${identity}`;
     }
@@ -117,7 +123,12 @@ export class HappyAgentBrowser {
                   }
                 : {}),
         });
-        const browser = new HappyAgentBrowser(session, proxy, network.artifactId !== undefined);
+        const browser = new HappyAgentBrowser(
+            session,
+            proxy,
+            network.artifactId !== undefined,
+            network.computerId !== undefined,
+        );
         browser.#reclaimEnd = runtime.browserTunnelsReclaimRegister(network, () =>
             proxy.idleClose(),
         );
@@ -177,6 +188,8 @@ export class HappyAgentBrowser {
         readonly proxy: HappyAgentBrowserProxyHandle | undefined,
         /** A live artifact's profile, whose pages are the artifact's author's to inspect. */
         readonly artifact: boolean,
+        /** A computer link's profile, whose windows must not outlive the page that opened them. */
+        readonly computerLink = false,
     ) {}
 
     /** Only web addresses load, and nothing at all once the profile is closed. */

@@ -572,7 +572,13 @@ export class DesktopBrowserGuest extends Component<
                             networkId,
                             agent: { workspaceId: target.workspaceId, agentId: target.agentId },
                         }
-                      : { connectionId, networkId },
+                      : {
+                            connectionId,
+                            networkId,
+                            ...(target?.computerId === undefined
+                                ? {}
+                                : { computerId: target.computerId }),
+                        },
             )
             .then((partition) => {
                 if (generation === this.proxyGeneration) this.setState({ partition });
