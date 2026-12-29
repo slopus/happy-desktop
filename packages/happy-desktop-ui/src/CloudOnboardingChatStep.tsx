@@ -1471,12 +1471,7 @@ function CodeCard(props: {
 
 type PhoneView = Extract<CloudOnboardingView, { readonly kind: "mobileApp" }>;
 
-/**
- * Getting the phone app, as an offer to take the step to the phone: Continue
- * on the phone opens the instructions over the chat (`action`), with how to
- * get Happy there and sign in. Signed in on the phone, the card waits for the
- * server's word, then says it.
- */
+/** Linking a phone opens instructions over the chat. Its result arrives in the transcript. */
 function PhoneCard(props: {
     readonly step: CloudOnboardingChatStepProps;
     readonly view: PhoneView | undefined;
@@ -1493,7 +1488,8 @@ function PhoneCard(props: {
                 <StepCardActions
                     later={laterOf(step)}
                     primary={{
-                        label: step.copy?.primaryLabel ?? words.phoneHandoffContinue,
+                        label:
+                            step.copy?.primaryLabel ?? t().onboarding.desktopMobile.linkPhoneTitle,
                         wide: true,
                         disabled: action?.disabled === true,
                         ...(action ? { onSelect: action.onSelect } : {}),
@@ -1508,7 +1504,7 @@ function PhoneCard(props: {
         >
             <StepCardBody height={40} quiet={settled !== undefined}>
                 <p className="happy-step-card__body-text">
-                    {step.copy?.body ?? words.phoneHandoffBody}
+                    {step.copy?.body ?? words.phoneLinkBody}
                 </p>
             </StepCardBody>
         </Card>

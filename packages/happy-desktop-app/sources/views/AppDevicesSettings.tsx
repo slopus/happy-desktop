@@ -55,7 +55,6 @@ export function AppDevicesSettings(props: {
                         props.onDevicesChanged();
                     }}
                     playStoreUrl={null}
-                    purpose="app"
                     {...(phone ? { phone } : {})}
                     {...(props.serverLabel ? { serverLabel: props.serverLabel } : {})}
                 />

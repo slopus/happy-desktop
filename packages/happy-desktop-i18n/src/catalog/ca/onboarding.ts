@@ -500,10 +500,6 @@ export default translation<"ca", typeof en>()({
         sending: "S'està enviant",
         invited: "Invitació enviada",
         notSent: "No enviada",
-        handoffPhoneTitle: "Continua al telèfon",
-        handoffPhoneWaitingTitle: "Continuant al telèfon",
-        handoffPhoneWaitingCopy:
-            "Acaba la configuració al telèfon. Aquesta pantalla avançarà sola quan acabis.",
         phoneConnectedTitle: "El telèfon està connectat",
         phoneConnectedCopy: "Les notificacions i els xats del teu equip et seguiran.",
         phoneTitle: "Instal·la Happy al telèfon",
@@ -963,10 +959,8 @@ export default translation<"ca", typeof en>()({
         scanPhone:
             "Escaneja el codi amb la càmera del telèfon. Això avançarà quan iniciïs la sessió.",
         notificationsLabel: "Happy al teu telèfon",
-        notificationsDetail: "Obre Happy al teu telèfon i permet les notificacions.",
-        phoneHandoffBody:
-            "Baixa Happy, inicia sessió amb el mateix compte i la configuració continuarà al telèfon.",
-        phoneHandoffContinue: "Continua al telèfon",
+        phoneLinkBody:
+            "Inicia sessió a Happy al mòbil amb el mateix compte o omet aquest pas. La configuració continua aquí.",
         notificationsTurnOn: "Activa les notificacions al mòbil",
         notificationsTurningOn: "Activant",
         notificationsBody:

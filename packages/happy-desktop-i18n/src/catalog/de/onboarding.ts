@@ -501,10 +501,6 @@ export default translation<"de", typeof en>()({
         sending: "Wird gesendet",
         invited: "Eingeladen",
         notSent: "Nicht gesendet",
-        handoffPhoneTitle: "Auf dem Telefon fortfahren",
-        handoffPhoneWaitingTitle: "Weiter auf deinem Telefon",
-        handoffPhoneWaitingCopy:
-            "Schließe die Einrichtung auf deinem Telefon ab. Dieser Bildschirm geht danach von selbst weiter.",
         phoneConnectedTitle: "Dein Telefon ist verbunden",
         phoneConnectedCopy:
             "Benachrichtigungen und die Chats deines Teams begleiten dich überallhin.",
@@ -968,10 +964,8 @@ export default translation<"de", typeof en>()({
         scanPhone:
             "Scanne den Code mit der Kamera deines Telefons. Sobald du angemeldet bist, geht es automatisch weiter.",
         notificationsLabel: "Happy auf deinem Telefon",
-        notificationsDetail: "Öffne Happy auf deinem Telefon und erlaube Mitteilungen.",
-        phoneHandoffBody:
-            "Lade Happy, melde dich mit demselben Konto an, und die Einrichtung geht auf deinem Telefon weiter.",
-        phoneHandoffContinue: "Auf dem Telefon fortfahren",
+        phoneLinkBody:
+            "Melde dich am Handy mit demselben Konto bei Happy an oder überspringe diesen Schritt. Die Einrichtung geht hier weiter.",
         notificationsTurnOn: "Mobile Mitteilungen aktivieren",
         notificationsTurningOn: "Wird aktiviert",
         notificationsBody:

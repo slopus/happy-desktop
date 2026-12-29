@@ -966,7 +966,7 @@ export function AppCloudOnboardingChatCard(props: {
      * the chat alone, so it is there from the card's first frame.
      */
     readonly skip?: CloudOnboardingChatStepProps["later"];
-    /** Takes the step to the phone: the phone's and the notifications' cards. */
+    /** Opens the instructions for linking a phone over the chat. */
     readonly handoff?: () => void;
     /** The agent's own words for the card. */
     readonly copy?: HappyCloudOnboardingChatStepCopy;
@@ -1062,11 +1062,11 @@ export function AppCloudOnboardingChatCard(props: {
     // requirement, and, for notifications, which the walk does not stand on,
     // whether it is done.
     const gate = open ? snapshot?.flow?.gates.find((gate) => gate.id === props.gate) : undefined;
-    // The server confirms completion, including work done on a different device.
-    // Notification consent does not confirm that the phone has enabled push.
+    // Only the phone or the server can answer mobileApp. For notifications the
+    // server confirms consent here, independently of the phone’s OS permission.
     // The AI and code steps' is the person's to send, with Continue.
     const answers =
-        gate?.status === "done" && gate.kind !== "notifications" && !props.proceed
+        gate?.status === "done" && gate.kind !== "mobileApp" && !props.proceed
             ? props.answer
             : undefined;
     // Going on lets go of a ChatGPT sign-in still waiting for the browser.
@@ -1132,7 +1132,7 @@ export function AppCloudOnboardingChatCard(props: {
                 {...(props.kind === "mobileApp" && open
                     ? {
                           action: {
-                              label: t().onboarding.chatStepMore.phoneHandoffContinue,
+                              label: t().onboarding.desktopMobile.linkPhoneTitle,
                               disabled: !props.handoff,
                               onSelect: () => props.handoff?.(),
                           },
@@ -1141,19 +1141,15 @@ export function AppCloudOnboardingChatCard(props: {
                       ? {
                             // Notifications are no step the walk stands on: the
                             // card reads its gate and records consent itself.
-                            // Consent is recorded here, and the phone answers
-                            // the card once it has asked: a handoff, open until then.
                             action: {
                                 label: t().onboarding.chatStepMore.notificationsTurnOn,
                                 busy: gate !== undefined && snapshot?.flow?.pending === gate.id,
                                 disabled:
-                                    !onboarding ||
-                                    !props.handoff ||
+                                    gate?.status !== "open" ||
                                     snapshot?.flow?.pending !== undefined,
                                 onSelect: () => {
                                     if (gate?.status === "open")
                                         onboarding?.notificationsConsentGrant(gate.id);
-                                    props.handoff?.();
                                 },
                             },
                         }

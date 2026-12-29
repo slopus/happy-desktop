@@ -1042,12 +1042,6 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
 
 export interface CloudOnboardingPhoneHandoffProps {
     onClose(): void;
-    /**
-     * What is taken to the phone: getting Happy there (`app`), or allowing
-     * notifications in Happy there (`notifications`), whose consent is
-     * already recorded.
-     */
-    readonly purpose: "app" | "notifications";
     /** The server, as its rail tile names it. */
     readonly serverLabel?: string;
     readonly appStoreUrl: string | null;
@@ -1082,21 +1076,20 @@ export function CloudOnboardingPhoneHandoff(props: CloudOnboardingPhoneHandoffPr
         () => undefined,
         () => undefined,
     );
-    const notifications = props.purpose === "notifications";
-    const show = notifications ? undefined : phoneSignInAction(props.phone);
+    const show = phoneSignInAction(props.phone);
     // The agent's words are for getting Happy, not for the code that signs in.
-    const copy = notifications || !props.phone || show ? props.copy : undefined;
+    const copy = !props.phone || show ? props.copy : undefined;
     return (
         <ModalOverlay onDismiss={props.onClose} onEscape={props.onClose}>
             <Modal
                 data-testid="cloud-onboarding-phone-handoff"
                 onClose={props.onClose}
-                size={notifications ? "medium" : "large"}
+                size="large"
                 title={
                     copy?.title ??
-                    (props.phone && !show && !notifications
+                    (props.phone && !show
                         ? t().onboarding.desktopMobile.linkPhoneTitle
-                        : words.handoffPhoneTitle)
+                        : words.phoneTitle)
                 }
                 footer={
                     props.skip || show ? (
@@ -1120,13 +1113,8 @@ export function CloudOnboardingPhoneHandoff(props: CloudOnboardingPhoneHandoffPr
                 }
             >
                 <div className="happy-step-card-sheet">
-                    <p>
-                        {copy?.body ??
-                            (notifications
-                                ? t().onboarding.chatStepMore.notificationsDetail
-                                : page.copy)}
-                    </p>
-                    {notifications ? null : page.body}
+                    <p>{copy?.body ?? page.copy}</p>
+                    {page.body}
                 </div>
             </Modal>
         </ModalOverlay>

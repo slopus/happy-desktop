@@ -434,8 +434,7 @@ export function appCloudChatCards(
             placeholderSeed={props.placeholderSeed}
             {...(setup ? { setup } : {})}
             {...(props.runner ? { runner: true } : {})}
-            // Skip answers the card in the chat, from the chat alone; a
-            // step done on the phone is taken there by its handoff.
+            // Skip answers the card directly, even before the server connects.
             {...(card.state === "live" && replyTo !== null
                 ? {
                       skip: {
@@ -465,7 +464,7 @@ export function appCloudChatCards(
                                 },
                             }
                           : {}),
-                      ...(kind === "mobileApp" || kind === "notifications"
+                      ...(kind === "mobileApp"
                           ? { handoff: () => chatStore.handoffOpen(card.gate, replyTo) }
                           : {}),
                   }
@@ -488,9 +487,7 @@ export function AppCloudChatHandoff(props: ChatProps) {
         setup?.profile.get ?? chatNone,
     );
     const { phone: signIn, shown } = useAppCloudPhoneSignIn(
-        chat.handoff && chat.handoff.step !== "notifications"
-            ? setup?.onboarding.phonePairing
-            : undefined,
+        chat.handoff ? setup?.onboarding.phonePairing : undefined,
         setup?.clock,
     );
     // Keep the transcript mounted. Registration can arrive before the chat answer.
@@ -505,7 +502,7 @@ export function AppCloudChatHandoff(props: ChatProps) {
             .at(-1)?.copy;
         if (
             !phone?.phone &&
-            (handoff.step === "notifications" || gate?.status !== "done") &&
+            gate?.status !== "done" &&
             !chat.completing &&
             !chat.completed &&
             !snapshot?.chatLanding
@@ -514,7 +511,6 @@ export function AppCloudChatHandoff(props: ChatProps) {
                 <>
                     <CloudOnboardingPhoneHandoff
                         onClose={() => chatStore.handoffClose(handoff.replyTo)}
-                        purpose={handoff.step === "notifications" ? "notifications" : "app"}
                         appStoreUrl={phone?.appStoreUrl ?? null}
                         playStoreUrl={phone?.playStoreUrl ?? null}
                         {...(profile?.email ? { email: profile.email } : {})}

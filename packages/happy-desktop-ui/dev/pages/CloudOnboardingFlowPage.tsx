@@ -84,7 +84,6 @@ function phoneScreens(id: string, label: string, phone: CloudOnboardingPhoneSign
                     onClose={noop}
                     phone={phone}
                     playStoreUrl={PLAY_STORE}
-                    purpose="app"
                     serverLabel="Acme"
                     skip={{ onSelect: noop }}
                 />
