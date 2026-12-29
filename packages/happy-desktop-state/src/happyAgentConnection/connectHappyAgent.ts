@@ -202,6 +202,9 @@ const PRELOAD_DELAY_MS = 1_500;
 const PRELOAD_BUSY_WAIT_MS = 100;
 /** How many sessions are read ahead at once: two requests each, so an open still finds a slot. */
 const PRELOAD_LANES = 2;
+/** Cloud keeps at most this many speculative conversations for the visible rows. */
+const CLOUD_PRELOAD_LIMIT = 6;
+const CLOUD_PRELOAD_PAUSE_MS = 200;
 const GIT_WATCH_RENEW_MS = 2 * 60 * 1000;
 /** The most workspaces one git watch names besides the projects, the most recently active first. */
 const GIT_WATCH_WORKSPACE_LIMIT = 100;
@@ -2532,6 +2535,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     const loadSession = (
         entry: SessionEntry,
         chat?: DesktopBootstrapCurrent["chat"],
+        readAhead?: AbortSignal,
     ): Promise<void> => {
         if (entry.loading !== undefined) return entry.loading;
         // An agent this connection has named but not yet created has no history
@@ -2553,18 +2557,21 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         const modeRevision = modeRevisions.get(entry.id);
         const signal = AbortSignal.any([
             sessionReads.signal,
+            ...(readAhead ? [readAhead] : []),
             deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS),
         ]);
         /** False once a lost journal, a newer read or a close replaced this one: nothing lands. */
         const current = (): boolean =>
             !closed && entry.loading === loading && sessions.get(entry.id) === entry;
         const questionRead = () => optional(() => client.getPendingQuestion(entry.id, { signal }));
-        const questionAhead = entry.agent?.pendingQuestionId ? questionRead() : undefined;
+        const questionAhead =
+            !readAhead && entry.agent?.pendingQuestionId ? questionRead() : undefined;
         const agentRead = chat
             ? Promise.resolve(chat.bootstrap)
             : client.getAgentBootstrap(entry.id, {
                   signal,
                   ...(chatBootstrap ? { history: true, toolView: "labels" } : {}),
+                  ...(readAhead ? { priority: "low" } : {}),
               });
         const historyRead = () =>
             client.getMessages(
@@ -2576,7 +2583,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         const loading = Promise.all([
             chat?.history ??
                 (chatBootstrap
-                    ? agentRead.then((answer) => answer.history ?? historyRead())
+                    ? agentRead.then(
+                          (answer) => answer.history ?? (readAhead ? undefined : historyRead()),
+                      )
                     : historyRead()),
             agentRead.then(async (answer) => {
                 // A link can name any subtask of an unlisted task. Only opening its
@@ -2586,18 +2595,24 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     happyCloud && taskId
                         ? { ...answer, agent: agentOwnerNamed(answer.agent, taskId) }
                         : answer;
-                if (current() && sidebarTasks && taskId && !taskOf(taskId)) taskRefetch(taskId);
+                if (!readAhead && current() && sidebarTasks && taskId && !taskOf(taskId))
+                    taskRefetch(taskId);
                 // It names the open question, and carries the activity on current servers.
                 const { processes, subagents } = bootstrap;
                 const rest = Promise.all([
                     processes && subagents
                         ? { processes, subagents }
-                        : optional(() => client.getAgentActivity(entry.id, { signal })),
+                        : readAhead
+                          ? undefined
+                          : optional(() => client.getAgentActivity(entry.id, { signal })),
                     bootstrap.agent.pendingQuestionId === null
                         ? { question: null }
-                        : (questionAhead ?? questionRead()),
+                        : readAhead
+                          ? undefined
+                          : (questionAhead ?? questionRead()),
                 ]);
-                if (!current()) return [bootstrap, ...(await rest)] as const;
+                if (!current() || (readAhead && !answer.history))
+                    return [bootstrap, ...(await rest)] as const;
                 // The controls need the session's own selection, not its history.
                 // Keep local draft edits made while this snapshot was in flight.
                 // The agent's status waits for the history its turns are in.
@@ -2612,17 +2627,28 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     bootstrap.draft,
                     bootstrap.mode,
                 );
-                publishGroups();
-                publishSession(entry, true);
+                if (!readAhead) {
+                    publishGroups();
+                    publishSession(entry, true);
+                }
                 return [bootstrap, ...(await rest)] as const;
             }),
         ])
             .then(async ([history, [bootstrap, activity, question]]) => {
                 if (!current()) return;
-                await ensureMessageUsers([
-                    ...history.runs.flatMap((run) => run.messages),
-                    ...bootstrap.pending,
-                ]);
+                // A speculative read only takes a complete, self-contained answer. A
+                // server that needs a second request waits for a real open instead.
+                if (!history || (readAhead && (!activity || !question))) {
+                    entry.hydrating = false;
+                    entry.reconcileRequired = true;
+                    eventsReplay(entry.bufferedEvents.splice(0), applyEvent);
+                    return;
+                }
+                if (!readAhead)
+                    await ensureMessageUsers([
+                        ...history.runs.flatMap((run) => run.messages),
+                        ...bootstrap.pending,
+                    ]);
                 if (!current()) return;
                 entry.agent = bootstrap.agent;
                 entry.workspace = workspaceOf(bootstrap.agent.workspaceId);
@@ -2727,7 +2753,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 // The snapshot and everything that happened since it are shown
                 // together, so a reader never sees the transcript catch up.
                 publishDefer(() => {
-                    replaceAgent(bootstrap.agent);
+                    if (!readAhead) replaceAgent(bootstrap.agent);
                     // Their cards are drawn with the transcript that shows them.
                     historyCarried(history);
                     publishSession(entry, true);
@@ -2736,7 +2762,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 publishFlush();
                 drainHydrationBroadcastEvents();
                 cloudChatStale.delete(entry.id);
-                outbox?.refreshed(entry.id);
+                if (!readAhead) outbox?.refreshed(entry.id);
                 cloudReady();
                 // The question is read apart from the snapshot, so it may have been asked
                 // between the two reads and be in neither the answer nor the replay.
@@ -2830,6 +2856,48 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     let preloadReady = false;
     /** A new ranking arrived while a pass was running, which starts over once it is done. */
     let preloadAgain = false;
+    const preloadLimit = () =>
+        happyCloud ? (chatBootstrap ? CLOUD_PRELOAD_LIMIT : 0) : (options.preloadedSessions ?? 0);
+    let intended: string | undefined;
+    let warming: { entry: SessionEntry; controller: AbortController } | undefined;
+
+    /** A real open never inherits a stalled speculative request, even for the same row. */
+    const warmingCancel = (): void => {
+        if (!warming) return;
+        const { entry, controller } = warming;
+        warming = undefined;
+        controller.abort();
+        if (!entry.hydrating || entry.subscribers.size || sessions.get(entry.id) !== entry) return;
+        entry.loading = undefined;
+        entry.hydrating = false;
+        eventsReplay(entry.bufferedEvents.splice(0), applyEvent);
+    };
+
+    // A delayed foreground snapshot still has to paint after the network is
+    // free. Give the renderer a frame, then ask for an idle slice. A hidden
+    // window naturally pauses here until it can draw again.
+    const cloudPreloadIdle = async (): Promise<void> => {
+        const { signal } = rootController;
+        await wait(CLOUD_PRELOAD_PAUSE_MS, signal);
+        if (signal.aborted || typeof requestAnimationFrame !== "function") return;
+        await new Promise<void>((resolve) => {
+            let idle: number | undefined;
+            const frame = requestAnimationFrame(() => {
+                if (typeof requestIdleCallback === "function") idle = requestIdleCallback(done);
+                else done();
+            });
+            function done(): void {
+                signal.removeEventListener("abort", abort);
+                resolve();
+            }
+            function abort(): void {
+                cancelAnimationFrame(frame);
+                if (idle !== undefined) cancelIdleCallback(idle);
+                done();
+            }
+            signal.addEventListener("abort", abort, { once: true });
+        });
+    };
 
     /**
      * The sessions a reader most likely opens next: the conversations whose rows are on screen in
@@ -2837,6 +2905,27 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
      */
     const recentAgents = (limit: number): Agent[] => {
         if (sidebarRows === undefined || limit <= 0) return [];
+        if (happyCloud) {
+            const { agentIds } = sidebarRows;
+            const order =
+                intended && agentIds.includes(intended)
+                    ? [intended, ...agentIds.filter((id) => id !== intended)]
+                    : agentIds;
+            const ranked: Agent[] = [];
+            for (const id of order) {
+                const agent = agentIndexCurrent().found.get(id)?.agent;
+                if (
+                    !agent ||
+                    agentArchived(agent) ||
+                    agent.pendingQuestionId ||
+                    sessions.get(id)?.subscribers.size
+                )
+                    continue;
+                ranked.push(agent);
+                if (ranked.length === limit) break;
+            }
+            return ranked;
+        }
         const { bots, projects, tasks, workspaces } = groupsStore.getState();
         // A workspace's agents are listed under its project too.
         const found = new Map<string, Agent>();
@@ -2867,7 +2956,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
      * starts it over after the load in flight.
      */
     const preloadRecentSessions = async (): Promise<void> => {
-        const limit = options.preloadedSessions ?? 0;
+        const limit = preloadLimit();
         if (limit <= 0 || !preloadReady || sidebarRows === undefined) return;
         if (preloading) {
             preloadAgain = true;
@@ -2895,30 +2984,57 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             }
             const queue = recent.values();
             const reading = new Set<SessionEntry>();
+            const busy = () =>
+                [...sessions.values()].some(
+                    (entry) =>
+                        entry.loading !== undefined &&
+                        (entry.subscribers.size > 0 || !reading.has(entry)),
+                );
             const lane = async (): Promise<void> => {
                 while (!preloadAgain) {
-                    while (
-                        [...sessions.values()].some(
-                            (entry) =>
-                                entry.loading !== undefined &&
-                                (entry.subscribers.size > 0 || !reading.has(entry)),
+                    while (busy()) await wait(PRELOAD_BUSY_WAIT_MS, rootController.signal);
+                    if (happyCloud) {
+                        await cloudPreloadIdle();
+                        if (
+                            closed ||
+                            preloadAgain ||
+                            !cloudHello ||
+                            !preloadReady ||
+                            resyncTask ||
+                            cloudHomeStale.size
                         )
-                    )
-                        await wait(PRELOAD_BUSY_WAIT_MS, rootController.signal);
+                            return;
+                        if (busy()) continue;
+                    }
                     const agent = queue.next().value;
                     if (closed || rootController.signal.aborted || agent === undefined) return;
                     const known = sessions.get(agent.id);
-                    // One already read is never read again from here: a cache a lost cursor or a
-                    // skipped delta made stale is read again when it is opened, not on every pass.
-                    if (known?.historyLoaded === true) continue;
+                    // A gap may invalidate the six speculative Cloud entries. A chat
+                    // the reader has already visited still reconciles on its next open.
+                    if (
+                        happyCloud &&
+                        (known?.subscribers.size || !agentIndexCurrent().found.has(agent.id))
+                    )
+                        continue;
+                    if (
+                        known?.historyLoaded === true &&
+                        !(happyCloud && preloadedSessions.has(agent.id) && known.reconcileRequired)
+                    )
+                        continue;
                     const entry = known ?? sessionEntryCreate(agent.id);
                     if (known === undefined) preloadedSessions.add(agent.id);
                     reading.add(entry);
-                    await ensureSessionLoaded(entry);
+                    if (happyCloud) {
+                        const controller = new AbortController();
+                        warming = { entry, controller };
+                        entry.loadRequestedRevision += 1;
+                        await loadSession(entry, undefined, controller.signal);
+                        if (warming?.controller === controller) warming = undefined;
+                    } else await ensureSessionLoaded(entry);
                     reading.delete(entry);
                 }
             };
-            await Promise.all(Array.from({ length: PRELOAD_LANES }, lane));
+            await Promise.all(Array.from({ length: happyCloud ? 1 : PRELOAD_LANES }, lane));
         } finally {
             preloading = false;
         }
@@ -2978,6 +3094,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
      */
     const resync = (reconcileSessions: boolean, read?: DesktopBootstrapCurrent): Promise<void> => {
         if (resyncTask !== undefined) return resyncTask;
+        if (happyCloud) {
+            preloadReady = false;
+            warmingCancel();
+        }
         currentRuns.clear();
         reportDebug({
             detail: debugDetail({ after: cursor ?? null, reconcileSessions }),
@@ -3166,7 +3286,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 message: "State reconciliation completed",
                 source: "sync",
             });
-            if ((options.preloadedSessions ?? 0) > 0) {
+            if (preloadLimit() > 0) {
                 background(
                     wait(PRELOAD_DELAY_MS, rootController.signal).then(() => {
                         preloadReady = true;
@@ -5607,6 +5727,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                                 if (attemptSignal.aborted) return;
                                 cloudHello = true;
                                 cloudReady();
+                                if (preloadReady) background(preloadRecentSessions());
                             }, 0);
                         } else {
                             publishConnection("live");
@@ -5795,6 +5916,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             } finally {
                 if (happyCloud) {
                     cloudHello = false;
+                    warmingCancel();
                     clearTimeout(cloudHelloTimer);
                     attemptController.abort();
                 }
@@ -7323,6 +7445,13 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         toolDetailsRead,
         prefetchSession(sessionId) {
             if (closed) return;
+            if (happyCloud) {
+                if (intended !== sessionId && sidebarRows?.agentIds.includes(sessionId)) {
+                    intended = sessionId;
+                    background(preloadRecentSessions());
+                }
+                return;
+            }
             const known = sessions.get(sessionId);
             if (known !== undefined) {
                 // Already cached: only a cache a lost cursor made stale is read again.
@@ -7333,7 +7462,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         },
         sidebarRowsUpdate(rows) {
             if (closed) return;
-            const limit = options.preloadedSessions ?? 0;
+            const limit = preloadLimit();
             const reported = sidebarRows !== undefined;
             const before = recentAgents(limit).map((agent) => agent.id);
             sidebarRows = rows;
@@ -7350,9 +7479,15 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         },
         connectSession(subscription) {
             if (closed) throw new Error("This Happy Agent connection is closed.");
-            preloadedSessions.delete(subscription.sessionId);
+            if (happyCloud) warmingCancel();
+            const warmed = preloadedSessions.delete(subscription.sessionId);
             const entry =
                 sessions.get(subscription.sessionId) ?? sessionEntryCreate(subscription.sessionId);
+            if (happyCloud && warmed && entry.historyLoaded) {
+                background(
+                    ensureMessageUsers([...entry.messages.values()].map(({ message }) => message)),
+                );
+            }
             const wasInactive = entry.subscribers.size === 0;
             const subscriber: SessionSubscriber = {
                 ...subscription,
@@ -8894,6 +9029,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 source: "connection",
             });
             rootController.abort();
+            warmingCancel();
             configListeners.clear();
             clearTimeout(cloudHelloTimer);
             cloudOutboxStop();
