@@ -1,20 +1,37 @@
+import { localeIs, type Locale } from "happy-desktop-i18n";
 import type { ConversationGenUiImage } from "../conversation/conversationEntry.js";
 import { happyAgentGenUiRenderRead } from "../activities/activityRead.js";
 import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
 } from "../happyAgent/happyAgentProviderCredentials.js";
-import type { HappyAgentWidget, HappyAgentWidgetId } from "./widgetTypes.js";
+import type {
+    HappyAgentWidget,
+    HappyAgentWidgetId,
+    HappyAgentWidgetTranslation,
+} from "./widgetTypes.js";
 
 /*
  * Widgets (happy-cluster, "Widgets"): a named live Gen UI card the whole
  * server sees. The published `happy-desktop-client` names neither the routes
- * nor `widget.updated` yet, so this file is the one place their wire shape is
+ * nor the `widget.*` events yet, so this file is the one place their wire shape is
  * read. Everything past it is the typed `HappyAgentWidget`.
  */
 
 /** The SSE event about widgets. A hint: the widget is read again by id, or dropped when deleted. */
 export const HAPPY_AGENT_WIDGET_EVENT = "widget.updated" as const;
+
+/**
+ * The SSE event about a widget's translation into one language. A hint too: the
+ * widget keeps its version, so only reading it again shows the new words.
+ */
+export const HAPPY_AGENT_WIDGET_TRANSLATED_EVENT = "widget.translated" as const;
+
+/** What a `widget.translated` event says. */
+export interface HappyAgentWidgetTranslatedEvent {
+    readonly widgetId: HappyAgentWidgetId;
+    readonly language: Locale;
+}
 
 /** What a `widget.updated` event says, before the widget it names is read again. */
 export interface HappyAgentWidgetEvent {
@@ -74,6 +91,21 @@ function imagesRead(value: unknown, mediaUrl: (index: number) => string): Conver
     });
 }
 
+const TRANSLATION_STATUSES: readonly HappyAgentWidgetTranslation["status"][] = [
+    "original",
+    "ready",
+    "pending",
+    "unavailable",
+];
+
+function translationRead(value: unknown): HappyAgentWidgetTranslation | undefined {
+    const translation = recordOf(value);
+    const status = TRANSLATION_STATUSES.find((known) => known === translation?.status);
+    return translation && status && localeIs(translation.language)
+        ? { language: translation.language, status }
+        : undefined;
+}
+
 /** A widget with its card and pictures, read from `endpoint`; undefined when the value is not one. */
 export function happyAgentWidgetRead(
     value: unknown,
@@ -95,6 +127,7 @@ export function happyAgentWidgetRead(
         return undefined;
     // One this window cannot read leaves the place its whole card.
     const sidebar = happyAgentGenUiRenderRead(recordOf(widget.renders)?.sidebar);
+    const translation = translationRead(widget.translation);
     const base = `${endpoint.replace(/\/$/u, "")}/v0/widgets/${encodeURIComponent(id)}/media/`;
     return {
         id,
@@ -104,6 +137,7 @@ export function happyAgentWidgetRead(
         ...(sidebar ? { renders: { sidebar } } : {}),
         images: imagesRead(widget.images, (index) => `${base}${String(index)}`),
         version: widget.version,
+        ...(translation ? { translation } : {}),
         ownerAgentId: widget.ownerAgentId,
         createdByUserId: isString(widget.createdByUserId) ? widget.createdByUserId : null,
         createdAt: widget.createdAt,
@@ -119,12 +153,31 @@ export function happyAgentWidgetEventRead(payload: unknown): HappyAgentWidgetEve
     return { widgetId, version: body.version, deleted: body.deleted === true };
 }
 
-/** The widget routes over a connection's own, already authenticated transport. */
+/** What a `widget.translated` event names, or undefined for one this window cannot read. */
+export function happyAgentWidgetTranslatedEventRead(
+    payload: unknown,
+): HappyAgentWidgetTranslatedEvent | undefined {
+    const body = recordOf(payload);
+    const widgetId = happyAgentWidgetIdRead(body?.widgetId);
+    return body && widgetId && localeIs(body.language)
+        ? { widgetId, language: body.language }
+        : undefined;
+}
+
+/**
+ * The widget routes over a connection's own, already authenticated transport.
+ * A read in a `language` answers in it; one without answers as written, and is
+ * the only kind a server without `capabilities.widgetTranslations` is asked for.
+ */
 export interface HappyAgentWidgetsApi {
     /** `GET /v0/widgets`: every live widget, newest updated first. */
-    list(signal?: AbortSignal): Promise<readonly HappyAgentWidget[]>;
+    list(language: Locale | undefined, signal?: AbortSignal): Promise<readonly HappyAgentWidget[]>;
     /** `GET /v0/widgets/:id`: the widget, or `null` when it is deleted or unknown. */
-    read(id: HappyAgentWidgetId, signal?: AbortSignal): Promise<HappyAgentWidget | null>;
+    read(
+        id: HappyAgentWidgetId,
+        language: Locale | undefined,
+        signal?: AbortSignal,
+    ): Promise<HappyAgentWidget | null>;
     /** `DELETE /v0/widgets/:id`; a widget already gone counts as deleted. */
     delete(id: HappyAgentWidgetId, mutationId: string): Promise<void>;
 }
@@ -135,20 +188,34 @@ export function happyAgentWidgetsApiCreate(
     endpoint: string,
 ): HappyAgentWidgetsApi {
     const path = (id: HappyAgentWidgetId) => `v0/widgets/${encodeURIComponent(id)}`;
+    const inLanguage = (address: string, language: Locale | undefined) =>
+        language === undefined ? address : `${address}?language=${encodeURIComponent(language)}`;
     return {
-        async list(signal) {
+        async list(language, signal) {
             const answer = recordOf(
-                await request("GET", "v0/widgets", undefined, undefined, signal),
+                await request(
+                    "GET",
+                    inLanguage("v0/widgets", language),
+                    undefined,
+                    undefined,
+                    signal,
+                ),
             );
             if (!answer || !Array.isArray(answer.widgets))
                 throw new Error("Happy Cloud answered without a list of widgets.");
             // One the window cannot read is left out rather than failing the list.
             return answer.widgets.flatMap((item) => happyAgentWidgetRead(item, endpoint) ?? []);
         },
-        async read(id, signal) {
+        async read(id, language, signal) {
             try {
                 const widget = happyAgentWidgetRead(
-                    await request("GET", path(id), undefined, undefined, signal),
+                    await request(
+                        "GET",
+                        inLanguage(path(id), language),
+                        undefined,
+                        undefined,
+                        signal,
+                    ),
                     endpoint,
                 );
                 if (!widget) throw new Error("Happy Cloud answered without the widget.");

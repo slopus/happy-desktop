@@ -1,11 +1,13 @@
+import { localeCurrent, localeSubscribe } from "happy-desktop-i18n";
 import {
     artifactPageAppModeScript,
     artifactPageHostObserve,
     artifactPageHostStyle,
+    artifactPageLanguageScript,
     type ArtifactPagePlacement,
 } from "happy-desktop-ui";
 
-/** The guest calls styling an artifact's page needs. */
+/** The guest calls hosting an artifact's page needs. */
 export interface StyleGuestElement extends HTMLElement {
     executeJavaScript(code: string): Promise<unknown>;
     /** Electron forwards the options to the guest's `webContents.insertCSS`. */
@@ -51,7 +53,12 @@ export class GuestPageStyle {
         const generation = ++this.generation;
         if (this.guest !== guest) {
             this.unobserve?.();
-            this.unobserve = artifactPageHostObserve(guest, this.appearanceChanged);
+            const appearanceUnobserve = artifactPageHostObserve(guest, this.appearanceChanged);
+            const languageUnsubscribe = localeSubscribe(this.languageApply);
+            this.unobserve = () => {
+                appearanceUnobserve();
+                languageUnsubscribe();
+            };
         }
         this.guest = guest;
         this.hostKey = undefined;
@@ -59,6 +66,7 @@ export class GuestPageStyle {
         this.standardApply(guest, generation);
         // A guest that is already gone has no document left to mark.
         guest.executeJavaScript(artifactPageAppModeScript()).catch(() => undefined);
+        this.languageApply();
     }
 
     /** Stops styling: the guest is gone, or another one replaced it. */
@@ -99,6 +107,19 @@ export class GuestPageStyle {
             },
         );
     }
+
+    /**
+     * Tells the page the app's language, for its first document and when it
+     * changes. Electron holds a webview's `executeJavaScript` until the page
+     * has stopped loading, so the page's own scripts run before the attribute
+     * is there; the event the script dispatches is how such a page learns it.
+     * Only the main process could set it before the first script.
+     */
+    private readonly languageApply = (): void => {
+        this.guest
+            ?.executeJavaScript(artifactPageLanguageScript(localeCurrent()))
+            .catch(() => undefined);
+    };
 
     /** The app turned light or dark; the page follows without reloading. */
     private readonly appearanceChanged = (): void => {

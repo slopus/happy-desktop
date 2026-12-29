@@ -1,3 +1,4 @@
+import { localeCurrent, localeSubscribe, type Locale } from "happy-desktop-i18n";
 import { HappyCloudRequestRefusal } from "../happyAgent/happyAgentProviderCredentials.js";
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
@@ -5,7 +6,9 @@ import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import {
     HAPPY_AGENT_WIDGET_EVENT,
+    HAPPY_AGENT_WIDGET_TRANSLATED_EVENT,
     happyAgentWidgetEventRead,
+    happyAgentWidgetTranslatedEventRead,
     type HappyAgentWidgetsApi,
 } from "./widgetRead.js";
 import type {
@@ -50,9 +53,47 @@ const setWithout = <T>(set: ReadonlySet<T>, value: T): ReadonlySet<T> => {
 };
 
 /**
+ * Whether two copies of a widget draw the same card. A finished translation
+ * keeps the widget's version, and one still under way may gain words without
+ * its status changing, so copies read in a language are compared by their words.
+ */
+function widgetSame(held: HappyAgentWidget, widget: HappyAgentWidget): boolean {
+    if (held.version !== widget.version) return false;
+    if (held.translation === undefined && widget.translation === undefined) return true;
+    const words = ({ translation, name, description, render, renders }: HappyAgentWidget) =>
+        JSON.stringify([
+            translation?.language,
+            translation?.status,
+            name,
+            description,
+            render,
+            renders,
+        ]);
+    return words(held) === words(widget);
+}
+
+/**
+ * One list of the widgets and every read that follows from it, in one
+ * language. The next list ends it: what it still had on its way is dropped, so
+ * an older answer, or one in a language no longer shown, never lands.
+ */
+interface WidgetsRound {
+    readonly controller: AbortController;
+    readonly signal: AbortSignal;
+    /** The list has not answered yet, or is still to be asked for. */
+    listing: boolean;
+    /** Ids hinted at meanwhile, read again once it answers. */
+    readonly touched: Set<HappyAgentWidgetId>;
+}
+
+/**
  * The server's widgets. Subscribing follows them: the list is read on every
  * reconcile, and each `widget.updated` hint is answered by reading that
  * widget again by id, or by dropping it when the hint says it was deleted.
+ *
+ * Where the server translates widgets they are read in the window's language:
+ * a change of it lists them again, keeping what is held until that answers,
+ * and `widget.translated` in it is answered as any other hint is.
  */
 export function widgetsStoreCreate(deps: {
     readonly api: HappyAgentWidgetsApi;
@@ -73,13 +114,18 @@ export function widgetsStoreCreate(deps: {
         failure: null,
     };
     let following: AbortController | undefined;
-    /** Lists on their way, and the ids hinted at meanwhile, read again once they answer. */
-    let listing = 0;
-    let touched = new Set<HappyAgentWidgetId>();
+    let localeUnsubscribe: (() => void) | undefined;
+    let round: WidgetsRound | undefined;
     /** Reads by id on their way, and whether another hint came while each was. */
     const reading = new Map<HappyAgentWidgetId, { again: boolean; readonly signal: AbortSignal }>();
     /** Ids asked for by `widgetsRequest` whose read has not started yet. */
     const requested = new Set<HappyAgentWidgetId>();
+
+    /** The language to read in; undefined on a server that does not translate widgets. */
+    const language = (): Locale | undefined =>
+        happyAgentHealthCapability(sync.health(), "widgetTranslations")
+            ? localeCurrent()
+            : undefined;
 
     const publish = (next: Partial<HappyAgentWidgetsSnapshot>): void => {
         const merged = { ...snapshot, ...next };
@@ -110,7 +156,7 @@ export function widgetsStoreCreate(deps: {
             return;
         }
         const removed = setWithout(snapshot.removed, id);
-        if (held?.version === widget.version) {
+        if (held && widgetSame(held, widget)) {
             publish({ removed });
             return;
         }
@@ -132,7 +178,7 @@ export function widgetsStoreCreate(deps: {
         const entry = { again: false, signal };
         reading.set(id, entry);
         void api
-            .read(id, signal)
+            .read(id, language(), signal)
             .then(
                 (widget) => {
                     if (!signal.aborted) answered(id, widget);
@@ -148,58 +194,71 @@ export function widgetsStoreCreate(deps: {
             });
     };
 
-    const listRead = async (signal: AbortSignal): Promise<void> => {
-        listing += 1;
-        try {
-            const read = await happyAgentSyncRead(
-                signal,
-                () => api.list(signal),
-                (error) => publish({ error: happyAgentUserError(error) }),
-            );
-            if (signal.aborted) return;
-            const items = new Map<HappyAgentWidgetId, HappyAgentWidget>();
-            for (const widget of read) {
-                if (items.has(widget.id) || snapshot.deleting.has(widget.id)) continue;
-                // Deleted while the list was read; the read again below has the last word.
-                if (touched.has(widget.id) && snapshot.removed.has(widget.id)) continue;
-                const known = snapshot.items.get(widget.id);
-                items.set(widget.id, known?.version === widget.version ? known : widget);
-            }
-            const same =
-                items.size === snapshot.items.size &&
-                [...items].every(([id, widget], index) => {
-                    const other = [...snapshot.items][index];
-                    return other !== undefined && other[0] === id && other[1] === widget;
-                });
-            let removed = snapshot.removed;
-            for (const id of items.keys()) removed = setWithout(removed, id);
-            publish({
-                items: same ? snapshot.items : items,
-                removed,
-                loading: false,
-                error: null,
-            });
-        } finally {
-            listing -= 1;
-            // What changed while the list was read is read again, over it.
-            if (listing === 0 && !signal.aborted) {
-                const again = touched;
-                touched = new Set();
-                for (const id of again) readOne(id, signal);
-            }
+    const listRead = async (current: WidgetsRound): Promise<void> => {
+        const { signal, touched } = current;
+        const read = await happyAgentSyncRead(
+            signal,
+            () => api.list(language(), signal),
+            (error) => publish({ error: happyAgentUserError(error) }),
+        );
+        if (signal.aborted) return;
+        const items = new Map<HappyAgentWidgetId, HappyAgentWidget>();
+        for (const widget of read) {
+            if (items.has(widget.id) || snapshot.deleting.has(widget.id)) continue;
+            // Deleted while the list was read; the read again below has the last word.
+            if (touched.has(widget.id) && snapshot.removed.has(widget.id)) continue;
+            const known = snapshot.items.get(widget.id);
+            items.set(widget.id, known && widgetSame(known, widget) ? known : widget);
         }
+        const same =
+            items.size === snapshot.items.size &&
+            [...items].every(([id, widget], index) => {
+                const other = [...snapshot.items][index];
+                return other !== undefined && other[0] === id && other[1] === widget;
+            });
+        let removed = snapshot.removed;
+        for (const id of items.keys()) removed = setWithout(removed, id);
+        current.listing = false;
+        publish({
+            items: same ? snapshot.items : items,
+            removed,
+            loading: false,
+            error: null,
+        });
+        // What changed while the list was read is read again, over it.
+        if (!signal.aborted) for (const id of touched) readOne(id, signal);
     };
 
-    const reconcile = (signal: AbortSignal): void => {
+    /** Ends the round before it, whatever that still had on its way. */
+    const roundStart = (following: AbortSignal): WidgetsRound => {
+        // One asked for that the list may not name, such as a deleted one, is asked for again.
+        const unanswered = [
+            ...(round?.touched ?? []),
+            ...[...reading].filter(([, read]) => !read.signal.aborted).map(([id]) => id),
+        ].filter((id) => !snapshot.items.has(id) && !snapshot.removed.has(id));
+        round?.controller.abort();
+        const controller = new AbortController();
+        round = {
+            controller,
+            signal: AbortSignal.any([following, controller.signal]),
+            listing: true,
+            touched: new Set(unanswered),
+        };
+        return round;
+    };
+
+    const reconcile = (following: AbortSignal): void => {
         const availability = widgetsAvailability(sync);
+        const current = roundStart(following);
         publish({ availability });
-        if (availability === "available") void listRead(signal).catch(noop);
+        if (availability === "available") void listRead(current).catch(noop);
         else publish({ items: ITEMS_NONE, loading: availability === "unknown" });
     };
 
     const followLoop = async (signal: AbortSignal): Promise<void> => {
         let dropped = false;
-        for await (const input of sync.follow({ signal, events: [HAPPY_AGENT_WIDGET_EVENT] })) {
+        const events = [HAPPY_AGENT_WIDGET_EVENT, HAPPY_AGENT_WIDGET_TRANSLATED_EVENT] as const;
+        for await (const input of sync.follow({ signal, events })) {
             if (input.kind === "bootstrap" || input.kind === "reconcile") {
                 dropped = false;
                 reconcile(signal);
@@ -214,18 +273,27 @@ export function widgetsStoreCreate(deps: {
             } else if (update.kind === "event") {
                 // The published client does not name this event yet; its payload is read here.
                 const event = update.event as { readonly type: string; readonly payload: unknown };
+                if (snapshot.availability !== "available" || !round) continue;
+                if (event.type === HAPPY_AGENT_WIDGET_TRANSLATED_EVENT) {
+                    const translated = happyAgentWidgetTranslatedEventRead(event.payload);
+                    if (!translated || translated.language !== language()) continue;
+                    // The version is the one held already: the words are what is new.
+                    if (round.listing) round.touched.add(translated.widgetId);
+                    else if (snapshot.items.has(translated.widgetId))
+                        readOne(translated.widgetId, round.signal);
+                    continue;
+                }
                 if (event.type !== HAPPY_AGENT_WIDGET_EVENT) continue;
-                if (snapshot.availability !== "available") continue;
                 const hint = happyAgentWidgetEventRead(event.payload);
                 if (!hint) continue;
                 if (hint.deleted) {
-                    if (listing > 0) touched.add(hint.widgetId);
+                    if (round.listing) round.touched.add(hint.widgetId);
                     answered(hint.widgetId, null);
                     continue;
                 }
                 if (snapshot.items.get(hint.widgetId)?.version === hint.version) continue;
-                if (listing > 0) touched.add(hint.widgetId);
-                else readOne(hint.widgetId, signal);
+                if (round.listing) round.touched.add(hint.widgetId);
+                else readOne(hint.widgetId, round.signal);
             }
         }
     };
@@ -256,6 +324,9 @@ export function widgetsStoreCreate(deps: {
             const entries = [...snapshot.items].filter(([key]) => key !== id);
             if (was) entries.splice(Math.min(was.index, entries.length), 0, [id, was.widget]);
             publish({ items: new Map(entries), deleting, failure: happyAgentUserError(error) });
+            // The language changed meanwhile: its words are read again too.
+            if (was && round && was.widget.translation?.language !== language())
+                readOne(id, round.signal);
             return;
         }
         publish({ deleting, removed: setWith(snapshot.removed, id) });
@@ -268,7 +339,12 @@ export function widgetsStoreCreate(deps: {
             listeners.add(listener);
             if (!following) {
                 following = new AbortController();
-                void followLoop(following.signal).catch(noop);
+                const { signal } = following;
+                roundStart(signal);
+                void followLoop(signal).catch(noop);
+                localeUnsubscribe = localeSubscribe(() => {
+                    if (language() !== undefined) reconcile(signal);
+                });
             }
             return () => {
                 listeners.delete(listener);
@@ -276,20 +352,21 @@ export function widgetsStoreCreate(deps: {
                 // Nobody shows them: they are read again, from the list, when someone does.
                 following?.abort();
                 following = undefined;
-                touched = new Set();
+                round = undefined;
+                localeUnsubscribe?.();
+                localeUnsubscribe = undefined;
             };
         },
         widgetsRequest(ids) {
-            const signal = following?.signal;
-            if (!signal || snapshot.availability !== "available") return;
+            if (!round || snapshot.availability !== "available") return;
             for (const id of ids) {
                 if (snapshot.items.has(id) || snapshot.removed.has(id)) continue;
-                if (reading.has(id) || requested.has(id)) continue;
+                if (reading.get(id)?.signal.aborted === false || requested.has(id)) continue;
                 requested.add(id);
                 // Asked for during a render: read after it.
                 queueMicrotask(() => {
                     requested.delete(id);
-                    if (!signal.aborted) readOne(id, signal);
+                    if (round) readOne(id, round.signal);
                 });
             }
         },
@@ -320,6 +397,9 @@ export function widgetsStoreCreate(deps: {
             life.abort();
             following?.abort();
             following = undefined;
+            round = undefined;
+            localeUnsubscribe?.();
+            localeUnsubscribe = undefined;
             listeners.clear();
         },
     };

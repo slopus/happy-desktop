@@ -92,14 +92,25 @@
     }
 
     const blob = (bytes, type) => URL.createObjectURL(new Blob([bytes], { type }));
-    host.onmessage = async ({ data: { files, style, lexer, insets } }) => {
+    host.onmessage = async ({ data: { files, style, lexer, insets, language } }) => {
         let liveTheme;
         const applyInsets = (root) => {
             for (const edge of ["top", "right", "bottom", "left"])
                 root.style.setProperty(`--happy-inset-${edge}`, `${insets[edge]}px`);
         };
+        // The app's language, which the page shows itself in. Its own `lang` stays its own.
+        const applyLanguage = (root) => root.setAttribute("data-happy-language", language);
         host.onmessage = ({ data }) => {
-            if (data.insets) {
+            if (data.language) {
+                if (data.language === language) return;
+                language = data.language;
+                if (liveTheme) {
+                    applyLanguage(document.documentElement);
+                    window.dispatchEvent(
+                        new CustomEvent("happy:languagechange", { detail: { language } }),
+                    );
+                }
+            } else if (data.insets) {
                 insets = data.insets;
                 if (liveTheme) {
                     applyInsets(document.documentElement);
@@ -276,6 +287,7 @@
         }
         // Serialize the root properties with the HTML, before even a first inline script.
         applyInsets(page.documentElement);
+        applyLanguage(page.documentElement);
         document.write("<!doctype html>" + page.documentElement.outerHTML);
         document.close();
         liveTheme = document.head.querySelector("style[data-happy-space-theme]");

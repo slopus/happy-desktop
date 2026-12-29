@@ -3,11 +3,23 @@ import type {
     ConversationGenUiImage,
 } from "../conversation/conversationEntry.js";
 import type { UserError } from "../types.js";
+import type { Locale } from "happy-desktop-i18n";
 
 declare const happyAgentWidgetIdBrand: unique symbol;
 
 /** A widget's id, as the server minted it. */
 export type HappyAgentWidgetId = string & { readonly [happyAgentWidgetIdBrand]: true };
+
+/**
+ * How a widget read in a language stands in it: written in it (`original`),
+ * fully translated (`ready`), still being translated (`pending`), or not
+ * translatable (`unavailable`). In the last two some words may be as written.
+ * It is what the server says, never something a card shows.
+ */
+export interface HappyAgentWidgetTranslation {
+    readonly language: Locale;
+    readonly status: "original" | "ready" | "pending" | "unavailable";
+}
 
 /**
  * A widget: a named live Gen UI card, shared by the whole server. Its owner
@@ -32,8 +44,12 @@ export interface HappyAgentWidget {
     /**
      * New on every write (a UUIDv7 on the wire): a copy with another version
      * is out of date. Compared for equality only, never parsed or ordered.
+     * A translation does not change it: two copies with one version may differ
+     * in their words, as `translation` says.
      */
     readonly version: string;
+    /** The language the words are in; absent where the server does not translate widgets. */
+    readonly translation?: HappyAgentWidgetTranslation;
     /** The one agent that writes it. */
     readonly ownerAgentId: string;
     /** The member whose agent made it; `null` when no member did. */
@@ -54,7 +70,9 @@ export interface HappyAgentWidgetsSnapshot {
     /**
      * Every live widget, newest `updatedAt` first as last listed: one that
      * changes keeps its place, one made since leads. An entry keeps its
-     * object while its version is unchanged.
+     * object while its version and its words are unchanged. They are in the
+     * window's language where the server translates widgets; after a change of
+     * language the held ones stay until the list answers in the new one.
      */
     readonly items: ReadonlyMap<HappyAgentWidgetId, HappyAgentWidget>;
     /**
@@ -81,7 +99,8 @@ export interface HappyAgentWidgetsSnapshot {
 
 /**
  * The server's widgets. The constructor opens nothing; the first subscriber
- * lists them and follows `widget.updated`, reading a hinted widget again by id.
+ * lists them and follows `widget.updated` and `widget.translated`, reading a
+ * hinted widget again by id, and lists them again when the window's language changes.
  */
 export interface HappyAgentWidgetsStore {
     get(): HappyAgentWidgetsSnapshot;

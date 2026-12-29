@@ -340,6 +340,7 @@ export {
     artifactPageAppModeScript,
     artifactPageHostObserve,
     artifactPageHostStyle,
+    artifactPageLanguageScript,
     artifactPagePictureRead,
     artifactPagePictureStyle,
     artifactPagePictureWaitScript,

@@ -1,9 +1,11 @@
+import { localeCurrent } from "happy-desktop-i18n";
 import { happyAgentArtifactReferenceResolve } from "happy-desktop-state";
 import {
     ARTIFACT_PAGE_APP_CLOSE_ATTRIBUTE,
     ARTIFACT_PAGE_APP_MODE,
     ARTIFACT_PAGE_APP_MODE_ATTRIBUTE,
     ARTIFACT_PAGE_INSET,
+    ARTIFACT_PAGE_LANGUAGE_ATTRIBUTE,
     artifactPageAppCloseResolve,
     artifactPageAppModeStyle,
 } from "../../artifactPageHost";
@@ -53,6 +55,7 @@ function dataUrlText(url: string): string | undefined {
  * policy loads none from `data:`. Scripts, `<base>`, refreshes, and other
  * preloads are dropped, since none of them could do anything here. A link to
  * the web opens outside the frame; a link to anything else stays as text.
+ * The root carries the window's language, for the page's CSS to choose by.
  */
 export function artifactHtmlDocument(input: {
     readonly entryPath: string;
@@ -194,6 +197,7 @@ export function artifactHtmlDocument(input: {
             ? ":where(html) { color-scheme: light dark; overflow: hidden; } :where(body) { margin: 0; font: 13px/18px system-ui, sans-serif; }"
             : `:where(html) { color-scheme: light; } :where(body) { margin: 0; padding: ${ARTIFACT_PAGE_INSET}; }\n${artifactPageAppModeStyle()}`;
     head.prepend(policy, referrer, canvas);
+    document.documentElement.setAttribute(ARTIFACT_PAGE_LANGUAGE_ATTRIBUTE, localeCurrent());
     if (input.surface !== "sidebar" && document.querySelector(ARTIFACT_PAGE_APP_MODE)) {
         document.documentElement.setAttribute(ARTIFACT_PAGE_APP_MODE_ATTRIBUTE, "app");
         document.documentElement.setAttribute(

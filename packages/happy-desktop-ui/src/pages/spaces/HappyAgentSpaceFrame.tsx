@@ -1,6 +1,6 @@
 import lexer from "es-module-lexer/js?raw";
 import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
-import { t } from "happy-desktop-i18n";
+import { localeCurrent, localeSubscribe, t } from "happy-desktop-i18n";
 import { artifactPageHostObserve, artifactPageHostStyle } from "../../artifactPageHost";
 import { EmptyState } from "../../EmptyState";
 import { artifactViewerConnect, artifactViewerSandbox } from "../artifacts/artifactViewerConnect";
@@ -31,8 +31,12 @@ function appStart(
     const unobserve = artifactPageHostObserve(frame, () => {
         port.postMessage({ style: style() });
     });
+    const languageUnsubscribe = localeSubscribe(() => {
+        port.postMessage({ language: localeCurrent() });
+    });
     const stop = () => {
         unobserve();
+        languageUnsubscribe();
         disconnect();
     };
     // Transfer just the file bytes, never surrounding bytes from a shared
@@ -44,11 +48,14 @@ function appStart(
         buffers.push(bytes.buffer);
         bundle.set(path, { bytes, mimeType: file.mimeType });
     }
-    port.postMessage({ files: bundle, style: style(), lexer, insets }, buffers);
+    port.postMessage(
+        { files: bundle, style: style(), lexer, insets, language: localeCurrent() },
+        buffers,
+    );
     return stop;
 }
 
-/** A new bundle owns a new document. A theme change or a new callback keeps the running app. */
+/** A new bundle owns a new document. A change of theme or language, or a new callback, keeps the running app. */
 export function HappyAgentSpaceFrame({
     title,
     serverUrl,

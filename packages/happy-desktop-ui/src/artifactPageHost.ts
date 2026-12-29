@@ -1,5 +1,6 @@
 import figtreeFont from "@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2?inline";
 import monoFont from "@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?inline";
+import type { Locale } from "happy-desktop-i18n";
 
 /**
  * Where an artifact's page is shown: laid into a reply, or on a surface of its
@@ -199,6 +200,30 @@ export function artifactPageAppCloseWaitScript(): string {
         return true;
     }
     return new Promise((resolve) => hub.waiting.add(resolve));
+})()`;
+}
+
+/**
+ * The attribute a host sets on the root of an artifact's or a Space's page to
+ * the app's language, one of `LOCALES`. The page translates itself: its
+ * scripts and its CSS read this to choose their words. The page's own
+ * `<html lang>` says what language its content really is in, and is never the
+ * host's to set.
+ */
+export const ARTIFACT_PAGE_LANGUAGE_ATTRIBUTE = "data-happy-language";
+
+/**
+ * Tells a page a host runs scripts in which language to show itself in: sets
+ * the attribute and, when that changed it, dispatches `happy:languagechange`
+ * on its window. Running it again with the same language does nothing.
+ */
+export function artifactPageLanguageScript(language: Locale): string {
+    return `(() => {
+    const language = ${JSON.stringify(language)};
+    const root = document.documentElement;
+    if (!root || root.getAttribute("${ARTIFACT_PAGE_LANGUAGE_ATTRIBUTE}") === language) return;
+    root.setAttribute("${ARTIFACT_PAGE_LANGUAGE_ATTRIBUTE}", language);
+    window.dispatchEvent(new CustomEvent("happy:languagechange", { detail: { language } }));
 })()`;
 }
 

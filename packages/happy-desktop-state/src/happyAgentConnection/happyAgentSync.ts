@@ -92,6 +92,8 @@ export type HappyCloudEventType =
     | "todoList.todo.updated"
     | "sidebar.updated"
     | "widget.updated"
+    /** A translation of a widget was stored; its payload names the language. */
+    | "widget.translated"
     | "stickers.updated"
     | "stickers.recents.updated"
     | "memory.changed"
