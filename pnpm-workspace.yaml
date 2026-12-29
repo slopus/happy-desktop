@@ -5,6 +5,6 @@ onlyBuiltDependencies:
   - electron
 
 patchedDependencies:
-  dmg-builder@26.15.3: patches/dmg-builder@26.15.3.patch
+  dmg-builder@26.18.1: patches/dmg-builder@26.18.1.patch
   electron-updater@6.8.9: patches/electron-updater@6.8.9.patch
   react-dom@19.2.7: patches/react-dom@19.2.7.patch
