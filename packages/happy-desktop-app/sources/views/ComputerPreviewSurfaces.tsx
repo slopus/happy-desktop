@@ -13,8 +13,6 @@ import {
     EmptyState,
     PaneHeader,
     ScreenPreviewPanel,
-    WebPreviewPanel,
-    type BrowserContentRenderer,
     type ComputerPreviewItem,
     type PaneHeaderChrome,
 } from "happy-desktop-ui";
@@ -24,13 +22,8 @@ import { screenMediaOpen, screenPreviewStageSet } from "../previews/screenMedia"
 function computerPreviewItemOf(preview: HappyAgentPreview): ComputerPreviewItem {
     return {
         id: preview.id,
-        kind: preview.kind,
         title: preview.title,
-        detail: preview.web
-            ? `localhost:${String(preview.web.port)}${preview.web.path}`
-            : preview.screen
-              ? `${String(preview.screen.width)} × ${String(preview.screen.height)}`
-              : "",
+        detail: `${String(preview.screen.width)} × ${String(preview.screen.height)}`,
         ...(preview.state === "starting" ? { starting: true } : {}),
     };
 }
@@ -80,16 +73,13 @@ function closedDescriptions(): Record<HappyAgentPreviewClosedReason, string> {
 }
 
 /**
- * One preview in a tab of its own: a web page on its port, or a screen
- * stream. A closed preview says why in its place, and its tab can be closed.
+ * One screen stream in a tab of its own. A closed preview says why in its
+ * place, and its tab can be closed.
  */
 export function ComputerPreviewTabView(props: {
     previews: HappyAgentPreviews;
     previewId: HappyAgentPreviewId;
     chrome: PaneHeaderChrome;
-    /** The native page a web preview draws, where the host can draw one. */
-    browserContent?: BrowserContentRenderer;
-    browserConnectionId: string | null;
     onClose: () => void;
 }) {
     const store = props.previews.preview(props.previewId);
@@ -117,40 +107,8 @@ export function ComputerPreviewTabView(props: {
             </PaneHeader>
         );
     const preview = snapshot.value;
-    const closed = closedDescriptions();
     const closedDescription =
-        preview.closedReason === null ? undefined : closed[preview.closedReason];
-    if (preview.web) {
-        const browserContent = props.browserContent;
-        const connectionId = props.browserConnectionId;
-        return (
-            <WebPreviewPanel
-                chrome={props.chrome}
-                {...(preview.state === "closed"
-                    ? {
-                          closed: {
-                              title: t().app.preview.closed,
-                              description: closedDescription ?? closed.agent,
-                          },
-                      }
-                    : {})}
-                initialPath={preview.web.path}
-                origin={`http://localhost:${String(preview.web.port)}`}
-                {...(browserContent && connectionId !== null
-                    ? {
-                          renderContent: (content) =>
-                              browserContent({
-                                  ...content,
-                                  target: {
-                                      preview: { connectionId, previewId: preview.id },
-                                  },
-                              }),
-                      }
-                    : {})}
-                title={preview.title}
-            />
-        );
-    }
+        preview.closedReason === null ? undefined : closedDescriptions()[preview.closedReason];
     return (
         <ComputerPreviewScreenView
             chrome={props.chrome}
@@ -180,7 +138,7 @@ function ComputerPreviewScreenView(props: {
                 : { closedDescription: props.closedDescription })}
             controlAllowed={snapshot.controlAllowed}
             controlEnabled={snapshot.controlEnabled}
-            height={props.preview.screen?.height ?? 0}
+            height={props.preview.screen.height}
             {...(snapshot.error ? { message: snapshot.error.message } : {})}
             onAudioMutedToggle={store.audioMutedToggle}
             onControlToggle={store.controlToggle}
@@ -194,7 +152,7 @@ function ComputerPreviewScreenView(props: {
             stats={snapshot.stats}
             statsShown={snapshot.statsShown}
             title={props.preview.title}
-            width={props.preview.screen?.width ?? 0}
+            width={props.preview.screen.width}
         />
     );
 }

@@ -595,7 +595,6 @@ export default source({
         title: "Preview",
         missing: "This preview is gone, or you can no longer see its agent.",
         unavailable: "Preview unavailable",
-        closed: "This preview is closed",
         closedAgent: "Its agent closed this preview.",
         closedArchived: "Its agent was archived.",
         closedComputerLeft: "Its agent left the computer it ran on.",

@@ -36,7 +36,7 @@
     min-width: 0;
 }
 
-/* One preview: its kind's mark, its title over where it is, and Open at the
+/* One preview: its mark, its title over where it is, and Open at the
    trailing edge, which shows under the pointer. */
 .computer-preview-row {
     box-sizing: border-box;
@@ -123,8 +123,7 @@
 
 /* ---- Screen preview ----------------------------------------------------- */
 
-.screen-preview-panel,
-.web-preview-panel {
+.screen-preview-panel {
     display: flex;
     flex: 1 1 0%;
     flex-direction: column;
@@ -133,8 +132,7 @@
     background: var(--surface);
 }
 
-.screen-preview-panel__content,
-.web-preview-panel__content {
+.screen-preview-panel__content {
     position: relative;
     display: flex;
     flex: 1 1 0%;
@@ -259,51 +257,4 @@
     color: var(--text-secondary);
     font-size: 12px;
     line-height: 16px;
-}
-
-/* ---- Web preview -------------------------------------------------------- */
-
-.web-preview-panel__navigation {
-    display: flex;
-    flex: 1 1 auto;
-    align-items: center;
-    gap: 2px;
-    min-width: 0;
-}
-
-.web-preview-panel__address {
-    flex: 1 1 0%;
-    min-width: 96px;
-    margin-left: 6px;
-}
-
-.web-preview-panel__content > webview,
-.web-preview-panel__frame {
-    display: flex;
-    flex: 1 1 0%;
-    width: 100%;
-    min-width: 0;
-    min-height: 0;
-    border: none;
-}
-
-.web-preview-panel__error {
-    position: absolute;
-    inset: 0;
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 8px;
-    padding: 24px;
-    background: var(--surface);
-}
-
-.web-preview-panel__error-code {
-    margin: 0;
-    color: var(--text-secondary);
-    font-family: var(--happy-font-mono);
-    font-size: 12px;
-    line-height: 16px;
-    text-align: center;
 }

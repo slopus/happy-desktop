@@ -30,7 +30,6 @@ export default translation<"ca", typeof en>()({
         proxyFailed: "No s'ha pogut obrir el servidor intermediari del navegador de Happy Agent.",
         updateForOwnProfile:
             "Actualitza Happy per obrir enllaços al teu propi perfil del navegador.",
-        updateForPreviews: "Actualitza Happy per obrir previsualitzacions.",
         onlyLiveArtifactInline: "Només es pot mostrar integrat un artefacte en directe.",
         tabNetworkEnded:
             "La xarxa d'aquesta pestanya ha finalitzat i el seu agent ara n'utilitza una altra. Obre una pestanya nova per continuar.",

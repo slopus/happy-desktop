@@ -640,7 +640,6 @@ export default translation<"pt", typeof en>()({
         title: "Prévia",
         missing: "Esta prévia não existe mais, ou você não pode mais ver o agente dela.",
         unavailable: "Prévia indisponível",
-        closed: "Esta prévia está fechada",
         closedAgent: "O agente dela fechou esta prévia.",
         closedArchived: "O agente dela foi arquivado.",
         closedComputerLeft: "O agente dela saiu do computador em que rodava.",

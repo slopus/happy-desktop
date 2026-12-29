@@ -896,10 +896,6 @@ export default source({
         hereCount: plural({ one: "{count} here now", other: "{count} here now" }),
         recentCount: plural({ one: "{count} here recently", other: "{count} here recently" }),
     },
-    webPreview: {
-        path: "Path",
-        title: "Web preview",
-    },
     workspaceLifecycle: {
         creatingTitle: "Creating “{name}”",
         creatingBody:

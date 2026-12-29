@@ -1030,10 +1030,6 @@ export default translation<"ru", typeof en>()({
             other: "Недавно здесь: {count}",
         }),
     },
-    webPreview: {
-        path: "Путь",
-        title: "Веб-просмотр",
-    },
     workspaceLifecycle: {
         creatingTitle: "Создание «{name}»",
         creatingBody:

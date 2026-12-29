@@ -866,10 +866,6 @@ export default translation<"ko", typeof en>()({
         hereCount: plural({ other: "{count}명이 보는 중" }),
         recentCount: plural({ other: "최근 {count}명이 방문" }),
     },
-    webPreview: {
-        path: "경로",
-        title: "웹 미리 보기",
-    },
     workspaceLifecycle: {
         creatingTitle: "‘{name}’ 만드는 중",
         creatingBody:

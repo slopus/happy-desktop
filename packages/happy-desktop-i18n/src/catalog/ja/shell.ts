@@ -870,10 +870,6 @@ export default translation<"ja", typeof en>()({
         hereCount: plural({ other: "{count}人が閲覧中" }),
         recentCount: plural({ other: "{count}人が最近閲覧" }),
     },
-    webPreview: {
-        path: "パス",
-        title: "Webプレビュー",
-    },
     workspaceLifecycle: {
         creatingTitle: "「{name}」を作成中",
         creatingBody:

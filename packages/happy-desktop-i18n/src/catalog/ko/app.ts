@@ -595,7 +595,6 @@ export default translation<"ko", typeof en>()({
         title: "미리 보기",
         missing: "이 미리 보기가 사라졌거나 더 이상 해당 에이전트를 볼 수 없어요.",
         unavailable: "미리 보기를 사용할 수 없음",
-        closed: "이 미리 보기는 닫혔어요",
         closedAgent: "에이전트가 이 미리 보기를 닫았어요.",
         closedArchived: "에이전트가 보관되었어요.",
         closedComputerLeft: "에이전트가 실행 중이던 컴퓨터에서 나갔어요.",

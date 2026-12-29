@@ -587,7 +587,6 @@ export default translation<"zh-Hans", typeof en>()({
         title: "预览",
         missing: "此预览已不存在，或你已无法查看其智能体。",
         unavailable: "预览不可用",
-        closed: "此预览已关闭",
         closedAgent: "其智能体关闭了此预览。",
         closedArchived: "其智能体已被归档。",
         closedComputerLeft: "其智能体已离开所运行的电脑。",

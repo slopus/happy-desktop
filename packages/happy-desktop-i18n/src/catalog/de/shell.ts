@@ -912,10 +912,6 @@ export default translation<"de", typeof en>()({
         hereCount: plural({ one: "{count} gerade hier", other: "{count} gerade hier" }),
         recentCount: plural({ one: "{count} kürzlich hier", other: "{count} kürzlich hier" }),
     },
-    webPreview: {
-        path: "Pfad",
-        title: "Webvorschau",
-    },
     workspaceLifecycle: {
         creatingTitle: "„{name}“ wird erstellt",
         creatingBody:

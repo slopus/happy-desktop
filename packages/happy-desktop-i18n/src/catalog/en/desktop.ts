@@ -27,7 +27,6 @@ export default source({
         updateForWorkspaceBrowser: "Update Happy to use the workspace browser.",
         proxyFailed: "The Happy Agent browser proxy could not be opened.",
         updateForOwnProfile: "Update Happy to open links in your own browser profile.",
-        updateForPreviews: "Update Happy to open previews.",
         onlyLiveArtifactInline: "Only a live artifact can be shown inline.",
         tabNetworkEnded:
             "This tab's network has ended, and its agent now uses another one. Open a new tab to continue.",

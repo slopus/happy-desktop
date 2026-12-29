@@ -31,7 +31,6 @@ export default translation<"de", typeof en>()({
         proxyFailed: "Der Browser-Proxy von Happy Agent konnte nicht geöffnet werden.",
         updateForOwnProfile:
             "Aktualisiere Happy, um Links in deinem eigenen Browserprofil zu öffnen.",
-        updateForPreviews: "Aktualisiere Happy, um Vorschauen zu öffnen.",
         onlyLiveArtifactInline: "Nur ein Live-Artefakt kann inline angezeigt werden.",
         tabNetworkEnded:
             "Das Netzwerk dieses Tabs wurde beendet, und sein Agent nutzt jetzt ein anderes. Öffne einen neuen Tab, um weiterzumachen.",

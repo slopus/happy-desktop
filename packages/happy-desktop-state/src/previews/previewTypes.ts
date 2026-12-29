@@ -8,12 +8,6 @@ declare const happyAgentPreviewIdBrand: unique symbol;
  */
 export type HappyAgentPreviewId = string & { readonly [happyAgentPreviewIdBrand]: true };
 
-/**
- * What a preview shows: a web page served on a port of the agent's
- * computer, or a stream of a display or an app running there.
- */
-export type HappyAgentPreviewKind = "web" | "screen";
-
 /** Where a preview stands. `closed` is final: a closed preview never opens again. */
 export type HappyAgentPreviewState = "starting" | "open" | "closed";
 
@@ -28,12 +22,6 @@ export type HappyAgentPreviewClosedReason =
     | "ended"
     | "failed";
 
-/** A web preview's page: a port of the agent's own computer and the path it opened. */
-export interface HappyAgentPreviewWeb {
-    readonly port: number;
-    readonly path: string;
-}
-
 /** A screen preview's source as its computer reported it. */
 export interface HappyAgentPreviewScreen {
     /** The display streamed (Linux, `:99`), or `null` for an app (macOS). */
@@ -45,22 +33,18 @@ export interface HappyAgentPreviewScreen {
 }
 
 /**
- * Something running on an agent's computer that the agent opened for people
+ * A display or an app on an agent's computer that the agent streams for people
  * to see. Only the agent starts one; anyone who can see the agent may view it.
  */
 export interface HappyAgentPreview {
     readonly id: HappyAgentPreviewId;
     readonly agentId: string;
     readonly computerId: string;
-    readonly kind: HappyAgentPreviewKind;
     readonly title: string;
     readonly state: HappyAgentPreviewState;
     /** `null` until the preview closes. */
     readonly closedReason: HappyAgentPreviewClosedReason | null;
-    /** Present exactly when `kind` is `web`. */
-    readonly web: HappyAgentPreviewWeb | null;
-    /** Present exactly when `kind` is `screen`. */
-    readonly screen: HappyAgentPreviewScreen | null;
+    readonly screen: HappyAgentPreviewScreen;
     readonly createdAt: number;
     readonly updatedAt: number;
     readonly closedAt: number | null;

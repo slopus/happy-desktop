@@ -852,10 +852,6 @@ export default translation<"zh-Hant", typeof en>()({
         hereCount: plural({ other: "{count} 人正在這裡" }),
         recentCount: plural({ other: "{count} 人最近來過" }),
     },
-    webPreview: {
-        path: "路徑",
-        title: "網頁預覽",
-    },
     workspaceLifecycle: {
         creatingTitle: "正在建立「{name}」",
         creatingBody:

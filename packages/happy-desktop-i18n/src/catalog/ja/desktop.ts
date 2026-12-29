@@ -31,7 +31,6 @@ export default translation<"ja", typeof en>()({
         proxyFailed: "Happy Agent のブラウザープロキシを開けませんでした。",
         updateForOwnProfile:
             "自分のブラウザープロファイルでリンクを開くには Happy をアップデートしてください。",
-        updateForPreviews: "プレビューを開くには Happy をアップデートしてください。",
         onlyLiveArtifactInline: "インラインで表示できるのはライブアーティファクトのみです。",
         tabNetworkEnded:
             "このタブのネットワークは終了し、エージェントは別のネットワークを使用しています。続けるには新しいタブを開いてください。",

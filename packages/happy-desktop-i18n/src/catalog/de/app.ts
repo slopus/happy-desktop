@@ -619,7 +619,6 @@ export default translation<"de", typeof en>()({
         title: "Vorschau",
         missing: "Diese Vorschau ist weg, oder du kannst ihren Agenten nicht mehr sehen.",
         unavailable: "Vorschau nicht verfügbar",
-        closed: "Diese Vorschau ist geschlossen",
         closedAgent: "Der zugehörige Agent hat diese Vorschau geschlossen.",
         closedArchived: "Der zugehörige Agent wurde archiviert.",
         closedComputerLeft: "Der zugehörige Agent hat den Computer verlassen, auf dem sie lief.",

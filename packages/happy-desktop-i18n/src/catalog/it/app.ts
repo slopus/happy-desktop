@@ -644,7 +644,6 @@ export default translation<"it", typeof en>()({
         title: "Anteprima",
         missing: "Questa anteprima non c'è più, oppure non puoi più vederne l'agente.",
         unavailable: "Anteprima non disponibile",
-        closed: "Questa anteprima è chiusa",
         closedAgent: "Il suo agente ha chiuso questa anteprima.",
         closedArchived: "Il suo agente è stato archiviato.",
         closedComputerLeft: "Il suo agente ha lasciato il computer su cui girava.",

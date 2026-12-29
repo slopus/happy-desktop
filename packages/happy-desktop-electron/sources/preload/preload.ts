@@ -254,8 +254,6 @@ const bridge: HappyDesktopBridge = {
     browserNetworkResolve: (target) => ipcRenderer.invoke(desktopIpc.browserNetworkResolve, target),
     browserNetworkProfileOpen: (network) =>
         ipcRenderer.invoke(desktopIpc.browserNetworkProfileOpen, network),
-    browserPreviewProfileOpen: (preview) =>
-        ipcRenderer.invoke(desktopIpc.browserPreviewProfileOpen, preview),
     browserLocalProfileOpen: () => ipcRenderer.invoke(desktopIpc.browserLocalProfileOpen),
     browserLocalDataClear: () => ipcRenderer.invoke(desktopIpc.browserLocalDataClear),
     guestFitMeasure: (guestId, previous) =>
