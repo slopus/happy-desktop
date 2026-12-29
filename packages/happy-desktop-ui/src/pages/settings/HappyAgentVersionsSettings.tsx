@@ -116,7 +116,12 @@ export function HappyAgentVersionsSettings(props: HappyAgentVersionsSettingsProp
     const serverShown = serverAgent || props.cluster !== undefined;
     const agent = props.agent;
     const words = t().settingsGeneral.versions;
-    const channelElement = useHappyAgentSettingElement("release-channel");
+    const channelElement = useHappyAgentSettingElement("release-channel", [
+        words.title,
+        words.channel,
+        words.channelDescription,
+        words.checkForUpdates,
+    ]);
     const agentRow = agent ? (
         <VersionRow
             line={agentLine(props)}
@@ -258,7 +263,7 @@ function VersionRow(props: {
     version: string | undefined;
 }) {
     const { line } = props;
-    const settingElement = useHappyAgentSettingElement(props.setting);
+    const settingElement = useHappyAgentSettingElement(props.setting, [props.name]);
     return (
         <Box
             className="happy-agent-versions__row"

@@ -402,6 +402,10 @@ export default translation<"es", typeof en>()({
         backTo: "Volver a {name}",
         backToSettings: "Volver a los ajustes",
         breadcrumb: "Ruta de navegación",
+        search: "Buscar en los ajustes",
+        openPage: "Abrir {name}",
+        nothingFound: "Ningún ajuste coincide con «{query}»",
+        nothingFoundDescription: "Prueba con otra palabra o abre una sección de la lista.",
     },
     skills: {
         unavailable: "Habilidades no disponibles",

@@ -388,6 +388,10 @@ export default translation<"ja", typeof en>()({
         backTo: "{name}に戻る",
         backToSettings: "設定に戻る",
         breadcrumb: "パンくずリスト",
+        search: "設定を検索",
+        openPage: "{name}を開く",
+        nothingFound: "「{query}」に一致する設定はありません",
+        nothingFoundDescription: "別の言葉で試すか、一覧からセクションを開いてください。",
     },
     skills: {
         unavailable: "スキルを取得できません",

@@ -360,6 +360,10 @@ export default translation<"zh-Hans", typeof en>()({
         backTo: "返回 {name}",
         backToSettings: "返回设置",
         breadcrumb: "导航路径",
+        search: "搜索设置",
+        openPage: "打开{name}",
+        nothingFound: "没有与“{query}”匹配的设置",
+        nothingFoundDescription: "换个词试试，或从列表中打开一个分类。",
     },
     skills: {
         unavailable: "技能不可用",

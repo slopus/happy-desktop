@@ -401,6 +401,10 @@ export default translation<"it", typeof en>()({
         backTo: "Torna a {name}",
         backToSettings: "Torna alle impostazioni",
         breadcrumb: "Percorso di navigazione",
+        search: "Cerca nelle impostazioni",
+        openPage: "Apri {name}",
+        nothingFound: "Nessuna impostazione corrisponde a “{query}”",
+        nothingFoundDescription: "Prova un'altra parola o apri una sezione dall'elenco.",
     },
     skills: {
         unavailable: "Skill non disponibili",

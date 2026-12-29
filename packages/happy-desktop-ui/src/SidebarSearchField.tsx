@@ -29,7 +29,12 @@ export interface SidebarSearchFieldProps {
     readonly onKeyDown: (event: ReactKeyboardEvent<HTMLInputElement>) => void;
     /** The highlighted result, so a screen reader follows the arrows. */
     readonly activeDescendant?: string;
-    readonly resultsId: string;
+    /** The list of results the arrows move through; absent where the field has none of its own. */
+    readonly resultsId?: string;
+    /** Takes focus as it is drawn. */
+    readonly autoFocus?: boolean;
+    /** What it searches is the page open beside it, as the sidebar's active row is. */
+    readonly active?: boolean;
     readonly inputRef?: Ref<HTMLInputElement>;
 }
 
@@ -39,23 +44,29 @@ export interface SidebarSearchFieldProps {
  * focuses it. What it finds is the sidebar's own business; this only edits.
  */
 export function SidebarSearchField({ inputRef, ...props }: SidebarSearchFieldProps) {
+    const listed = props.resultsId !== undefined;
     return (
-        <label className="happy-sidebar-search" data-happy-desktop-ui="sidebar-search-field">
+        <label
+            className="happy-sidebar-search"
+            data-active={props.active ? "" : undefined}
+            data-happy-desktop-ui="sidebar-search-field"
+        >
             <Icon className="happy-sidebar-search__icon" name="search" size={16} />
             <input
                 aria-activedescendant={props.activeDescendant}
-                aria-autocomplete="list"
+                aria-autocomplete={listed ? "list" : undefined}
                 aria-controls={props.resultsId}
-                aria-expanded={props.value !== ""}
+                aria-expanded={listed ? props.value !== "" : undefined}
                 aria-label={props.placeholder}
                 autoComplete="off"
+                autoFocus={props.autoFocus}
                 className="happy-sidebar-search__input"
                 data-happy-desktop-ui="sidebar-search-input"
                 onChange={(event) => props.onChange(event.currentTarget.value)}
                 onKeyDown={props.onKeyDown}
                 placeholder={props.placeholder}
                 ref={inputRef}
-                role="combobox"
+                role={listed ? "combobox" : "searchbox"}
                 spellCheck={false}
                 type="text"
                 value={props.value}

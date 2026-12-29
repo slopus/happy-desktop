@@ -15,6 +15,7 @@ import {
     HappyAgentProfilerSettings,
     HappyAgentProviderSettings,
     HappyAgentSecretSettings,
+    HappyAgentSettingsList,
     HappyAgentSettingsShell,
     HappyAgentStateSettings,
     HappyAgentSurfaceSettings,
@@ -82,24 +83,44 @@ const diagnosticsPath = () =>
     Promise.resolve("~/Library/Application Support/Happy/desktop/diagnostics/raw-state.txt");
 const WINDOW = { width: 1100, height: 760 } as const;
 
-/** One settings category in the settings window, at the review window size. */
-function Screen(props: { number: string; screen: string; id: string; children: ReactNode }) {
-    const category = categories.find((entry) => entry.id === props.id)!;
+/** Every setting in one list, here with General's drawn and the other pages opened from it. */
+const search = {
+    onOpen: noop,
+    list: (query: string) => (
+        <HappyAgentSettingsList
+            onPageOpen={noop}
+            pages={categories.map((category) => ({
+                category,
+                description: descriptions[category.id],
+                settings: category.id === "general" ? 27 : 0,
+                opens: category.id !== "general",
+            }))}
+            query={query}
+            settingsRender={() => <General />}
+        />
+    ),
+};
+
+/** One settings category, or the list of them all, in the settings window at the review size. */
+function Screen(props: { number: string; screen: string; id?: string; children?: ReactNode }) {
+    const label = categories.find((entry) => entry.id === props.id)?.label ?? "Search";
+    const description = props.id === undefined ? undefined : descriptions[props.id];
     return (
         <FullScreenSpecimen
-            detail={descriptions[props.id] ?? ""}
-            label={`Settings — ${category.label}`}
+            detail={description ?? "Every setting in one list, filtered by the search"}
+            label={`Settings — ${label}`}
             number={props.number}
             screen={props.screen}
             window={WINDOW}
         >
             <HappyAgentSettingsShell
-                activeCategoryId={props.id}
+                {...(props.id === undefined ? {} : { activeCategoryId: props.id })}
                 categories={categories}
-                description={descriptions[props.id]}
+                description={description}
                 onCategorySelect={noop}
                 onClose={noop}
-                title={category.label}
+                search={search}
+                title={label}
             >
                 {props.children}
             </HappyAgentSettingsShell>
@@ -182,6 +203,7 @@ export function HappyAgentSettingsFlowPage() {
             title="Happy Agent settings flow"
             width={WINDOW.width + 96}
         >
+            <Screen number="00" screen="00-search" />
             <Screen id="general" number="01" screen="01-general">
                 <General />
             </Screen>

@@ -1,0 +1,104 @@
+/*
+ * Every settings page one under another, filtered in place. A row that is not
+ * found carries `data-setting-hidden`; a block or page left with nothing to
+ * show goes with its rows, read from the rows themselves.
+ */
+
+/* The list holds the reader's place itself, in every engine alike. */
+.happy-agent-settings__body-viewport:has(.happy-agent-settings-list) {
+    overflow-anchor: none;
+}
+
+/* The pages stand where a page's own blocks do, a little further apart than
+   the blocks inside one. */
+.happy-agent-settings-list {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    gap: 40px;
+}
+
+.happy-agent-settings-list__page {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+/* A page's name, as the header band draws it on the page itself. */
+.happy-agent-settings-list__heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+/* The page's own column, with its blocks as far apart as there. */
+.happy-agent-settings-list__settings {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+}
+
+.happy-agent-settings-list [data-setting-hidden] {
+    display: none;
+}
+
+/* A block that holds no setting, such as a list of accounts, is the page's own
+   to show. A notice says why its settings are as they are, and stays; so does
+   what a page says while it has no settings yet. */
+.happy-agent-settings-list__settings:has([data-setting])
+    > :not(
+        .happy-banner,
+        .happy-agent-settings__notices,
+        [aria-modal],
+        [data-setting],
+        :has([data-setting], [aria-modal])
+    ),
+.happy-agent-settings-list__page:has([data-setting-page])
+    > .happy-agent-settings-list__settings:not(:has([data-setting])) {
+    display: none;
+}
+
+/* What the search left empty: a page, a block of one, and in a block whatever
+   stands beside its settings, but for what the analytics switch sends. */
+.happy-agent-settings-list[data-searching]
+    > .happy-agent-settings-list__page:not(
+        :has(:is([data-setting], [data-setting-page]):not([data-setting-hidden]))
+    ),
+.happy-agent-settings-list[data-searching]
+    :is(.happy-agent-settings-list__settings, .happy-agent-settings__section):not(
+        [data-setting],
+        :has([data-setting]:not([data-setting-hidden]))
+    ),
+.happy-agent-settings-list[data-searching]
+    .happy-agent-settings__section:not([data-setting])
+    .happy-agent-settings__group
+    > :not(
+        .happy-banner,
+        .happy-agent-settings__notices,
+        .happy-data-disclosure,
+        .happy-product-analytics-policy,
+        [data-setting],
+        :has([data-setting])
+    ) {
+    display: none;
+}
+
+.happy-agent-settings-list__empty {
+    display: none;
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 320px;
+}
+
+.happy-agent-settings-list[data-searching]:not(
+        :has(:is([data-setting], [data-setting-page]):not([data-setting-hidden]))
+    )
+    > .happy-agent-settings-list__empty {
+    display: flex;
+}

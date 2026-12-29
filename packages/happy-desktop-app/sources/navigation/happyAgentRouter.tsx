@@ -1020,16 +1020,11 @@ const blueprintRoute = createRoute({
     path: "/blueprint",
 });
 
+/** Every setting in one list, with its search: where Settings opens. */
 const settingsIndexRoute = createRoute({
+    component: HappyAgentSettingsRoute,
     getParentRoute: () => rootRoute,
     path: "/settings",
-    beforeLoad: () => {
-        throw redirect({
-            params: { section: HAPPY_AGENT_SETTINGS_DEFAULT_CATEGORY },
-            replace: true,
-            to: "/settings/$section",
-        });
-    },
 });
 
 /**
@@ -1790,12 +1785,7 @@ function HappyAgentWorkspaceLayout() {
                     to: "/chats/$happyAgentId/$groupId/file/$fileKind/$filePath",
                 });
             }}
-            onSettingsOpen={() =>
-                void navigate({
-                    params: { section: HAPPY_AGENT_SETTINGS_DEFAULT_CATEGORY },
-                    to: "/settings/$section",
-                })
-            }
+            onSettingsOpen={() => void navigate({ to: "/settings" })}
             {...(context.browserDataClear
                 ? {
                       onBrowserSettingsOpen: () =>
@@ -1913,6 +1903,10 @@ function HappyAgentSettingsRoute() {
                 router.history.settingsPagesTrim();
                 void navigate({ params: { section }, replace: true, to: "/settings/$section" });
             }}
+            onSearchOpen={() => {
+                router.history.settingsPagesTrim();
+                void navigate({ replace: true, to: "/settings" });
+            }}
             onClose={() => happyAgentRouterSettingsClose(router)}
             onPluginOpen={(pluginId, installationId) =>
                 void navigate(settingsPluginTo(pluginId, installationId))
@@ -1954,7 +1948,7 @@ function HappyAgentSettingsRoute() {
                       ? "compute"
                       : params.secretId !== undefined
                         ? "secrets"
-                        : (params.section ?? HAPPY_AGENT_SETTINGS_DEFAULT_CATEGORY)
+                        : params.section
             }
             settings={context.settings}
             {...(context.titleShimmer ? { titleShimmer: context.titleShimmer } : {})}

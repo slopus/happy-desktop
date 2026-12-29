@@ -446,7 +446,7 @@ function tabRoute(tab: HappyAgentClientToolTab, happyAgentId: string): HappyAgen
         case "activity":
             return { kind: "feed", happyAgentId };
         case "settings":
-            return { kind: "settingsSection", section: "general" };
+            return { kind: "settings" };
         case "artifacts":
         case "widgets":
         case "handbook":

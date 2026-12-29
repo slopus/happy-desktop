@@ -1,4 +1,5 @@
 import { t } from "happy-desktop-i18n";
+import { useState } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
@@ -49,6 +50,8 @@ export interface HappyAgentFileTierSettingsProps<TierId extends string = string>
 export function HappyAgentFileTierSettings<TierId extends string>(
     props: HappyAgentFileTierSettingsProps<TierId>,
 ) {
+    // The tiers already there as the page opened, none of which was just added.
+    const [opened] = useState(props.tiers);
     const canAdd = props.canAdd !== false;
     const words = t().settingsGeneral.fileTiers;
     return (
@@ -88,6 +91,8 @@ export function HappyAgentFileTierSettings<TierId extends string>(
                 <HappyAgentSettingsSection
                     description={words.inOrderDescription}
                     setting="file-tier-order"
+                    // Found with the row that adds one, which is then named here.
+                    settingWords={[words.tiers, words.tiersDescription]}
                     title={words.inOrder}
                 >
                     {props.tiers.map((tier, index) => (
@@ -109,7 +114,11 @@ export function HappyAgentFileTierSettings<TierId extends string>(
                                     aria-label={words.tierName({ number: String(index + 1) })}
                                     // A tier is added blank, and naming it
                                     // is the next thing anyone does.
-                                    autoFocus={tier.name === "" && tier.patterns.length === 0}
+                                    autoFocus={
+                                        tier.name === "" &&
+                                        tier.patterns.length === 0 &&
+                                        !opened.some(({ id }) => id === tier.id)
+                                    }
                                     className="happy-agent-file-tier__name"
                                     fullWidth
                                     onValueChange={(name) => props.onTierNameChange(tier.id, name)}

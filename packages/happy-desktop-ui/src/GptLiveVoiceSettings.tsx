@@ -124,6 +124,20 @@ export function GptLiveVoiceSettings(props: GptLiveVoiceSettingsProps) {
                 description={words.promptDescription}
                 rows="cards"
                 setting="voice-prompt"
+                // A model or speed that could not be saved is told of here.
+                settingWords={
+                    props.saveError
+                        ? [
+                              words.voiceController,
+                              words.changesApplyNextCall,
+                              words.model,
+                              words.controllerDescription,
+                              words.speedLabel,
+                              words.speedDefault,
+                              words.speedCost,
+                          ]
+                        : undefined
+                }
                 title={words.voicePrompt}
             >
                 <div className="happy-gpt-live-voice-settings__prompt">

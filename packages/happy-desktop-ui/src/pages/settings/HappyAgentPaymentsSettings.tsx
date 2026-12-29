@@ -1,4 +1,5 @@
 import { t } from "happy-desktop-i18n";
+import { useState } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
@@ -89,6 +90,7 @@ export interface HappyAgentPaymentsSettingsProps {
  * subscription renewals directly from the credit balance.
  */
 export function HappyAgentPaymentsSettings(props: HappyAgentPaymentsSettingsProps) {
+    const [openedOn] = useState(props.topUp.selected);
     const words = t().settingsAccess.payments;
     if (props.loading)
         return (
@@ -158,7 +160,8 @@ export function HappyAgentPaymentsSettings(props: HappyAgentPaymentsSettingsProp
                             {topUp.selected === "custom" ? (
                                 <TextField
                                     aria-label={words.amount}
-                                    autoFocus
+                                    // Choosing another amount leads on to typing it.
+                                    autoFocus={openedOn !== "custom"}
                                     className="happy-agent-payments__amount"
                                     leadingText={topUp.symbol}
                                     onSubmit={props.onTopUp}

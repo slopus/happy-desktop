@@ -52,7 +52,10 @@ export function FormRow(props: FormRowProps) {
         "setting",
         "style",
     ]);
-    const settingElement = useHappyAgentSettingElement(local.setting);
+    const settingElement = useHappyAgentSettingElement(local.setting, [
+        local.label,
+        local.description,
+    ]);
     const layout = () => local.layout ?? "inline";
     const align = () => local.align ?? "center";
     const text = (

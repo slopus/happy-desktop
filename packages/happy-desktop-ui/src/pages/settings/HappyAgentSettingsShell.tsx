@@ -1,5 +1,12 @@
 import { t } from "happy-desktop-i18n";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+    startTransition,
+    useContext,
+    useRef,
+    useState,
+    useSyncExternalStore,
+    type ReactNode,
+} from "react";
 import { APP_SHELL_SIDEBAR_DEFAULT_WIDTH, AppShell } from "../../AppShell";
 import { Box } from "../../Box";
 import { Icon, type IconName } from "../../Icon";
@@ -12,7 +19,9 @@ import {
     useHappyAgentSettingElement,
     type HappyAgentLinkedSetting,
 } from "../../happyAgentSettingLink";
+import { HappyAgentSettingSearchContext } from "../../happyAgentSettingSearch";
 import { Sidebar, type SidebarSection } from "../../Sidebar";
+import { SidebarSearchField, SidebarSearchLauncher } from "../../SidebarSearchField";
 
 export interface HappyAgentSettingsCategory {
     readonly id: string;
@@ -29,9 +38,20 @@ export interface HappyAgentSettingsCategory {
 }
 
 export type HappyAgentSettingsShellProps = {
-    activeCategoryId: string;
+    /** The open category. Absent while the page is `search`'s list of them all. */
+    activeCategoryId?: string;
     categories: readonly HappyAgentSettingsCategory[];
-    children: ReactNode;
+    /** The open category's body. */
+    children?: ReactNode;
+    /**
+     * The search at the top of the category column. Its page is every setting
+     * the reader has, as `HappyAgentSettingsList`, filtered by the words typed;
+     * from a category's page the field opens it.
+     */
+    search?: {
+        readonly onOpen: () => void;
+        readonly list: (query: string) => ReactNode;
+    };
     /** The open category's own subtitle, shown under its title. */
     description?: string;
     /**
@@ -114,16 +134,49 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
     const narrow = useSyncExternalStore(narrowSubscribe, narrowRead, narrowServer);
     const single = props.panes === "single" || (narrow && props.windowControls !== true);
     const [categoriesShown, setCategoriesShown] = useState(props.defaultCategoriesShown ?? false);
+    const words = t().settingsGeneral.shell;
+    const search = props.activeCategoryId === undefined ? props.search : undefined;
+    const [query, setQuery] = useState("");
+    // The words the list is filtered by, a moment behind those in the field.
+    const [applied, setApplied] = useState("");
+    const applying = useRef<number>(undefined);
+    // The list opens whole each time.
+    if (!search && (query !== "" || applied !== "")) {
+        setQuery("");
+        setApplied("");
+    }
+    const queryChange = (value: string): void => {
+        setQuery(value);
+        window.clearTimeout(applying.current);
+        applying.current = window.setTimeout(
+            () => startTransition(() => setApplied(value)),
+            SEARCH_DELAY_MS,
+        );
+    };
+    const searchField = (
+        <SidebarSearchField
+            active
+            autoFocus
+            onChange={queryChange}
+            onKeyDown={(event) => {
+                // The first Escape empties the field; the next leaves settings.
+                if (event.key !== "Escape" || query === "") return;
+                event.preventDefault();
+                queryChange("");
+            }}
+            placeholder={words.search}
+            value={query}
+        />
+    );
     // A single pane leads back to the categories from a category's own page.
     const back = props.onBack ?? (single ? (): void => setCategoriesShown(true) : undefined);
-    const words = t().settingsGeneral.shell;
     const backLabel = props.onBack
         ? words.backTo({ name: categoryLabel(props) })
         : words.backToSettings;
     const tile = (
         <IconTile
             className="happy-agent-settings__heading-tile"
-            icon={activeCategory(props)?.icon ?? "settings"}
+            icon={search ? "search" : (activeCategory(props)?.icon ?? "settings")}
             size="small"
             tone={activeCategory(props)?.tone ?? "gray"}
         />
@@ -132,7 +185,26 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
     // picture, Escape and the window's Back leave it too.
     const sidebar = (
         <Sidebar
-            activeItemId={props.activeCategoryId}
+            activeItemId={props.activeCategoryId ?? ""}
+            {...(props.search
+                ? {
+                      bodyLeading: (
+                          <Box className="happy-agent-settings__search">
+                              {search && !single ? (
+                                  searchField
+                              ) : (
+                                  <SidebarSearchLauncher
+                                      onOpen={() => {
+                                          setCategoriesShown(false);
+                                          if (!search) props.search?.onOpen();
+                                      }}
+                                      placeholder={words.search}
+                                  />
+                              )}
+                          </Box>
+                      ),
+                  }
+                : {})}
             onBack={props.onClose}
             onItemSelect={(id) => {
                 setCategoriesShown(false);
@@ -249,6 +321,9 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
                     </button>
                 ) : null}
             </PanelHeader>
+            {search && single ? (
+                <Box className="happy-agent-settings__search">{searchField}</Box>
+            ) : null}
             {props.body === "fill" ? (
                 <Box
                     className="happy-agent-settings__body happy-agent-settings__body--fill"
@@ -260,10 +335,14 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
                 <ScrollArea
                     className="happy-agent-settings__body"
                     data-happy-desktop-ui="happy-agent-settings-body"
+                    // The list and a page each open at their own top.
+                    key={search ? "list" : "page"}
                     viewportClassName="happy-agent-settings__body-viewport"
                 >
                     <HappyAgentLinkedSettingContext.Provider value={props.linkedSetting}>
-                        <Box className="happy-agent-settings__content">{props.children}</Box>
+                        <Box className="happy-agent-settings__content">
+                            {search ? search.list(applied) : props.children}
+                        </Box>
                     </HappyAgentLinkedSettingContext.Provider>
                 </ScrollArea>
             )}
@@ -298,6 +377,9 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
  * page closes first, and settings stays.
  */
 const SETTINGS_ESCAPE_OWNERS = '[aria-modal="true"], dialog[open], [role="menu"], [role="listbox"]';
+
+/** How long after the last key the list is filtered. */
+const SEARCH_DELAY_MS = 120;
 
 /** A page as narrow as a phone, where settings shows one pane at a time. */
 const NARROW_QUERY = "(max-width: 599px)";
@@ -373,12 +455,20 @@ export interface HappyAgentSettingsSectionProps {
     title?: string;
     /** The one setting this whole block is, by its stable ID, where it is no list of rows. */
     setting?: HappyAgentSettingId;
+    /** What else a search finds that setting by: the words of others that show their outcome in it. */
+    settingWords?: readonly (string | undefined)[];
 }
 
 /** One block of settings rows inside a category body, titled or not: a heading over its group. */
 export function HappyAgentSettingsSection(props: HappyAgentSettingsSectionProps) {
-    const settingElement = useHappyAgentSettingElement(props.setting);
-    return (
+    const settingElement = useHappyAgentSettingElement(props.setting, [
+        props.title,
+        props.description,
+        ...(props.settingWords ?? []),
+    ]);
+    // In a search, the block's own name finds the settings in it too.
+    const search = useContext(HappyAgentSettingSearchContext);
+    const section = (
         <section
             className="happy-agent-settings__section"
             data-happy-desktop-ui="happy-agent-settings-section"
@@ -412,6 +502,14 @@ export function HappyAgentSettingsSection(props: HappyAgentSettingsSectionProps)
                 <HappyAgentSettingsGroup>{props.children}</HappyAgentSettingsGroup>
             )}
         </section>
+    );
+    if (search === undefined || props.title === undefined) return section;
+    return (
+        <HappyAgentSettingSearchContext.Provider
+            value={{ ...search, sections: [...search.sections, props.title] }}
+        >
+            {section}
+        </HappyAgentSettingSearchContext.Provider>
     );
 }
 

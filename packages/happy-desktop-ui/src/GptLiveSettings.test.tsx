@@ -130,6 +130,7 @@ it("keeps one Voice calls switch on the Voice page that moves the experiment wit
                     for (const listener of listeners) listener();
                 }}
                 onClose={() => {}}
+                onSearchOpen={() => undefined}
                 section={section}
                 settings={settings}
             />

@@ -357,6 +357,7 @@
 }
 
 .happy-sidebar-search {
+    box-sizing: border-box;
     display: flex;
     flex: 1;
     align-items: center;
@@ -379,6 +380,11 @@
 .happy-sidebar-search:focus-within {
     background: var(--groupped-background);
     box-shadow: inset 0 0 0 1px var(--divider);
+}
+
+/* The page open beside it is its own, so it is filled as the active row is. */
+.happy-sidebar-search[data-active] {
+    background: var(--surface-selected);
 }
 
 /* The 16px glass centred in the faces' 20px lane. */

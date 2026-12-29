@@ -361,6 +361,10 @@ export default translation<"zh-Hant", typeof en>()({
         backTo: "返回 {name}",
         backToSettings: "返回設定",
         breadcrumb: "導覽路徑",
+        search: "搜尋設定",
+        openPage: "打開{name}",
+        nothingFound: "沒有符合「{query}」的設定",
+        nothingFoundDescription: "換個詞試試，或從列表中打開一個分類。",
     },
     skills: {
         unavailable: "無法取得技能",

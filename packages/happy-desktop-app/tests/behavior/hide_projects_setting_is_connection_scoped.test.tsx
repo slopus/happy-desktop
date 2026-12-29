@@ -49,6 +49,7 @@ it("queues Hide projects for the host connection while it is offline", () => {
             }}
             onCategorySelect={() => {}}
             onClose={() => {}}
+            onSearchOpen={() => undefined}
             projectsVisibility={projectsVisibility}
             section="general"
             settings={settings}

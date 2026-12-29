@@ -377,6 +377,10 @@ export default translation<"ko", typeof en>()({
         backTo: "{name}(으)로 돌아가기",
         backToSettings: "설정으로 돌아가기",
         breadcrumb: "탐색 경로",
+        search: "설정 검색",
+        openPage: "{name} 열기",
+        nothingFound: "‘{query}’와 일치하는 설정이 없습니다",
+        nothingFoundDescription: "다른 단어로 검색하거나 목록에서 섹션을 여세요.",
     },
     skills: {
         unavailable: "스킬을 불러올 수 없음",

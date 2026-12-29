@@ -383,6 +383,10 @@ export default source({
         backTo: "Back to {name}",
         backToSettings: "Back to settings",
         breadcrumb: "Breadcrumb",
+        search: "Search settings",
+        openPage: "Open {name}",
+        nothingFound: "No settings match “{query}”",
+        nothingFoundDescription: "Try another word, or open a section from the list.",
     },
     skills: {
         unavailable: "Skills unavailable",

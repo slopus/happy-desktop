@@ -403,6 +403,10 @@ export default translation<"fr", typeof en>()({
         backTo: "Retour à {name}",
         backToSettings: "Retour aux réglages",
         breadcrumb: "Fil d’Ariane",
+        search: "Rechercher dans les réglages",
+        openPage: "Ouvrir {name}",
+        nothingFound: "Aucun réglage ne correspond à « {query} »",
+        nothingFoundDescription: "Essayez un autre mot ou ouvrez une section de la liste.",
     },
     skills: {
         unavailable: "Compétences indisponibles",

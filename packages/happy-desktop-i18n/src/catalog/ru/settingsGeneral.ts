@@ -410,6 +410,10 @@ export default translation<"ru", typeof en>()({
         backTo: "Назад: {name}",
         backToSettings: "Назад к настройкам",
         breadcrumb: "Навигационная цепочка",
+        search: "Поиск по настройкам",
+        openPage: "Открыть «{name}»",
+        nothingFound: "Нет настроек по запросу «{query}»",
+        nothingFoundDescription: "Попробуйте другое слово или откройте раздел из списка.",
     },
     skills: {
         unavailable: "Навыки недоступны",

@@ -408,6 +408,10 @@ export default translation<"pl", typeof en>()({
         backTo: "Wróć do: {name}",
         backToSettings: "Wróć do ustawień",
         breadcrumb: "Ścieżka nawigacji",
+        search: "Szukaj w ustawieniach",
+        openPage: "Otwórz: {name}",
+        nothingFound: "Brak ustawień pasujących do „{query}”",
+        nothingFoundDescription: "Spróbuj innego słowa albo otwórz sekcję z listy.",
     },
     skills: {
         unavailable: "Umiejętności niedostępne",

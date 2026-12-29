@@ -87,6 +87,7 @@ it("shows Voice settings while calls are off and moves the experiment with the o
                 view.rerender(screen());
             }}
             onClose={() => {}}
+            onSearchOpen={() => undefined}
             section={section}
             settings={settings}
         />

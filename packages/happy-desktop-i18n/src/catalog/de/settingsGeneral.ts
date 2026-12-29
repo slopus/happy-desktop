@@ -396,6 +396,11 @@ export default translation<"de", typeof en>()({
         backTo: "Zurück zu {name}",
         backToSettings: "Zurück zu den Einstellungen",
         breadcrumb: "Navigationspfad",
+        search: "Einstellungen durchsuchen",
+        openPage: "{name} öffnen",
+        nothingFound: "Keine Einstellungen für „{query}“",
+        nothingFoundDescription:
+            "Versuche ein anderes Wort oder öffne einen Bereich aus der Liste.",
     },
     skills: {
         unavailable: "Skills nicht verfügbar",

@@ -409,6 +409,10 @@ export default translation<"ca", typeof en>()({
         backTo: "Torna a {name}",
         backToSettings: "Torna a la configuració",
         breadcrumb: "Ruta de navegació",
+        search: "Cerca a la configuració",
+        openPage: "Obre {name}",
+        nothingFound: "Cap opció coincideix amb «{query}»",
+        nothingFoundDescription: "Prova una altra paraula o obre una secció de la llista.",
     },
     skills: {
         unavailable: "Habilitats no disponibles",

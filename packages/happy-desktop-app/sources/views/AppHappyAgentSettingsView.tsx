@@ -177,6 +177,8 @@ import {
     HappyAgentProfilerSettings,
     HappyAgentProfileSettings,
     HappyAgentSecretSettings,
+    HAPPY_AGENT_SETTING_IDS,
+    HappyAgentSettingsList,
     HappyAgentSettingsShell,
     type HappyAgentLinkedSetting,
     type HappyAgentSettingId,
@@ -390,6 +392,18 @@ const EXPERIMENT_SETTINGS: Readonly<
     inbox: "inbox",
     genuiFormsPreview: "genui-forms-preview",
 };
+
+/**
+ * How many settings of its own each category draws in the list of all of them.
+ * Instructions is an editor, so it opens instead, as a page of none does.
+ */
+function settingsListed(id: string): number {
+    if (id === "instructions") return 0;
+    return HAPPY_AGENT_SETTING_IDS[id as keyof typeof HAPPY_AGENT_SETTING_IDS]?.length ?? 0;
+}
+
+/** Categories that hold more than the settings the list draws of them. */
+const LISTED_IN_PART: ReadonlySet<string> = new Set(["devices", "providers", "payments", "debug"]);
 
 /** The Admin group's categories, listed and opened only for a server's owners. */
 const ADMIN_CATEGORIES: ReadonlySet<string> = new Set(["administration", "danger"]);
@@ -794,6 +808,8 @@ export interface AppHappyAgentSettingsViewProps {
     linkedSetting?: HappyAgentLinkedSetting;
     onClose(): void;
     onCategorySelect(id: string): void;
+    /** Opens the list of every setting, with its search. */
+    onSearchOpen(): void;
     /** Opens a person's profile on a Happy Cloud server. */
     onUserProfileOpen?(happyAgentId: string, userId: string): void;
     /** Opens one plugin of this window's Happy Agent, where it is set up and connected. */
@@ -815,7 +831,10 @@ export interface AppHappyAgentSettingsViewProps {
     /** The Happy Cloud secret open inside Secrets, when the address names one. */
     clusterSecretId?: string;
     platform?: "desktop" | "web";
-    section: string;
+    /** The open category; absent on the list of every setting. */
+    section?: string;
+    /** Draws the category's settings alone, for that list. */
+    listed?: boolean;
     settings: HappyAgentSettingsStore;
     /** Window-local preference for animated activity titles. */
     titleShimmer?: TitleShimmerStore;
@@ -939,22 +958,6 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         paymentsStore ?? happyAgentPaymentsStoreNoop,
         props.section === "payments",
     );
-    // Subscribing is what starts the read, so the instructions are asked for
-    // only while this window is open, and only once however often it is.
-    // Happy Cloud lists no Instructions, so nothing reads them there.
-    const instructionsStore = happyCloud ? undefined : host?.session?.instructions;
-    const instructions = useSyncExternalStore(
-        instructionsStore?.subscribe ?? noSubscribe,
-        instructionsStore?.get ?? instructionsUnavailable,
-        instructionsStore?.get ?? instructionsUnavailable,
-    );
-    // Likewise its security policy, the Instructions category's other document.
-    const securityPolicyStore = happyCloud ? undefined : host?.session?.securityPolicy;
-    const securityPolicy = useSyncExternalStore(
-        securityPolicyStore?.subscribe ?? noSubscribe,
-        securityPolicyStore?.get ?? securityPolicyUnavailable,
-        securityPolicyStore?.get ?? securityPolicyUnavailable,
-    );
     // The reader's sidebar preferences kept with their account, where the server keeps them.
     const sidebarSettingsStore = host?.session?.sidebarSettings?.();
     const sidebarSettings = useSyncExternalStore(
@@ -1000,24 +1003,43 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         (surfaceSupport.hostSystemMonitor === "supported" ||
             surfaceSupport.systemMonitors === "supported");
     const section =
-        happyAgentSettingsCategoryAvailable(props.section, happyCloud) &&
-        !(ADMIN_CATEGORIES.has(props.section) && adminAbsent) &&
-        !(props.section === "administration" && onboardingAbsent) &&
-        !(props.section === "payments" && paymentsAbsent) &&
-        !(props.section === "plugins" && pluginsStore === undefined) &&
-        !(props.section === "skills" && skills.support === "unsupported") &&
-        !(props.section === "policies" && host?.session?.policies?.() === undefined) &&
-        !(props.section === "teams" && host?.session?.cloudTeams?.() === undefined) &&
-        !(props.section === "devices" && host?.session?.cloudDevices?.() === undefined) &&
-        !(props.section === "members" && membersStore === undefined) &&
-        !(props.section === "repositories" && host?.session?.repositories?.() === undefined) &&
-        !(props.section === "compute" && host?.session?.compute?.() === undefined) &&
-        !(props.section === "tunnels" && host?.session?.tunnels?.() === undefined) &&
-        !(props.section === "system-monitor" && !systemMonitorShown) &&
-        !(props.section === "browser" && props.browserDataClear === undefined)
+        props.section === undefined ||
+        (happyAgentSettingsCategoryAvailable(props.section, happyCloud) &&
+            !(ADMIN_CATEGORIES.has(props.section) && adminAbsent) &&
+            !(props.section === "administration" && onboardingAbsent) &&
+            !(props.section === "payments" && paymentsAbsent) &&
+            !(props.section === "plugins" && pluginsStore === undefined) &&
+            !(props.section === "skills" && skills.support === "unsupported") &&
+            !(props.section === "policies" && host?.session?.policies?.() === undefined) &&
+            !(props.section === "teams" && host?.session?.cloudTeams?.() === undefined) &&
+            !(props.section === "devices" && host?.session?.cloudDevices?.() === undefined) &&
+            !(props.section === "members" && membersStore === undefined) &&
+            !(props.section === "repositories" && host?.session?.repositories?.() === undefined) &&
+            !(props.section === "compute" && host?.session?.compute?.() === undefined) &&
+            !(props.section === "tunnels" && host?.session?.tunnels?.() === undefined) &&
+            !(props.section === "system-monitor" && !systemMonitorShown) &&
+            !(props.section === "browser" && props.browserDataClear === undefined))
             ? props.section
             : HAPPY_AGENT_SETTINGS_DEFAULT_CATEGORY;
-    const stateOpen = section === "debug";
+    // The list leaves out the raw state, which reads every store there is.
+    const stateOpen = section === "debug" && !props.listed;
+    // Subscribing is what starts the read, so the instructions are asked for
+    // only while their category (or raw Dev Tools state) is on screen.
+    // Happy Cloud lists no Instructions, so nothing reads them there.
+    const instructionsOpen = !happyCloud && (section === "instructions" || stateOpen);
+    const instructionsStore = instructionsOpen ? host?.session?.instructions : undefined;
+    const instructions = useSyncExternalStore(
+        instructionsStore?.subscribe ?? noSubscribe,
+        instructionsStore?.get ?? instructionsUnavailable,
+        instructionsStore?.get ?? instructionsUnavailable,
+    );
+    // Likewise its security policy, the Instructions category's other document.
+    const securityPolicyStore = instructionsOpen ? host?.session?.securityPolicy : undefined;
+    const securityPolicy = useSyncExternalStore(
+        securityPolicyStore?.subscribe ?? noSubscribe,
+        securityPolicyStore?.get ?? securityPolicyUnavailable,
+        securityPolicyStore?.get ?? securityPolicyUnavailable,
+    );
     const repositoriesStore = host?.session?.repositories?.();
     const computeStore = host?.session?.compute?.();
     const tunnelsStore = host?.session?.tunnels?.();
@@ -1395,7 +1417,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         consoleWatchStore.get,
         consoleWatchStore.get,
     );
-    const debugLogStore = section === "debug" ? host?.session?.debugLog : undefined;
+    const debugLogStore = stateOpen ? host?.session?.debugLog : undefined;
     const debugLog = useSyncExternalStore(
         debugLogStore?.subscribe ?? noSubscribe,
         debugLogStore?.get ?? debugLogEmpty,
@@ -1495,7 +1517,28 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         categories.find((category) => category.id === section)?.label ?? t().common.word.settings;
     // The shell every category stands in.
     const shell = {
-        activeCategoryId: section,
+        ...(section === undefined ? {} : { activeCategoryId: section }),
+        search: {
+            onOpen: props.onSearchOpen,
+            list: (query: string) => (
+                <HappyAgentSettingsList
+                    onPageOpen={props.onCategorySelect}
+                    pages={categories.map((category) => {
+                        const settings = settingsListed(category.id);
+                        return {
+                            category,
+                            description: settingsCategoryWords(category.id)?.description,
+                            settings,
+                            opens: settings === 0 || LISTED_IN_PART.has(category.id),
+                        };
+                    })}
+                    query={query}
+                    settingsRender={(id) => (
+                        <AppHappyAgentSettingsView {...props} listed section={id} />
+                    )}
+                />
+            ),
+        },
         ...(settingsShares !== undefined && settingsPage !== undefined && !subpageHeading
             ? {
                   trailing: (
@@ -1537,30 +1580,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             ? { linkedSetting: props.linkedSetting }
             : {}),
     };
-    const page = (
-        <HappyAgentSettingsShell
-            {...shell}
-            {...(pluginHeading?.titleInBody && subpageHeading === pluginHeading
-                ? { titleInBody: true }
-                : {})}
-            description={
-                subpageHeading
-                    ? subpageHeading.description
-                    : section === "secrets" && happyCloud
-                      ? t().app.settings.secretsCloudDescription
-                      : section === "payments" && payments.subscriptions
-                        ? payments.available
-                            ? t().app.settings.paymentsSubscriptionsDescription
-                            : t().app.settings.subscriptionsOnlyDescription
-                        : settingsCategoryWords(section)?.description
-            }
-            title={
-                skillHeading?.title ??
-                subpageHeading?.title ??
-                categories.find((category) => category.id === section)?.label ??
-                t().common.word.settings
-            }
-        >
+    const body = (
+        <>
             {section === "experimental" ? (
                 <HappyAgentExperimentalSettings
                     features={[
@@ -1796,40 +1817,44 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                 </>
             ) : section === "debug" ? (
                 <>
-                    <HappyAgentStateSettings
-                        {...(debug.supported
-                            ? {
-                                  onPathWrite: (text: string) =>
-                                      debugStore.diagnosticsWrite("raw-state", text),
-                              }
-                            : {})}
-                        documents={stateDocuments({
-                            appearance,
-                            cloud,
-                            experiments,
-                            happyIntegration,
-                            instructions,
-                            models,
-                            profile,
-                            providers,
-                            secrets: happyCloud ? clusterSecrets : secrets,
-                            securityPolicy,
-                            settings,
-                            titleShimmer,
-                            usage,
-                            windowState,
-                        })}
-                    />
-                    <HappyAgentDebugLogPanel
-                        {...(debug.supported
-                            ? {
-                                  onPathWrite: (text: string) =>
-                                      debugStore.diagnosticsWrite("state-log", text),
-                              }
-                            : {})}
-                        discardedEntries={debugLog.discardedEntries}
-                        entries={debugLog.entries}
-                    />
+                    {stateOpen ? (
+                        <>
+                            <HappyAgentStateSettings
+                                {...(debug.supported
+                                    ? {
+                                          onPathWrite: (text: string) =>
+                                              debugStore.diagnosticsWrite("raw-state", text),
+                                      }
+                                    : {})}
+                                documents={stateDocuments({
+                                    appearance,
+                                    cloud,
+                                    experiments,
+                                    happyIntegration,
+                                    instructions,
+                                    models,
+                                    profile,
+                                    providers,
+                                    secrets: happyCloud ? clusterSecrets : secrets,
+                                    securityPolicy,
+                                    settings,
+                                    titleShimmer,
+                                    usage,
+                                    windowState,
+                                })}
+                            />
+                            <HappyAgentDebugLogPanel
+                                {...(debug.supported
+                                    ? {
+                                          onPathWrite: (text: string) =>
+                                              debugStore.diagnosticsWrite("state-log", text),
+                                      }
+                                    : {})}
+                                discardedEntries={debugLog.discardedEntries}
+                                entries={debugLog.entries}
+                            />
+                        </>
+                    ) : null}
                     <HappyAgentDebugSettings
                         daemon={debug.daemon}
                         daemonConnected={debug.daemonConnected}
@@ -2844,6 +2869,36 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                     ) : null}
                 </>
             )}
+        </>
+    );
+    if (props.listed) return body;
+    const page = (
+        <HappyAgentSettingsShell
+            {...shell}
+            {...(pluginHeading?.titleInBody && subpageHeading === pluginHeading
+                ? { titleInBody: true }
+                : {})}
+            description={
+                subpageHeading
+                    ? subpageHeading.description
+                    : section === "secrets" && happyCloud
+                      ? t().app.settings.secretsCloudDescription
+                      : section === "payments" && payments.subscriptions
+                        ? payments.available
+                            ? t().app.settings.paymentsSubscriptionsDescription
+                            : t().app.settings.subscriptionsOnlyDescription
+                        : section && settingsCategoryWords(section)?.description
+            }
+            title={
+                skillHeading?.title ??
+                subpageHeading?.title ??
+                (section === undefined
+                    ? t().common.action.search
+                    : (categories.find((category) => category.id === section)?.label ??
+                      t().common.word.settings))
+            }
+        >
+            {body}
         </HappyAgentSettingsShell>
     );
     return (

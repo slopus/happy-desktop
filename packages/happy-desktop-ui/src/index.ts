@@ -1559,6 +1559,11 @@ export {
     type HappyAgentSettingsShellProps,
 } from "./pages/settings/HappyAgentSettingsShell";
 export {
+    HappyAgentSettingsList,
+    type HappyAgentSettingsListPage,
+    type HappyAgentSettingsListProps,
+} from "./pages/settings/HappyAgentSettingsList";
+export {
     HappyAgentTaskSettings,
     type HappyAgentTaskSettingsProps,
 } from "./pages/settings/HappyAgentTaskSettings";
