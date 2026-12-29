@@ -1,4 +1,6 @@
 import { createStore } from "zustand/vanilla";
+import type { UserSharedEnvironment } from "happy-desktop-client";
+import { userEnvironmentRead } from "../location/userEnvironmentRead.js";
 import type { UserError } from "../types.js";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
@@ -42,6 +44,11 @@ export interface HappyAgentUserProfile {
      */
     readonly tokens: Readonly<Record<HappyAgentUserProfileUsageWindow, number>> | null;
     readonly recentTasks: readonly HappyAgentUserProfileTask[];
+    /**
+     * The device they were last active on, its time zone and languages, and where it is; absent
+     * where the server does not say. Coordinates are only ever the reader's own.
+     */
+    readonly environment?: UserSharedEnvironment;
 }
 
 export interface HappyAgentUserProfileSnapshot {
@@ -69,6 +76,10 @@ export interface HappyAgentUserProfileStoreDeps {
     readonly request: HappyCloudRequest;
     /** Where the server serves photos from. */
     readonly endpoint: string;
+    /** Whether the server says `capabilities.userLocation`; without it no environment is shown. */
+    readonly environmentOffered?: () => boolean;
+    /** Whether the profile is the reader's own, the only one whose coordinates are kept. */
+    readonly self?: () => boolean;
 }
 
 const PROFILE_POLL_INTERVAL_MS = 5_000;
@@ -137,6 +148,10 @@ export function happyAgentUserProfileStoreCreate(
         const teamRole = stringOf(user?.teamRole);
         const recent = Array.isArray(body?.recentTasks) ? body.recentTasks : [];
         const previous = store.getState().profile?.recentTasks ?? [];
+        const environment =
+            deps.environmentOffered?.() === true
+                ? userEnvironmentRead(body?.environment, deps.self?.() === true)
+                : undefined;
         return {
             id: deps.userId,
             name: typeof user?.name === "string" ? user.name : "",
@@ -171,6 +186,7 @@ export function happyAgentUserProfileStoreCreate(
                     return projected ? [projected] : [];
                 }),
             ),
+            ...(environment === undefined ? {} : { environment }),
         };
     };
 

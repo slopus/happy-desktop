@@ -299,6 +299,17 @@ export default translation<"de", typeof en>()({
         notSavedOff:
             "Analysen sind in diesem Fenster aus, aber Happy konnte das nicht speichern, daher sind sie nach einem Neustart vielleicht wieder an. Schalte sie noch einmal um.",
     },
+    location: {
+        title: "Standort",
+        profile: "Meinen Standort im Profil zeigen",
+        profileDescription: "Das Team sieht Stadt oder Land, nie die Koordinaten.",
+        device: "Gerätestandort teilen",
+        deviceDescription:
+            "Dein ungefährer Standort, nur bei geöffneter App gelesen. Agenten erfahren ihn nicht. Artefakte und Spaces, die du öffnest, können ihn lesen. Gilt für diesen Server auf diesem Gerät.",
+        deviceDenied:
+            "Das Teilen ist aus, weil das System Happy den Standort dieses Geräts nicht lesen lässt. Erlaube es in den Datenschutzeinstellungen des Systems und schalte das Teilen dann ein.",
+        deviceUnavailable: "Dieses Gerät konnte seinen Standort nicht bestimmen.",
+    },
     profile: {
         unavailable: "Profil nicht verfügbar",
         reading: "Profil wird geladen…",

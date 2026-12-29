@@ -700,6 +700,12 @@ export default translation<"es", typeof en>()({
         viewerUnavailable: "El visor de artefactos no está disponible en este servidor.",
     },
     profile: {
+        localTime: "Hora local",
+        languages: "Idiomas",
+        lastDevice: "Último dispositivo",
+        location: "Ubicación",
+        coordinates: "Coordenadas",
+        about: "Dónde y cuándo",
         title: "Perfil",
         unavailable: "Perfil no disponible",
         reading: "Leyendo el perfil…",

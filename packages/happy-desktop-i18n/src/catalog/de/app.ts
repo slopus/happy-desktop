@@ -628,6 +628,11 @@ export default translation<"de", typeof en>()({
         closePreview: "Vorschau schließen",
     },
     profile: {
+        cityCountry: "{city}, {country}",
+        placeNetwork: "{place} (aus dem Netzwerk geschätzt)",
+        placeDevice: "{place} (vom Gerät)",
+        placeDeviceWithin: "{place}, im Umkreis von {distance} (vom Gerät)",
+        deviceWithin: "Im Umkreis von {distance} (vom Gerät)",
         archivedAgo: "Archiviert · {ago}",
         workingAgo: "Arbeitet · {ago}",
         never: "Nie",

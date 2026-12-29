@@ -270,6 +270,17 @@ export default translation<"zh-Hans", typeof en>()({
         notSavedOff:
             "此窗口中已关闭分析，但 Happy 无法保存该设置，因此重启后可能会重新开启。请再切换一次。",
     },
+    location: {
+        title: "位置",
+        profile: "在个人资料中显示我的位置",
+        profileDescription: "团队成员只能看到城市或国家/地区，看不到坐标。",
+        device: "共享设备位置",
+        deviceDescription:
+            "你的大致位置，仅在应用打开时读取。不会告知智能体。你打开的产物和空间 可以读取。仅适用于此设备上的此服务器。",
+        deviceDenied:
+            "共享已关闭，因为系统不允许 Happy 读取此设备的位置。请在系统隐私设置中允许，然后重新开启共享。",
+        deviceUnavailable: "此设备无法确定自己的位置。",
+    },
     profile: {
         unavailable: "个人资料不可用",
         reading: "正在读取个人资料…",

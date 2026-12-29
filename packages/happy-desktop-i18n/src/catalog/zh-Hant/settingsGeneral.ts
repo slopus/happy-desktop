@@ -271,6 +271,17 @@ export default translation<"zh-Hant", typeof en>()({
         notSavedOff:
             "此視窗中已關閉分析，但 Happy 無法儲存該設定，因此重新啟動後可能會重新開啟。請再切換一次。",
     },
+    location: {
+        title: "位置",
+        profile: "在個人檔案中顯示我的位置",
+        profileDescription: "團隊成員只會看到城市或國家/地區，看不到座標。",
+        device: "分享裝置位置",
+        deviceDescription:
+            "你的大致位置，僅在應用程式開啟時讀取。不會告知代理程式。你開啟的產物和空間 可以讀取。僅適用於此裝置上的此伺服器。",
+        deviceDenied:
+            "分享已關閉，因為系統不允許 Happy 讀取此裝置的位置。請在系統隱私權設定中允許，然後重新開啟分享。",
+        deviceUnavailable: "此裝置無法判斷自己的位置。",
+    },
     profile: {
         unavailable: "無法取得個人資料",
         reading: "正在讀取個人資料…",

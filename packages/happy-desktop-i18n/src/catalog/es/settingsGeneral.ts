@@ -306,6 +306,17 @@ export default translation<"es", typeof en>()({
         notSavedOff:
             "Las analíticas están desactivadas en esta ventana, pero Happy no pudo guardarlo, así que pueden volver a activarse tras reiniciar. Prueba a cambiarlo de nuevo.",
     },
+    location: {
+        title: "Ubicación",
+        profile: "Mostrar mi ubicación en mi perfil",
+        profileDescription: "El equipo ve la ciudad o el país, nunca las coordenadas.",
+        device: "Compartir la ubicación del dispositivo",
+        deviceDescription:
+            "Tu ubicación aproximada, leída solo mientras la aplicación está abierta. No se comunica a los agentes. Los artefactos y Espacios que abras pueden leerla. Se aplica a este servidor en este dispositivo.",
+        deviceDenied:
+            "No se comparte porque el sistema no permite que Happy lea la ubicación de este dispositivo. Permítelo en los ajustes de privacidad del sistema y vuelve a activarlo.",
+        deviceUnavailable: "Este dispositivo no pudo determinar dónde está.",
+    },
     profile: {
         unavailable: "Perfil no disponible",
         reading: "Leyendo el perfil…",

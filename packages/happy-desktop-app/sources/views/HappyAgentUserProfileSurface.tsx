@@ -1,6 +1,7 @@
 import { t } from "happy-desktop-i18n";
 import { use, useSyncExternalStore } from "react";
 import { AppSharesContext } from "../sharesContext";
+import { userEnvironmentText } from "../userEnvironmentText";
 import { usePresenceText } from "./HappyPersonTitleSlot";
 import type {
     HappyAgentClockStore,
@@ -52,6 +53,7 @@ function profileView(
     now: number,
     presenceOffered: boolean,
 ): HappyAgentUserProfileView {
+    const environment = profile.environment && userEnvironmentText(profile.environment, now);
     return {
         name: profile.name,
         ...(profile.avatar
@@ -79,6 +81,7 @@ function profileView(
             name: task.name,
             meta: taskMeta(task, now),
         })),
+        ...(environment ? { environment } : {}),
     };
 }
 

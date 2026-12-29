@@ -74,6 +74,7 @@ import {
     happyAgentSidebarWidgetOf,
 } from "happy-desktop-state";
 import { composerTypingFocusAtEnd, imageCropOpen } from "happy-desktop-ui";
+import { desktopDeviceLocation } from "./desktopDeviceLocation";
 import { desktopDeviceId, desktopEnvironmentWatch } from "./desktopEnvironment";
 import { desktopScrollMemoryPersistence } from "./desktopScrollMemory";
 import { desktopViewPreferencesPersistence } from "./desktopViewPreferences";
@@ -373,6 +374,12 @@ export interface HappyAgentSession {
         userId: string,
     ) => import("happy-desktop-state").HappyUserPresenceStore | undefined;
     readonly ownStatus: () => import("happy-desktop-state").HappyOwnStatusStore | undefined;
+    readonly locationSharing: () =>
+        | import("happy-desktop-state").HappyLocationSharingStore
+        | undefined;
+    readonly deviceLocation: () =>
+        | import("happy-desktop-state").HappyDeviceLocationStore
+        | undefined;
     readonly activityInbox: () => import("happy-desktop-state").HappyInboxStore | undefined;
     readonly botConversationEnsure: (botId: string) => Promise<string | undefined>;
     /** Gen UI forms in chats, where the server serves them (`capabilities.forms`); undefined elsewhere. */
@@ -738,6 +745,17 @@ export function happyAgentConnectionOpen(input: {
     const mutationListeners = new Set<(rejection: MutationRejectedDelta) => void>();
     // The Electron window has the desktop bridge; any other renderer is a browser tab.
     const deviceKind = window.happyDesktop === undefined ? "web" : "desktop";
+    const environment = () =>
+        userEnvironmentReportRead({
+            deviceId: desktopDeviceId(),
+            deviceKind,
+            languages: navigator.languages,
+            now: new Date(),
+        });
+    // A window that shows one conversation leaves this device's location to the main one.
+    const deviceLocation = input.workspaceMemory
+        ? undefined
+        : desktopDeviceLocation(window, input.happyAgentId, environment);
     const agentConnection: HappyAgentConnection = connectHappyAgent({
         client: directClient,
         endpoint: input.happyAgentHttpUrl,
@@ -759,13 +777,7 @@ export function happyAgentConnectionOpen(input: {
         // A cloud sidebar can list hundreds of chats. Reading their histories and agent
         // snapshots takes two requests apiece. Leave them to explicit prefetch and open.
         preloadedSessions: input.happyCloud || input.workspaceMemory ? 0 : PRELOADED_SESSIONS,
-        environment: () =>
-            userEnvironmentReportRead({
-                deviceId: desktopDeviceId(),
-                deviceKind,
-                languages: navigator.languages,
-                now: new Date(),
-            }),
+        environment,
         onDebugEntry: debugEntry,
         onMutationRejected: (rejection) => {
             for (const listener of mutationListeners) listener(rejection);
@@ -1075,6 +1087,8 @@ export function happyAgentConnectionOpen(input: {
         terminalColorScheme: input.terminalColorScheme,
         ...(input.viewersActivity ? { viewersActivity: input.viewersActivity } : {}),
         viewersDeviceKind: deviceKind,
+        viewersDeviceId: desktopDeviceId(),
+        ...(deviceLocation ? { deviceLocation } : {}),
         // Who answered a GenUI Form, and from where, is kept with the answer.
         formsDevice: {
             deviceId: desktopDeviceId(),
@@ -1390,6 +1404,8 @@ export function happyAgentConnectionOpen(input: {
                     typing: (conversation) => client.typing(conversation),
                     userPresence: (userId) => client.userPresence(userId),
                     ownStatus: () => client.ownStatus(),
+                    locationSharing: () => client.locationSharing(),
+                    deviceLocation: () => client.deviceLocation(),
                     activityInbox: () => client.activityInbox(),
                     botConversationEnsure: (botId) => client.botConversationEnsure(botId),
                     genUiForms: () => client.genUiForms(),
@@ -1407,6 +1423,7 @@ export function happyAgentConnectionOpen(input: {
                 // Whether the person is at this window is said from here on, so
                 // Happy Cloud knows it on Home and Settings too, with no chat open.
                 session.viewers.presenceFollow();
+                client.deviceLocationFollow();
                 debugEntry({
                     level: "info",
                     message: "Happy Agent product stores materialized",

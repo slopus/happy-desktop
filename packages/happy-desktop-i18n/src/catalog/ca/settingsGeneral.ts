@@ -312,6 +312,17 @@ export default translation<"ca", typeof en>()({
         notSavedOff:
             "L'analítica està desactivada en aquesta finestra, però Happy no ho ha pogut desar, així que es pot tornar a activar després de reiniciar. Prova de canviar-ho de nou.",
     },
+    location: {
+        title: "Ubicació",
+        profile: "Mostra la meva ubicació al meu perfil",
+        profileDescription: "L’equip veu la ciutat o el país, mai les coordenades.",
+        device: "Comparteix la ubicació del dispositiu",
+        deviceDescription:
+            "La teva ubicació aproximada, llegida només mentre l’aplicació és oberta. No es comunica als agents. Els artefactes i Espais que obris la poden llegir. S’aplica a aquest servidor en aquest dispositiu.",
+        deviceDenied:
+            "No es comparteix perquè el sistema no permet que Happy llegeixi la ubicació d’aquest dispositiu. Permet-ho a la configuració de privadesa del sistema i torna a activar-ho.",
+        deviceUnavailable: "Aquest dispositiu no ha pogut determinar on és.",
+    },
     profile: {
         unavailable: "Perfil no disponible",
         reading: "Llegint el perfil…",

@@ -597,6 +597,11 @@ export default translation<"zh-Hant", typeof en>()({
         closePreview: "關閉預覽",
     },
     profile: {
+        cityCountry: "{city}，{country}",
+        placeNetwork: "{place}（根據網路估算）",
+        placeDevice: "{place}（來自裝置）",
+        placeDeviceWithin: "{place}，{distance}範圍內（來自裝置）",
+        deviceWithin: "{distance}範圍內（來自裝置）",
         archivedAgo: "已封存 · {ago}",
         workingAgo: "工作中 · {ago}",
         never: "從未",

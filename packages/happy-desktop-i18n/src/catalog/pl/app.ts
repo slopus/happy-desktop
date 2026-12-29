@@ -669,6 +669,11 @@ export default translation<"pl", typeof en>()({
         closePreview: "Zamknij podgląd",
     },
     profile: {
+        cityCountry: "{city}, {country}",
+        placeNetwork: "{place} (szacunek na podstawie sieci)",
+        placeDevice: "{place} (z urządzenia)",
+        placeDeviceWithin: "{place}, z dokładnością do {distance} (z urządzenia)",
+        deviceWithin: "Z dokładnością do {distance} (z urządzenia)",
         archivedAgo: "Zarchiwizowano · {ago}",
         workingAgo: "Pracuje · {ago}",
         never: "Nigdy",

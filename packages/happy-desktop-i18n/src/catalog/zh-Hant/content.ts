@@ -610,6 +610,12 @@ export default translation<"zh-Hant", typeof en>()({
         viewerUnavailable: "此伺服器上沒有可用的產物檢視器。",
     },
     profile: {
+        localTime: "當地時間",
+        languages: "語言",
+        lastDevice: "上次使用的裝置",
+        location: "位置",
+        coordinates: "座標",
+        about: "地點與時間",
         title: "個人檔案",
         unavailable: "個人檔案無法使用",
         reading: "正在讀取個人檔案…",

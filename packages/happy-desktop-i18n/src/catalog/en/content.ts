@@ -641,6 +641,12 @@ export default source({
         viewerUnavailable: "The artifact viewer is unavailable on this server.",
     },
     profile: {
+        localTime: "Local time",
+        languages: "Languages",
+        lastDevice: "Last device",
+        location: "Location",
+        coordinates: "Coordinates",
+        about: "Where and when",
         title: "Profile",
         unavailable: "Profile unavailable",
         reading: "Reading the profile…",

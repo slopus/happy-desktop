@@ -711,6 +711,12 @@ export default translation<"ru", typeof en>()({
         viewerUnavailable: "Просмотр артефактов недоступен на этом сервере.",
     },
     profile: {
+        localTime: "Местное время",
+        languages: "Языки",
+        lastDevice: "Последнее устройство",
+        location: "Местоположение",
+        coordinates: "Координаты",
+        about: "Где и когда",
         title: "Профиль",
         unavailable: "Профиль недоступен",
         reading: "Читаем профиль…",

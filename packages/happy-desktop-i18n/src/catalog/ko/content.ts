@@ -634,6 +634,12 @@ export default translation<"ko", typeof en>()({
         viewerUnavailable: "이 서버에서는 아티팩트 뷰어를 사용할 수 없어요.",
     },
     profile: {
+        localTime: "현지 시간",
+        languages: "언어",
+        lastDevice: "마지막 기기",
+        location: "위치",
+        coordinates: "좌표",
+        about: "위치 및 시간",
         title: "프로필",
         unavailable: "프로필을 사용할 수 없음",
         reading: "프로필을 읽는 중…",

@@ -289,6 +289,17 @@ export default source({
         notSavedOff:
             "Analytics is off in this window, but Happy could not save that, so it may be back on after a restart. Try switching it again.",
     },
+    location: {
+        title: "Location",
+        profile: "Show my location on my profile",
+        profileDescription: "Teammates see the city or country, never the coordinates.",
+        device: "Share device location",
+        deviceDescription:
+            "Your approximate location, read only while the app is open. Agents are not told it. Artifacts and Spaces you open can read it. Applies to this server on this device.",
+        deviceDenied:
+            "Sharing is off because the system doesn’t let Happy read this device’s location. Allow it in the system’s privacy settings, then turn sharing on.",
+        deviceUnavailable: "This device couldn’t tell where it is.",
+    },
     profile: {
         unavailable: "Profile unavailable",
         reading: "Reading the profile…",

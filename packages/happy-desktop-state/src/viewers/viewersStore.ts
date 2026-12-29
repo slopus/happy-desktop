@@ -94,6 +94,11 @@ export interface HappyAgentViewersDeps {
      */
     readonly deviceKind?: UserDeviceKind;
     /**
+     * This device's ID, as its environment report names it, said with `active` to a server whose
+     * health says `userLocation`, which makes it the person's last active device.
+     */
+    readonly deviceId?: string;
+    /**
      * Whether the connection still keeps what a target names, as it keeps a
      * chat it has left for going back to. The target's list then lives as long
      * as that does: out of sight it stays as it was last known, and it is
@@ -349,7 +354,15 @@ export function happyAgentViewersCreate(deps: HappyAgentViewersDeps): HappyAgent
         const sent = targets as PutViewersRequest["targets"];
         if (deviceKind === undefined) return { targets: sent };
         return active()
-            ? { targets: sent, active: true, deviceKind }
+            ? {
+                  targets: sent,
+                  active: true,
+                  deviceKind,
+                  ...(deps.deviceId !== undefined &&
+                  happyAgentHealthCapability(deps.sync.health(), "userLocation")
+                      ? { deviceId: deps.deviceId }
+                      : {}),
+              }
             : { targets: sent, active: false };
     };
 

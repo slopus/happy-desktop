@@ -827,6 +827,17 @@ export const userEnvironmentUpdatedPayloadSchema = Type.Object({
 export type UserEnvironmentUpdatedPayload = Static<typeof userEnvironmentUpdatedPayloadSchema>;
 
 /**
+ * The person's active device, a location, or whether teammates see it changed; delivered only to
+ * that person, without the location. Read `GET /v0/environment` again.
+ */
+export const userEnvironmentCurrentUpdatedPayloadSchema = Type.Object({
+    mutationId: Type.Optional(mutationIdSchema),
+});
+export type UserEnvironmentCurrentUpdatedPayload = Static<
+    typeof userEnvironmentCurrentUpdatedPayloadSchema
+>;
+
+/**
  * The caller's mobile connector changed: its socket, pairing, or paired phones. A complete
  * replacement delivered only to its owner; keep the snapshot with the greater `version`.
  */
@@ -948,6 +959,7 @@ export type HappyAgentEvent =
     | EventEnvelope<"happy.integration.updated", HappyIntegrationUpdatedPayload>
     | EventEnvelope<"user_settings.updated", UserSettingsUpdatedPayload>
     | EventEnvelope<"user_environment.updated", UserEnvironmentUpdatedPayload>
+    | EventEnvelope<"user_environment.current.updated", UserEnvironmentCurrentUpdatedPayload>
     | EventEnvelope<"mobile_connector.updated", MobileConnectorUpdatedPayload>
     | EventEnvelope<"feed.item.created", FeedItemCreatedPayload>
     | EventEnvelope<"feed.item.updated", FeedItemUpdatedPayload>

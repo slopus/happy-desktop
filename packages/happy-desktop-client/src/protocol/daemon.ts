@@ -243,6 +243,12 @@ export const healthResponseSchema = Type.Object({
              */
             userEnvironment: Type.Optional(Type.Boolean()),
             /**
+             * True when the server keeps the person's last active device and location: it serves
+             * `GET /v0/environment`, its `/location` and `/sharing`, takes `deviceId` on viewers,
+             * and profiles carry `environment`. Happy Agent does not report it.
+             */
+            userLocation: Type.Optional(Type.Boolean()),
+            /**
              * True when the daemon serves `PUT /v0/viewers/streams/:streamId` and emits
              * `viewers.updated`, under Viewers; reported only in team mode.
              */

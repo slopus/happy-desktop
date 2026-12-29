@@ -306,6 +306,17 @@ export default translation<"fr", typeof en>()({
         notSavedOff:
             "Les statistiques sont désactivées dans cette fenêtre, mais Happy n’a pas pu l’enregistrer\u00a0: elles pourraient être réactivées après un redémarrage. Essayez à nouveau de modifier l’option.",
     },
+    location: {
+        title: "Position",
+        profile: "Afficher ma position sur mon profil",
+        profileDescription: "L’équipe voit la ville ou le pays, jamais les coordonnées.",
+        device: "Partager la position de l’appareil",
+        deviceDescription:
+            "Votre position approximative, lue uniquement quand l’application est ouverte. Elle n’est pas communiquée aux agents. Les artefacts et Espaces que vous ouvrez peuvent la lire. S’applique à ce serveur sur cet appareil.",
+        deviceDenied:
+            "Le partage est désactivé, car le système n’autorise pas Happy à lire la position de cet appareil. Autorisez-le dans les réglages de confidentialité du système, puis réactivez le partage.",
+        deviceUnavailable: "Cet appareil n’a pas pu déterminer sa position.",
+    },
     profile: {
         unavailable: "Profil indisponible",
         reading: "Lecture du profil…",
