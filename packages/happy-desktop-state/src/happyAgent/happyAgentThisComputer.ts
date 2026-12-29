@@ -43,6 +43,8 @@ export interface HappyAgentThisComputerHost {
     readonly gitAccess?: true;
     /** Agents can work on this computer once it is connected. */
     readonly works: boolean;
+    /** This version of Windows certainly has no sandbox, known before it connects. */
+    readonly withoutSandbox?: true;
     subscribe(listener: () => void): () => void;
     /** Sets this computer up for the server; rejects with a displayable `UserError`. */
     connect(): Promise<void>;
@@ -69,6 +71,8 @@ export interface HappyAgentThisComputerSnapshot {
 export interface HappyAgentThisComputerStore {
     /** Agents can work on this computer once it is connected; not from an older shell on Windows. */
     readonly works: boolean;
+    /** This version of Windows certainly has no sandbox, known before it connects. */
+    readonly withoutSandbox?: true;
     /** What this computer holds for AI, which onboarding and Settings offer to import. */
     readonly discovery: HappyAgentInferenceDiscoveryStore;
     /** The GitHub CLI's sign-in here, which the onboarding chat's code card offers. */
@@ -176,6 +180,7 @@ export function happyAgentThisComputerCreate(deps: {
 
     return {
         works: deps.host.works,
+        ...(deps.host.withoutSandbox ? { withoutSandbox: true as const } : {}),
         discovery,
         githubCli,
         cardWaits: (id, card) => !disposed && !shown.has(id) && lookOpen(card),

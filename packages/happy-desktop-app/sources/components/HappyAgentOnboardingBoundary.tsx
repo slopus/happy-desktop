@@ -410,6 +410,8 @@ export function appCloudChatCards(
         placeholderSeed: string;
         /** Whether this app connects the computer it runs on itself, until `setup` says. */
         runner?: boolean;
+        /** Whether this version of Windows certainly has no sandbox, until `setup` says. */
+        withoutSandbox?: boolean;
         onExternalOpen: ((url: string) => void) | undefined;
     },
 ): AppCloudOnboardingChatStepLive {
@@ -434,6 +436,7 @@ export function appCloudChatCards(
             placeholderSeed={props.placeholderSeed}
             {...(setup ? { setup } : {})}
             {...(props.runner ? { runner: true } : {})}
+            {...(props.withoutSandbox ? { withoutSandbox: true } : {})}
             // Skip answers the card directly, even before the server connects.
             {...(card.state === "live" && replyTo !== null
                 ? {

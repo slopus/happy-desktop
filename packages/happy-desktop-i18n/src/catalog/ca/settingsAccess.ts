@@ -874,6 +874,8 @@ export default translation<"ca", typeof en>()({
             "Només per a un membre. Només hi poden treballar els agents d'aquesta persona, i cal aprovar cadascun.",
         boundary: "En aquest ordinador només s'executen ordres amb accés complet.",
         boundaryReason: "{reason}. En aquest ordinador només s'executen ordres amb accés complet.",
+        noSandbox: "Sense aïllament",
+        noSandboxNote: "Aquí les ordres dels agents s'executen amb accés complet.",
         fullAccessOnly: "Aquí només s'executen ordres amb accés complet.",
         fullAccessOnlyReason: "Aquí només s'executen ordres amb accés complet. {reason}",
         monitor: "Supervisa",

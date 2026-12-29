@@ -818,6 +818,9 @@ export default translation<"ko", typeof en>()({
             linux: "이 컴퓨터 연결하기",
             windows: "이 PC 연결하기",
         }),
+        noSandboxTitle: "이 Windows 버전에는 샌드박스가 없어요.",
+        noSandboxText:
+            "에이전트가 이 PC에 대한 전체 접근 권한을 가져요. 내가 할 수 있는 것은 모두 읽고 바꿀 수 있어요. 최신 Windows 11로 업데이트하면 샌드박스가 켜져요.",
         titleMobileApp: "휴대폰에 Happy 설치하기",
         titleNotifications: "알림",
         titleInference: "AI 연결하기",

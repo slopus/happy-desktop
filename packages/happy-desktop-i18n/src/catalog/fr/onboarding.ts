@@ -861,6 +861,9 @@ export default translation<"fr", typeof en>()({
             linux: "Connectez cet ordinateur",
             windows: "Connectez ce PC",
         }),
+        noSandboxTitle: "Cette version de Windows n’a pas de bac à sable.",
+        noSandboxText:
+            "Les agents ont un accès complet à ce PC\u00a0: ils peuvent lire et modifier tout ce que vous pouvez. Passer au dernier Windows\u00a011 active le bac à sable.",
         titleMobileApp: "Installez Happy sur votre téléphone",
         titleNotifications: "Notifications",
         titleInference: "Connectez votre IA",

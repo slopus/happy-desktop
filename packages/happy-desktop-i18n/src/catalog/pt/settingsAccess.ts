@@ -869,6 +869,8 @@ export default translation<"pt", typeof en>()({
             "Só para um membro. Só os agentes dessa pessoa podem trabalhar nele, e cada um precisa da aprovação dela.",
         boundary: "Só comandos com acesso total são executados neste computador.",
         boundaryReason: "{reason}. Só comandos com acesso total são executados neste computador.",
+        noSandbox: "Sem sandbox",
+        noSandboxNote: "Aqui, os comandos dos agentes são executados com acesso total.",
         fullAccessOnly: "Só comandos com acesso total são executados aqui.",
         fullAccessOnlyReason: "Só comandos com acesso total são executados aqui. {reason}",
         monitor: "Monitorar",

@@ -324,7 +324,7 @@ import { desktopSidebarCollapsePersistence } from "./desktopSidebarCollapse";
 import { DesktopBootGate, desktopBootSkip } from "./DesktopBootGate";
 import { desktopAnalyticsCreate, type DesktopAnalytics } from "./desktopAnalytics";
 import { desktopOs } from "./desktopOs";
-import { desktopThisComputerWorks } from "./desktopThisComputerHost";
+import { desktopThisComputerWorks, desktopWithoutSandbox } from "./desktopThisComputerHost";
 import { desktopAgentUpdateStoreCreate } from "./desktopAgentUpdateStore";
 import {
     DesktopAgentBrokenGate,
@@ -2305,6 +2305,7 @@ function DesktopCloudConnect(props: {
               ...cardProps,
               placeholderSeed: chatServerId ?? cardProps.chat.server.name,
               runner: supervisor !== undefined && desktopThisComputerWorks(supervisor),
+              withoutSandbox: desktopWithoutSandbox(),
               onExternalOpen: props.externalOpen,
           })
         : undefined;

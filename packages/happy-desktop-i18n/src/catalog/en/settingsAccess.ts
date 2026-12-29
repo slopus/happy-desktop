@@ -806,6 +806,8 @@ export default source({
             "Just for one member. Only their agents can work on it, and they approve each one.",
         boundary: "Only commands with full access run on this computer.",
         boundaryReason: "{reason}. Only commands with full access run on this computer.",
+        noSandbox: "No sandbox",
+        noSandboxNote: "Agents’ commands run here with full access.",
         fullAccessOnly: "Only full-access commands run here.",
         fullAccessOnlyReason: "Only full-access commands run here. {reason}",
         monitor: "Monitor",

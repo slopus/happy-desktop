@@ -812,6 +812,9 @@ export default source({
             linux: "Connect this computer",
             windows: "Connect this PC",
         }),
+        noSandboxTitle: "This version of Windows has no sandbox.",
+        noSandboxText:
+            "Agents get full access to this PC: they can read and change anything you can. Updating to the latest Windows 11 turns the sandbox on.",
         titleMobileApp: "Get Happy on your phone",
         titleNotifications: "Notifications",
         titleInference: "Connect your AI",

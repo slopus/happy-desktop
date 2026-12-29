@@ -840,6 +840,9 @@ export default translation<"ja", typeof en>()({
             linux: "このコンピュータを接続",
             windows: "この PC を接続",
         }),
+        noSandboxTitle: "このバージョンの Windows にはサンドボックスがありません。",
+        noSandboxText:
+            "エージェントはこの PC にフルアクセスでき、あなたと同じようにすべてを読み取り、変更できます。最新の Windows 11 に更新するとサンドボックスが有効になります。",
         titleMobileApp: "スマートフォンに Happy を入れる",
         titleNotifications: "通知",
         titleInference: "AI を接続",

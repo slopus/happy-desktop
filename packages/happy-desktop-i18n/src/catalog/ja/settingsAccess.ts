@@ -821,6 +821,8 @@ export default translation<"ja", typeof en>()({
             "1人のメンバー専用。作業できるのはそのメンバーのエージェントだけで、1つずつ承認されます。",
         boundary: "このコンピュータでは、フルアクセスのコマンドのみ実行されます。",
         boundaryReason: "{reason}。このコンピュータでは、フルアクセスのコマンドのみ実行されます。",
+        noSandbox: "サンドボックスなし",
+        noSandboxNote: "ここでは、エージェントのコマンドはフルアクセスで実行されます。",
         fullAccessOnly: "ここでは、フルアクセスのコマンドのみ実行されます。",
         fullAccessOnlyReason: "ここでは、フルアクセスのコマンドのみ実行されます。{reason}",
         monitor: "モニター",

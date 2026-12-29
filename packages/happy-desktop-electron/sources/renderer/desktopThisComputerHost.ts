@@ -61,6 +61,19 @@ export function desktopThisComputerWorks(supervisor: DesktopSupervisor): boolean
     return desktopOs() !== "win" || supervisor.windowsWork === true;
 }
 
+/** The first build of Windows 11 24H2: no Windows before it has the sandbox agents run in. */
+const WINDOWS_SANDBOX_BUILD = 26_100;
+
+/**
+ * Whether this version of Windows certainly has no sandbox. A later one that misses an update
+ * may have none either: the build says nothing of updates, so the server says it once connected.
+ */
+export function desktopWithoutSandbox(): boolean {
+    if (desktopOs() !== "win") return false;
+    const build = Number(window.happyDesktop?.system?.osVersion?.split(".")[2]);
+    return build > 0 && build < WINDOWS_SANDBOX_BUILD;
+}
+
 /**
  * This computer for one Happy Cloud server, through the shell's runner. The
  * shell holds the sign-in and the connect tokens, and connects; this window sees
@@ -86,6 +99,7 @@ export function desktopThisComputerHostCreate(
     return {
         ...(supervisor.gitAccess === true ? { gitAccess: true as const } : {}),
         works: desktopThisComputerWorks(supervisor),
+        ...(desktopWithoutSandbox() ? { withoutSandbox: true as const } : {}),
         get: () => snapshot,
         subscribe(listener) {
             listeners.add(listener);

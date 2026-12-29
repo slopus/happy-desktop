@@ -846,6 +846,9 @@ export default translation<"pl", typeof en>()({
             linux: "Połącz ten komputer",
             windows: "Połącz ten PC",
         }),
+        noSandboxTitle: "Ta wersja Windows nie ma piaskownicy.",
+        noSandboxText:
+            "Agenci mają pełny dostęp do tego PC: mogą czytać i zmieniać wszystko to co Ty. Aktualizacja do najnowszego Windows 11 włącza piaskownicę.",
         titleMobileApp: "Zainstaluj Happy na telefonie",
         titleNotifications: "Powiadomienia",
         titleInference: "Połącz AI",

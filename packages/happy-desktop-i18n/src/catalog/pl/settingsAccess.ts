@@ -915,6 +915,8 @@ export default translation<"pl", typeof en>()({
             "Tylko dla jednego członka zespołu. Mogą na nim pracować tylko agenci tej osoby, a każdego trzeba zatwierdzić.",
         boundary: "Na tym komputerze działają tylko polecenia z pełnym dostępem.",
         boundaryReason: "{reason}. Na tym komputerze działają tylko polecenia z pełnym dostępem.",
+        noSandbox: "Bez piaskownicy",
+        noSandboxNote: "Polecenia agentów działają tu z pełnym dostępem.",
         fullAccessOnly: "Działają tu tylko polecenia z pełnym dostępem.",
         fullAccessOnlyReason: "Działają tu tylko polecenia z pełnym dostępem. {reason}",
         monitor: "Monitoruj",

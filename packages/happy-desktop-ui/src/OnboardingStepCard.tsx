@@ -53,6 +53,8 @@ export interface OnboardingStepCardProps {
      * one height in all of them.
      */
     readonly whyFull?: boolean;
+    /** What to know before going on, under the why, in every state of the card. */
+    readonly caution?: { readonly title: string; readonly text: string };
     /** The body band: `StepCardRows` or `StepCardBody`; none where the why is the body. */
     readonly children?: ReactNode;
     /** The action band: `StepCardActions` while the step is open, `StepCardSummary` once it is not. */
@@ -91,6 +93,18 @@ export function OnboardingStepCard(props: OnboardingStepCardProps) {
                 <div className="happy-step-card__words">
                     <h2 className="happy-step-card__title">{props.title}</h2>
                     <p className="happy-step-card__why">{props.why}</p>
+                    {props.caution ? (
+                        <div
+                            className="happy-step-card__caution"
+                            data-happy-desktop-ui="step-card-caution"
+                            role="note"
+                        >
+                            <Ionicon name="warning-outline" size={16} />
+                            <p>
+                                <strong>{props.caution.title}</strong> {props.caution.text}
+                            </p>
+                        </div>
+                    ) : null}
                 </div>
             </header>
             {props.children}

@@ -38,6 +38,8 @@ export interface HappyAgentOnboardingComputer {
     readonly os: string | null;
     /** False where the server cannot run agents' work, as on Windows. */
     readonly runsWork: boolean;
+    /** Its Windows is too old to have a sandbox: commands in Auto run there with full access. */
+    readonly unrestricted: boolean;
 }
 
 /** One step of a Happy Cloud server's onboarding, as the server decides it. */
@@ -260,6 +262,7 @@ function gateRead(value: unknown): HappyAgentOnboardingGate | undefined {
                                 status,
                                 os: textOf(computer.os) || null,
                                 runsWork: computer.runsWork !== false,
+                                unrestricted: computer.unrestricted === true,
                             } satisfies HappyAgentOnboardingComputer,
                         ];
                     },

@@ -779,6 +779,8 @@ export default translation<"zh-Hant", typeof en>()({
             "僅供一位成員使用。只有該成員的代理程式可以在其上工作，且需該成員逐一核准。",
         boundary: "這台電腦上只執行擁有完全存取權限的指令。",
         boundaryReason: "{reason}。這台電腦上只執行擁有完全存取權限的指令。",
+        noSandbox: "無沙箱",
+        noSandboxNote: "代理程式的指令在此處以完全存取權限執行。",
         fullAccessOnly: "此處只執行擁有完全存取權限的指令。",
         fullAccessOnlyReason: "此處只執行擁有完全存取權限的指令。{reason}",
         monitor: "監控",

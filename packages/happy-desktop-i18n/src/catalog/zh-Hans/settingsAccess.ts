@@ -778,6 +778,8 @@ export default translation<"zh-Hans", typeof en>()({
             "仅供一位成员使用。只有该成员的智能体可以在其上工作，且需该成员逐一批准。",
         boundary: "这台计算机上只运行拥有完全访问权限的命令。",
         boundaryReason: "{reason}。这台计算机上只运行拥有完全访问权限的命令。",
+        noSandbox: "无沙盒",
+        noSandboxNote: "智能体的命令在此处以完全访问权限运行。",
         fullAccessOnly: "此处只运行拥有完全访问权限的命令。",
         fullAccessOnlyReason: "此处只运行拥有完全访问权限的命令。{reason}",
         monitor: "监控",

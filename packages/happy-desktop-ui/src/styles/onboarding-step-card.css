@@ -110,6 +110,30 @@
     white-space: normal;
 }
 
+/* What to know before going on: its mark, then its words, set off from the why. */
+.happy-step-card__caution {
+    display: flex;
+    gap: 8px;
+    margin-block-start: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--onboarding-problem) 14%, transparent);
+    color: var(--onboarding-foreground);
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.happy-step-card__caution > :first-child {
+    flex: none;
+    margin-block-start: 2px;
+    color: var(--onboarding-problem);
+}
+
+.happy-step-card__caution > p {
+    margin: 0;
+    min-width: 0;
+}
+
 /* ---- Rows -------------------------------------------------------------------- */
 
 .happy-step-card__rows {

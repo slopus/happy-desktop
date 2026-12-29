@@ -16,6 +16,7 @@ import {
     type HappyAgentPluginsStore,
     type HappyAgentProfileSnapshot,
     type HappyAgentProfileStore,
+    happyAgentThisComputerIdOf,
 } from "happy-desktop-state";
 import {
     CloudOnboardingChatStep,
@@ -624,6 +625,7 @@ function useAppCloudOnboardingStep(
                             setup: "app",
                             computers: [],
                             progress,
+                            ...(thisComputerStore.withoutSandbox ? { withoutSandbox: true } : {}),
                             onUse: store.computer.thisComputerUse,
                             onRemote: () => store.computer.remoteUpdate(true),
                         },
@@ -953,6 +955,8 @@ export function AppCloudOnboardingChatCard(props: {
     readonly setup?: AppHappyAgentSetup;
     /** Whether this app connects the computer it runs on itself, until `setup` says. */
     readonly runner?: boolean;
+    /** Whether this version of Windows certainly has no sandbox, until `setup` says. */
+    readonly withoutSandbox?: boolean;
     /** The onboarding gate's ID, as the chat names it. */
     readonly gate: string;
     readonly kind: CloudOnboardingChatStepKind;
@@ -1040,6 +1044,20 @@ export function AppCloudOnboardingChatCard(props: {
         (onboarding ? onboarding.computer.thisComputer?.works : props.runner)
             ? hostOs()
             : undefined;
+    // Known by the version of Windows, or from the server once this computer
+    // connected. It stays said on the card once the step is done.
+    const local = useStepStore(onboarding?.computer.thisComputer);
+    const localId = local ? happyAgentThisComputerIdOf(local.state) : undefined;
+    const withoutSandbox =
+        thisComputer !== undefined &&
+        (props.withoutSandbox === true ||
+            onboarding?.computer.thisComputer?.withoutSandbox === true ||
+            (localId !== undefined &&
+                snapshot?.flow?.gates.some(
+                    (gate) =>
+                        gate.kind === "computer" &&
+                        gate.computers.some((entry) => entry.id === localId && entry.unrestricted),
+                ) === true));
     // The AI and code cards stand until their Continue, so the setup stays on
     // their step while they are open. Every other step is left by itself: a step the server counts done (or
     // skipped) is left as soon as it is, so the setup behind the chat is on
@@ -1098,6 +1116,7 @@ export function AppCloudOnboardingChatCard(props: {
                 kind={props.kind}
                 {...(props.focus ? { focus: props.focus } : {})}
                 {...(thisComputer ? { thisComputer } : {})}
+                {...(withoutSandbox ? { withoutSandbox: true } : {})}
                 {...(props.result ? { result: props.result } : {})}
                 {...(props.superseded ? { superseded: true } : {})}
                 {...(props.copy ? { copy: props.copy } : {})}

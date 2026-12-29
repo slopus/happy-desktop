@@ -847,6 +847,9 @@ export default translation<"it", typeof en>()({
             linux: "Collega questo computer",
             windows: "Collega questo PC",
         }),
+        noSandboxTitle: "Questa versione di Windows non ha una sandbox.",
+        noSandboxText:
+            "Gli agenti hanno accesso completo a questo PC: possono leggere e modificare tutto ciò che puoi tu. La sandbox si attiva aggiornando all’ultimo Windows 11.",
         titleMobileApp: "Installa Happy sul telefono",
         titleNotifications: "Notifiche",
         titleInference: "Collega la tua IA",

@@ -125,6 +125,22 @@ const COMPUTER_STATES: readonly CloudOnboardingChatMessage[] = [
     ),
     computer("linux-idle", "linux", { kind: "idle" }),
     computer("windows-idle", "windows", { kind: "idle" }),
+    computer(
+        "windows-old",
+        "windows",
+        { kind: "idle" },
+        { thisComputer: "windows", withoutSandbox: true },
+    ),
+    computer(
+        "windows-old-done",
+        "windows",
+        { kind: "connected" },
+        {
+            thisComputer: "windows",
+            withoutSandbox: true,
+            result: { outcome: "done", label: "Connected Priya’s PC" },
+        },
+    ),
 ];
 
 type AiView = Extract<

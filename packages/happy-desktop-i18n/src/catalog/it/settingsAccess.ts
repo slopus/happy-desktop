@@ -869,6 +869,8 @@ export default translation<"it", typeof en>()({
         boundary: "Su questo computer vengono eseguiti solo comandi con accesso completo.",
         boundaryReason:
             "{reason}. Su questo computer vengono eseguiti solo comandi con accesso completo.",
+        noSandbox: "Nessuna sandbox",
+        noSandboxNote: "Qui i comandi degli agenti vengono eseguiti con accesso completo.",
         fullAccessOnly: "Qui vengono eseguiti solo comandi con accesso completo.",
         fullAccessOnlyReason: "Qui vengono eseguiti solo comandi con accesso completo. {reason}",
         monitor: "Monitora",

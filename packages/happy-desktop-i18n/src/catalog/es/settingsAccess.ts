@@ -871,6 +871,8 @@ export default translation<"es", typeof en>()({
         boundary: "En este ordenador solo se ejecutan comandos con acceso completo.",
         boundaryReason:
             "{reason}. En este ordenador solo se ejecutan comandos con acceso completo.",
+        noSandbox: "Sin entorno aislado",
+        noSandboxNote: "Aquí los comandos de los agentes se ejecutan con acceso completo.",
         fullAccessOnly: "Aquí solo se ejecutan comandos con acceso completo.",
         fullAccessOnlyReason: "Aquí solo se ejecutan comandos con acceso completo. {reason}",
         monitor: "Supervisar",

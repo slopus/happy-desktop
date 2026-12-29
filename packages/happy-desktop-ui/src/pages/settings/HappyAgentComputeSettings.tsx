@@ -54,9 +54,10 @@ export interface HappyAgentComputeMachineRow {
     readonly concurrency: number;
     /**
      * Present when it can't keep a restricted command inside its boundary, with
-     * the machine's reason where it gave one.
+     * the machine's reason where it gave one. `unrestricted`: its Windows has
+     * no sandbox, so commands in Auto run there with full access.
      */
-    readonly boundary?: { readonly reason: string | null };
+    readonly boundary?: { readonly reason: string | null; readonly unrestricted?: true };
     /** Whether the reader may edit it and remove agents from it. */
     readonly manageable: boolean;
     /** What the policies covering it decided; absent where none covers it. */
@@ -231,8 +232,10 @@ function accessText(machine: HappyAgentComputeMachineRow): string {
         : words.memberDescriptionUnnamed;
 }
 
-function boundaryText(boundary: { readonly reason: string | null }): string {
+function boundaryText(boundary: NonNullable<HappyAgentComputeMachineRow["boundary"]>): string {
     const words = t().settingsAccess.compute;
+    if (boundary.unrestricted)
+        return [boundary.reason, words.noSandboxNote].filter(Boolean).join(" ");
     return boundary.reason
         ? words.boundaryReason({ reason: boundary.reason.replace(/\.$/, "") })
         : words.boundary;
@@ -248,6 +251,11 @@ function HappyAgentComputeTags(props: { readonly machine: HappyAgentComputeMachi
             {machine.owner ? (
                 <span className="happy-agent-compute__tag" data-owner={machine.owner.kind}>
                     {ownerText(machine.owner)}
+                </span>
+            ) : null}
+            {machine.boundary?.unrestricted ? (
+                <span className="happy-agent-compute__tag" data-sandbox="none">
+                    {t().settingsAccess.compute.noSandbox}
                 </span>
             ) : null}
             {machine.policy ? <HappyAgentPolicyBadge actions={machine.policy.actions} /> : null}
@@ -286,9 +294,11 @@ function HappyAgentComputeMachineItem(props: {
                         className="happy-agent-compute__warning"
                         title={boundaryText(machine.boundary)}
                     >
-                        {machine.boundary.reason
-                            ? words.fullAccessOnlyReason({ reason: machine.boundary.reason })
-                            : words.fullAccessOnly}
+                        {machine.boundary.unrestricted
+                            ? boundaryText(machine.boundary)
+                            : machine.boundary.reason
+                              ? words.fullAccessOnlyReason({ reason: machine.boundary.reason })
+                              : words.fullAccessOnly}
                     </span>
                 ) : null}
             </span>
@@ -572,7 +582,12 @@ export function HappyAgentComputeMachineDialog(props: HappyAgentComputeMachineDi
                         ) : null}
                     </Box>
                     {machine.boundary ? (
-                        <Banner tone="warning" title={words.restricted}>
+                        <Banner
+                            tone="warning"
+                            title={
+                                machine.boundary.unrestricted ? words.noSandbox : words.restricted
+                            }
+                        >
                             {boundaryText(machine.boundary)}
                         </Banner>
                     ) : null}

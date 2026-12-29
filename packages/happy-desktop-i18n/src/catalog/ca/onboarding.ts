@@ -845,6 +845,9 @@ export default translation<"ca", typeof en>()({
             linux: "Connecta aquest ordinador",
             windows: "Connecta aquest PC",
         }),
+        noSandboxTitle: "Aquesta versió de Windows no té entorn aïllat.",
+        noSandboxText:
+            "Els agents tenen accés complet a aquest PC: poden llegir i canviar tot el que pots tu. L'entorn aïllat s'activa quan actualitzes a l'últim Windows 11.",
         titleMobileApp: "Instal·la Happy al telèfon",
         titleNotifications: "Notificacions",
         titleInference: "Connecta la teva IA",

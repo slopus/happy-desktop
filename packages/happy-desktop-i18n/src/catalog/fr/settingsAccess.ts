@@ -892,6 +892,8 @@ export default translation<"fr", typeof en>()({
         boundary: "Seules les commandes avec accès complet s’exécutent sur cet ordinateur.",
         boundaryReason:
             "{reason}. Seules les commandes avec accès complet s’exécutent sur cet ordinateur.",
+        noSandbox: "Pas de bac à sable",
+        noSandboxNote: "Ici, les commandes des agents s’exécutent avec un accès complet.",
         fullAccessOnly: "Seules les commandes avec accès complet s’exécutent ici.",
         fullAccessOnlyReason: "Seules les commandes avec accès complet s’exécutent ici. {reason}",
         monitor: "Surveiller",

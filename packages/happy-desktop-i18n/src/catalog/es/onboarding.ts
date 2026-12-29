@@ -844,6 +844,9 @@ export default translation<"es", typeof en>()({
             linux: "Conecta este ordenador",
             windows: "Conecta este PC",
         }),
+        noSandboxTitle: "Esta versión de Windows no tiene entorno aislado.",
+        noSandboxText:
+            "Los agentes tienen acceso completo a este PC: pueden leer y cambiar todo lo que tú puedes. El entorno aislado se activa al actualizar al último Windows 11.",
         titleMobileApp: "Instala Happy en tu teléfono",
         titleNotifications: "Notificaciones",
         titleInference: "Conecta tu IA",

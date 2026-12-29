@@ -80,6 +80,8 @@ export interface CloudOnboardingComputerBodyProps {
     readonly setup?: CloudOnboardingComputerSetup;
     /** With the app's runner: where it stands, once the reader pressed "Use this Mac". */
     readonly progress?: CloudOnboardingComputerProgress;
+    /** With the app's runner: this Windows is too old to have a sandbox, which the step warns of. */
+    readonly withoutSandbox?: true;
     /** With the app's runner: "Use this Mac", or "Try again" after it stopped. */
     onUse?(): void;
     /** With the app's runner: "Advanced", the command for another machine. */
@@ -345,6 +347,12 @@ function ThisComputerAsk(props: CloudOnboardingComputerBodyProps) {
             data-happy-desktop-ui="cloud-onboarding-computer-step"
             data-setup="app"
         >
+            {props.withoutSandbox ? (
+                <p className="happy-computer-step__intro" role="note">
+                    <strong>{t().onboarding.chatStep.noSandboxTitle}</strong>{" "}
+                    {t().onboarding.chatStep.noSandboxText}
+                </p>
+            ) : null}
             <Button
                 disabled={progress.kind === "connected"}
                 loading={progress.kind === "working"}

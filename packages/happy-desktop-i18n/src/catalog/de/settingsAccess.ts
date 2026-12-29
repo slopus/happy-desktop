@@ -844,6 +844,8 @@ export default translation<"de", typeof en>()({
             "Nur für ein Mitglied. Nur die Agenten dieses Mitglieds können darauf arbeiten, und es genehmigt jeden einzeln.",
         boundary: "Auf diesem Computer laufen nur Befehle mit vollem Zugriff.",
         boundaryReason: "{reason}. Auf diesem Computer laufen nur Befehle mit vollem Zugriff.",
+        noSandbox: "Keine Sandbox",
+        noSandboxNote: "Befehle der Agenten laufen hier mit vollem Zugriff.",
         fullAccessOnly: "Hier laufen nur Befehle mit vollem Zugriff.",
         fullAccessOnlyReason: "Hier laufen nur Befehle mit vollem Zugriff. {reason}",
         monitor: "Überwachen",

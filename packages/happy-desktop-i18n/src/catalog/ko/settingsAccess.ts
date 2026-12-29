@@ -805,6 +805,8 @@ export default translation<"ko", typeof en>()({
             "멤버 한 명 전용이에요. 이 멤버의 에이전트만 작업할 수 있고, 에이전트마다 이 멤버가 승인해요.",
         boundary: "이 컴퓨터에서는 전체 접근 권한이 있는 명령어만 실행돼요.",
         boundaryReason: "{reason}. 이 컴퓨터에서는 전체 접근 권한이 있는 명령어만 실행돼요.",
+        noSandbox: "샌드박스 없음",
+        noSandboxNote: "여기서는 에이전트의 명령어가 전체 접근 권한으로 실행돼요.",
         fullAccessOnly: "여기서는 전체 접근 권한이 있는 명령어만 실행돼요.",
         fullAccessOnlyReason: "여기서는 전체 접근 권한이 있는 명령어만 실행돼요. {reason}",
         monitor: "모니터링",

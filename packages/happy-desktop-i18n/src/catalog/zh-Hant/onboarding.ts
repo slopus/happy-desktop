@@ -801,6 +801,9 @@ export default translation<"zh-Hant", typeof en>()({
             linux: "連接這台電腦",
             windows: "連接這台 PC",
         }),
+        noSandboxTitle: "此版本的 Windows 沒有沙箱。",
+        noSandboxText:
+            "代理程式對這台 PC 擁有完全存取權限：你能讀取和變更的內容，它們都可以。更新到最新的 Windows 11 即可啟用沙箱。",
         titleMobileApp: "在手機上取得 Happy",
         titleNotifications: "通知",
         titleInference: "連接你的 AI",

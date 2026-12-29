@@ -844,6 +844,9 @@ export default translation<"ru", typeof en>()({
             linux: "Подключите этот компьютер",
             windows: "Подключите этот ПК",
         }),
+        noSandboxTitle: "В этой версии Windows нет песочницы.",
+        noSandboxText:
+            "У агентов полный доступ к этому ПК: они могут читать и менять всё, что можете вы. Песочница включится после обновления до последней версии Windows 11.",
         titleMobileApp: "Установите Happy на телефон",
         titleNotifications: "Уведомления",
         titleInference: "Подключите ИИ",

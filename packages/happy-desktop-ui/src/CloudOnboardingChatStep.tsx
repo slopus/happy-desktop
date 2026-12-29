@@ -30,6 +30,7 @@ import {
     StepCardRows,
     StepCardStatus,
     StepCardSummary,
+    type OnboardingStepCardProps,
     type OnboardingStepCardState,
     type StepCardAction,
     type StepCardRowEnd,
@@ -95,6 +96,11 @@ export interface CloudOnboardingChatStepProps {
      * every state of it.
      */
     readonly thisComputer?: CloudOnboardingComputerOs;
+    /**
+     * Its Windows is too old to have a sandbox: the computer card warns that
+     * agents have full access to this computer, before it is connected.
+     */
+    readonly withoutSandbox?: true;
     /**
      * What the agent put first: on the code step the code host, on the AI
      * step the AI the person said they use. Its row leads; none is highlighted.
@@ -347,6 +353,7 @@ function Card(props: {
     readonly why?: string;
     /** The why is its body, as many lines as it takes, and it has no rows. */
     readonly whyFull?: boolean;
+    readonly caution?: OnboardingStepCardProps["caution"];
     readonly state: OnboardingStepCardState;
     readonly settled: Settled | undefined;
     /** Its rows are kept from when it was open: it waits for the chat, not for its server. */
@@ -403,6 +410,7 @@ function Card(props: {
                 (BODIED.has(props.kind) ? undefined : copy?.body) ?? props.why ?? whys()[props.kind]
             }
             {...(props.whyFull ? { whyFull: true } : {})}
+            {...(props.caution ? { caution: props.caution } : {})}
         >
             {props.children}
         </OnboardingStepCard>
@@ -670,6 +678,14 @@ function ComputerCard(props: {
                           title: words.titleThisComputer({ os: here }),
                           why: words.whyThisComputer,
                           whyFull: true,
+                          ...(step.withoutSandbox
+                              ? {
+                                    caution: {
+                                        title: words.noSandboxTitle,
+                                        text: words.noSandboxText,
+                                    },
+                                }
+                              : {}),
                       }
                     : {})}
                 moving={view !== undefined && moving}

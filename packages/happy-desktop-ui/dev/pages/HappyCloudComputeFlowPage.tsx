@@ -93,7 +93,7 @@ const machines: readonly HappyAgentComputeMachineRow[] = [
         owner: { kind: "member", name: "Kirill" },
         agentCount: 0,
         concurrency: 2,
-        boundary: { reason: null },
+        boundary: { reason: "The sandbox needs Windows 11.", unrestricted: true },
         manageable: true,
     },
 ];

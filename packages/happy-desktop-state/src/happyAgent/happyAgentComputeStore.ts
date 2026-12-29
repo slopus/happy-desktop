@@ -88,6 +88,8 @@ export interface HappyAgentComputeMachine {
     /** The agents on it now. */
     readonly agents: readonly HappyAgentComputeAgent[];
     readonly boundary: HappyAgentComputeBoundary;
+    /** Its Windows is too old to have a sandbox: commands in Auto run there with full access. */
+    readonly unrestricted: boolean;
     /** What agents read about it in `list_compute`. */
     readonly description: string | null;
     /** Whether the reader may edit it and remove agents from it. */
@@ -433,6 +435,7 @@ function computerRead(value: unknown, reader: Reader): HappyAgentComputeMachine 
         maxConcurrency: countOrNull(computer.maxConcurrency),
         agents: listRead(computer, "agents", agentRead),
         boundary: boundaryRead(computer.boundary),
+        unrestricted: computer.unrestricted === true,
         description: textOrNull(computer.description),
         manageable:
             reader.access === "manage" ||

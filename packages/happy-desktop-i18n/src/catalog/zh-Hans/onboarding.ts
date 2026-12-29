@@ -800,6 +800,9 @@ export default translation<"zh-Hans", typeof en>()({
             linux: "连接这台电脑",
             windows: "连接这台 PC",
         }),
+        noSandboxTitle: "此版本的 Windows 没有沙盒。",
+        noSandboxText:
+            "智能体对这台 PC 拥有完全访问权限：你能读取和更改的内容，它们都可以。更新到最新的 Windows 11 即可启用沙盒。",
         titleMobileApp: "在手机上获取 Happy",
         titleNotifications: "通知",
         titleInference: "连接你的 AI",
