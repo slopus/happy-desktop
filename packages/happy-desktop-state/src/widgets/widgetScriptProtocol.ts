@@ -29,6 +29,11 @@ export type WidgetScriptReply =
           readonly type: "answered";
           /** The new render document as JSON text; absent when it did not change. */
           readonly render?: string;
+          /**
+           * The sidebar's own render document, given only with `render`. Absent
+           * beside a new `render`, that is drawn in the sidebar too.
+           */
+          readonly sidebar?: string;
           readonly error?: string;
           /** The script cannot go on: it never started, or the interpreter itself failed. */
           readonly ended?: boolean;

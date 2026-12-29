@@ -1,5 +1,4 @@
 import { happyAgentGenUiRenderRead } from "../activities/activityRead.js";
-import type { ConversationGenUiDocument } from "../conversation/conversationEntry.js";
 import type { WidgetScriptReply, WidgetScriptRequest } from "./widgetScriptProtocol.js";
 import type {
     HappyAgentWidget,
@@ -27,6 +26,11 @@ const ANSWER_GRACE_MS = 250;
  */
 const UNPLACED_KEEP_MS = 60_000;
 
+/** What a script last drew, for the sidebar and for every other place. */
+type WidgetScriptDrawn = Pick<HappyAgentWidgetScriptSnapshot, "render" | "sidebar">;
+
+const DRAWN_NONE: WidgetScriptDrawn = { render: null, sidebar: null };
+
 interface WidgetScriptRun extends HappyAgentWidgetScript {
     pageHiddenUpdate(): void;
     close(): void;
@@ -36,14 +40,14 @@ function widgetScriptRunCreate(
     widget: HappyAgentWidget & { readonly script: NonNullable<HappyAgentWidget["script"]> },
     core: (() => Promise<HappyAgentWidgetCore | undefined>) | undefined,
     /** What the version before this one last drew, until this one draws. */
-    previous: ConversationGenUiDocument | undefined,
+    previous: WidgetScriptDrawn | undefined,
 ): WidgetScriptRun {
     const { script } = widget;
     const listeners = new Set<() => void>();
     /** Every place that draws the widget, and whether it is on screen there. */
     const places = new Map<HappyAgentWidgetScriptPlace, boolean>();
     let snapshot: HappyAgentWidgetScriptSnapshot = {
-        render: previous ?? null,
+        ...(previous ?? DRAWN_NONE),
         running: false,
         error: null,
     };
@@ -80,7 +84,7 @@ function widgetScriptRunCreate(
         phase = "ended";
         workerEnd();
         console.warn(`The script of the widget "${widget.name}" ended: ${error}`);
-        publish({ running: false, error, ...(drew ? {} : { render: null }) });
+        publish({ running: false, error, ...(drew ? {} : DRAWN_NONE) });
     };
 
     const limitSet = (ms: number, what: string): void => {
@@ -129,7 +133,14 @@ function widgetScriptRunCreate(
         }
         const render = happyAgentGenUiRenderRead(JSON.parse(reply.render));
         if (!render) end("The widget's script drew something this app cannot read.");
-        else publish({ render, running: true, error: null });
+        else {
+            // One this window cannot read leaves the sidebar the whole card.
+            const sidebar =
+                reply.sidebar === undefined
+                    ? undefined
+                    : happyAgentGenUiRenderRead(JSON.parse(reply.sidebar));
+            publish({ render, sidebar: sidebar ?? null, running: true, error: null });
+        }
     };
 
     const send = (request: WidgetScriptRequest): void => worker?.postMessage(request);
@@ -265,7 +276,7 @@ export function happyAgentWidgetScriptsCreate(deps: {
         { readonly widget: HappyAgentWidget; readonly run: WidgetScriptRun }
     >();
     /** What a widget whose version changed last drew, for its next version to stand on. */
-    const drawn = new Map<HappyAgentWidgetId, ConversationGenUiDocument>();
+    const drawn = new Map<HappyAgentWidgetId, WidgetScriptDrawn>();
     let disposed = false;
 
     const pageHiddenUpdate = (): void => {
@@ -300,8 +311,8 @@ export function happyAgentWidgetScriptsCreate(deps: {
             for (const [key, { widget, run }] of runs) {
                 const now = items.get(widget.id);
                 if (now?.version === widget.version) continue;
-                const { render } = run.get();
-                if (now?.script && !now.render && render) drawn.set(widget.id, render);
+                const { render, sidebar } = run.get();
+                if (now?.script && !now.render && render) drawn.set(widget.id, { render, sidebar });
                 drop(key);
             }
             for (const id of drawn.keys()) if (!items.has(id)) drawn.delete(id);

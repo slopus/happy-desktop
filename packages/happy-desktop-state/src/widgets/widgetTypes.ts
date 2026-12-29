@@ -88,6 +88,11 @@ export interface HappyAgentWidgetScriptSnapshot {
      * until it draws, and for one that ended without ever drawing.
      */
     readonly render: ConversationGenUiDocument | null;
+    /**
+     * What the sidebar draws in place of `render`, with the nodes the card
+     * hides there left out. `null` when the sidebar draws `render` too.
+     */
+    readonly sidebar: ConversationGenUiDocument | null;
     /** Whether `render` is this script's and its buttons answer. */
     readonly running: boolean;
     /** Why the last start, tap or timer failed, until one succeeds; for diagnosis, not for display. */

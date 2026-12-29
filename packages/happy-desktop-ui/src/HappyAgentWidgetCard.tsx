@@ -123,7 +123,10 @@ export function HappyAgentWidgetCard(props: HappyAgentWidgetCardProps) {
         },
         [script],
     );
-    const render = drawn?.render ?? props.render;
+    // The script draws the sidebar's card apart only while it differs there.
+    const scriptRender =
+        (props.placement === "sidebar" ? drawn?.sidebar : undefined) ?? drawn?.render;
+    const render = scriptRender ?? props.render;
     /** Code alone, and it has not drawn yet; one that cannot says so below. */
     const waiting = render === undefined && drawn !== undefined && drawn.error === null;
     const document = genUiMessageDocumentParse(render);
