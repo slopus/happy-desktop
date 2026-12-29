@@ -175,6 +175,7 @@ import {
     SignOutDialog,
     type SetupRestart,
     windowCrossfade,
+    happyAgentWidgetFilesErase,
 } from "happy-desktop-ui";
 import {
     happyArtifactPartition,
@@ -3153,6 +3154,7 @@ if (cloudWebJoinOpened) {
                             }
                         },
                         happyAgentDirectoryNameForget,
+                        happyAgentWidgetFilesErase,
                     ],
                 }),
             // Remote connections ride through the local daemon, so a local

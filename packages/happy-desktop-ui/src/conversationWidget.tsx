@@ -2,6 +2,7 @@ import type {
     ConversationEntry,
     HappyAgentWidget,
     HappyAgentWidgetId,
+    HappyAgentWidgetMedia,
     HappyAgentWidgetScript,
 } from "happy-desktop-state";
 import type {
@@ -29,6 +30,10 @@ export interface ConversationWidgets {
     widgetsRequest(ids: readonly HappyAgentWidgetId[]): void;
     /** A widget's running script, shared with every other place that draws it. */
     widgetScript?(widget: HappyAgentWidget): HappyAgentWidgetScript | undefined;
+    /** A widget's pictures and web pages. */
+    widgetMedia?(widget: HappyAgentWidget): HappyAgentWidgetMedia;
+    /** The public address of the widgets' server; the window's own when absent. */
+    readonly serverUrl?: string;
     /** What a widget's buttons can do here. */
     readonly actions?: HappyAgentActivityCardActions;
     /** Opens a widget on the Widgets page. */
@@ -76,6 +81,7 @@ export function conversationWidget(
     };
     const open = widgets.widgetOpen;
     const script = widget && widgets.widgetScript?.(widget);
+    const media = widget && widgets.widgetMedia?.(widget);
     return {
         geometry,
         props: {
@@ -91,11 +97,14 @@ export function conversationWidget(
                                 only a box sized by the card itself can measure it. */}
                             <div className="conversation-widget__measure" ref={measureRef(fit)}>
                                 <HappyAgentWidgetCard
-                                    images={widget.images}
                                     name={widget.name}
                                     placement="chat"
                                     {...(widget.render ? { render: widget.render } : {})}
                                     {...(script ? { script } : {})}
+                                    {...(media ? { media } : {})}
+                                    {...(widgets.serverUrl === undefined
+                                        ? {}
+                                        : { serverUrl: widgets.serverUrl })}
                                     {...(widgets.actions ? { actions: widgets.actions } : {})}
                                     {...(open ? { onOpen: () => open(widgetId) } : {})}
                                 />

@@ -348,6 +348,8 @@ export type GenUiBox = Keyed & {
     readonly grow: boolean;
     /** Only a `mosaic` heeds it. */
     readonly maxHeight?: GenUiMaxHeight;
+    /** A `card` that is its one child to the edges: no padding, clipped to its corners. */
+    readonly flush: boolean;
     readonly children: readonly GenUiRenderNode[];
 };
 
@@ -406,8 +408,22 @@ export type GenUiImage = Keyed & {
     readonly role: "figure" | "tile" | "thumb" | "cover";
     /** Only a `figure` heeds it. */
     readonly maxHeight?: GenUiMaxHeight;
+    /** When a picture of several frames plays; absent draws a still. */
+    readonly animate?: GenUiAnimate;
     readonly overlay?: string;
     readonly viewer?: { readonly group: string; readonly index: number };
+};
+
+/** Always, once when first shown, while the pointer is over it, or the last two together. */
+export type GenUiAnimate = "always" | "once" | "hover" | "once-hover";
+
+/** A web page of its own in a box whose height never changes. */
+export type GenUiHtml = Keyed & {
+    readonly type: "html";
+    readonly file: string;
+    /** What it shows, said to screen readers and while the page is not drawn. */
+    readonly title: string;
+    readonly height: GenUiMaxHeight;
 };
 
 export type GenUiPill = Keyed & {
@@ -577,6 +593,7 @@ export type GenUiRenderNode =
     | GenUiText
     | GenUiIcon
     | GenUiImage
+    | GenUiHtml
     | GenUiPill
     | GenUiButton
     | GenUiPress
@@ -1127,6 +1144,7 @@ function element(walk: Walk, key: string, source: Json | undefined): GenUiRender
                     oneOf(props.leading, ["none", "icon", "thumb", "number"] as const) ?? "none",
                 grow: props.grow === true,
                 ...maxHeight(props.maxHeight),
+                flush: props.flush === true,
                 children: children(),
             };
         case "grid": {
@@ -1234,6 +1252,12 @@ function element(walk: Walk, key: string, source: Json | undefined): GenUiRender
             )
                 return undefined;
             const overlay = text(props.overlay);
+            const animate = oneOf(props.animate, [
+                "always",
+                "once",
+                "hover",
+                "once-hover",
+            ] as const);
             const viewer = record(props.viewer);
             const group = text(viewer?.group);
             const index = finite(viewer?.index);
@@ -1248,11 +1272,19 @@ function element(walk: Walk, key: string, source: Json | undefined): GenUiRender
                 shape,
                 role: oneOf(props.role, ["figure", "tile", "thumb", "cover"] as const) ?? "figure",
                 ...maxHeight(props.maxHeight),
+                ...(animate ? { animate } : {}),
                 ...(overlay === undefined ? {} : { overlay }),
                 ...(group !== undefined && index !== undefined && Number.isInteger(index)
                     ? { viewer: { group, index } }
                     : {}),
             };
+        }
+        case "html": {
+            const file = text(props.file);
+            const title = text(props.title);
+            if (file === undefined || title === undefined) return undefined;
+            const height = oneOf(props.height, ["short", "medium", "tall"] as const) ?? "medium";
+            return { key, type: "html", file, title, height };
         }
         case "pill": {
             const label = text(props.text);

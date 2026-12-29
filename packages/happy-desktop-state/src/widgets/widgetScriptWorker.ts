@@ -13,7 +13,7 @@ interface WidgetCoreGlue {
         preamble: string,
         code: string,
         ui: string | undefined,
-        images: string | undefined,
+        files: string | undefined,
         now: number,
     ) => WidgetCoreWidget;
 }
@@ -99,7 +99,7 @@ async function start(request: Extract<WidgetScriptRequest, { type: "start" }>): 
             request.preamble,
             request.code,
             request.ui,
-            request.images,
+            request.files,
             performance.now(),
         );
     });

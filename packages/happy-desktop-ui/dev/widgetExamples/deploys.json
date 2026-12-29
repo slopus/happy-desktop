@@ -1,0 +1,22 @@
+{
+    "type": "card",
+    "children": [
+        {
+            "type": "row",
+            "children": [
+                { "type": "stat", "id": "today", "label": "Today", "value": "12" },
+                { "type": "stat", "id": "failed", "label": "Failed", "value": "1" }
+            ]
+        },
+        {
+            "type": "chart",
+            "id": "week",
+            "kind": "bar",
+            "labels": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+            "series": [{ "name": "Deploys", "values": [9, 14, 11, 16, 8, 3, 12] }],
+            "maxHeight": "short",
+            "in": { "sidebar": { "hidden": true } }
+        },
+        { "type": "text", "id": "updated", "text": "Updated 14:05", "variant": "caption" }
+    ]
+}

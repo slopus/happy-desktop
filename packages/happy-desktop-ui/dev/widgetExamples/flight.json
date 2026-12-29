@@ -1,0 +1,12 @@
+{
+    "type": "card",
+    "children": [
+        {
+            "type": "html",
+            "id": "flight",
+            "src": "flight.html",
+            "title": "Flight SU543, Dubai to Moscow, leaves at 08:55, 45 minutes late",
+            "height": "tall"
+        }
+    ]
+}

@@ -15,8 +15,8 @@ export type WidgetScriptRequest =
           readonly code: string;
           /** The authoring tree, as JSON text. */
           readonly ui?: string;
-          /** The pictures by `src`, as JSON text. */
-          readonly images?: string;
+          /** The files it may show by `src`, as JSON text. */
+          readonly files?: string;
       }
     | { readonly type: "tap"; readonly handler: number }
     | { readonly type: "paused"; readonly paused: boolean };

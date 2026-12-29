@@ -1,6 +1,7 @@
 import { HappyCloudRequestRefusal } from "../happyAgent/happyAgentProviderCredentials.js";
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
+import type { AppApiResponse } from "../spaces/appApi.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import {
@@ -8,10 +9,13 @@ import {
     happyAgentWidgetEventRead,
     type HappyAgentWidgetsApi,
 } from "./widgetRead.js";
+import { happyAgentWidgetMediaCreate } from "./widgetMedia.js";
 import { happyAgentWidgetScriptsCreate } from "./widgetScripts.js";
 import type {
     HappyAgentWidget,
     HappyAgentWidgetCore,
+    HappyAgentWidgetFilePersistence,
+    HappyAgentWidgetPageStylePersistence,
     HappyAgentWidgetPreamblePersistence,
     HappyAgentWidgetId,
     HappyAgentWidgetsAvailability,
@@ -43,9 +47,11 @@ function pause(milliseconds: number, signal: AbortSignal): Promise<void> {
     });
 }
 
-/** Whether a widget read again is the one held. A deploy changes its preamble and not its version. */
+/** Whether a widget read again is the one held. A deploy changes its hashes and not its version. */
 const widgetSame = (held: HappyAgentWidget, read: HappyAgentWidget): boolean =>
-    held.version === read.version && held.preamble === read.preamble;
+    held.version === read.version &&
+    held.preamble === read.preamble &&
+    held.pageStyle === read.pageStyle;
 
 const setWith = <T>(set: ReadonlySet<T>, value: T): ReadonlySet<T> =>
     set.has(value) ? set : new Set([...set, value]);
@@ -67,16 +73,27 @@ export function widgetsStoreCreate(deps: {
     readonly idCreate: () => string;
     readonly core?: () => Promise<HappyAgentWidgetCore>;
     readonly preamblePersistence?: HappyAgentWidgetPreamblePersistence;
+    readonly filePersistence?: HappyAgentWidgetFilePersistence;
+    readonly pageStylePersistence?: HappyAgentWidgetPageStylePersistence;
+    readonly response?: AppApiResponse;
 }): HappyAgentWidgetsStore & { [Symbol.dispose](): void } {
     const { api, sync } = deps;
     const listeners = new Set<() => void>();
     const life = new AbortController();
+    const widgetReread = (id: HappyAgentWidgetId): Promise<void> =>
+        following && snapshot.items.has(id) ? readOne(id, following.signal) : Promise.resolve();
+    const media = happyAgentWidgetMediaCreate({
+        api,
+        ...(deps.response ? { response: deps.response } : {}),
+        ...(deps.filePersistence ? { filePersistence: deps.filePersistence } : {}),
+        ...(deps.pageStylePersistence ? { pageStylePersistence: deps.pageStylePersistence } : {}),
+        widgetReread,
+    });
     const scripts = happyAgentWidgetScriptsCreate({
         ...(deps.core ? { core: deps.core } : {}),
         ...(deps.preamblePersistence ? { preamblePersistence: deps.preamblePersistence } : {}),
         preambleRead: api.preamble,
-        widgetReread: (id) =>
-            following && snapshot.items.has(id) ? readOne(id, following.signal) : Promise.resolve(),
+        widgetReread,
     });
     let snapshot: HappyAgentWidgetsSnapshot = {
         availability: "unknown",
@@ -110,7 +127,10 @@ export function widgetsStoreCreate(deps: {
             return;
         const itemsChanged = merged.items !== snapshot.items;
         snapshot = merged;
-        if (itemsChanged) scripts.widgetsUpdate(snapshot.items);
+        if (itemsChanged) {
+            media.widgetsUpdate(snapshot.items);
+            scripts.widgetsUpdate(snapshot.items);
+        }
         for (const listener of listeners) listener();
     };
 
@@ -319,6 +339,7 @@ export function widgetsStoreCreate(deps: {
             }
         },
         widgetScript: scripts.script,
+        widgetMedia: media.media,
         widgetDelete(id) {
             const widget = snapshot.items.get(id);
             if (life.signal.aborted || snapshot.deleting.has(id) || !widget) return;
@@ -345,6 +366,7 @@ export function widgetsStoreCreate(deps: {
         [Symbol.dispose]() {
             life.abort();
             scripts[Symbol.dispose]();
+            media[Symbol.dispose]();
             following?.abort();
             following = undefined;
             listeners.clear();

@@ -1,6 +1,6 @@
 import type {
     ConversationGenUiDocument,
-    ConversationGenUiImage,
+    HappyAgentWidgetMedia,
     HappyAgentWidgetScript,
 } from "happy-desktop-state";
 import { useCallback, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
@@ -29,8 +29,10 @@ export interface HappyAgentWidgetCardProps {
      * it draws stands in place of `render`, and it runs while a card is on screen.
      */
     readonly script?: HappyAgentWidgetScript;
-    /** The pictures its `image` elements name, by `file`; one not given keeps its placeholder. */
-    readonly images?: readonly ConversationGenUiImage[];
+    /** The pictures and web pages its documents name; without it each keeps its placeholder. */
+    readonly media?: HappyAgentWidgetMedia;
+    /** The public address of the widget's server, where its pages are hosted; the window's own when absent. */
+    readonly serverUrl?: string;
     readonly placement: HappyAgentWidgetCardPlacement;
     /** What its buttons can do, from the host; without it every action is drawn unavailable. */
     readonly actions?: HappyAgentActivityCardActions;
@@ -130,7 +132,9 @@ export function HappyAgentWidgetCard(props: HappyAgentWidgetCardProps) {
     /** Code alone, and it has not drawn yet; one that cannot says so below. */
     const waiting = render === undefined && drawn !== undefined && drawn.error === null;
     const document = genUiMessageDocumentParse(render);
-    const files = new Map((props.images ?? []).map((image) => [image.file, image.url]));
+    /** The card is one web page: it runs to the edges, under the name where that is shown. */
+    const { root } = document;
+    const flush = root?.type === "box" && root.role === "card" && root.flush;
     const description =
         props.placement === "page" && props.description ? props.description : undefined;
     const title = props.placement !== "sidebar" && (
@@ -145,6 +149,7 @@ export function HappyAgentWidgetCard(props: HappyAgentWidgetCardProps) {
             aria-label={props.name}
             className={["happy-agent-widget-card", props.className].filter(Boolean).join(" ")}
             data-deleting={props.deleting ? "" : undefined}
+            data-flush={flush ? "" : undefined}
             data-focused={props.focused ? "" : undefined}
             data-happy-desktop-ui="happy-agent-widget-card"
             data-placement={props.placement}
@@ -179,8 +184,10 @@ export function HappyAgentWidgetCard(props: HappyAgentWidgetCardProps) {
                     <GenUiRenderView
                         actionsSupported={props.actions?.actionsSupported ?? NO_ACTIONS}
                         document={document}
-                        fileUrl={(path) => files.get(path) ?? MISSING_FILE}
+                        fileUrl={() => MISSING_FILE}
                         inCard
+                        {...(props.media ? { media: props.media } : {})}
+                        {...(props.serverUrl === undefined ? {} : { serverUrl: props.serverUrl })}
                         {...(props.actions ? { onAction: props.actions.onAction } : {})}
                         {...(script && drawn?.running ? { onWidgetTap: script.tap } : {})}
                         {...(props.still ? { still: true } : {})}

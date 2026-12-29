@@ -384,6 +384,8 @@ import {
 import { happyAgentWidgetsCreate } from "../widgets/widgets.js";
 import type {
     HappyAgentWidgetCore,
+    HappyAgentWidgetFilePersistence,
+    HappyAgentWidgetPageStylePersistence,
     HappyAgentWidgetPreamblePersistence,
     HappyAgentWidgets,
 } from "../widgets/widgetTypes.js";
@@ -1169,6 +1171,9 @@ export interface HappyAgentWorkspaceClientDeps {
     readonly widgetCore?: () => Promise<HappyAgentWidgetCore>;
     /** Where the preambles of widgets' scripts are kept on the device; omitted keeps none. */
     readonly widgetPreamblePersistence?: HappyAgentWidgetPreamblePersistence;
+    /** Where widgets' pictures and pages, and the pages' base styles, are kept on this device. */
+    readonly widgetFilePersistence?: HappyAgentWidgetFilePersistence;
+    readonly widgetPageStylePersistence?: HappyAgentWidgetPageStylePersistence;
     /** Where this server's Projects section order is kept on the device; omitted keeps it in memory. */
     readonly serverProjectsOrderPersistence?: HappyAgentServerProjectsOrderPersistence;
     /**
@@ -1656,11 +1661,15 @@ export function happyAgentWorkspaceClientCreate(
         return (widgets ??= happyAgentWidgetsCreate({
             request,
             sync: deps.connection.sync,
-            endpoint: deps.client.endpoint,
+            ...(deps.spaceTransport ? { response: deps.spaceTransport.response } : {}),
             idCreate: () => globalThis.crypto.randomUUID(),
             ...(deps.widgetCore ? { core: deps.widgetCore } : {}),
             ...(deps.widgetPreamblePersistence
                 ? { preamblePersistence: deps.widgetPreamblePersistence }
+                : {}),
+            ...(deps.widgetFilePersistence ? { filePersistence: deps.widgetFilePersistence } : {}),
+            ...(deps.widgetPageStylePersistence
+                ? { pageStylePersistence: deps.widgetPageStylePersistence }
                 : {}),
         }));
     };

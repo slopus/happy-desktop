@@ -48,6 +48,28 @@
     box-shadow: none;
 }
 
+/* A card that is one web page: the page meets the frame, and the name and the
+   controls keep the card's own inset around it. */
+.happy-agent-widget-card[data-flush] {
+    overflow: hidden;
+    padding: 0;
+}
+
+.happy-agent-widget-card[data-flush] > .happy-agent-widget-card__header {
+    padding: 16px 16px 0;
+}
+
+.happy-agent-widget-card[data-flush] > .happy-agent-widget-card__footer {
+    padding: 0 16px 16px;
+}
+
+.happy-agent-widget-card[data-flush]
+    :is(.happy-agent-widget-card__body, .gen-ui, .gen-ui-box[data-flush]) {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+}
+
 .happy-agent-widget-card[data-focused] {
     border-color: var(--text-link);
 }

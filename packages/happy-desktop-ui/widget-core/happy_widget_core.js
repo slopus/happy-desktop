@@ -23,10 +23,10 @@ export class WebWidget {
      * @param {string} preamble
      * @param {string} code
      * @param {string | null | undefined} ui
-     * @param {string | null | undefined} pictures
+     * @param {string | null | undefined} held
      * @param {number} now
      */
-    constructor(preamble, code, ui, pictures, now) {
+    constructor(preamble, code, ui, held, now) {
         const val5 = +now;
         let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
         try {
@@ -36,7 +36,7 @@ export class WebWidget {
             len1 = WASM_VECTOR_LEN;
             ptr2 = isLikeNone(ui) ? 0 : passStringToWasm0(ui, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
             len2 = WASM_VECTOR_LEN;
-            ptr3 = isLikeNone(pictures) ? 0 : passStringToWasm0(pictures, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            ptr3 = isLikeNone(held) ? 0 : passStringToWasm0(held, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
             len3 = WASM_VECTOR_LEN;
         } catch (e) {
             if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 1, 1); }

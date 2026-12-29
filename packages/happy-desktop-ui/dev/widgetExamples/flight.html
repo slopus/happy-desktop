@@ -1,0 +1,95 @@
+<style>
+    main {
+        height: 100%;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        color: #fff;
+        background:
+            linear-gradient(to bottom, #0b1a2f00 30%, #0b1a2fd9 78%),
+            url("{{flight.webp}}") 88% 0 / cover;
+    }
+    .route {
+        font-size: 15px;
+        font-weight: 600;
+    }
+    .number,
+    .place {
+        color: #ffffffc7;
+        font-size: 13px;
+        line-height: 18px;
+    }
+    .times {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        margin: 6px 0;
+        font-variant-numeric: tabular-nums;
+    }
+    time {
+        font-size: 44px;
+        font-weight: 700;
+        line-height: 48px;
+        letter-spacing: -0.02em;
+    }
+    s {
+        color: #ffffffa6;
+        font-size: 17px;
+    }
+    .late {
+        margin-left: auto;
+        color: #ffc078;
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+    /* A narrow box, as in the sidebar: how late it is takes its own line. */
+    @media (max-width: 320px) and (min-height: 161px) {
+        .times {
+            flex-wrap: wrap;
+            row-gap: 0;
+        }
+        .late {
+            margin-left: 0;
+        }
+    }
+    /* A lower box: one line of who and where, one of when. */
+    @media (max-height: 160px) {
+        main {
+            padding: 12px 14px;
+            background:
+                linear-gradient(to right, #0b1a2fe6 45%, #0b1a2f26 90%),
+                url("{{flight.webp}}") 88% 18% / max(100%, 420px) auto;
+        }
+        .times {
+            margin: 2px 0;
+        }
+        time {
+            font-size: 28px;
+            line-height: 34px;
+        }
+        s {
+            font-size: 14px;
+        }
+        .late {
+            margin-left: 0;
+        }
+    }
+    @media (max-height: 160px) and (max-width: 320px) {
+        main {
+            background:
+                linear-gradient(to bottom, #0b1a2f59, #0b1a2fe6 55%),
+                url("{{flight.webp}}") 100% 42% / 330px auto;
+        }
+        .times {
+            gap: 8px;
+        }
+    }
+</style>
+<main>
+    <p class="number">SU543</p>
+    <p class="route">Dubai to Moscow</p>
+    <p class="times"><time>08:55</time><s>08:10</s><span class="late">45 min late</span></p>
+    <p class="place">Terminal 1 · Gate D1</p>
+</main>

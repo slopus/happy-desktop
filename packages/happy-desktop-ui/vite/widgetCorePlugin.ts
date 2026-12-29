@@ -12,10 +12,12 @@ export const widgetCoreFiles = ["happy_widget_core.js", "happy_widget_core_bg.wa
 export const widgetCoreHashFile = "sources.sha256";
 /** Helper code every script runs after. The server serves it; an app never carries it. */
 export const widgetPreambleFile = join(widgetCoreSource, "crates/hc-genui/widget/preamble.py");
+/** Base styles of widgets' web pages: served and never carried, as the preamble is. */
+export const widgetPageStyleFile = join(widgetCoreSource, "crates/hc-genui/widget/page.css");
 
 /*
- * What cannot change the web build: other builds' output, tests, prose, and the
- * preamble with its generator. Anything else in the copy counts, so a file the
+ * What cannot change the web build: other builds' output, tests, prose, and what
+ * the server serves (the preamble with its generator, the pages' base styles). Anything else in the copy counts, so a file the
  * next copy adds is never missed.
  */
 const ignored =

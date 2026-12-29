@@ -15,44 +15,33 @@ import {
     widgetCoreHashFile,
     widgetCoreSource,
     widgetCoreSourcesHash,
+    widgetPageStyleFile,
     widgetPreambleFile,
 } from "../packages/happy-desktop-ui/vite/widgetCorePlugin.ts";
 
 const crate = join(widgetCoreSource, "clients/widget-core");
-const cargoHome = resolve(process.env.CARGO_HOME ?? join(homedir(), ".cargo"));
-const rustupHome = resolve(process.env.RUSTUP_HOME ?? join(homedir(), ".rustup"));
-const targetDirectory = resolve(process.env.CARGO_TARGET_DIR ?? join(crate, "target"));
-const local = [
-    [resolve(import.meta.dirname, ".."), "/happy-desktop"],
-    [targetDirectory, "/target"],
-    [cargoHome, "/cargo"],
-    [rustupHome, "/rustup"],
-];
+const folders = [
+    resolve(import.meta.dirname, ".."),
+    resolve(process.env.CARGO_HOME ?? join(homedir(), ".cargo")),
+    resolve(process.env.RUSTUP_HOME ?? join(homedir(), ".rustup")),
+    process.env.CARGO_TARGET_DIR,
+].filter(Boolean);
 
 const hash = widgetCoreSourcesHash();
-execFileSync(join(crate, "build-web.sh"), {
-    env: {
-        ...process.env,
-        CARGO_TARGET_DIR: targetDirectory,
-        // The files are public: none may name this computer's folders. Cargo takes these in
-        // place of the RUSTFLAGS build-web.sh sets, so its flag is given again.
-        CARGO_ENCODED_RUSTFLAGS: [
-            "--cfg",
-            'getrandom_backend="wasm_js"',
-            ...local.map(([from, to]) => `--remap-path-prefix=${from}=${to}`),
-        ].join("\x1f"),
-    },
-    stdio: "inherit",
-});
+// build-web.sh keeps this computer's folders out of the files; the check below confirms it.
+execFileSync(join(crate, "build-web.sh"), { stdio: "inherit" });
 if (widgetCoreSourcesHash() !== hash)
     throw new Error("The widget core's sources changed while it was built. Run this again.");
 
 const built = join(crate, "dist/web");
-// The preamble is the server's to serve; its definitions would show that it was compiled in.
+// These are the server's to serve; their definitions would show that they were compiled in.
 const definitions = readFileSync(widgetPreambleFile, "utf8")
     .split(/\r?\n/u)
     .filter((line) => /^\s*(?:class|def) /u.test(line));
-const refused = [...local.map(([from]) => from), "/home/", "/Users/", "/cs/", ...definitions];
+const styles = readFileSync(widgetPageStyleFile, "utf8")
+    .split(/\r?\n/u)
+    .filter((line) => /^\s+--happy-/u.test(line));
+const refused = [...folders, "/home/", "/Users/", "/cs/", ...definitions, ...styles];
 for (const name of widgetCoreFiles) {
     const bytes = readFileSync(join(built, name));
     const found = refused.filter((text) => bytes.includes(text));

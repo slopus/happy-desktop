@@ -13,6 +13,8 @@ import type { ConversationWidgets, HappyAgentActivityCardActions } from "happy-d
 export interface AppWidgetsHost {
     readonly store: HappyAgentWidgetsStore;
     readonly actions?: HappyAgentActivityCardActions;
+    /** The server's public address; the window's own when absent. */
+    readonly serverUrl?: string;
     readonly open: (id: HappyAgentWidgetId) => void;
 }
 
@@ -38,6 +40,8 @@ export function useConversationWidgets(): ConversationWidgets | undefined {
         removed: snapshot.removed,
         widgetsRequest: host.store.widgetsRequest,
         widgetScript: host.store.widgetScript,
+        widgetMedia: host.store.widgetMedia,
+        ...(host.serverUrl === undefined ? {} : { serverUrl: host.serverUrl }),
         ...(host.actions ? { actions: host.actions } : {}),
         widgetOpen: host.open,
     };

@@ -1,5 +1,5 @@
 import { happyAgentGenUiRenderRead } from "../activities/activityRead.js";
-import { widgetPreamblesCreate, type WidgetPreambles } from "./widgetPreambles.js";
+import { hashedTextsCreate } from "./hashedDownloads.js";
 import type { WidgetScriptReply, WidgetScriptRequest } from "./widgetScriptProtocol.js";
 import type {
     HappyAgentWidget,
@@ -45,7 +45,8 @@ function widgetScriptRunCreate(
     core: (() => Promise<HappyAgentWidgetCore>) | undefined,
     /** What the version before this one last drew, until this one draws. */
     previous: WidgetScriptDrawn | undefined,
-    preambles: WidgetPreambles,
+    /** The preamble with this hash, once it comes. */
+    preambleLoad: (hash: string, signal: AbortSignal, gone: () => Promise<void>) => Promise<string>,
     /** Reads the widget again, whose preamble the server no longer serves. */
     reread: () => Promise<void>,
 ): WidgetScriptRun {
@@ -185,7 +186,7 @@ function widgetScriptRunCreate(
         let preambleText: string;
         try {
             // Until it comes the snapshot stands, or the placeholder of a widget that is code alone.
-            preambleText = await preambles.load(preamble, { signal, gone: reread });
+            preambleText = await preambleLoad(preamble, signal, reread);
         } catch {
             // Only given up when this start is.
             return;
@@ -205,7 +206,7 @@ function widgetScriptRunCreate(
         worker.onmessageerror = () => end("The widget's Worker sent something unreadable.");
         awaiting = 1;
         limitSet(LOAD_LIMIT_MS, "did not load");
-        const { ui, images } = script;
+        const { ui, files } = script;
         send({
             type: "start",
             glueUrl: loaded.glueUrl,
@@ -213,7 +214,7 @@ function widgetScriptRunCreate(
             preamble: preambleText,
             code: script.code,
             ...(ui === undefined ? {} : { ui }),
-            ...(images.size === 0 ? {} : { images: JSON.stringify(Object.fromEntries(images)) }),
+            ...(files === undefined ? {} : { files }),
         });
     };
 
@@ -331,8 +332,8 @@ export function happyAgentWidgetScriptsCreate(deps: {
     >();
     /** What a widget whose version changed last drew, for its next version to stand on. */
     const drawn = new Map<HappyAgentWidgetId, WidgetScriptDrawn>();
-    const preambles = widgetPreamblesCreate({
-        read: deps.preambleRead,
+    const preambles = hashedTextsCreate({
+        what: "The preamble of widgets' scripts",
         ...(deps.preamblePersistence ? { persistence: deps.preamblePersistence } : {}),
     });
     let disposed = false;
@@ -360,7 +361,12 @@ export function happyAgentWidgetScriptsCreate(deps: {
                 { ...widget, script },
                 deps.core,
                 widget.render ? undefined : drawn.get(widget.id),
-                preambles,
+                (hash, signal, gone) =>
+                    preambles.load(hash, {
+                        signal,
+                        gone,
+                        read: (attempt, reading) => deps.preambleRead(hash, attempt, reading),
+                    }),
                 () => deps.widgetReread(widget.id),
             );
             drawn.delete(widget.id);

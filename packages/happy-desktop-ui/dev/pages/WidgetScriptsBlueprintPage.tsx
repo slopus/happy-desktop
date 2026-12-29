@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import {
+    happyAgentWidgetMediaCreate,
     happyAgentWidgetScriptsCreate,
     type HappyAgentWidget,
     type HappyAgentWidgetScripts,
@@ -11,39 +12,55 @@ import {
     type HappyAgentWidgetCardPlacement,
 } from "../../src/HappyAgentWidgetCard";
 import { happyAgentWidgetCoreLoad } from "../../src/widgetCore";
-import { happyAgentWidgetPreamblePersistence } from "../../src/widgetPreamblePersistence";
+import {
+    happyAgentWidgetFilePersistence,
+    happyAgentWidgetPageStylePersistence,
+    happyAgentWidgetPreamblePersistence,
+} from "../../src/widgetPersistence";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 import {
-    widgetCode,
+    widgetDeploys,
     widgetFailsOnTap,
+    widgetFlight,
+    widgetFlightTitled,
+    widgetFocus,
     widgetNeverDraws,
-    widgetSidebarHides,
-    widgetSnapshot,
-    widgetSnapshotAndCode,
+    widgetRelease,
     widgetSnapshotFails,
 } from "../widgetScriptFixtures";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
 export const componentNumber = "C-425";
 
+/** Bytes of the Blueprint's own server, at the address the app reads them from. */
+const read = async (path: string, signal?: AbortSignal): Promise<Blob | null> => {
+    const response = await fetch(`/v0/widgets/${path}`, signal ? { signal } : {});
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`answered ${String(response.status)}`);
+    return response.blob();
+};
 const scriptsCreate = () =>
     happyAgentWidgetScriptsCreate({
         core: happyAgentWidgetCoreLoad,
         preamblePersistence: happyAgentWidgetPreamblePersistence,
-        preambleRead: async (hash, attempt, signal) => {
-            const response = await fetch(
-                `/v0/widgets/preambles/${hash}?attempt=${String(attempt)}`,
-                { signal },
-            );
-            if (response.status === 404) return null;
-            if (!response.ok) throw new Error(`answered ${String(response.status)}`);
-            return response.blob();
-        },
+        preambleRead: (hash, attempt, signal) =>
+            read(`preambles/${hash}?attempt=${String(attempt)}`, signal),
         widgetReread: () => Promise.resolve(),
     });
+const media = happyAgentWidgetMediaCreate({
+    api: {
+        file: (id, { file, digest }, attempt, signal) =>
+            read(`${id}/${file}?digest=${digest}&attempt=${String(attempt)}`, signal),
+        pageStyle: (hash, attempt, signal) =>
+            read(`page-styles/${hash}?attempt=${String(attempt)}`, signal),
+    },
+    filePersistence: happyAgentWidgetFilePersistence,
+    pageStylePersistence: happyAgentWidgetPageStylePersistence,
+    widgetReread: () => Promise.resolve(),
+});
 /** Each specimen's scripts, owned as a server's widgets store owns its own. */
-const shapes = scriptsCreate();
-const sidebars = scriptsCreate();
+const examples = scriptsCreate();
+const versions = scriptsCreate();
 const failures = scriptsCreate();
 const actions = happyAgentWidgetActions({
     actionsSupported: new Set(["copy", "open"]),
@@ -64,6 +81,7 @@ function WidgetCard(props: {
         <HappyAgentWidgetCard
             actions={actions}
             data-testid={props.testId}
+            media={media.media(widget)}
             name={widget.name}
             placement={props.placement ?? "page"}
             {...(render ? { render } : {})}
@@ -72,13 +90,13 @@ function WidgetCard(props: {
     );
 }
 
-function Stage(props: { readonly children: ReactNode }) {
+function Stage(props: { readonly children: ReactNode; readonly direction?: "row" }) {
     return (
         <div
             style={{
                 background: "var(--surface)",
                 display: "flex",
-                flexDirection: "column",
+                flexDirection: props.direction ?? "column",
                 gap: 16,
                 height: "100%",
                 padding: 24,
@@ -90,40 +108,52 @@ function Stage(props: { readonly children: ReactNode }) {
     );
 }
 
-/** The three shapes, with a second place for the last and controls that replace and delete it. */
-function Modes() {
+const EXAMPLES = [widgetRelease, widgetFocus("1"), widgetDeploys, widgetFlight, widgetFlightTitled];
+
+/** Each widget as wide as the Widgets page draws it, and as narrow as the sidebar does. */
+function Examples() {
+    return (
+        <Stage direction="row">
+            <div style={{ display: "flex", flexDirection: "column", gap: 16, width: 640 }}>
+                {EXAMPLES.map((widget) => (
+                    <WidgetCard
+                        key={widget.id}
+                        scripts={examples}
+                        testId={widget.id}
+                        widget={widget}
+                    />
+                ))}
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, width: 256 }}>
+                {EXAMPLES.map((widget) => (
+                    <WidgetCard
+                        key={widget.id}
+                        placement="sidebar"
+                        scripts={examples}
+                        testId={`${widget.id}-sidebar`}
+                        widget={widget}
+                    />
+                ))}
+            </div>
+        </Stage>
+    );
+}
+
+/** One widget as its versions replace each other, and as it is deleted. */
+function Versions() {
     const [version, versionSet] = useState(1);
     const [deleted, deletedSet] = useState(false);
-    const code = widgetCode(String(version));
+    const focus = widgetFocus(String(version));
     /** What the store says when its widgets change. */
     const itemsUpdate = (widgets: readonly HappyAgentWidget[]) =>
-        shapes.widgetsUpdate(new Map(widgets.map((widget) => [widget.id, widget])));
+        versions.widgetsUpdate(new Map(widgets.map((widget) => [widget.id, widget])));
     return (
         <Stage>
-            <WidgetCard scripts={shapes} testId="snapshot" widget={widgetSnapshot} />
-            {deleted ? null : (
-                <>
-                    <WidgetCard
-                        scripts={shapes}
-                        testId="snapshot-and-code"
-                        widget={widgetSnapshotAndCode}
-                    />
-                    <WidgetCard scripts={shapes} testId="code" widget={code} />
-                    <div style={{ display: "flex", flexDirection: "column", width: 280 }}>
-                        <WidgetCard
-                            placement="sidebar"
-                            scripts={shapes}
-                            testId="code-sidebar"
-                            widget={code}
-                        />
-                    </div>
-                </>
-            )}
+            {deleted ? null : <WidgetCard scripts={versions} testId="versions" widget={focus} />}
             <div style={{ display: "flex", gap: 8 }}>
                 <Button
                     onClick={() => {
-                        const next = widgetCode(String(version + 1));
-                        itemsUpdate([widgetSnapshotAndCode, next]);
+                        itemsUpdate([widgetFocus(String(version + 1))]);
                         versionSet(version + 1);
                     }}
                     size="small"
@@ -151,44 +181,34 @@ export function WidgetScriptsBlueprintPage() {
         <ComponentPage
             contract="Surface store"
             number={componentNumber}
-            summary="A widget may carry code that runs on this device, on a thread of its own, while its card is on screen. It keeps the server's card or makes the whole card itself."
-            title="Widget scripts"
+            summary="A widget may carry code that runs on this device, on a thread of its own, while its card is on screen, and a web page of its own in a box whose height never changes."
+            title="Widget scripts and pages"
             width={1400}
         >
             <FullScreenSpecimen
-                detail="A snapshot; a snapshot whose code relabels its button and answers it; code alone, a counter with a ticking timer, drawn in two places by one script."
-                label="The three shapes"
+                detail="A card its code changes; a card made by code alone; a card that hides its chart in the sidebar; a web page alone in its card, to the edges, and one under a title. One script draws both places."
+                label="The example widgets"
                 number="01"
-                screen="01-shapes-640x1060"
-                window={{ width: 640, height: 1060 }}
+                screen="01-examples-960x1520"
+                window={{ width: 960, height: 1520 }}
             >
-                <Modes />
+                <Examples />
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="A card that hides its log in the sidebar: one script draws both, the sidebar's without the log. With the log removed both draw the same card."
-                label="Its own card in the sidebar"
+                detail="A new version starts its code anew; a deleted widget ends it."
+                label="Versions"
                 number="02"
-                screen="02-sidebar-640x620"
-                window={{ width: 640, height: 620 }}
+                screen="02-versions-640x320"
+                window={{ width: 640, height: 320 }}
             >
-                <Stage>
-                    <WidgetCard scripts={sidebars} testId="hides" widget={widgetSidebarHides} />
-                    <div style={{ display: "flex", flexDirection: "column", width: 280 }}>
-                        <WidgetCard
-                            placement="sidebar"
-                            scripts={sidebars}
-                            testId="hides-sidebar"
-                            widget={widgetSidebarHides}
-                        />
-                    </div>
-                </Stage>
+                <Versions />
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="Code that fails keeps the last thing drawn: its own card, or the snapshot. Code alone that never draws says the card cannot be shown."
                 label="Failures"
                 number="03"
-                screen="03-failures-640x620"
-                window={{ width: 640, height: 620 }}
+                screen="03-failures-640x640"
+                window={{ width: 640, height: 640 }}
             >
                 <Stage>
                     <WidgetCard

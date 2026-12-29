@@ -6018,6 +6018,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         ? {
               store: widgetsStore,
               actions: widgetActions,
+              ...(active?.serverUrl === undefined ? {} : { serverUrl: active.serverUrl }),
               open: (widgetId) => props.onWidgetsOpen?.(active?.id ?? props.happyAgentId, widgetId),
           }
         : undefined;
@@ -8302,9 +8303,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 return (
                     <HappyAgentWidgetCard
                         actions={widgetActions}
-                        images={widget.images}
+                        media={widgetsStore?.widgetMedia(widget)}
                         name={widget.name}
                         placement="sidebar"
+                        serverUrl={active?.serverUrl}
                         {...(render ? { render } : {})}
                         {...(script ? { script } : {})}
                     />
@@ -9561,6 +9563,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             return (
                 <HappyAgentWidgetsSurface
                     actions={widgetActions}
+                    serverUrl={active.serverUrl}
                     chiefOfStaffName={active?.chiefOfStaffName}
                     deletable={widgetDeletable}
                     {...(props.widgetId === undefined ? {} : { focusedId: props.widgetId })}

@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from "react";
 import { t } from "happy-desktop-i18n";
 import type {
     ConversationGenUiDocument,
-    ConversationGenUiImage,
+    HappyAgentWidgetMedia,
     HappyAgentWidgetScript,
 } from "happy-desktop-state";
 import { Banner } from "../../Banner";
@@ -22,7 +22,8 @@ export interface HappyAgentWidgetsPageEntry {
     readonly render?: ConversationGenUiDocument;
     /** Its running script, shared with every other place that draws it. */
     readonly script?: HappyAgentWidgetScript;
-    readonly images: readonly ConversationGenUiImage[];
+    /** Its pictures and web pages. */
+    readonly media?: HappyAgentWidgetMedia;
     /** Whether the reader's shown sidebar space holds it. */
     readonly inSidebar: boolean;
     /** Whether the reader may delete it: its creator, or a server owner. */
@@ -44,6 +45,8 @@ export interface HappyAgentWidgetsPageProps {
     /** The widget the reader came to see, such as one opened from the sidebar. */
     readonly focusedId?: string;
     readonly actions?: HappyAgentActivityCardActions;
+    /** The server's public address; the window's own when absent. */
+    readonly serverUrl?: string;
     /** Asks the Chief of Staff for a widget. */
     readonly onCreate: () => void;
     /** What this server calls its Chief of Staff; the generic name stands while unknown. */
@@ -185,7 +188,10 @@ export function HappyAgentWidgetsPage(props: HappyAgentWidgetsPageProps) {
                                             ) : null}
                                         </>
                                     }
-                                    images={widget.images}
+                                    {...(widget.media ? { media: widget.media } : {})}
+                                    {...(props.serverUrl === undefined
+                                        ? {}
+                                        : { serverUrl: props.serverUrl })}
                                     name={widget.name}
                                     placement="page"
                                     {...(widget.render ? { render: widget.render } : {})}
