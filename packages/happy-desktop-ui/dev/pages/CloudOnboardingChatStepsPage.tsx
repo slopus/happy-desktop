@@ -331,6 +331,136 @@ const AI_STATES: readonly CloudOnboardingChatMessage[] = [
     ),
 ];
 
+type CodeView = Extract<
+    NonNullable<CloudOnboardingChatStepProps["view"]>,
+    { readonly kind: "plugins" }
+>;
+
+/** The code card, by what its look at this computer and its hosts stand at. */
+const code = (
+    id: string,
+    view: Partial<CodeView>,
+    step: Partial<CloudOnboardingChatStepProps> = {},
+): CloudOnboardingChatMessage =>
+    agent(id, "", {
+        id: "plugins",
+        kind: "plugins",
+        focus: "github",
+        view: {
+            kind: "plugins",
+            github: { image: null, connected: false, app: true, onConnect: noop },
+            gitlab: { image: null, connected: false, busy: false, onConnect: noop },
+            jobs: [
+                {
+                    id: "issues",
+                    title: "Issues",
+                    kind: "job",
+                    tools: [
+                        {
+                            id: "linear",
+                            name: "Linear",
+                            image: null,
+                            summary: "Issues and projects",
+                            needs: "API key",
+                            connected: false,
+                        },
+                    ],
+                },
+            ],
+            ...view,
+        },
+        later: { onSelect: noop },
+        ...step,
+    });
+
+/** Three git sign-ins found on this computer, the first of them in `state`, the others waiting. */
+const gitFound = (
+    state: CloudOnboardingDiscoveredState,
+    busy = false,
+): NonNullable<CodeView["found"]> => {
+    const ready = { kind: "ready", busy, onImport: noop } as const;
+    return [
+        {
+            id: "gh",
+            host: "github",
+            label: "GitHub · octocat",
+            detail: "From GitHub CLI",
+            state,
+        },
+        {
+            id: "glab",
+            host: "gitlab",
+            label: "GitLab · priya",
+            detail: "From GitLab CLI",
+            state: ready,
+        },
+        {
+            id: "git",
+            host: "git",
+            label: "git.tallyhq.io · priya",
+            detail: "From git’s saved sign-ins",
+            state: ready,
+        },
+    ];
+};
+
+/** Each state of the code card, in the order a person can meet them. */
+const CODE_STATES: readonly CloudOnboardingChatMessage[] = [
+    code("code-no-look", {}),
+    code("code-connect", { discover: { kind: "connect", os: "mac", onConnect: noop } }),
+    code("code-find", { discover: AI_FIND }),
+    code("code-looking", { discover: { kind: "searching" } }),
+    code("code-found", {
+        found: gitFound({ kind: "ready", busy: false, onImport: noop }),
+        discover: { kind: "found", busy: false, onImportAll: noop },
+    }),
+    code("code-importing", {
+        found: gitFound({ kind: "importing" }, true),
+        discover: { kind: "found", busy: true, onImportAll: noop },
+    }),
+    code("code-import-failed", {
+        found: gitFound({
+            kind: "failed",
+            message: "GitHub didn’t accept this sign-in.",
+            onRetry: noop,
+        }),
+        discover: { kind: "found", busy: false, onImportAll: noop },
+    }),
+    code(
+        "code-imported",
+        {
+            found: gitFound({ kind: "imported" }),
+            discover: { kind: "found", busy: false, onImportAll: noop },
+        },
+        STANDS,
+    ),
+    code("code-duplicate", {
+        found: gitFound({ kind: "duplicate" }).slice(0, 1),
+        discover: { kind: "ask", none: false, onSearch: noop },
+    }),
+    code("code-none", { discover: { kind: "ask", none: true, onSearch: noop } }),
+    code("code-failed", { discover: { kind: "ask", failed: true, none: false, onSearch: noop } }),
+    code("code-denied", {
+        discover: { kind: "ask", failed: true, denied: true, none: false, onSearch: noop },
+    }),
+    code(
+        "code-signed-in",
+        {
+            github: { image: null, connected: true, app: true, onConnect: noop },
+            discover: { kind: "ask", none: true, onSearch: noop },
+        },
+        STANDS,
+    ),
+    code(
+        "code-done",
+        {
+            found: gitFound({ kind: "imported" }),
+            discover: { kind: "found", busy: false, onImportAll: noop },
+        },
+        { result: { outcome: "done", label: "Connected GitHub" } },
+    ),
+];
+
 const COMPUTER_DETAIL =
     "this Mac: to connect, connecting, failed, connected and not counted yet, counted, done, skipped; this Linux computer; a Windows PC, which is only paired";
 
@@ -357,6 +487,14 @@ const SPECIMENS: readonly {
         mode,
         messages: AI_STATES,
         height: 8450,
+    })),
+    ...(["light", "dark"] as const).map((mode) => ({
+        screen: `steps-code-${mode}`,
+        label: "The code card in each state",
+        detail: "no look possible, 556 × 289; this computer not connected; Find, looking; found, importing, one refused, one imported, at 556 × 513 for three; already added; nothing found, failed, access denied; GitHub signed in; done · the others 556 × 345",
+        mode,
+        messages: CODE_STATES,
+        height: 6900,
     })),
     ...(["light", "dark"] as const).map((mode) => ({
         screen: `steps-${mode}`,

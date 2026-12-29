@@ -973,9 +973,12 @@ export function happyAgentOnboardingStoreCreate(
             queueMicrotask(() => gateContinue(topUpStep.id));
         }
         topUpOpen = topUpStep?.status === "open" ? topUpStep.id : undefined;
+        // The AI step, and the code step while the chat's card shows it.
+        const imports =
+            gate?.kind === "inference" || (gate?.kind === "plugins" && shownGate === gate.id);
         if (
             discoveryUnsubscribe &&
-            (gate?.kind !== "inference" ||
+            (!imports ||
                 walk.top === "other" ||
                 flow?.screen !== "walking" ||
                 computer.get().remote)
@@ -995,16 +998,16 @@ export function happyAgentOnboardingStoreCreate(
                 : undefined;
         if (cardStep !== undefined && cardStep !== cardBonusRead) cardBonus?.promotionRead();
         cardBonusRead = cardStep;
-        // The AI card starts its own first look (`searchOnce`); here its imports are only watched.
+        // The cards start the first look (`searchOnce`); here their imports are only watched.
         if (
-            gate?.kind === "inference" &&
+            imports &&
             walk.top !== "other" &&
             !computer.get().remote &&
             flow?.screen === "walking" &&
             (!flow.stance || flow.stance === "act")
         ) {
             const discovery = computer.thisComputer?.discovery;
-            // An import adds connections the AI gate counts: ask the server again once it lands.
+            // An import adds connections the step's gate counts: ask the server again once it lands.
             if (discovery && !discoveryUnsubscribe) {
                 let landed = "";
                 discoveryUnsubscribe = discovery.subscribe(() => {

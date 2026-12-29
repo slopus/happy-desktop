@@ -294,6 +294,18 @@ export interface CloudOnboardingDiscoveredItem {
     readonly state: CloudOnboardingDiscoveredState;
 }
 
+/** One git sign-in found on this computer, which the chat's code card lists. */
+export interface CloudOnboardingFoundGit {
+    readonly id: string;
+    /** Whose mark it wears; `git` is any other host. */
+    readonly host: "github" | "gitlab" | "git";
+    /** The host and the username, such as "GitHub · octocat". */
+    readonly label: string;
+    /** Where it was kept, such as "From GitHub CLI". */
+    readonly detail: string;
+    readonly state: CloudOnboardingDiscoveredState;
+}
+
 function DiscoveredEnd(props: {
     readonly item: CloudOnboardingDiscoveredItem;
     onErrorOpen?: (id: string) => void;

@@ -1,6 +1,7 @@
 import { formatList, t } from "happy-desktop-i18n";
 import { useCallback, useSyncExternalStore } from "react";
 import {
+    happyAgentInferenceDiscoveryFor,
     type HappyAgentClockStore,
     type HappyAgentOnboardingComputerSnapshot,
     type HappyAgentThisComputerSnapshot,
@@ -36,6 +37,7 @@ import type { AppHappyAgentSetup } from "../AppHappyAgentView";
 import { AppCustomProviderDialog } from "../views/AppHappyAgentSettingsView";
 import {
     appCloudDiscovered,
+    appCloudDiscoveredGit,
     appAnthropicEndpointAdd,
     appCloudProviderDialogProps,
     appCloudProviderRows,
@@ -330,20 +332,24 @@ function useAppCloudOnboardingStep(
     const cardBonus = useStepStore(
         gate?.kind === "paymentMethod" ? input?.store.cardBonus : undefined,
     )?.promotion;
-    // The AI step imports from this computer, as the computer step left it.
-    const computerStore =
-        gate?.kind === "computer" || gate?.kind === "inference" ? input?.store.computer : undefined;
+    // The AI step and the chat's code card import from this computer, as the
+    // computer step left it.
+    const imports = gate?.kind === "inference" || (gate?.kind === "plugins" && input?.chat);
+    const computerStore = gate?.kind === "computer" || imports ? input?.store.computer : undefined;
     const computer = useStepStore(computerStore);
     const thisComputerStore = computerStore?.thisComputer;
     const thisComputer = useStepStore(thisComputerStore);
     const discoveryStore =
-        gate?.kind === "inference" && !computer?.remote && (!flow?.stance || flow.stance === "act")
+        imports && !computer?.remote && (!flow?.stance || flow.stance === "act")
             ? thisComputerStore?.discovery
             : undefined;
-    const discovery = useStepStore(discoveryStore);
+    const look = useStepStore(discoveryStore);
+    // One look finds both; each card reads its own part.
+    const discovery =
+        look && happyAgentInferenceDiscoveryFor(look, gate?.kind === "plugins" ? "git" : "ai");
     if (!input || !flow || !gate) return undefined;
-    // The chat's AI card looks at this computer by itself, once it is
-    // connected: once, never over a sign-in under way, and never for a card
+    // The chat's AI card, or its code card where no look has run, looks at this
+    // computer by itself, once it is connected: once for both, never over a sign-in under way, and never for a card
     // that is done.
     const looks =
         input.chat &&
@@ -353,12 +359,21 @@ function useAppCloudOnboardingStep(
         thisComputer?.state.kind === "connected" &&
         (gate.blocking || (gate.status !== "done" && gate.status !== "skipped")) &&
         !providers?.add &&
+        (gate.kind !== "plugins" || discovery.git !== "unavailable") &&
         !discovery.searched &&
         !discovery.sending &&
         !discovery.error &&
         (discovery.scopes.team || discovery.scopes.personal) &&
         (discovery.status === "unknown" || discovery.status === "none")
             ? { store: discoveryStore, ready: discovery.status === "none" }
+            : undefined;
+    const here =
+        thisComputerStore && thisComputer
+            ? {
+                  progress: thisComputerProgress(thisComputer),
+                  os: hostOs(),
+                  connect: thisComputerStore.thisComputerConnect,
+              }
             : undefined;
     const props = input;
     const { store, profile, profileSnapshot } = props;
@@ -507,13 +522,7 @@ function useAppCloudOnboardingStep(
                     discovery,
                     discoveryStore,
                     input.chat ? "onboarding" : undefined,
-                    thisComputerStore && thisComputer
-                        ? {
-                              progress: thisComputerProgress(thisComputer),
-                              os: hostOs(),
-                              connect: thisComputerStore.thisComputerConnect,
-                          }
-                        : undefined,
+                    here,
                     looks !== undefined,
                 );
                 const error =
@@ -545,6 +554,12 @@ function useAppCloudOnboardingStep(
                     view: {
                         kind: "plugins",
                         ...tools!,
+                        ...appCloudDiscoveredGit(
+                            discovery,
+                            discoveryStore,
+                            here,
+                            looks !== undefined,
+                        ),
                         ...((gateError ?? tools?.error)
                             ? { error: gateError ?? tools?.error }
                             : {}),
@@ -972,7 +987,7 @@ export function AppCloudOnboardingChatCard(props: {
         },
         [onboarding, props.gate],
     );
-    // The AI card looks at this computer once it can be seen, and only while it
+    // The AI or code card looks at this computer once it can be seen, and only while it
     // still can: a card that goes first takes the look with it.
     const look = step?.look;
     const looked = useCallback(
@@ -992,7 +1007,7 @@ export function AppCloudOnboardingChatCard(props: {
                       : props.runner === true,
               )
             : undefined;
-    // The AI card stands until its Continue, so the setup stays on its step
+    // The AI and code cards stand until their Continue, so the setup stays on its step
     // while it is open. Every other step is left by itself: a step the server counts done (or
     // skipped) is left as soon as it is, so the setup behind the chat is on
     // the step the agent asks for next by the time its card is drawn. A card
@@ -1016,7 +1031,7 @@ export function AppCloudOnboardingChatCard(props: {
     const gate = open ? snapshot?.flow?.gates.find((gate) => gate.id === props.gate) : undefined;
     // The server confirms completion, including work done on a different device.
     // Notification consent does not confirm that the phone has enabled push.
-    // The AI step's is the person's to send, with Continue.
+    // The AI and code steps' is the person's to send, with Continue.
     const answers =
         gate?.status === "done" && gate.kind !== "notifications" && !props.proceed
             ? props.answer

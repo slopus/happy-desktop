@@ -934,6 +934,7 @@ export {
     type CloudOnboardingDiscover,
     type CloudOnboardingDiscoveredItem,
     type CloudOnboardingDiscoveredState,
+    type CloudOnboardingFoundGit,
     cloudOnboardingProviderName,
     type CloudOnboardingProvider,
     type CloudOnboardingProviderAccount,

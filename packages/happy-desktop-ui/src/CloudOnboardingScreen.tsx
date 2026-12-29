@@ -36,6 +36,7 @@ import {
     CloudOnboardingDiscoverControl,
     CloudOnboardingProviderRows,
     type CloudOnboardingDiscover,
+    type CloudOnboardingFoundGit,
     type CloudOnboardingProviderRow,
 } from "./CloudOnboardingProviderRows";
 import { SetupPage, type SetupPageAction, type SetupPageSecondaryAction } from "./SetupPage";
@@ -131,6 +132,10 @@ export type CloudOnboardingView =
     | ({
           /** GitHub in the Code box, then every other tool by the job it does. */
           readonly kind: "plugins";
+          /** The git sign-ins found on this computer, which the chat's card lists. */
+          readonly found?: readonly CloudOnboardingFoundGit[];
+          /** The chat's card: the look for them; absent where none can be made. */
+          readonly discover?: CloudOnboardingDiscover;
       } & CloudOnboardingToolsBodyProps)
     | ({
           readonly kind: "computer";

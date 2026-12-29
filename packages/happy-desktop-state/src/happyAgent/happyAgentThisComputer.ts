@@ -37,6 +37,8 @@ export interface HappyAgentThisComputerHostSnapshot {
  */
 export interface HappyAgentThisComputerHost {
     get(): HappyAgentThisComputerHostSnapshot;
+    /** Its computer access sheet says that git sign-ins are looked for, not only AI accounts. */
+    readonly gitAccess?: true;
     subscribe(listener: () => void): () => void;
     /** Sets this computer up for the server; rejects with a displayable `UserError`. */
     connect(): Promise<void>;
@@ -61,7 +63,7 @@ export interface HappyAgentThisComputerSnapshot {
  * AI. Onboarding and Settings share it, one per connection.
  */
 export interface HappyAgentThisComputerStore {
-    /** What this computer holds for AI, which onboarding and Settings offer to import. */
+    /** What this computer holds for AI and for git, which onboarding and Settings offer to import. */
     readonly discovery: HappyAgentInferenceDiscoveryStore;
     get(): HappyAgentThisComputerSnapshot;
     subscribe(listener: () => void): () => void;
@@ -90,6 +92,7 @@ export function happyAgentThisComputerCreate(deps: {
     const discovery = happyAgentInferenceDiscoveryCreate({
         request: deps.request,
         ...(deps.sync ? { sync: deps.sync } : {}),
+        ...(deps.host.gitAccess ? { gitAccess: true } : {}),
     });
     const listeners = new Set<() => void>();
     let disposed = false;

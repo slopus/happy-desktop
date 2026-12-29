@@ -8,8 +8,10 @@ import {
 import {
     CloudOnboardingProviderMark,
     CloudOnboardingProviderRows,
+    type CloudOnboardingDiscover,
     type CloudOnboardingProvider,
     type CloudOnboardingDiscoveredItem,
+    type CloudOnboardingFoundGit,
     type CloudOnboardingProviderRow,
 } from "./CloudOnboardingProviderRows";
 import { cloudOnboardingStepPage, type CloudOnboardingView } from "./CloudOnboardingScreen";
@@ -97,8 +99,7 @@ export interface CloudOnboardingChatStepProps {
     readonly thisComputer?: Exclude<CloudOnboardingComputerOs, "windows">;
     /**
      * What the agent put first: on the code step the code host, on the AI
-     * step the AI the person said they use. Its row leads; the code host's is
-     * also the primary one.
+     * step the AI the person said they use. Its row leads; none is highlighted.
      */
     readonly focus?: "github" | "gitlab" | "chatgpt" | "claude";
     /** Asked again further down: this card points there. */
@@ -122,7 +123,7 @@ export interface CloudOnboardingChatStepProps {
     readonly complete?: boolean;
     /**
      * The step has what it needs and stands until the person says to go on:
-     * Skip becomes this Continue, and more AI accounts can be connected.
+     * Skip becomes this Continue, and more accounts or hosts can be connected.
      * Absent, the step is still open, or ends by itself once it is done.
      */
     readonly proceed?: Omit<SetupPageAction, "label">;
@@ -676,6 +677,201 @@ function ComputerCard(props: {
     );
 }
 
+/* ---- What a look at this computer found: the AI card and the code card ----- */
+
+/** What both cards' rows need of the card they stand in. */
+interface FindContext {
+    /** The step is over: nothing in it is offered any more. */
+    readonly complete: boolean;
+    /** A sign-in under way in the browser holds the rows' buttons. */
+    readonly held: boolean;
+}
+
+/** One sign-in the look found: what it is, where it was kept, and its own Import. */
+function foundRow(
+    item: Pick<CloudOnboardingDiscoveredItem, "id" | "label" | "detail" | "signsOut" | "state">,
+    mark: ReactNode,
+    /** What an import that landed says, until the card lists it as an account. */
+    importedLabel: string,
+    { complete, held }: FindContext,
+): Row {
+    const words = t().onboarding.chatStepMore;
+    const { state, label } = item;
+    const base = {
+        id: `found:${item.id}`,
+        nested: true as const,
+        mark,
+        label,
+        detail: item.detail,
+    };
+    switch (state.kind) {
+        case "ready":
+            return {
+                ...base,
+                ...(item.signsOut ? { detail: words.findSignsOut({ from: item.detail }) } : {}),
+                ...(complete
+                    ? { quiet: true }
+                    : {
+                          end: {
+                              kind: "action",
+                              label: words.import,
+                              ariaLabel: words.importNamed({ label }),
+                              disabled: state.busy || held,
+                              onSelect: state.onImport,
+                          },
+                      }),
+            };
+        case "importing":
+            return { ...base, end: { kind: "action", label: words.import, busy: true } };
+        case "checking":
+            return { ...base, end: { kind: "working", label: words.checking } };
+        case "imported":
+            return { ...base, end: { kind: "done", label: importedLabel } };
+        case "connected":
+            return { ...base, end: { kind: "done", label: words.connected } };
+        case "duplicate":
+            return { ...base, end: { kind: "note", label: words.alreadyAdded } };
+        case "failed":
+            return {
+                ...base,
+                detail: state.message,
+                tone: "problem",
+                ...(state.onRetry && !complete
+                    ? {
+                          end: {
+                              kind: "action",
+                              label: t().common.action.tryAgain,
+                              ariaLabel: `${t().common.action.tryAgain}: ${label}`,
+                              disabled: held,
+                              onSelect: state.onRetry,
+                          },
+                      }
+                    : {}),
+            };
+    }
+}
+
+/** The look's row before anything is known of it: what it looks for. */
+function findOpeningRow(label: string): Row {
+    return {
+        id: "find",
+        mark: <Ionicon name="search-outline" size={20} />,
+        label,
+        detail: t().onboarding.chatStepMore.findDetail,
+        quiet: true,
+    };
+}
+
+/** The look at this computer: its one place, from connecting it to what it found. */
+function findRow(
+    opening: Row,
+    discover: CloudOnboardingDiscover | undefined,
+    found: readonly Pick<CloudOnboardingDiscoveredItem, "state">[],
+    context: FindContext & {
+        /** Names Import all by what it imports, for a screen reader. */
+        readonly importAll: string;
+        /** The step ends with what it has: nothing more is looked for here. */
+        readonly closed: boolean;
+    },
+): Row {
+    const words = t().onboarding.chatStepMore;
+    const { complete, held } = context;
+    const { quiet: _quiet, ...base } = opening;
+    const ready = found.filter((item) => item.state.kind === "ready");
+    const action = (label: string, onSelect: () => void) =>
+        context.closed || complete
+            ? { quiet: true }
+            : {
+                  end: {
+                      kind: "action" as const,
+                      label,
+                      ariaLabel: `${label}: ${base.label}`,
+                      disabled: held,
+                      onSelect,
+                  },
+              };
+    switch (discover?.kind) {
+        case undefined:
+        case "unavailable":
+            return {
+                ...base,
+                detail:
+                    discover?.reason === "scope"
+                        ? words.privateSearch
+                        : t().desktop.inferenceDiscovery.runUnavailable,
+                quiet: true,
+            };
+        case "connect":
+            return {
+                ...base,
+                detail: discover.error ?? words.findConnect,
+                ...(discover.error ? { tone: "problem" as const } : {}),
+                ...action(
+                    discover.error ? t().common.action.tryAgain : t().common.action.connect,
+                    discover.onConnect,
+                ),
+            };
+        case "searching":
+            return {
+                ...base,
+                detail: discover.waiting
+                    ? t().onboarding.inferenceDiscovery.waiting
+                    : words.findLooking,
+                passing: true,
+                end: {
+                    kind: "working",
+                    label: discover.waiting ? words.findConnecting : words.looking,
+                },
+            };
+        case "found":
+        case "importing":
+            return {
+                ...base,
+                detail: complete ? words.findListed : words.findFound,
+                // One is imported from its own row; several, at once from here.
+                ...(discover.kind === "found" && ready.length > 1 && !complete
+                    ? {
+                          end: {
+                              kind: "action",
+                              label: words.findAll,
+                              ariaLabel: context.importAll,
+                              disabled: discover.busy || held,
+                              onSelect: discover.onImportAll,
+                          },
+                      }
+                    : {}),
+            };
+        case "ask":
+            return {
+                ...base,
+                ...(discover.failed
+                    ? {
+                          detail: discover.denied
+                              ? t().onboarding.inferenceDiscovery.denied
+                              : t().onboarding.inferenceDiscovery.failed,
+                          tone: "problem" as const,
+                      }
+                    : discover.none
+                      ? { detail: t().onboarding.providerRows.nothingToImport }
+                      : found.length > 0
+                        ? { detail: words.findListed }
+                        : {}),
+                ...action(
+                    discover.failed || discover.none ? t().common.action.tryAgain : words.find,
+                    discover.onSearch,
+                ),
+            };
+    }
+}
+
+/** The look stopped, or this computer could not be connected for it. */
+function findStopped(discover: CloudOnboardingDiscover | undefined): boolean {
+    return (
+        (discover?.kind === "connect" && discover.error !== undefined) ||
+        (discover?.kind === "ask" && discover.failed === true)
+    );
+}
+
 /* ---- Connect your AI ------------------------------------------------------- */
 
 type InferenceView = Extract<CloudOnboardingView, { readonly kind: "inference" }>;
@@ -841,169 +1037,34 @@ function AiCard(props: {
             .filter((row) => !AI_ROWS.some((id) => id === row.id))
             .flatMap((row) => row.found ?? []),
     ];
-    const ready = found.filter((item) => item.state.kind === "ready");
-    /** One sign-in the look found: what it is, where it was kept, and its own Import. */
-    const foundRow = (item: CloudOnboardingDiscoveredItem): Row => {
-        const { state, label } = item;
-        const base = {
-            id: `found:${item.id}`,
-            nested: true as const,
-            mark: <CloudOnboardingProviderMark provider={item.provider} size={20} />,
-            label,
-            detail: item.detail,
-        };
-        switch (state.kind) {
-            case "ready":
-                return {
-                    ...base,
-                    ...(item.signsOut ? { detail: words.findSignsOut({ from: item.detail }) } : {}),
-                    ...(complete
-                        ? { quiet: true }
-                        : {
-                              end: {
-                                  kind: "action",
-                                  label: words.import,
-                                  ariaLabel: words.importNamed({ label }),
-                                  disabled: state.busy || signingIn !== undefined,
-                                  onSelect: state.onImport,
-                              },
-                          }),
-                };
-            case "importing":
-                return { ...base, end: { kind: "action", label: words.import, busy: true } };
-            case "checking":
-                return { ...base, end: { kind: "working", label: words.checking } };
-            case "imported":
-                return { ...base, end: { kind: "done", label: words.imported } };
-            case "connected":
-                return { ...base, end: { kind: "done", label: words.connected } };
-            case "duplicate":
-                return { ...base, end: { kind: "note", label: words.alreadyAdded } };
-            case "failed":
-                return {
-                    ...base,
-                    detail: state.message,
-                    tone: "problem",
-                    ...(state.onRetry && !complete
-                        ? {
-                              end: {
-                                  kind: "action",
-                                  label: t().common.action.tryAgain,
-                                  ariaLabel: `${t().common.action.tryAgain}: ${label}`,
-                                  disabled: signingIn !== undefined,
-                                  onSelect: state.onRetry,
-                              },
-                          }
-                        : {}),
-                };
-        }
-    };
-    const findOpening: Row = {
-        id: "find",
-        mark: <Ionicon name="search-outline" size={20} />,
-        label: t().onboarding.providerRows.discover,
-        detail: words.findDetail,
-        quiet: true,
-    };
-    /** The look at this computer: its one place, from connecting it to what it found. */
-    const findRow = (): Row => {
-        const { quiet: _quiet, ...base } = findOpening;
-        const action = (label: string, onSelect: () => void) =>
-            // Once the step ends with an account nothing is looked for here: the rest is in Settings.
-            (connected && !proceed) || complete
-                ? { quiet: true }
-                : {
-                      end: {
-                          kind: "action" as const,
-                          label,
-                          ariaLabel: `${label}: ${base.label}`,
-                          disabled: signingIn !== undefined,
-                          onSelect,
-                      },
-                  };
-        switch (discover?.kind) {
-            case undefined:
-            case "unavailable":
-                return {
-                    ...base,
-                    detail:
-                        discover?.reason === "scope"
-                            ? words.privateSearch
-                            : t().desktop.inferenceDiscovery.runUnavailable,
-                    quiet: true,
-                };
-            case "connect":
-                return {
-                    ...base,
-                    detail: discover.error ?? words.findConnect,
-                    ...(discover.error ? { tone: "problem" as const } : {}),
-                    ...action(
-                        discover.error ? t().common.action.tryAgain : t().common.action.connect,
-                        discover.onConnect,
-                    ),
-                };
-            case "searching":
-                return {
-                    ...base,
-                    detail: discover.waiting
-                        ? t().onboarding.inferenceDiscovery.waiting
-                        : words.findLooking,
-                    passing: true,
-                    end: {
-                        kind: "working",
-                        label: discover.waiting ? words.findConnecting : words.looking,
-                    },
-                };
-            case "found":
-            case "importing":
-                return {
-                    ...base,
-                    detail: complete ? words.findListed : words.findFound,
-                    // One is imported from its own row; several, at once from here.
-                    ...(discover.kind === "found" && ready.length > 1 && !complete
-                        ? {
-                              end: {
-                                  kind: "action",
-                                  label: words.findAll,
-                                  ariaLabel: t().onboarding.providerRows.importAll,
-                                  disabled: discover.busy || signingIn !== undefined,
-                                  onSelect: discover.onImportAll,
-                              },
-                          }
-                        : {}),
-                };
-            case "ask":
-                return {
-                    ...base,
-                    ...(discover.failed
-                        ? {
-                              detail: discover.denied
-                                  ? t().onboarding.inferenceDiscovery.denied
-                                  : t().onboarding.inferenceDiscovery.failed,
-                              tone: "problem" as const,
-                          }
-                        : discover.none
-                          ? { detail: t().onboarding.providerRows.nothingToImport }
-                          : found.length > 0
-                            ? { detail: words.findListed }
-                            : {}),
-                    ...action(
-                        discover.failed || discover.none ? t().common.action.tryAgain : words.find,
-                        discover.onSearch,
-                    ),
-                };
-        }
-    };
+    const context = { complete, held: signingIn !== undefined };
+    const findOpening = findOpeningRow(t().onboarding.providerRows.discover);
     const { rows, had, remember } = useRows(
         step,
         settled,
-        view ? [findRow(), ...found.map(foundRow), ...order.map(rowOf)] : undefined,
+        view
+            ? [
+                  findRow(findOpening, discover, found, {
+                      ...context,
+                      importAll: t().onboarding.providerRows.importAll,
+                      // Once the step ends with an account the rest is in Settings.
+                      closed: connected && !proceed,
+                  }),
+                  ...found.map((item) =>
+                      foundRow(
+                          item,
+                          <CloudOnboardingProviderMark provider={item.provider} size={20} />,
+                          words.imported,
+                          context,
+                      ),
+                  ),
+                  ...order.map(rowOf),
+              ]
+            : undefined,
         [findOpening, ...order.map(openingOf)],
     );
     const nested = rows.filter((row) => row.nested);
-    const findFailed =
-        (discover?.kind === "connect" && discover.error !== undefined) ||
-        (discover?.kind === "ask" && discover.failed === true);
+    const findFailed = findStopped(discover);
     const importing = found.some((item) => item.state.kind === "importing");
     const state: OnboardingStepCardState =
         view?.error || signInFailed || (findFailed && !connected && !signingIn)
@@ -1130,12 +1191,23 @@ function codeHosts() {
     >;
 }
 
+/** A found git sign-in's mark: its host's, or a branch for any other. */
+const GIT_MARKS: Readonly<Record<CloudOnboardingFoundGit["host"], IoniconName>> = {
+    github: "logo-github",
+    gitlab: "logo-gitlab",
+    git: "git-branch-outline",
+};
+
 /**
- * Connecting the code: GitHub and GitLab, one row each, in every state, the
- * one the agent put first leading and suggested. Each connects through its
- * own sign-in; every other tool is under "Other tools", in a dialog over the
- * chat. With one connected the card waits for the server's word, then says
- * it, each row as it was.
+ * Connecting the code: where git sign-ins can be looked for on this computer,
+ * that look first with what it found under it, each with its own Import, as
+ * on the AI card; then GitHub and GitLab, one row each with its own sign-in.
+ * The host the agent put first leads; no way in is highlighted over another.
+ * Every other tool is under "Other tools", in a dialog over the chat.
+ *
+ * With one connected, a card with `proceed` stands and Skip becomes Continue:
+ * more hosts can be connected until it is pressed. Without it the card waits
+ * for the server's word, then says it, each row as it was.
  */
 function CodeCard(props: {
     readonly step: CloudOnboardingChatStepProps;
@@ -1148,18 +1220,28 @@ function CodeCard(props: {
     const order =
         step.focus === "gitlab" ? (["gitlab", "github"] as const) : (["github", "gitlab"] as const);
     const complete = stepComplete(step);
+    const proceed =
+        !complete && (!settled || settled.state === "waiting") ? step.proceed : undefined;
+    const discover = open ? view.discover : undefined;
+    const found = view?.found ?? [];
     const busy = open && (view.github?.busy === true || view.gitlab?.busy === true);
     const words = t().onboarding.chatStepMore;
     const hosts = codeHosts();
     const openingOf = (id: "github" | "gitlab"): Row => ({
+        id,
         mark: <Ionicon name={hosts[id].glyph} size={24} />,
         label: hosts[id].name,
         detail: hosts[id].detail,
         quiet: true,
     });
     const rowOf = (id: "github" | "gitlab"): Row => {
-        const { quiet: _quiet, ...base } = openingOf(id);
+        const { quiet: _quiet, ...opening } = openingOf(id);
         const live = view?.[id];
+        // The way in beside what was found: the App, where the server has it.
+        const base =
+            id === "github" && view?.github?.app
+                ? { ...opening, detail: words.githubAppDetail }
+                : opening;
         if (!live)
             return view?.loading
                 ? { ...base, passing: true, end: { kind: "working", label: words.loading } }
@@ -1173,29 +1255,67 @@ function CodeCard(props: {
                 kind: "action",
                 label: t().common.action.connect,
                 ariaLabel: words.connectNamed({ name: base.label }),
-                ...(step.focus === id ? { emphasis: "primary" as const } : {}),
                 ...(live.busy ? { busy: true } : {}),
                 ...(live.onConnect ? { onSelect: live.onConnect } : {}),
             },
         };
     };
+    const connected =
+        view?.github?.connected === true ||
+        view?.gitlab?.connected === true ||
+        found.some((item) => item.state.kind === "imported");
+    const context = { complete, held: false };
+    const findOpening = findOpeningRow(words.findGit);
     const { rows, had, remember } = useRows(
         step,
         settled,
-        view ? order.map(rowOf) : undefined,
+        view
+            ? [
+                  // Without a look to make, the hosts' own sign-ins are all there is.
+                  ...(view.discover
+                      ? [
+                            findRow(findOpening, view.discover, found, {
+                                ...context,
+                                importAll: words.findGitAll,
+                                closed: connected && !proceed,
+                            }),
+                            ...found.map((item) =>
+                                foundRow(
+                                    item,
+                                    <Ionicon name={GIT_MARKS[item.host]} size={20} />,
+                                    words.connected,
+                                    context,
+                                ),
+                            ),
+                        ]
+                      : []),
+                  ...order.map(rowOf),
+              ]
+            : undefined,
         order.map(openingOf),
     );
-    const state: OnboardingStepCardState = view?.error
-        ? "failed"
-        : busy || complete
-          ? "working"
-          : view?.loading
-            ? "loading"
-            : "idle";
+    const hostRow = (row: Row) => order.some((id) => id === row.id);
+    const looked = rows.filter((row) => !hostRow(row));
+    const looking = discover?.kind === "searching" && !discover.waiting;
+    const importing = found.some((item) => item.state.kind === "importing");
+    const state: OnboardingStepCardState =
+        view?.error || (findStopped(discover) && !connected && !busy)
+            ? "failed"
+            : busy || importing || complete
+              ? "working"
+              : view?.loading || looking
+                ? "loading"
+                : "idle";
     const status = view?.error ? (
         <StepCardStatus tone="problem">{view.error}</StepCardStatus>
     ) : busy ? (
         <StepCardStatus tone="working">{t().onboarding.chatStep.browser}</StepCardStatus>
+    ) : importing && !complete ? (
+        <StepCardStatus tone="working">{words.importing}</StepCardStatus>
+    ) : looking && !complete ? (
+        <StepCardStatus tone="working">{words.lookingHere}</StepCardStatus>
+    ) : proceed ? (
+        <StepCardStatus>{words.addMore}</StepCardStatus>
     ) : (
         <StepCardStatus>{standingNote(step)}</StepCardStatus>
     );
@@ -1205,7 +1325,17 @@ function CodeCard(props: {
             <Card
                 actions={
                     <StepCardActions
-                        later={laterOf(step)}
+                        later={
+                            proceed
+                                ? {
+                                      label: t().common.action.continue,
+                                      emphasis: "primary",
+                                      busy: proceed.busy === true,
+                                      disabled: proceed.disabled === true,
+                                      onSelect: proceed.onSelect,
+                                  }
+                                : laterOf(step)
+                        }
                         secondary={{
                             label: words.otherTools,
                             disabled: !view || view.jobs.length === 0,
@@ -1213,7 +1343,7 @@ function CodeCard(props: {
                         }}
                     />
                 }
-                had={had}
+                had={had && !proceed}
                 kind="plugins"
                 moving={open && complete}
                 {...(remember ? { remember } : {})}
@@ -1221,8 +1351,13 @@ function CodeCard(props: {
                 state={state}
                 status={status}
             >
-                <StepCardRows label={words.codeHosts} reserve={order.length}>
-                    {rows.map((row, index) => rowDraw(row, order[index]))}
+                <StepCardRows label={words.codeHosts} reserve={Math.max(order.length, rows.length)}>
+                    {/* The look and what it found, in one box: whichever comes or goes, the
+                        hosts' rows under it glide once. */}
+                    <StepCardNestedRows count={looked.length}>
+                        {looked.map((row) => rowDraw(row))}
+                    </StepCardNestedRows>
+                    {rows.filter(hostRow).map((row) => rowDraw(row))}
                 </StepCardRows>
             </Card>
             {form.open && open && !complete ? (

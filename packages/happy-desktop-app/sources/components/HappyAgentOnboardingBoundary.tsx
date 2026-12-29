@@ -4,6 +4,7 @@ import { useSyncExternalStore, type ReactNode } from "react";
 import {
     happyAgentMobileConnectorStoreUnfollowed,
     happyAgentOnboardingCovers,
+    happyAgentOnboardingGateStands,
     happyCloudOnboardingChatCards,
     type AppearanceStore,
     type HappyAgentCloudProvidersStore,
@@ -412,10 +413,10 @@ export function appCloudChatCards(
                       onSignInReopen: chatStore.signInReopened,
                       onCommandCopy: chatStore.commandCopied,
                       answer: () => answer(card.gate),
-                      // More than one AI account may be connected, so the
+                      // More than one AI account or code host may be connected, so the
                       // person says when to go on. Every server takes the
                       // answer, however long after the step was done.
-                      ...(kind === "inference"
+                      ...(happyAgentOnboardingGateStands({ kind })
                           ? {
                                 proceed: {
                                     busy: chat.pending !== undefined,

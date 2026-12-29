@@ -23,9 +23,9 @@ Anything that would make a card grow opens over the chat instead: the command
 for another machine, the other AI providers, the other tools, a step's own
 form.
 
-The one exception is the AI sign-ins found on this computer: they are listed in
-the card, under the row that looked for them, and the card grows by 56px for
-each. The rows band glides to its new height (280ms, the chat's own curve) and
+The one exception is the sign-ins found on this computer, the AI card's and the
+code card's: they are listed in the card, under the row that looked for them,
+and the card grows by 56px for each. The rows band glides to its new height (280ms, the chat's own curve) and
 uncovers them; the chat's box follows it, and the chat scrolls on just far
 enough to keep the card's foot in sight. Once found, they stay to the end of
 the card's life, so the card grows once.
@@ -129,18 +129,21 @@ dialogs it opened survive every one of them.
 
 ### Moving on, and Continue
 
-When a step has what it needs the server counts its gate done and writes the
-result into the chat by itself; the agent's next message follows. So a card
-does not ask for Continue: once its gate is done (`complete`) it says "Moving
-on…" and then becomes the done card. The step's own primary (Use this Mac,
+When a step has what it needs the server counts its gate done. For the computer
+and the phone app the server then writes the result into the chat by itself;
+for the other steps the app sends it (`installed`), hidden, as soon as it sees
+the gate done. The agent's next message follows. So a card does not ask for
+Continue: once its gate is done (`complete`) it says "Moving on…" and then
+becomes the done card. The step's own primary (Use this Mac,
 Show command, Invite people, Add credit) keeps the 168px box.
 
-**The AI card is the exception** (`happyAgentOnboardingGateStands`): a person
-may have more than one account, so it stands, live, however many are
+**The AI card and the code card are the exceptions**
+(`happyAgentOnboardingGateStands`): a person may have more than one account,
+and code on more than one host, so they stand, live, however many are
 connected. Once the gate is done Continue takes Skip's place (`proceed`, a
 filled button 144px wide at rest and busy) and the status line says "Connect
 another, or continue." Only Continue answers the card, with the `installed`
-answer every server already takes. Pressed on a card the chat has left, it is
+answer every server already takes; the server answers neither by itself. Pressed on a card the chat has left, it is
 `superseded` and dropped; the accounts stay. A chat reopened with the card
 still live shows Continue at once. A phone app from before this, left open on
 the same chat, still answers the card itself after the first account.
@@ -160,7 +163,7 @@ steps to the chat announces every change of a gate.
 
 The setup behind the chat moves on by itself too: while a step's card is
 drawn from the connected server, `AppCloudOnboardingChatCard` leaves any step
-the server counts done or skipped, but never the one its AI card stands on, so the setup is on the step the agent asks
+the server counts done or skipped, but never the one its AI or code card stands on, so the setup is on the step the agent asks
 for next by the time that card is drawn.
 
 ### Connecting this computer first
@@ -235,6 +238,36 @@ leaves the list. The findings are in the card alone, not in "Use
 something else". Importing one connects the step and leaves the rest to import; the chat
 moves on with Continue.
 
+### Looking at this computer for git sign-ins
+
+One look finds AI and git sign-ins together, and each card shows only its own
+(`happyAgentInferenceDiscoveryFor`). The code card has the same find row, "Find
+git sign-ins on this computer", with the same states, and its findings under
+it: the host and username ("GitHub · octocat"), and where it was kept ("From
+GitHub CLI"). A server of one's own is named by its address. Nothing is
+imported without a press, and a git sign-in is always imported for the team.
+
+- **Neither card shows anything of the other's**: not its findings, its Import
+  all, its nothing found, its import under way or that import's failure.
+  Settings lists AI alone. The server takes one run at a time, so while one
+  card imports, the other's Import buttons wait. A git import the server
+  refuses is said in the rows it was pressed for.
+- **The look has normally run on the AI card**, so the code card opens with its
+  findings. Where none has run on this computer, the code card starts it under
+  the rules above: still once for a computer, whichever card comes first.
+- **Git is looked for only where the computer access sheet says so.** The shell
+  says it does with `gitAccess` on its supervisor bridge. With it every look
+  asks for git too (`git=true`), from any surface, because each look starts
+  over. Without it none does, and the code card has no find row: just GitHub's
+  and GitLab's sign-in, as on a server that cannot look for git.
+- **A look that was for AI alone found nothing out about git.** The server says
+  which it was (`git`), and the code card then offers Find instead of saying
+  nothing was found. That look is the person's to press.
+
+GitHub's and GitLab's own sign-ins stand beside the findings as another way in.
+Import and Connect are the same button, nothing is suggested, and the agent's
+focus only decides which host comes first.
+
 ### A saved account that doesn't work
 
 A row says Connected only for an account whose provider the server's gate
@@ -272,7 +305,7 @@ parsed for it.
 | Connect this Mac        | none: what connecting is for, in full. On a Mac or Linux whose app connects it itself                                                                                                                    | Use this Mac / Try again                                            | Advanced                         | The command for another machine        |
 | Pair your computer      | 1: this computer, or the machine joined by command                                                                                                                                                       | Use this Mac / Try again / Show command                             | Advanced                         | The command for another machine        |
 | Connect your AI         | 3, and one for each sign-in found: Find AI sign-ins on this computer, and what it found under it; then ChatGPT, Claude (their own sign-in), the agent's focus (the AI they said) first, none highlighted | none: each row acts. Continue in Skip's place once one is connected | Use something else / Add another | Other providers; a provider's own form |
-| Connect your code       | 2: GitHub, GitLab, the agent's focus first and suggested                                                                                                                                                 | none: each row acts                                                 | Other tools                      | The other tools                        |
+| Connect your code       | 3, and one for each git sign-in found: Find git sign-ins on this computer, and what it found under it; then GitHub, GitLab, the agent's focus first, none highlighted. 2 where git is not looked for     | none: each row acts. Continue in Skip's place once one is connected | Other tools                      | The other tools                        |
 | Get Happy on your phone | The code and its four steps (176px)                                                                                                                                                                      | none: "Waiting for your phone…"                                     |                                  |                                        |
 | Notifications           | none: two lines of why in a 40px body                                                                                                                                                                    | Turn on mobile notifications (240px)                                |                                  |                                        |
 | Profile, team, unknown  | 1: what the step is and where it stands                                                                                                                                                                  | Opens the step's form                                               |                                  | The step's form                        |
@@ -282,7 +315,7 @@ or Add credit and Not now beside it at the same width (168px each). Not now
 is these cards' Skip, in the agent's words where it gives some. The card is
 440px wide in every state.
 
-Every open card has Skip (the AI card until an account is connected), on every
+Every open card has Skip (the AI and code cards until something is connected), on every
 step whatever it requires, from the
 card's first frame: it comes from the chat alone, never from the step's gate,
 so nothing appears and then goes. Skip answers the card in the chat
@@ -500,7 +533,7 @@ the Chief of Staff's conversation, read on every painted frame (about 6,000).
 | Text under 30% of its contrast on the worst frame of Light to Dark | 7.4%, the soft edge passing (98.9% with a plain cross-fade)                   |
 
 Card sizes, light and dark, in every state: computer 556×233, AI 556×345 and 56 more for each sign-in found, code
-556×289, phone 556×352, card and credit 440×136 (160 with a status line), the others 556×233. The dock is 100px with one line in its field;
+556×289, or 556×345 with its find row and 56 more for each sign-in found, phone 556×352, card and credit 440×136 (160 with a status line), the others 556×233. The dock is 100px with one line in its field;
 the theme picker 592×160.
 
 `gym:electron:onboarding-chat` holds the dock and the card nodes to this on

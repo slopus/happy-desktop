@@ -3386,9 +3386,10 @@ export function desktopAnalyticsCreate(options: {
         uses: {
             itemImport: (snapshot, itemId) => {
                 if (!inChat()) return undefined;
-                const kind = foundProviderKind(
-                    snapshot.items.find((item) => item.id === itemId)?.provider,
-                );
+                const item = snapshot.items.find((entry) => entry.id === itemId);
+                // A git sign-in is for code: it has no AI provider to name.
+                const kind =
+                    item?.kind === "git_token" ? undefined : foundProviderKind(item?.provider);
                 return {
                     control: "chat.import_found",
                     ...(kind ? { detail: { provider_kind: kind } } : {}),

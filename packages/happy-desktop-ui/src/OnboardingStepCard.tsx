@@ -154,8 +154,6 @@ export type StepCardRowEnd =
     | {
           readonly kind: "action";
           readonly label: string;
-          /** The one the card suggests: at most one row of a card. */
-          readonly emphasis?: "primary";
           readonly busy?: boolean;
           readonly disabled?: boolean;
           readonly onSelect?: () => void;
@@ -198,7 +196,7 @@ function RowEnd(props: { readonly end: StepCardRowEnd }) {
                     loading={end.busy}
                     onClick={end.onSelect}
                     size="small"
-                    variant={end.emphasis === "primary" ? "primary" : "secondary"}
+                    variant="secondary"
                 >
                     {end.label}
                 </Button>

@@ -123,7 +123,6 @@ function Anatomy(props: { readonly settled?: true }) {
                               end: {
                                   kind: "action" as const,
                                   label: "Import",
-                                  emphasis: "primary" as const,
                                   onSelect: noop,
                               },
                           })}

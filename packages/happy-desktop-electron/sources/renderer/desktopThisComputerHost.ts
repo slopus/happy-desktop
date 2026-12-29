@@ -6,6 +6,12 @@ import {
 import type { DesktopSupervisor, DesktopSupervisorSnapshot } from "../shared/desktopContract";
 import { t } from "happy-desktop-i18n";
 
+/**
+ * A shell whose computer access sheet names git sign-ins says so here. One
+ * that doesn't is never asked to look for them.
+ */
+type SupervisorGit = { readonly gitAccess?: true };
+
 const NONE: HappyAgentThisComputerHostSnapshot = { state: { kind: "none" } };
 
 /** This server's runner: its own process, and its link. */
@@ -61,7 +67,7 @@ function sameSnapshot(
  * only states and the computer's ID.
  */
 export function desktopThisComputerHostCreate(
-    supervisor: DesktopSupervisor,
+    supervisor: DesktopSupervisor & SupervisorGit,
     connectionId: string,
 ): HappyAgentThisComputerHost {
     let snapshot = NONE;
@@ -78,6 +84,7 @@ export function desktopThisComputerHostCreate(
         if (!result.ok) throw new UserError(result.message, result.code);
     };
     return {
+        ...(supervisor.gitAccess === true ? { gitAccess: true as const } : {}),
         get: () => snapshot,
         subscribe(listener) {
             listeners.add(listener);

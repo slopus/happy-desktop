@@ -124,6 +124,7 @@ import {
     type HappyAgentClientToolsAllowedStore,
     happyAgentSurfaceSupportStoreNone,
     keepAwakeStoreCreate,
+    happyAgentInferenceDiscoveryFor,
     statusBarStoreNoop,
     desktopNotificationsStoreNoop,
     titleShimmerStoreNoop,
@@ -1269,11 +1270,13 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         thisComputerStore?.get ?? noThisComputer,
     );
     const discoveryStore = thisComputerStore?.discovery;
-    const discovery = useSyncExternalStore(
+    const discoveryAll = useSyncExternalStore(
         discoveryStore?.subscribe ?? noThisComputerSubscribe,
         discoveryStore?.get ?? noDiscovery,
         discoveryStore?.get ?? noDiscovery,
     );
+    // Settings lists AI alone: git sign-ins are the onboarding's code card's.
+    const discovery = discoveryAll && happyAgentInferenceDiscoveryFor(discoveryAll, "ai");
     // The voice controller and prompt are read, and re-read every few seconds,
     // only while the Voice category is on screen, including while calls are off.
     // They are this agent's, which hosts every call started on it.
@@ -2086,7 +2089,10 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                               label: t().app.settings.importCount({
                                                   count: chosen,
                                               }),
-                                              disabled: discovery.status !== "done" || chosen === 0,
+                                              disabled:
+                                                  discovery.status !== "done" ||
+                                                  discovery.busy ||
+                                                  chosen === 0,
                                               busy: discovery.sending === "import",
                                               onImport: discoveryStore.importStart,
                                           },

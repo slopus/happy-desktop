@@ -7,8 +7,8 @@ import type {
     HappyAgentCloudCredential,
     HappyAgentInferenceDiscoveryItem,
     HappyAgentInferenceDiscoveryOrigin,
-    HappyAgentInferenceDiscoverySnapshot,
     HappyAgentInferenceDiscoveryStore,
+    HappyAgentInferenceDiscoveryView,
     HappyAgentCloudProviderAddFlow,
     HappyAgentCloudProvidersSnapshot,
     HappyAgentCloudProvidersStore,
@@ -19,6 +19,8 @@ import type {
     CloudOnboardingComputerProgress,
     CloudOnboardingDiscover,
     CloudOnboardingDiscoveredItem,
+    CloudOnboardingDiscoveredState,
+    CloudOnboardingFoundGit,
     CloudOnboardingProvider,
     CloudOnboardingProviderAccount,
     CloudOnboardingProviderDialogProps,
@@ -171,6 +173,9 @@ function discoveredOriginName(origin: HappyAgentInferenceDiscoveryOrigin): strin
         grok: "Grok CLI",
         shell_env: t().app.providers.terminal,
         aws: t().app.providers.awsSettings,
+        gh: "GitHub CLI",
+        glab: "GitLab CLI",
+        git: "Git",
     };
     return names[origin];
 }
@@ -204,21 +209,52 @@ type DiscoveredConnected = Omit<CloudOnboardingDiscoveredItem, "state"> & {
     readonly accountId: string;
 };
 
+/** Where a finding stands, and its own Import; nothing for one the server cannot take. */
+function discoveredState(
+    item: HappyAgentInferenceDiscoveryItem,
+    snapshot: HappyAgentInferenceDiscoveryView,
+    store: HappyAgentInferenceDiscoveryStore,
+): CloudOnboardingDiscoveredState | undefined {
+    const { result } = item;
+    const { busy } = snapshot;
+    const importOne = () => store.itemImport(item.id);
+    if (result.kind === "unsupported") return undefined;
+    if (
+        snapshot.importing.includes(item.id) ||
+        (snapshot.mode === "import" && result.kind === "checking")
+    )
+        return { kind: "importing" };
+    switch (result.kind) {
+        case "checking":
+            return { kind: "checking" };
+        case "imported":
+        case "duplicate":
+            return { kind: result.kind };
+        case "failed":
+            return {
+                kind: "failed",
+                message: result.message,
+                ...(busy ? {} : { onRetry: importOne }),
+            };
+        case "works":
+        case "available":
+            return { kind: "ready", busy, onImport: importOne };
+    }
+}
+
 /**
  * What a look at this computer found, each with its own Import. Findings the
  * server cannot take are left out; one whose credential the rows list as an
  * account names that account, which then stands in its line.
  */
 function discoveredItems(
-    snapshot: HappyAgentInferenceDiscoverySnapshot,
+    snapshot: HappyAgentInferenceDiscoveryView,
     store: HappyAgentInferenceDiscoveryStore,
     listed: readonly {
         readonly accountId: string;
         readonly credential: HappyAgentCloudCredential;
     }[],
 ): readonly (CloudOnboardingDiscoveredItem | DiscoveredConnected)[] {
-    const busy =
-        snapshot.sending !== null || snapshot.status === "waiting" || snapshot.status === "running";
     return snapshot.items.flatMap(
         (item): (CloudOnboardingDiscoveredItem | DiscoveredConnected)[] => {
             const result = item.result;
@@ -245,43 +281,175 @@ function discoveredItems(
                         credential.importedFrom.sourceDetail === item.source),
             );
             if (account) return [{ ...base, accountId: account.accountId }];
-            if (
-                snapshot.importing.includes(item.id) ||
-                (snapshot.mode === "import" && result.kind === "checking")
-            )
-                return [{ ...base, state: { kind: "importing" } }];
-            switch (result.kind) {
-                case "checking":
-                    return [{ ...base, state: { kind: "checking" } }];
-                case "imported":
-                case "duplicate":
-                    return [{ ...base, state: { kind: result.kind } }];
-                case "failed":
-                    return [
-                        {
-                            ...base,
-                            state: {
-                                kind: "failed",
-                                message: result.message,
-                                ...(busy ? {} : { onRetry: () => store.itemImport(item.id) }),
-                            },
-                        },
-                    ];
-                case "works":
-                case "available":
-                    return [
-                        {
-                            ...base,
-                            state: {
-                                kind: "ready",
-                                busy,
-                                onImport: () => store.itemImport(item.id),
-                            },
-                        },
-                    ];
-            }
+            const state = discoveredState(item, snapshot, store);
+            return state ? [{ ...base, state }] : [];
         },
     );
+}
+
+/** This computer, where the app runs it itself: looked at once it is connected. */
+interface AppDiscoverComputer {
+    readonly progress: CloudOnboardingComputerProgress;
+    readonly os: CloudOnboardingComputerOs;
+    connect(): void;
+}
+
+/**
+ * What stands before what a look found: this computer to connect, a look that
+ * cannot be, failed, or is about to start. Nothing once its findings count.
+ */
+function discoverBefore(
+    snapshot: HappyAgentInferenceDiscoveryView,
+    store: HappyAgentInferenceDiscoveryStore,
+    source: "onboarding" | undefined,
+    computer: AppDiscoverComputer | undefined,
+    auto: boolean,
+): CloudOnboardingDiscover | undefined {
+    // Nothing connects this computer by itself. The server may count its step
+    // done from the app's sign-in alone, so it is offered here too.
+    if (
+        computer &&
+        !snapshot.computerId &&
+        (computer.progress.kind === "idle" || computer.progress.kind === "failed")
+    )
+        return {
+            kind: "connect",
+            os: computer.os,
+            ...(computer.progress.kind === "failed" ? { error: computer.progress.reason } : {}),
+            // Only connects it: a look starts from its own press.
+            onConnect: computer.connect,
+        };
+    // No look is asked for before it is connected: the server would keep it and
+    // run it on connecting, even with the card gone.
+    if (
+        computer &&
+        (!snapshot.computerId ||
+            (computer.progress.kind !== "connected" &&
+                (snapshot.status === "none" || snapshot.status === "unknown")))
+    )
+        return { kind: "searching", waiting: true };
+    if (source !== "onboarding" || snapshot.sending) return undefined;
+    if (
+        snapshot.status === "unavailable" ||
+        snapshot.accessDenied === "scope" ||
+        (!snapshot.scopes.team && !snapshot.scopes.personal)
+    )
+        return {
+            kind: "unavailable",
+            reason: snapshot.accessDenied === "scope" ? "scope" : "unavailable",
+        };
+    if (
+        snapshot.status === "failed" ||
+        (snapshot.error && snapshot.status !== "running" && snapshot.status !== "waiting")
+    )
+        return {
+            kind: "ask",
+            failed: true,
+            ...(snapshot.accessDenied === "denied" ? { denied: true as const } : {}),
+            none: false,
+            onSearch: () => store.searchStart(source),
+        };
+    if (!snapshot.computerId || snapshot.status === "waiting")
+        return { kind: "searching", waiting: true };
+    return auto ? { kind: "searching" } : undefined;
+}
+
+/** The look by what it found: under way, to import, importing, or to ask for. */
+function discoverAfter(
+    snapshot: HappyAgentInferenceDiscoveryView,
+    store: HappyAgentInferenceDiscoveryStore,
+    source: "onboarding" | undefined,
+    shown: readonly {
+        readonly id: string;
+        readonly state: { readonly kind: CloudOnboardingDiscoveredState["kind"] };
+    }[],
+): CloudOnboardingDiscover {
+    // One that failed can't be imported: its error stands in its Import.
+    const open = shown.filter((item) => item.state.kind === "ready");
+    const searching =
+        snapshot.mode === "search"
+            ? snapshot.sending === "search" ||
+              snapshot.status === "waiting" ||
+              snapshot.status === "running"
+            : snapshot.sending === "search";
+    if (searching) return { kind: "searching" };
+    // The run is the store's: an import whose account the rows already list is
+    // gone from them while the server has not settled the run yet.
+    const importing =
+        shown.some((item) => item.state.kind === "importing") ||
+        (snapshot.mode === "import" && snapshot.busy);
+    if (open.length > 0)
+        return {
+            kind: "found",
+            busy: importing || snapshot.busy,
+            onImportAll: () => store.itemsImport(open.map(({ id }) => id)),
+        };
+    if (importing) return { kind: "importing" };
+    return {
+        kind: "ask",
+        // A finished look that listed nothing says so, as does an import
+        // whose finding is no longer on this computer.
+        none:
+            (snapshot.mode === "search" || snapshot.missing.length > 0) &&
+            snapshot.status === "done" &&
+            shown.length === 0,
+        ...(snapshot.mode === "search" && snapshot.status === "failed"
+            ? { failed: true as const }
+            : {}),
+        onSearch: () => store.searchStart(source),
+    };
+}
+
+/**
+ * The code card's look at this computer: what it found for git, and where the
+ * look stands. Nothing where git sign-ins are not looked for: the card then
+ * offers its hosts' own sign-ins alone. A look that was for AI alone says
+ * nothing of git, so the card offers to look instead.
+ */
+export function appCloudDiscoveredGit(
+    snapshot: HappyAgentInferenceDiscoveryView | undefined,
+    store: HappyAgentInferenceDiscoveryStore | undefined,
+    computer: AppDiscoverComputer | undefined,
+    auto: boolean,
+): {
+    readonly found?: readonly CloudOnboardingFoundGit[];
+    readonly discover?: CloudOnboardingDiscover;
+} {
+    if (!snapshot || !store || snapshot.git === "unavailable") return {};
+    const refused = snapshot.importRefused;
+    const found = snapshot.items.flatMap((item): CloudOnboardingFoundGit[] => {
+        const state = discoveredState(item, snapshot, store);
+        if (!state) return [];
+        const name = happyAgentInferenceDiscoveryName(item);
+        return [
+            {
+                id: item.id,
+                host:
+                    item.provider === "github" || item.provider === "gitlab"
+                        ? item.provider
+                        : "git",
+                label: name.title,
+                detail: name.from,
+                // The server's refusal stands in the row that was pressed.
+                state:
+                    state.kind === "ready" && refused?.itemIds.includes(item.id)
+                        ? {
+                              kind: "failed",
+                              message: refused.message,
+                              ...(state.busy ? {} : { onRetry: state.onImport }),
+                          }
+                        : state,
+            },
+        ];
+    });
+    const before = discoverBefore(snapshot, store, "onboarding", computer, auto);
+    if (before) return { found, discover: before };
+    const after = discoverAfter(snapshot, store, "onboarding", found);
+    return {
+        found,
+        discover:
+            after.kind === "ask" && snapshot.git !== "searched" ? { ...after, none: false } : after,
+    };
 }
 
 /**
@@ -293,15 +461,11 @@ function discoveredItems(
 export function appCloudDiscovered(
     rows: readonly CloudOnboardingProviderRow[],
     providers: HappyAgentCloudProvidersSnapshot | undefined,
-    snapshot: HappyAgentInferenceDiscoverySnapshot | undefined,
+    /** The look as it is for AI. */
+    snapshot: HappyAgentInferenceDiscoveryView | undefined,
     store: HappyAgentInferenceDiscoveryStore | undefined,
     source?: "onboarding",
-    /** This computer, where the app runs it itself: looked at once it is connected. */
-    computer?: {
-        readonly progress: CloudOnboardingComputerProgress;
-        readonly os: CloudOnboardingComputerOs;
-        connect(): void;
-    },
+    computer?: AppDiscoverComputer,
     /** The card on screen looks by itself: a look not started yet is about to be. */
     auto = false,
 ): {
@@ -309,63 +473,8 @@ export function appCloudDiscovered(
     readonly discover?: CloudOnboardingDiscover;
 } {
     if (!snapshot || !store) return { rows };
-    // Nothing connects this computer by itself. The server may count its step
-    // done from the app's sign-in alone, so it is offered here too.
-    if (
-        computer &&
-        !snapshot.computerId &&
-        (computer.progress.kind === "idle" || computer.progress.kind === "failed")
-    )
-        return {
-            rows,
-            discover: {
-                kind: "connect",
-                os: computer.os,
-                ...(computer.progress.kind === "failed" ? { error: computer.progress.reason } : {}),
-                // Only connects it: a look starts from its own press.
-                onConnect: computer.connect,
-            },
-        };
-    // No look is asked for before it is connected: the server would keep it and
-    // run it on connecting, even with the card gone.
-    if (
-        computer &&
-        (!snapshot.computerId ||
-            (computer.progress.kind !== "connected" &&
-                (snapshot.status === "none" || snapshot.status === "unknown")))
-    )
-        return { rows, discover: { kind: "searching", waiting: true } };
-    if (source === "onboarding" && !snapshot.sending) {
-        if (
-            snapshot.status === "unavailable" ||
-            snapshot.accessDenied === "scope" ||
-            (!snapshot.scopes.team && !snapshot.scopes.personal)
-        )
-            return {
-                rows,
-                discover: {
-                    kind: "unavailable",
-                    reason: snapshot.accessDenied === "scope" ? "scope" : "unavailable",
-                },
-            };
-        if (
-            snapshot.status === "failed" ||
-            (snapshot.error && snapshot.status !== "running" && snapshot.status !== "waiting")
-        )
-            return {
-                rows,
-                discover: {
-                    kind: "ask",
-                    failed: true,
-                    ...(snapshot.accessDenied === "denied" ? { denied: true as const } : {}),
-                    none: false,
-                    onSearch: () => store.searchStart(source),
-                },
-            };
-        if (!snapshot.computerId || snapshot.status === "waiting")
-            return { rows, discover: { kind: "searching", waiting: true } };
-        if (auto) return { rows, discover: { kind: "searching" } };
-    }
+    const before = discoverBefore(snapshot, store, source, computer, auto);
+    if (before) return { rows, discover: before };
     if (snapshot.status === "unavailable") return { rows };
     // Only what the rows show: a finding whose account they leave out keeps its own line.
     const shownAccounts = new Set(rows.flatMap((row) => row.accounts.map(({ id }) => id)));
@@ -392,48 +501,7 @@ export function appCloudDiscovered(
         return found.length > 0 ? { ...row, found } : row;
     });
     const shown = filled.flatMap((row) => row.found ?? []);
-    // One that failed can't be imported: its error stands in its Import.
-    const open = shown.filter((item) => item.state.kind === "ready");
-    const searching =
-        snapshot.mode === "search"
-            ? snapshot.sending === "search" ||
-              snapshot.status === "waiting" ||
-              snapshot.status === "running"
-            : snapshot.sending === "search";
-    // The run is the store's: an import whose account the rows already list is
-    // gone from them while the server has not settled the run yet.
-    const importing =
-        shown.some((item) => item.state.kind === "importing") ||
-        (snapshot.mode === "import" &&
-            (snapshot.sending !== null ||
-                snapshot.status === "waiting" ||
-                snapshot.status === "running"));
-    return {
-        rows: filled,
-        discover: searching
-            ? { kind: "searching" }
-            : open.length > 0
-              ? {
-                    kind: "found",
-                    busy: importing,
-                    onImportAll: () => store.itemsImport(open.map(({ id }) => id)),
-                }
-              : importing
-                ? { kind: "importing" }
-                : {
-                      kind: "ask",
-                      // A finished look that listed nothing says so, as does an import
-                      // whose finding is no longer on this computer.
-                      none:
-                          (snapshot.mode === "search" || snapshot.missing.length > 0) &&
-                          snapshot.status === "done" &&
-                          shown.length === 0,
-                      ...(snapshot.mode === "search" && snapshot.status === "failed"
-                          ? { failed: true as const }
-                          : {}),
-                      onSearch: () => store.searchStart(source),
-                  },
-    };
+    return { rows: filled, discover: discoverAfter(snapshot, store, source, shown) };
 }
 
 /**
