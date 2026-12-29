@@ -130,6 +130,11 @@ export interface DesktopSupervisorSnapshot {
 
 /** The runner, as the window may ask it about the servers it is signed in to. */
 export interface DesktopSupervisor {
+    /**
+     * This shell's computer access sheet names git sign-ins, so the window may
+     * look for them. Absent from shells before it did.
+     */
+    readonly gitAccess?: true;
     get(): Promise<DesktopSupervisorSnapshot>;
     /** Every change of the process or a link; the first call follows `get`. */
     subscribe(listener: (snapshot: DesktopSupervisorSnapshot) => void): () => void;

@@ -44,11 +44,11 @@ export function ComputerAccessSheetPage() {
             })}
             <Specimen
                 number="03"
-                label="AI account setup"
+                label="AI and git setup"
                 detail="760 × 680 · Setup access by default."
             >
                 <iframe
-                    title="AI account setup"
+                    title="AI and git setup"
                     width="760"
                     height="680"
                     style={{ border: 0 }}
