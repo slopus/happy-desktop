@@ -4,6 +4,7 @@ import { Banner, type BannerProps } from "../../Banner";
 /**
  * QuestNoticeStack — what went wrong or may be out of date, over the foot of
  * what it is about: neither its coming nor its going moves anything under it.
+ * It is put before what it lies over, which makes room for it by that.
  */
 export function QuestNoticeStack(props: { children: ReactNode }) {
     return (

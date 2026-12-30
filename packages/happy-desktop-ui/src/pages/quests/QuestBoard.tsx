@@ -132,15 +132,14 @@ export function QuestBoard(props: {
             ) : (
                 <ol className="happy-quest-posts">
                     {board.items.map((post) => (
-                        <li key={post.id}>
-                            <QuestPostRow
-                                here={post.node.id === detail.node.id}
-                                host={host}
-                                onNodeOpen={props.onNodeOpen}
-                                onOpen={() => props.onPostOpen(post.id)}
-                                post={post}
-                            />
-                        </li>
+                        <QuestPostRow
+                            here={post.node.id === detail.node.id}
+                            host={host}
+                            key={post.id}
+                            onNodeOpen={props.onNodeOpen}
+                            onOpen={() => props.onPostOpen(post.id)}
+                            post={post}
+                        />
                     ))}
                 </ol>
             )}
@@ -160,32 +159,40 @@ function QuestPostRow(props: {
     const words = t().quests.board;
     const mine = post.needs !== null && post.resolvedAt === null && questNeedsMe(host, post.needs);
     return (
-        <article className="happy-quest-post-row" data-mine={mine ? "" : undefined}>
-            <h3
-                className="happy-quest-post-row__title"
-                data-deleted={post.deleted ? "" : undefined}
-            >
-                <button className="happy-quest-post-row__open" onClick={props.onOpen} type="button">
-                    {post.deleted ? words.deletedPost : post.title.trim() || words.untitled}
-                </button>
-                <QuestNeedsBadge
-                    host={host}
-                    needs={post.needs}
-                    resolvedAt={post.resolvedAt}
-                    resolvedBy={post.resolvedBy}
-                />
-            </h3>
-            <p className="happy-quest-post-row__line">
-                {post.deleted ? null : <QuestAuthorLine author={post.by} host={host} />}
-                <QuestTime at={post.createdAt} host={host} />
-                {props.here ? null : <QuestNodeLink node={post.node} onOpen={props.onNodeOpen} />}
-                <span className="happy-quest-line-part">
-                    {post.commentCount === 0
-                        ? words.noComments
-                        : words.comments({ count: post.commentCount })}
-                </span>
-            </p>
-        </article>
+        <li data-mine={mine ? "" : undefined}>
+            <article className="happy-quest-post-row" data-mine={mine ? "" : undefined}>
+                <h3
+                    className="happy-quest-post-row__title"
+                    data-deleted={post.deleted ? "" : undefined}
+                >
+                    <button
+                        className="happy-quest-post-row__open"
+                        onClick={props.onOpen}
+                        type="button"
+                    >
+                        {post.deleted ? words.deletedPost : post.title.trim() || words.untitled}
+                    </button>
+                    <QuestNeedsBadge
+                        host={host}
+                        needs={post.needs}
+                        resolvedAt={post.resolvedAt}
+                        resolvedBy={post.resolvedBy}
+                    />
+                </h3>
+                <p className="happy-quest-post-row__line">
+                    {post.deleted ? null : <QuestAuthorLine author={post.by} host={host} />}
+                    <QuestTime at={post.createdAt} host={host} />
+                    {props.here ? null : (
+                        <QuestNodeLink node={post.node} onOpen={props.onNodeOpen} />
+                    )}
+                    <span className="happy-quest-line-part">
+                        {post.commentCount === 0
+                            ? words.noComments
+                            : words.comments({ count: post.commentCount })}
+                    </span>
+                </p>
+            </article>
+        </li>
     );
 }
 

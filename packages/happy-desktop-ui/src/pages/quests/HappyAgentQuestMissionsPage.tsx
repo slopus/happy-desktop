@@ -91,7 +91,6 @@ export function HappyAgentQuestMissionsPage(props: HappyAgentQuestMissionsPagePr
             {none && !tree.filter.archived ? null : (
                 <QuestTreeFilterBar actions={actions} host={host} tree={tree} />
             )}
-            <QuestTreeBody {...props} none={none} />
             <QuestNotices
                 // Said in place of the tree where there is none.
                 error={none ? undefined : tree.error?.message}
@@ -100,6 +99,7 @@ export function HappyAgentQuestMissionsPage(props: HappyAgentQuestMissionsPagePr
                 onDismiss={actions.failureDismiss}
                 onRetry={actions.treeRetry}
             />
+            <QuestTreeBody {...props} none={none} />
         </div>
     );
 }

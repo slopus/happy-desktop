@@ -592,8 +592,8 @@
 }
 
 /* A ground of its own parts a question from its neighbours. */
-.happy-quest-posts > li:has([data-mine]),
-.happy-quest-posts > li:has([data-mine]) + li {
+.happy-quest-posts > li[data-mine],
+.happy-quest-posts > li[data-mine] + li {
     border-color: transparent;
 }
 

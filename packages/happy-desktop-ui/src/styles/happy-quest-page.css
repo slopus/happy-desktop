@@ -147,17 +147,16 @@
 }
 
 /* What is said of the whole node stands under what is said of its part. */
-.happy-quest-node:has(> .happy-quest-notices)
+.happy-quest-notices
+    ~ .happy-quest-node__panel
     :is(.happy-quest-pane__body, .happy-quest-children)
     > .happy-quest-notices {
     bottom: 76px;
 }
 
-/* The last row and the last line can be read clear of them. */
-.happy-quests-page:has(> .happy-quest-notices) .happy-quest-tree__content,
-.happy-quest-children:has(> .happy-quest-notices) .happy-quest-tree__content,
-.happy-quest-node:has(> .happy-quest-notices) .happy-quest-tree__content,
-.happy-quest-node:has(> .happy-quest-notices) .happy-quest-pane__content,
-.happy-quest-pane__body:has(> .happy-quest-notices) .happy-quest-pane__content {
+/* The last row and the last line can be read clear of them. Found as what
+   follows them, not with `:has()` from what holds both: one there had every row
+   the tree draws restyle the whole window. */
+.happy-quest-notices ~ * :is(.happy-quest-tree__content, .happy-quest-pane__content) {
     padding-bottom: 96px;
 }

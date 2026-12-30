@@ -52,6 +52,14 @@ export function QuestChildren(props: {
                     </Button>
                 </div>
             )}
+            <QuestNotices
+                error={none ? undefined : tree.error?.message}
+                failures={tree.failures}
+                // Its page says so, for this and all else on it.
+                offline={false}
+                onDismiss={actions.failureDismiss}
+                onRetry={actions.treeRetry}
+            />
             {none ? (
                 tree.error ? (
                     <EmptyState
@@ -92,14 +100,6 @@ export function QuestChildren(props: {
                     tree={tree}
                 />
             )}
-            <QuestNotices
-                error={none ? undefined : tree.error?.message}
-                failures={tree.failures}
-                // Its page says so, for this and all else on it.
-                offline={false}
-                onDismiss={actions.failureDismiss}
-                onRetry={actions.treeRetry}
-            />
         </div>
     );
 }

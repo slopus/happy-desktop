@@ -122,6 +122,7 @@ export function QuestNodeView(props: QuestNodeViewProps) {
                     );
                 })}
             </div>
+            {props.notices}
             <div
                 aria-labelledby={`${id}-${shown}`}
                 className="happy-quest-node__panel"
@@ -130,7 +131,6 @@ export function QuestNodeView(props: QuestNodeViewProps) {
             >
                 {props.children}
             </div>
-            {props.notices}
         </div>
     );
 }
@@ -149,6 +149,7 @@ export function QuestPane(props: {
         <>
             {props.header ? <div className="happy-quest-pane__header">{props.header}</div> : null}
             <div className="happy-quest-pane__body">
+                {props.notice ? <QuestNoticeStack>{props.notice}</QuestNoticeStack> : null}
                 <ScrollArea
                     className={["happy-quest-pane", props.className].filter(Boolean).join(" ")}
                     data-happy-desktop-ui="quest-pane"
@@ -157,7 +158,6 @@ export function QuestPane(props: {
                 >
                     <div className="happy-quest-pane__content">{props.children}</div>
                 </ScrollArea>
-                {props.notice ? <QuestNoticeStack>{props.notice}</QuestNoticeStack> : null}
             </div>
         </>
     );
