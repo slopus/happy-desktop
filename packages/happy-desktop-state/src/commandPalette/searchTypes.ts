@@ -11,6 +11,7 @@ import type {
     HappyAgentGroupId,
     HappyAgentProjectId,
     HappyAgentSessionId,
+    HappyAgentTaskAbout,
     HappyAgentWorktreeId,
 } from "../happyAgent/happyAgentTypes.js";
 import type {
@@ -198,22 +199,6 @@ export type HappyAgentSearchHit =
           readonly name: string;
           readonly archived: boolean;
       })
-    /**
-     * A quest agents made on a Happy Cloud server (`features.quests`),
-     * unrelated to a Happy Agent's `project`; found only while the flag is on.
-     */
-    | (HappyAgentSearchHitFields & {
-          readonly type: "quest";
-          readonly questId: string;
-          readonly name: string;
-          /** Its picture's address, and which icon it is when it is one; null without one. */
-          readonly avatar: {
-              readonly url: string;
-              readonly thumbhash: string;
-              readonly icon?: HappyAgentEntityIcon;
-          } | null;
-          readonly ownerUserId: string;
-      })
     | (HappyAgentSearchHitFields & {
           readonly type: "workspace";
           readonly workspaceId: HappyAgentWorktreeId;
@@ -240,6 +225,14 @@ export type HappyAgentSearchHit =
           readonly archived: boolean;
           readonly draft: boolean;
           readonly inFolder: boolean;
+          /** What it holds besides its conversation; absent for a plain task. */
+          readonly about?: HappyAgentTaskAbout;
+          /** Its picture's address, and which icon it is when it is one; absent without one. */
+          readonly avatar?: {
+              readonly url: string;
+              readonly thumbhash: string;
+              readonly icon?: HappyAgentEntityIcon;
+          };
       })
     /** A bot the reader sees, in their sidebar or not. */
     | (HappyAgentSearchHitFields & {

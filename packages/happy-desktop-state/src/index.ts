@@ -320,12 +320,12 @@ export * from "./links/linksStore.js";
 export * from "./quests/questRead.js";
 export * from "./quests/questsStore.js";
 export {
-    HAPPY_AGENT_TASK_CONTENT_FEATURE_FLAG,
     HAPPY_AGENT_TASK_UNNAMED,
     happyAgentTaskContentConfigRead,
     happyAgentTaskContentRead,
     type HappyAgentTaskContent,
     type HappyAgentTaskContentKind,
+    type HappyAgentTaskContentMadeKind,
 } from "./taskContent/taskContentRead.js";
 export type {
     HappyAgentTaskContents,

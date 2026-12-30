@@ -1,11 +1,13 @@
 import { Type, type Static } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
 import { happyAgentEntityAvatarProject } from "../happyAgent/happyAgentEntityIcon.js";
-import type { HappyAgentEntityIcon } from "../happyAgent/happyAgentTypes.js";
+import type { HappyAgentEntityIcon, HappyAgentTaskId } from "../happyAgent/happyAgentTypes.js";
 
 /*
  * A Happy Cloud server's own quests (`/v0/quests` on happy-cluster with its
- * `quests` feature flag), made by agents. They are unrelated to a Happy Agent
+ * `quests` feature flag), made by agents. A quest is a task whose content is
+ * `quest` (`taskContentRead.ts`), so its name, picture, chat and tab are its
+ * task's; only the list of them all is read here. They are unrelated to a Happy Agent
  * daemon's projects, the local folders and repositories its list groups work
  * by, which keep their own word, types, stores and links.
  */
@@ -20,9 +22,12 @@ export function happyAgentQuestsFlagRead(answer: unknown): boolean {
     return Array.isArray(flags) && flags.includes(HAPPY_AGENT_QUESTS_FEATURE_FLAG);
 }
 
-/** One quest on a Happy Cloud server, as its sidebar row and its page draw it. */
+/** One quest on a Happy Cloud server, as the page of them all lists it. */
 export interface HappyAgentQuest {
+    /** Its task's own agent's ID, by which it opens. */
     readonly id: string;
+    /** The task it is; absent from a server whose quests have no chat, where it opens nothing. */
+    readonly taskId?: HappyAgentTaskId;
     readonly name: string;
     /** Its picture's address, and which icon it is when it is one; null without one. */
     readonly avatar: {
@@ -41,6 +46,7 @@ export interface HappyAgentQuest {
 
 const quest = Type.Object({
     id: Type.String({ minLength: 1, maxLength: 64, pattern: "^[a-z0-9]+$" }),
+    taskId: Type.Optional(Type.String({ minLength: 1 })),
     name: Type.String(),
     avatar: Type.Optional(Type.Unknown()),
     ownerUserId: Type.Optional(Type.Union([Type.String({ minLength: 1 }), Type.Null()])),
@@ -50,7 +56,6 @@ const quest = Type.Object({
     version: Type.Integer({ minimum: 0 }),
 });
 const page = Type.Object({ quests: Type.Array(quest) });
-const detail = Type.Object({ quest });
 
 function recordOf(value: unknown): Record<string, unknown> | undefined {
     return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -58,24 +63,20 @@ function recordOf(value: unknown): Record<string, unknown> | undefined {
         : undefined;
 }
 
-/** Whether a string can be a server quest's ID, so it can be put in a path. */
-export function happyAgentQuestIdValid(value: string): boolean {
-    return /^[a-z0-9]{1,64}$/u.test(value);
-}
-
-export function questPath(id: string): string {
-    return `v0/quests/${encodeURIComponent(id)}`;
-}
-
 function questRead(endpoint: string, value: Static<typeof quest>): HappyAgentQuest {
     return {
         id: value.id,
+        ...(value.taskId === undefined ? {} : { taskId: value.taskId as HappyAgentTaskId }),
         name: value.name,
-        avatar: happyAgentEntityAvatarProject(
-            endpoint,
-            `/${questPath(value.id)}/avatar`,
-            value.avatar,
-        ),
+        // Its picture is its task's.
+        avatar:
+            value.taskId === undefined
+                ? null
+                : happyAgentEntityAvatarProject(
+                      endpoint,
+                      `/v0/tasks/${encodeURIComponent(value.taskId)}/avatar`,
+                      value.avatar,
+                  ),
         ownerUserId: value.ownerUserId ?? null,
         creatorAgentId: value.creatorAgentId ?? null,
         createdAt: value.createdAt,
@@ -91,14 +92,4 @@ export function questsPageRead(
 ): readonly HappyAgentQuest[] | undefined {
     if (!Value.Check(page, answer)) return undefined;
     return answer.quests.map((item) => questRead(endpoint, item));
-}
-
-/** `PATCH /v0/quests/:id`'s answer; undefined when it is not that quest. */
-export function questDetailRead(
-    endpoint: string,
-    answer: unknown,
-    id: string,
-): HappyAgentQuest | undefined {
-    if (!Value.Check(detail, answer) || answer.quest.id !== id) return undefined;
-    return questRead(endpoint, answer.quest);
 }

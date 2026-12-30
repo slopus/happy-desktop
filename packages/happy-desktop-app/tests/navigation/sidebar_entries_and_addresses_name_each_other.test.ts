@@ -1,3 +1,4 @@
+import { happyAgentSidebarItemKeyRead } from "happy-desktop-state";
 import { expect, it } from "vitest";
 import {
     happyAgentItemRoute,
@@ -28,7 +29,7 @@ it("keeps the list of vaults an entry of its own", () => {
     expect(happyAgentItemRoute("nav:files", SERVER)).toEqual(files);
 });
 
-it("keeps the page of every quest and each quest's tab entries of their own", () => {
+it("keeps the page of every quest an entry of its own", () => {
     const page = { kind: "quests", happyAgentId: "cloud" } as const;
     expect(happyAgentRoutePath(page)).toBe("/quests/cloud");
     expect(happyAgentRoutePathParse("/quests/cloud")).toEqual(page);
@@ -36,7 +37,12 @@ it("keeps the page of every quest and each quest's tab entries of their own", ()
     expect(happyAgentRouteParse({ ...page })).toEqual(page);
     expect(happyAgentItemRoute("nav:quests", SERVER)).toEqual(page);
     expect(happyAgentRouteVisit(page, SERVER)).toBe("nav:quests");
-    const tab = { kind: "quest", happyAgentId: "cloud", questId: "q1" } as const;
-    expect(happyAgentRoutePathParse("/quests/cloud/q1")).toEqual(tab);
-    expect(happyAgentRouteVisit(tab, SERVER)).toBe("quest:q1");
+});
+
+it("drops an address or a tab of a quest saved before a quest was a task", () => {
+    expect(happyAgentRoutePathParse("/quests/cloud/q1")).toBeUndefined();
+    expect(
+        happyAgentRouteParse({ kind: "quest", happyAgentId: "cloud", questId: "q1" }),
+    ).toBeUndefined();
+    expect(happyAgentSidebarItemKeyRead("quest:q1")).toBeUndefined();
 });

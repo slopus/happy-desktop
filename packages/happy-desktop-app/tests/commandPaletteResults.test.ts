@@ -820,3 +820,25 @@ it("finds the Quests page by its name, once, only where this window can open it"
         "page:quests",
     );
 });
+
+it("draws a quest the server finds as one, and one in a newer format as a task", () => {
+    const row = (format: number) => {
+        const hit = {
+            type: "task",
+            key: "task:t_relaunch",
+            rank: 1,
+            taskId: "t_relaunch",
+            agentId: "agent_relaunch",
+            title: "Website relaunch",
+            joined: true,
+            left: false,
+            archived: false,
+            about: { kind: "quest", id: "agent_relaunch", format },
+        } as unknown as HappyAgentSearchHit;
+        return commandPaletteResults(
+            input({ query: "relaunch", remote: [hit], remoteOpenable: true }),
+        ).rows.find((entry) => entry.kind === "command" && entry.title === "Website relaunch");
+    };
+    expect(row(1)).toMatchObject({ meta: "Quest", glyph: { kind: "icon", name: "folder" } });
+    expect(row(2)).toMatchObject({ meta: "Task", glyph: { kind: "icon", name: "tasks" } });
+});

@@ -731,15 +731,6 @@ const questsRoute = createRoute({
     path: "/quests/$happyAgentId",
 });
 
-/**
- * One quest agents made on a Happy Cloud server (`features.quests`). Unrelated
- * to a Happy Agent's projects, which are groups of conversations under `/chats`.
- */
-const questRoute = createRoute({
-    getParentRoute: () => workspaceRoute,
-    path: "/quests/$happyAgentId/$questId",
-});
-
 /** A link's page on one of a Happy Cloud server's computers. */
 const computerLinkRoute = createRoute({
     getParentRoute: () => workspaceRoute,
@@ -1144,7 +1135,6 @@ const routeTree = rootRoute.addChildren([
         feedRoute,
         userProfileRoute,
         questsRoute,
-        questRoute,
         computerLinkRoute,
         messagingChannelRoute,
         vaultRoute,
@@ -1400,7 +1390,6 @@ function HappyAgentWorkspaceLayout() {
         bugReportCreate: matched.has(bugReportCreateRoute.id),
         userProfile: matched.has(userProfileRoute.id),
         quests: matched.has(questsRoute.id),
-        quest: matched.has(questRoute.id),
         computerLink: matched.has(computerLinkRoute.id),
     };
     // The router is constructed before RouterProvider supplies the real context,
@@ -1630,13 +1619,6 @@ function HappyAgentWorkspaceLayout() {
             questsOpen={shows.quests}
             onQuestsOpen={(happyAgentId) =>
                 void navigate({ params: { happyAgentId }, to: "/quests/$happyAgentId" })
-            }
-            {...(shows.quest && params.questId !== undefined ? { questId: params.questId } : {})}
-            onQuestOpen={(happyAgentId, questId) =>
-                void navigate({
-                    params: { happyAgentId, questId },
-                    to: "/quests/$happyAgentId/$questId",
-                })
             }
             {...(shows.computerLink &&
             params.computerId !== undefined &&
@@ -2472,7 +2454,11 @@ export function happyAgentRouterHappyLinkOpen(
     }
     // A Space and a message were read above by their own parsers.
     if (link.type !== "reference") return linkRefused("unsupported");
-    const reference = link.reference;
+    // A quest is its own task's agent, by the same ID.
+    const reference =
+        link.reference.kind === "quest"
+            ? { ...link.reference, kind: "agent" as const }
+            : link.reference;
     const side = happyAgentRouterSide(router);
     switch (reference.kind) {
         case "artifact":
@@ -2570,18 +2556,6 @@ export function happyAgentRouterHappyLinkOpen(
                 to: "/people/$happyAgentId/$userId",
             });
             return LINK_OPENED;
-        case "quest": {
-            // Inert where the server's `quests` flag is off, as its sidebar shows none,
-            // and on a Happy Agent, which has no quests.
-            const quests = session.quests?.()?.get();
-            if (quests === undefined || (!quests.loading && !quests.enabled))
-                return linkRefused("unsupported");
-            void router.navigate({
-                params: { happyAgentId, questId: reference.id },
-                to: "/quests/$happyAgentId/$questId",
-            });
-            return LINK_OPENED;
-        }
         case "agent":
         case "workspace":
         case "project": {

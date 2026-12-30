@@ -8,6 +8,7 @@ export default translation<"ca", typeof en>()({
     newTodoListDetail: "Completeu-la plegats",
     untitledDocument: "Document sense títol",
     untitledTodoList: "Llista sense títol",
+    untitledQuest: "Missió sense títol",
     titleLabel: "Títol",
     changePicture: "Canvia la imatge",
     viewOnly: "Només lectura",
@@ -34,6 +35,12 @@ export default translation<"ca", typeof en>()({
             breakDown: "Divideix la primera tasca en passos",
             group: "Agrupa les tasques sota encapçalaments",
             left: "Resumeix què queda",
+        },
+        quest: {
+            emptyWrite: "Pregunta sobre aquesta missió o demana que hi treballin per tu.",
+            emptyRead: "Pregunta el que vulguis sobre aquesta missió.",
+            steps: "Divideix aquesta missió en passos",
+            status: "Resumeix com va aquesta missió",
         },
     },
 });

@@ -4,7 +4,7 @@ import {
     happyAgentTaskContentRead,
     taskContentFormat,
     type HappyAgentTaskContent,
-    type HappyAgentTaskContentKind,
+    type HappyAgentTaskContentMadeKind,
 } from "../taskContent/taskContentRead.js";
 import type {
     HappyMessagingForwarding,
@@ -2558,7 +2558,7 @@ export interface HappyAgentWorkspaceStore {
      * It has no name: its server names it from what is written in it.
      */
     taskContentMake(
-        kind: HappyAgentTaskContentKind,
+        kind: HappyAgentTaskContentMadeKind,
         options: { readonly private: boolean; readonly scope: string },
     ): Promise<HappyAgentSessionLocation | undefined>;
     /**
@@ -6915,13 +6915,16 @@ export function happyAgentWorkspaceStoreCreate(
 
     const contents = client.taskContents();
     /**
-     * What a task holds that is shown here. Until the server first says whether
-     * it shows content, what its tasks say is believed.
+     * What a task holds that is shown here. Until the server first says which
+     * kinds it shows, what its tasks say is believed.
      */
     const taskContentOf = (task: HappyAgentTask): HappyAgentTaskContent | undefined => {
         const state = contents?.get();
-        return state !== undefined && (state.enabled || state.loading)
-            ? happyAgentTaskContentRead(task.about)
+        const content = happyAgentTaskContentRead(task.about);
+        return state !== undefined &&
+            content !== undefined &&
+            (state.loading || state.shown.includes(content.kind))
+            ? content
             : undefined;
     };
     const taskContentOpenOf = (
@@ -8128,7 +8131,9 @@ export function happyAgentWorkspaceStoreCreate(
      * holds something is found only by its own `kind`: anything put in it would
      * have published it.
      */
-    const taskDraftEmptyFind = (kind?: HappyAgentTaskContentKind): HappyAgentTask | undefined => {
+    const taskDraftEmptyFind = (
+        kind?: HappyAgentTaskContentMadeKind,
+    ): HappyAgentTask | undefined => {
         const snapshot = list.get();
         return snapshot.tasks.find((task) => {
             const conversationId = task.conversation.id as HappyAgentSessionId;
@@ -8203,7 +8208,7 @@ export function happyAgentWorkspaceStoreCreate(
     /** Content being made, by the draft it was asked for from and its kind: a second ask waits for it. */
     const taskContentMakes = new Map<string, Promise<HappyAgentSessionLocation | undefined>>();
     const taskContentMake = (
-        kind: HappyAgentTaskContentKind,
+        kind: HappyAgentTaskContentMadeKind,
         options: { readonly private: boolean; readonly scope: string },
     ): Promise<HappyAgentSessionLocation | undefined> => {
         const writer = client.taskContentsWriter();

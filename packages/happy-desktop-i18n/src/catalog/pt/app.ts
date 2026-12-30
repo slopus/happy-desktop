@@ -1003,11 +1003,6 @@ export default translation<"pt", typeof en>()({
         offDescription: "As missões estão desativadas neste servidor.",
         unreadable: "Não foi possível ler as missões do servidor.",
         ownedBy: "De {name}",
-        emptyTitle: "Ainda não há nada",
-        emptyDescription: "Os agentes criam as missões. Por enquanto esta está vazia.",
-        missingTitle: "Esta missão não está aqui",
-        missingDescription:
-            "Pode ter sido removida, ou as missões estão desativadas neste servidor.",
     },
     stream: {
         cannotDecode: "Este app não consegue decodificar o vídeo da transmissão.",

@@ -1024,11 +1024,6 @@ export default translation<"fr", typeof en>()({
         offDescription: "Les quêtes sont désactivées sur ce serveur.",
         unreadable: "Impossible de lire les quêtes du serveur.",
         ownedBy: "Appartient à {name}",
-        emptyTitle: "Rien pour l’instant",
-        emptyDescription: "Les agents créent les quêtes. Celle-ci est vide pour l’instant.",
-        missingTitle: "Cette quête n’est pas là",
-        missingDescription:
-            "Elle a peut-être été supprimée, ou les quêtes sont désactivées sur ce serveur.",
     },
     stream: {
         cannotDecode: "Cette app ne peut pas décoder la vidéo du flux.",

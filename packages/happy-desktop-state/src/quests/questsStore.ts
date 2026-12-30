@@ -8,13 +8,7 @@ import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { entitiesSettle } from "../happyAgentConnection/projection.js";
 import { UserError } from "../types.js";
-import {
-    happyAgentQuestsFlagRead,
-    questDetailRead,
-    questPath,
-    questsPageRead,
-    type HappyAgentQuest,
-} from "./questRead.js";
+import { happyAgentQuestsFlagRead, questsPageRead, type HappyAgentQuest } from "./questRead.js";
 import { t } from "happy-desktop-i18n";
 
 export interface HappyAgentQuestsSnapshot {
@@ -41,11 +35,6 @@ export interface HappyAgentQuestsStore {
     subscribe(listener: () => void): () => void;
     /** Reads the list again after a failed read. */
     questsRetry(): void;
-    /**
-     * Renames a quest (`PATCH /v0/quests/:id`), which only its owner may.
-     * Its row and page take the server's answer; rejects with the refusal.
-     */
-    questRename(questId: string, name: string): Promise<void>;
     [Symbol.dispose](): void;
 }
 
@@ -193,20 +182,6 @@ export function happyAgentQuestsStoreCreate(deps: {
             // A list already read stays as it is until the answer.
             if (current.quests.length === 0) state.setState({ loading: true, error: undefined });
             load();
-        },
-        async questRename(questId, name) {
-            const answer = await deps.request("PATCH", questPath(questId), {
-                name: name.trim(),
-            });
-            const renamed = questDetailRead(deps.endpoint, answer, questId);
-            if (renamed === undefined) throw new UserError(t().app.quests.unreadable);
-            const current = state.getState();
-            if (disposed || !current.enabled) return;
-            const quests = entitiesSettle(
-                current.quests,
-                current.quests.map((quest) => (quest.id === questId ? renamed : quest)),
-            );
-            state.setState({ quests });
         },
         [Symbol.dispose]() {
             disposed = true;

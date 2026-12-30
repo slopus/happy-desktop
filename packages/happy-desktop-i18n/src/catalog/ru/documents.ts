@@ -8,6 +8,7 @@ export default translation<"ru", typeof en>()({
     newTodoListDetail: "Отмечать вместе",
     untitledDocument: "Документ без названия",
     untitledTodoList: "Список без названия",
+    untitledQuest: "Квест без названия",
     titleLabel: "Название",
     changePicture: "Изменить картинку",
     viewOnly: "Только просмотр",
@@ -34,6 +35,12 @@ export default translation<"ru", typeof en>()({
             breakDown: "Разбей первое дело на шаги",
             group: "Сгруппируй дела под заголовками",
             left: "Подведи итог: что осталось",
+        },
+        quest: {
+            emptyWrite: "Спросите об этом квесте или поручите работу над ним.",
+            emptyRead: "Спросите что угодно об этом квесте.",
+            steps: "Разбей этот квест на шаги",
+            status: "Подведи итог: как продвигается этот квест",
         },
     },
 });

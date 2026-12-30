@@ -8,6 +8,7 @@ export default translation<"pl", typeof en>()({
     newTodoListDetail: "Odhaczajcie razem",
     untitledDocument: "Dokument bez tytułu",
     untitledTodoList: "Lista bez tytułu",
+    untitledQuest: "Misja bez tytułu",
     titleLabel: "Tytuł",
     changePicture: "Zmień obraz",
     viewOnly: "Tylko podgląd",
@@ -35,6 +36,12 @@ export default translation<"pl", typeof en>()({
             breakDown: "Podziel pierwsze zadanie na kroki",
             group: "Pogrupuj zadania pod nagłówkami",
             left: "Podsumuj, co zostało",
+        },
+        quest: {
+            emptyWrite: "Zapytaj o tę misję albo zleć pracę nad nią.",
+            emptyRead: "Zapytaj o cokolwiek na temat tej misji.",
+            steps: "Podziel tę misję na kroki",
+            status: "Podsumuj, na jakim etapie jest ta misja",
         },
     },
 });

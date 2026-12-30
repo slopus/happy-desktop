@@ -1048,10 +1048,6 @@ export default translation<"ru", typeof en>()({
         offDescription: "Квесты выключены на этом сервере.",
         unreadable: "Не удалось прочитать квесты сервера.",
         ownedBy: "Владелец: {name}",
-        emptyTitle: "Здесь пока ничего нет",
-        emptyDescription: "Квесты создают агенты. Этот пока пуст.",
-        missingTitle: "Этого квеста здесь нет",
-        missingDescription: "Возможно, он удалён или квесты выключены на этом сервере.",
     },
     stream: {
         cannotDecode: "Это приложение не может декодировать видео трансляции.",

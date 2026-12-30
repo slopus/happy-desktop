@@ -955,10 +955,6 @@ export default translation<"ja", typeof en>()({
         offDescription: "このサーバーではクエストがオフになっています。",
         unreadable: "サーバーのクエストを読み込めませんでした。",
         ownedBy: "所有者: {name}",
-        emptyTitle: "まだ何もありません",
-        emptyDescription: "クエストはエージェントが作成します。このクエストは今のところ空です。",
-        missingTitle: "このクエストはありません",
-        missingDescription: "削除されたか、このサーバーではクエストがオフになっています。",
     },
     stream: {
         cannotDecode: "このアプリではストリームのビデオをデコードできません。",

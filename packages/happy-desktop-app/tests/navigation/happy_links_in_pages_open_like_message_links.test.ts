@@ -133,6 +133,14 @@ describe("A Happy link followed in a page", () => {
         expect(router.state.location.pathname).toBe("/chats/local/wt_one");
     });
 
+    it("opens a quest as its task's agent, which has the same id", async () => {
+        const { directory } = windowWith();
+        const router = await windowAt(directory, "/artifacts/local/art_one");
+        happyAgentRouterHappyLinkOpen(router, "happy://quests/ses_two");
+        await router.load();
+        expect(router.state.location.pathname).toBe("/chats/local/wt_one/ses_two");
+    });
+
     it("opens an artifact beside the conversation and a file at its lines, in either scheme", async () => {
         const { directory, files, artifacts } = windowWith();
         const router = await windowAt(directory, "/chats/local/prj_one/ses_one");

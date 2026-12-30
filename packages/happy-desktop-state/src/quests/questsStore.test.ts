@@ -137,8 +137,9 @@ it("reads a quest without an owner, and fields it does not know, beside today's 
             {
                 ...quest("a", "Shared"),
                 ownerUserId: null,
-                taskId: "a",
+                taskId: "t1",
                 agentId: "a",
+                avatar: { kind: "image", thumbhash: "h1" },
                 private: false,
                 taskVersion: "12",
             },
@@ -149,5 +150,10 @@ it("reads a quest without an owner, and fields it does not know, beside today's 
     configure(config("quests"));
     await vi.waitFor(() => expect(names(store)).toEqual(["Shared", "Owned", "Unsaid"]));
     expect(store.get().quests.map((entry) => entry.ownerUserId)).toEqual([null, "usr1", null]);
+    // Its picture is its task's; one from a server without its task has neither.
+    expect(store.get().quests.map((entry) => entry.taskId)).toEqual(["t1", undefined, undefined]);
+    expect(store.get().quests[0]!.avatar?.url).toMatch(
+        /^http:\/\/cloud\.test\/v0\/tasks\/t1\/avatar/,
+    );
     expect(store.get().error).toBeUndefined();
 });

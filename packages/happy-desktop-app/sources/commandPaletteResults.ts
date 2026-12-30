@@ -28,6 +28,7 @@ import {
     type HappyMessagingMessageId,
     type HappyMessagingSnapshot,
     happyAgentEntityTile,
+    happyAgentTaskContentRead,
 } from "happy-desktop-state";
 import {
     fuseSearchResults,
@@ -48,7 +49,12 @@ import {
     type LottieSceneName,
 } from "happy-desktop-ui";
 import { APP_SHORTCUTS } from "./appShortcuts";
-import { taskContentKindOf, taskNameShown } from "./taskContentKinds";
+import {
+    TASK_CONTENT_KINDS,
+    type TaskContentKindEntry,
+    taskContentKindOf,
+    taskNameShown,
+} from "./taskContentKinds";
 import { happyAgentSettingsCategoryAvailable } from "./happyAgentSettingsCategoryAvailable";
 
 /**
@@ -137,12 +143,6 @@ export type CommandPaletteCommand =
      * it opens at and marks.
      */
     | { readonly kind: "happyLinkOpen"; readonly happyAgentId: string; readonly url: string }
-    /** A Happy Cloud server's quest (`features.quests`), opened in its tab. */
-    | {
-          readonly kind: "questOpen";
-          readonly happyAgentId: string;
-          readonly questId: string;
-      }
     | {
           readonly kind: "automatonOpen";
           readonly happyAgentId: string;
@@ -827,6 +827,11 @@ function projectGlyph(project: HappyAgentProjectGroup): CommandPaletteGlyph {
     };
 }
 
+/** What a task is called beside its name: a quest or a document is what it holds. */
+function taskKindText(content: TaskContentKindEntry | undefined): string {
+    return content?.words().label ?? t().app.activity.task;
+}
+
 /** Every subtask under some work, at any depth. */
 function subtasksOf(subtasks: readonly HappyAgentBotSubtask[]): HappyAgentBotSubtask[] {
     return subtasks.flatMap((subtask) => [subtask, ...subtasksOf(subtask.subtasks)]);
@@ -922,7 +927,7 @@ function workOffers(context: CommandPaletteContext): WorkOffer[] {
                     : !joined.has(task.id)
                       ? t().app.palette.taskNotJoined
                       : // Whose task it is shows in its picture, not in words.
-                        t().app.activity.task,
+                        taskKindText(taskContentKindOf(task)),
                 glyph: taskGlyph(task),
                 command: chatOpen(task.workspaceId, task.conversation.id),
             },
@@ -2017,7 +2022,9 @@ function workHitRow(hit: WorkHit, input: CommandPaletteInput): FoundRow | undefi
     });
     const words = t().app.palette;
     switch (hit.type) {
-        case "task":
+        case "task": {
+            const held = happyAgentTaskContentRead(hit.about);
+            const content = held && TASK_CONTENT_KINDS[held.kind];
             return {
                 row: {
                     kind: "command",
@@ -2030,12 +2037,22 @@ function workHitRow(hit: WorkHit, input: CommandPaletteInput): FoundRow | undefi
                           : hit.left
                             ? words.taskLeft
                             : hit.joined
-                              ? t().app.activity.task
+                              ? taskKindText(content)
                               : words.taskNotJoinedShort,
-                    glyph: { kind: "icon", name: "tasks" },
+                    glyph: hit.avatar
+                        ? {
+                              kind: "avatar",
+                              initials: "",
+                              imageUrl: hit.avatar.url,
+                              ...(hit.avatar.icon
+                                  ? { imageTile: happyAgentEntityTile(hit.avatar.icon) }
+                                  : {}),
+                          }
+                        : { kind: "icon", name: content?.icon ?? "tasks" },
                     command: open(hit.agentId),
                 },
             };
+        }
         case "bot":
             if (hit.agentId === null)
                 return input.botOpenable && !hit.archived
@@ -2372,30 +2389,6 @@ function remoteRow(
                 },
             };
         }
-        // A Happy Cloud server's quest, found only while its `quests` flag
-        // is on; it opens its tab.
-        case "quest":
-            return {
-                row: {
-                    kind: "command",
-                    id: hit.key,
-                    title: hit.name,
-                    meta: t().app.quests.quest,
-                    glyph: {
-                        kind: "avatar",
-                        initials: initialsOf(hit.name),
-                        ...(hit.avatar === null
-                            ? { icon: "folder" as const }
-                            : {
-                                  imageUrl: hit.avatar.url,
-                                  ...(hit.avatar.icon
-                                      ? { imageTile: happyAgentEntityTile(hit.avatar.icon) }
-                                      : {}),
-                              }),
-                    },
-                    command: { kind: "questOpen", happyAgentId, questId: hit.questId },
-                },
-            };
     }
 }
 

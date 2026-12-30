@@ -14,7 +14,6 @@ import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredenti
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import { happyAgentSpaceIdValid } from "../spaces/spaceLink.js";
 import { happyAgentEntityAvatarProject } from "../happyAgent/happyAgentEntityIcon.js";
-import { questPath } from "../quests/questRead.js";
 import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { HappyAgentTeamRoster } from "../happyAgentConnection/types.js";
@@ -63,11 +62,6 @@ export interface HappyAgentSearchDeps {
     readonly sync: Pick<HappyAgentSync, "health">;
     /** The team as the connection holds it, whose photos a person found wears. */
     readonly team?: () => HappyAgentTeamRoster;
-    /**
-     * Whether the Happy Cloud server's `quests` flag is on: only then are its
-     * quests asked for and shown. Absent, they never are.
-     */
-    readonly questsEnabled?: () => boolean;
     /** A Happy Cloud server, whose vaults are found as vaults and which has no Surfaces. */
     readonly happyCloud?: boolean;
     /** Where the server serves avatars from, for a project found. */
@@ -137,6 +131,18 @@ const v2Hit = Type.Union([
         archived: Type.Boolean(),
         draft: Type.Boolean(),
         inFolder: Type.Boolean(),
+        /** What it holds besides its conversation, as on the task itself. */
+        about: Type.Optional(
+            Type.Union([
+                Type.Null(),
+                Type.Object({
+                    kind: Type.String(),
+                    id: Type.String(),
+                    format: Type.Integer(),
+                }),
+            ]),
+        ),
+        avatar: Type.Optional(Type.Unknown()),
     }),
     Type.Object({
         ...hitFields,
@@ -178,17 +184,7 @@ const v2Hit = Type.Union([
     }),
 ]);
 type V2Hit = Static<typeof v2Hit>;
-/** A Happy Cloud server's quest (`features.quests`), only read where the flag is on. */
-const questHit = Type.Object({
-    ...hitFields,
-    type: Type.Literal("quest"),
-    questId: Type.String({ minLength: 1, maxLength: 64, pattern: "^[a-z0-9]+$" }),
-    name: Type.String(),
-    avatar: Type.Optional(Type.Unknown()),
-    ownerUserId: Type.String({ minLength: 1 }),
-});
-type QuestHit = Static<typeof questHit>;
-type WireHit = SearchResult | SpaceHit | V2Hit | QuestHit;
+type WireHit = SearchResult | SpaceHit | V2Hit;
 
 /**
  * Every type a `searchV2` search asks for by name: naming `task` is what
@@ -243,14 +239,7 @@ async function search(
     const health = deps.sync.health();
     // Only a search that reads the new types itself names them.
     const v2 = deps.spaceRequest !== undefined && happyAgentHealthCapability(health, "searchV2");
-    // A server's quests are asked for only while its `quests` flag is on.
-    const quests = v2 && scope === "everything" && deps.questsEnabled?.() === true;
-    const types =
-        scope === "everything"
-            ? quests
-                ? [...V2_TYPES, "quest" as const]
-                : V2_TYPES
-            : SCOPE_TYPES[scope];
+    const types = scope === "everything" ? V2_TYPES : SCOPE_TYPES[scope];
     const body = v2 ? { q: query, limit: LIMIT, types: [...types] } : { q: query, limit: LIMIT };
     const hits = (results: readonly WireHit[]) =>
         deps.happyCloud === true
@@ -265,7 +254,6 @@ async function search(
     return {
         results: hits(
             answer.results.map(workspaceStated).flatMap((hit): WireHit[] => {
-                if (quests && Value.Check(questHit, hit)) return [hit];
                 // A Happy Agent's own `project` hits are left out of this answer.
                 if (
                     (hit as { readonly type?: unknown }).type !== "project" &&
@@ -498,19 +486,6 @@ function hitProject(
                 name: result.name,
                 archived: result.archived,
             };
-        case "quest":
-            return {
-                ...base,
-                type: "quest",
-                questId: result.questId,
-                name: result.name,
-                avatar: happyAgentEntityAvatarProject(
-                    endpoint,
-                    `/${questPath(result.questId)}/avatar`,
-                    result.avatar,
-                ),
-                ownerUserId: result.ownerUserId,
-            };
         case "workspace":
             return {
                 ...base,
@@ -520,7 +495,12 @@ function hitProject(
                 name: result.name,
                 archived: result.archived,
             };
-        case "task":
+        case "task": {
+            const avatar = happyAgentEntityAvatarProject(
+                endpoint,
+                `/v0/tasks/${encodeURIComponent(result.taskId)}/avatar`,
+                result.avatar,
+            );
             return {
                 ...base,
                 type: "task",
@@ -532,7 +512,10 @@ function hitProject(
                 archived: result.archived,
                 draft: result.draft,
                 inFolder: result.inFolder,
+                ...(result.about ? { about: result.about } : {}),
+                ...(avatar === null ? {} : { avatar }),
             };
+        }
         case "bot":
             return {
                 ...base,

@@ -1018,11 +1018,6 @@ export default translation<"ca", typeof en>()({
         offDescription: "Les missions estan desactivades en aquest servidor.",
         unreadable: "No s'han pogut llegir les missions del servidor.",
         ownedBy: "Propietat de {name}",
-        emptyTitle: "Encara no hi ha res",
-        emptyDescription: "Els agents creen les missions. De moment aquesta és buida.",
-        missingTitle: "Aquesta missió no hi és",
-        missingDescription:
-            "Potser s'ha eliminat, o les missions estan desactivades en aquest servidor.",
     },
     stream: {
         cannotDecode: "Aquesta app no pot descodificar el vídeo de la transmissió.",

@@ -8,6 +8,7 @@ export default translation<"fr", typeof en>()({
     newTodoListDetail: "Cocher à plusieurs",
     untitledDocument: "Document sans titre",
     untitledTodoList: "Liste sans titre",
+    untitledQuest: "Quête sans titre",
     titleLabel: "Titre",
     changePicture: "Changer l’image",
     viewOnly: "Lecture seule",
@@ -35,6 +36,12 @@ export default translation<"fr", typeof en>()({
             breakDown: "Découpe la première tâche en étapes",
             group: "Regroupe les tâches sous des titres",
             left: "Résume ce qu’il reste à faire",
+        },
+        quest: {
+            emptyWrite: "Posez une question sur cette quête ou faites-la avancer pour vous.",
+            emptyRead: "Posez n’importe quelle question sur cette quête.",
+            steps: "Découpe cette quête en étapes",
+            status: "Résume où en est cette quête",
         },
     },
 });

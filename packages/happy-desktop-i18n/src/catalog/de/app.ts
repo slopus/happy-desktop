@@ -975,11 +975,6 @@ export default translation<"de", typeof en>()({
         offDescription: "Quests sind auf diesem Server ausgeschaltet.",
         unreadable: "Die Quests des Servers konnten nicht gelesen werden.",
         ownedBy: "Gehört {name}",
-        emptyTitle: "Noch nichts hier",
-        emptyDescription: "Quests werden von Agenten angelegt. Diese ist vorerst leer.",
-        missingTitle: "Diese Quest ist nicht da",
-        missingDescription:
-            "Vielleicht wurde sie entfernt, oder Quests sind auf diesem Server ausgeschaltet.",
     },
     stream: {
         cannotDecode: "Diese App kann das Video des Streams nicht decodieren.",

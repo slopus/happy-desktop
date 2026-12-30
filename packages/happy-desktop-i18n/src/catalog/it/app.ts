@@ -1013,11 +1013,6 @@ export default translation<"it", typeof en>()({
         offDescription: "Le missioni sono disattivate su questo server.",
         unreadable: "Impossibile leggere le missioni del server.",
         ownedBy: "Di proprietà di {name}",
-        emptyTitle: "Ancora niente qui",
-        emptyDescription: "Le missioni le creano gli agenti. Per ora questa è vuota.",
-        missingTitle: "Questa missione non c'è",
-        missingDescription:
-            "Potrebbe essere stata rimossa, oppure le missioni sono disattivate su questo server.",
     },
     stream: {
         cannotDecode: "Questa app non può decodificare il video dello stream.",
