@@ -102,7 +102,7 @@ export function SetupPagePage() {
                             title="Checking this machine…"
                         />
                     </div>
-                    <DimensionRule label="560 body · 40 padding · 120 stage · 24 gap" />
+                    <DimensionRule label="words 520 · art 96, 24 over the title · title on the status line" />
                 </div>
             </Specimen>
 
@@ -195,7 +195,7 @@ export function SetupPagePage() {
                             title="Open your first project"
                         />
                     </div>
-                    <DimensionRule label="Missing fields collapse; the column stays centred" />
+                    <DimensionRule label="Missing fields leave their room; the title keeps its line" />
                 </div>
             </Specimen>
 
@@ -214,7 +214,7 @@ export function SetupPagePage() {
                             title="Download Happy Agent"
                         />
                     </div>
-                    <DimensionRule label="One native action · 36px button, sized to its label" />
+                    <DimensionRule label="One action · a 44px pill, 280 wide or its label's width" />
                 </div>
             </Specimen>
 
@@ -301,7 +301,7 @@ export function SetupPagePage() {
                             />
                         </ThemeScope>
                     </div>
-                    <DimensionRule label="Same crop and contrast treatment as Welcome · 320ms stage dissolve" />
+                    <DimensionRule label="Same crop and contrast treatment as Welcome · 200ms in, 140ms out" />
                 </div>
             </Specimen>
 

@@ -1,8 +1,7 @@
 /*
  * C-357 CloudOnboardingToolsBody — the plugins gate by job. The Code box and
- * five rows side by side, 276px tall at every window size: the frame's body at
- * 720×640 starts at y216 and its fade at y496, so 280px is clear and 276px
- * leaves a little air. Ink follows the onboarding foreground, as in
+ * five rows side by side, 276px tall at every window size: a List's body has
+ * at least that at the smallest window. Ink follows the onboarding foreground, as in
  * cloud-onboarding.css.
  */
 

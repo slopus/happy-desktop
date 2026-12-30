@@ -85,7 +85,7 @@ export function WelcomeScreenPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="First-run welcome deck: a 160px hero, a title, a short slogan, a row of dot controls and one primary action, centred on the workspace surface. It advances itself every 15s and wraps; a dot or an arrow key restarts the clock, and a reader who asked for reduced motion never sees it move. Two overlays sit outside that column and cannot move it: the transparent 56px window-drag lane along the top and the appearance switcher 24px in from the bottom-right corner."
+            summary="First-run welcome deck: a 160px hero, a title, a short slogan, a row of dot controls and one primary action, the art on the hero line and the action on the bottom line. It advances itself every 15s and wraps; a dot or an arrow key restarts the clock, and a reader who asked for reduced motion never sees it move. Two overlays sit outside that column and cannot move it: the transparent 56px window-drag lane along the top and the appearance switcher 24px in from the bottom-right corner."
             title="Welcome screen"
         >
             <Specimen
@@ -184,7 +184,7 @@ export function WelcomeScreenPage() {
             </Specimen>
 
             <Specimen
-                detail="Electron minimum window · the column keeps its rhythm and the screen scrolls from the top rather than clipping the hero"
+                detail="Electron minimum window · the lines hold and the screen scrolls rather than clipping the hero"
                 label="720 × 640 minimum window"
                 number="04"
                 stage="surface"

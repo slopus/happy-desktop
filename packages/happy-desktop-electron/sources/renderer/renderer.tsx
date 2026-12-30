@@ -1817,7 +1817,6 @@ function DesktopProtocolGate(props: {
                                       })
                                     : t().desktop.protocol.updateToLatest,
                               onSelect: daemonStore.daemonUpgrade,
-                              width: 280,
                           },
                       }
                     : {})}

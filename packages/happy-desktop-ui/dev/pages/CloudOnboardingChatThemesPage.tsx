@@ -8,7 +8,7 @@ import { ComponentPage, Specimen } from "../kit";
 
 export const componentNumber = "C-411";
 
-/** The dock's lane: the 640px column less its gutters. */
+/** The chat's lane: the 640px column less its insets. */
 const LANE_WIDTH = 592;
 const noop = () => undefined;
 
