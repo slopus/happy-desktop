@@ -303,7 +303,7 @@ export default translation<"pl", typeof en>()({
         privacy: "Prywatność",
         share: "Udostępniaj analitykę produktu",
         shareDescription:
-            "Aplikacje Happy na komputer, iOS i Androida wysyłają analitykę produktu do PostHog, abyśmy widzieli, z jakich funkcji korzystają ludzie, na którym etapie wdrażania rezygnują i gdzie aplikacja zawodzi. Nie używamy adresu IP do ustalania lokalizacji (PostHog otrzymuje IP każdego żądania). Wyłączenie natychmiast zatrzymuje wysyłanie i usuwa identyfikator instalacji. Happy Agent, program uruchamiający agentów na komputerze, nie wysyła analityki.",
+            "Udostępniaj dane o użyciu i awariach usłudze PostHog, która otrzymuje Twój adres IP. Wyłączenie tej opcji zatrzymuje też zapisywanie lokalnych dzienników diagnostycznych.",
         privacyPolicy: "Polityka prywatności",
         notSaved: "Wybór niezapisany",
         notSavedOn:

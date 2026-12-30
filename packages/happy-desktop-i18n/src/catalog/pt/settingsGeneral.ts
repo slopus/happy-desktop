@@ -292,7 +292,7 @@ export default translation<"pt", typeof en>()({
         privacy: "Privacidade",
         share: "Compartilhar análises do produto",
         shareDescription:
-            "Os apps do Happy para desktop, iOS e Android enviam análises do produto ao PostHog para vermos quais recursos as pessoas usam, onde a integração perde pessoas e onde o app falha. Não usamos seu endereço IP para localização (o PostHog recebe o IP de cada solicitação). Desativar isso interrompe o envio na hora e apaga o ID de instalação. O Happy Agent, o programa que roda os agentes no seu computador, não envia análises.",
+            "Compartilhe dados de uso e falhas com o PostHog, que recebe seu endereço IP. Desativar esta opção também interrompe os registros de diagnóstico locais.",
         privacyPolicy: "Política de privacidade",
         notSaved: "Escolha não salva",
         notSavedOn:

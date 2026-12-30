@@ -35,6 +35,7 @@ const LOG_KEPT = 16 * 1024;
 const TOKEN = /^[\x21-\x7e]{16,8192}$/u;
 
 export interface SupervisorHostDeps {
+    readonly logsEnabled: () => boolean;
     /** `<app data>/supervisor`: state only. */
     readonly root: string;
     readonly fetch: typeof globalThis.fetch;
@@ -486,7 +487,7 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
             if (worker.running !== target) return;
             worker.running = undefined;
             if (closed || worker.removed || stopping) return;
-            if (deps.env.HAPPY_DESKTOP_LOGS !== "0")
+            if (deps.logsEnabled())
                 rotatingLogAppend(join(deps.root, "supervisor.log"), {
                     event: started ? "unexpected-exit" : "start-failed",
                     code: child.exitCode,

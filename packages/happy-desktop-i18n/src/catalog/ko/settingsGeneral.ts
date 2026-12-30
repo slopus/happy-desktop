@@ -275,7 +275,7 @@ export default translation<"ko", typeof en>()({
         privacy: "개인정보 보호",
         share: "제품 분석 정보 공유",
         shareDescription:
-            "Happy의 데스크톱, iOS, Android 앱은 사람들이 어떤 기능을 쓰는지, 온보딩 중 어디에서 이탈하는지, 앱이 어디서 오류가 나는지 알기 위해 PostHog에 제품 분석 정보를 보내요. 위치 파악에 IP 주소를 쓰지 않아요(PostHog는 각 요청의 IP를 받아요). 이 설정을 끄면 즉시 전송이 멈추고 설치 ID가 삭제돼요. 내 컴퓨터에서 에이전트를 실행하는 프로그램인 Happy Agent는 분석 정보를 보내지 않아요.",
+            "사용 및 비정상 종료 데이터를 PostHog와 공유합니다. PostHog는 IP 주소도 받습니다. 끄면 로컬 진단 로그 기록도 중지됩니다.",
         privacyPolicy: "개인정보 처리방침",
         notSaved: "선택 저장 안 됨",
         notSavedOn:

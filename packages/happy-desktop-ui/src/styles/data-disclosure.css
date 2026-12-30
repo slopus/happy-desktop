@@ -69,7 +69,12 @@
     min-width: 0;
 }
 
-/* Product analytics' link to the privacy policy, under its disclosure. */
+.happy-product-analytics-policy > summary {
+    cursor: pointer;
+    color: var(--text-link);
+    width: fit-content;
+}
+
 .happy-product-analytics-policy {
     margin: 0;
     padding: 12px 0;

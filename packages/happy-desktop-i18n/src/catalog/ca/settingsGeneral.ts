@@ -304,7 +304,7 @@ export default translation<"ca", typeof en>()({
         privacy: "Privadesa",
         share: "Comparteix analítica del producte",
         shareDescription:
-            "Les apps de Happy per a escriptori, iOS i Android envien analítica del producte a PostHog perquè puguem veure quines funcions es fan servir, on es perd la gent durant la benvinguda i on falla l'app. No fem servir la teva adreça IP per saber la ubicació (PostHog rep la IP de cada petició). Desactivar-ho atura l'enviament de seguida i suprimeix l'ID d'instal·lació. Happy Agent, el programa que executa agents al teu ordinador, no envia analítica.",
+            "Comparteix dades d’ús i de fallades amb PostHog, que rep la teva adreça IP. Si ho desactives, també s’aturen els registres de diagnòstic locals.",
         privacyPolicy: "Política de privadesa",
         notSaved: "Elecció no desada",
         notSavedOn:

@@ -568,7 +568,10 @@ const logDirectory =
     app.isPackaged && !desktopWindowsHidden
         ? directoryOf(desktopConfigPath())
         : join(app.getPath("userData"), "logs");
-const logsEnabled = process.env.HAPPY_DESKTOP_LOGS !== "0";
+// The saved switch lives in the renderer. Never write until it confirms consent.
+const localLogsAllowed = process.env.HAPPY_DESKTOP_LOGS !== "0";
+let logsEnabled = false;
+let startLogged = false;
 const desktopLog = (
     record:
         | {
@@ -594,7 +597,6 @@ const desktopLog = (
             ...record,
         });
 };
-desktopLog({ event: "start" });
 app.once("will-quit", () => desktopLog({ event: "quit" }));
 process.on("uncaughtExceptionMonitor", () => desktopLog({ event: "uncaught-exception" }));
 // Only the main window reports crashes. Keep at most its own last exit while it reloads.
@@ -608,6 +610,11 @@ ipcMain.on(desktopIpc.crashSubscription, (event, version: unknown) => {
     )
         return;
     reportingVersion = typeof version === "string" && version.length <= 64 ? version : undefined;
+    logsEnabled = localLogsAllowed && !!reportingVersion;
+    if (logsEnabled && !startLogged) {
+        startLogged = true;
+        desktopLog({ event: "start" });
+    }
     const crash = pendingCrash;
     pendingCrash = undefined;
     if (reportingVersion && crash) event.sender.send(desktopIpc.crash, crash);
@@ -658,12 +665,10 @@ app.on("child-process-gone", (_event, details) =>
         details,
     ),
 );
-const signInLog = logsEnabled
-    ? signInLogCreate({
-          path: join(logDirectory, "sign-ins.log"),
-          appVersion: app.getVersion(),
-      })
-    : undefined;
+const signInLog = signInLogCreate({
+    path: join(logDirectory, "sign-ins.log"),
+    appVersion: app.getVersion(),
+});
 const signInLosses = signInLossesCreate({
     appVersion: app.getVersion(),
     changed() {
@@ -673,7 +678,7 @@ const signInLosses = signInLossesCreate({
     },
 });
 const signInRecord = (record: SignInRecord): void => {
-    signInLog?.(record);
+    if (logsEnabled) signInLog(record);
     signInLosses.add(record);
 };
 const cloudAccounts = happyCloudAccountsCreate({
@@ -745,6 +750,7 @@ function processUser(): string {
  * signed in to, always: it grants nothing. Each process starts locked until the native host grants access.
  */
 const supervisorHost = supervisorHostCreate({
+    logsEnabled: () => logsEnabled,
     root: join(app.getPath("userData"), "supervisor"),
     access: supervisorAccessCreate(
         join(app.getPath("userData"), "supervisor", "access"),
@@ -1875,6 +1881,7 @@ function localWindowCreate(bounds?: DesktopWindowBounds, chat?: ChatWindowSubjec
         processGone("renderer", details, window.webContents),
     );
     if (!chat) {
+        logsEnabled = false;
         reportingVersion = undefined;
         pendingCrash = undefined;
     }

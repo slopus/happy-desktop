@@ -264,7 +264,7 @@ export default translation<"zh-Hant", typeof en>()({
         privacy: "隱私",
         share: "分享產品分析資料",
         shareDescription:
-            "Happy 的桌面、iOS 和 Android App 會將產品分析資料傳送至 PostHog，讓我們了解大家使用哪些功能、新成員引導在哪一步流失，以及 App 在哪裡出錯。我們不會使用你的 IP 位址進行定位（PostHog 會收到每個請求的 IP）。關閉此選項會立即停止傳送並刪除安裝 ID。Happy Agent（在你電腦上執行代理程式的程式）不會傳送任何分析資料。",
+            "與 PostHog 分享使用和當機資料。PostHog 會收到你的 IP 位址。關閉後也會停止記錄本機診斷日誌。",
         privacyPolicy: "隱私權政策",
         notSaved: "選擇未儲存",
         notSavedOn: "此視窗中已開啟分析，但 Happy 無法儲存該設定，因此重新啟動後可能會關閉。",

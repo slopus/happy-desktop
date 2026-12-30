@@ -75,20 +75,23 @@ export function HappyAgentProductAnalyticsSettings(props: HappyAgentProductAnaly
                     label={words.share}
                     setting="share-analytics"
                 />
-                <DataDisclosure
-                    data-testid="happy-agent-settings-product-analytics-disclosure"
-                    groups={productAnalyticsDisclosure()}
-                />
-                <p className="happy-product-analytics-policy">
-                    <a
-                        className="happy-product-analytics-policy__link"
-                        href={PRIVACY_POLICY_URL}
-                        rel="noopener noreferrer"
-                        target="_blank"
-                    >
-                        {words.privacyPolicy}
-                    </a>
-                </p>
+                <details className="happy-product-analytics-policy">
+                    <summary>{words.whatWeSend}</summary>
+                    <DataDisclosure
+                        data-testid="happy-agent-settings-product-analytics-disclosure"
+                        groups={productAnalyticsDisclosure()}
+                    />
+                    <p>
+                        <a
+                            className="happy-product-analytics-policy__link"
+                            href={PRIVACY_POLICY_URL}
+                            rel="noopener noreferrer"
+                            target="_blank"
+                        >
+                            {words.privacyPolicy}
+                        </a>
+                    </p>
+                </details>
             </HappyAgentSettingsGroup>
             {props.saveFailed ? (
                 <Banner tone="danger" title={words.notSaved}>

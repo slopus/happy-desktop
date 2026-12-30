@@ -285,7 +285,7 @@ export default translation<"ja", typeof en>()({
         privacy: "プライバシー",
         share: "製品分析データを共有",
         shareDescription:
-            "Happy のデスクトップ、iOS、Android アプリは製品分析データを PostHog に送信します。どの機能が使われているか、オンボーディングのどこで離脱しているか、アプリがどこで不具合を起こしているかを把握するためです。IP アドレスを位置情報には使用しません（PostHog は各リクエストの IP を受信します）。オフにすると送信をただちに停止し、インストール ID を削除します。コンピュータでエージェントを実行するプログラムである Happy Agent は、分析データを送信しません。",
+            "利用状況とクラッシュ情報を PostHog と共有します。PostHog には IP アドレスも届きます。オフにするとローカルの診断ログの記録も停止します。",
         privacyPolicy: "プライバシーポリシー",
         notSaved: "選択は保存されませんでした",
         notSavedOn:

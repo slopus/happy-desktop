@@ -281,7 +281,7 @@ export default source({
         privacy: "Privacy",
         share: "Share product analytics",
         shareDescription:
-            "Happy's desktop, iOS, and Android apps send product analytics to PostHog so we can see which features people use, where onboarding loses people, and where the app breaks. We don't use your IP address for location (PostHog receives the IP of each request). Turning this off stops sending at once and deletes the install ID. Happy Agent, the program that runs agents on your computer, sends no analytics.",
+            "Share usage and crash data with PostHog, which receives your IP address. Turning this off also stops local diagnostic logs.",
         privacyPolicy: "Privacy policy",
         notSaved: "Choice not saved",
         notSavedOn:
