@@ -1886,6 +1886,7 @@ export function HappyAgentSettingsBlueprintPage() {
                 >
                     <HappyAgentGeneralSettings
                         appearance="system"
+                        happyMcp={{ enabled: true, saving: false, onChange: noop }}
                         {...settingsDefaultModel(false)}
                         onAppearanceChange={noop}
                         onPermissionModeChange={noop}

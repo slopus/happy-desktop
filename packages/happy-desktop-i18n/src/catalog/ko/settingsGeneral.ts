@@ -71,6 +71,9 @@ export default translation<"ko", typeof en>()({
         serverDefault: "서버 기본 모델",
         serverDefaultDescription: "모델을 고정하지 않은 사람의 새 대화에 사용됩니다",
         serverDefaultFailed: "기본 모델을 저장하지 못했습니다.",
+        happyMcp: "Happy MCP",
+        happyMcpDescription:
+            "멤버는 외부 앱을 연결해 작업을 읽을 수 있으며, 권한이 있으면 작업을 만들고 메시지를 보낼 수도 있습니다. 이 기능을 끄면 모든 앱의 연결이 해제됩니다. 다시 켜면 멤버가 앱을 다시 연결해야 합니다.",
         defaultAccess: "기본 접근 모드",
         defaultAccessDescription: "새 세션이 묻지 않고 할 수 있는 일",
     },

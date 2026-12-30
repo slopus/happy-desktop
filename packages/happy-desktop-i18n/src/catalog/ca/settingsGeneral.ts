@@ -73,6 +73,9 @@ export default translation<"ca", typeof en>()({
         serverDefaultDescription:
             "Amb el qual comencen les converses noves de qui no ha fixat cap model",
         serverDefaultFailed: "No s'ha pogut desar el model predeterminat.",
+        happyMcp: "Happy MCP",
+        happyMcpDescription:
+            "Els membres poden connectar aplicacions externes per llegir tasques i, amb permís, crear tasques i enviar missatges. Si ho desactives, es desconnecten totes les aplicacions. Si ho tornes a activar, els membres les hauran de tornar a connectar.",
         defaultAccess: "Mode d'accés per defecte",
         defaultAccessDescription: "Què pot fer una sessió nova sense preguntar",
     },

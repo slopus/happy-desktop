@@ -71,6 +71,9 @@ export default source({
         serverDefaultDescription:
             "What new conversations start on for people who haven't pinned a model",
         serverDefaultFailed: "Could not save the default model.",
+        happyMcp: "Happy MCP",
+        happyMcpDescription:
+            "Members can connect external apps to read tasks and, with permission, create tasks and send messages. Turning this off disconnects all apps. Members must reconnect them if you turn it back on.",
         defaultAccess: "Default access mode",
         defaultAccessDescription: "What a new session may do without asking",
     },

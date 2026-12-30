@@ -3072,6 +3072,16 @@ export function desktopAnalyticsCreate(options: {
             uses: {
                 gateRequirementUpdate: () => ({ control: "edit", config: "setting_save" }),
                 taskAutoArchiveMinutesUpdate: () => ({ control: "edit", config: "setting_save" }),
+                happyMcpEnabledUpdate: () => ({
+                    control: "edit",
+                    config: "setting_save",
+                    ended: ({ happyMcp }) =>
+                        happyMcp?.saving
+                            ? undefined
+                            : happyMcp?.saveError
+                              ? configFailed(happyMcp.saveError)
+                              : CONFIG_OK,
+                }),
             },
         },
         mobileConnector: {

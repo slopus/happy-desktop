@@ -72,6 +72,9 @@ export default translation<"pt", typeof en>()({
         serverDefaultDescription:
             "Com o qual começam as novas conversas de quem não fixou um modelo",
         serverDefaultFailed: "Não foi possível salvar o modelo padrão.",
+        happyMcp: "Happy MCP",
+        happyMcpDescription:
+            "Os membros podem conectar apps externos para ler tarefas e, com permissão, criar tarefas e enviar mensagens. Desativar esta opção desconecta todos os apps. Se você a reativar, os membros precisarão reconectá-los.",
         defaultAccess: "Modo de acesso padrão",
         defaultAccessDescription: "O que uma nova sessão pode fazer sem perguntar",
     },

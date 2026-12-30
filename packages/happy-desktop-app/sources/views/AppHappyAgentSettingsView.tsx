@@ -943,8 +943,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     );
     const host = hostHappyAgent(directory);
     const happyCloud = host?.happyCloud === true;
-    // Followed while Settings is open: whether Administration is listed at all
-    // depends on the server reporting onboarding or task auto-archive settings.
+    // General's Happy MCP switch and the availability of Administration both
+    // follow the open server's configuration.
     const onboardingSettingsStore = host?.session?.onboardingSettings?.();
     const onboardingSettings = useSyncExternalStore(
         (onboardingSettingsStore ?? happyAgentOnboardingSettingsStoreNoop).subscribe,
@@ -982,6 +982,9 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         (membersStore ?? happyAgentMembersStoreNoop).get,
     );
     const owner = members.owner;
+    // The config store already checks /v0/permissions.owner. Cloud web has no
+    // Members store. Where one is present, respect its live owner check too.
+    const happyMcp = !membersStore || owner ? onboardingSettings.happyMcp : undefined;
     // Plugins is listed only where the machine serves them.
     const pluginsStore = host?.session?.plugins?.();
     // Skills is followed while Settings is open, since only its first read
@@ -2671,6 +2674,21 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                             : {})}
                         appearanceModes={props.appearance.supportedModes}
                         appearanceThemes={appearance.themes}
+                        {...(happyMcp && onboardingSettingsStore
+                            ? {
+                                  happyMcp: {
+                                      enabled: happyMcp.enabled,
+                                      saving: happyMcp.saving,
+                                      saveError: happyMcp.saveError?.message,
+                                      onChange: (enabled) => {
+                                          if (happyAgentOnline())
+                                              onboardingSettingsStore.happyMcpEnabledUpdate(
+                                                  enabled,
+                                              );
+                                      },
+                                  },
+                              }
+                            : {})}
                         {...appearanceSourceProps(appearance)}
                         {...(appearance.themeDeviceOnly === undefined
                             ? {}

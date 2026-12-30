@@ -72,6 +72,9 @@ export default translation<"ja", typeof en>()({
         serverDefault: "サーバーのデフォルトモデル",
         serverDefaultDescription: "モデルをピン留めしていない人の新しい会話で使われます",
         serverDefaultFailed: "デフォルトモデルを保存できませんでした。",
+        happyMcp: "Happy MCP",
+        happyMcpDescription:
+            "メンバーは外部アプリを接続してタスクを閲覧できます。許可があれば、タスクの作成やメッセージの送信もできます。オフにするとすべてのアプリの接続が解除されます。再びオンにした場合、メンバーはアプリを再接続する必要があります。",
         defaultAccess: "デフォルトのアクセスモード",
         defaultAccessDescription: "新規セッションが確認なしで実行できること",
     },

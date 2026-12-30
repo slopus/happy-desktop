@@ -75,6 +75,9 @@ export default translation<"de", typeof en>()({
         serverDefaultDescription:
             "Womit neue Unterhaltungen bei allen beginnen, die kein Modell angeheftet haben",
         serverDefaultFailed: "Das Standardmodell konnte nicht gespeichert werden.",
+        happyMcp: "Happy MCP",
+        happyMcpDescription:
+            "Mitglieder können externe Apps verbinden, um Aufgaben zu lesen und mit entsprechender Berechtigung Aufgaben zu erstellen und Nachrichten zu senden. Beim Ausschalten werden alle Apps getrennt. Nach dem Einschalten müssen die Mitglieder sie erneut verbinden.",
         defaultAccess: "Standard-Zugriffsmodus",
         defaultAccessDescription: "Was eine neue Sitzung ohne Nachfrage tun darf",
     },

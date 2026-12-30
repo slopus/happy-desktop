@@ -74,6 +74,9 @@ export default translation<"pl", typeof en>()({
         serverDefaultDescription:
             "Od niego zaczynają się nowe rozmowy osób, które nie przypięły modelu",
         serverDefaultFailed: "Nie udało się zapisać domyślnego modelu.",
+        happyMcp: "Happy MCP",
+        happyMcpDescription:
+            "Członkowie mogą połączyć zewnętrzne aplikacje, aby czytać zadania, a za zgodą także tworzyć zadania i wysyłać wiadomości. Wyłączenie tej opcji rozłączy wszystkie aplikacje. Po ponownym włączeniu członkowie muszą połączyć je na nowo.",
         defaultAccess: "Domyślny tryb dostępu",
         defaultAccessDescription: "Co nowa sesja może robić bez pytania",
     },

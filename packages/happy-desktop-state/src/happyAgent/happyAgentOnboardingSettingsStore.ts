@@ -59,6 +59,12 @@ export interface HappyAgentOnboardingSettingsSnapshot {
     readonly gates: readonly HappyAgentOnboardingGateSetting[];
     /** Absent where the server reports no `tasks.autoArchiveMinutes`, as an older one. */
     readonly taskAutoArchive?: HappyAgentTaskAutoArchiveSetting;
+    /** General's inbound connector, offered only to owners on servers that support it. */
+    readonly happyMcp?: {
+        readonly enabled: boolean;
+        readonly saving: boolean;
+        readonly saveError?: UserError;
+    };
     /**
      * The server's own name and what it wears (`config.node`), and whether this
      * reader holds `config.manage`, which changing its icon takes.
@@ -78,10 +84,9 @@ export interface HappyAgentOnboardingSettingsSnapshot {
 }
 
 /**
- * Settings › Administration on Happy Cloud: which onboarding gates each joining
- * person is asked for, read from the layered settings in `GET /v0/config`, and how
- * long a task everyone left waits before it is archived (`config.tasks`). Followed
- * through `config.updated` and `onboarding.updated` while it is on screen.
+ * The server configuration in Settings: Administration's onboarding gates and
+ * task auto-archive delay, and General's Happy MCP switch. Followed through
+ * configuration and membership changes while Settings is on screen.
  */
 export interface HappyAgentOnboardingSettingsStore {
     get(): HappyAgentOnboardingSettingsSnapshot;
@@ -89,6 +94,8 @@ export interface HappyAgentOnboardingSettingsStore {
     gateRequirementUpdate(gateId: string, requirement: HappyAgentOnboardingRequirement): void;
     /** Sets the task auto-archive delay, in whole minutes, where the reader may. */
     taskAutoArchiveMinutesUpdate(minutes: number): void;
+    /** Allows members to connect external apps to this server through Happy MCP. */
+    happyMcpEnabledUpdate(enabled: boolean): void;
     /** Renames the server (`config.node.name`), as the icon picker's name field does. */
     serverNameSave(name: string): void;
     [Symbol.dispose](): void;
@@ -113,6 +120,13 @@ function requirementOf(value: unknown): HappyAgentOnboardingRequirement | undefi
     return value === "off" || value === "optional" || value === "required" ? value : undefined;
 }
 
+function happyMcpOf(
+    config: Record<string, unknown> | undefined,
+): HappyAgentOnboardingSettingsSnapshot["happyMcp"] {
+    const enabled = recordOf(config?.happyMcp)?.enabled;
+    return typeof enabled === "boolean" ? { enabled, saving: false } : undefined;
+}
+
 export function happyAgentOnboardingSettingsStoreCreate(deps: {
     readonly request: HappyCloudRequest;
     /** Where the server's picture is served from. */
@@ -135,6 +149,7 @@ export function happyAgentOnboardingSettingsStoreCreate(deps: {
     };
 
     const read = async (): Promise<void> => {
+        const mcpBeforeRead = store.getState().happyMcp;
         const [answer, permissions] = await Promise.all([
             deps.request("GET", "v0/config"),
             deps.request("GET", "v0/permissions"),
@@ -190,7 +205,21 @@ export function happyAgentOnboardingSettingsStoreCreate(deps: {
                   }
                 : undefined;
         const current = store.getState();
-        const { error: _cleared, taskAutoArchive: _replaced, server: _server, ...rest } = current;
+        const {
+            error: _cleared,
+            taskAutoArchive: _replaced,
+            server: _server,
+            happyMcp,
+            ...rest
+        } = current;
+        const reported = happyMcpOf(config);
+        // A read started before a save finished must not undo its answer.
+        const mcp =
+            happyMcp !== mcpBeforeRead ||
+            happyMcp?.saving ||
+            happyMcp?.enabled === reported?.enabled
+                ? happyMcp
+                : reported;
         store.setState(
             {
                 ...rest,
@@ -198,6 +227,7 @@ export function happyAgentOnboardingSettingsStoreCreate(deps: {
                 available: gates.length > 0 || taskAutoArchive !== undefined,
                 gates: referencesPreserve(current.gates, gates),
                 ...(taskAutoArchive ? { taskAutoArchive } : {}),
+                ...(recordOf(permissions)?.owner === true && mcp ? { happyMcp: mcp } : {}),
                 ...(server ? { server } : {}),
             },
             true,
@@ -235,7 +265,12 @@ export function happyAgentOnboardingSettingsStoreCreate(deps: {
             let greeted = false;
             for await (const input of sync.follow({
                 signal: active.signal,
-                events: ["config.updated", "onboarding.updated"],
+                events: [
+                    "config.updated",
+                    "onboarding.updated",
+                    "member.updated",
+                    "member.removed",
+                ],
             })) {
                 const greeting = !greeted;
                 greeted = true;
@@ -246,12 +281,14 @@ export function happyAgentOnboardingSettingsStoreCreate(deps: {
         })().catch(() => undefined);
     };
 
+    const patch = (body: Record<string, unknown>) =>
+        deps.request("PATCH", "v0/config", { ...body, mutationId: crypto.randomUUID() });
+
     /** Sends `body`; a refusal is said, and the read that follows puts the server's value back. */
     const send = (body: Record<string, unknown>, settled: () => void): void => {
         const { saveError: _cleared, ...rest } = store.getState();
         store.setState(rest, true);
-        void deps
-            .request("PATCH", "v0/config", { ...body, mutationId: crypto.randomUUID() })
+        void patch(body)
             .then(
                 () => undefined,
                 (error: unknown) => {
@@ -328,6 +365,24 @@ export function happyAgentOnboardingSettingsStoreCreate(deps: {
             });
             set({ taskAutoArchive: { ...setting, minutes, saving: true } });
         },
+        happyMcpEnabledUpdate(enabled) {
+            const setting = store.getState().happyMcp;
+            if (disposed || !setting || setting.saving || setting.enabled === enabled) return;
+            const pending = { enabled, saving: true };
+            set({ happyMcp: pending });
+            void patch({ happyMcp: { enabled } })
+                .then(
+                    (answer) => {
+                        if (disposed || store.getState().happyMcp !== pending) return;
+                        set({ happyMcp: happyMcpOf(recordOf(recordOf(answer)?.config)) });
+                    },
+                    (error: unknown) => {
+                        if (disposed || store.getState().happyMcp !== pending) return;
+                        set({ happyMcp: { ...setting, saveError: happyAgentUserError(error) } });
+                    },
+                )
+                .finally(load);
+        },
         [Symbol.dispose]() {
             disposed = true;
             retry.reset();
@@ -346,6 +401,7 @@ export const happyAgentOnboardingSettingsStoreNoop: HappyAgentOnboardingSettings
     subscribe: () => () => undefined,
     gateRequirementUpdate: () => undefined,
     taskAutoArchiveMinutesUpdate: () => undefined,
+    happyMcpEnabledUpdate: () => undefined,
     serverNameSave: () => undefined,
     [Symbol.dispose]: () => undefined,
 };
