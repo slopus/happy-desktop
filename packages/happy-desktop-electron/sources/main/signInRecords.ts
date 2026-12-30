@@ -1,5 +1,4 @@
-import { appendFileSync, mkdirSync, renameSync, statSync } from "node:fs";
-import { dirname } from "node:path";
+import { rotatingLogAppend } from "./rotatingLog";
 import type { DesktopSignInLoss } from "../shared/desktopContract";
 import { happyCloudServerNameOf } from "../shared/happyCloud";
 import type { SignInAnswer } from "../shared/serverRemoteAuthorization";
@@ -61,8 +60,6 @@ const errorCode = (error: string | undefined): string | null =>
           ? error
           : "other";
 
-const LOG_MAX_BYTES = 1024 * 1024;
-
 /**
  * Appends each record to `path` as one JSON line. The file is started over at
  * a megabyte, and the one before it is kept as `<path>.old`. A log that cannot
@@ -73,14 +70,10 @@ export function signInLogCreate(input: {
     readonly appVersion: string;
     readonly maxBytes?: number;
 }): (record: SignInRecord) => void {
-    return (record) => {
-        try {
-            mkdirSync(dirname(input.path), { recursive: true });
-            const size = statSync(input.path, { throwIfNoEntry: false })?.size ?? 0;
-            if (size >= (input.maxBytes ?? LOG_MAX_BYTES))
-                renameSync(input.path, `${input.path}.old`);
-            const line = {
-                time: new Date().toISOString(),
+    return (record) =>
+        rotatingLogAppend(
+            input.path,
+            {
                 connectionId: record.connectionId,
                 path: record.path,
                 outcome: record.outcome,
@@ -91,12 +84,9 @@ export function signInLogCreate(input: {
                 contentType: record.answer?.contentType ?? null,
                 sinceRefreshMs: record.sinceRefreshMs,
                 appVersion: input.appVersion,
-            };
-            appendFileSync(input.path, `${JSON.stringify(line)}\n`, { mode: 0o600 });
-        } catch (error) {
-            console.error("Happy could not write its sign-in log.", error);
-        }
-    };
+            },
+            input.maxBytes,
+        );
 }
 
 /** Why a sign-in ended without the person asking for it; nothing when they did. */

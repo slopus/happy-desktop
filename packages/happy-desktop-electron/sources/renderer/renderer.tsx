@@ -3439,6 +3439,7 @@ if (cloudWebJoinOpened) {
             happyAgents,
             ...(desktopBridge.system ? { system: desktopBridge.system } : {}),
             doNotTrack: desktopBridge.doNotTrack === true,
+            crashSubscribe: desktopBridge.crashSubscribe,
             tenantOrigin: cloudWeb,
             welcome,
         });

@@ -1144,6 +1144,11 @@ export interface AnalyticsEvents {
         readonly setup_kind: "plugin" | "secret";
         readonly step: (typeof SETUP_STEPS)[number];
     };
+    readonly app_crashed: {
+        readonly process: "renderer" | "app";
+        readonly reason: "crash" | "oom" | "killed" | "launch_failed" | "integrity" | "unknown";
+        readonly crashed_version: string | null;
+    };
     readonly app_opened: {
         /** Every desktop launch is a cold start: the renderer has no background state. */
         readonly is_cold_start: true;
@@ -1568,6 +1573,11 @@ export const ANALYTICS_EVENT_RULES: {
     setup_option_shown: SETUP_OPTION_RULES,
     setup_option_clicked: SETUP_OPTION_RULES,
     setup_step: { setup_kind: oneOf(["plugin", "secret"]), step: oneOf(SETUP_STEPS) },
+    app_crashed: {
+        process: oneOf(["renderer", "app"]),
+        reason: oneOf(["crash", "oom", "killed", "launch_failed", "integrity", "unknown"]),
+        crashed_version: nullable({ type: "version" }),
+    },
     app_opened: { is_cold_start: BOOL },
     onboarding_step_viewed: {
         step: oneOf([...ANALYTICS_LOCAL_SETUP_STEPS, ...ANALYTICS_GETTING_IN_STEPS]),

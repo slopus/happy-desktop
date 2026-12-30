@@ -40,7 +40,6 @@ const catalog = catalogJson as unknown as Catalog;
 
 /** Catalog events for the desktop that it does not send, and why. */
 const NOT_SENT: Readonly<Record<string, string>> = {
-    app_crashed: "needs an Electron main-process marker; host changes are not approved",
     voice_session_error: "the voice store keeps only an error string, not a typed reason",
     voice_session_stopped: "sent together with voice_session_error once voice is typed",
 };
@@ -70,6 +69,8 @@ const RAIL_PLACES_UNSENT = [
 ];
 const PLACES_UNSENT = ["account_switcher", ...RAIL_PLACES_UNSENT];
 const NARROWED: Readonly<Record<string, readonly string[]>> = {
+    "app_crashed.process": ["main", "extension"],
+    "app_crashed.reason": ["native_crash", "hang"],
     "common.client": ["ios", "android"],
     "common.os": ["ios", "android"],
     "common.device_class": ["phone", "tablet"],

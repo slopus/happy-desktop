@@ -163,6 +163,7 @@ import {
     type HappyAgentDirectoryStore,
 } from "./happyAgentDirectoryStore";
 import type {
+    HappyDesktopBridge,
     DesktopSignInLoss,
     DesktopSignInLosses,
     DesktopSystem,
@@ -1642,6 +1643,7 @@ export function desktopAnalyticsCreate(options: {
     readonly system?: DesktopSystem;
     /** The shell was started with `DO_NOT_TRACK`; off for this window's whole life. */
     readonly doNotTrack?: boolean;
+    readonly crashSubscribe?: HappyDesktopBridge["crashSubscribe"];
     /**
      * The window is served from a Happy Cloud server's own hostname. The
      * browser names that origin to PostHog on every cross-origin request, and
@@ -1706,7 +1708,21 @@ export function desktopAnalyticsCreate(options: {
     const flagsAsk = (): void => {
         if (reporting()) flags.ask();
     };
+    let crashStop: (() => void) | undefined;
+    const crashesFollow = (): void => {
+        crashStop?.();
+        crashStop = reporting()
+            ? options.crashSubscribe?.(__HAPPY_RENDERER_VERSION__, (crash) => {
+                  track(onScreenId(), "app_crashed", {
+                      process: crash.process,
+                      reason: crash.reason,
+                      crashed_version: analyticsVersion(crash.version),
+                  });
+              })
+            : undefined;
+    };
     const preferenceChanged = (): void => {
+        crashesFollow();
         analyticsStateMark(reporting());
         if (preference.get().usageAnalyticsEnabled) {
             flagsAsk();
@@ -4330,6 +4346,7 @@ export function desktopAnalyticsCreate(options: {
                 pairingReport(options.happyAgents.get().activeHappyAgentId ?? LOCAL_HAPPY_AGENT_ID),
             ),
         appOpened() {
+            crashesFollow();
             // Reported on the account on screen, once its version and
             // instance are known: a launch reported before the first
             // connection could only ever say it did not know which agent it ran.
@@ -5213,6 +5230,7 @@ export function desktopAnalyticsCreate(options: {
             switchFinish();
             changesStop();
             signInLossesStop();
+            crashStop?.();
             screensStop();
             preferenceUnsubscribe();
             directoryUnsubscribe();

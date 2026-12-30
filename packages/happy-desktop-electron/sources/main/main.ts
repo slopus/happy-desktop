@@ -25,7 +25,8 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { homedir, hostname, userInfo } from "node:os";
-import { join } from "node:path";
+import { dirname as directoryOf, join } from "node:path";
+import { rotatingLogAppend } from "./rotatingLog";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { cloudNetworkCreate } from "./cloudNetwork";
 import { DesktopRuntime } from "./desktopRuntime";
@@ -104,6 +105,7 @@ import {
     type DesktopPreviewNavigationStep,
     type DesktopAppearanceMode,
     type DesktopConfig,
+    type DesktopCrash,
     desktopHappyCloudSignInProviderIs,
 } from "../shared/desktopContract";
 import { rendererUtilityOriginArgument } from "../shared/happyAgentRendererUtilityContract";
@@ -561,17 +563,107 @@ const artifactNetwork = cloudNetworkCreate((name) =>
     electronSession.fromPartition(`artifact-files-${name}`, { cache: false }),
 );
 const cloudDevice = happyCloudDeviceCreate(app.getVersion(), cloudFetch, installId);
-// The system's logs folder is the installed app's. A hidden or development
-// run writes beside its own data instead.
-const signInLog = signInLogCreate({
-    path: join(
-        app.isPackaged && !desktopWindowsHidden
-            ? app.getPath("logs")
-            : join(app.getPath("userData"), "logs"),
-        "sign-ins.log",
-    ),
-    appVersion: app.getVersion(),
+// Keep development checkouts and hidden runs out of the installed app's files.
+const logDirectory =
+    app.isPackaged && !desktopWindowsHidden
+        ? directoryOf(desktopConfigPath())
+        : join(app.getPath("userData"), "logs");
+const logsEnabled = process.env.HAPPY_DESKTOP_LOGS !== "0";
+const desktopLog = (
+    record:
+        | {
+              event:
+                  | "start"
+                  | "quit"
+                  | "startup-failed"
+                  | "uncaught-exception"
+                  | "unresponsive"
+                  | "responsive";
+          }
+        | { event: "load-failed"; code: number }
+        | {
+              event: "process-gone";
+              process: "renderer" | "transport" | Electron.Details["type"];
+              reason: Electron.RenderProcessGoneDetails["reason"];
+              code: number;
+          },
+) => {
+    if (logsEnabled)
+        rotatingLogAppend(join(logDirectory, "desktop.log"), {
+            appVersion: app.getVersion(),
+            ...record,
+        });
+};
+desktopLog({ event: "start" });
+app.once("will-quit", () => desktopLog({ event: "quit" }));
+process.on("uncaughtExceptionMonitor", () => desktopLog({ event: "uncaught-exception" }));
+// Only the main window reports crashes. Keep at most its own last exit while it reloads.
+let reportingVersion: string | undefined;
+let pendingCrash: DesktopCrash | undefined;
+ipcMain.on(desktopIpc.crashSubscription, (event, version: unknown) => {
+    if (
+        desktopDoNotTrack ||
+        event.sender !== windowLifecycle.get()?.webContents ||
+        event.senderFrame !== event.sender.mainFrame
+    )
+        return;
+    reportingVersion = typeof version === "string" && version.length <= 64 ? version : undefined;
+    const crash = pendingCrash;
+    pendingCrash = undefined;
+    if (reportingVersion && crash) event.sender.send(desktopIpc.crash, crash);
 });
+function processGone(
+    component: "renderer" | "transport" | Electron.Details["type"],
+    details: Electron.RenderProcessGoneDetails,
+    sender?: WebContents,
+) {
+    if (
+        quitStarted ||
+        quitting ||
+        details.reason === "clean-exit" ||
+        details.reason === "memory-eviction"
+    )
+        return;
+    desktopLog({
+        event: "process-gone",
+        process: component,
+        reason: details.reason,
+        code: details.exitCode,
+    });
+    if (!reportingVersion) return;
+    const main = windowLifecycle.get()?.webContents;
+    if (!main || main.isDestroyed()) return;
+    const crash: DesktopCrash = {
+        process: component === "renderer" ? "renderer" : "app",
+        reason: (
+            {
+                "abnormal-exit": "unknown",
+                killed: "killed",
+                crashed: "crash",
+                oom: "oom",
+                "launch-failed": "launch_failed",
+                "integrity-failure": "integrity",
+            } as const
+        )[details.reason],
+        version: component === "renderer" ? reportingVersion : app.getVersion(),
+    };
+    if (main === sender) {
+        pendingCrash = crash;
+        reportingVersion = undefined;
+    } else if (!main.isCrashed()) main.send(desktopIpc.crash, crash);
+}
+app.on("child-process-gone", (_event, details) =>
+    processGone(
+        details.serviceName === "Happy Agent HTTP transport" ? "transport" : details.type,
+        details,
+    ),
+);
+const signInLog = logsEnabled
+    ? signInLogCreate({
+          path: join(logDirectory, "sign-ins.log"),
+          appVersion: app.getVersion(),
+      })
+    : undefined;
 const signInLosses = signInLossesCreate({
     appVersion: app.getVersion(),
     changed() {
@@ -581,7 +673,7 @@ const signInLosses = signInLossesCreate({
     },
 });
 const signInRecord = (record: SignInRecord): void => {
-    signInLog(record);
+    signInLog?.(record);
     signInLosses.add(record);
 };
 const cloudAccounts = happyCloudAccountsCreate({
@@ -1779,6 +1871,18 @@ function localWindowCreate(bounds?: DesktopWindowBounds, chat?: ChatWindowSubjec
         false,
         liveWindowId,
     );
+    window.webContents.on("render-process-gone", (_event, details) =>
+        processGone("renderer", details, window.webContents),
+    );
+    if (!chat) {
+        reportingVersion = undefined;
+        pendingCrash = undefined;
+    }
+    window.webContents.on("did-fail-load", (_event, code, _description, _url, mainFrame) => {
+        if (mainFrame && code !== -3) desktopLog({ event: "load-failed", code });
+    });
+    window.webContents.on("unresponsive", () => desktopLog({ event: "unresponsive" }));
+    window.webContents.on("responsive", () => desktopLog({ event: "responsive" }));
     if (desktopDebugEnabled) {
         desktopDebugLog(`renderer window created; loading ${rendererUrl}`);
         window.webContents.on("dom-ready", () =>
@@ -3457,6 +3561,7 @@ void app
         });
     })
     .catch((error: unknown) => {
+        desktopLog({ event: "startup-failed" });
         dialog.showErrorBox(
             "Happy could not start",
             error instanceof Error ? error.message : "The desktop runtime failed to initialize.",

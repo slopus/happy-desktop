@@ -20,6 +20,7 @@ import {
     type DesktopDebugSnapshot,
     type DesktopDiagnosticsKind,
     type DesktopConfig,
+    type DesktopCrash,
     type DesktopDaemonSnapshot,
     type DesktopGuestKeyEvent,
     type DesktopHappyCloud,
@@ -325,6 +326,15 @@ const bridge: HappyDesktopBridge = {
         const receive = () => listener();
         ipcRenderer.on(desktopIpc.serverSessionsChanged, receive);
         return () => ipcRenderer.removeListener(desktopIpc.serverSessionsChanged, receive);
+    },
+    crashSubscribe(version, listener) {
+        const receive = (_event: Electron.IpcRendererEvent, crash: DesktopCrash) => listener(crash);
+        ipcRenderer.on(desktopIpc.crash, receive);
+        ipcRenderer.send(desktopIpc.crashSubscription, version);
+        return () => {
+            ipcRenderer.removeListener(desktopIpc.crash, receive);
+            ipcRenderer.send(desktopIpc.crashSubscription, null);
+        };
     },
     signInLosses: {
         take: () => ipcRenderer.invoke(desktopIpc.signInLossesTake),

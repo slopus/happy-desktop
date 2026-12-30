@@ -8,6 +8,7 @@ import type {
     DesktopSupervisorSnapshot,
 } from "../shared/desktopContract";
 import { happyCloudServerNameOf, happyCloudServerUrl } from "../shared/happyCloud";
+import { rotatingLogAppend } from "./rotatingLog";
 import { spawnHidden } from "./childProcess";
 import type { ServerSessions } from "./serverSessions";
 import type { supervisorAccessCreate, SupervisorOwner, SupervisorTask } from "./supervisorAccess";
@@ -485,6 +486,11 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
             if (worker.running !== target) return;
             worker.running = undefined;
             if (closed || worker.removed || stopping) return;
+            if (deps.env.HAPPY_DESKTOP_LOGS !== "0")
+                rotatingLogAppend(join(deps.root, "supervisor.log"), {
+                    event: started ? "unexpected-exit" : "start-failed",
+                    code: child.exitCode,
+                });
             // Its link is kept as last said: the restart reads it again.
             restartSchedule(worker, target, reason);
         };

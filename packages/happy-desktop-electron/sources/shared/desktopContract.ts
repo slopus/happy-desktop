@@ -18,6 +18,12 @@ import type { ServerSessionSnapshot } from "./serverRemoteAuthorization";
 
 export type DesktopMode = "local";
 
+export interface DesktopCrash {
+    readonly process: "renderer" | "app";
+    readonly reason: "crash" | "oom" | "killed" | "launch_failed" | "integrity" | "unknown";
+    readonly version: string | null;
+}
+
 /** A sign-in the shell lost without the person asking. Never a token or an answer's body. */
 export interface DesktopSignInLoss {
     readonly time: number;
@@ -1455,6 +1461,8 @@ export interface HappyDesktopBridge {
     serverSessionsSubscribe?(listener: () => void): () => void;
     /** Sign-ins the shell lost without the person asking, for analytics. Absent on shells before it. */
     readonly signInLosses?: DesktopSignInLosses;
+    /** One owner, the main window. A shell predating crash reporting has no hook. */
+    crashSubscribe?(version: string, listener: (crash: DesktopCrash) => void): () => void;
     /**
      * Announces that the system opened Happy with a `happy://` link, from a
      * browser or another application. Absent on shells that do not take them.
@@ -1694,6 +1702,8 @@ export const desktopIpc = {
     cloudSignInLoopbackCallback: "happy:cloud-sign-in-loopback:callback",
     cloudSignInLoopbackClose: "happy:cloud-sign-in-loopback:close",
     serverSessionsGet: "happy:server-sessions:get",
+    crashSubscription: "happy:crash:subscription",
+    crash: "happy:crash",
     signInLossesTake: "happy:sign-in-losses:take",
     signInLossesChanged: "happy:sign-in-losses:changed",
     happyCloudAccountsGet: "happy:happy-cloud:accounts-get",
