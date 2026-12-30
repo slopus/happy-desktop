@@ -489,7 +489,9 @@
 .happy-task-layout[data-takeover] > .happy-task-layout__pane[data-pane="side"] {
     /* An overlay over the whole layout, which flex cannot lay over a sibling. */
     position: absolute;
-    z-index: 6;
+    /* At level zero, document order puts this pane above the isolated main
+       pane and below its browser guest, mounted later in ConnectionSurface. */
+    z-index: 0;
     inset: 0;
 }
 
