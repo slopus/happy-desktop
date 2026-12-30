@@ -53,7 +53,7 @@ const handbookPreviewFixture = {
     subscribe: () => noop,
 };
 const handbookRender = JSON.stringify({
-    genui: 1,
+    genuiRender: 1,
     root: "review",
     elements: {
         review: { type: "box", children: ["handbook_preview_release-checklist", "approve"] },
@@ -543,8 +543,8 @@ export function GenUiArtifactDesktopPage() {
                 </DesktopWindow>
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="The draft uses the same before/after viewer as Settings. Click Approve & Apply to see a member’s refusal below the control."
-                label="Handbook approval"
+                detail="A review card from before handbook edits took effect on their own: it still shows what it proposed, in the handbook's own before/after view, and offers nothing to press."
+                label="Old handbook approval"
                 number="05"
                 screen="05-genui-handbook-approval-1440x1000"
                 window={WINDOW}
@@ -559,19 +559,7 @@ export function GenUiArtifactDesktopPage() {
                             origin: true,
                             originAgentId: null,
                         }}
-                        actionsSupported={new Set(["handbook_apply"])}
-                        handbook={{
-                            preview: () => handbookPreviewFixture,
-                            rights: {
-                                get: () => ({ apply: true, security: false }),
-                                subscribe: () => () => undefined,
-                            },
-                            apply: async () => {
-                                throw new Error(
-                                    "Ask a server owner (Kirill) to approve this change.",
-                                );
-                            },
-                        }}
+                        handbook={{ preview: () => handbookPreviewFixture }}
                     />
                 </DesktopWindow>
             </FullScreenSpecimen>

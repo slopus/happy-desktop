@@ -1,7 +1,7 @@
 /*
  * P-050 Happy Agent handbook: its home of sections, each a hairline list of
- * its folders and pages; one page with its history beside it; and the review
- * an apply goes through.
+ * its folders and pages; and one page with its history beside it. The change
+ * a card in a chat shows is drawn here too.
  *
  * The home reads down the content column, one section after another. A page takes
  * the lane with its history panel meeting it on a hairline, and the editor's
@@ -61,23 +61,6 @@
     /* The column the header and an open page stand on, so the home and a page
        share one leading and one trailing edge. */
     padding: 16px max(var(--happy-content-inline), var(--happy-editor-inset-inline)) 32px;
-}
-
-.happy-handbook-home__search-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.happy-handbook-home__search-row > .happy-handbook-home__search {
-    flex: 1 1 auto;
-    min-width: 0;
-}
-
-.happy-handbook-result__people {
-    display: flex;
-    flex: none;
-    align-self: center;
 }
 
 .happy-handbook-home__sections {
@@ -365,14 +348,6 @@
     font-size: 12px;
 }
 
-.happy-handbook-tree__dot {
-    flex: none;
-    width: 8px;
-    height: 8px;
-    border-radius: 999px;
-    background: var(--happy-tile-orange);
-}
-
 /* ---- Search results ---------------------------------------------------- */
 
 .happy-handbook-results {
@@ -638,6 +613,7 @@
 
 .happy-handbook-editor {
     --happy-handbook-column-inset: var(--happy-editor-inset-inline);
+    position: relative;
     display: flex;
     flex: 1 1 0%;
     flex-direction: column;
@@ -684,7 +660,7 @@
     display: none;
 }
 
-/* What agents read about the page, above what they follow, in Diff and Plain alike. */
+/* What agents read about the page, above its text. */
 .happy-handbook-editor__settings {
     display: flex;
     flex: none;
@@ -712,27 +688,27 @@
     margin-inline-end: -6px;
 }
 
-/* Whose edits are unapplied, beside the Apply that publishes them. */
-.happy-handbook-editor__pending {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 8px;
-}
-
-/* The draft's change, read where the text is written. */
-.happy-handbook-editor__diff {
-    display: flex;
-    flex-direction: column;
-    align-self: center;
+/*
+ * That agents do not follow the latest text yet, at the page's foot. It lies
+ * over the space every page keeps under its last line, so nothing moves when
+ * it comes or goes.
+ */
+.happy-handbook-editor__note {
+    position: absolute;
+    inset-block-end: 0;
+    /* Clear of the bar, on the column the text stands on. */
+    inset-inline: 0 var(--happy-scrollbar-track);
     box-sizing: border-box;
-    width: 100%;
+    margin: 0 auto;
     max-width: calc(
         var(--happy-document-measure) + 2 *
             (var(--happy-handbook-column-inset) - var(--happy-document-inset-inline))
     );
-    /* Its title stands where the editor's does, so Diff ⇄ Plain moves nothing. */
-    padding: 40px var(--happy-handbook-column-inset) 48px;
+    padding: 12px var(--happy-handbook-column-inset);
+    background: var(--surface);
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
 }
 
 .happy-handbook-editor__description {
@@ -768,9 +744,11 @@
 
 .happy-handbook-editor .happy-document-editor .bn-editor {
     padding-inline: var(--happy-handbook-column-inset);
+    /* Room under the last line for the note at the foot, there or not. */
+    padding-bottom: 96px;
 }
 
-/* Whether the draft reached the server and when it changed, beside `…`. */
+/* Whether the text reached the server and when it changed, beside `…`. */
 .happy-handbook-editor__edited {
     flex: none;
     color: var(--text-secondary);
@@ -779,7 +757,7 @@
     white-space: nowrap;
 }
 
-/* Only when the draft cannot reach the server: a pill where the edited time
+/* Only when the text cannot reach the server: a pill where the edited time
    stands. */
 .happy-handbook-editor__offline {
     box-sizing: border-box;
@@ -1019,104 +997,7 @@
     padding: 8px;
 }
 
-/* ---- Review ------------------------------------------------------------ */
-
-.happy-handbook-review {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    min-width: 0;
-}
-
-.happy-handbook-review__lead {
-    margin: 0;
-    color: var(--text-secondary);
-    font-size: 13px;
-    line-height: 18px;
-}
-
-/* An unfilled frame, as dialogs group rows: no card inside the card. */
-.happy-handbook-review__item {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    min-width: 0;
-    padding: 12px;
-    border: 1px solid var(--divider);
-    border-radius: 12px;
-}
-
-.happy-handbook-review__item-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: 12px;
-    row-gap: 4px;
-    min-width: 0;
-}
-
-.happy-handbook-review__item-title {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    font-size: 14px;
-    font-weight: 600;
-    line-height: 20px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.happy-handbook-review__item-revision {
-    flex: none;
-    color: var(--text-secondary);
-    font-size: 12px;
-    line-height: 16px;
-    font-variant-numeric: tabular-nums;
-}
-
-.happy-handbook-review__item-people {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 8px;
-    margin-inline-start: auto;
-    color: var(--text-secondary);
-    font-size: 12px;
-    line-height: 16px;
-}
-
-.happy-handbook-review__metadata {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font-size: 13px;
-    line-height: 18px;
-}
-
-.happy-handbook-review__metadata li {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    min-width: 0;
-}
-
-.happy-handbook-review__metadata-label {
-    flex: none;
-    width: 128px;
-    color: var(--text-secondary);
-}
-
-.happy-handbook-review__metadata del {
-    color: var(--git-status-deleted);
-}
-
-.happy-handbook-review__metadata ins {
-    color: var(--git-status-new);
-    text-decoration: none;
-}
+/* ---- Comparison --------------------------------------------------------- */
 
 .happy-handbook-review__diff {
     display: flex;

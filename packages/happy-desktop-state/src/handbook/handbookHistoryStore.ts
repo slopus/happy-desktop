@@ -10,6 +10,7 @@ import {
     handbookRevisionRead,
     handbookSessionRead,
     handbookStatus,
+    handbookWriteError,
     listOf,
     recordOf,
 } from "./handbookRead.js";
@@ -48,7 +49,7 @@ const sessionKey = (session: HappyAgentHandbookSession): string =>
     `s:${String(session.fromSeq)}-${String(session.toSeq)}`;
 
 /**
- * Applied revisions and edit sessions as one timeline, newest first. A
+ * Published revisions and edit sessions as one timeline, newest first. A
  * revision stands above the session that ends at its seq, which is the edit
  * it published. While older sessions remain unread, only revisions within
  * the sessions read so far are placed, so nothing is shown out of order.
@@ -68,7 +69,7 @@ function entriesOf(
     const entries: {
         readonly at: number;
         readonly rank: number;
-        /** A metadata-only apply publishes the same seq as the one before; the later stands above. */
+        /** A metadata-only change publishes the same seq as the one before; the later stands above. */
         readonly revision: number;
         readonly entry: HappyAgentHandbookHistoryEntry;
     }[] = [
@@ -98,12 +99,12 @@ function entriesOf(
 }
 
 /**
- * One item's history: what was applied, and who edited what in between.
+ * One item's history: what was published, and who edited what in between.
  *
  * The first subscriber reads the item's revisions and newest sessions; they
  * are read again on every handbook event for the item and, while watched,
  * every few seconds. Opening an entry reads its text before and after,
- * which the panel compares; restoring one writes its version into the draft as a new
+ * which the panel compares; restoring one makes its version the text again, as a new
  * change, under one mutation ID however many times it is tried.
  */
 export function happyAgentHandbookHistoryStoreCreate(
@@ -383,10 +384,7 @@ export function happyAgentHandbookHistoryStoreCreate(
                         // A refusal was an answer; trying again is a new restore.
                         if (handbookStatus(error) !== undefined) restore = undefined;
                         const { restoring: _done, ...after } = store.getState();
-                        store.setState(
-                            { ...after, restoreError: happyAgentUserError(error) },
-                            true,
-                        );
+                        store.setState({ ...after, restoreError: handbookWriteError(error) }, true);
                     },
                 );
         },

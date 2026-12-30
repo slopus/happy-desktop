@@ -852,6 +852,8 @@ export default translation<"es", typeof en>()({
         critical: "Crítico",
         urgent: "Urgente",
         hideChanges: "Ocultar cambios",
+        handbookNothingToApprove:
+            "Ahora los cambios del manual tienen efecto por sí solos, así que aquí no hay nada que aprobar.",
         showChanges: "Mostrar cambios",
         value: "Valor",
         previous: "Solicitud anterior",
@@ -876,7 +878,6 @@ export default translation<"es", typeof en>()({
     genUiRender: {
         notSupported: "Aún no compatible",
         approvalRefused: {
-            handbookApply: "No se pudo aplicar el cambio.",
             computeApproval: "No se pudo enviar tu respuesta.",
         },
         approved: "Aprobado",

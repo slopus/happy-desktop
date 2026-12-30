@@ -296,21 +296,11 @@ export default translation<"ko", typeof en>()({
         folderGone: "해당 폴더가 더 이상 없어요.",
         privateSecurity:
             "비공개 페이지는 보안 문서가 될 수 없고, 보안 문서는 비공개 폴더로 옮길 수 없어요.",
-        securityOwner: select("action", {
-            apply: "보안 문서는 소유자만 적용할 수 있어요.",
-            remove: "보안 문서는 소유자만 삭제할 수 있어요.",
-        }),
+        securityRemoveOwner: "보안 문서는 소유자만 삭제할 수 있어요.",
         securityToggleOwner: "페이지를 보안 문서로 지정하거나 해제하는 것은 소유자만 할 수 있어요.",
         crossesPrivacy:
             "비공개 페이지는 비공개로 유지돼요. 비공개 폴더와 팀 핸드북 사이에서는 아무것도 옮길 수 없어요.",
         privateRoot: "비공개 폴더는 이름을 바꾸거나 옮기거나 삭제할 수 없어요.",
-        staleNamed:
-            "이 화면을 연 뒤 누군가 ‘{title}’에 새 편집 내용을 적용했어요. 닫고 다시 검토하세요.",
-        staleItem: "이 화면을 연 뒤 누군가 항목에 새 편집 내용을 적용했어요. 닫고 다시 검토하세요.",
-        removedNamed: "‘{title}’이(가) 삭제되어 적용할 수 없어요.",
-        removedItem: "항목이 삭제되어 적용할 수 없어요.",
-        privateApplySeparately:
-            "비공개 페이지는 팀 핸드북과 별도로 적용돼요. 이 화면을 닫고 따로 적용하세요.",
         kilobytes: "{size}KB",
         alwaysBudget:
             "항상 컨텍스트에 포함되는 항목이 {size}가 되어 모든 에이전트에게 주어지는 {limit}을(를) 넘게 돼요. 먼저 항목 하나의 ‘항상 컨텍스트에 포함’을 끄세요.",
@@ -320,12 +310,10 @@ export default translation<"ko", typeof en>()({
             "보안 문서가 {size}가 되어 자동 검토자가 읽는 {limit}을(를) 넘게 돼요. 먼저 문서 하나를 줄이거나 ‘보안 문서’를 끄세요.",
         securityBudgetUnknown:
             "보안 문서가 자동 검토자가 읽는 {limit}을(를) 초과하게 돼요. 먼저 문서 하나를 줄이거나 ‘보안 문서’를 끄세요.",
-        revisionUnreadable: "리비전을 읽지 못했어요.",
         closed: "핸드북이 닫혔어요.",
         cantAdd: "핸드북에 추가할 수 없어요.",
         cantChange: "핸드북을 변경할 수 없어요.",
-        removeNeedsApply: "핸드북을 적용할 수 있는 사람만 페이지를 삭제할 수 있어요.",
-        thisItem: "이 항목",
+        cantRemove: "핸드북 페이지를 삭제할 수 없어요.",
     },
     composer: {
         quoteWaitSent: "이 메시지가 전송될 때까지 기다리세요",

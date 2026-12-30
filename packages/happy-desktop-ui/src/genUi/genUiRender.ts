@@ -766,6 +766,28 @@ function action(value: unknown): GenUiAction | undefined {
     }
 }
 
+/**
+ * The document without its handbook approval button. Handbook edits take
+ * effect on their own, so a card from when they waited for approval still
+ * shows what it proposed and offers nothing to press.
+ */
+export function genUiWithoutHandbookApproval(document: GenUiRenderDocument): GenUiRenderDocument {
+    if (!document.root) return document;
+    return { ...document, root: withoutHandbookApproval(document.root) };
+}
+
+function withoutHandbookApproval(node: GenUiRenderNode): GenUiRenderNode | undefined {
+    if ("action" in node && node.action?.type === "handbook_apply") return undefined;
+    if (!("children" in node)) return node;
+    const children = node.children.flatMap((child) => {
+        const kept = withoutHandbookApproval(child);
+        return kept ? [kept] : [];
+    });
+    // A row left holding nothing goes too, so no empty footer stays behind.
+    if (children.length === 0 && node.children.length > 0) return undefined;
+    return { ...node, children } as GenUiRenderNode;
+}
+
 /** A page of a `handbook_apply` action, or nothing when any field is off. */
 function handbookPage(value: unknown): GenUiHandbookApproval | undefined {
     const page = record(value);

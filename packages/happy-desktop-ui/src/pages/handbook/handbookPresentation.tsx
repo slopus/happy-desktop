@@ -5,8 +5,8 @@ import { PersonOpenButton, usePersonOpen } from "../../PersonOpen";
 import { initialsOf } from "../surfaces/surfacePresentation";
 
 /**
- * Someone the handbook credits: an editor, a reviewer, whoever applied a
- * revision, or an agent that wrote in a draft for its person.
+ * Someone the handbook credits: an editor, whoever published a revision, or
+ * an agent that wrote for its person.
  */
 export interface HappyAgentHandbookPerson {
     readonly id: string;
@@ -29,6 +29,13 @@ export type HappyAgentHandbookComparisonView =
     | { readonly kind: "loading" }
     | { readonly kind: "ready"; readonly before: string; readonly after: string }
     | { readonly kind: "error"; readonly message: string };
+
+/** One metadata field a revision published with a new value, in words. */
+export interface HappyAgentHandbookMetadataChangeView {
+    readonly label: string;
+    readonly from: string;
+    readonly to: string;
+}
 
 /** The faces drawn before the rest become `+N`. */
 const FACES = 3;

@@ -1,18 +1,15 @@
 import { useState } from "react";
 import { t } from "happy-desktop-i18n";
-import { Button } from "../../Button";
 import { EmptyState } from "../../EmptyState";
 import { Icon } from "../../Icon";
 import type { MenuItem } from "../../Menu";
 import { MenuButton } from "../../MenuButton";
 import { TextField } from "../../TextField";
 import { Ionicon } from "../../vectorIcons/VectorIcon";
-import { HandbookFaces, handbookNames } from "./handbookPresentation";
 import {
     HANDBOOK_FOLDER_DEPTH_MAX,
     handbookCategoryIcon,
     handbookDepth,
-    handbookAgentDraft,
     handbookPrivateRoot,
     handbookSearch,
     type HandbookTree,
@@ -27,8 +24,10 @@ const FOLDER_MOVE = "move";
 const FOLDER_DELETE = "delete";
 
 export interface HappyAgentHandbookHomeActions {
-    /** May organize the team's folders; in the private tree the reader always may. */
+    /** May make pages in the team's folders; in the private tree the reader always may. */
     readonly canEdit: boolean;
+    /** May make, rename, move and delete the team's folders; the reader's own always. */
+    readonly canOrganize: boolean;
     readonly onItemSelect: (itemId: string) => void;
     readonly onItemCreate: (folderId: string | null) => void;
     readonly onFolderCreate: (parentId: string | null) => void;
@@ -41,9 +40,6 @@ export interface HappyAgentHandbookHomeProps extends HappyAgentHandbookHomeActio
     readonly tree: HandbookTree;
     readonly search: string;
     readonly onSearchChange: (value: string) => void;
-    /** Only pages agents have unapplied edits in are listed. */
-    readonly agentDraftsOnly: boolean;
-    readonly onAgentDraftsOnlyChange: (value: boolean) => void;
     /** Folders shown open when the home first draws; the reader opens and closes the rest. */
     readonly defaultExpandedIds?: readonly string[];
 }
@@ -68,8 +64,7 @@ export function HappyAgentHandbookHome(props: HappyAgentHandbookHomeProps) {
         });
     const categories = props.tree.children.get(null) ?? [];
     const unfiled = props.tree.items.get(null) ?? [];
-    const searching = props.search.trim().length > 0 || props.agentDraftsOnly;
-    const agentDrafts = [...props.tree.items.values()].flat().filter(handbookAgentDraft).length;
+    const searching = props.search.trim().length > 0;
     const empty = categories.length === 0 && unfiled.length === 0;
     // The team's handbook leads; the reader's own folder closes it.
     const team = categories.filter((category) => !handbookPrivateRoot(category));
@@ -78,30 +73,17 @@ export function HappyAgentHandbookHome(props: HappyAgentHandbookHomeProps) {
     return (
         <div className="happy-handbook-home" data-happy-desktop-ui="handbook-home">
             {empty ? null : (
-                <div className="happy-handbook-home__search-row">
-                    <TextField
-                        aria-label={words.search}
-                        className="happy-handbook-home__search"
-                        data-testid="happy-handbook-search"
-                        fullWidth
-                        leadingIcon="search"
-                        onValueChange={props.onSearchChange}
-                        placeholder={words.searchPlaceholder}
-                        type="search"
-                        value={props.search}
-                    />
-                    {agentDrafts > 0 || props.agentDraftsOnly ? (
-                        <Button
-                            aria-pressed={props.agentDraftsOnly}
-                            data-testid="happy-handbook-agent-drafts"
-                            icon="spark"
-                            onClick={() => props.onAgentDraftsOnlyChange(!props.agentDraftsOnly)}
-                            variant={props.agentDraftsOnly ? "primary" : "secondary"}
-                        >
-                            {words.agentDrafts({ count: agentDrafts })}
-                        </Button>
-                    ) : null}
-                </div>
+                <TextField
+                    aria-label={words.search}
+                    className="happy-handbook-home__search"
+                    data-testid="happy-handbook-search"
+                    fullWidth
+                    leadingIcon="search"
+                    onValueChange={props.onSearchChange}
+                    placeholder={words.searchPlaceholder}
+                    type="search"
+                    value={props.search}
+                />
             )}
             {empty ? (
                 <EmptyState
@@ -116,6 +98,10 @@ export function HappyAgentHandbookHome(props: HappyAgentHandbookHomeProps) {
                                   icon: "plus",
                                   onClick: () => props.onItemCreate(null),
                               },
+                          }
+                        : {})}
+                    {...(props.canOrganize
+                        ? {
                               secondaryAction: {
                                   label: words.newFolder,
                                   icon: "folder",
@@ -155,18 +141,46 @@ export function HappyAgentHandbookHome(props: HappyAgentHandbookHomeProps) {
     );
 }
 
-/** The reader may organize this folder: theirs when private, otherwise with `canEdit`. */
-function organizable(actions: HappyAgentHandbookHomeActions, folder: HappyAgentHandbookFolderView) {
-    return folder.private === true || actions.canEdit;
+/** What the reader may do in this folder: everything in their own private tree. */
+function folderRights(
+    actions: HappyAgentHandbookHomeActions,
+    folder: HappyAgentHandbookFolderView,
+): { readonly edit: boolean; readonly organize: boolean } {
+    return {
+        edit: folder.private === true || actions.canEdit,
+        organize: folder.private === true || actions.canOrganize,
+    };
 }
 
-function folderMenu(tree: HandbookTree, folder: HappyAgentHandbookFolderView): readonly MenuItem[] {
+/** Whether the folder has a menu at all. */
+function folderActs(
+    actions: HappyAgentHandbookHomeActions,
+    folder: HappyAgentHandbookFolderView,
+): boolean {
+    const rights = folderRights(actions, folder);
+    return rights.organize || rights.edit;
+}
+
+function folderMenu(
+    tree: HandbookTree,
+    folder: HappyAgentHandbookFolderView,
+    rights: { readonly edit: boolean; readonly organize: boolean },
+): readonly MenuItem[] {
     const deepest = handbookDepth(tree, folder.id) >= HANDBOOK_FOLDER_DEPTH_MAX;
     const empty = (tree.counts.get(folder.id) ?? 0) === 0 && !tree.children.get(folder.id)?.length;
     const words = t().content.handbook;
     const made: MenuItem[] = [
-        { kind: "item", id: PAGE_HERE, label: words.newPage, icon: "plus" },
-        ...(deepest
+        ...(rights.edit
+            ? [
+                  {
+                      kind: "item" as const,
+                      id: PAGE_HERE,
+                      label: words.newPage,
+                      icon: "plus" as const,
+                  },
+              ]
+            : []),
+        ...(deepest || !rights.organize
             ? []
             : [
                   {
@@ -178,10 +192,10 @@ function folderMenu(tree: HandbookTree, folder: HappyAgentHandbookFolderView): r
               ]),
     ];
     // The private folder itself stays where and what it is.
-    if (handbookPrivateRoot(folder)) return made;
+    if (!rights.organize || handbookPrivateRoot(folder)) return made;
     return [
         ...made,
-        { kind: "separator" },
+        ...(made.length === 0 ? [] : [{ kind: "separator" as const }]),
         {
             kind: "item",
             id: FOLDER_EDIT,
@@ -212,7 +226,7 @@ function FolderMenu(props: {
             align="end"
             className="happy-handbook-tree__menu"
             icon="more"
-            items={() => folderMenu(props.tree, folder)}
+            items={() => folderMenu(props.tree, folder, folderRights(actions, folder))}
             label={t().content.handbook.folderActions({ name: folder.name })}
             onSelect={(id) => {
                 if (id === PAGE_HERE) actions.onItemCreate(folder.id);
@@ -279,7 +293,7 @@ function Section(props: {
                         >
                             {count}
                         </span>
-                        {folder !== null && organizable(props.actions, folder) ? (
+                        {folder !== null && folderActs(props.actions, folder) ? (
                             <FolderMenu actions={props.actions} folder={folder} tree={props.tree} />
                         ) : null}
                     </span>
@@ -360,7 +374,7 @@ function FolderRow(props: {
                     <span className="happy-handbook-tree__count">
                         {props.tree.counts.get(folder.id) ?? 0}
                     </span>
-                    {organizable(props.actions, folder) ? (
+                    {folderActs(props.actions, folder) ? (
                         <FolderMenu actions={props.actions} folder={folder} tree={props.tree} />
                     ) : null}
                 </span>
@@ -449,20 +463,6 @@ function ItemRow(props: {
                             {words.alwaysInContext}
                         </span>
                     ) : null}
-                    {item.pending ? <HandbookFaces people={item.pendingPeople} /> : null}
-                    {item.pending ? (
-                        <span
-                            aria-label={
-                                item.pendingPeople.length === 0
-                                    ? words.unapplied
-                                    : words.unappliedBy({
-                                          names: handbookNames(item.pendingPeople),
-                                      })
-                            }
-                            className="happy-handbook-tree__dot"
-                            role="img"
-                        />
-                    ) : null}
                 </span>
             </div>
         </li>
@@ -470,22 +470,16 @@ function ItemRow(props: {
 }
 
 function SearchResults(props: HappyAgentHandbookHomeProps) {
-    const results = handbookSearch(props.tree, props.search, props.agentDraftsOnly);
+    const results = handbookSearch(props.tree, props.search);
     const query = props.search.trim();
     const words = t().content.handbook;
     if (results.length === 0)
         return (
             <EmptyState
-                description={props.agentDraftsOnly ? words.draftsEmpty : words.searchEmpty}
-                icon={props.agentDraftsOnly ? "spark" : "search"}
+                description={words.searchEmpty}
+                icon="search"
                 size="panel"
-                title={
-                    query.length === 0
-                        ? words.noDrafts
-                        : props.agentDraftsOnly
-                          ? words.noDraftsMatch({ query })
-                          : words.nothingMatches({ query })
-                }
+                title={words.nothingMatches({ query })}
             />
         );
     return (
@@ -522,13 +516,6 @@ function SearchResults(props: HappyAgentHandbookHomeProps) {
                                         size={12}
                                     />
                                 ) : null}
-                                {item.pending ? (
-                                    <span
-                                        aria-label={words.unapplied}
-                                        className="happy-handbook-tree__dot"
-                                        role="img"
-                                    />
-                                ) : null}
                             </span>
                             {path.length === 0 ? null : (
                                 <span className="happy-handbook-result__path">
@@ -541,11 +528,6 @@ function SearchResults(props: HappyAgentHandbookHomeProps) {
                                 </span>
                             )}
                         </span>
-                        {item.pending ? (
-                            <span className="happy-handbook-result__people">
-                                <HandbookFaces people={item.pendingPeople} />
-                            </span>
-                        ) : null}
                     </button>
                 </li>
             ))}

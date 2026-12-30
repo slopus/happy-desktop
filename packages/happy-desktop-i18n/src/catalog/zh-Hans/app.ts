@@ -230,10 +230,7 @@ export default translation<"zh-Hans", typeof en>()({
     },
     handbook: {
         handbook: "手册",
-        title: "标题",
-        alwaysInContext: "始终包含在上下文中",
         security: "安全文档",
-        empty: "空",
         edited: "{when}编辑",
     },
     imageCopy: {

@@ -227,12 +227,13 @@ export default translation<"de", typeof en>()({
         securityPrivate: "Private Seiten können keine Sicherheitsdokumente sein.",
         securityOwner:
             "Der Auto-Prüfer folgt ihr, wenn er entscheidet, ob die Aktion eines Agenten erlaubt ist. Nur Personen mit Inhaberrechten können das ändern.",
-        ownerAppliesOrdinary:
-            "Der Auto-Prüfer folgt dieser Seite, bis jemand mit Inhaberrechten sie als normale Seite anwendet. Du kannst ihren Entwurf bearbeiten; anwenden oder entfernen können ihn nur Personen mit Inhaberrechten.",
-        ownerAppliesSecurity:
-            "Das ist ein Sicherheitsdokument. Du kannst seinen Entwurf bearbeiten; anwenden oder entfernen können ihn nur Personen mit Inhaberrechten.",
         readOnly:
             "Du kannst das Handbuch lesen. Zum Bearbeiten brauchst du die Berechtigung zum Bearbeiten des Handbuchs.",
+        readOnlySecurity:
+            "Das ist ein Sicherheitsdokument. Zum Ändern brauchst du die Berechtigung, Sicherheitsdokumente zu ändern.",
+        notFollowed: "Agenten folgen dem neuesten Text noch nicht.",
+        notFollowedUntilEdit:
+            "Agenten folgen dem neuesten Text noch nicht. Das tun sie nach der nächsten Bearbeitung.",
         changeUndone: "Diese Änderung wurde rückgängig gemacht",
         descriptionPlaceholder: "Worum es geht, damit Agenten wissen, wann sie es lesen sollen",
         noDescription: "Keine Beschreibung",
@@ -244,12 +245,6 @@ export default translation<"de", typeof en>()({
         missingTitle: "Diese Seite gibt es hier nicht",
         history: "Verlauf",
         moveTo: "Verschieben nach…",
-        discardPending: "Ausstehende Änderungen verwerfen",
-        ownerOnlyApply: "Nur Personen mit Inhaberrechten können ein Sicherheitsdokument anwenden",
-        apply: "Anwenden",
-        draftView: "Darstellung des Entwurfs",
-        diff: "Diff",
-        plain: "Einfach",
         offline: "Offline · bleibt hier, bis die Verbindung wieder da ist",
         moreActions: "Weitere Aktionen",
         closeHistory: "Verlauf schließen",
@@ -264,12 +259,11 @@ export default translation<"de", typeof en>()({
         editedFor: "Bearbeitet von {author} für {person}",
         editedForYou: "Bearbeitet von {author} für dich",
         security: "Sicherheit",
-        appliedBy: "Angewendet von {name} · {when}",
         changes: plural({ one: "{count} Änderung", other: "{count} Änderungen" }),
         blocks: "+{added} −{removed} Blöcke",
         editsBy: "Änderungen von {names}",
         textSame: "Der Text hat sich nicht geändert.",
-        restore: "Als Entwurf wiederherstellen",
+        restore: "Wiederherstellen",
         hereNow: "Aktuell hier",
         privateStays: "Private Seiten bleiben privat",
         insideIt: "Darin enthalten",
@@ -278,32 +272,11 @@ export default translation<"de", typeof en>()({
         notMoved: "Nicht verschoben",
         topLevel: "Oberste Ebene, als Kategorie",
         noFolder: "Kein Ordner",
-        withheld: plural({
-            one: "{names} ist ein Sicherheitsdokument und wird daher ausgelassen: Nur Personen mit Inhaberrechten wenden es an.",
-            other: "{names} sind Sicherheitsdokumente und werden daher ausgelassen: Nur Personen mit Inhaberrechten wenden sie an.",
-        }),
-        stillEditing: plural({
-            one: "{names} bearbeitet „{title}“ noch; Änderungen nach dem Öffnen werden nicht angewendet.",
-            other: "{names} bearbeiten „{title}“ noch; Änderungen nach dem Öffnen werden nicht angewendet.",
-        }),
-        changedSinceOpened:
-            "„{title}“ wurde geändert, nachdem du dies geöffnet hast; diese Änderungen werden nicht angewendet.",
-        applyItems: plural({ one: "{count} Eintrag anwenden", other: "{count} Einträge anwenden" }),
-        applyTitle: "„{title}“ anwenden",
-        reviewLead:
-            "Agenten folgen dem angewendeten Handbuch. Beim Anwenden bekommt jeder Agent im Team ab seiner nächsten Nachricht, was du hier siehst.",
-        note: "Notiz",
-        notePlaceholder:
-            "Warum sich das geändert hat – für den Verlauf und die Benachrichtigung der Agenten",
-        notApplied: "Nicht angewendet",
-        new: "Neu",
-        revisionStep: "Revision {from} → {to}",
         outOfDate: "Das Handbuch ist eventuell nicht aktuell",
         search: "Handbuch durchsuchen",
         searchPlaceholder: "Handbuch durchsuchen…",
-        agentDrafts: "Agentenentwürfe ({count})",
         emptyEditable:
-            "Halte fest, wie hier gearbeitet wird, in Ordnern nach Team: Deployments, Code-Stil, wer wofür zuständig ist. Agenten folgen dem, was du anwendest.",
+            "Halte fest, wie hier gearbeitet wird, in Ordnern nach Team: Deployments, Code-Stil, wer wofür zuständig ist. Agenten folgen dem, was du schreibst.",
         emptyReadOnly: "Hier hat noch niemand etwas geschrieben.",
         emptyTitle: "Das Handbuch ist leer",
         renameOrIcon: "Umbenennen oder Symbol ändern…",
@@ -318,13 +291,7 @@ export default translation<"de", typeof en>()({
         showFewer: "Weniger anzeigen",
         more: "{count} weitere",
         empty: "Leer",
-        unapplied: "Nicht angewendete Änderungen",
-        unappliedBy: "Nicht angewendete Änderungen von {names}",
-        draftsEmpty:
-            "Nicht angewendete Änderungen von Agenten erscheinen hier, bis jemand sie anwendet oder verwirft.",
         searchEmpty: "Die Suche durchsucht Titel, Beschreibungen und Ordnernamen.",
-        noDrafts: "Keine Agentenentwürfe ausstehend",
-        noDraftsMatch: "Keine Agentenentwürfe passen zu „{query}“",
         nothingMatches: "Nichts passt zu „{query}“",
         private: "Privat",
     },

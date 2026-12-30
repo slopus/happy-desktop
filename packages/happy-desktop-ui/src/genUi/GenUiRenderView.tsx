@@ -2,7 +2,6 @@ import {
     Children,
     createContext,
     useContext,
-    useId,
     useRef,
     useState,
     type CSSProperties,
@@ -251,7 +250,6 @@ const ACTION_GLYPHS: Partial<Record<GenUiActionType, GenUiIconName>> = {
 /** What a button that runs on the server's answer says when it is refused without one. */
 function approvalRefused(type: GenUiActionType): string | undefined {
     const words = t().conversation.genUiRender.approvalRefused;
-    if (type === "handbook_apply") return words.handbookApply;
     if (type === "compute_approval") return words.computeApproval;
     return undefined;
 }
@@ -353,8 +351,7 @@ function useActivation(
         !supported ||
         (submit && form?.open !== true) ||
         (picked !== undefined && !chosen) ||
-        decided ||
-        (action?.type === "handbook_apply" && result?.type === "success");
+        decided;
     const failure = result?.type === "failure" ? result : undefined;
     /* Why the host does not run the element's action, when it does not. */
     const unsupported = supported
@@ -870,15 +867,8 @@ function ButtonView(props: { node: GenUiButton }) {
     } = useActivation(node.key, node.action, node.group);
     const linkWhere = useLinkWhere(node.action);
     const chip = node.variant === "chip";
-    const refused = node.action && approvalRefused(node.action.type);
     /* A join card's answer says why it was refused in a dialog, so nothing on the card moves. */
     const answer = node.action?.type === "compute_approval" ? node.action : undefined;
-    const approval = refused !== undefined && answer === undefined;
-    const errorId = useId();
-    const error =
-        approval && press === "idle" && result?.type !== "success"
-            ? (refusal ?? (failure && (failure.message || refused)))
-            : undefined;
     /* A join card's answer leads with its own mark from the start and keeps room
        for what it will say once decided, so deciding moves nothing beside it. */
     const answerGlyph: GenUiIconName | undefined = answer && (answer.approve ? "check" : "x");
@@ -894,7 +884,7 @@ function ButtonView(props: { node: GenUiButton }) {
             ? node.label
             : computeDecisionLabel(answer.approve ? "approved" : "denied")
         : undefined;
-    const failed = press === "idle" && (failure !== undefined || error !== undefined);
+    const failed = press === "idle" && failure !== undefined;
     const done = press === "done" || chosen || (result?.type === "success" && press === "idle");
     const glyph = failed
         ? "x"
@@ -903,7 +893,6 @@ function ButtonView(props: { node: GenUiButton }) {
           : (node.icon ?? answerGlyph ?? (node.action && ACTION_GLYPHS[node.action.type]));
     const button = (
         <Button
-            aria-describedby={error ? errorId : undefined}
             aria-pressed={chosen || press !== "idle" ? true : undefined}
             ref={setupRef}
             className="gen-ui-button"
@@ -927,7 +916,7 @@ function ButtonView(props: { node: GenUiButton }) {
                         } as CSSProperties)
                       : { color: genUiText(node.tone) }
             }
-            title={unsupported ?? (!approval && failed ? failure?.message : linkWhere?.address)}
+            title={unsupported ?? (failed ? failure?.message : linkWhere?.address)}
             variant={buttonVariants[node.variant]}
             working={press === "pending"}
         >
@@ -980,20 +969,7 @@ function ButtonView(props: { node: GenUiButton }) {
                 ) : null}
             </>
         );
-    if (!approval) return button;
-    return (
-        <div className="gen-ui-approval">
-            {button}
-            <div
-                className="gen-ui-approval__error"
-                id={errorId}
-                role="alert"
-                data-happy-desktop-ui="gen-ui-approval-error"
-            >
-                {error}
-            </div>
-        </div>
-    );
+    return button;
 }
 
 /* A press without an action draws its child, not tappable. */

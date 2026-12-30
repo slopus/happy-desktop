@@ -240,10 +240,7 @@ export default translation<"ja", typeof en>()({
     },
     handbook: {
         handbook: "ハンドブック",
-        title: "タイトル",
-        alwaysInContext: "常にコンテキストに含める",
         security: "セキュリティドキュメント",
-        empty: "空",
         edited: "編集：{when}",
     },
     imageCopy: {

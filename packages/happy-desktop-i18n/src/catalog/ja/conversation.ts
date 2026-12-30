@@ -771,6 +771,8 @@ export default translation<"ja", typeof en>()({
         critical: "重大",
         urgent: "緊急",
         hideChanges: "変更を隠す",
+        handbookNothingToApprove:
+            "ハンドブックの編集は自動で反映されるようになったため、ここで承認する必要はありません。",
         showChanges: "変更を表示",
         value: "値",
         previous: "前のリクエスト",
@@ -795,7 +797,6 @@ export default translation<"ja", typeof en>()({
     genUiRender: {
         notSupported: "まだサポートされていません",
         approvalRefused: {
-            handbookApply: "変更を適用できませんでした。",
             computeApproval: "回答を送信できませんでした。",
         },
         approved: "承認済み",

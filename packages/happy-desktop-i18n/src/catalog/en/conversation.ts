@@ -769,6 +769,8 @@ export default source({
         critical: "Critical",
         urgent: "Urgent",
         hideChanges: "Hide changes",
+        handbookNothingToApprove:
+            "Handbook edits now take effect on their own, so there is nothing to approve here.",
         showChanges: "Show changes",
         value: "Value",
         previous: "Previous request",
@@ -793,7 +795,6 @@ export default source({
     genUiRender: {
         notSupported: "Not supported yet",
         approvalRefused: {
-            handbookApply: "The change couldn’t be applied.",
             computeApproval: "Your answer couldn’t be sent.",
         },
         approved: "Approved",

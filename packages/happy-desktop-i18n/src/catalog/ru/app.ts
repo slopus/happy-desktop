@@ -261,10 +261,7 @@ export default translation<"ru", typeof en>()({
     },
     handbook: {
         handbook: "Справочник",
-        title: "Название",
-        alwaysInContext: "Всегда в контексте",
         security: "Документ о безопасности",
-        empty: "Пусто",
         edited: "Изменено {when}",
     },
     imageCopy: {

@@ -247,10 +247,7 @@ export default translation<"ca", typeof en>()({
     },
     handbook: {
         handbook: "Manual",
-        title: "Títol",
-        alwaysInContext: "Sempre en context",
         security: "Document de seguretat",
-        empty: "Buit",
         edited: "Editat {when}",
     },
     imageCopy: {

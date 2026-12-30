@@ -304,23 +304,12 @@ export default translation<"pl", typeof en>()({
         folderGone: "Ten folder już nie istnieje.",
         privateSecurity:
             "Prywatna strona nie może być dokumentem bezpieczeństwa, a dokumentu bezpieczeństwa nie można przenieść do folderu prywatnego.",
-        securityOwner: select("action", {
-            apply: "Tylko właściciel może zastosować dokument bezpieczeństwa.",
-            remove: "Tylko właściciel może usunąć dokument bezpieczeństwa.",
-        }),
+        securityRemoveOwner: "Tylko właściciel może usunąć dokument bezpieczeństwa.",
         securityToggleOwner:
             "Tylko właściciel może uczynić stronę dokumentem bezpieczeństwa lub cofnąć ten status.",
         crossesPrivacy:
             "Prywatne strony pozostają prywatne: nic nie przechodzi między folderem prywatnym a podręcznikiem zespołu.",
         privateRoot: "Folderu prywatnego nie można zmienić nazwy, przenieść ani usunąć.",
-        staleNamed:
-            "Od otwarcia do „{title}” zastosowano nowsze zmiany. Zamknij i przejrzyj ponownie.",
-        staleItem:
-            "Od otwarcia do jednego z elementów zastosowano nowsze zmiany. Zamknij i przejrzyj ponownie.",
-        removedNamed: "Element „{title}” został usunięty, więc nie można go zastosować.",
-        removedItem: "element został usunięty, więc nie można go zastosować.",
-        privateApplySeparately:
-            "Prywatne strony stosuje się osobno, niezależnie od podręcznika zespołu. Zamknij to i zastosuj je oddzielnie.",
         kilobytes: "{size} KB",
         alwaysBudget:
             "Elementy zawsze w kontekście zajęłyby {size}, czyli więcej niż {limit} przydzielone każdemu agentowi. Najpierw wyłącz „Zawsze w kontekście” dla jednego elementu.",
@@ -330,13 +319,10 @@ export default translation<"pl", typeof en>()({
             "Dokumenty bezpieczeństwa zajęłyby {size}, czyli więcej niż {limit} odczytywane przez weryfikatora Auto. Skróć jeden z nich albo najpierw wyłącz dla niego „Dokument bezpieczeństwa”.",
         securityBudgetUnknown:
             "Dokumenty bezpieczeństwa zajęłyby więcej niż {limit} odczytywane przez weryfikatora Auto. Skróć jeden z nich albo najpierw wyłącz dla niego „Dokument bezpieczeństwa”.",
-        revisionUnreadable: "Nie udało się odczytać wersji.",
         closed: "Podręcznik jest zamknięty.",
         cantAdd: "Nie możesz dodawać do podręcznika.",
         cantChange: "Nie możesz zmieniać podręcznika.",
-        removeNeedsApply:
-            "Tylko osoby, które mogą stosować zmiany w podręczniku, mogą usuwać strony.",
-        thisItem: "ten element",
+        cantRemove: "Nie możesz usuwać stron z podręcznika.",
     },
     composer: {
         quoteWaitSent: "Poczekaj, aż ta wiadomość zostanie wysłana",

@@ -233,12 +233,13 @@ export default translation<"pt", typeof en>()({
         securityPrivate: "Páginas privadas não podem ser documentos de segurança.",
         securityOwner:
             "O revisor Auto o segue ao decidir se a ação de um agente é permitida. Somente um proprietário pode alterar isso.",
-        ownerAppliesOrdinary:
-            "O revisor Auto segue esta página até que um proprietário a aplique como página comum. Você pode editar o rascunho; um proprietário o aplica ou o remove.",
-        ownerAppliesSecurity:
-            "Este é um documento de segurança. Você pode editar o rascunho; um proprietário o aplica ou o remove.",
         readOnly:
             "Você pode ler o manual. Para editá-lo, é preciso a permissão de edição do manual.",
+        readOnlySecurity:
+            "Este é um documento de segurança. Para alterá-lo, é preciso a permissão para alterar documentos de segurança.",
+        notFollowed: "Os agentes ainda não seguem o texto mais recente.",
+        notFollowedUntilEdit:
+            "Os agentes ainda não seguem o texto mais recente. Passarão a seguir após a próxima edição.",
         changeUndone: "Essa alteração foi desfeita",
         descriptionPlaceholder: "O que ela abrange, para os agentes saberem quando lê-la",
         noDescription: "Sem descrição",
@@ -250,12 +251,6 @@ export default translation<"pt", typeof en>()({
         missingTitle: "Esta página não está aqui",
         history: "Histórico",
         moveTo: "Mover para…",
-        discardPending: "Descartar alterações pendentes",
-        ownerOnlyApply: "Somente um proprietário pode aplicar um documento de segurança",
-        apply: "Aplicar",
-        draftView: "Como o rascunho é exibido",
-        diff: "Diferenças",
-        plain: "Texto",
         offline: "Offline · guardado aqui até a conexão voltar",
         moreActions: "Mais ações",
         closeHistory: "Fechar histórico",
@@ -270,7 +265,6 @@ export default translation<"pt", typeof en>()({
         editedFor: "Edição: {author} para {person}",
         editedForYou: "Edição: {author} para você",
         security: "Segurança",
-        appliedBy: "Aplicado por {name} · {when}",
         changes: plural({
             one: "{count} alteração",
             many: "{count} de alterações",
@@ -279,7 +273,7 @@ export default translation<"pt", typeof en>()({
         blocks: "+{added} −{removed} blocos",
         editsBy: "Edições de {names}",
         textSame: "O texto não mudou.",
-        restore: "Restaurar para o rascunho",
+        restore: "Restaurar",
         hereNow: "Aqui agora",
         privateStays: "Páginas privadas continuam privadas",
         insideIt: "Dentro dela",
@@ -288,37 +282,11 @@ export default translation<"pt", typeof en>()({
         notMoved: "Não foi movido",
         topLevel: "Nível superior, como categoria",
         noFolder: "Sem pasta",
-        withheld: plural({
-            one: "{names} é um documento de segurança, então fica de fora: somente um proprietário o aplica.",
-            many: "{names} são documentos de segurança, então ficam de fora: somente um proprietário os aplica.",
-            other: "{names} são documentos de segurança, então ficam de fora: somente um proprietário os aplica.",
-        }),
-        stillEditing: plural({
-            one: "{names} ainda está editando “{title}”; as alterações feitas depois que esta tela foi aberta continuam sem aplicar.",
-            many: "{names} ainda estão editando “{title}”; as alterações feitas depois que esta tela foi aberta continuam sem aplicar.",
-            other: "{names} ainda estão editando “{title}”; as alterações feitas depois que esta tela foi aberta continuam sem aplicar.",
-        }),
-        changedSinceOpened:
-            "“{title}” mudou depois que esta tela foi aberta; essas alterações continuam sem aplicar.",
-        applyItems: plural({
-            one: "Aplicar {count} item",
-            many: "Aplicar {count} de itens",
-            other: "Aplicar {count} itens",
-        }),
-        applyTitle: "Aplicar “{title}”",
-        reviewLead:
-            "Os agentes seguem o manual aplicado. Ao aplicar, todos os agentes da equipe recebem o que você vê aqui, a partir da próxima mensagem.",
-        note: "Nota",
-        notePlaceholder: "Por que isto mudou, para o histórico e o aviso aos agentes",
-        notApplied: "Não foi aplicado",
-        new: "Novo",
-        revisionStep: "Revisão {from} → {to}",
         outOfDate: "O manual pode estar desatualizado",
         search: "Buscar no manual",
         searchPlaceholder: "Buscar no manual…",
-        agentDrafts: "Rascunhos de agentes ({count})",
         emptyEditable:
-            "Registre como o trabalho é feito aqui, em pastas por equipe: deploys, estilo de código, quem cuida de quê. Os agentes seguem o que você aplicar.",
+            "Registre como o trabalho é feito aqui, em pastas por equipe: deploys, estilo de código, quem cuida de quê. Os agentes seguem o que você escrever.",
         emptyReadOnly: "Ninguém escreveu nada aqui ainda.",
         emptyTitle: "O manual está vazio",
         renameOrIcon: "Renomear ou trocar ícone…",
@@ -337,13 +305,7 @@ export default translation<"pt", typeof en>()({
         showFewer: "Mostrar menos",
         more: "mais {count}",
         empty: "Vazia",
-        unapplied: "Alterações não aplicadas",
-        unappliedBy: "Alterações não aplicadas de {names}",
-        draftsEmpty:
-            "As edições não aplicadas dos agentes aparecem aqui até que alguém as aplique ou descarte.",
         searchEmpty: "A busca considera títulos, descrições e nomes de pastas.",
-        noDrafts: "Nenhum rascunho de agente aguardando",
-        noDraftsMatch: "Nenhum rascunho de agente corresponde a “{query}”",
         nothingMatches: "Nada corresponde a “{query}”",
         private: "Privada",
     },

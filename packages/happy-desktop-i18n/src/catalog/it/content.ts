@@ -234,12 +234,13 @@ export default translation<"it", typeof en>()({
         securityPrivate: "Le pagine private non possono essere documenti di sicurezza.",
         securityOwner:
             "Il revisore Auto lo segue quando decide se l'azione di un agente è consentita. Solo un proprietario può modificarlo.",
-        ownerAppliesOrdinary:
-            "Il revisore Auto segue questa pagina finché un proprietario non la applica come pagina ordinaria. La bozza si può modificare; un proprietario la applica o la rimuove.",
-        ownerAppliesSecurity:
-            "Questo è un documento di sicurezza. La bozza si può modificare; un proprietario la applica o la rimuove.",
         readOnly:
             "Il manuale si può leggere. Per modificarlo serve il permesso di modifica del manuale.",
+        readOnlySecurity:
+            "Questo è un documento di sicurezza. Per modificarlo serve il permesso di modificare i documenti di sicurezza.",
+        notFollowed: "Gli agenti non seguono ancora il testo più recente.",
+        notFollowedUntilEdit:
+            "Gli agenti non seguono ancora il testo più recente. Lo faranno dopo la prossima modifica.",
         changeUndone: "La modifica è stata annullata",
         descriptionPlaceholder: "Di cosa tratta, così gli agenti sanno quando leggerla",
         noDescription: "Nessuna descrizione",
@@ -251,12 +252,6 @@ export default translation<"it", typeof en>()({
         missingTitle: "Questa pagina non esiste",
         history: "Cronologia",
         moveTo: "Sposta in…",
-        discardPending: "Scarta le modifiche in sospeso",
-        ownerOnlyApply: "Solo un proprietario può applicare un documento di sicurezza",
-        apply: "Applica",
-        draftView: "Come viene mostrata la bozza",
-        diff: "Differenze",
-        plain: "Semplice",
         offline: "Offline · conservata qui fino al ritorno della connessione",
         moreActions: "Altre azioni",
         closeHistory: "Chiudi cronologia",
@@ -271,7 +266,6 @@ export default translation<"it", typeof en>()({
         editedFor: "Modifica: {author} per {person}",
         editedForYou: "Modifica: {author} per te",
         security: "Sicurezza",
-        appliedBy: "Applicata da: {name} · {when}",
         changes: plural({
             one: "{count} modifica",
             many: "{count} di modifiche",
@@ -280,7 +274,7 @@ export default translation<"it", typeof en>()({
         blocks: "+{added} −{removed} blocchi",
         editsBy: "Modifiche di: {names}",
         textSame: "Il testo non è cambiato.",
-        restore: "Ripristina nella bozza",
+        restore: "Ripristina",
         hereNow: "Qui adesso",
         privateStays: "Le pagine private restano private",
         insideIt: "Al suo interno",
@@ -289,37 +283,11 @@ export default translation<"it", typeof en>()({
         notMoved: "Non spostato",
         topLevel: "Primo livello, come categoria",
         noFolder: "Nessuna cartella",
-        withheld: plural({
-            one: "{names} è un documento di sicurezza, quindi è escluso: solo un proprietario può applicarlo.",
-            many: "{names} sono documenti di sicurezza, quindi sono esclusi: solo un proprietario può applicarli.",
-            other: "{names} sono documenti di sicurezza, quindi sono esclusi: solo un proprietario può applicarli.",
-        }),
-        stillEditing: plural({
-            one: "{names} sta ancora modificando «{title}»; le modifiche successive all'apertura di questa finestra restano non applicate.",
-            many: "{names} stanno ancora modificando «{title}»; le modifiche successive all'apertura di questa finestra restano non applicate.",
-            other: "{names} stanno ancora modificando «{title}»; le modifiche successive all'apertura di questa finestra restano non applicate.",
-        }),
-        changedSinceOpened:
-            "«{title}» è cambiata dopo l'apertura di questa finestra; queste modifiche restano non applicate.",
-        applyItems: plural({
-            one: "Applica {count} elemento",
-            many: "Applica {count} di elementi",
-            other: "Applica {count} elementi",
-        }),
-        applyTitle: "Applica «{title}»",
-        reviewLead:
-            "Gli agenti seguono il manuale applicato. Applicando, ogni agente del team riceve ciò che vedi qui, dal suo prossimo messaggio.",
-        note: "Nota",
-        notePlaceholder: "Perché è cambiato, per la cronologia e l'avviso agli agenti",
-        notApplied: "Non applicato",
-        new: "Nuovo",
-        revisionStep: "Revisione {from} → {to}",
         outOfDate: "Il manuale potrebbe non essere aggiornato",
         search: "Cerca nel manuale",
         searchPlaceholder: "Cerca nel manuale…",
-        agentDrafts: "Bozze degli agenti ({count})",
         emptyEditable:
-            "Scrivi come si lavora qui, in cartelle per team: rilasci, stile del codice, chi si occupa di cosa. Gli agenti seguono ciò che applichi.",
+            "Scrivi come si lavora qui, in cartelle per team: rilasci, stile del codice, chi si occupa di cosa. Gli agenti seguono ciò che scrivi.",
         emptyReadOnly: "Nessuno ha ancora scritto nulla qui.",
         emptyTitle: "Il manuale è vuoto",
         renameOrIcon: "Rinomina o cambia icona…",
@@ -338,13 +306,7 @@ export default translation<"it", typeof en>()({
         showFewer: "Mostra meno",
         more: "Altri {count}",
         empty: "Vuota",
-        unapplied: "Modifiche non applicate",
-        unappliedBy: "Modifiche non applicate di: {names}",
-        draftsEmpty:
-            "Le modifiche non applicate degli agenti compaiono qui finché qualcuno non le applica o le scarta.",
         searchEmpty: "La ricerca guarda titoli, descrizioni e nomi delle cartelle.",
-        noDrafts: "Nessuna bozza di agenti in attesa",
-        noDraftsMatch: "Nessuna bozza di agenti corrisponde a «{query}»",
         nothingMatches: "Nessun risultato per «{query}»",
         private: "Privata",
     },

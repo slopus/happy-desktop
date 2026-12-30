@@ -13,9 +13,9 @@ import {
     handbookNames,
     handbookReader,
     type HappyAgentHandbookComparisonView,
+    type HappyAgentHandbookMetadataChangeView,
     type HappyAgentHandbookPerson,
 } from "./handbookPresentation";
-import type { HappyAgentHandbookMetadataChangeView } from "./HappyAgentHandbookReviewSheet";
 
 /** One row of an item's history, newest first. */
 export type HappyAgentHandbookHistoryRow =
@@ -37,7 +37,7 @@ export type HappyAgentHandbookHistoryRow =
           /** Metadata it published with new values, against the revision before. */
           readonly metadata?: readonly HappyAgentHandbookMetadataChangeView[];
       }
-    /** A run of edits by one author between applies. */
+    /** A run of edits by one author between revisions. */
     | {
           readonly kind: "session";
           readonly key: string;
@@ -59,10 +59,10 @@ export interface HappyAgentHandbookHistoryPanelProps {
     /** Older sessions remain to be read. */
     readonly more: boolean;
     readonly loadingMore: boolean;
-    /** The row being written back into the draft. */
+    /** The row being written back into the page. */
     readonly restoring?: string;
     readonly restoreError?: string;
-    /** May write an old version into the draft (`handbook.edit`). */
+    /** May write an old version back into the page. */
     readonly canEdit: boolean;
     readonly onToggle: (key: string) => void;
     readonly onRestore: (key: string) => void;
@@ -87,10 +87,10 @@ function changeCounts(diff: MarkdownDiffModel): { added: number; removed: number
 
 /**
  * HappyAgentHandbookHistoryPanel — one item's history beside its editor:
- * each applied revision as a milestone, who applied it and why, and between
+ * each revision agents were given as a milestone, by whom and why, and between
  * them every session of edits with its author and time. A row opens to the
- * exact change it made; any row's version can be written back into the
- * draft, which changes nothing for agents until it is applied.
+ * exact change it made; any row's version can be written back into the page,
+ * which takes effect as any edit does.
  */
 export function HappyAgentHandbookHistoryPanel(props: HappyAgentHandbookHistoryPanelProps) {
     const words = t().content.handbook;
@@ -225,7 +225,7 @@ function HistoryRow(props: {
                         </span>
                         <span className="happy-handbook-history__detail">
                             {row.kind === "revision"
-                                ? words.appliedBy({ name: row.appliedBy.name, when: row.when })
+                                ? [row.appliedBy.name, row.when].join(" · ")
                                 : [
                                       row.when,
                                       words.changes({ count: row.changes }),

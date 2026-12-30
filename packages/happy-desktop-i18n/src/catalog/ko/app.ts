@@ -234,10 +234,7 @@ export default translation<"ko", typeof en>()({
     },
     handbook: {
         handbook: "핸드북",
-        title: "제목",
-        alwaysInContext: "항상 컨텍스트에 포함",
         security: "보안 문서",
-        empty: "비어 있음",
         edited: "{when} 편집됨",
     },
     imageCopy: {

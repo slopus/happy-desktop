@@ -11,8 +11,6 @@ import type {
     HappyAgentHandbookHistoryStore,
     HappyAgentHandbookItem,
     HappyAgentHandbookItemId,
-    HappyAgentHandbookMetadataChange,
-    HappyAgentHandbookReviewItem,
     HappyAgentHandbookStore,
     HappyAgentSessionListSnapshot,
     HappyAgentTeamRoster,
@@ -21,8 +19,9 @@ import type {
 } from "happy-desktop-state";
 import {
     happyAgentHandbookAccessOf,
-    happyAgentHandbookApplicable,
-    happyAgentHandbookSecurityHeld,
+    happyAgentHandbookEditable,
+    happyAgentHandbookPublishErrorText,
+    happyAgentHandbookRemovable,
     happyAgentHandbookSecurityLocked,
 } from "happy-desktop-state";
 import {
@@ -41,10 +40,7 @@ import {
     type HappyAgentHandbookPageProps,
     type HappyAgentHandbookHistoryPanelProps,
     type HappyAgentHandbookHistoryRow,
-    type HappyAgentHandbookMetadataChangeView,
     type HappyAgentHandbookPerson,
-    type HappyAgentHandbookReviewEntry,
-    type HappyAgentHandbookReviewSheetProps,
 } from "happy-desktop-ui";
 import { botFace, taskFace } from "../agentFaces";
 import { messageReferenceEntities } from "../messageReferences";
@@ -60,7 +56,6 @@ const DRAFT_NONE: HappyAgentHandbookDraftStore = {
     subscribe: () => () => undefined,
     presenceUpdate: () => undefined,
     pointerPressUpdate: () => undefined,
-    viewUpdate: () => undefined,
     [Symbol.dispose]: () => undefined,
 };
 const HISTORY_NONE_SNAPSHOT: HappyAgentHandbookHistorySnapshot = {
@@ -79,16 +74,6 @@ const HISTORY_NONE: HappyAgentHandbookHistoryStore = {
     entryRestore: () => undefined,
     [Symbol.dispose]: () => undefined,
 };
-
-function metadataLabels(): Record<HappyAgentHandbookMetadataChange["field"], string> {
-    const words = t().app.handbook;
-    return {
-        title: words.title,
-        description: t().common.word.description,
-        alwaysInContext: words.alwaysInContext,
-        security: words.security,
-    };
-}
 
 /** A member by the name the team knows them by, the reader as "You". */
 function personOf(
@@ -157,15 +142,15 @@ function comparisonView(
     return { kind: "loading" };
 }
 
-function metadataValue(value: string | boolean): string {
-    if (typeof value === "boolean") return value ? t().common.state.on : t().common.state.off;
-    return value === "" ? t().app.handbook.empty : value;
+function onOff(value: boolean): string {
+    return value ? t().common.state.on : t().common.state.off;
 }
 
 /**
  * The team's handbook on one Happy Cloud server: its items, the one the
- * address opens with its live draft and history, and the apply review. Each
- * part stays current on its own from the server's handbook events.
+ * address opens with its live text and history. Each part stays current on its
+ * own from the server's handbook events, and what is written takes effect
+ * without anyone publishing it.
  *
  * It is a page of the window, a tab like any other: its header names the
  * handbook on its home, and on an open page the path `Handbook › folders ›
@@ -179,9 +164,9 @@ export function HappyAgentHandbookSurface(props: {
     readonly clock: HappyAgentClockStore;
     /** Names whose edits these are; without it they are "A person". */
     readonly team?: HappyAgentTeamRoster;
-    /** Names and pictures the agents that write in drafts, as the sidebar lists them. */
+    /** Names and pictures the agents that write in pages, as the sidebar lists them. */
     readonly workspace: HappyAgentWorkspaceStore;
-    /** The reader as everyone else in a draft sees their caret. */
+    /** The reader as everyone else in a page sees their caret. */
     readonly user: DocumentEditorUser;
     onItemOpen(itemId?: string): void;
 }) {
@@ -213,23 +198,14 @@ export function HappyAgentHandbookSurface(props: {
         icon: folder.icon,
         private: folder.private,
     }));
-    /** A security document the reader could apply, but for being one: only an owner can. */
-    const ownerApplies = (item: HappyAgentHandbookItem): boolean =>
-        snapshot.securityPages &&
-        happyAgentHandbookSecurityHeld(item) &&
-        !happyAgentHandbookApplicable(snapshot.access, item);
     const items = snapshot.items.map((item) => ({
         id: item.id,
         title: snapshot.edits.get(item.id)?.title ?? item.title,
         description: snapshot.edits.get(item.id)?.description ?? item.description,
         folderId: item.folderId,
         alwaysInContext: snapshot.edits.get(item.id)?.alwaysInContext ?? item.alwaysInContext,
-        pending: item.pending,
-        revision: item.applied?.revision ?? null,
-        pendingPeople: editors(item.pendingUserIds, item.pendingAgentIds),
         private: item.private,
         security: snapshot.edits.get(item.id)?.security ?? item.security,
-        ownerApplies: ownerApplies(item),
     }));
     const tree = handbookTreeOf(folders, items);
     const draftStore = selected ? handbook.draft(selected.id) : DRAFT_NONE;
@@ -242,9 +218,12 @@ export function HappyAgentHandbookSurface(props: {
         historyStore.get,
     );
     const canEdit = snapshot.access.edit;
-    const canApply = snapshot.access.apply;
+    const canOrganize = snapshot.access.organize;
     // In the reader's private tree every tool is theirs, whatever their role.
     const pageAccess = happyAgentHandbookAccessOf(snapshot.access, selected);
+    // A security document also takes the right to change those.
+    const pageEditable =
+        selected !== undefined && happyAgentHandbookEditable(snapshot.access, selected);
 
     const editor = ((): HappyAgentHandbookEditorProps | undefined => {
         if (!selected) return undefined;
@@ -263,23 +242,28 @@ export function HappyAgentHandbookSurface(props: {
             };
         })();
         const itemId = selected.id;
+        const notFollowedReason = happyAgentHandbookPublishErrorText(selected);
         const securityLocked = happyAgentHandbookSecurityLocked(snapshot.access, selected);
         return {
             itemId,
-            // The draft's first heading is the title, as everyone writing sees it now.
+            // The text's first heading is the title, as everyone writing sees it now.
             title:
                 (draft.status === "live" ? draft.heading : undefined) ??
                 edit?.title ??
                 selected.title,
             description: edit?.description ?? selected.description,
             alwaysInContext: edit?.alwaysInContext ?? selected.alwaysInContext,
-            revision: selected.applied?.revision ?? null,
-            pending: selected.pending,
-            pendingPeople: editors(selected.pendingUserIds, selected.pendingAgentIds),
             editedLabel: t().app.handbook.edited({ when: localAgoTime(selected.updatedAt, now) }),
             ...(edit?.error === undefined ? {} : { metadataError: edit.error.message }),
-            canEdit: pageAccess.edit,
-            canApply: pageAccess.apply,
+            ...(selected.pending || selected.publishError !== null
+                ? {
+                      notFollowed:
+                          notFollowedReason === undefined ? {} : { reason: notFollowedReason },
+                  }
+                : {}),
+            canEdit: pageEditable,
+            securityReadOnly: pageAccess.edit && !pageEditable,
+            canRemove: happyAgentHandbookRemovable(snapshot.access, selected),
             ...(snapshot.securityPages
                 ? {
                       security: {
@@ -287,27 +271,17 @@ export function HappyAgentHandbookSurface(props: {
                           ...(securityLocked === undefined ? {} : { locked: securityLocked }),
                           onChange: (value: boolean) => handbook.securityUpdate(itemId, value),
                       },
-                      ownerApplies: ownerApplies(selected),
                   }
                 : {}),
             private: selected.private,
             content,
             historyOpen: snapshot.historyOpen,
-            ...(draft.status === "live"
-                ? {
-                      view: draft.view,
-                      onViewChange: draftStore.viewUpdate,
-                      ...(draft.comparison === undefined
-                          ? {}
-                          : { comparison: comparisonView(draft.comparison) }),
-                  }
-                : {}),
             onDescriptionChange: (value) => handbook.descriptionUpdate(itemId, value),
             onAlwaysInContextChange: (value) => handbook.alwaysInContextUpdate(itemId, value),
             onHistoryToggle: handbook.historyToggle,
-            onApply: () => handbook.reviewOpen([itemId]),
-            onDiscard: () => handbook.itemDiscard(itemId),
-            onMove: () => handbook.moveOpen({ kind: "item", itemId }),
+            ...(pageAccess.organize
+                ? { onMove: () => handbook.moveOpen({ kind: "item", itemId }) }
+                : {}),
             onHandbookOpen: () => props.onItemOpen(),
             breadcrumb: handbookPath(tree, selected.folderId),
             onRemove: () => {
@@ -341,9 +315,9 @@ export function HappyAgentHandbookSurface(props: {
                         : {
                               metadata: [
                                   {
-                                      label: metadataLabels().security,
-                                      from: metadataValue(entry.securityBefore),
-                                      to: metadataValue(revision.security),
+                                      label: t().app.handbook.security,
+                                      from: onOff(entry.securityBefore),
+                                      to: onOff(revision.security),
                                   },
                               ],
                           }),
@@ -383,56 +357,11 @@ export function HappyAgentHandbookSurface(props: {
             ...(history.restoreError === undefined
                 ? {}
                 : { restoreError: history.restoreError.message }),
-            canEdit: pageAccess.edit,
+            canEdit: pageEditable,
             onToggle: historyStore.entryToggle,
             onRestore: historyStore.entryRestore,
             onMore: historyStore.sessionsMore,
             onClose: handbook.historyToggle,
-        };
-    })();
-
-    const review = ((): HappyAgentHandbookReviewSheetProps | undefined => {
-        const open = snapshot.review;
-        if (!open) return undefined;
-        const entry = (item: HappyAgentHandbookReviewItem): HappyAgentHandbookReviewEntry => ({
-            id: item.itemId,
-            title: item.title,
-            revision: item.applied?.revision ?? null,
-            security: snapshot.items.find((entry) => entry.id === item.itemId)?.security === true,
-            contributors: editors(item.contributorIds, item.contributorAgentIds),
-            metadata:
-                item.metadata.type === "ready"
-                    ? {
-                          kind: "ready",
-                          changes: item.metadata.value.map(
-                              (change): HappyAgentHandbookMetadataChangeView => ({
-                                  label: metadataLabels()[change.field],
-                                  from: metadataValue(change.from),
-                                  to: metadataValue(change.to),
-                              }),
-                          ),
-                      }
-                    : item.metadata.type === "error"
-                      ? { kind: "error", message: item.metadata.error.message }
-                      : { kind: "loading" },
-            comparison: comparisonView(item.comparison),
-            editing: people(item.editingUserIds),
-            changedSinceOpened: item.changedSinceOpened,
-        });
-        return {
-            entries: open.items.map(entry),
-            note: open.note,
-            applying: open.applying,
-            ...(open.error === undefined ? {} : { error: open.error.message }),
-            withheld: open.withheld.map(
-                (itemId) =>
-                    snapshot.edits.get(itemId)?.title ??
-                    snapshot.items.find((item) => item.id === itemId)?.title ??
-                    "",
-            ),
-            onNoteChange: handbook.reviewNoteUpdate,
-            onApply: handbook.reviewSubmit,
-            onClose: handbook.reviewClose,
         };
     })();
 
@@ -526,6 +455,7 @@ export function HappyAgentHandbookSurface(props: {
             header={
                 <HappyAgentHandbookHeader
                     canEdit={canEdit}
+                    canOrganize={canOrganize}
                     {...(editor ? { editor } : {})}
                     onFolderCreate={folderCreate}
                     onHome={() => props.onItemOpen()}
@@ -550,8 +480,8 @@ export function HappyAgentHandbookSurface(props: {
                           })}
                 />
             }
-            canApply={canApply}
             canEdit={canEdit}
+            canOrganize={canOrganize}
             {...(editor ? { editor } : {})}
             {...(snapshot.error === undefined ? {} : { error: snapshot.error.message })}
             {...(snapshot.failure === undefined ? {} : { failure: snapshot.failure.message })}
@@ -571,9 +501,6 @@ export function HappyAgentHandbookSurface(props: {
             onItemCreate={itemCreate}
             onItemSelect={props.onItemOpen}
             onSearchChange={handbook.searchUpdate}
-            agentDraftsOnly={snapshot.agentDraftsOnly}
-            onAgentDraftsOnlyChange={handbook.agentDraftsOnlyUpdate}
-            {...(review ? { review } : {})}
             search={snapshot.search}
             {...(selected ? { selectedId: selected.id } : {})}
             status={snapshot.status}

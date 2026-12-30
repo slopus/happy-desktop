@@ -462,7 +462,7 @@ const SCREENS: readonly Screen[] = [
     {
         name: "handbook",
         label: "Handbook form",
-        detail: "Changes folded behind Show changes, then shown; and the same form for someone who may read it but not apply it.",
+        detail: "A form left from before handbook edits took effect on their own: it says there is nothing to approve and can be put away. Its changes stay folded behind Show changes, then shown; and the same form for someone who may only read it.",
         window: { width: 768, height: 980 },
         render: () => (
             <CardStage>

@@ -764,6 +764,7 @@ export default translation<"zh-Hant", typeof en>()({
         critical: "嚴重",
         urgent: "緊急",
         hideChanges: "隱藏變更",
+        handbookNothingToApprove: "手冊的編輯現在會自動生效，因此這裡無需核准。",
         showChanges: "顯示變更",
         value: "值",
         previous: "上一個請求",
@@ -788,7 +789,6 @@ export default translation<"zh-Hant", typeof en>()({
     genUiRender: {
         notSupported: "尚不支援",
         approvalRefused: {
-            handbookApply: "無法套用此變更。",
             computeApproval: "無法傳送你的回答。",
         },
         approved: "已核准",
