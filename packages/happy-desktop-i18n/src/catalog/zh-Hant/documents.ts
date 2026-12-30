@@ -4,11 +4,14 @@ import type en from "../en/documents.js";
 export default translation<"zh-Hant", typeof en>()({
     document: "文件",
     todoList: "待辦清單",
+    artifact: "產物",
     newDocumentDetail: "一起撰寫",
     newTodoListDetail: "一起完成",
     untitledDocument: "未命名文件",
     untitledTodoList: "未命名清單",
     untitledQuest: "未命名征程",
+    untitledArtifact: "未命名產物",
+    artifactGone: "它可能已被移除，或者你已無權存取。",
     titleLabel: "標題",
     changePicture: "更換圖片",
     viewOnly: "僅供檢視",
@@ -41,6 +44,13 @@ export default translation<"zh-Hant", typeof en>()({
             emptyRead: "詢問這個征程的任何問題。",
             steps: "把這個征程拆成步驟",
             status: "總結這個征程的進展",
+        },
+        artifact: {
+            emptyWrite: "詢問有關此產物的問題，或讓它替你修改。",
+            emptyRead: "詢問有關此產物的任何問題。",
+            explain: "簡單解釋這個產物",
+            changes: "最新版本有哪些變化？",
+            improve: "建議如何改進",
         },
     },
 });

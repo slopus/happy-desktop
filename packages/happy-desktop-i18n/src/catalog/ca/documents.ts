@@ -4,11 +4,14 @@ import type en from "../en/documents.js";
 export default translation<"ca", typeof en>()({
     document: "Document",
     todoList: "Llista de tasques",
+    artifact: "Artefacte",
     newDocumentDetail: "Escriviu plegats",
     newTodoListDetail: "Completeu-la plegats",
     untitledDocument: "Document sense títol",
     untitledTodoList: "Llista sense títol",
     untitledQuest: "Missió sense títol",
+    untitledArtifact: "Artefacte sense títol",
+    artifactGone: "Potser s’ha eliminat o ja no hi tens accés.",
     titleLabel: "Títol",
     changePicture: "Canvia la imatge",
     viewOnly: "Només lectura",
@@ -41,6 +44,13 @@ export default translation<"ca", typeof en>()({
             emptyRead: "Pregunta el que vulguis sobre aquesta missió.",
             steps: "Divideix aquesta missió en passos",
             status: "Resumeix com va aquesta missió",
+        },
+        artifact: {
+            emptyWrite: "Pregunta sobre aquest artefacte o demana que el canviïn per tu.",
+            emptyRead: "Pregunta el que vulguis sobre aquest artefacte.",
+            explain: "Explica aquest artefacte amb senzillesa",
+            changes: "Què ha canviat en l’última versió?",
+            improve: "Suggereix com millorar-lo",
         },
     },
 });

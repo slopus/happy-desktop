@@ -10,8 +10,10 @@ import { HappyAgentDocumentSurfacePage } from "../../src/pages/surfaces/HappyAge
 import { HappyAgentTodoSurfacePage } from "../../src/pages/surfaces/HappyAgentTodoSurfacePage";
 import { PersonOpenContext } from "../../src/PersonOpen";
 import { HappyAgentQuestCard } from "../../src/pages/quests/HappyAgentQuestCard";
+import { HappyAgentArtifactViewer } from "../../src/pages/artifacts/HappyAgentArtifactViewer";
 import { TaskLayout } from "../../src/TaskLayout";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
+import { labels, launchViewer, viewerHandlers } from "./HappyAgentArtifactsBlueprintPage";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
 export const componentNumber = "P-073";
@@ -75,6 +77,9 @@ const list = (readOnly: boolean) => (
     />
 );
 
+/** An artifact a task holds is not deleted or left by itself. */
+const { deletion: _deletion, onBack: _onBack, ...artifactHandlers } = viewerHandlers;
+
 const LONG_NAME =
     "Move every customer still on the old billing plan to the new one before the end of the quarter";
 
@@ -86,6 +91,7 @@ const KINDS = {
     document: { icon: "doc", titlePlaceholder: "Untitled document" },
     todoList: { icon: "tasks", titlePlaceholder: "Untitled list" },
     quest: { icon: "folder", titlePlaceholder: "Untitled quest" },
+    artifact: { icon: "spark", titlePlaceholder: "Untitled artifact" },
 } as const;
 
 export function HappyAgentTaskContentBlueprintPage() {
@@ -94,7 +100,7 @@ export function HappyAgentTaskContentBlueprintPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="What a task holds besides its conversation, a document, a todo list or a quest, as the main content of its page: its face and name, changed in place by whoever may edit it, the task's conversation beside it, and the view-only reading of it."
+            summary="What a task holds besides its conversation, a document, a todo list, a quest or an artifact, as the main content of its page: its face and name, changed in place by whoever may edit it, the task's conversation beside it, and the view-only reading of it."
             title="HappyAgentTaskContentPage"
         >
             <FullScreenSpecimen
@@ -239,6 +245,47 @@ export function HappyAgentTaskContentBlueprintPage() {
                     </HappyAgentTaskContentPage>
                 </FullScreenSpecimen>
             </PersonOpenContext>
+            <FullScreenSpecimen
+                detail="An artifact: its version history and file actions join the task's own header, and nothing deletes or shares it by itself."
+                label="Artifact"
+                number="09"
+                screen="09-artifact-1280x720"
+                window={WIDE}
+            >
+                <TaskLayout
+                    defaultSize={{ kind: "ratio", main: 2, side: 1 }}
+                    main={
+                        <HappyAgentArtifactViewer
+                            {...artifactHandlers}
+                            labels={labels}
+                            page={({ tools, content }) => (
+                                <HappyAgentTaskContentPage
+                                    {...editable}
+                                    {...KINDS.artifact}
+                                    actions={tools}
+                                    title="Launch post"
+                                >
+                                    {content}
+                                </HappyAgentTaskContentPage>
+                            )}
+                            viewer={launchViewer}
+                        />
+                    }
+                    onSideCollapsedChange={noop}
+                    side={
+                        <HappyAgentTaskContentChatEmpty
+                            onSuggestionChoose={noop}
+                            suggestions={[
+                                chat.artifact.explain,
+                                chat.artifact.changes,
+                                chat.artifact.improve,
+                            ]}
+                            suggestionsLabel={chat.suggestions}
+                            text={chat.artifact.emptyWrite}
+                        />
+                    }
+                />
+            </FullScreenSpecimen>
         </ComponentPage>
     );
 }

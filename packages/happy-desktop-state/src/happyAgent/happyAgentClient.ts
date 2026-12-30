@@ -1577,6 +1577,21 @@ export function happyAgentWorkspaceClientCreate(
             request,
             client: deps.client,
             sync: deps.connection.sync,
+            artifacts: {
+                client: deps.client,
+                memoryAccess: happyAgentArtifactMemoryAccessClientCreate(request),
+                personSeen: (userId) => {
+                    if (!disposed) workspace.artifacts().people().userNameRequest(userId);
+                },
+                ...(deps.artifactDocumentInline
+                    ? { documentInline: deps.artifactDocumentInline }
+                    : {}),
+                ...(deps.hostServices.taskArtifactSiteOpen
+                    ? {
+                          siteOpen: deps.hostServices.taskArtifactSiteOpen.bind(deps.hostServices),
+                      }
+                    : {}),
+            },
         }));
     };
     let cloudDevicesStore: HappyCloudDevicesStore | undefined;

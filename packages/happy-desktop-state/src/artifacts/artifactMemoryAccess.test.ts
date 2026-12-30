@@ -68,7 +68,7 @@ describe("the reader's grant", () => {
                 );
             return { grant: null };
         });
-        const id = "art 1" as HappyAgentArtifactId;
+        const id = { kind: "artifact", artifactId: "art 1" as HappyAgentArtifactId } as const;
         await expect(client.grantRead(id)).resolves.toBeNull();
         await expect(client.grantWrite(id, "write")).rejects.toMatchObject({
             message: "You may not write content here.",

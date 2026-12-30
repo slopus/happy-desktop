@@ -4,11 +4,14 @@ import type en from "../en/documents.js";
 export default translation<"fr", typeof en>()({
     document: "Document",
     todoList: "Liste de tâches",
+    artifact: "Artefact",
     newDocumentDetail: "Écrire à plusieurs",
     newTodoListDetail: "Cocher à plusieurs",
     untitledDocument: "Document sans titre",
     untitledTodoList: "Liste sans titre",
     untitledQuest: "Quête sans titre",
+    untitledArtifact: "Artefact sans titre",
+    artifactGone: "Il a peut-être été supprimé, ou vous n’y avez plus accès.",
     titleLabel: "Titre",
     changePicture: "Changer l’image",
     viewOnly: "Lecture seule",
@@ -42,6 +45,13 @@ export default translation<"fr", typeof en>()({
             emptyRead: "Posez n’importe quelle question sur cette quête.",
             steps: "Découpe cette quête en étapes",
             status: "Résume où en est cette quête",
+        },
+        artifact: {
+            emptyWrite: "Posez une question sur cet artefact ou faites-le modifier pour vous.",
+            emptyRead: "Posez n’importe quelle question sur cet artefact.",
+            explain: "Explique cet artefact simplement",
+            changes: "Qu’est-ce qui a changé dans la dernière version ?",
+            improve: "Propose des améliorations",
         },
     },
 });

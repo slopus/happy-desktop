@@ -4,11 +4,14 @@ import type en from "../en/documents.js";
 export default translation<"ja", typeof en>()({
     document: "ドキュメント",
     todoList: "ToDo リスト",
+    artifact: "アーティファクト",
     newDocumentDetail: "一緒に書く",
     newTodoListDetail: "一緒に完了する",
     untitledDocument: "無題のドキュメント",
     untitledTodoList: "無題のリスト",
     untitledQuest: "無題のクエスト",
+    untitledArtifact: "無題のアーティファクト",
+    artifactGone: "削除されたか、アクセスできなくなった可能性があります。",
     titleLabel: "タイトル",
     changePicture: "画像を変更",
     viewOnly: "閲覧のみ",
@@ -41,6 +44,13 @@ export default translation<"ja", typeof en>()({
             emptyRead: "このクエストについて何でも聞いてください。",
             steps: "このクエストを手順に分けて",
             status: "このクエストの現状を要約して",
+        },
+        artifact: {
+            emptyWrite: "このアーティファクトについて質問したり、変更を頼んだりできます。",
+            emptyRead: "このアーティファクトについて何でも聞いてください。",
+            explain: "このアーティファクトをわかりやすく説明して",
+            changes: "最新バージョンで何が変わった？",
+            improve: "改善点を提案して",
         },
     },
 });

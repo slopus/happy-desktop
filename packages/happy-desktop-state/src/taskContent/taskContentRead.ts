@@ -9,16 +9,26 @@ import { HAPPY_AGENT_QUESTS_FEATURE_FLAG } from "../quests/questRead.js";
  *
  * Only what every kind shares is here: which this app can show, and which the
  * server offers. What is in one, and how it is read and changed, is that
- * kind's own (`taskDocument.ts`, `taskTodoList.ts`). A quest has nothing in it
+ * kind's own (`taskDocument.ts`, `taskTodoList.ts`, `taskArtifact.ts`). A quest has nothing in it
  * to read: it is its task, opened as a quest.
  */
 
 /** Every kind this app can show, with the content format it reads and writes. */
-const FORMATS = { document: 1, todo_list: 1, quest: 1 } as const;
+const FORMATS = { document: 1, todo_list: 1, quest: 1, artifact: 1 } as const;
 export type HappyAgentTaskContentKind = keyof typeof FORMATS;
 
-/** The kinds a person makes on a New Tab. Agents make quests, whatever the server lists. */
-export type HappyAgentTaskContentMadeKind = Exclude<HappyAgentTaskContentKind, "quest">;
+/** The kinds only agents make, whatever the server lists. */
+const AGENT_MADE = ["quest", "artifact"] as const satisfies readonly HappyAgentTaskContentKind[];
+
+/** The kinds a person makes on a New Tab. */
+export type HappyAgentTaskContentMadeKind = Exclude<
+    HappyAgentTaskContentKind,
+    (typeof AGENT_MADE)[number]
+>;
+
+function made(kind: HappyAgentTaskContentKind): kind is HappyAgentTaskContentMadeKind {
+    return !(AGENT_MADE as readonly HappyAgentTaskContentKind[]).includes(kind);
+}
 
 /** What an open task holds, once it is known to be something this app can show. */
 export interface HappyAgentTaskContent {
@@ -58,6 +68,7 @@ const FLAGS: Readonly<Record<HappyAgentTaskContentKind, string>> = {
     document: "documents",
     todo_list: "documents",
     quest: HAPPY_AGENT_QUESTS_FEATURE_FLAG,
+    artifact: "task_artifacts",
 };
 
 function recordOf(value: unknown): Record<string, unknown> | undefined {
@@ -88,7 +99,7 @@ export function happyAgentTaskContentConfigRead(answer: unknown): HappyAgentTask
     const offered = listed.flatMap((entry) => {
         const offer = recordOf(entry);
         const kind = known(offer?.kind, offer?.format);
-        return kind === undefined || kind === "quest" || !shown.includes(kind) ? [] : [kind];
+        return kind === undefined || !made(kind) || !shown.includes(kind) ? [] : [kind];
     });
     return { shown, offered: [...new Set(offered)] };
 }

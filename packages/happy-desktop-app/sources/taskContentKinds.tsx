@@ -3,6 +3,8 @@ import {
     HAPPY_AGENT_TASK_UNNAMED,
     happyAgentEntityTile,
     happyAgentTaskContentRead,
+    happyAgentTaskContentShown,
+    type HappyAgentArtifactViewerStore,
     type HappyAgentTask,
     type HappyAgentTaskContent,
     type HappyAgentTaskContentKind,
@@ -25,6 +27,9 @@ import {
     HappyAgentTodoSurface,
 } from "./views/HappyAgentCollaborativeEditors";
 
+/** The task's own page around its content, with the content's own `tools` in its header. */
+export type TaskContentPage = (content: ReactNode, tools?: ReactNode) => ReactNode;
+
 /** What the view of a task's content is drawn with. */
 interface TaskContentViewProps {
     readonly task: HappyAgentTask;
@@ -37,6 +42,8 @@ interface TaskContentViewProps {
     /** Who the reader is to the others writing in it. */
     readonly user: DocumentEditorUser;
     readonly onLinkOpen: (url: string) => void;
+    /** Draws an artifact's viewer on `page`, with what the window around it supplies. */
+    readonly artifact: (store: HappyAgentArtifactViewerStore, page: TaskContentPage) => ReactNode;
 }
 
 /** One kind of content a task can hold: everything this app needs to know to show it. */
@@ -55,8 +62,8 @@ export interface TaskContentKindEntry {
         readonly text: string;
         readonly suggestions: readonly string[];
     };
-    /** The content itself, over its own store. */
-    readonly view: (props: TaskContentViewProps) => ReactNode;
+    /** The content itself, over its own store, put on the task's `page`. */
+    readonly view: (props: TaskContentViewProps, page: TaskContentPage) => ReactNode;
 }
 
 /** A kind a person makes on a New Tab. */
@@ -99,17 +106,18 @@ export const TASK_CONTENT_KINDS: Readonly<
                       suggestions: [words.summarize, words.questions, words.explain],
                   };
         },
-        view: (props) => (
-            <HappyAgentDocumentSurface
-                focusOnType={props.focusOnType}
-                onLinkOpen={props.onLinkOpen}
-                readOnly={props.readOnly}
-                store={props.contents.document(props.agentId)}
-                // The caret starts in a new one's title instead.
-                titled
-                user={props.user}
-            />
-        ),
+        view: (props, page) =>
+            page(
+                <HappyAgentDocumentSurface
+                    focusOnType={props.focusOnType}
+                    onLinkOpen={props.onLinkOpen}
+                    readOnly={props.readOnly}
+                    store={props.contents.document(props.agentId)}
+                    // The caret starts in a new one's title instead.
+                    titled
+                    user={props.user}
+                />,
+            ),
     },
     todo_list: {
         icon: "tasks",
@@ -131,14 +139,15 @@ export const TASK_CONTENT_KINDS: Readonly<
                   }
                 : { text: words.emptyRead, suggestions: [words.first, words.left] };
         },
-        view: (props) => (
-            <HappyAgentTodoSurface
-                backdrop="wallpaper"
-                focusOnType={props.focusOnType}
-                readOnly={props.readOnly}
-                store={props.contents.todoList(props.agentId)}
-            />
-        ),
+        view: (props, page) =>
+            page(
+                <HappyAgentTodoSurface
+                    backdrop="wallpaper"
+                    focusOnType={props.focusOnType}
+                    readOnly={props.readOnly}
+                    store={props.contents.todoList(props.agentId)}
+                />,
+            ),
     },
     // It has no content of its own to read: what it shows is its task's.
     quest: {
@@ -154,11 +163,11 @@ export const TASK_CONTENT_KINDS: Readonly<
                 ? { text: words.emptyWrite, suggestions: [words.steps, words.status] }
                 : { text: words.emptyRead, suggestions: [words.status] };
         },
-        view: ({ task }) => {
+        view: ({ task }, page) => {
             const { label, labelPlaceholder } = taskNameShown(task);
             const tile = task.avatar?.icon ? happyAgentEntityTile(task.avatar.icon) : undefined;
             const { owner } = task;
-            return (
+            return page(
                 <HappyAgentQuestCard
                     namePlaceholder={labelPlaceholder === true}
                     quest={{
@@ -169,9 +178,27 @@ export const TASK_CONTENT_KINDS: Readonly<
                             ? {}
                             : { owner: { userId: owner.userId, name: owner.name } }),
                     }}
-                />
+                />,
             );
         },
+    },
+    artifact: {
+        icon: "spark",
+        animation: "sparkles",
+        words: () => {
+            const words = t().documents;
+            return { label: words.artifact, untitled: words.untitledArtifact };
+        },
+        chat: (writable) => {
+            const words = t().documents.chat.artifact;
+            return writable
+                ? {
+                      text: words.emptyWrite,
+                      suggestions: [words.explain, words.changes, words.improve],
+                  }
+                : { text: words.emptyRead, suggestions: [words.explain, words.changes] };
+        },
+        view: (props, page) => props.artifact(props.contents.artifact(props.agentId), page),
     },
 };
 
@@ -225,19 +252,21 @@ function plainOf<Value extends object>(value: Value, shown: string, make: () => 
 
 /**
  * The tasks a server lists, as this window shows them: one of a kind the
- * server does not show is the plain task it also is.
+ * server does not show, or this app cannot, is the plain task it also is.
  */
 export function taskContentsShown<
     Listed extends {
         readonly tasks?: readonly HappyAgentTask[];
         readonly taskVisiting?: HappyAgentTask;
     },
->(listed: Listed, contents: Pick<HappyAgentTaskContentsSnapshot, "shown" | "loading">): Listed {
+>(
+    listed: Listed,
+    contents: Pick<HappyAgentTaskContentsSnapshot, "shown" | "loading" | "plain">,
+): Listed {
     if (contents.loading) return listed;
-    const shown = contents.shown.join();
+    const shown = `${contents.shown.join()}|${[...contents.plain].join()}`;
     const hidden = (task: HappyAgentTask): boolean =>
-        task.about !== undefined &&
-        !(contents.shown as readonly string[]).includes(task.about.kind);
+        task.about !== undefined && happyAgentTaskContentShown(task.about, contents) === undefined;
     const taskShown = (task: HappyAgentTask): HappyAgentTask =>
         hidden(task)
             ? plainOf(task, shown, () => {
@@ -271,6 +300,8 @@ export function HappyAgentTaskContentSurface(props: {
     readonly actions: ReactNode;
     readonly onRename: (name: string) => void;
     readonly onLinkOpen: (url: string) => void;
+    /** Draws an artifact's viewer on the page it is given. */
+    readonly artifact: TaskContentViewProps["artifact"];
 }) {
     const { content, contents, task, writable } = props;
     const { agentId } = content;
@@ -280,9 +311,18 @@ export function HappyAgentTaskContentSurface(props: {
     const failure = snapshot.failures.get(agentId);
     const unsaved = snapshot.unsaved.get(agentId);
     const tile = task.avatar?.icon ? happyAgentEntityTile(task.avatar.icon) : undefined;
-    return (
+    const page: TaskContentPage = (shown, tools) => (
         <HappyAgentTaskContentPage
-            actions={props.actions}
+            actions={
+                tools ? (
+                    <>
+                        {tools}
+                        {props.actions}
+                    </>
+                ) : (
+                    props.actions
+                )
+            }
             {...(failure === undefined
                 ? {}
                 : {
@@ -309,15 +349,20 @@ export function HappyAgentTaskContentSurface(props: {
                       },
                   })}
         >
-            {kind.view({
-                task,
-                contents,
-                agentId,
-                readOnly: !writable,
-                focusOnType: props.focusOnType,
-                user: props.user,
-                onLinkOpen: props.onLinkOpen,
-            })}
+            {shown}
         </HappyAgentTaskContentPage>
+    );
+    return kind.view(
+        {
+            task,
+            contents,
+            agentId,
+            readOnly: !writable,
+            focusOnType: props.focusOnType,
+            user: props.user,
+            onLinkOpen: props.onLinkOpen,
+            artifact: props.artifact,
+        },
+        page,
     );
 }

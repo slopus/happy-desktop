@@ -13,6 +13,29 @@ declare const happyAgentArtifactIdBrand: unique symbol;
 export type HappyAgentArtifactId = string & { readonly [happyAgentArtifactIdBrand]: true };
 
 /**
+ * Which artifact is meant: one of the catalog's, by its own ID, or the one a
+ * task holds, by the task's agent ID. The two kinds of ID share one alphabet
+ * and an artifact's can be chosen, so an ID alone never says which: what is
+ * kept, granted or addressed for an artifact is told apart by this, never by
+ * the `id` or `artifactId` an answer carries.
+ */
+export type HappyAgentArtifactRef =
+    | { readonly kind: "artifact"; readonly artifactId: HappyAgentArtifactId }
+    | { readonly kind: "taskArtifact"; readonly agentId: string };
+
+/** The artifact's own key among everything kept by artifact; no two artifacts share one. */
+export function happyAgentArtifactRefKey(ref: HappyAgentArtifactRef): string {
+    return ref.kind === "artifact" ? `artifact:${ref.artifactId}` : `task-artifact:${ref.agentId}`;
+}
+
+/** The route everything about the artifact is below. Neither root answers the other's IDs. */
+export function happyAgentArtifactRefPath(ref: HappyAgentArtifactRef): string {
+    return ref.kind === "artifact"
+        ? `v0/artifacts/${encodeURIComponent(ref.artifactId)}`
+        : `v0/task-artifacts/${encodeURIComponent(ref.agentId)}`;
+}
+
+/**
  * What an artifact is, which decides how it is shown. The daemon's set grows
  * with the product, so a type this build does not know arrives as `unknown`
  * and is shown as its files rather than refused.

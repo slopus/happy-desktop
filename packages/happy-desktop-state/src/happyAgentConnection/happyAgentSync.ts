@@ -90,6 +90,8 @@ export type HappyCloudEventType =
     /** A todo of a task's todo list was made or changed (`features.documents`). */
     | "todoList.todo.created"
     | "todoList.todo.updated"
+    /** The artifact a task holds has a new version (feature flag `task_artifacts`). */
+    | "taskArtifact.updated"
     | "sidebar.updated"
     | "widget.updated"
     | "stickers.updated"

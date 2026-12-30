@@ -88,9 +88,12 @@ export interface HappyAgentArtifactViewerProps {
     onMarkdownViewSelect: (view: HappyAgentArtifactMarkdownView) => void;
     /** Reads the next page of older versions. */
     onVersionsLoadMore: () => void;
-    onDeletionRequest: () => void;
-    onDeletionCancel: () => void;
-    onDeletionConfirm: () => void;
+    /** Deleting the artifact; absent, none is offered, as for one that is its task's to delete. */
+    deletion?: {
+        readonly onRequest: () => void;
+        readonly onCancel: () => void;
+        readonly onConfirm: () => void;
+    };
     /**
      * Saves one file of the version on screen. A link in the artifact to another
      * of its files lands here too: the file is the artifact's, and there is no
@@ -121,6 +124,13 @@ export interface HappyAgentArtifactViewerProps {
      * the viewer's content starts directly under it.
      */
     pane?: PaneHeaderChrome;
+    /**
+     * Draws the artifact as what a page of its owner's holds, a task's: under
+     * that page's header, which has the name, picture and sharing, and gets the
+     * `tools` of the version on screen. The viewer then has no header and no
+     * control over the artifact itself.
+     */
+    page?: (parts: { readonly tools: ReactNode; readonly content: ReactNode }) => ReactNode;
     /**
      * The host's isolated guest for an HTML version served as a site. Absent
      * where the host has none, in which case the viewer never holds a site.
@@ -418,7 +428,8 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
             />
         </>
     ) : null;
-    return (
+    const { page, deletion } = props;
+    const drawn = (
         <div
             className={["happy-agent-artifact-viewer", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="happy-agent-artifact-viewer"
@@ -437,7 +448,7 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
         >
             {artifact ? (
                 <>
-                    {props.pane ? (
+                    {page ? null : props.pane ? (
                         artifact.status === "active" ? (
                             <ArtifactLinkAndMore
                                 artifactId={artifact.id}
@@ -464,7 +475,7 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                     : {})}
                                 {...(memoryToggle ? { memory: memoryToggle } : {})}
                                 {...(props.icon ? { icon: props.icon } : {})}
-                                onDelete={props.onDeletionRequest}
+                                {...(deletion ? { onDelete: deletion.onRequest } : {})}
                                 pane={{
                                     chrome: props.pane,
                                     mark: artifactMark,
@@ -537,7 +548,7 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                                 : {})}
                                             {...(memoryToggle ? { memory: memoryToggle } : {})}
                                             {...(props.icon ? { icon: props.icon } : {})}
-                                            onDelete={props.onDeletionRequest}
+                                            {...(deletion ? { onDelete: deletion.onRequest } : {})}
                                         />
                                     ) : null}
                                 </>
@@ -648,18 +659,18 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                             onSubmit={renameShown.onSubmit}
                         />
                     )}
-                    {viewer.deletion.phase === "idle" ? null : (
+                    {viewer.deletion.phase === "idle" || !deletion ? null : (
                         <ArtifactDeleteDialog
                             deletion={viewer.deletion}
-                            onCancel={props.onDeletionCancel}
-                            onConfirm={props.onDeletionConfirm}
+                            onCancel={deletion.onCancel}
+                            onConfirm={deletion.onConfirm}
                             title={artifact.title}
                         />
                     )}
                 </>
             ) : (
                 <>
-                    {props.pane ? (
+                    {page ? null : props.pane ? (
                         <PaneHeader chrome={props.pane} label={words.artifact} />
                     ) : (
                         <ArtifactHeader
@@ -670,7 +681,9 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                     )}
                     {state.type === "missing" ? (
                         <EmptyState
-                            description={words.notFoundDescription}
+                            description={
+                                page ? t().documents.artifactGone : words.notFoundDescription
+                            }
                             icon="package"
                             size="panel"
                             title={words.notFoundTitle}
@@ -694,6 +707,53 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
             )}
         </div>
     );
+    if (!page) return drawn;
+    const tools =
+        artifact?.status === "active" ? (
+            <>
+                {artifactTools}
+                {memoryToggle ? (
+                    <MenuButton
+                        align="end"
+                        data-testid="happy-agent-artifact-more"
+                        icon="more"
+                        items={[memoryMenuItem(memoryToggle)]}
+                        label={words.moreActions}
+                        onSelect={memoryToggle.onToggle}
+                        overlay
+                        placement="below"
+                        size="small"
+                        variant="ghost"
+                    />
+                ) : null}
+                <Tooltip label={words.history} placement="bottom">
+                    <Button
+                        aria-label={words.history}
+                        aria-pressed={historyShown}
+                        data-testid="happy-agent-artifact-history-toggle"
+                        icon="history"
+                        iconOnly
+                        onClick={() => setHistoryShown(!historyShown)}
+                        size="small"
+                        variant={historyShown ? "secondary" : "ghost"}
+                    />
+                </Tooltip>
+            </>
+        ) : null;
+    return page({ tools, content: drawn });
+}
+
+/** The menu row that says, and changes, whether the app may change memory as the reader. */
+function memoryMenuItem(memory: { readonly allowed: boolean; readonly busy: boolean }): MenuItem {
+    return {
+        kind: "item",
+        id: MORE_MEMORY,
+        label: t().content.artifactViewer.canChangeMemory,
+        icon: "spark",
+        toggle: true,
+        checked: memory.allowed,
+        ...(memory.busy ? { disabled: true } : {}),
+    };
 }
 
 const MORE_LINK = "artifact-link";
@@ -741,7 +801,8 @@ function ArtifactLinkAndMore(props: {
         readonly editable?: boolean;
     };
     readonly deleting: boolean;
-    readonly onDelete: () => void;
+    /** Absent, deleting is not offered. */
+    readonly onDelete?: () => void;
     /**
      * Draws the controls as the pane's one header row instead, `…` first and
      * holding the pane's rows too, after the artifact's mark and name.
@@ -841,30 +902,23 @@ function ArtifactLinkAndMore(props: {
                   },
               ]
             : []),
-        ...(memory
+        ...(memory ? [memoryMenuItem(memory)] : []),
+        ...(props.onDelete &&
+        (link || shareOpen || history || rename || icon || onLiveOpen || memory)
+            ? [{ kind: "separator" as const }]
+            : []),
+        ...(props.onDelete
             ? [
                   {
                       kind: "item" as const,
-                      id: MORE_MEMORY,
-                      label: words.canChangeMemory,
-                      icon: "spark" as const,
-                      toggle: true,
-                      checked: memory.allowed,
-                      ...(memory.busy ? { disabled: true } : {}),
+                      id: MORE_DELETE,
+                      label: words.deleteEllipsis,
+                      icon: "trash" as const,
+                      danger: true,
+                      ...(props.deleting ? { disabled: true } : {}),
                   },
               ]
             : []),
-        ...(link || shareOpen || history || rename || icon || onLiveOpen || memory
-            ? [{ kind: "separator" as const }]
-            : []),
-        {
-            kind: "item" as const,
-            id: MORE_DELETE,
-            label: words.deleteEllipsis,
-            icon: "trash" as const,
-            danger: true,
-            ...(props.deleting ? { disabled: true } : {}),
-        },
     ];
     const select = (id: string) => {
         if (id === MORE_SHARE)
@@ -881,7 +935,7 @@ function ArtifactLinkAndMore(props: {
         else if (id === MORE_ICON_EDIT) icon?.onEdit?.();
         else if (id === MORE_LIVE_OPEN) onLiveOpen?.();
         else if (id === MORE_MEMORY) memory?.onToggle();
-        else if (id === MORE_DELETE) props.onDelete();
+        else if (id === MORE_DELETE) props.onDelete?.();
     };
     const linkButton = link ? (
         <Tooltip

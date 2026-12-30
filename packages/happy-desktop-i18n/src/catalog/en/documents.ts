@@ -1,14 +1,17 @@
 import { source } from "../../message.js";
 
-/** What a Happy Cloud task can hold: documents, todo lists and quests, and the conversation beside one. */
+/** What a Happy Cloud task can hold: documents, todo lists, quests and artifacts, and the conversation beside one. */
 export default source({
     document: "Document",
     todoList: "Todo list",
+    artifact: "Artifact",
     newDocumentDetail: "Write together",
     newTodoListDetail: "Tick off together",
     untitledDocument: "Untitled document",
     untitledTodoList: "Untitled list",
     untitledQuest: "Untitled quest",
+    untitledArtifact: "Untitled artifact",
+    artifactGone: "It may have been removed, or you may no longer have access to it.",
     titleLabel: "Title",
     changePicture: "Change picture",
     viewOnly: "View only",
@@ -41,6 +44,13 @@ export default source({
             emptyRead: "Ask anything about this quest.",
             steps: "Break this quest into steps",
             status: "Summarize where this quest stands",
+        },
+        artifact: {
+            emptyWrite: "Ask about this artifact, or have it changed for you.",
+            emptyRead: "Ask anything about this artifact.",
+            explain: "Explain this artifact simply",
+            changes: "What changed in the latest version?",
+            improve: "Suggest how to improve it",
         },
     },
 });

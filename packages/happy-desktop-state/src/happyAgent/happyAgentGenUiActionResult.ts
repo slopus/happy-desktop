@@ -1,4 +1,9 @@
-import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
+import {
+    happyAgentArtifactRefKey,
+    happyAgentArtifactRefPath,
+    type HappyAgentArtifactId,
+    type HappyAgentArtifactRef,
+} from "../artifacts/artifactTypes.js";
 import { t } from "happy-desktop-i18n";
 
 /** How an action went; an outcome type this build does not know reads as `unknown`. */
@@ -27,42 +32,69 @@ export interface HappyAgentGenUiToolCall {
 }
 
 /**
- * The card a Gen UI element is on: a version of a `gen_ui` artifact, or the
- * inline card a tool call showed and the server recorded with its result.
+ * The card a Gen UI element is on: a version of a `gen_ui` artifact of the
+ * catalog, a version of the one a task holds, named by the task's agent, or
+ * the inline card a tool call showed and the server recorded with its result.
  */
 export type HappyAgentGenUiCard =
     | {
           readonly artifactId: HappyAgentArtifactId;
           readonly version: number;
+          readonly taskArtifactId?: never;
+          readonly toolCall?: never;
+      }
+    | {
+          readonly taskArtifactId: string;
+          readonly version: number;
+          readonly artifactId?: never;
           readonly toolCall?: never;
       }
     | {
           readonly toolCall: HappyAgentGenUiToolCall;
           readonly artifactId?: never;
+          readonly taskArtifactId?: never;
           readonly version?: never;
       };
 
+type ArtifactCard = Exclude<HappyAgentGenUiCard, { readonly toolCall: HappyAgentGenUiToolCall }>;
+
+function cardArtifact(card: ArtifactCard): HappyAgentArtifactRef {
+    return card.taskArtifactId === undefined
+        ? { kind: "artifact", artifactId: card.artifactId }
+        : { kind: "taskArtifact", agentId: card.taskArtifactId };
+}
+
+/** The key of a card's own state; no two cards share one, whatever their IDs. */
+export function happyAgentGenUiCardKey(card: HappyAgentGenUiCard): string {
+    return card.toolCall
+        ? `call:${card.toolCall.agentId}/${card.toolCall.callId}`
+        : `${happyAgentArtifactRefKey(cardArtifact(card))}@${String(card.version)}`;
+}
+
 /** Whether two references name the same card. */
 export function happyAgentGenUiCardSame(left: HappyAgentGenUiCard, right: HappyAgentGenUiCard) {
-    return left.toolCall
-        ? right.toolCall !== undefined &&
-              left.toolCall.agentId === right.toolCall.agentId &&
-              left.toolCall.callId === right.toolCall.callId
-        : left.artifactId === right.artifactId && left.version === right.version;
+    return happyAgentGenUiCardKey(left) === happyAgentGenUiCardKey(right);
+}
+
+/** The route of the artifact version a card is. */
+export function happyAgentGenUiCardVersionPath(card: ArtifactCard): string {
+    return `${happyAgentArtifactRefPath(cardArtifact(card))}/versions/${String(card.version)}`;
 }
 
 /** The route a card's element actions are submitted to. */
 export function happyAgentGenUiCardActionsPath(card: HappyAgentGenUiCard): string {
     return card.toolCall
         ? `v0/agents/${encodeURIComponent(card.toolCall.agentId)}/tool-calls/${encodeURIComponent(card.toolCall.callId)}/actions`
-        : `v0/artifacts/${encodeURIComponent(card.artifactId)}/versions/${String(card.version)}/actions`;
+        : `${happyAgentGenUiCardVersionPath(card)}/actions`;
 }
 
 /** Only the card's own fields of `card`, which may carry more. */
 export function happyAgentGenUiCardOf(card: HappyAgentGenUiCard): HappyAgentGenUiCard {
-    return card.toolCall
-        ? { toolCall: { agentId: card.toolCall.agentId, callId: card.toolCall.callId } }
-        : { artifactId: card.artifactId, version: card.version };
+    if (card.toolCall)
+        return { toolCall: { agentId: card.toolCall.agentId, callId: card.toolCall.callId } };
+    return card.taskArtifactId === undefined
+        ? { artifactId: card.artifactId, version: card.version }
+        : { taskArtifactId: card.taskArtifactId, version: card.version };
 }
 
 /**
@@ -161,18 +193,32 @@ function approvalRead(value: unknown): HappyAgentGenUiComputeApproval | undefine
         : undefined;
 }
 
-/** The card a result names: `artifactId` and `version`, or `toolCall`, never both. */
+/**
+ * The card a result names: `version` with `artifactId` or `taskArtifactId`, or
+ * `toolCall`. One that names more than one of them names no card.
+ */
 function cardRead(result: Wire): HappyAgentGenUiCard | undefined {
-    const { artifactId, version } = result;
+    const { artifactId, taskArtifactId, version } = result;
     const toolCall = record(result.toolCall);
     if (toolCall) {
         const agentId = text(toolCall.agentId);
         const callId = text(toolCall.callId);
-        if (!agentId || !callId || artifactId !== undefined || version !== undefined)
+        if (
+            !agentId ||
+            !callId ||
+            artifactId !== undefined ||
+            taskArtifactId !== undefined ||
+            version !== undefined
+        )
             return undefined;
         return { toolCall: { agentId, callId } };
     }
-    if (!text(artifactId) || !Number.isInteger(version)) return undefined;
+    if ((result.toolCall ?? null) !== null || !Number.isInteger(version)) return undefined;
+    if (taskArtifactId !== undefined)
+        return text(taskArtifactId) && artifactId === undefined
+            ? { taskArtifactId: taskArtifactId as string, version: version as number }
+            : undefined;
+    if (!text(artifactId)) return undefined;
     return { artifactId: artifactId as HappyAgentArtifactId, version: version as number };
 }
 
