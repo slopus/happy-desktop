@@ -13,6 +13,8 @@ import type { GenUiActionHandler } from "../../genUi/GenUiRenderView";
 export interface GenUiInlineHost {
     readonly onAction: GenUiActionHandler;
     readonly actionsSupported: ReadonlySet<GenUiActionType>;
+    /** Actions this host would run for someone who may write where the card is held. */
+    readonly actionsViewOnly?: ReadonlySet<GenUiActionType>;
     /** Opens and saves a Happy Agent's `secret` forms. */
     readonly secrets?: GenUiSecretHost;
     /** Opens and saves `cluster_secret` forms, on a Happy Cloud server. */
@@ -32,6 +34,7 @@ export interface GenUiInlineHost {
 export function genUiArtifactHost(host: GenUiInlineHost) {
     return {
         actionsSupported: host.actionsSupported,
+        ...(host.actionsViewOnly ? { actionsViewOnly: host.actionsViewOnly } : {}),
         onAction: host.onAction,
         ...(host.secrets ? { secrets: host.secrets } : {}),
         ...(host.clusterSecrets ? { clusterSecrets: host.clusterSecrets } : {}),

@@ -4,11 +4,14 @@ import type en from "../en/documents.js";
 export default translation<"ko", typeof en>()({
     document: "문서",
     todoList: "할 일 목록",
+    artifact: "아티팩트",
     newDocumentDetail: "함께 작성하기",
     newTodoListDetail: "함께 완료하기",
     untitledDocument: "제목 없는 문서",
     untitledTodoList: "제목 없는 목록",
     untitledQuest: "제목 없는 퀘스트",
+    untitledArtifact: "제목 없는 아티팩트",
+    artifactGone: "삭제되었거나 더 이상 접근 권한이 없을 수 있어요.",
     titleLabel: "제목",
     changePicture: "사진 변경",
     viewOnly: "보기 전용",
@@ -41,6 +44,13 @@ export default translation<"ko", typeof en>()({
             emptyRead: "이 퀘스트에 대해 무엇이든 물어보세요.",
             steps: "이 퀘스트를 단계로 나눠 줘",
             status: "이 퀘스트의 진행 상황을 요약해 줘",
+        },
+        artifact: {
+            emptyWrite: "이 아티팩트에 대해 묻거나 대신 수정해 달라고 해 보세요.",
+            emptyRead: "이 아티팩트에 대해 무엇이든 물어보세요.",
+            explain: "이 아티팩트를 쉽게 설명해 줘",
+            changes: "최신 버전에서 무엇이 바뀌었어?",
+            improve: "개선할 점을 제안해 줘",
         },
     },
 });

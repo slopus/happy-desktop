@@ -56,6 +56,13 @@ export interface HappyAgentHostServices {
      */
     artifactSiteOpen?(artifactId: string, version: number): Promise<HappyAgentArtifactSiteOpening>;
     /**
+     * As `artifactSiteOpen`, for the HTML artifact the task of `agentId` holds.
+     * It is an opening of its own, never `artifactSiteOpen` with the agent's
+     * ID: an artifact can be given that ID, and the two must never share an
+     * origin, storage or a page's API.
+     */
+    taskArtifactSiteOpen?(agentId: string, version: number): Promise<HappyAgentArtifactSiteOpening>;
+    /**
      * Runs one numbered version of a vault's HTML artifact (a `.artifact`
      * file) as a live app and names its entry page's address, as
      * `artifactSiteOpen` does for a daemon artifact. A host without one shows

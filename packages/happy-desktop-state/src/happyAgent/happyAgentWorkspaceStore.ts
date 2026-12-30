@@ -1,11 +1,11 @@
 import { agentContextFilePathValid } from "happy-desktop-client";
 import {
     HAPPY_AGENT_TASK_UNNAMED,
-    happyAgentTaskContentRead,
     taskContentFormat,
     type HappyAgentTaskContent,
     type HappyAgentTaskContentMadeKind,
 } from "../taskContent/taskContentRead.js";
+import { happyAgentTaskContentShown } from "../taskContent/taskContents.js";
 import type {
     HappyMessagingForwarding,
     HappyMessagingReplying,
@@ -6914,19 +6914,9 @@ export function happyAgentWorkspaceStoreCreate(
     };
 
     const contents = client.taskContents();
-    /**
-     * What a task holds that is shown here. Until the server first says which
-     * kinds it shows, what its tasks say is believed.
-     */
-    const taskContentOf = (task: HappyAgentTask): HappyAgentTaskContent | undefined => {
-        const state = contents?.get();
-        const content = happyAgentTaskContentRead(task.about);
-        return state !== undefined &&
-            content !== undefined &&
-            (state.loading || state.shown.includes(content.kind))
-            ? content
-            : undefined;
-    };
+    /** What a task holds that is shown here. */
+    const taskContentOf = (task: HappyAgentTask): HappyAgentTaskContent | undefined =>
+        contents && happyAgentTaskContentShown(task.about, contents.get());
     const taskContentOpenOf = (
         owner: HappyAgentLayoutOwner | undefined,
     ): HappyAgentTaskContent | undefined =>

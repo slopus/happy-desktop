@@ -10,6 +10,7 @@ import { cuid2Create } from "../utils/cuid2Create.js";
 import {
     happyAgentGenUiActionResultRead,
     happyAgentGenUiCardActionsPath,
+    happyAgentGenUiCardKey,
     happyAgentGenUiCardOf,
     happyAgentGenUiCardSame,
     happyAgentGenUiConfirmationText,
@@ -201,9 +202,7 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
     let disposed = false;
 
     const keyOf = (source: HappyAgentGenUiSource, element: string) =>
-        source.toolCall
-            ? `${source.toolCall.agentId}/${source.toolCall.callId}#${element}`
-            : `${source.artifactId}@${String(source.version)}#${element}`;
+        `${happyAgentGenUiCardKey(source)}#${element}`;
     const localSet = (sub: Submission, outcome?: Result["outcome"]): void => {
         const key = keyOf(sub.source, sub.element);
         if (!outcome && !store.getState().has(key)) return;

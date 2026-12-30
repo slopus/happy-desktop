@@ -2,6 +2,7 @@ import { HappyAgentApiError, type HappyAgentClient } from "happy-desktop-client"
 import { UserError } from "../types.js";
 import {
     happyAgentGenUiCardActionsPath,
+    happyAgentGenUiCardVersionPath,
     type HappyAgentGenUiCard,
 } from "./happyAgentGenUiActionResult.js";
 import type { HappyAgentGenUiActionResultsStore } from "./happyAgentGenUiActionResultsStore.js";
@@ -324,7 +325,7 @@ export function happyAgentGenUiClusterActionsCreate(deps: {
         try {
             request = await deps.request(
                 "GET",
-                `v0/artifacts/${encodeURIComponent(source.artifactId)}/versions/${String(source.version)}/files/${SECRET_REQUEST_FILE}`,
+                `${happyAgentGenUiCardVersionPath(source)}/files/${SECRET_REQUEST_FILE}`,
             );
         } catch (error) {
             if (error instanceof UserError && error.code === "not_found")
@@ -412,8 +413,10 @@ export function happyAgentGenUiDaemonActionsCreate(deps: {
     return {
         backend: "happyAgent",
         async secretFormOpen(source, element, secretId) {
-            // A Happy Agent records no inline cards: only an artifact's form is saved here.
-            if (source.toolCall) throw new UserError(t().desktop.genUi.daemonTooOld, "unsupported");
+            // A Happy Agent records no inline cards, and its tasks hold no
+            // artifacts: only a catalog artifact's form is saved here.
+            if (source.artifactId === undefined)
+                throw new UserError(t().desktop.genUi.daemonTooOld, "unsupported");
             let secret: HappyAgentSecret | undefined;
             if (secretId !== undefined)
                 try {

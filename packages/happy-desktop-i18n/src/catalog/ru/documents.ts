@@ -4,11 +4,14 @@ import type en from "../en/documents.js";
 export default translation<"ru", typeof en>()({
     document: "Документ",
     todoList: "Список дел",
+    artifact: "Артефакт",
     newDocumentDetail: "Писать вместе",
     newTodoListDetail: "Отмечать вместе",
     untitledDocument: "Документ без названия",
     untitledTodoList: "Список без названия",
     untitledQuest: "Квест без названия",
+    untitledArtifact: "Артефакт без названия",
+    artifactGone: "Возможно, он удалён или у вас больше нет к нему доступа.",
     titleLabel: "Название",
     changePicture: "Изменить картинку",
     viewOnly: "Только просмотр",
@@ -41,6 +44,13 @@ export default translation<"ru", typeof en>()({
             emptyRead: "Спросите что угодно об этом квесте.",
             steps: "Разбей этот квест на шаги",
             status: "Подведи итог: как продвигается этот квест",
+        },
+        artifact: {
+            emptyWrite: "Спросите об этом артефакте или попросите изменить его за вас.",
+            emptyRead: "Спросите что угодно об этом артефакте.",
+            explain: "Объясни этот артефакт простыми словами",
+            changes: "Что изменилось в последней версии?",
+            improve: "Предложи, как его улучшить",
         },
     },
 });

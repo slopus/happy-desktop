@@ -640,6 +640,9 @@ export function Composer(props: ComposerProps) {
         textareaEl.current = element;
         const targetWindow = element?.ownerDocument.defaultView;
         if (!element || !targetWindow) return;
+        // One drawn anew with a draft already in it, as when its chat moves to
+        // the side pane, is typed on from the end rather than from the start.
+        element.setSelectionRange(element.value.length, element.value.length);
         const blockSize = element.style.getPropertyValue("block-size");
         const blockSizePriority = element.style.getPropertyPriority("block-size");
         const fieldSizing = element.style.getPropertyValue("field-sizing");

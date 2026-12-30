@@ -44,6 +44,7 @@ import {
     type HappyAgentArtifactFile,
     type HappyAgentArtifactId,
     type HappyAgentArtifactLive,
+    type HappyAgentArtifactRef,
     type HappyAgentArtifactVersion,
     type HappyAgentCollaborativeArtifactType,
 } from "./artifactTypes.js";
@@ -214,7 +215,10 @@ export type HappyAgentArtifactViewerArtifact =
     | { readonly type: "error"; readonly error: UserError };
 
 export interface HappyAgentArtifactViewerSnapshot {
-    /** The artifact the viewer is open on; absent until navigation names one. */
+    /**
+     * The catalog artifact the viewer is open on; absent until navigation
+     * names one, and always for the one a task holds.
+     */
     readonly artifactId?: HappyAgentArtifactId;
     readonly artifact: HappyAgentArtifactViewerArtifact;
     /** The history, newest first; empty for a deleted artifact, which serves none. */
@@ -250,7 +254,7 @@ export interface HappyAgentArtifactViewerStore {
      * Owner input: the artifact navigation opened, or none, and the numbered
      * version it named when it named one. Without a version the viewer follows
      * the latest; with one it opens on that version, as if the reader had
-     * picked it from the history.
+     * picked it from the history. A task's viewer opens no other.
      */
     artifactOpen(artifactId: HappyAgentArtifactId | undefined, version?: number): void;
     /** Shows one numbered version; the latest number follows the latest again. */
@@ -291,20 +295,32 @@ export interface HappyAgentArtifactViewerStore {
     [Symbol.dispose](): void;
 }
 
+/** What of the client reads one artifact's versions and files. */
+export type HappyAgentArtifactReadClient = Pick<
+    HappyAgentClient,
+    | "getArtifact"
+    | "listArtifactVersions"
+    | "getArtifactVersion"
+    | "getArtifactFile"
+    | "artifactFileUrl"
+    | "artifactPreviewUrl"
+    | "endpoint"
+>;
+
 export interface HappyAgentArtifactViewerDeps {
-    readonly client: Pick<
-        HappyAgentClient,
-        | "getArtifact"
-        | "listArtifactVersions"
-        | "getArtifactVersion"
-        | "getArtifactFile"
-        | "artifactFileUrl"
-        | "artifactPreviewUrl"
-        | "endpoint"
-        | "deleteArtifact"
-        | "updateArtifact"
-    >;
+    readonly client: HappyAgentArtifactReadClient &
+        // Absent for an artifact that is not deleted or renamed by itself.
+        Partial<Pick<HappyAgentClient, "deleteArtifact" | "updateArtifact">>;
     readonly sync: HappyAgentSync;
+    /**
+     * The agent of the task whose own artifact this viewer shows, and no
+     * other, from the start. `client`, `sync` and `siteOpen` are then that
+     * artifact's: they take the agent's ID, and never reach the catalog.
+     * Absent, the viewer shows the catalog's artifacts, one after another.
+     */
+    readonly taskAgentId?: string;
+    /** The server says there is no such artifact for this reader, or no longer; a task's alone. */
+    readonly gone?: () => void;
     /** Whether this host renders a document of this media type inline. */
     readonly documentInline?: (mimeType: string) => boolean;
     /**
@@ -313,7 +329,7 @@ export interface HappyAgentArtifactViewerDeps {
      * preview that says which of those it is.
      */
     readonly siteOpen?: (
-        artifactId: HappyAgentArtifactId,
+        artifactId: string,
         version: number,
     ) => Promise<HappyAgentArtifactSiteOpening>;
     /** Reports who the artifact and its history credit, so the people among them can be named. */
@@ -392,6 +408,14 @@ export function happyAgentArtifactViewerStoreCreate(
 ): HappyAgentArtifactViewerStore {
     const listeners = new Set<() => void>();
     let snapshot = snapshotEmpty();
+    /** Which artifact is open: what every request, grant and event is about. */
+    let open: HappyAgentArtifactRef | undefined =
+        deps.taskAgentId === undefined
+            ? undefined
+            : { kind: "taskArtifact", agentId: deps.taskAgentId };
+    /** Its ID, on the routes and in the events of its own kind. */
+    const openId = (): string | undefined =>
+        open?.kind === "taskArtifact" ? open.agentId : open?.artifactId;
     let following: AbortController | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     /** Everything read for the open artifact; aborted when another is opened. */
@@ -425,8 +449,14 @@ export function happyAgentArtifactViewerStoreCreate(
     let memoryAnswered = false;
     let memorySaving = false;
     let memoryError: UserError | undefined;
-    /** How the artifact's picture is addressed; the viewer draws no cover. */
-    const links = happyAgentArtifactLinksCreate(deps.client, false);
+    /**
+     * How the artifact's picture is addressed; the viewer draws no cover. A
+     * task's artifact has none: the picture is the task's own.
+     */
+    const links =
+        deps.taskAgentId === undefined
+            ? happyAgentArtifactLinksCreate(deps.client, false)
+            : undefined;
 
     const publish = (next: Partial<HappyAgentArtifactViewerSnapshot>): void => {
         snapshot = { ...snapshot, ...next };
@@ -478,14 +508,14 @@ export function happyAgentArtifactViewerStoreCreate(
      */
     const memoryGrantLoad = (): void => {
         const client = deps.memoryAccess;
-        const artifactId = snapshot.artifactId;
-        if (!client || artifactId === undefined || memoryGrantReading || memoryUnavailable) return;
+        const artifact = open;
+        if (!client || artifact === undefined || memoryGrantReading || memoryUnavailable) return;
         memoryGrantReading = true;
         const signal = opened.signal;
         const answers = memoryAnswers;
         void happyAgentSyncRead(
             signal,
-            () => client.grantRead(artifactId, signal),
+            () => client.grantRead(artifact, signal),
             (error) => {
                 const status =
                     error instanceof HappyCloudRequestRefusal || error instanceof HappyAgentApiError
@@ -521,8 +551,8 @@ export function happyAgentArtifactViewerStoreCreate(
     const memoryAnswer = (answer: HappyAgentArtifactMemoryAccessLevel | "revoke"): void => {
         const client = deps.memoryAccess;
         const access = snapshot.memoryAccess;
-        const artifactId = snapshot.artifactId;
-        if (disposed || !client || artifactId === undefined || access.phase !== "ready") return;
+        const artifact = open;
+        if (disposed || !client || artifact === undefined || access.phase !== "ready") return;
         if (memorySaving) return;
         const signal = opened.signal;
         memorySaving = true;
@@ -530,8 +560,8 @@ export function happyAgentArtifactViewerStoreCreate(
         memoryAccessPublish();
         const sent =
             answer === "revoke"
-                ? client.grantRevoke(artifactId).then(() => null)
-                : client.grantWrite(artifactId, answer);
+                ? client.grantRevoke(artifact).then(() => null)
+                : client.grantWrite(artifact, answer);
         void sent.then(
             (grant) => {
                 if (signal.aborted) return;
@@ -557,7 +587,7 @@ export function happyAgentArtifactViewerStoreCreate(
     };
 
     const fileLink = (
-        artifactId: HappyAgentArtifactId,
+        artifactId: string,
         number: number,
         file: HappyAgentArtifactFile,
     ): HappyAgentArtifactFileLink => ({
@@ -566,7 +596,7 @@ export function happyAgentArtifactViewerStoreCreate(
     });
 
     const fileText = async (
-        artifactId: HappyAgentArtifactId,
+        artifactId: string,
         number: number,
         path: string,
         signal: AbortSignal,
@@ -582,12 +612,12 @@ export function happyAgentArtifactViewerStoreCreate(
      * reads on its own.
      */
     const markdownBefore = async (
+        id: string,
         artifact: HappyAgentArtifact,
         number: number,
         signal: AbortSignal,
     ): Promise<HappyAgentArtifactMarkdownBefore | undefined> => {
         if (!happyAgentArtifactMarkdownDiffOffered(artifact.type, number)) return undefined;
-        const id = artifact.id;
         const previous = number - 1;
         try {
             const version =
@@ -613,11 +643,12 @@ export function happyAgentArtifactViewerStoreCreate(
 
     /** Reads what one version shows, by the artifact's type. */
     const contentOf = async (
+        of: HappyAgentArtifactRef,
         artifact: HappyAgentArtifact,
         version: HappyAgentArtifactVersion,
         signal: AbortSignal,
     ): Promise<HappyAgentArtifactContent> => {
-        const id = artifact.id;
+        const id = of.kind === "artifact" ? of.artifactId : of.agentId;
         const number = version.number;
         if (happyAgentArtifactCollaborative(artifact.type))
             return { type: "collaborative", kind: artifact.type };
@@ -629,7 +660,7 @@ export function happyAgentArtifactViewerStoreCreate(
             case "markdown": {
                 const [{ data }, before] = await Promise.all([
                     fileText(id, number, version.entry.path, signal),
-                    markdownBefore(artifact, number, signal),
+                    markdownBefore(id, artifact, number, signal),
                 ]);
                 return {
                     type: "markdown",
@@ -748,11 +779,19 @@ export function happyAgentArtifactViewerStoreCreate(
                 return {
                     type: "gen_ui",
                     source: {
-                        artifactId: id,
+                        ...(of.kind === "artifact"
+                            ? { artifactId: of.artifactId }
+                            : { taskArtifactId: of.agentId }),
                         version: number,
-                        origin: version.createdBy.kind === "agent",
+                        // What is done on a card a task holds is told to that
+                        // task's agent, whichever agent wrote the version.
+                        origin: of.kind === "taskArtifact" || version.createdBy.kind === "agent",
                         originAgentId:
-                            version.createdBy.kind === "agent" ? version.createdBy.agentId : null,
+                            of.kind === "taskArtifact"
+                                ? of.agentId
+                                : version.createdBy.kind === "agent"
+                                  ? version.createdBy.agentId
+                                  : null,
                         ...(version.createdBy.kind === "agent" &&
                         version.createdBy.reviewedBaseRevision !== undefined
                             ? { reviewedBaseRevision: version.createdBy.reviewedBaseRevision }
@@ -798,7 +837,9 @@ export function happyAgentArtifactViewerStoreCreate(
      */
     const contentLoad = (): void => {
         const state = snapshot.artifact;
-        if (state.type !== "ready") return;
+        const of = open;
+        const id = openId();
+        if (state.type !== "ready" || of === undefined || id === undefined) return;
         const artifact = state.value;
         if (artifact.status === "deleted") {
             contentRead?.controller.abort();
@@ -822,16 +863,14 @@ export function happyAgentArtifactViewerStoreCreate(
             const version =
                 held ??
                 happyAgentArtifactVersionProject(
-                    (await deps.client.getArtifactVersion(artifact.id, number, { signal })).version,
+                    (await deps.client.getArtifactVersion(id, number, { signal })).version,
                 );
             if (signal.aborted) return;
             publish({
                 version,
-                files: version.live
-                    ? []
-                    : version.files.map((file) => fileLink(artifact.id, number, file)),
+                files: version.live ? [] : version.files.map((file) => fileLink(id, number, file)),
             });
-            const content = await contentOf(artifact, version, signal);
+            const content = await contentOf(of, artifact, version, signal);
             if (signal.aborted) return;
             contentNumber = number;
             // Decided once, as the viewer opens, and never again while it stays
@@ -846,6 +885,7 @@ export function happyAgentArtifactViewerStoreCreate(
             .catch((error: unknown) => {
                 if (signal.aborted) return;
                 publish({ content: { type: "error", error: happyAgentUserError(error) } });
+                accessCheck(error);
             })
             .finally(() => {
                 if (contentRead?.controller === controller) contentRead = undefined;
@@ -853,7 +893,7 @@ export function happyAgentArtifactViewerStoreCreate(
     };
 
     /** Reads the newest page of the history, keeping older pages already read. */
-    const versionsLoad = (artifactId: HappyAgentArtifactId): void => {
+    const versionsLoad = (artifactId: string): void => {
         const signal = opened.signal;
         publish({ versionsLoading: true });
         void deps.client
@@ -870,11 +910,13 @@ export function happyAgentArtifactViewerStoreCreate(
                         versionsHasMore: versionsCursor !== null,
                     });
                 },
-                () => {
+                (error: unknown) => {
                     // A deleted artifact serves no history, and a failed read is
                     // retried by the next reconcile; the viewer still shows the
                     // version it can read.
-                    if (!signal.aborted) publish({ versionsLoading: false });
+                    if (signal.aborted) return;
+                    publish({ versionsLoading: false });
+                    accessCheck(error);
                 },
             );
     };
@@ -894,9 +936,53 @@ export function happyAgentArtifactViewerStoreCreate(
         });
     };
 
+    /** Nothing of the open artifact is held, asked for or answered any more. */
+    const forget = (): void => {
+        opened.abort();
+        opened = new AbortController();
+        contentRead = undefined;
+        contentNumber = undefined;
+        versionsCursor = null;
+        deletionMutationId = undefined;
+        markdownViewSettled = false;
+        memoryGrant = undefined;
+        memoryGrantReading = false;
+        memoryUnavailable = false;
+        memoryAnswered = false;
+        memorySaving = false;
+        memoryError = undefined;
+        inlineRelease();
+    };
+
+    /**
+     * The server has no such artifact for this reader. A catalog one is said
+     * to be missing. A task's was theirs to read until now and no longer is,
+     * so everything read of it goes with it.
+     */
+    const missing = (): void => {
+        if (open?.kind !== "taskArtifact") {
+            publish({ artifact: { type: "missing" } });
+            return;
+        }
+        forget();
+        snapshot = { ...snapshotEmpty(), artifact: { type: "missing" } };
+        for (const listener of listeners) listener();
+        deps.gone?.();
+    };
+
+    /** A version or file of a task's artifact was not there: asks whether the artifact still is. */
+    const accessCheck = (error: unknown): void => {
+        const id = openId();
+        if (open?.kind !== "taskArtifact" || id === undefined || !notFound(error)) return;
+        const signal = opened.signal;
+        deps.client.getArtifact(id, { signal }).catch((refusal: unknown) => {
+            if (!signal.aborted && notFound(refusal)) missing();
+        });
+    };
+
     /** Reads the open artifact and its history again; its content only if the version moved. */
     const reconcile = (): void => {
-        const artifactId = snapshot.artifactId;
+        const artifactId = openId();
         if (artifactId === undefined || following === undefined) return;
         const signal = opened.signal;
         void deps.client.getArtifact(artifactId, { signal }).then(
@@ -916,7 +1002,7 @@ export function happyAgentArtifactViewerStoreCreate(
             (error: unknown) => {
                 if (signal.aborted) return;
                 if (notFound(error)) {
-                    publish({ artifact: { type: "missing" } });
+                    missing();
                     return;
                 }
                 if (snapshot.artifact.type !== "ready")
@@ -926,7 +1012,7 @@ export function happyAgentArtifactViewerStoreCreate(
     };
 
     const eventApply = (event: HappyAgentArtifactEvent): void => {
-        const artifactId = snapshot.artifactId;
+        const artifactId = openId();
         if (artifactId === undefined) return;
         if (event.type === "created") {
             if (event.artifact.id !== artifactId || snapshot.artifact.type === "ready") return;
@@ -1012,7 +1098,7 @@ export function happyAgentArtifactViewerStoreCreate(
     };
 
     const markdownViewSelect = (view: HappyAgentArtifactMarkdownView): void => {
-        if (disposed || snapshot.artifactId === undefined) return;
+        if (disposed || open === undefined) return;
         markdownViewSettled = true;
         if (view !== snapshot.markdownView) publish({ markdownView: view });
     };
@@ -1032,25 +1118,13 @@ export function happyAgentArtifactViewerStoreCreate(
             };
         },
         artifactOpen(artifactId, version) {
-            if (disposed) return;
+            if (disposed || deps.taskAgentId !== undefined) return;
             if (artifactId === snapshot.artifactId) {
                 if (version !== undefined && artifactId !== undefined) versionSelect(version);
                 return;
             }
-            opened.abort();
-            opened = new AbortController();
-            contentRead = undefined;
-            contentNumber = undefined;
-            versionsCursor = null;
-            deletionMutationId = undefined;
-            markdownViewSettled = false;
-            memoryGrant = undefined;
-            memoryGrantReading = false;
-            memoryUnavailable = false;
-            memoryAnswered = false;
-            memorySaving = false;
-            memoryError = undefined;
-            inlineRelease();
+            forget();
+            open = artifactId === undefined ? undefined : { kind: "artifact", artifactId };
             snapshot = snapshotEmpty(artifactId, version);
             for (const listener of listeners) listener();
             reconcile();
@@ -1059,7 +1133,7 @@ export function happyAgentArtifactViewerStoreCreate(
         versionSelect,
         markdownViewSelect,
         versionsNextLoad() {
-            const artifactId = snapshot.artifactId;
+            const artifactId = openId();
             if (
                 disposed ||
                 artifactId === undefined ||
@@ -1096,6 +1170,7 @@ export function happyAgentArtifactViewerStoreCreate(
         deletionRequest() {
             if (
                 disposed ||
+                deps.client.deleteArtifact === undefined ||
                 snapshot.artifact.type !== "ready" ||
                 snapshot.artifact.value.status !== "active" ||
                 snapshot.deletion.phase !== "idle"
@@ -1116,11 +1191,13 @@ export function happyAgentArtifactViewerStoreCreate(
                 (snapshot.deletion.phase !== "confirming" && snapshot.deletion.phase !== "failed")
             )
                 return;
+            const { client } = deps;
+            if (client.deleteArtifact === undefined) return;
             const artifact = snapshot.artifact.value;
             const mutationId = (deletionMutationId ??= globalThis.crypto.randomUUID());
             const signal = opened.signal;
             publish({ deletion: { phase: "pending" } });
-            void deps.client
+            void client
                 .deleteArtifact(artifact.id, { ifMatch: artifact.version, mutationId, signal })
                 .then(
                     (response) => {
@@ -1147,6 +1224,7 @@ export function happyAgentArtifactViewerStoreCreate(
         renameOpen() {
             if (
                 disposed ||
+                deps.client.updateArtifact === undefined ||
                 snapshot.artifact.type !== "ready" ||
                 snapshot.artifact.value.status !== "active" ||
                 !happyAgentArtifactCollaborative(snapshot.artifact.value.type) ||
@@ -1170,6 +1248,8 @@ export function happyAgentArtifactViewerStoreCreate(
                 (snapshot.rename.phase !== "editing" && snapshot.rename.phase !== "failed")
             )
                 return;
+            const { client } = deps;
+            if (client.updateArtifact === undefined) return;
             const artifact = snapshot.artifact.value;
             if (name === artifact.title) {
                 publish({ rename: RENAME_CLOSED });
@@ -1181,7 +1261,7 @@ export function happyAgentArtifactViewerStoreCreate(
             renameMutationId = { title: name, id: mutationId };
             const signal = opened.signal;
             publish({ rename: { phase: "pending" } });
-            void deps.client
+            void client
                 .updateArtifact(
                     artifact.id,
                     { title: name, mutationId },

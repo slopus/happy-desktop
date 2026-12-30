@@ -51,9 +51,7 @@ const labels: HappyAgentArtifactLabels = {
 };
 
 const viewerHandlers = {
-    onDeletionCancel: noop,
-    onDeletionConfirm: noop,
-    onDeletionRequest: noop,
+    deletion: { onRequest: noop, onCancel: noop, onConfirm: noop },
     onFileDownload: noop,
     onVersionSelect: noop,
     onMarkdownViewSelect: noop,

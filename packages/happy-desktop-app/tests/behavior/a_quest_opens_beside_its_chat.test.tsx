@@ -164,6 +164,7 @@ function view(first: HappyAgentTask) {
             offered: [],
             unsaved: new Map(),
             failures: new Map(),
+            plain: new Set(),
             revision: 0,
         }),
         document: () => {

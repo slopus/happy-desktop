@@ -799,6 +799,7 @@ import {
     taskContentKindOf,
     taskNameSaid,
     taskContentsShown,
+    type TaskContentPage,
     taskNameShown,
 } from "./taskContentKinds";
 import {
@@ -5364,6 +5365,7 @@ const TASK_CONTENTS_NONE: HappyAgentTaskContentsSnapshot = {
     offered: [],
     unsaved: new Map(),
     failures: new Map(),
+    plain: new Set(),
     revision: 0,
 };
 const taskContentsNone = () => TASK_CONTENTS_NONE;
@@ -5916,6 +5918,16 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         taskContentsStore?.get ?? taskContentsNone,
     );
     const active = addressed && taskContentsShown(addressed, taskContents);
+    // The same for the sidebar that lists every server in one column.
+    const directoryShown =
+        active && active !== addressed
+            ? {
+                  ...directory,
+                  happyAgents: directory.happyAgents.map((entry) =>
+                      entry === addressed ? active : entry,
+                  ),
+              }
+            : directory;
     const viewerId = happyAgentOwnerAuthor.id;
     const activeAvailability = active ? happyAgentEntryAvailability(active) : undefined;
     const addressedProject =
@@ -7307,7 +7319,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         const collapsed = sidebarCollapse.collapsed;
         const projectsId = happyAgentSectionId(happyAgent.id);
         const sections = happyAgentSections(
-            directory,
+            directoryShown,
             titleShimmerEnabled,
             projectsVisibility,
             attention,
@@ -7472,7 +7484,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       : sidebarLayoutShown.sections),
                   // Other machines keep the sections they always had.
                   ...happyAgentSections(
-                      directory,
+                      directoryShown,
                       titleShimmerEnabled,
                       projectsVisibility,
                       attention,
@@ -7499,7 +7511,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   ...messagingSections(messaging),
                   ...sectionsVoiceFocused(
                       happyAgentSections(
-                          directory,
+                          directoryShown,
                           titleShimmerEnabled,
                           projectsVisibility,
                           attention,
@@ -7522,7 +7534,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       ),
                       sidebarCollapse.collapsed,
                       voiceFocus,
-                      directory,
+                      directoryShown,
                   ),
               ];
     // Badges and form summaries ask about every row, including rows in folders
@@ -11124,7 +11136,7 @@ interface HappyAgentPaletteSubject {
     /** Whether a new task can be made on this machine right now. */
     taskCreateAvailable: boolean;
     /** Whether the server shows what its tasks hold. */
-    taskContents: Pick<HappyAgentTaskContentsSnapshot, "shown" | "loading">;
+    taskContents: Pick<HappyAgentTaskContentsSnapshot, "shown" | "loading" | "plain">;
     updateReady?: { readonly action: "refresh" | "restart"; readonly version?: string };
     workspace?: HappyAgentWorkspaceStore;
     /** The machine's Surfaces, which a typed query searches by name and by open todo. */
@@ -12361,9 +12373,11 @@ function HappyAgentArtifactViewerSurface(props: {
             entities={entities}
             labels={props.labels}
             onBack={props.onClose}
-            onDeletionCancel={store.deletionCancel}
-            onDeletionConfirm={store.deletionConfirm}
-            onDeletionRequest={store.deletionRequest}
+            deletion={{
+                onRequest: store.deletionRequest,
+                onCancel: store.deletionCancel,
+                onConfirm: store.deletionConfirm,
+            }}
             {...artifactIconProps(props.artifacts, shown)}
             onFileDownload={(link) => {
                 void fileDownload(link.file.path, { type: "url", url: link.url }).catch(
@@ -13389,9 +13403,21 @@ function useGenUiMachine() {
     };
 }
 
-/** The Gen UI host of an artifact viewer, which has no conversation to send to. */
-function useGenUiViewerHost() {
-    return genUiInlineHostCreate({ ...useGenUiMachine(), linkOpen: openExternalLink });
+/**
+ * The Gen UI host of an artifact viewer. A catalog artifact has no
+ * conversation to send a `message` to; one a task holds has the task's, and
+ * offers nothing to submit to who may not write to that task.
+ */
+function useGenUiViewerHost(task?: {
+    readonly writable: boolean;
+    readonly messageSend?: ((text: string) => Promise<void>) | undefined;
+}) {
+    return genUiInlineHostCreate({
+        ...useGenUiMachine(),
+        linkOpen: openExternalLink,
+        ...(task ? { writable: task.writable } : {}),
+        ...(task?.messageSend ? { messageSend: task.messageSend } : {}),
+    });
 }
 
 function HappyAgentArtifactPanelViewerSurface(props: {
@@ -13431,9 +13457,11 @@ function HappyAgentArtifactPanelViewerSurface(props: {
             {...(props.entities ? { entities: props.entities } : {})}
             {...(props.onFileLinkOpen ? { onFileLinkOpen: props.onFileLinkOpen } : {})}
             labels={artifactLabels(props.places, people, peopleStore)}
-            onDeletionCancel={store.deletionCancel}
-            onDeletionConfirm={store.deletionConfirm}
-            onDeletionRequest={store.deletionRequest}
+            deletion={{
+                onRequest: store.deletionRequest,
+                onCancel: store.deletionCancel,
+                onConfirm: store.deletionConfirm,
+            }}
             {...artifactIconProps(props.artifacts, shown)}
             onFileDownload={(link) => {
                 void fileDownload(link.file.path, { type: "url", url: link.url }).catch(
@@ -13472,6 +13500,70 @@ function HappyAgentArtifactPanelViewerSurface(props: {
                 : {})}
             tab
             viewer={shown}
+        />
+    );
+}
+
+/**
+ * The artifact a task holds, on the task's page: the catalog's viewer without
+ * the controls that are over an artifact itself. `page` puts it under the
+ * task's own header.
+ */
+function HappyAgentTaskArtifactSurface(props: {
+    store: HappyAgentArtifactViewerStore;
+    page: TaskContentPage;
+    artifacts: HappyAgentArtifacts;
+    /** Where a screenshot or recording of its page goes. */
+    capture: NonNullable<BrowserPanelProps["capture"]>;
+    entities: MessageReferences;
+    onFileLinkOpen: FileLinkOpenHandler;
+    artifactPage?: HtmlPreviewRenderer;
+    places: HappyAgentArtifactPlaces;
+    /** Whether the reader may change what the task holds. */
+    writable: boolean;
+    /** Sends a card's message to the task's conversation; absent for who may not write to it. */
+    messageSend?: (text: string) => Promise<void>;
+}) {
+    const { store } = props;
+    const genUiViewerHost = useGenUiViewerHost({
+        writable: props.writable,
+        messageSend: props.messageSend,
+    });
+    const peopleStore = props.artifacts.people();
+    const people = useSyncExternalStore(peopleStore.subscribe, peopleStore.get, peopleStore.get);
+    const viewer = useSyncExternalStore(store.subscribe, store.get, store.get);
+    return (
+        <HappyAgentArtifactViewer
+            capture={props.capture}
+            entities={props.entities}
+            genUi={genUiViewerHost}
+            // The server never says where a task's artifact was written, since
+            // this task's readers may not see that place: only who is said.
+            labels={{
+                ...artifactLabels(props.places, people, peopleStore),
+                source: () => undefined,
+            }}
+            memoryAccess={{
+                onAllow: store.memoryAccessAllow,
+                onDecline: store.memoryAccessDecline,
+                onRevoke: store.memoryAccessRevoke,
+                onErrorDismiss: store.memoryAccessErrorDismiss,
+            }}
+            onFileDownload={(link) => {
+                void fileDownload(link.file.path, { type: "url", url: link.url }).catch(
+                    () => undefined,
+                );
+            }}
+            onFileImageCopy={(link) => imageCopy(link.url)}
+            onFileLinkOpen={props.onFileLinkOpen}
+            onMarkdownViewSelect={store.markdownViewSelect}
+            onVersionSelect={store.versionSelect}
+            onVersionsLoadMore={store.versionsNextLoad}
+            page={({ tools, content }) => props.page(content, tools)}
+            {...(props.artifactPage ? { renderPage: props.artifactPage } : {})}
+            // The server takes no consent from who may not write to the task,
+            // so there is none to ask them for.
+            viewer={props.writable ? viewer : { ...viewer, memoryAccess: { phase: "none" } }}
         />
     );
 }
@@ -13813,9 +13905,11 @@ function HappyAgentArtifactTabSurface(props: {
             {...(props.entities ? { entities: props.entities } : {})}
             {...(props.onFileLinkOpen ? { onFileLinkOpen: props.onFileLinkOpen } : {})}
             labels={artifactLabels(props.places, people, peopleStore)}
-            onDeletionCancel={store.deletionCancel}
-            onDeletionConfirm={store.deletionConfirm}
-            onDeletionRequest={store.deletionRequest}
+            deletion={{
+                onRequest: store.deletionRequest,
+                onCancel: store.deletionCancel,
+                onConfirm: store.deletionConfirm,
+            }}
             {...artifactIconProps(props.artifacts, shown)}
             onFileDownload={(link) => {
                 void fileDownload(link.file.path, { type: "url", url: link.url }).catch(
@@ -17409,6 +17503,19 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             {openTaskPrivateBar}
         </>
     );
+    /** What a card the task holds sends to the task's conversation, which then comes into view. */
+    const taskCardMessageSend =
+        taskOwnAgentId !== undefined &&
+        taskContentWritable &&
+        !conversationReadOnly &&
+        connectionRefusal === undefined &&
+        props.restarting !== true
+            ? async (text: string) => {
+                  if (!happyAgentOnline()) throw new UserError(t().app.errors.offlineTryAgain);
+                  await props.workspace.messageSend(taskOwnAgentId, text);
+                  props.workspace.panel.taskSideConversationShow();
+              }
+            : undefined;
     /** What the open task holds, as main shows it. */
     const taskContentPage =
         taskContent !== undefined &&
@@ -17420,6 +17527,32 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                   content: (
                       <HappyAgentTaskContentSurface
                           actions={taskHeaderPeople}
+                          artifact={(store, page) =>
+                              props.artifacts ? (
+                                  <HappyAgentTaskArtifactSurface
+                                      {...(props.artifactPage
+                                          ? { artifactPage: props.artifactPage }
+                                          : {})}
+                                      artifacts={props.artifacts}
+                                      capture={conversationPageCapture(props.workspace)}
+                                      entities={documentEntities}
+                                      onFileLinkOpen={documentFileLinkOpen}
+                                      page={page}
+                                      // A task open here names its agent, joined or not.
+                                      places={{
+                                          ...artifactPlaces,
+                                          tasks: tasksOpenable(workspace.list),
+                                      }}
+                                      store={store}
+                                      writable={taskContentWritable}
+                                      {...(taskCardMessageSend
+                                          ? { messageSend: taskCardMessageSend }
+                                          : {})}
+                                  />
+                              ) : (
+                                  page(null)
+                              )
+                          }
                           content={taskContent}
                           contents={props.taskContents}
                           // The open chat's composer is the place to type instead.

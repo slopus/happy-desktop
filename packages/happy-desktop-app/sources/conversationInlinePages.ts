@@ -92,6 +92,13 @@ export function conversationInlinePagesCreate(input: {
  * served on the kind of server that stores it.
  */
 export function genUiInlineHostCreate(input: {
+    /**
+     * False for who may read what holds the card but not write to it: the
+     * server refuses what they would submit on it, so nothing that submits is
+     * offered, and its button says they may only view. A plugin's button then
+     * only opens its page.
+     */
+    readonly writable?: boolean;
     readonly messageSend?: (text: string) => Promise<void>;
     readonly linkOpen: (url: string) => void;
     readonly happyLinkOpen?: (url: string) => void;
@@ -106,22 +113,27 @@ export function genUiInlineHostCreate(input: {
     readonly handbook?: GenUiInlineHost["handbook"];
     readonly teamComputers?: GenUiTeamComputersHost;
 }): GenUiInlineHost {
-    const messageSend = input.messageSend;
+    const writable = input.writable !== false;
+    const messageSend = writable ? input.messageSend : undefined;
     const supported: GenUiAction["type"][] = ["open", "copy", "team_computers"];
     if (input.settingsLinks?.has(GEN_UI_BILLING_SETTINGS_PAGE)) supported.push("billing");
-    if (messageSend) supported.push("message");
     if (input.pluginOpen) supported.push("plugin");
     if (input.computerLinkOpen) supported.push("open_link");
-    if (input.secrets) supported.push("secret");
-    if (input.clusterSecrets) supported.push("cluster_secret");
-    if (input.handbook) supported.push("handbook_apply");
+    // Only what has a conversation says who may write to it, so a reader's
+    // `message` is refused for being a reader, never for having nowhere to go.
+    const submitting: GenUiAction["type"][] = [];
+    if (messageSend || !writable) submitting.push("message");
+    if (input.secrets) submitting.push("secret");
+    if (input.clusterSecrets) submitting.push("cluster_secret");
+    if (input.handbook) submitting.push("handbook_apply");
     return {
-        actionsSupported: new Set(supported),
+        actionsSupported: new Set(writable ? [...supported, ...submitting] : supported),
+        ...(writable ? {} : { actionsViewOnly: new Set(submitting) }),
         ...(input.secrets ? { secrets: input.secrets } : {}),
         ...(input.clusterSecrets ? { clusterSecrets: input.clusterSecrets } : {}),
         ...(input.handbook ? { handbook: input.handbook } : {}),
         ...(input.teamComputers ? { teamComputers: input.teamComputers } : {}),
-        ...(input.pluginOpen && input.plugins ? { plugins: input.plugins } : {}),
+        ...(writable && input.pluginOpen && input.plugins ? { plugins: input.plugins } : {}),
         ...(input.results ? { results: input.results } : {}),
         onAction: async (_elementKey, action) => {
             switch (action.type) {

@@ -3,7 +3,7 @@ import { HappyCloudRequestRefusal } from "../happyAgent/happyAgentProviderCreden
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import { UserError } from "../types.js";
 import { happyAgentArtifactHtmlMetaRead } from "./artifactPageMode.js";
-import type { HappyAgentArtifactId } from "./artifactTypes.js";
+import { happyAgentArtifactRefPath, type HappyAgentArtifactRef } from "./artifactTypes.js";
 import { t } from "happy-desktop-i18n";
 
 /**
@@ -37,23 +37,24 @@ export interface HappyAgentArtifactMemoryGrant {
 
 /**
  * The reader's consent for an artifact app to use memory as them, on the
- * cluster's `/v0/artifacts/:id/memory-access`. Only the reader's own client
+ * cluster's `/v0/artifacts/:id/memory-access`, or `/v0/task-artifacts/:id/memory-access`
+ * for a task's. Only the reader's own client
  * reaches this route: a page's calls are forwarded below `/api/` only, so a
  * page can never grant itself anything.
  */
 export interface HappyAgentArtifactMemoryAccessClient {
     /** What the reader let the app do, or `null` when they never answered or took it back. */
     grantRead(
-        artifactId: HappyAgentArtifactId,
+        artifact: HappyAgentArtifactRef,
         signal?: AbortSignal,
     ): Promise<HappyAgentArtifactMemoryGrant | null>;
     /** Records the reader's answer for the artifact. */
     grantWrite(
-        artifactId: HappyAgentArtifactId,
+        artifact: HappyAgentArtifactRef,
         access: HappyAgentArtifactMemoryAccessLevel,
     ): Promise<HappyAgentArtifactMemoryGrant>;
     /** Takes back what the reader let the app do. */
-    grantRevoke(artifactId: HappyAgentArtifactId): Promise<void>;
+    grantRevoke(artifact: HappyAgentArtifactRef): Promise<void>;
 }
 
 function recordOf(value: unknown): Record<string, unknown> | undefined {
@@ -90,17 +91,17 @@ function refusal(error: unknown): UserError {
 export function happyAgentArtifactMemoryAccessClientCreate(
     request: HappyCloudRequest,
 ): HappyAgentArtifactMemoryAccessClient {
-    const path = (artifactId: HappyAgentArtifactId): string =>
-        `v0/artifacts/${encodeURIComponent(artifactId)}/memory-access`;
+    const path = (artifact: HappyAgentArtifactRef): string =>
+        `${happyAgentArtifactRefPath(artifact)}/memory-access`;
     return {
-        async grantRead(artifactId, signal) {
-            const answer = await request("GET", path(artifactId), undefined, undefined, signal);
+        async grantRead(artifact, signal) {
+            const answer = await request("GET", path(artifact), undefined, undefined, signal);
             return happyAgentArtifactMemoryGrantRead(answer);
         },
-        async grantWrite(artifactId, access) {
+        async grantWrite(artifact, access) {
             let answer: unknown;
             try {
-                answer = await request("PUT", path(artifactId), { access });
+                answer = await request("PUT", path(artifact), { access });
             } catch (error) {
                 throw refusal(error);
             }
@@ -108,9 +109,9 @@ export function happyAgentArtifactMemoryAccessClientCreate(
             if (grant === null) throw new UserError(t().desktop.general.answerUnreadable);
             return grant;
         },
-        async grantRevoke(artifactId) {
+        async grantRevoke(artifact) {
             try {
-                await request("DELETE", path(artifactId));
+                await request("DELETE", path(artifact));
             } catch (error) {
                 throw refusal(error);
             }

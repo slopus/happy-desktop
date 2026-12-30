@@ -389,9 +389,10 @@ export {
     type HappyAgentTaskContentKind,
     type HappyAgentTaskContentMadeKind,
 } from "./taskContent/taskContentRead.js";
-export type {
-    HappyAgentTaskContents,
-    HappyAgentTaskContentsSnapshot,
+export {
+    happyAgentTaskContentShown,
+    type HappyAgentTaskContents,
+    type HappyAgentTaskContentsSnapshot,
 } from "./taskContent/taskContents.js";
 export type {
     SpaceCatalogSnapshot,

@@ -180,7 +180,7 @@ export interface HappyAgentArtifactsDeps {
     readonly documentInline?: (mimeType: string) => boolean;
     /** Serves an HTML version as a live site, where the host has a guest to show it in. */
     readonly siteOpen?: (
-        artifactId: HappyAgentArtifactId,
+        artifactId: string,
         version: number,
     ) => Promise<HappyAgentArtifactSiteOpening>;
     /** The person opened an artifact (`opened`). */

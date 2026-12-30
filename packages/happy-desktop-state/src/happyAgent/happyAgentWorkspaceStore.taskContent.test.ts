@@ -106,6 +106,7 @@ async function open(...featureFlags: string[]) {
         request: (() => Promise.reject(new Error("A quest has no content to read"))) as never,
         client: { endpoint: "http://cloud.test", getUsers: () => Promise.reject(new Error()) },
         sync: inert() as never,
+        artifacts: { client: inert() as never },
         configFollow: (listener) => {
             listener({
                 featureFlags,

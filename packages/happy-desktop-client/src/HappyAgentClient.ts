@@ -3694,6 +3694,80 @@ export class HappyAgentClient {
         return endpointUrl(this.#endpoint, artifactFilePath(artifactId, version, path));
     }
 
+    // The artifact a Happy Cloud task holds, named by the task's agent. Its routes answer in the
+    // catalog's shapes and never for a catalog artifact, and a version's `artifactId` and the
+    // artifact's `id` are the agent's ID there: what was asked for says whose artifact it is.
+
+    /** `GET /v0/task-artifacts/:agentId` */
+    async getTaskArtifact(agentId: Cuid2, options: RequestOptions = {}): Promise<ArtifactResponse> {
+        return await this.#json({
+            method: "GET",
+            path: taskArtifactPath(agentId),
+            signal: options.signal,
+        });
+    }
+
+    /** `GET /v0/task-artifacts/:agentId/versions` — newest first. */
+    async listTaskArtifactVersions(
+        agentId: Cuid2,
+        query: ArtifactVersionListQuery = {},
+        options: RequestOptions = {},
+    ): Promise<ArtifactVersionListResponse> {
+        return await this.#json({
+            method: "GET",
+            path: `${taskArtifactPath(agentId)}/versions`,
+            query: { ...query },
+            signal: options.signal,
+        });
+    }
+
+    /** `GET /v0/task-artifacts/:agentId/versions/:number` */
+    async getTaskArtifactVersion(
+        agentId: Cuid2,
+        version: ArtifactVersionSelector,
+        options: RequestOptions = {},
+    ): Promise<ArtifactVersionResponse> {
+        return await this.#json({
+            method: "GET",
+            path: `${taskArtifactPath(agentId)}/versions/${String(version)}`,
+            signal: options.signal,
+        });
+    }
+
+    /** `GET /v0/task-artifacts/:agentId/versions/:number/files/*path` */
+    async getTaskArtifactFile(
+        agentId: Cuid2,
+        version: ArtifactVersionSelector,
+        path: ArtifactPath,
+        options: ArtifactFileRequestOptions = {},
+    ): Promise<ArtifactFileContent | null> {
+        return await this.#fileContent(
+            taskArtifactFilePath(agentId, version, "files", path),
+            options,
+        );
+    }
+
+    /** The URL of a file of a task's artifact, read as `artifactFileUrl`'s is. */
+    taskArtifactFileUrl(
+        agentId: Cuid2,
+        version: ArtifactVersionSelector,
+        path: ArtifactPath,
+    ): string {
+        return endpointUrl(this.#endpoint, taskArtifactFilePath(agentId, version, "files", path));
+    }
+
+    /** The URL of a file's still preview in a task's artifact, read as `artifactPreviewUrl`'s is. */
+    taskArtifactPreviewUrl(
+        agentId: Cuid2,
+        version: ArtifactVersionSelector,
+        path: ArtifactPath,
+    ): string {
+        return endpointUrl(
+            this.#endpoint,
+            taskArtifactFilePath(agentId, version, "previews", path),
+        );
+    }
+
     /**
      * `GET /v0/artifacts/:artifactId/versions/:number/previews/*path` — the still WebP preview of
      * one file with a `preview`; `null` when `ifNoneMatch` still matches.
@@ -5641,6 +5715,20 @@ function artifactPreviewPath(
 ): string {
     const encoded = path.split("/").map(encodeURIComponent).join("/");
     return `${artifactVersionPath(artifactId, version)}/previews/${encoded}`;
+}
+
+function taskArtifactPath(agentId: Cuid2): string {
+    return `v0/task-artifacts/${encodeURIComponent(agentId)}`;
+}
+
+function taskArtifactFilePath(
+    agentId: Cuid2,
+    version: ArtifactVersionSelector,
+    kind: "files" | "previews",
+    path: ArtifactPath,
+): string {
+    const encoded = path.split("/").map(encodeURIComponent).join("/");
+    return `${taskArtifactPath(agentId)}/versions/${String(version)}/${kind}/${encoded}`;
 }
 
 /** Where a connection serves a vault's files: `/v0/vaults` on Happy Cloud, its Surface elsewhere. */

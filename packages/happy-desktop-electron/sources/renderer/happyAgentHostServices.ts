@@ -141,6 +141,22 @@ async function artifactSiteOpen(
     );
 }
 
+/**
+ * Asks the app to serve one version of the artifact a task holds, by the
+ * task's agent, on a route of its own: `/artifact-site` would take the agent's
+ * ID for a catalog artifact's and give the page that artifact's origin. An app
+ * without the route says it is outdated, and the page is shown static.
+ */
+async function taskArtifactSiteOpen(
+    baseUrl: string,
+    agentId: string,
+    version: number,
+): Promise<HappyAgentArtifactSiteOpening> {
+    return await siteOpening(
+        serviceUrl(baseUrl, "/task-artifact-site", { agentId, version: String(version) }),
+    );
+}
+
 /** Asks the app to run one version of a vault's `.artifact` file as an app, as `artifactSiteOpen` does a site. */
 async function vaultAppOpen(
     baseUrl: string,
@@ -325,6 +341,8 @@ export function happyAgentHostServicesCreate(
             ? {
                   artifactSiteOpen: (artifactId: string, version: number) =>
                       artifactSiteOpen(baseUrl, artifactId, version),
+                  taskArtifactSiteOpen: (agentId: string, version: number) =>
+                      taskArtifactSiteOpen(baseUrl, agentId, version),
                   vaultAppOpen: (surfaceId: string, fileId: string, version: number) =>
                       vaultAppOpen(baseUrl, surfaceId, fileId, version),
               }
