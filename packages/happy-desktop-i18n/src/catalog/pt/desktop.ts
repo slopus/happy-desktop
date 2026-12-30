@@ -304,9 +304,10 @@ export default translation<"pt", typeof en>()({
         folderGone: "Essa pasta não existe mais.",
         privateSecurity:
             "Uma página privada não pode ser um documento de segurança, e um documento de segurança não pode ser movido para sua pasta privada.",
-        securityRemoveOwner: "Só um proprietário pode remover um documento de segurança.",
-        securityToggleOwner:
-            "Só um proprietário pode tornar uma página um documento de segurança ou deixar de torná-la.",
+        securityRemoveNeeds:
+            "Para remover um documento de segurança, é preciso a permissão para alterar documentos de segurança.",
+        securityToggleNeeds:
+            "Para tornar uma página um documento de segurança, ou para que deixe de ser, é preciso a permissão para alterar documentos de segurança.",
         crossesPrivacy:
             "Páginas privadas continuam privadas: nada passa entre sua pasta privada e o manual da equipe.",
         privateRoot: "Sua pasta privada não pode ser renomeada, movida nem excluída.",

@@ -311,9 +311,10 @@ export default translation<"ca", typeof en>()({
         folderGone: "Aquesta carpeta ja no existeix.",
         privateSecurity:
             "Una pàgina privada no pot ser un document de seguretat, i un document de seguretat no es pot moure a la carpeta privada.",
-        securityRemoveOwner: "Només un propietari pot eliminar un document de seguretat.",
-        securityToggleOwner:
-            "Només un propietari pot convertir una pàgina en document de seguretat o deixar que ho sigui.",
+        securityRemoveNeeds:
+            "Per eliminar un document de seguretat cal el permís per canviar documents de seguretat.",
+        securityToggleNeeds:
+            "Per convertir una pàgina en document de seguretat, o deixar que ho sigui, cal el permís per canviar documents de seguretat.",
         crossesPrivacy:
             "Les pàgines privades continuen sent privades: no es mou res entre la carpeta privada i el manual de l'equip.",
         privateRoot: "La carpeta privada no es pot canviar de nom, moure ni eliminar.",

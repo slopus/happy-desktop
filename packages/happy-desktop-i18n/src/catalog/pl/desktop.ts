@@ -304,9 +304,10 @@ export default translation<"pl", typeof en>()({
         folderGone: "Ten folder już nie istnieje.",
         privateSecurity:
             "Prywatna strona nie może być dokumentem bezpieczeństwa, a dokumentu bezpieczeństwa nie można przenieść do folderu prywatnego.",
-        securityRemoveOwner: "Tylko właściciel może usunąć dokument bezpieczeństwa.",
-        securityToggleOwner:
-            "Tylko właściciel może uczynić stronę dokumentem bezpieczeństwa lub cofnąć ten status.",
+        securityRemoveNeeds:
+            "Usunięcie dokumentu zabezpieczeń wymaga uprawnienia do zmieniania dokumentów zabezpieczeń.",
+        securityToggleNeeds:
+            "Uczynienie strony dokumentem zabezpieczeń lub cofnięcie tego statusu wymaga uprawnienia do zmieniania dokumentów zabezpieczeń.",
         crossesPrivacy:
             "Prywatne strony pozostają prywatne: nic nie przechodzi między folderem prywatnym a podręcznikiem zespołu.",
         privateRoot: "Folderu prywatnego nie można zmienić nazwy, przenieść ani usunąć.",

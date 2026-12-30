@@ -538,7 +538,9 @@ it("keeps security pages an owner's to flag, write and remove", async () => {
     ).rejects.toMatchObject({ status: 403 });
 
     expect(await handbook.itemRemove(DEPLOYS)).toBe(false);
-    expect(handbook.get().failure?.message).toBe("Only an owner can remove a security document.");
+    expect(handbook.get().failure?.message).toBe(
+        "Removing a security document needs the permission to change security documents.",
+    );
     expect(cluster.calls.some((call) => call.path.endsWith("/remove"))).toBe(false);
 });
 
@@ -566,7 +568,7 @@ it("never flags a private page, and explains the security budget", async () => {
     handbook.securityUpdate(DEPLOYS, true);
     await settled(handbook, () => handbook.get().edits.get(DEPLOYS)?.error?.code === "forbidden");
     expect(handbook.get().edits.get(DEPLOYS)?.error?.message).toBe(
-        "Only an owner can make a page a security document or stop it being one.",
+        "Making a page a security document, or stopping it being one, needs the permission to change security documents.",
     );
 
     // Too long to publish at once: refused, and the page stays as it was.
