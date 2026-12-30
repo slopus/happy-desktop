@@ -298,7 +298,11 @@ function discoveryRead(answer: unknown): {
         mode: body?.mode === "search" || body?.mode === "import" ? body.mode : null,
         items: (Array.isArray(body?.items) ? body.items : []).flatMap((entry) => {
             const item = itemRead(entry);
-            return item ? [item] : [];
+            if (!item) return [];
+            // A run that stopped settles nothing more: what it was still checking can be imported.
+            return status === "failed" && item.result.kind === "checking"
+                ? [{ ...item, result: { kind: "available" } }]
+                : [item];
         }),
         scopes: scopesRead(body),
         missing: Array.isArray(body?.missing)
@@ -539,7 +543,11 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
                           (entry) => !snapshot.items.some((item) => item.id === entry.id),
                       ),
                   ]
-                : read.items;
+                : // The server clears its items as a look is asked for, and writes what it finds at
+                  // once: until then, or if it stops before, the last look's findings stay listed.
+                  read.mode === "search" && read.status !== "done" && read.items.length === 0
+                  ? snapshot.items
+                  : read.items;
         const items = itemsReconcile(snapshot.items, merged);
         // An import's items are only what was chosen: the search's choices stand.
         let picks = snapshot.picks;

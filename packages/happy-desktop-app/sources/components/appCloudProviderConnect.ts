@@ -205,6 +205,27 @@ type DiscoveredConnected = Omit<CloudOnboardingDiscoveredItem, "state"> & {
     readonly accountId: string;
 };
 
+/**
+ * Whether a finding is this credential: the one its import made or found kept,
+ * or one the server says was imported from the same place on this computer.
+ */
+function discoveredIsCredential(
+    item: HappyAgentInferenceDiscoveryItem,
+    computerId: string | undefined,
+    credential: HappyAgentCloudCredential,
+): boolean {
+    const { result } = item;
+    return (
+        ((result.kind === "imported" || result.kind === "duplicate") &&
+            credential.id === result.credentialId) ||
+        (credential.vendor === item.provider &&
+            credential.importedFrom !== undefined &&
+            credential.importedFrom.computerId === computerId &&
+            credential.importedFrom.sourceKind === item.origin &&
+            credential.importedFrom.sourceDetail === item.source)
+    );
+}
+
 /** Where a finding stands, and its own Import; nothing for one the server cannot take. */
 function discoveredState(
     item: HappyAgentInferenceDiscoveryItem,
@@ -254,8 +275,7 @@ function discoveredItems(
 ): readonly (CloudOnboardingDiscoveredItem | DiscoveredConnected)[] {
     return snapshot.items.flatMap(
         (item): (CloudOnboardingDiscoveredItem | DiscoveredConnected)[] => {
-            const result = item.result;
-            if (result.kind === "unsupported") return [];
+            if (item.result.kind === "unsupported") return [];
             const name = happyAgentInferenceDiscoveryName(item);
             const base = {
                 id: item.id,
@@ -267,21 +287,41 @@ function discoveredItems(
             // The account takes this line's place the moment the rows list it,
             // whichever of the two answers arrives first: the server says where
             // each credential was imported from.
-            const account = listed.find(
-                ({ credential }) =>
-                    ((result.kind === "imported" || result.kind === "duplicate") &&
-                        credential.id === result.credentialId) ||
-                    (credential.vendor === item.provider &&
-                        credential.importedFrom !== undefined &&
-                        credential.importedFrom.computerId === snapshot.computerId &&
-                        credential.importedFrom.sourceKind === item.origin &&
-                        credential.importedFrom.sourceDetail === item.source),
+            const account = listed.find(({ credential }) =>
+                discoveredIsCredential(item, snapshot.computerId, credential),
             );
             if (account) return [{ ...base, accountId: account.accountId }];
             const state = discoveredState(item, snapshot, store);
             return state ? [{ ...base, state }] : [];
         },
     );
+}
+
+/**
+ * A provider's row while the gates are read again for an account just imported:
+ * the finding's own row tells how that goes, so this one, which nobody pressed,
+ * stays as it was.
+ */
+function discoveredChecking(
+    row: CloudOnboardingProviderRow,
+    providers: HappyAgentCloudProvidersSnapshot | undefined,
+    snapshot: HappyAgentInferenceDiscoverySnapshot,
+): CloudOnboardingProviderRow {
+    if (!row.checking || row.id === "plugin" || row.id === "custom") return row;
+    const vendors = ROW_VENDORS[row.id];
+    const saved = (providers?.connections ?? [])
+        .flatMap((connection) => connection.credentials ?? [])
+        .filter(
+            (credential) => vendors.includes(credential.vendor) && credentialListed(credential),
+        );
+    const imported = saved.every((credential) =>
+        snapshot.items.some((item) =>
+            discoveredIsCredential(item, snapshot.computerId, credential),
+        ),
+    );
+    if (saved.length === 0 || !imported) return row;
+    const { checking: _checking, offer: _offer, ...quiet } = row;
+    return quiet;
 }
 
 /** This computer, where the app runs it itself: looked at once it is connected. */
@@ -293,7 +333,8 @@ interface AppDiscoverComputer {
 
 /**
  * What stands before what a look found: this computer to connect, a look that
- * cannot be, failed, or is about to start. Nothing once its findings count.
+ * cannot be, failed, or is about to start. Nothing once its findings count,
+ * and nothing for an import of them: that is said in their own rows.
  */
 function discoverBefore(
     snapshot: HappyAgentInferenceDiscoverySnapshot,
@@ -335,6 +376,7 @@ function discoverBefore(
             kind: "unavailable",
             reason: snapshot.accessDenied === "scope" ? "scope" : "unavailable",
         };
+    if (snapshot.mode === "import" && snapshot.items.length > 0) return undefined;
     if (
         snapshot.status === "failed" ||
         (snapshot.error && snapshot.status !== "running" && snapshot.status !== "waiting")
@@ -421,8 +463,7 @@ export function appCloudDiscovered(
 } {
     if (!snapshot || !store) return { rows };
     const before = discoverBefore(snapshot, store, source, computer, auto);
-    if (before) return { rows, discover: before };
-    if (snapshot.status === "unavailable") return { rows };
+    if (snapshot.status === "unavailable") return { rows, ...(before ? { discover: before } : {}) };
     // Only what the rows show: a finding whose account they leave out keeps its own line.
     const shownAccounts = new Set(rows.flatMap((row) => row.accounts.map(({ id }) => id)));
     const listed = (providers?.connections ?? []).flatMap((connection) =>
@@ -436,7 +477,8 @@ export function appCloudDiscovered(
             .filter(({ accountId }) => shownAccounts.has(accountId)),
     );
     const items = discoveredItems(snapshot, store, listed);
-    const filled = rows.map((row) => {
+    const filled = rows.map((entry) => {
+        const row = discoveredChecking(entry, providers, snapshot);
         const found = items
             .filter((item) => item.provider === row.id)
             .flatMap((item): CloudOnboardingDiscoveredItem[] => {
@@ -448,7 +490,8 @@ export function appCloudDiscovered(
         return found.length > 0 ? { ...row, found } : row;
     });
     const shown = filled.flatMap((row) => row.found ?? []);
-    return { rows: filled, discover: discoverAfter(snapshot, store, source, shown) };
+    // What was found stays listed whatever the look or an import is doing now.
+    return { rows: filled, discover: before ?? discoverAfter(snapshot, store, source, shown) };
 }
 
 /**

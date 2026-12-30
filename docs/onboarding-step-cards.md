@@ -251,6 +251,13 @@ leaves the list. The findings are in the card alone, not in
 "Something else". Importing one connects the step and moves the chat on; the rest can
 still be imported.
 
+**What was found stays listed through an import and through a new look.** The
+server clears its own list as either is asked for, and waits before it runs;
+the card does not follow that. An import, waiting, running or failed, is said
+in its own row and never in Find's, and a provider's row says nothing of an
+imported account while the gates are read again for it. Only a new look that
+finished with other findings changes the rows, in one glide.
+
 ### Quick start with GitHub CLI
 
 Where `gh` is signed in on this computer, the code card offers it as temporary
