@@ -9,6 +9,7 @@ import surfaces from "./surfaces.js";
 import app from "./app.js";
 import desktop from "./desktop.js";
 import documents from "./documents.js";
+import quests from "./quests.js";
 
 /** English, the source every other catalog is checked against. */
 export default {
@@ -23,4 +24,5 @@ export default {
     app,
     desktop,
     documents,
+    quests,
 };

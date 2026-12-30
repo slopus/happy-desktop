@@ -477,8 +477,8 @@ const MarkdownLink = ({
             </MessageReferenceLink>
         );
     // A link to one message opens its conversation there, a link to a
-    // file in a vault opens it in its vault, and a sidebar folder's joins
-    // the reader's sidebar. Without a way to, it was already
+    // file in a vault opens it in its vault, a sidebar folder's joins the
+    // reader's sidebar, and what a quest holds opens over the page. Without a way to, it was already
     // put as its words when the body was resolved.
     const messageLinkOpen = references?.messageLinkOpen;
     if (
@@ -486,7 +486,8 @@ const MarkdownLink = ({
         messageLinkOpen &&
         (happyMessageLinkParse(href) !== undefined ||
             parseHappyUrl(href)?.type === "vaultFile" ||
-            parseHappyUrl(href)?.type === "folder")
+            parseHappyUrl(href)?.type === "folder" ||
+            parseHappyUrl(href)?.type === "questNode")
     )
         return (
             <a

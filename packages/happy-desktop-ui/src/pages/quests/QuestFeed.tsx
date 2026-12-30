@@ -1,0 +1,484 @@
+import {
+    questNodeChanged,
+    questNodeChangeMerge,
+    type QuestArtifact,
+    type QuestArtifactChoice,
+    type QuestFeedItem,
+    type QuestFeedSnapshot,
+    type QuestFeedStore,
+    type QuestFieldView,
+    type QuestNodeDetail,
+    type QuestNodeName,
+    type QuestSending,
+    type QuestUpdateDraft,
+} from "happy-desktop-state";
+import { t } from "happy-desktop-i18n";
+import { useState, type ReactNode } from "react";
+import { Button } from "../../Button";
+import { EmptyState } from "../../EmptyState";
+import { Icon } from "../../Icon";
+import { PopoverButton, popoverFocusFirst } from "../../PopoverButton";
+import {
+    QuestAttachments,
+    QuestAuthorFace,
+    QuestAuthorLine,
+    QuestMarkdown,
+    QuestNodeLink,
+    QuestTime,
+} from "./QuestContent";
+import { questChangeHas, questChangeText, questChangeWithout } from "./questChanges";
+import {
+    QuestChoice,
+    QuestChoices,
+    QuestFieldControl,
+    questFieldEditable,
+    QuestFieldEditor,
+    questFieldIsStatus,
+    questFieldsIn,
+    type QuestEntityPick,
+} from "./QuestFields";
+import { QuestPane } from "./QuestNodeView";
+import { questWorkerName, type QuestHost } from "./questPresentation";
+import { QuestSendingNotice } from "./QuestSendingNotice";
+import { QuestWriter } from "./QuestWriter";
+
+/** A list of the team's artifacts to pick from, drawn by the window, which alone can read them. */
+export interface QuestArtifactPick {
+    /** Those there already, by ID. */
+    readonly chosen: readonly string[];
+    readonly onPick: (artifact: QuestArtifactChoice) => void;
+}
+
+/** What the feed does to its store; the store itself fits. */
+export type QuestFeedActions = Omit<QuestFeedStore, "get" | "subscribe" | symbol>;
+
+export interface QuestFeedProps {
+    readonly host: QuestHost;
+    readonly detail: QuestNodeDetail;
+    readonly feed: QuestFeedSnapshot;
+    readonly actions: QuestFeedActions;
+    readonly onNodeOpen: (node: QuestNodeName) => void;
+    readonly onPostOpen: (postId: string, node: QuestNodeName) => void;
+    readonly artifactPicker?: (pick: QuestArtifactPick) => ReactNode;
+    readonly entityPicker?: (pick: QuestEntityPick) => ReactNode;
+}
+
+/**
+ * QuestFeed — what happened in a node and below it, newest first, under the
+ * composer of an update: words, field changes, artifacts and files, any of
+ * them, sent as one.
+ */
+export function QuestFeed(props: QuestFeedProps) {
+    const { actions, detail, feed, host } = props;
+    const words = t().quests.feed;
+    const none = feed.items.length === 0 && feed.sending.length === 0;
+    return (
+        <QuestPane data-testid="quest-feed">
+            <QuestUpdateWriter {...props} />
+            {feed.sending.map((sent) => (
+                <QuestSentUpdate
+                    actions={actions}
+                    detail={detail}
+                    host={host}
+                    key={sent.id}
+                    sent={sent}
+                />
+            ))}
+            {none ? (
+                feed.error ? (
+                    <EmptyState
+                        action={{ label: t().common.action.tryAgain, onClick: actions.feedRetry }}
+                        description={feed.error.message}
+                        icon="alert"
+                        size="inline"
+                        title={words.unreadable}
+                    />
+                ) : (
+                    <EmptyState
+                        {...(feed.loading ? {} : { description: words.emptyDescription })}
+                        icon="feed"
+                        size="inline"
+                        title={feed.loading ? t().common.state.loading : words.empty}
+                    />
+                )
+            ) : (
+                <ol className="happy-quest-feed">
+                    {feed.items.map((item) => (
+                        <QuestFeedRow
+                            detail={detail}
+                            host={host}
+                            item={item}
+                            key={item.id}
+                            onNodeOpen={props.onNodeOpen}
+                            onPostOpen={props.onPostOpen}
+                        />
+                    ))}
+                </ol>
+            )}
+            <QuestOlder list={feed} onLoad={actions.olderLoad} />
+        </QuestPane>
+    );
+}
+
+/** Reads the older end of a list, where there is one. */
+export function QuestOlder(props: {
+    list: { readonly hasMore: boolean; readonly loadingMore: boolean };
+    onLoad: () => void;
+}) {
+    if (!props.list.hasMore) return null;
+    return (
+        <div className="happy-quest-older">
+            <Button
+                loading={props.list.loadingMore}
+                onClick={props.onLoad}
+                size="small"
+                variant="ghost"
+            >
+                {t().quests.feed.older}
+            </Button>
+        </div>
+    );
+}
+
+function QuestUpdateWriter(props: QuestFeedProps) {
+    const { actions, detail, feed, host } = props;
+    const { node } = detail;
+    const { draft } = feed;
+    const view = detail.view[node.kind];
+    const words = t().quests.feed;
+    // The node as it will be, so a changed field shows and opens with its new value.
+    const next = questNodeChanged(node, draft.change);
+    const fields = questFieldsIn(view, "detail");
+    const status = view.fields.find(questFieldIsStatus);
+    const listed = (status && !fields.includes(status) ? [status, ...fields] : fields).filter(
+        (field) => questFieldEditable(node, field, props.entityPicker !== undefined),
+    );
+    const changed = listed.filter((field) => questChangeHas(draft.change, field));
+    const change = (more: Parameters<typeof questNodeChangeMerge>[1]): void =>
+        actions.draftChangeUpdate(questNodeChangeMerge(draft.change, more));
+    return (
+        <QuestWriter
+            data-testid="quest-update-writer"
+            extras={
+                changed.length === 0 && draft.artifacts.length === 0 ? null : (
+                    <ul className="happy-quest-writer__extras">
+                        {changed.map((field) => (
+                            <li className="happy-quest-writer__extra" key={field.predicate}>
+                                <span className="happy-quest-writer__extra-label">
+                                    {field.label}
+                                </span>
+                                <QuestFieldControl
+                                    entityPicker={props.entityPicker}
+                                    field={field}
+                                    host={host}
+                                    node={next}
+                                    onChange={change}
+                                    place="detail"
+                                    view={view}
+                                />
+                                <Remove
+                                    name={field.label}
+                                    onRemove={() =>
+                                        actions.draftChangeUpdate(
+                                            questChangeWithout(draft.change, field),
+                                        )
+                                    }
+                                />
+                            </li>
+                        ))}
+                        {draft.artifacts.map((artifact) => (
+                            <li className="happy-quest-writer__extra" key={artifact.artifactId}>
+                                <Icon name="doc" size={14} />
+                                <span className="happy-quest-writer__extra-name">
+                                    {artifact.title}
+                                </span>
+                                <Remove
+                                    name={artifact.title}
+                                    onRemove={() =>
+                                        actions.draftArtifactRemove(artifact.artifactId)
+                                    }
+                                />
+                            </li>
+                        ))}
+                    </ul>
+                )
+            }
+            files={draft.files}
+            host={host}
+            label={words.placeholder}
+            onFileRemove={actions.draftFileRemove}
+            onFileRetry={actions.draftFileRetry}
+            onFilesAdd={actions.draftFilesAdd}
+            onSubmit={() => actions.draftSubmit(node)}
+            onTextChange={actions.draftTextUpdate}
+            placeholder={words.placeholder}
+            sendable={feed.sendable}
+            submitLabel={words.post}
+            text={draft.text}
+            tools={
+                <>
+                    <PopoverButton
+                        label={words.addChange}
+                        trigger={(open) => (
+                            <Button {...open} icon="edit" size="small" variant="ghost">
+                                {words.addChange}
+                            </Button>
+                        )}
+                        width={260}
+                    >
+                        {(close) => (
+                            <QuestChangePicker
+                                close={close}
+                                entityPicker={props.entityPicker}
+                                fields={listed}
+                                host={host}
+                                node={next}
+                                onChange={change}
+                                view={view}
+                            />
+                        )}
+                    </PopoverButton>
+                    {props.artifactPicker ? (
+                        <PopoverButton
+                            label={words.addArtifact}
+                            trigger={(open) => (
+                                <Button {...open} icon="doc" size="small" variant="ghost">
+                                    {words.addArtifact}
+                                </Button>
+                            )}
+                            width={320}
+                        >
+                            {(close) =>
+                                props.artifactPicker?.({
+                                    chosen: draft.artifacts.map((one) => one.artifactId),
+                                    onPick: (artifact) => {
+                                        actions.draftArtifactAdd(artifact);
+                                        close();
+                                    },
+                                })
+                            }
+                        </PopoverButton>
+                    ) : null}
+                </>
+            }
+        />
+    );
+}
+
+function Remove(props: { name: string; onRemove: () => void }) {
+    const label = t().quests.feed.remove({ name: props.name });
+    return (
+        <button
+            aria-label={label}
+            className="happy-quest-writer__remove"
+            onClick={props.onRemove}
+            title={label}
+            type="button"
+        >
+            <Icon name="close" size={12} />
+        </button>
+    );
+}
+
+const focusFirst = (card: HTMLElement | null): void => {
+    if (card) popoverFocusFirst(card);
+};
+
+/** The fields an update may change, then the editor of the one chosen, in the same card. */
+function QuestChangePicker(
+    props: Omit<Parameters<typeof QuestFieldEditor>[0], "field"> & {
+        fields: readonly QuestFieldView[];
+    },
+) {
+    const { fields, ...editing } = props;
+    const [picked, setPicked] = useState<QuestFieldView>();
+    if (picked)
+        return (
+            <div
+                className="happy-quest-editor"
+                key={picked.predicate}
+                // The field chosen went with the list it stood in, and took the focus along.
+                ref={focusFirst}
+            >
+                <h3 className="happy-quest-editor__heading">{picked.label}</h3>
+                <QuestFieldEditor {...editing} field={picked} />
+            </div>
+        );
+    return (
+        <QuestChoices label={t().quests.feed.addChange}>
+            {fields.map((field) => (
+                <QuestChoice
+                    key={field.predicate}
+                    label={field.label}
+                    onChoose={() => setPicked(field)}
+                />
+            ))}
+        </QuestChoices>
+    );
+}
+
+/** An update on its way, or refused, with every word of it. */
+function QuestSentUpdate(props: {
+    host: QuestHost;
+    detail: QuestNodeDetail;
+    sent: QuestSending<QuestUpdateDraft>;
+    actions: Pick<QuestFeedActions, "sendingRetry" | "sendingRestore" | "sendingDiscard">;
+}) {
+    const { actions, detail, host, sent } = props;
+    const { draft } = sent;
+    const view = detail.view[detail.node.kind];
+    const changed = view.fields.filter((field) => questChangeHas(draft.change, field));
+    return (
+        <div className="happy-quest-update" data-sending="">
+            <span className="happy-quest-update__face">
+                {host.viewerId === null ? null : (
+                    <QuestAuthorFace
+                        author={{
+                            kind: "user",
+                            id: host.viewerId,
+                            hidden: false,
+                            userId: null,
+                            title: null,
+                        }}
+                        host={host}
+                    />
+                )}
+            </span>
+            <div className="happy-quest-update__body">
+                <QuestSendingNotice actions={actions} sent={sent} />
+                <QuestMarkdown host={host} text={draft.text} />
+                {changed.length === 0 ? null : (
+                    <p className="happy-quest-update__changes">
+                        {changed.map((field) => field.label).join(" · ")}
+                    </p>
+                )}
+                {draft.artifacts.length === 0 && draft.files.length === 0 ? null : (
+                    <p className="happy-quest-update__changes">
+                        {[
+                            ...draft.artifacts.map((one) => one.title),
+                            ...draft.files.map((one) => one.name),
+                        ].join(" · ")}
+                    </p>
+                )}
+            </div>
+        </div>
+    );
+}
+
+/** What happened, said after the name of who did it. */
+function feedVerb(item: QuestFeedItem): string {
+    const words = t().quests.feed;
+    switch (item.kind) {
+        case "created":
+            return words.created({ kind: item.node.kind });
+        case "post":
+            return words.asked;
+        case "artifact":
+            return words.attached;
+        case "work":
+            return item.work?.action === "stopped" ? words.stopped : words.started;
+        case "member":
+            return item.member?.action === "left" ? words.left : words.joined;
+        case "update":
+            return item.text.trim() === "" && item.changes.length > 0
+                ? words.updated
+                : words.posted;
+    }
+}
+
+function QuestFeedRow(props: {
+    host: QuestHost;
+    detail: QuestNodeDetail;
+    item: QuestFeedItem;
+    onNodeOpen: (node: QuestNodeName) => void;
+    onPostOpen: (postId: string, node: QuestNodeName) => void;
+}) {
+    const { detail, host, item } = props;
+    const { postId, work } = item;
+    // Work and joining are the agent's own doing, whoever wrote them down.
+    const agent = item.work?.agent ?? item.member?.agent;
+    const elsewhere = item.node.id !== detail.node.id && item.kind !== "work";
+    return (
+        <li className="happy-quest-update" data-kind={item.kind}>
+            <span className="happy-quest-update__face">
+                <QuestAuthorFace author={item.by} host={host} />
+            </span>
+            <div className="happy-quest-update__body">
+                <p className="happy-quest-update__line">
+                    {agent && item.by.hidden ? (
+                        <span className="happy-quest-author" data-hidden="">
+                            {questWorkerName(agent)}
+                        </span>
+                    ) : (
+                        <QuestAuthorLine author={item.by} host={host} />
+                    )}
+                    <span>{feedVerb(item)}</span>
+                    {elsewhere ? (
+                        <QuestNodeLink node={item.node} onOpen={props.onNodeOpen} />
+                    ) : null}
+                    {work?.nodes.map((node) => (
+                        <QuestNodeLink key={node.id} node={node} onOpen={props.onNodeOpen} />
+                    ))}
+                    <QuestTime at={item.at} host={host} />
+                </p>
+                {work?.note ? <p className="happy-quest-update__note">{work.note}</p> : null}
+                {item.kind === "post" ? (
+                    postId === null ? (
+                        <p className="happy-quest-update__note">{t().quests.board.deletedPost}</p>
+                    ) : (
+                        <button
+                            className="happy-quest-update__post"
+                            onClick={() => props.onPostOpen(postId, item.node)}
+                            type="button"
+                        >
+                            <Icon name="chat" size={14} />
+                            {item.text.trim() || t().quests.board.untitled}
+                        </button>
+                    )
+                ) : (
+                    <QuestMarkdown host={host} text={item.text} />
+                )}
+                {item.changes.length === 0 ? null : (
+                    <ul className="happy-quest-update__changes">
+                        {item.changes.map((change) => (
+                            <li key={change.predicate}>
+                                {questChangeText(host, change, detail.view[item.node.kind])}
+                            </li>
+                        ))}
+                    </ul>
+                )}
+                {item.artifacts.length === 0 ? null : (
+                    <div className="happy-quest-update__artifacts">
+                        {item.artifacts.map((artifact) => (
+                            <QuestArtifactChip
+                                artifact={artifact}
+                                key={artifact.artifactId}
+                                onOpen={host.onArtifactOpen}
+                            />
+                        ))}
+                    </div>
+                )}
+                <QuestAttachments attachments={item.attachments} host={host} />
+            </div>
+        </li>
+    );
+}
+
+/** An artifact by its name, which opens it. */
+export function QuestArtifactChip(props: {
+    artifact: Pick<QuestArtifact, "artifactId" | "title">;
+    onOpen: (artifactId: string) => void;
+}) {
+    const title = props.artifact.title.trim() || t().quests.artifacts.untitled;
+    return (
+        <button
+            className="happy-quest-artifact-chip"
+            onClick={() => props.onOpen(props.artifact.artifactId)}
+            title={title}
+            type="button"
+        >
+            <Icon name="doc" size={14} />
+            <span className="happy-quest-artifact-chip__title">{title}</span>
+        </button>
+    );
+}

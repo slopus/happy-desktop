@@ -4,8 +4,12 @@ import { type CSSProperties, type ReactNode } from "react";
 import { Button } from "./Button";
 import { Icon, type IconName } from "./Icon";
 import { ScrollArea } from "./Scrollbar";
-/** Three content-height widths, and `sheet`: one fixed frame whose body scrolls. */
-export type ModalSize = "small" | "medium" | "large" | "sheet";
+/**
+ * Three content-height widths, and two fixed frames whose body scrolls:
+ * `sheet`, and `wide` for a whole page of work opened over another, such as a
+ * quest over the list it is in.
+ */
+export type ModalSize = "small" | "medium" | "large" | "sheet" | "wide";
 /**
  * How a card holds its place while what it shows changes. A card without a
  * frame is as tall as its content and centred on it, so any change of height
@@ -19,7 +23,7 @@ export type ModalSize = "small" | "medium" | "large" | "sheet";
  *   flow would be centred in the window instead; the card grows down to the
  *   window's gutter and then scrolls its body.
  *
- * `sheet` is already a fixed frame and takes no `frame`.
+ * `sheet` and `wide` are already fixed frames and take no `frame`.
  */
 export type ModalFrame = "anchored";
 export type ModalTone = "default" | "danger";
@@ -29,7 +33,19 @@ export type ModalProps = {
     "data-testid"?: string;
     style?: CSSProperties;
     title: string;
+    /**
+     * Drawn where the title is, for a title that is also a way back, such as
+     * the path to what the dialog shows. `title` still names the dialog.
+     */
+    heading?: ReactNode;
+    /** Acts on what the dialog shows, before the close button. */
+    actions?: ReactNode;
     children: ReactNode;
+    /**
+     * The content scrolls itself: it is handed the whole body, without insets
+     * or a scrollport around it. For a fixed frame alone.
+     */
+    fill?: boolean;
     footer?: ReactNode;
     onClose?: () => void;
     /**
@@ -80,8 +96,8 @@ export type ModalProps = {
  * positioning) so the dialog renders as a screenshot-safe specimen; a consuming
  * app portals it over its own backdrop. The measured card is the inner
  * `data-happy-desktop-ui="modal-dialog"`: three fixed widths (360 / 480 / 640), or
- * `sheet` — a fixed 640×720 frame clamped to the window, whose body scrolls and
- * whose size never follows its content — a 14px
+ * a fixed frame clamped to the window, whose body scrolls and whose size never
+ * follows its content — `sheet` (640×720) or `wide` (960×800) — a 14px
  * shell radius, header (optional leading icon chip + title + close), a scrollable
  * body slot, and an optional right-aligned footer action row.
  *
@@ -96,6 +112,9 @@ export function Modal(props: ModalProps) {
         "closeLabel",
         "style",
         "title",
+        "heading",
+        "actions",
+        "fill",
         "children",
         "footer",
         "onClose",
@@ -113,14 +132,14 @@ export function Modal(props: ModalProps) {
     ]);
     const size = () => local.size ?? "medium";
     const tone = () => local.tone ?? "default";
-    const anchorHeight =
-        size() !== "sheet" && local.frame === "anchored" ? local.anchorHeight : undefined;
+    const fixed = size() === "sheet" || size() === "wide";
+    const anchorHeight = !fixed && local.frame === "anchored" ? local.anchorHeight : undefined;
     return (
         <div
             {...rest}
             className={["happy-modal", local.className].filter(Boolean).join(" ")}
-            data-frame={size() === "sheet" ? undefined : local.frame}
-            data-frame-size={size() === "sheet" || !local.frame ? undefined : size()}
+            data-frame={fixed ? undefined : local.frame}
+            data-frame-size={fixed || !local.frame ? undefined : size()}
             data-anchor-height={anchorHeight}
             data-happy-desktop-ui="modal"
             style={
@@ -172,7 +191,9 @@ export function Modal(props: ModalProps) {
                             </span>
                         ))(local.icon)
                     ) : null}
-                    {local.description === undefined ? (
+                    {local.heading !== undefined ? (
+                        <div className="happy-modal__heading">{local.heading}</div>
+                    ) : local.description === undefined ? (
                         <h2 className="happy-modal__title" data-happy-desktop-ui="modal-title">
                             {local.title}
                         </h2>
@@ -189,6 +210,7 @@ export function Modal(props: ModalProps) {
                             </p>
                         </span>
                     )}
+                    {local.actions}
                     {local.onClose ? (
                         <Button
                             aria-label={local.closeLabel ?? t().common.action.close}
@@ -208,20 +230,26 @@ export function Modal(props: ModalProps) {
                     </div>
                 ) : null}
                 {/* A modal's body shows its bar whenever it overflows, so content below the fold is never a surprise. */}
-                <ScrollArea
-                    axes="both"
-                    className="happy-modal__body"
-                    data-happy-desktop-ui="modal-body"
-                    data-scrollbar-always=""
-                    viewportClassName="happy-modal__body-viewport"
-                >
-                    <div
-                        className="happy-modal__body-content"
-                        data-happy-desktop-ui="modal-body-content"
-                    >
+                {local.fill ? (
+                    <div className="happy-modal__fill" data-happy-desktop-ui="modal-body">
                         {local.children}
                     </div>
-                </ScrollArea>
+                ) : (
+                    <ScrollArea
+                        axes="both"
+                        className="happy-modal__body"
+                        data-happy-desktop-ui="modal-body"
+                        data-scrollbar-always=""
+                        viewportClassName="happy-modal__body-viewport"
+                    >
+                        <div
+                            className="happy-modal__body-content"
+                            data-happy-desktop-ui="modal-body-content"
+                        >
+                            {local.children}
+                        </div>
+                    </ScrollArea>
+                )}
                 {local.footer ? (
                     <footer className="happy-modal__footer" data-happy-desktop-ui="modal-footer">
                         {local.footer}

@@ -65,6 +65,12 @@ export interface HappyAgentDocumentSurfacePageProps {
      * handling. Absent, a link opens in a new browsing context.
      */
     onLinkOpen?: (url: string) => void;
+    /**
+     * Whether the document is one part of a page that scrolls, such as a
+     * quest's description: it is then as tall as what is written in it, and
+     * its text stands on the page's own edges.
+     */
+    flow?: boolean;
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
@@ -98,6 +104,21 @@ export function HappyAgentDocumentSurfacePage(props: HappyAgentDocumentSurfacePa
                 {words.offline}
             </span>
         ) : undefined;
+    const editor = (live: Extract<HappyAgentDocumentSurfaceContent, { kind: "live" }>) => (
+        <DocumentEditor
+            data-testid="happy-agent-document-editor"
+            editable={props.readOnly !== true}
+            focusOnType={props.focusOnType !== false}
+            {...(props.focusKey === undefined ? {} : { focusKey: props.focusKey })}
+            {...(live.onEdit === undefined ? {} : { onEdit: live.onEdit })}
+            {...(live.onPointerPress === undefined ? {} : { onPointerPress: live.onPointerPress })}
+            {...(props.onLinkOpen === undefined ? {} : { onLinkOpen: props.onLinkOpen })}
+            onPresence={live.onPresence}
+            presence={live.presence}
+            user={live.user}
+            ydoc={live.ydoc}
+        />
+    );
     const body = () => {
         switch (content.kind) {
             case "loading":
@@ -108,7 +129,7 @@ export function HappyAgentDocumentSurfacePage(props: HappyAgentDocumentSurfacePa
                         <EmptyState
                             description={words.missingDescription}
                             icon="doc"
-                            size="panel"
+                            size={props.flow ? "inline" : "panel"}
                             title={words.missingTitle}
                         />
                     </div>
@@ -125,32 +146,16 @@ export function HappyAgentDocumentSurfacePage(props: HappyAgentDocumentSurfacePa
                                 {t().common.state.notSaved} · {content.failure}
                             </div>
                         )}
-                        <ScrollArea
-                            className="happy-agent-document-surface__scroll"
-                            viewportClassName="happy-agent-document-surface__scroll-viewport"
-                        >
-                            <DocumentEditor
-                                data-testid="happy-agent-document-editor"
-                                editable={props.readOnly !== true}
-                                focusOnType={props.focusOnType !== false}
-                                {...(props.focusKey === undefined
-                                    ? {}
-                                    : { focusKey: props.focusKey })}
-                                {...(content.onEdit === undefined
-                                    ? {}
-                                    : { onEdit: content.onEdit })}
-                                {...(content.onPointerPress === undefined
-                                    ? {}
-                                    : { onPointerPress: content.onPointerPress })}
-                                {...(props.onLinkOpen === undefined
-                                    ? {}
-                                    : { onLinkOpen: props.onLinkOpen })}
-                                onPresence={content.onPresence}
-                                presence={content.presence}
-                                user={content.user}
-                                ydoc={content.ydoc}
-                            />
-                        </ScrollArea>
+                        {props.flow ? (
+                            editor(content)
+                        ) : (
+                            <ScrollArea
+                                className="happy-agent-document-surface__scroll"
+                                viewportClassName="happy-agent-document-surface__scroll-viewport"
+                            >
+                                {editor(content)}
+                            </ScrollArea>
+                        )}
                     </>
                 );
             case "readOnly":
@@ -178,6 +183,7 @@ export function HappyAgentDocumentSurfacePage(props: HappyAgentDocumentSurfacePa
     return (
         <div
             className={["happy-agent-document-surface", props.className].filter(Boolean).join(" ")}
+            data-flow={props.flow ? "" : undefined}
             data-happy-desktop-ui="happy-agent-document-surface"
             data-testid={props["data-testid"]}
             style={props.style}

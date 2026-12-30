@@ -1,0 +1,774 @@
+/*
+ * What people and agents say about a quest: updates in its feed, posts and
+ * comments on its board, and the artifacts they add. All of it is written in
+ * one composer and read in one Markdown.
+ */
+
+.happy-quest-markdown {
+    min-width: 0;
+    font-size: 15px;
+    line-height: 22px;
+    overflow-wrap: break-word;
+}
+
+/* A step under a conversation's text, for this is read among smaller words. */
+.happy-quest-markdown.happy-message__body--markdown :is(ul, ol),
+.happy-quest-markdown p:not(.happy-media-tree *) {
+    font-size: 15px;
+    line-height: 22px;
+}
+
+.happy-quest-time {
+    flex: none;
+    color: var(--text-secondary);
+}
+
+.happy-quest-author {
+    display: flex;
+    min-width: 0;
+    color: var(--text);
+    font-weight: 600;
+}
+
+.happy-quest-author[data-hidden] {
+    color: var(--text-secondary);
+    font-weight: 500;
+}
+
+.happy-quest-author__hidden {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    color: var(--text-secondary);
+}
+
+.happy-quest-author__open,
+.happy-quest-link {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.happy-quest-link {
+    max-width: 320px;
+    color: var(--text);
+}
+
+.happy-quest-author__open:hover,
+.happy-quest-link:hover {
+    text-decoration: underline;
+}
+
+.happy-quest-author__open:focus-visible,
+.happy-quest-link:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 1px;
+}
+
+/* A question: filled while it waits on the reader, a line while it waits on
+   others, plain once answered. Each says so in words too. */
+.happy-quest-needs {
+    display: flex;
+    flex: none;
+    align-items: center;
+    align-self: flex-start;
+    gap: 4px;
+    max-width: 100%;
+    min-height: 20px;
+    padding: 0 7px 0 5px;
+    border-radius: 5px;
+    box-shadow: inset 0 0 0 1px var(--divider);
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 20px;
+}
+
+.happy-quest-needs[data-state="mine"] {
+    background: var(--box-warning-background);
+    box-shadow: inset 0 0 0 1px var(--box-warning-border);
+    color: var(--text);
+    font-weight: 600;
+}
+
+.happy-quest-needs[data-state="answered"] {
+    padding: 0;
+    box-shadow: none;
+}
+
+/* One line of who, where and when: each part after the first behind a dot. */
+:is(
+        .happy-quest-update__line,
+        .happy-quest-post-row__line,
+        .happy-quest-artifact__line,
+        .happy-quest-post__line
+    )
+    > :is(.happy-quest-link, .happy-quest-time, .happy-quest-line-part)::before {
+    color: var(--text-secondary);
+    content: "·";
+    padding-right: 6px;
+}
+
+/* Nobody is named before the time of what was deleted. */
+:is(.happy-quest-time:first-child, .happy-quest-comment__fold + .happy-quest-time)::before {
+    content: none !important;
+}
+
+/* ---- Attachments --------------------------------------------------------- */
+
+.happy-quest-attachments {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.happy-quest-attachments__tile {
+    position: relative;
+    display: flex;
+    flex: none;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--happy-radius-md);
+    background: var(--surface-selected) center / cover no-repeat;
+    cursor: pointer;
+}
+
+.happy-quest-attachments__tile:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 2px;
+}
+
+.happy-quest-attachments__media {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Over the picture it plays, in the middle of it. */
+.happy-quest-attachments__play {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin: auto;
+    border-radius: var(--happy-radius-pill);
+    background: var(--surface);
+    color: var(--text);
+}
+
+/* ---- Composer ------------------------------------------------------------ */
+
+.happy-quest-writer {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 8px 8px 12px;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-md);
+    background: var(--input-background);
+}
+
+.happy-quest-writer:focus-within {
+    border-color: var(--text-secondary);
+}
+
+.happy-quest-writer[data-over] {
+    border-color: var(--radio-active);
+    background: var(--surface-ripple);
+}
+
+.happy-quest-writer__title,
+.happy-quest-writer__text {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    line-height: 22px;
+}
+
+.happy-quest-writer__title {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.happy-quest-writer__text {
+    field-sizing: content;
+    max-height: 320px;
+    overflow-y: auto;
+    resize: none;
+}
+
+.happy-quest-writer__title + .happy-quest-writer__text {
+    min-height: 66px;
+}
+
+.happy-quest-writer__title::placeholder,
+.happy-quest-writer__text::placeholder {
+    color: var(--text-secondary);
+}
+
+.happy-quest-writer__bar {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+}
+
+.happy-quest-writer__tools {
+    display: flex;
+    flex: 1 1 0%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    margin-left: -6px;
+}
+
+.happy-quest-writer__extras {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.happy-quest-writer__extra {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 28px;
+}
+
+.happy-quest-writer__extra-label {
+    flex: none;
+    min-width: 92px;
+    color: var(--text-secondary);
+}
+
+.happy-quest-writer__extra-name {
+    flex: 1 1 0%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-quest-writer__remove {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin: 0 0 0 auto;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.happy-quest-writer__remove:hover {
+    background: var(--surface-ripple);
+    color: var(--text);
+}
+
+.happy-quest-writer__remove:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}
+
+.happy-quest-ask {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 260px;
+    height: 28px;
+    margin: 0;
+    padding: 0 8px;
+    border: 0;
+    border-radius: var(--happy-radius-sm);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.happy-quest-ask:hover {
+    background: var(--surface-ripple);
+}
+
+.happy-quest-ask[data-on] {
+    background: var(--box-warning-background);
+    box-shadow: inset 0 0 0 1px var(--box-warning-border);
+}
+
+.happy-quest-ask:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}
+
+.happy-quest-ask__text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-quest-sending {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin: 0;
+    color: var(--text-secondary);
+}
+
+.happy-quest-sending[data-failed] {
+    justify-content: space-between;
+}
+
+.happy-quest-sending__reason {
+    color: var(--text-destructive);
+}
+
+.happy-quest-sending__acts {
+    display: flex;
+    gap: 4px;
+}
+
+/* ---- Feed ---------------------------------------------------------------- */
+
+.happy-quest-feed,
+.happy-quest-posts,
+.happy-quest-artifacts {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.happy-quest-feed {
+    gap: 20px;
+}
+
+.happy-quest-older {
+    display: flex;
+    flex: none;
+    justify-content: center;
+}
+
+.happy-quest-update {
+    display: flex;
+    gap: 12px;
+    min-width: 0;
+}
+
+.happy-quest-update__face {
+    display: flex;
+    flex: none;
+    align-items: flex-start;
+    justify-content: center;
+    width: 20px;
+}
+
+.happy-quest-update__body {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.happy-quest-update[data-sending] .happy-quest-markdown,
+.happy-quest-comment[data-sending] .happy-quest-markdown,
+.happy-quest-post-row[data-sending] .happy-quest-post-row__title {
+    color: var(--text-secondary);
+}
+
+.happy-quest-update__line,
+.happy-quest-post-row__line,
+.happy-quest-artifact__line,
+.happy-quest-post__line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 6px;
+    min-width: 0;
+    min-height: 20px;
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.happy-quest-update__note {
+    margin: 0;
+    color: var(--text-secondary);
+}
+
+.happy-quest-update__post {
+    display: flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 8px;
+    max-width: 100%;
+    margin: 0;
+    padding: 6px 10px;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-sm);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-weight: 500;
+    text-align: start;
+    cursor: pointer;
+}
+
+.happy-quest-update__post:hover {
+    background: var(--surface-ripple);
+}
+
+.happy-quest-update__post:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 1px;
+}
+
+.happy-quest-update__changes {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    color: var(--text-secondary);
+    list-style: none;
+    overflow-wrap: anywhere;
+}
+
+.happy-quest-update__artifacts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.happy-quest-artifact-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    height: 28px;
+    margin: 0;
+    padding: 0 10px;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-sm);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.happy-quest-artifact-chip:hover {
+    background: var(--surface-ripple);
+}
+
+.happy-quest-artifact-chip:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 1px;
+}
+
+.happy-quest-artifact-chip__title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---- Artifacts ----------------------------------------------------------- */
+
+.happy-quest-artifact {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+    padding: 10px 0;
+}
+
+.happy-quest-artifact + .happy-quest-artifact {
+    border-top: 1px solid var(--divider);
+}
+
+.happy-quest-artifact__icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    color: var(--text-secondary);
+}
+
+.happy-quest-artifact__copy {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.happy-quest-artifact__title {
+    align-self: flex-start;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    text-align: start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-quest-artifact__open {
+    cursor: pointer;
+}
+
+.happy-quest-artifact__open:hover {
+    text-decoration: underline;
+}
+
+.happy-quest-artifact__open:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 1px;
+}
+
+/* Held at its place and shown once its row is reached. */
+.happy-quest-artifact__unlink {
+    opacity: 0;
+}
+
+.happy-quest-artifact:hover .happy-quest-artifact__unlink,
+.happy-quest-artifact:focus-within .happy-quest-artifact__unlink {
+    opacity: 1;
+}
+
+/* ---- Board --------------------------------------------------------------- */
+
+.happy-quest-posts > li + li {
+    border-top: 1px solid var(--divider);
+}
+
+/* A ground of its own parts a question from its neighbours. */
+.happy-quest-posts > li:has([data-mine]),
+.happy-quest-posts > li:has([data-mine]) + li {
+    border-color: transparent;
+}
+
+.happy-quest-post-row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 0;
+}
+
+/* A question for the reader: its own ground, reaching past the column so its
+   words stay on it. */
+.happy-quest-post-row[data-mine] {
+    margin: 0 -12px;
+    padding: 10px 12px;
+    border-radius: var(--happy-radius-md);
+    background: var(--surface-ripple);
+}
+
+.happy-quest-post-row__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+.happy-quest-post-row__open {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    overflow-wrap: anywhere;
+    text-align: start;
+    cursor: pointer;
+}
+
+.happy-quest-post-row__title[data-deleted] .happy-quest-post-row__open {
+    color: var(--text-secondary);
+    font-weight: 400;
+}
+
+.happy-quest-post-row__open:hover {
+    text-decoration: underline;
+}
+
+.happy-quest-post-row__open:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 1px;
+}
+
+.happy-quest-post {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.happy-quest-post__head {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.happy-quest-post__title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 28px;
+    overflow-wrap: anywhere;
+}
+
+.happy-quest-post__title[data-deleted] {
+    color: var(--text-secondary);
+    font-weight: 400;
+}
+
+.happy-quest-post__menu {
+    display: flex;
+    margin-left: auto;
+}
+
+.happy-quest-comments {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 12px;
+    padding-top: 16px;
+    border-top: 1px solid var(--divider);
+}
+
+.happy-quest-comments__heading {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.happy-quest-comments__list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.happy-quest-comments__list[data-indent] {
+    padding-left: 14px;
+    border-left: 1px solid var(--divider);
+}
+
+.happy-quest-comment {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.happy-quest-comment[data-mine] {
+    margin: 0 -8px;
+    padding: 6px 8px;
+    border-radius: var(--happy-radius-md);
+    background: var(--surface-ripple);
+}
+
+.happy-quest-comment__fold {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    margin: 0 -2px 0 -4px;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.happy-quest-comment__fold:hover {
+    background: var(--surface-ripple);
+    color: var(--text);
+}
+
+.happy-quest-comment__fold:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}
+
+.happy-quest-comment__body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    padding-left: 22px;
+}
+
+.happy-quest-comment__deleted {
+    margin: 0;
+    color: var(--text-secondary);
+    font-style: italic;
+}
+
+.happy-quest-comment__acts {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: -11px;
+}

@@ -342,6 +342,9 @@ function linkWords(
             return label || vaultFileName(link.vaultFile.path);
         case "folder":
             return label || t().conversation.messageReferences.folder;
+        // What a quest holds has no title a message can read, as a folder has none.
+        case "questNode":
+            return label || t().app.quests.quest;
         case "space":
         case "message":
         case undefined:
@@ -671,6 +674,10 @@ export function messageReferencesResolve(
             if (link.type === "folder") {
                 if (match.image || match.label.trim().length > 0) return match.source;
                 return `[${labelEscape(t().conversation.messageReferences.folder)}](${formatHappyUrl({ type: "folder", folderId: link.folderId })})`;
+            }
+            if (link.type === "questNode") {
+                if (match.image || match.label.trim().length > 0) return match.source;
+                return `[${labelEscape(t().app.quests.quest)}](${formatHappyUrl({ type: "questNode", questNode: link.questNode })})`;
             }
             // A settings page has no live title: it reads as its label, and
             // the surface decides whether it opens. A button keeps its title.

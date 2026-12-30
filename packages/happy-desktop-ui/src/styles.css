@@ -199,6 +199,12 @@
 @import "./styles/happy-agent-artifacts.css";
 @import "./styles/happy-agent-spaces.css";
 @import "./styles/happy-quests.css";
+@import "./styles/popover-button.css";
+@import "./styles/happy-quest-fields.css";
+@import "./styles/happy-quest-tree.css";
+@import "./styles/happy-quest-page.css";
+@import "./styles/happy-quest-node.css";
+@import "./styles/happy-quest-talk.css";
 @import "./styles/happy-task-content.css";
 @import "./pages/spaces/space-frame.css";
 @import "./styles/happy-agent-plugins.css";

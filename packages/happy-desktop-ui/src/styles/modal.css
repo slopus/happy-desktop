@@ -66,23 +66,31 @@
     height: min(720px, calc(100vh - 48px));
 }
 
-.happy-modal-overlay > .happy-modal > .happy-modal__dialog[data-size="sheet"] {
+/* The same kind of frame for a page of work: as wide as the reading column. */
+.happy-modal__dialog[data-size="wide"] {
+    width: min(960px, calc(100vw - 48px));
+    height: min(800px, calc(100vh - 48px));
+}
+
+.happy-modal-overlay
+    > .happy-modal
+    > .happy-modal__dialog:is([data-size="sheet"], [data-size="wide"]) {
     max-height: none;
 }
 
-.happy-modal__dialog[data-size="sheet"] .happy-modal__header {
+.happy-modal__dialog:is([data-size="sheet"], [data-size="wide"]) .happy-modal__header {
     padding: 20px 20px 12px 28px;
 }
 
-.happy-modal__dialog[data-size="sheet"] .happy-modal__body {
+.happy-modal__dialog:is([data-size="sheet"], [data-size="wide"]) .happy-modal__body {
     min-height: 0;
 }
 
-.happy-modal__dialog[data-size="sheet"] .happy-modal__body-content {
+.happy-modal__dialog:is([data-size="sheet"], [data-size="wide"]) .happy-modal__body-content {
     padding: 20px 28px 28px;
 }
 
-.happy-modal__dialog[data-size="sheet"] .happy-modal__footer {
+.happy-modal__dialog:is([data-size="sheet"], [data-size="wide"]) .happy-modal__footer {
     padding: 16px 28px;
 }
 
@@ -196,6 +204,13 @@
     min-width: 0;
 }
 
+.happy-modal__heading {
+    display: flex;
+    flex: 1 1 0%;
+    align-items: center;
+    min-width: 0;
+}
+
 .happy-modal__description {
     margin: 0;
     color: var(--text-secondary);
@@ -229,6 +244,14 @@
 .happy-modal__body-content {
     display: block;
     padding: 4px 20px 20px;
+}
+
+/* Content that brings its own scrollport takes the body whole. */
+.happy-modal__fill {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-height: 0;
 }
 
 /* ---- Footer ---------------------------------------------------------- */

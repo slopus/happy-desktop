@@ -1,0 +1,499 @@
+/*
+ * What a quest, a mission or a task shows of itself wherever it stands: its
+ * status, its fields, its progress and who works on it, and the editors its
+ * fields open.
+ *
+ * Which tone a status or a choice wears comes from the server's view; no name
+ * of one is known here. A mark is painted in the tone, a badge stands on its
+ * soft tile.
+ */
+
+.happy-quest-status-glyph,
+.happy-quest-kind-glyph {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+}
+
+.happy-quest-status-glyph,
+.happy-quest-tone {
+    color: var(--text-secondary);
+}
+
+.happy-quest-kind-glyph {
+    width: 20px;
+    height: 20px;
+    color: var(--text-secondary);
+}
+
+.happy-quest-tone {
+    display: flex;
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: var(--happy-radius-pill);
+    background: currentColor;
+}
+
+/* ---- Values -------------------------------------------------------------- */
+
+.happy-quest-status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.happy-quest-status__label,
+.happy-quest-text__words {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-quest-text {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+
+/* On a node's own page there is room for all of it. */
+.happy-quest-field[data-place="detail"] .happy-quest-text__words {
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+.happy-quest-text[data-overdue] {
+    color: var(--text-destructive);
+}
+
+.happy-quest-badges {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+
+.happy-quest-badge {
+    box-sizing: border-box;
+    min-width: 0;
+    height: 20px;
+    padding: 0 7px;
+    overflow: hidden;
+    border-radius: 5px;
+    background: var(--surface-selected);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-quest-faces {
+    display: flex;
+    align-items: center;
+}
+
+/* Overlapped faces, each parted from the one before by a ring of the page's own tone. */
+.happy-quest-faces__one {
+    display: flex;
+    flex: none;
+    border-radius: var(--happy-radius-pill);
+}
+
+.happy-quest-faces__one + .happy-quest-faces__one {
+    margin-left: -6px;
+    background: var(--surface);
+    box-shadow: 0 0 0 2px var(--surface);
+}
+
+.happy-quest-faces__more {
+    padding-left: 3px;
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.happy-quest-people {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    min-width: 0;
+}
+
+.happy-quest-people__one {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.happy-quest-people__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-quest-share {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-variant-numeric: tabular-nums;
+}
+
+.happy-quest-share__track {
+    display: flex;
+    flex: none;
+    width: 40px;
+    height: 4px;
+    overflow: hidden;
+    border-radius: var(--happy-radius-pill);
+    background: var(--surface-selected);
+}
+
+.happy-quest-share__done {
+    flex: none;
+    background: var(--happy-tile-blue);
+}
+
+/* ---- Tones -------------------------------------------------------------- */
+
+.happy-quest-status-glyph[data-tone="info"],
+.happy-quest-tone[data-tone="info"] {
+    color: var(--happy-tile-blue);
+}
+
+.happy-quest-badge[data-tone="info"] {
+    background: var(--happy-tile-blue-fill);
+    color: color-mix(in srgb, var(--happy-tile-blue) 45%, var(--text));
+}
+
+.happy-quest-status-glyph[data-tone="success"],
+.happy-quest-tone[data-tone="success"] {
+    color: var(--happy-tile-green);
+}
+
+.happy-quest-badge[data-tone="success"] {
+    background: var(--happy-tile-green-fill);
+    color: color-mix(in srgb, var(--happy-tile-green) 45%, var(--text));
+}
+
+.happy-quest-status-glyph[data-tone="warning"],
+.happy-quest-tone[data-tone="warning"] {
+    color: var(--happy-tile-orange);
+}
+
+.happy-quest-badge[data-tone="warning"] {
+    background: var(--happy-tile-orange-fill);
+    color: color-mix(in srgb, var(--happy-tile-orange) 45%, var(--text));
+}
+
+.happy-quest-status-glyph[data-tone="danger"],
+.happy-quest-tone[data-tone="danger"] {
+    color: var(--happy-tile-red);
+}
+
+.happy-quest-badge[data-tone="danger"] {
+    background: var(--happy-tile-red-fill);
+    color: color-mix(in srgb, var(--happy-tile-red) 45%, var(--text));
+}
+
+/* ---- Progress ------------------------------------------------------------ */
+
+.happy-quest-progress {
+    display: flex;
+    flex: 1 1 0%;
+    gap: 1px;
+    box-sizing: border-box;
+    min-width: 0;
+    height: 8px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--surface-selected);
+    box-shadow: inset 0 0 0 1px var(--divider);
+}
+
+.happy-quest-progress__part {
+    box-sizing: border-box;
+    flex: none;
+    min-width: 3px;
+}
+
+/* Each part has a texture as well as a colour: solid, striped, hollow, and
+   hollow with a bar through it. */
+.happy-quest-progress__part[data-part="done"] {
+    background: var(--happy-tile-green);
+}
+
+.happy-quest-progress__part[data-part="active"] {
+    background: repeating-linear-gradient(
+        -45deg,
+        var(--happy-tile-blue) 0 2px,
+        var(--happy-tile-blue-fill) 2px 4px
+    );
+}
+
+.happy-quest-progress__part[data-part="blocked"] {
+    border: 2px solid var(--happy-tile-red);
+    background: var(--surface);
+}
+
+.happy-quest-progress__part[data-part="people"] {
+    border: 1px solid var(--happy-tile-red);
+    background: linear-gradient(
+        var(--surface) 0 2px,
+        var(--happy-tile-red) 2px 4px,
+        var(--surface) 4px
+    );
+}
+
+.happy-quest-progress__part[data-part="todo"] {
+    background: var(--surface-selected);
+}
+
+/* ---- Marks --------------------------------------------------------------- */
+
+.happy-quest-mark {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    height: 20px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    line-height: 20px;
+}
+
+.happy-quest-mark[data-running] {
+    color: var(--happy-tile-green);
+}
+
+/* Asked of the reader: a filled mark among quiet ones. */
+.happy-quest-mark[data-mine] {
+    padding: 0 6px 0 4px;
+    border-radius: var(--happy-radius-pill);
+    background: var(--box-warning-background);
+    box-shadow: inset 0 0 0 1px var(--box-warning-border);
+    color: var(--text);
+    font-weight: 600;
+}
+
+/* ---- A field as a control ------------------------------------------------ */
+
+.happy-quest-field {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 28px;
+    margin: 0;
+    padding: 0 6px;
+    border: 0;
+    border-radius: var(--happy-radius-sm);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    line-height: 20px;
+    text-align: start;
+}
+
+.happy-quest-field[data-place="row"] {
+    height: 28px;
+}
+
+.happy-quest-field[data-place="detail"] {
+    padding: 4px 6px;
+}
+
+button.happy-quest-field {
+    cursor: pointer;
+}
+
+button.happy-quest-field:hover,
+.happy-popover-button[data-open] > .happy-quest-field {
+    background: var(--surface-ripple);
+}
+
+button.happy-quest-field:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}
+
+.happy-quest-field__none {
+    color: var(--text-secondary);
+}
+
+/* Held at its place and shown once the row is reached. */
+.happy-quest-field__add {
+    display: flex;
+    color: var(--text-secondary);
+    opacity: 0;
+}
+
+.happy-quest-row:hover .happy-quest-field__add,
+.happy-quest-row:focus-within .happy-quest-field__add {
+    opacity: 1;
+}
+
+.happy-quest-row__lane .happy-popover-button,
+.happy-popover-button.happy-quest-field-popover {
+    flex: 1 1 0%;
+}
+
+/* ---- Editors ------------------------------------------------------------- */
+
+.happy-quest-editor {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.happy-quest-editor__search {
+    display: flex;
+    flex: none;
+    padding: 8px 8px 0;
+}
+
+.happy-quest-editor__field {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 8px;
+}
+
+.happy-quest-editor__section {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    border-top: 1px solid var(--divider);
+}
+
+.happy-quest-editor__heading {
+    margin: 0;
+    padding: 8px 12px 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+}
+
+.happy-quest-editor__none {
+    margin: 0;
+    padding: 8px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-quest-choices {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    max-height: 264px;
+    overflow-y: auto;
+}
+
+/* Clear of the card's own round corners. */
+.happy-quest-choices > :first-child {
+    margin-top: 4px;
+}
+
+.happy-quest-choices > :last-child {
+    margin-bottom: 4px;
+}
+
+.happy-quest-choices__row {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    min-height: 32px;
+    margin-inline: 0;
+    padding: 4px 12px;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    line-height: 18px;
+    text-align: start;
+    cursor: pointer;
+}
+
+.happy-quest-choices__row:hover {
+    background: var(--surface-ripple);
+}
+
+.happy-quest-choices__row:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}
+
+.happy-quest-choices__row:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+
+.happy-quest-choices__mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+}
+
+.happy-quest-choices__label {
+    flex: 1 1 0%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-quest-choices__detail {
+    flex: none;
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.happy-quest-choices__check {
+    display: flex;
+    flex: none;
+    width: 16px;
+    height: 16px;
+}
+
+.happy-quest-date {
+    display: flex;
+}
+
+.happy-quest-date__input {
+    box-sizing: border-box;
+    flex: 1 1 0%;
+    min-width: 0;
+    height: 32px;
+    padding: 0 8px;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-sm);
+    background: var(--input-background);
+    color: var(--text);
+    color-scheme: inherit;
+    font: inherit;
+    font-size: 13px;
+}
+
+.happy-quest-date__input:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -1px;
+}

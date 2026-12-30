@@ -1,0 +1,332 @@
+import type { QuestModalEntry } from "happy-desktop-state";
+import { fakeQuestClusterCreate, type FakeQuestCluster } from "happy-desktop-state/testing";
+import type { ReactNode } from "react";
+import { ComponentPage, FullScreenSpecimen } from "../kit";
+import { questSeedFixture, questTreeOpen } from "../questFixtures";
+import {
+    QuestModalStill,
+    QuestTabStill,
+    QuestTeamViewStill,
+    QuestWorkbench,
+} from "../questWorkbench";
+
+/** The component plan this page documents. The selector and the page header read the same value. */
+export const componentNumber = "P-077";
+
+const WINDOW = { width: 1200, height: 880 } as const;
+const NARROW = { width: 640, height: 720 } as const;
+
+const demo = (then?: (cluster: FakeQuestCluster) => void) => (): FakeQuestCluster => {
+    const cluster = fakeQuestClusterCreate(questSeedFixture);
+    for (const scope of [{ questId: "relaunch" }] as const)
+        questTreeOpen(cluster.missions.children(scope), ["pages", "launch"]);
+    then?.(cluster);
+    return cluster;
+};
+const at = (
+    nodeId: string,
+    section: QuestModalEntry["section"] = "overview",
+    postId?: string,
+): QuestModalEntry & { nodeId: string } => ({
+    questId: "relaunch",
+    nodeId,
+    section,
+    ...(postId === undefined ? {} : { postId }),
+});
+
+function Screen(props: {
+    number: string;
+    name: string;
+    label: string;
+    detail: string;
+    narrow?: boolean;
+    children: ReactNode;
+}) {
+    return (
+        <FullScreenSpecimen
+            detail={props.detail}
+            label={props.label}
+            number={props.number}
+            screen={`${props.number}-${props.name}`}
+            window={props.narrow ? NARROW : WINDOW}
+        >
+            {props.children}
+        </FullScreenSpecimen>
+    );
+}
+
+export function QuestNodeBlueprintPage() {
+    return (
+        <ComponentPage
+            contract="Surface store"
+            number={componentNumber}
+            summary="A quest, a mission or a task in one dialog that holds its frame: its overview, what is in it, updates, artifacts, board, workflow and view settings. A quest's own tab shows the same parts across the pane."
+            title="QuestNodeModal"
+        >
+            <Screen
+                detail="Click a row: the dialog opens over the page, which keeps its scroll and folds. Everything in it works."
+                label="Over the page"
+                name="workbench"
+                number="01"
+            >
+                <QuestWorkbench
+                    create={demo((cluster) =>
+                        questTreeOpen(cluster.missions.tree(), ["relaunch", "pages", "launch"]),
+                    )}
+                />
+            </Screen>
+            <Screen
+                detail="Fields, status, progress, spending, who works on it, and its description."
+                label="Quest"
+                name="quest"
+                number="02"
+            >
+                <QuestModalStill create={demo()} entry={at("relaunch")} />
+            </Screen>
+            <Screen
+                detail="Blocked on the reader, with the reason."
+                label="Task"
+                name="task"
+                number="03"
+            >
+                <QuestModalStill create={demo()} entry={at("legal")} />
+            </Screen>
+            <Screen
+                detail="A quest's missions with their tasks, changed in place."
+                label="Missions"
+                name="missions"
+                number="04"
+            >
+                <QuestModalStill create={demo()} entry={at("relaunch", "missions")} />
+            </Screen>
+            <Screen
+                detail="A mission nobody planned yet."
+                label="No tasks"
+                name="no-tasks"
+                number="05"
+            >
+                <QuestModalStill create={demo()} entry={at("empty", "tasks")} />
+            </Screen>
+            <Screen
+                detail="Every kind of entry under the composer."
+                label="Updates"
+                name="feed"
+                number="06"
+            >
+                <QuestModalStill create={demo()} entry={at("relaunch", "feed")} />
+            </Screen>
+            <Screen
+                detail="An update with a field change and an artifact in it, and one that was refused."
+                label="Writing an update"
+                name="feed-writing"
+                number="07"
+            >
+                <QuestModalStill
+                    create={demo((cluster) => {
+                        const { missions } = cluster;
+                        const feed = missions.feed("pricing");
+                        const node = missions.node("pricing");
+                        const stop = node.subscribe(() => {
+                            const { detail } = node.get();
+                            if (!detail) return;
+                            stop();
+                            cluster.fail("POST", 403, "You can only read this quest.");
+                            feed.draftTextUpdate("The table is ready to look at.");
+                            feed.draftSubmit(detail.node);
+                            feed.draftTextUpdate(
+                                "It also fits on a phone now.\n\nOne thing is left: ",
+                            );
+                            feed.draftChangeUpdate({
+                                status: { id: "in_review", category: "active" },
+                                fields: { "quest/priority": "high" },
+                            });
+                            feed.draftArtifactAdd({
+                                artifactId: "a1",
+                                title: "Pricing page draft",
+                            });
+                        });
+                    })}
+                    entry={at("pricing", "feed")}
+                />
+            </Screen>
+            <Screen
+                detail="Those of the quest and of what is in it."
+                label="Artifacts"
+                name="artifacts"
+                number="08"
+            >
+                <QuestModalStill create={demo()} entry={at("relaunch", "artifacts")} />
+            </Screen>
+            <Screen
+                detail="A question for the reader stands out; one that was answered says by whom."
+                label="Board"
+                name="board"
+                number="09"
+            >
+                <QuestModalStill create={demo()} entry={at("relaunch", "board")} />
+            </Screen>
+            <Screen
+                detail="A new post that asks two people."
+                label="Writing a post"
+                name="board-writing"
+                number="10"
+            >
+                <QuestModalStill
+                    create={demo((cluster) => {
+                        const board = cluster.missions.board("relaunch");
+                        board.composeOpen();
+                        board.draftTitleUpdate("Who presents on launch day?");
+                        board.draftTextUpdate("It is a **20 minute** call.");
+                        board.draftNeedsUpdate({ kind: "user", userIds: ["ana", "maya"] });
+                    })}
+                    entry={at("relaunch", "board")}
+                />
+            </Screen>
+            <Screen
+                detail="Comments in a tree that folds, one deleted, one by an agent the reader can't see, and a reply being written."
+                label="Post"
+                name="post"
+                number="11"
+            >
+                <QuestModalStill
+                    create={demo((cluster) => {
+                        const post = cluster.missions.post("p1");
+                        post.replyOpen("c3");
+                        post.replyTextUpdate("c3", "Calendar days.");
+                    })}
+                    entry={at("relaunch", "board", "p1")}
+                />
+            </Screen>
+            <Screen
+                detail="The quest's own, beside the team's page."
+                label="Workflow"
+                name="workflow"
+                number="12"
+            >
+                <QuestModalStill create={demo()} entry={at("relaunch", "workflow")} />
+            </Screen>
+            <Screen
+                detail="A mission without one."
+                label="No workflow"
+                name="no-workflow"
+                number="13"
+            >
+                <QuestModalStill create={demo()} entry={at("pages", "workflow")} />
+            </Screen>
+            <Screen
+                detail="Fields and statuses of this quest, and where it differs from the team's."
+                label="View settings"
+                name="view"
+                number="14"
+            >
+                <QuestModalStill
+                    create={demo((cluster) => {
+                        const view = cluster.missions.view("relaunch");
+                        const stop = view.subscribe(() => {
+                            if (!view.get().view) return;
+                            stop();
+                            view.fieldPatch("task", "quest/priority", { label: "Urgency" });
+                            view.statusPatch("task", "in_review", { enabled: false });
+                        });
+                    })}
+                    entry={at("relaunch", "view")}
+                />
+            </Screen>
+            <Screen
+                detail="What every quest of the server starts from, with its workflow page."
+                label="Team view settings"
+                name="team-view"
+                number="15"
+            >
+                <QuestTeamViewStill create={demo()} />
+            </Screen>
+            <Screen
+                detail="A title too long for the path."
+                label="Long title"
+                name="long"
+                number="16"
+            >
+                <QuestModalStill create={demo()} entry={{ ...at("long"), questId: "long" }} />
+            </Screen>
+            <Screen
+                detail="Only its owner can see it, and it was put away."
+                label="Private and archived"
+                name="private"
+                number="17"
+            >
+                <QuestModalStill
+                    create={demo((cluster) => cluster.nodeChange("planning", { archived: true }))}
+                    entry={{ ...at("planning"), questId: "planning" }}
+                />
+            </Screen>
+            <Screen
+                detail="The first read has not answered."
+                label="Loading"
+                name="loading"
+                number="18"
+            >
+                <QuestModalStill create={demo((c) => c.hold(true))} entry={at("relaunch")} />
+            </Screen>
+            <Screen detail="The first read was refused." label="Error" name="error" number="19">
+                <QuestModalStill
+                    create={demo((c) =>
+                        c.fail("GET v0/quest-nodes", 500, "The server had a problem.", {
+                            always: true,
+                        }),
+                    )}
+                    entry={at("relaunch")}
+                />
+            </Screen>
+            <Screen
+                detail="It was deleted while an update was being written."
+                label="Gone"
+                name="gone"
+                number="20"
+            >
+                <QuestModalStill
+                    create={demo((c) => {
+                        c.missions
+                            .feed("pricing")
+                            .draftTextUpdate("The table folds into cards under 900 px.");
+                        setTimeout(() => c.nodeRemove("pricing"), 300);
+                    })}
+                    entry={at("pricing", "feed")}
+                />
+            </Screen>
+            <Screen
+                detail="The connection went, and a change was refused."
+                label="Offline and undone"
+                name="offline"
+                number="21"
+            >
+                <QuestModalStill
+                    create={demo((c) => {
+                        setTimeout(() => {
+                            c.fail("PATCH", 403, "Only its owner can change it.");
+                            c.missions.node("pages").nodeChange({ title: "Landing" });
+                        }, 300);
+                        setTimeout(() => c.offline(true), 700);
+                    })}
+                    entry={at("pages")}
+                />
+            </Screen>
+            <Screen
+                detail="The fields stand between the title and the description."
+                label="In a narrow tab"
+                name="narrow"
+                narrow
+                number="22"
+            >
+                <QuestTabStill create={demo()} nodeId="relaunch" />
+            </Screen>
+            <Screen
+                detail="The quest's own tab: the same parts on the pane's reading column."
+                label="In a quest's tab"
+                name="tab"
+                number="23"
+            >
+                <QuestTabStill create={demo()} nodeId="relaunch" />
+            </Screen>
+        </ComponentPage>
+    );
+}

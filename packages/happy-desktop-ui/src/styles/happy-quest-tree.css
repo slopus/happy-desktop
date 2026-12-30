@@ -1,0 +1,263 @@
+/*
+ * Quests, their missions and their tasks as one tree. Rows are one height and
+ * are placed by offset, so only those on screen exist; their fields stand in
+ * lanes whose widths questTreeLayout.ts gives, so a value arriving or leaving
+ * moves nothing beside it.
+ */
+
+.happy-quest-tree {
+    flex: 1 1 0%;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+.happy-quest-tree__content {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0 8px 24px;
+}
+
+.happy-quest-tree[data-column="page"] .happy-quest-tree__content {
+    max-width: var(--happy-content-measure);
+    margin: 0 auto;
+}
+
+.happy-quest-tree__leading {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0 8px 8px;
+}
+
+.happy-quest-tree__rows {
+    position: relative;
+    flex: none;
+    width: 100%;
+}
+
+/* Positioned rather than flowed: a virtualized row sits at its own offset in a
+   list of thousands, and only the drawn ones exist, so no flex flow can place
+   them. */
+.happy-quest-tree__slot {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+    transition: transform 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* A change someone else made is taken up by the scroll position instead. */
+.happy-quest-tree__rows[data-still] > .happy-quest-tree__slot,
+.happy-quest-tree__slot[data-held] {
+    transition: none;
+}
+
+.happy-quest-tree__slot[data-held] {
+    z-index: 1;
+}
+
+.happy-quest-tree__slot[data-held] > .happy-quest-row {
+    background: var(--surface);
+    box-shadow:
+        0 0 0 1px var(--divider),
+        0 2px 8px var(--shadow-color);
+}
+
+.happy-quest-tree__rows[data-dragging] {
+    cursor: grabbing;
+    user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .happy-quest-tree__slot {
+        transition: none;
+    }
+}
+
+/* ---- A row --------------------------------------------------------------- */
+
+.happy-quest-row {
+    display: flex;
+    flex: 1 1 0%;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    min-width: 0;
+    height: 36px;
+    padding-right: 4px;
+    border-radius: var(--happy-radius-sm);
+    outline: none;
+    cursor: default;
+    user-select: none;
+}
+
+.happy-quest-row:hover,
+.happy-quest-row:focus-within {
+    background: var(--surface-ripple);
+}
+
+.happy-quest-row[aria-selected="true"] {
+    background: var(--surface-selected);
+}
+
+.happy-quest-row:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}
+
+/* Listed only for what is under it, or put away: quieter than what is asked for. */
+.happy-quest-row[data-context] .happy-quest-row__name,
+.happy-quest-row[data-archived] .happy-quest-row__name,
+.happy-quest-row[data-pending] .happy-quest-row__name {
+    color: var(--text-secondary);
+}
+
+.happy-quest-row__fold {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 28px;
+    margin-right: -4px;
+    border-radius: 5px;
+    color: var(--text-secondary);
+}
+
+.happy-quest-row__fold:not([data-empty]):hover {
+    background: var(--surface-selected);
+    color: var(--text);
+}
+
+.happy-quest-row__mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+}
+
+.happy-quest-row__title {
+    display: flex;
+    flex: 1 1 0%;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.happy-quest-row__name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-quest-row[data-kind="quest"] .happy-quest-row__name {
+    font-weight: 600;
+}
+
+.happy-quest-row[data-kind="mission"] .happy-quest-row__name {
+    font-weight: 500;
+}
+
+.happy-quest-row__name[data-placeholder] {
+    color: var(--text-secondary);
+    font-style: italic;
+}
+
+.happy-quest-row__tag {
+    display: flex;
+    flex: none;
+    align-items: center;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-quest-row__input {
+    box-sizing: border-box;
+    flex: 1 1 0%;
+    min-width: 0;
+    height: 28px;
+    margin: 0;
+    padding: 0 8px;
+    border: 1px solid var(--radio-active);
+    border-radius: var(--happy-radius-sm);
+    outline: none;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    line-height: 20px;
+    user-select: text;
+}
+
+.happy-quest-row__input::placeholder {
+    color: var(--text-secondary);
+}
+
+.happy-quest-row__lane {
+    display: flex;
+    flex: none;
+    align-items: center;
+    min-width: 0;
+}
+
+.happy-quest-row__progress {
+    gap: 6px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Reserved from the start and faded in, so reaching a row moves nothing in it. */
+.happy-quest-row__act {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-secondary);
+    opacity: 0;
+    cursor: pointer;
+}
+
+.happy-quest-row:hover .happy-quest-row__act,
+.happy-quest-row:focus-within .happy-quest-row__act {
+    opacity: 1;
+}
+
+.happy-quest-row__act:hover {
+    background: var(--surface-selected);
+    color: var(--text);
+}
+
+.happy-quest-row__act:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+    opacity: 1;
+}
+
+.happy-quest-tree__rows[data-dragging] .happy-quest-row:hover {
+    background: transparent;
+}

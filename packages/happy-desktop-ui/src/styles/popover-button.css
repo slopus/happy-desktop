@@ -1,0 +1,49 @@
+/*
+ * PopoverButton — a card opened beside the control that asked for it, in the
+ * window's overlay lane. The component writes the card's place once it has a
+ * size to measure; nothing here anchors it to a parent.
+ */
+
+.happy-popover-button {
+    display: flex;
+    flex: none;
+    min-width: 0;
+}
+
+.happy-popover-button__backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--happy-z-overlay);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: default;
+}
+
+.happy-popover-button__card {
+    position: fixed;
+    z-index: var(--happy-z-overlay);
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    max-width: calc(100vw - 16px);
+    outline: none;
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-size: 13px;
+    line-height: 20px;
+}
+
+/* A menu brings its own surface; anything else stands on the same one. */
+.happy-popover-button__card[data-kind="dialog"] {
+    overflow: hidden;
+    border: 1px solid var(--modal-border);
+    border-radius: var(--happy-radius-md);
+    background: var(--surface);
+    box-shadow: 0 2px 8px var(--shadow-color);
+}
+
+.happy-popover-button__card[data-kind="menu"] > .happy-menu {
+    min-height: 0;
+}

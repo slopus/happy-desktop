@@ -1,0 +1,117 @@
+/*
+ * The Quests page of a server with missions: the header band, the filters and
+ * the tree, all on the lane's reading column.
+ */
+
+.happy-quests-page {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+.happy-quests-page__header.happy-panel-header {
+    padding-inline: var(--happy-content-inline);
+}
+
+.happy-quests-page__title {
+    flex: none;
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 20px;
+}
+
+.happy-quests-page__count {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-quests-page__acts {
+    display: flex;
+    flex: 1 0 auto;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.happy-quests-page__filters {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 0 var(--happy-content-inline) 12px;
+}
+
+.happy-quests-page__search {
+    display: flex;
+    flex: 1 1 200px;
+    max-width: 320px;
+}
+
+.happy-quests-page__matches {
+    display: flex;
+    flex: none;
+    align-items: baseline;
+    gap: 4px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.happy-quest-filter {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    max-width: 200px;
+    height: 28px;
+    margin: 0;
+    padding: 0 10px;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-pill);
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 13px;
+    line-height: 20px;
+    cursor: pointer;
+}
+
+.happy-quest-filter:hover {
+    background: var(--surface-ripple);
+    color: var(--text);
+}
+
+.happy-quest-filter[data-on] {
+    border-color: var(--text-secondary);
+    background: var(--surface-selected);
+    color: var(--text);
+}
+
+.happy-quest-filter:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 1px;
+}
+
+.happy-quest-filter__value {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

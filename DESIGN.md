@@ -156,6 +156,7 @@ Current reference dimensions are:
 | Large button              | 44 px high                      |
 | Modal dialog widths       | 360 / 480 / 640 (small/med/lg)  |
 | Modal frame (height cap)  | 280 / 560 / 720 (small/med/lg)  |
+| Modal fixed frames        | 640 × 720 sheet, 960 × 800 wide |
 | Modal overlay gutter      | 24 px safe-area around the card |
 | Blueprint toolbar         | 42 px high                      |
 | Blueprint specimen grid   | 16 px minor / 80 px major       |
@@ -262,7 +263,12 @@ as applicable.
 Every modal-class surface uses one of three widths and one of three sanctioned
 placements. The `Modal` card is `small` (360), `medium` (480), or `large` (640):
 confirmations and pickers are `small`, forms are `medium`, and content-heavy
-detail is `large`. It never sets its own position, scrim, or stacking — it is
+detail is `large`. Two more sizes are fixed frames, clamped to the window with
+the same gutter, whose body alone scrolls: `sheet` (640 × 720), for content that
+changes a lot while it is open, and `wide` (960 × 800, the content column's
+width), for a whole page of work opened over the page it belongs to and left
+again, such as a quest over the list of quests. `wide` is not a roomier dialog:
+a form, a picker, or a confirmation never takes it. It never sets its own position, scrim, or stacking — it is
 hosted by `ModalOverlay`, the single backdrop that fixes to the app window,
 dims with `--happy-scrim` at `--happy-z-overlay`, and keeps a 24 px minimum
 safe-area gutter. The dim covers the whole window, the connection rail
@@ -307,6 +313,9 @@ A dialog's header and button row do not move while it is open.
 - The header's 28 px leading slot holds one of `icon`, `leading`, or the
   `onBack` chevron, built alike, so swapping them moves nothing. Back is
   `onBack`, never a footer button.
+- A dialog that walks between things of one kind, such as a quest, its missions
+  and their tasks, puts the path to what it shows in `heading`, where the title
+  is, and what can be done with it in `actions`, before Close.
 - Close stays for the whole flow; `busy` disables close and back in place.
 - The button row holds only what moves the dialog forward: the primary at the
   trailing edge, at most one secondary beside it. A dialog with a close button

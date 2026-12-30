@@ -501,6 +501,23 @@
     transform: translateX(-50%);
 }
 
+/* One part of a page that scrolls: as tall as what is written, its text on the
+   page's own edges and the side menu in the page's own margin. */
+.happy-agent-document-surface[data-flow] {
+    --happy-agent-surface-column-inset: 0px;
+    --happy-agent-surface-column: 100%;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    height: auto;
+    min-height: 120px;
+    background: transparent;
+}
+
+.happy-agent-document-surface[data-flow] .happy-document-editor .bn-editor {
+    padding-block: 0 24px;
+}
+
 /* One quiet line on the text's own edges, above the text it is about. */
 .happy-agent-document-surface__notice {
     display: flex;

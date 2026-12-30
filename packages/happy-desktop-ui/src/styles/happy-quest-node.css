@@ -1,0 +1,982 @@
+/*
+ * One quest, mission or task by its parts, in the dialog over the quests and
+ * in a quest's own tab. The tabs and what a part holds over its content stand
+ * still; only the pane under them scrolls. Every part starts on one inline
+ * inset, which the dialog and the tab each state.
+ */
+
+.happy-quest-node {
+    --happy-quest-inset: 28px;
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-size: 13px;
+    font-synthesis: none;
+    line-height: 20px;
+}
+
+.happy-quest-node *,
+.happy-quest-modal * {
+    box-sizing: border-box;
+}
+
+.happy-quest-node[data-column="page"] {
+    --happy-quest-inset: var(--happy-content-inline);
+}
+
+/* The labels, not their tiles, start on the inset. */
+.happy-quest-node__tabs {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 0 calc(var(--happy-quest-inset) - 10px) 12px;
+    outline: none;
+}
+
+.happy-quest-node__tab {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    margin: 0;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--happy-radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.happy-quest-node__tab:hover {
+    background: var(--surface-ripple);
+    color: var(--text);
+}
+
+.happy-quest-node__tab[aria-selected="true"] {
+    background: var(--surface-selected);
+    color: var(--text);
+}
+
+.happy-quest-node__tab:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}
+
+.happy-quest-node__count {
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 400;
+}
+
+.happy-quest-node__count[data-mine] {
+    padding: 0 6px;
+    border-radius: var(--happy-radius-pill);
+    background: var(--box-warning-background);
+    box-shadow: inset 0 0 0 1px var(--box-warning-border);
+    color: var(--text);
+    font-weight: 600;
+    line-height: 18px;
+}
+
+.happy-quest-node__notices {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0 var(--happy-quest-inset) 12px;
+}
+
+.happy-quest-node__panel {
+    container: happy-quest-panel / inline-size;
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* ---- A part -------------------------------------------------------------- */
+
+.happy-quest-pane {
+    flex: 1 1 0%;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+}
+
+.happy-quest-pane__header {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 0 var(--happy-quest-inset) 12px;
+}
+
+.happy-quest-pane__add {
+    margin-left: auto;
+}
+
+.happy-quest-pane__content {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 100%;
+    padding: 4px var(--happy-quest-inset) 28px;
+}
+
+/* ---- The dialog ---------------------------------------------------------- */
+
+.happy-quest-modal__acts {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+}
+
+.happy-quest-modal__state {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    min-height: 0;
+    padding: 28px;
+}
+
+.happy-quest-modal__draft {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    max-width: 480px;
+}
+
+.happy-quest-modal__draft-label {
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.happy-quest-modal__draft-text {
+    min-height: 0;
+    margin: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-md);
+    background: var(--input-background);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    line-height: 20px;
+    resize: none;
+}
+
+/* The parents give way first; the last step keeps at least half of the line. */
+.happy-quest-path {
+    display: flex;
+    flex: 1 1 0%;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.happy-quest-path__step {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 6px;
+    min-width: 40px;
+    max-width: 200px;
+    color: var(--text-secondary);
+}
+
+.happy-quest-path__parent {
+    min-width: 0;
+    margin: 0;
+    padding: 0 4px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 14px;
+    line-height: 24px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.happy-quest-path__parent:hover {
+    background: var(--surface-ripple);
+    color: var(--text);
+}
+
+.happy-quest-path__parent:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}
+
+.happy-quest-path__current {
+    flex: 1 1 50%;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 24px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---- Overview ------------------------------------------------------------ */
+
+/* The head and the description read down one column with the fields beside
+   both, and in a narrow pane the fields stand between them, which is their
+   order in the page. */
+.happy-quest-overview {
+    /* eslint-disable-next-line happy-layout/use-flex-layout -- two columns whose left one has two rows around a taller right cell, and which fold into one column in reading order */
+    display: grid;
+    grid-template:
+        "head side" auto
+        "document side" 1fr / minmax(0, 1fr) 272px;
+    column-gap: 40px;
+    row-gap: 24px;
+    align-items: start;
+}
+
+.happy-quest-overview__main {
+    display: flex;
+    grid-area: head;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+.happy-quest-overview__side {
+    display: flex;
+    grid-area: side;
+    flex-direction: column;
+    gap: 24px;
+    min-width: 0;
+}
+
+.happy-quest-overview__document {
+    display: flex;
+    grid-area: document;
+    flex-direction: column;
+    min-width: 0;
+}
+
+@container happy-quest-panel (max-width: 719px) {
+    .happy-quest-overview {
+        grid-template:
+            "head" auto
+            "side" auto
+            "document" auto / minmax(0, 1fr);
+    }
+}
+
+.happy-quest-overview__head {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.happy-quest-title {
+    display: flex;
+    margin: 0 -8px;
+}
+
+/* The field is the title: it takes a frame only while it is written in. */
+.happy-quest-title__input {
+    field-sizing: content;
+    flex: 1 1 0%;
+    min-width: 0;
+    margin: 0;
+    padding: 3px 7px;
+    overflow: hidden;
+    border: 1px solid transparent;
+    border-radius: var(--happy-radius-sm);
+    outline: none;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 28px;
+    overflow-wrap: anywhere;
+    resize: none;
+}
+
+.happy-quest-title__input:hover {
+    background: var(--surface-ripple);
+}
+
+.happy-quest-title__input:focus {
+    border-color: var(--radio-active);
+    background: transparent;
+}
+
+.happy-quest-title__input::placeholder {
+    color: var(--text-secondary);
+}
+
+.happy-quest-overview__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+}
+
+.happy-quest-overview__tag {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-secondary);
+}
+
+.happy-quest-overview__needs {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 40px;
+    margin: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--box-warning-border);
+    border-radius: var(--happy-radius-md);
+    background: var(--box-warning-background);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    text-align: start;
+    cursor: pointer;
+}
+
+.happy-quest-overview__needs:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 2px;
+}
+
+.happy-quest-overview__needs-text {
+    flex: 1 1 0%;
+    min-width: 0;
+}
+
+.happy-quest-overview__progress {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.happy-quest-overview__progress-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.happy-quest-overview__progress-done {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+}
+
+.happy-quest-overview__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin: 0;
+    padding: 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    list-style: none;
+}
+
+.happy-quest-overview__part {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.happy-quest-overview__swatch.happy-quest-progress__part {
+    width: 12px;
+    height: 8px;
+    border-radius: 2px;
+}
+
+.happy-quest-overview__swatch[data-part="todo"] {
+    box-shadow: inset 0 0 0 1px var(--divider);
+}
+
+.happy-quest-overview__waiting {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin: 0;
+    color: var(--text-secondary);
+}
+
+.happy-quest-overview__waited {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text);
+}
+
+.happy-quest-overview__times {
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.happy-quest-overview__fields {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+}
+
+.happy-quest-overview__field {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-height: 32px;
+}
+
+.happy-quest-overview__label {
+    flex: none;
+    width: 92px;
+    padding: 6px 0;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.happy-quest-overview__value {
+    display: flex;
+    flex: 1 1 0%;
+    min-width: 0;
+    margin: 0;
+    padding: 2px 0;
+}
+
+/* ---- Beside it: who works, what it cost ---------------------------------- */
+
+.happy-quest-side {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.happy-quest-side__heading {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+.happy-quest-side__none {
+    margin: 0;
+    color: var(--text-secondary);
+}
+
+.happy-quest-side__list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.happy-quest-side__item {
+    display: flex;
+    min-width: 0;
+}
+
+.happy-quest-side__more {
+    display: flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 4px;
+    margin: 0 -4px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    cursor: pointer;
+}
+
+.happy-quest-side__more:hover {
+    color: var(--text);
+}
+
+.happy-quest-side__more:focus-visible {
+    outline: 2px solid var(--radio-active);
+}
+
+.happy-quest-worker {
+    display: flex;
+    flex: 1 1 0%;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+    margin: 0 -6px;
+    padding: 4px 6px;
+    border: 0;
+    border-radius: var(--happy-radius-sm);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    text-align: start;
+}
+
+button.happy-quest-worker {
+    cursor: pointer;
+}
+
+button.happy-quest-worker:hover {
+    background: var(--surface-ripple);
+}
+
+button.happy-quest-worker:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}
+
+.happy-quest-worker__face {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    color: var(--text-secondary);
+}
+
+.happy-quest-worker__copy {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-quest-worker__line {
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+}
+
+.happy-quest-worker__name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-quest-worker[data-hidden] .happy-quest-worker__name {
+    color: var(--text-secondary);
+}
+
+.happy-quest-worker__state,
+.happy-quest-worker__since {
+    flex: none;
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.happy-quest-worker__state[data-running] {
+    color: var(--happy-tile-green);
+}
+
+.happy-quest-worker__note {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    overflow-wrap: anywhere;
+}
+
+.happy-quest-spend__totals {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+}
+
+.happy-quest-spend__total {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 24px;
+    color: var(--text-secondary);
+}
+
+.happy-quest-spend__total > dd {
+    margin: 0;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+}
+
+.happy-quest-spend__total > .happy-quest-spend__cost {
+    font-weight: 600;
+}
+
+.happy-quest-spend__note {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-quest-spend__breakdown {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.happy-quest-spend__group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.happy-quest-spend__heading {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+}
+
+.happy-quest-spend__row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 24px;
+}
+
+.happy-quest-spend__name {
+    flex: 1 1 0%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.happy-quest-spend__amounts {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: flex-end;
+    font-variant-numeric: tabular-nums;
+}
+
+.happy-quest-spend__minor {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-quest-spend__open {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.happy-quest-spend__open:hover {
+    text-decoration: underline;
+}
+
+.happy-quest-spend__open:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 1px;
+}
+
+/* ---- Asked in place ------------------------------------------------------ */
+
+.happy-quest-confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+}
+
+.happy-quest-confirm__question {
+    color: var(--text);
+}
+
+/* ---- Workflow ------------------------------------------------------------ */
+
+.happy-quest-workflow__team {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 36px;
+    margin: 0;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: var(--happy-radius-md);
+    background: var(--surface-ripple);
+    color: var(--text-secondary);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.happy-quest-workflow__team:hover {
+    color: var(--text);
+}
+
+.happy-quest-workflow__team:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 2px;
+}
+
+.happy-quest-workflow__team-text {
+    flex: 1 1 0%;
+    min-width: 0;
+}
+
+.happy-quest-workflow__document {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    width: 100%;
+    max-width: 680px;
+}
+
+.happy-quest-workflow__stop {
+    display: flex;
+    flex: none;
+    margin-left: -11px;
+}
+
+/* ---- View settings ------------------------------------------------------- */
+
+.happy-quest-settings__about {
+    max-width: 560px;
+    margin: 0;
+    color: var(--text-secondary);
+}
+
+.happy-quest-settings__section {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.happy-quest-settings__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 32px;
+}
+
+.happy-quest-settings__heading {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+.happy-quest-settings__list {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.happy-quest-settings__editor {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 12px;
+}
+
+.happy-quest-settings__page {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+}
+
+.happy-quest-settings__page-none {
+    color: var(--text-secondary);
+}
+
+.happy-quest-settings__page-pick {
+    margin-left: auto;
+}
+
+.happy-quest-settings__reset {
+    display: flex;
+    margin-inline: -8px;
+}
+
+.happy-quest-setting {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 40px;
+    border-top: 1px solid var(--divider);
+}
+
+.happy-quest-setting__label {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 14px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-quest-setting[data-off] .happy-quest-setting__label {
+    color: var(--text-secondary);
+}
+
+.happy-quest-setting__detail {
+    flex: 1 1 0%;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-secondary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-quest-setting__own {
+    flex: none;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 5px;
+    background: var(--surface-selected);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.happy-quest-setting__acts {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+}
+
+.happy-quest-tones {
+    display: flex;
+    gap: 4px;
+}
+
+.happy-popover-button__card > .happy-quest-tones {
+    padding: 8px;
+}
+
+.happy-quest-tones__one {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--happy-radius-sm);
+    background: transparent;
+    cursor: pointer;
+}
+
+.happy-quest-tones__one:hover {
+    background: var(--surface-ripple);
+}
+
+.happy-quest-tones__one[aria-checked="true"] {
+    background: var(--surface-selected);
+    box-shadow: inset 0 0 0 1px var(--text-secondary);
+}
+
+.happy-quest-tones__one:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}
+
+.happy-quest-options {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.happy-quest-options__legend {
+    padding: 0 0 4px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-quest-options__row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+/* ---- What is in it ------------------------------------------------------- */
+
+.happy-quest-children {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.happy-quest-children__header {
+    display: flex;
+    flex: none;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 0 var(--happy-quest-inset) 12px;
+}
+
+.happy-quest-children__header > .happy-quests-page__filters {
+    flex: 1 1 0%;
+    min-width: 0;
+    padding: 0;
+}
+
+/* Level with the filters, which stand in the search field's taller row. */
+.happy-quest-children__header > .happy-button {
+    margin-top: 2px;
+}
+
+/* The rows' own insets put their marks on the pane's. */
+.happy-quest-children[data-column="fill"] .happy-quest-tree__content {
+    padding-inline: calc(var(--happy-quest-inset) - 8px);
+}

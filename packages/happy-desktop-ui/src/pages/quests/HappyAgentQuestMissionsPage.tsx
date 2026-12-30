@@ -1,0 +1,379 @@
+import type {
+    QuestEditFailure,
+    QuestNode,
+    QuestTreeSnapshot,
+    QuestTreeStore,
+} from "happy-desktop-state";
+import { t } from "happy-desktop-i18n";
+import type { CSSProperties, ReactNode } from "react";
+import { Avatar } from "../../Avatar";
+import { Banner } from "../../Banner";
+import { Button } from "../../Button";
+import { EmptyState } from "../../EmptyState";
+import { Icon } from "../../Icon";
+import { PanelHeader } from "../../PanelHeader";
+import { PopoverButton } from "../../PopoverButton";
+import { SearchField } from "../../TitleBar";
+import { initialsOf } from "../surfaces/surfacePresentation";
+import { QuestChoice, QuestChoices, type QuestEntityPick } from "./QuestFields";
+import { questPersonName, QuestStatusGlyph, type QuestHost } from "./questPresentation";
+import { QuestTree } from "./QuestTree";
+
+/** What the page does to its store; the store itself fits. */
+export type QuestTreePageActions = Omit<QuestTreeStore, "get" | "subscribe" | symbol>;
+
+export interface HappyAgentQuestMissionsPageProps {
+    readonly host: QuestHost;
+    readonly tree: QuestTreeSnapshot;
+    readonly actions: QuestTreePageActions;
+    /** The node open over the page. */
+    readonly openId: string | null;
+    readonly onOpen: (node: QuestNode) => void;
+    readonly onLinkCopy: (node: QuestNode) => void;
+    /** Opens how the team's quests are shown. */
+    readonly onViewOpen: () => void;
+    readonly entityPicker?: (pick: QuestEntityPick) => ReactNode;
+    readonly className?: string;
+    readonly "data-testid"?: string;
+    readonly style?: CSSProperties;
+}
+
+/**
+ * HappyAgentQuestMissionsPage — every quest of a server with its missions and
+ * their tasks, as one tree the reader changes in place. A row opens its node
+ * over the page, which keeps its scroll and its folds.
+ *
+ * For a server with missions; HappyAgentQuestsPage lists the quests of one
+ * from before them.
+ */
+export function HappyAgentQuestMissionsPage(props: HappyAgentQuestMissionsPageProps) {
+    const { actions, host, tree } = props;
+    const words = t().quests;
+    const none = tree.quests.size === 0 && tree.creating === null;
+    return (
+        <div
+            className={["happy-quests-page", props.className].filter(Boolean).join(" ")}
+            data-happy-desktop-ui="quest-missions-page"
+            data-testid={props["data-testid"]}
+            style={props.style}
+        >
+            <PanelHeader className="happy-quests-page__header">
+                <h1 className="happy-quests-page__title">{words.kinds({ kind: "quest" })}</h1>
+                {tree.quests.size > 0 ? (
+                    <span className="happy-quests-page__count">
+                        {t().app.quests.count({ count: tree.quests.size })}
+                    </span>
+                ) : null}
+                <span className="happy-quests-page__acts">
+                    <Button
+                        aria-label={words.tree.viewSettings}
+                        icon="settings"
+                        iconOnly
+                        onClick={props.onViewOpen}
+                        size="small"
+                        title={words.tree.viewSettings}
+                        variant="ghost"
+                    />
+                    <Button
+                        disabled={tree.loading}
+                        icon="plus"
+                        onClick={() => actions.createOpen("quest", null)}
+                        size="small"
+                        variant="secondary"
+                    >
+                        {words.action.newQuest}
+                    </Button>
+                </span>
+            </PanelHeader>
+            {none && !tree.filter.archived ? null : (
+                <QuestTreeFilterBar actions={actions} host={host} tree={tree} />
+            )}
+            <QuestTreeBody {...props} none={none} />
+        </div>
+    );
+}
+
+function QuestTreeBody(props: HappyAgentQuestMissionsPageProps & { none: boolean }) {
+    const { actions, host, tree } = props;
+    const words = t().quests;
+    const leading = (
+        <QuestNotices
+            error={tree.error?.message}
+            failures={tree.failures}
+            offline={tree.offline}
+            onDismiss={actions.failureDismiss}
+            onRetry={actions.treeRetry}
+        />
+    );
+    if (props.none)
+        return tree.error ? (
+            <EmptyState
+                action={{ label: t().common.action.tryAgain, onClick: actions.treeRetry }}
+                description={tree.error.message}
+                icon="alert"
+                size="panel"
+                title={t().app.quests.unreadable}
+            />
+        ) : tree.loading ? (
+            <EmptyState icon="folder" size="panel" title={t().common.state.loading} />
+        ) : (
+            <EmptyState
+                action={{
+                    label: words.action.newQuest,
+                    icon: "plus",
+                    onClick: () => actions.createOpen("quest", null),
+                }}
+                description={words.tree.noneDescription}
+                icon="folder"
+                size="panel"
+                title={t().app.quests.noneTitle}
+            />
+        );
+    if (tree.rows.length === 0)
+        return (
+            <EmptyState
+                action={{ label: words.tree.clearFilter, onClick: actions.filterClear }}
+                description={words.tree.noMatchDescription}
+                icon="search"
+                size="panel"
+                title={words.tree.noMatchTitle}
+            />
+        );
+    return (
+        <QuestTree
+            actions={actions}
+            column="page"
+            entityPicker={props.entityPicker}
+            host={host}
+            label={words.tree.label}
+            leading={leading}
+            onLinkCopy={props.onLinkCopy}
+            onOpen={props.onOpen}
+            openId={props.openId}
+            tree={tree}
+        />
+    );
+}
+
+/** What stands over a list that may be out of date, and every change of the reader's that was undone. */
+export function QuestNotices(props: {
+    error: string | undefined;
+    offline: boolean;
+    failures: readonly QuestEditFailure[];
+    onRetry: () => void;
+    onDismiss: (id: string) => void;
+}) {
+    const words = t().quests.tree;
+    if (props.error === undefined && !props.offline && props.failures.length === 0) return null;
+    return (
+        <>
+            {props.offline ? (
+                <Banner icon="alert" tone="warning">
+                    {words.offline}
+                </Banner>
+            ) : props.error === undefined ? null : (
+                <Banner
+                    action={{ label: t().common.action.tryAgain, onClick: props.onRetry }}
+                    icon="alert"
+                    tone="warning"
+                >
+                    {props.error}
+                </Banner>
+            )}
+            {props.failures.map((failure) => (
+                <Banner
+                    icon="alert"
+                    key={failure.id}
+                    onDismiss={() => props.onDismiss(failure.id)}
+                    tone="danger"
+                >
+                    {words.changeUndone({
+                        title: failure.title,
+                        reason: failure.error.message,
+                    })}
+                </Banner>
+            ))}
+        </>
+    );
+}
+
+/** The filters over a tree: words, statuses, a person, what waits on the reader, and archived ones. */
+export function QuestTreeFilterBar(props: {
+    host: QuestHost;
+    tree: Pick<QuestTreeSnapshot, "filter" | "filtered" | "matches" | "statuses" | "personIds">;
+    actions: Pick<
+        QuestTreeStore,
+        | "filterTextUpdate"
+        | "filterStatusToggle"
+        | "filterBlockedOnMeUpdate"
+        | "filterPersonUpdate"
+        | "filterArchivedUpdate"
+        | "filterClear"
+    >;
+}) {
+    const { actions, host, tree } = props;
+    const { filter } = tree;
+    const words = t().quests.tree;
+    const chosen = tree.statuses.filter((status) => filter.statuses.includes(status.id));
+    return (
+        <div className="happy-quests-page__filters" data-happy-desktop-ui="quest-filters">
+            <span className="happy-quests-page__search">
+                <SearchField
+                    onChange={actions.filterTextUpdate}
+                    placeholder={words.search}
+                    shortcutHint={false}
+                    value={filter.text}
+                />
+            </span>
+            <PopoverButton
+                label={words.status}
+                trigger={(open) => (
+                    <FilterTrigger
+                        {...open}
+                        label={words.status}
+                        on={chosen.length > 0}
+                        value={
+                            chosen.length === 0
+                                ? words.status
+                                : chosen.length === 1
+                                  ? (chosen[0]?.label ?? "")
+                                  : words.statuses({ count: chosen.length })
+                        }
+                    />
+                )}
+                width={220}
+            >
+                {() => (
+                    <QuestChoices label={words.status}>
+                        {tree.statuses.map((status) => (
+                            <QuestChoice
+                                checked={filter.statuses.includes(status.id)}
+                                key={status.id}
+                                label={status.label}
+                                many
+                                mark={
+                                    <QuestStatusGlyph
+                                        category={status.category}
+                                        tone={status.tone}
+                                    />
+                                }
+                                onChoose={() => actions.filterStatusToggle(status.id)}
+                            />
+                        ))}
+                    </QuestChoices>
+                )}
+            </PopoverButton>
+            <PopoverButton
+                label={words.person}
+                trigger={(open) => (
+                    <FilterTrigger
+                        {...open}
+                        label={words.person}
+                        on={filter.personId !== null}
+                        value={
+                            filter.personId === null
+                                ? words.person
+                                : questPersonName(host, filter.personId)
+                        }
+                    />
+                )}
+                width={240}
+            >
+                {(close) => (
+                    <QuestChoices label={words.person}>
+                        <QuestChoice
+                            checked={filter.personId === null}
+                            label={words.anyone}
+                            onChoose={() => {
+                                actions.filterPersonUpdate(null);
+                                close();
+                            }}
+                        />
+                        {tree.personIds.map((id) => (
+                            <QuestChoice
+                                checked={filter.personId === id}
+                                key={id}
+                                label={questPersonName(host, id)}
+                                mark={<FilterFace host={host} userId={id} />}
+                                onChoose={() => {
+                                    actions.filterPersonUpdate(id);
+                                    close();
+                                }}
+                            />
+                        ))}
+                    </QuestChoices>
+                )}
+            </PopoverButton>
+            <FilterToggle
+                label={words.blockedOnMe}
+                on={filter.blockedOnMe}
+                onToggle={actions.filterBlockedOnMeUpdate}
+            />
+            <FilterToggle
+                label={words.archived}
+                on={filter.archived}
+                onToggle={actions.filterArchivedUpdate}
+            />
+            {tree.filtered ? (
+                <span className="happy-quests-page__matches">
+                    <span role="status">{words.matches({ count: tree.matches })}</span>
+                    <Button onClick={actions.filterClear} size="small" variant="ghost">
+                        {words.clearFilter}
+                    </Button>
+                </span>
+            ) : null}
+        </div>
+    );
+}
+
+function FilterFace(props: { host: QuestHost; userId: string }) {
+    const person = props.host.person(props.userId);
+    return (
+        <Avatar
+            aria-hidden="true"
+            initials={initialsOf(person?.name ?? "")}
+            placeholderSeed={props.userId}
+            size="xs"
+            {...(person?.imageUrl ? { imageUrl: person.imageUrl } : {})}
+        />
+    );
+}
+
+function FilterTrigger(props: {
+    label: string;
+    value: string;
+    on: boolean;
+    "aria-controls"?: string;
+    "aria-expanded": boolean;
+    "aria-haspopup": "dialog" | "menu";
+    onClick: () => void;
+}) {
+    const { label, on, value, ...open } = props;
+    return (
+        <button
+            {...open}
+            aria-label={on ? t().quests.field.value({ label, value }) : label}
+            className="happy-quest-filter"
+            data-on={on ? "" : undefined}
+            type="button"
+        >
+            <span className="happy-quest-filter__value">{value}</span>
+            <Icon name="chevron-down" size={12} />
+        </button>
+    );
+}
+
+function FilterToggle(props: { label: string; on: boolean; onToggle: (on: boolean) => void }) {
+    return (
+        <button
+            aria-pressed={props.on}
+            className="happy-quest-filter"
+            data-on={props.on ? "" : undefined}
+            onClick={() => props.onToggle(!props.on)}
+            type="button"
+        >
+            {props.on ? <Icon name="check" size={12} /> : null}
+            <span className="happy-quest-filter__value">{props.label}</span>
+        </button>
+    );
+}
