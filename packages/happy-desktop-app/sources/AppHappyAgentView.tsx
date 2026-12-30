@@ -1972,8 +1972,8 @@ export interface AppHappyAgentViewProps {
     questsOpen?: boolean;
     /** What the quest window shows over the page, where the address opens it. */
     questShown?: HappyAgentQuestPlace;
-    /** Whether the quest window showed something else before, for its Back. */
-    questBehind?: boolean;
+    /** Shows what the quest window showed before; absent on the first thing it opened. */
+    onQuestBack?(): void;
     /** Shows a node, a post or the team's view settings in the quest window, over the page on screen. */
     onQuestShow?(happyAgentId: string, place: HappyAgentQuestPlace, replace?: boolean): void;
     /** Closes the quest window, leaving the page under it as it was. */
@@ -10667,9 +10667,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     const questOverlays = questWindow ? (
         <HappyAgentQuestOverlays
             media={props.pane !== "beside"}
-            {...(props.questBehind && props.navigationHistory
-                ? { onBack: props.navigationHistory.onBack }
-                : {})}
+            {...(props.onQuestBack ? { onBack: props.onQuestBack } : {})}
             {...(props.questShown ? { shown: props.questShown } : {})}
             window={questWindow}
         />

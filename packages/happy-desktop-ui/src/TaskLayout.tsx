@@ -358,6 +358,14 @@ function sizeText(size: TaskLayoutSplitSize): string {
     }
 }
 
+/** Whether a dialog over the window holds the focus, which is its own to give back. */
+function focusInDialog(): boolean {
+    return (
+        document.activeElement?.closest(".happy-modal-overlay:not([data-backdrop], [inert])") !=
+        null
+    );
+}
+
 /**
  * C-377 TaskLayout — a task's panes: one main pane, optionally a side pane
  * across a divider, optionally a chat floated over the bottom of main.
@@ -509,7 +517,7 @@ export function TaskLayout(props: TaskLayoutProps) {
         if (focusShownBefore.current === shownFocus) return;
         focusShownBefore.current = shownFocus;
         const pane = paneNodeOf(shownFocus);
-        if (!pane || pane.contains(document.activeElement)) return;
+        if (!pane || pane.contains(document.activeElement) || focusInDialog()) return;
         const last = paneFocused.current[shownFocus];
         if (last?.isConnected && pane.contains(last) && !last.closest("[inert]")) {
             last.focus({ preventScroll: true });
@@ -530,7 +538,7 @@ export function TaskLayout(props: TaskLayoutProps) {
         const side = sideNode.current;
         if (takeover) {
             takeoverFocus.current ??= { element: lastFocus.current };
-            if (side && !side.contains(document.activeElement)) {
+            if (side && !side.contains(document.activeElement) && !focusInDialog()) {
                 const control = Array.from(
                     side.querySelectorAll<HTMLElement>(
                         'button:not([disabled]), input:not([disabled], [type="hidden"]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
@@ -542,7 +550,7 @@ export function TaskLayout(props: TaskLayoutProps) {
         }
         const restore = takeoverFocus.current?.element;
         takeoverFocus.current = undefined;
-        if (restore?.isConnected && !restore.closest("[inert]"))
+        if (restore?.isConnected && !restore.closest("[inert]") && !focusInDialog())
             restore.focus({ preventScroll: true });
     }, [takeover]);
     // Where the owner does not keep the size, the layout does.

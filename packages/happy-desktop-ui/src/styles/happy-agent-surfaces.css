@@ -548,6 +548,10 @@
     padding: 24px;
 }
 
+.happy-agent-document-surface[data-flow] .happy-agent-document-surface__notice {
+    margin: 0 0 16px;
+}
+
 /* ---- Unsupported type -------------------------------------------------- */
 
 .happy-agent-surface-not-made__body,

@@ -95,10 +95,13 @@ export function documentSlashMenuItems(
 
 /** The menu `/` opens at the caret: the kinds of block to turn this line into. */
 export function DocumentSlashMenu(props: SuggestionMenuProps<DocumentSlashMenuItem>) {
+    const suggestions = useExtension(SuggestionMenu);
     return (
         <div
             className="happy-document-editor__menu"
             data-happy-desktop-ui="document-editor-slash-menu"
+            // Escape is this menu's before it is the dialog's the document stands in.
+            ref={escapeLayerRef("menu", () => suggestions.closeMenu())}
         >
             <div className="happy-document-editor__menu-list">
                 <div

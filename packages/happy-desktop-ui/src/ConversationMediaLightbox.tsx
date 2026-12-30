@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Lightbox, type LightboxProps } from "./Lightbox";
 import { mediaVideoHandBack, mediaVideoHandedOver } from "./mediaVideoHandoff";
 import { ModalOverlay } from "./ModalOverlay";
@@ -43,12 +43,16 @@ export function ConversationMediaLightbox(props: ConversationMediaLightboxProps)
     // Closing carries playback back to the tile; stepping on to other media
     // leaves the tile paused where the recording had got to.
     const closing = useRef(false);
+    // The viewer takes the focus as it mounts, before the overlay reads whose it was.
+    const [opener] = useState(() =>
+        document.activeElement instanceof HTMLElement ? document.activeElement : undefined,
+    );
     const close = () => {
         closing.current = true;
         props.onClose();
     };
     return (
-        <ModalOverlay onDismiss={close} placement="fill">
+        <ModalOverlay onDismiss={close} placement="fill" returnFocusTo={opener}>
             <Lightbox
                 alt={media.alt}
                 {...(media.kind === "video"

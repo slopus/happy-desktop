@@ -835,7 +835,8 @@ function pageParse(value: unknown): HappyAgentRoute | undefined {
     }
 }
 
-function questSame(
+/** Whether the quest window shows the same thing at both. */
+export function happyAgentQuestPlaceSame(
     one: HappyAgentQuestPlace | undefined,
     other: HappyAgentQuestPlace | undefined,
 ): boolean {
@@ -860,7 +861,7 @@ export function happyAgentRouteSame(one: HappyAgentRoute, other: HappyAgentRoute
             one.happyAgentId === other.happyAgentId &&
             one.groupId === other.groupId &&
             one.path === other.path &&
-            questSame(one.quest, other.quest)
+            happyAgentQuestPlaceSame(one.quest, other.quest)
         );
     return happyAgentRoutePath(one) === happyAgentRoutePath(other);
 }

@@ -635,7 +635,8 @@ function QuestTreeList(props: {
         rows: readonly QuestTreeRow[];
         filter: QuestTreeFilter;
         scrollTop: number;
-    }>({ rows: props.rows, filter: props.filter, scrollTop: 0 });
+        openId: string | null;
+    }>({ rows: props.rows, filter: props.filter, scrollTop: 0, openId: props.openId });
 
     const rows = dragging ? questDragRows(dragging.drag, dragging.slot) : props.rows;
     const indexOf = (key: string): number => rows.findIndex((row) => row.key === key);
@@ -741,8 +742,19 @@ function QuestTreeList(props: {
             rows: props.rows,
             filter: props.filter,
             scrollTop: port?.scrollTop ?? 0,
+            openId: props.openId,
         };
         if (!port) return;
+        // A window opened by its address, over a page no row of which had been
+        // used, has nothing to give the focus back to: its row takes it.
+        const closed = before.openId !== null && props.openId === null ? before.openId : null;
+        if (
+            closed !== null &&
+            (document.activeElement === null || document.activeElement === document.body)
+        ) {
+            const index = rows.findIndex((row) => isNode(row) && row.node.id === closed);
+            rowFocus(index >= 0 ? index : activeIndex);
+        }
         if (
             focusInside.current &&
             (document.activeElement === null || document.activeElement === document.body) &&

@@ -1671,7 +1671,12 @@ function HappyAgentWorkspaceLayout() {
                 : {})}
             questsOpen={shows.quests}
             {...(quest === undefined ? {} : { questShown: quest })}
-            questBehind={quest !== undefined && router.history.questBehind()}
+            {...(quest !== undefined && router.history.questBehind()
+                ? {
+                      onQuestBack: () =>
+                          void happyAgentRouterStepping(router, "back").history.questBack(),
+                  }
+                : {})}
             onQuestShow={(happyAgentId, place, replace) =>
                 happyAgentRouterQuestShow(router, happyAgentId, place, { replace })
             }

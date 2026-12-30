@@ -173,7 +173,10 @@ export function HappyAgentDocumentSurfacePage(props: HappyAgentDocumentSurfacePa
                                 className="happy-agent-document-surface__reading"
                                 data-testid="happy-agent-document-reading"
                             >
-                                <MarkdownDocument text={content.text} />
+                                <MarkdownDocument
+                                    flow={props.flow ? "inline" : "scroll"}
+                                    text={content.text}
+                                />
                             </div>
                         )}
                     </>

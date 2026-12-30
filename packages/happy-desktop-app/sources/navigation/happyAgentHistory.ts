@@ -23,6 +23,7 @@ import {
     happyAgentRouteInConnection,
     happyAgentRouteInGroup,
     happyAgentRoutePage,
+    happyAgentQuestPlaceSame,
     happyAgentRoutePageSame,
     happyAgentRouteParse,
     happyAgentRoutePath,
@@ -137,6 +138,8 @@ export interface HappyAgentRouterHistory extends RouterHistory {
     settingsPagesTrim(): boolean;
     /** Whether the quest window showed something else over this page before what it shows now. */
     questBehind(): boolean;
+    /** Goes back to what the quest window showed before; answers whether there was anything. */
+    questBack(): boolean;
     /**
      * Closes the quest window: everything it showed over the page on screen is
      * one step, taken out whole, and the reader is back on the page as it was.
@@ -593,6 +596,17 @@ export function happyAgentHistoryCreate(
     const questOver = (at: number): boolean =>
         happyAgentRouteQuest(entries[at]) !== undefined &&
         happyAgentRoutePageSame(entries[at], entries[index]);
+
+    /**
+     * Where the quest window last showed something else over this page. Steps
+     * of the page itself, such as the pane the reader is in, may stand between.
+     */
+    const questBehindAt = (): number | undefined => {
+        const shown = happyAgentRouteQuest(entries[index]);
+        for (let at = index - 1; at >= 0 && questOver(at); at -= 1)
+            if (!happyAgentQuestPlaceSame(happyAgentRouteQuest(entries[at]), shown)) return at;
+        return undefined;
+    };
 
     let placeClaim: ((place: HappyAgentRoute) => boolean) | undefined;
     let blockers: Parameters<NonNullable<Parameters<typeof createHistory>[0]["setBlockers"]>>[0] =
@@ -1066,7 +1080,13 @@ export function happyAgentHistoryCreate(
                 (route) => happyAgentRouteInConnection(route, happyAgentId),
                 HAPPY_AGENT_ROUTE_HOME,
             ),
-        questBehind: (): boolean => index > 0 && questOver(index - 1),
+        questBehind: (): boolean => questBehindAt() !== undefined,
+        questBack: (): boolean => {
+            const at = questBehindAt();
+            if (at === undefined) return false;
+            history.go(at - index);
+            return true;
+        },
         questForget: (): boolean => {
             if (happyAgentRouteQuest(entries[index]) === undefined) return false;
             let from = index;
