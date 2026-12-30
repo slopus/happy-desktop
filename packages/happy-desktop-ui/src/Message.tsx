@@ -9,6 +9,7 @@ import {
     type Virtualizer,
 } from "@tanstack/react-virtual";
 import {
+    useCallback,
     useContext,
     Children,
     Fragment,
@@ -2155,10 +2156,19 @@ export function MessageList(props: MessageListProps) {
        list is placed against their real heights before anyone sees it. */
     const [reveal] = useState(messageListRevealCreate);
     const revealing = useSyncExternalStore(reveal.subscribe, reveal.get, reveal.get);
-    useLayoutEffect(() => {
-        const view = list.current?.ownerDocument.defaultView;
-        if (view) reveal.mounted(view);
-    }, [reveal]);
+    /* The scrollport coming on screen starts the reveal. Its identity must stay
+       fixed: a new ref callback would clear `list` in the middle of a commit. */
+    const listAttach = useCallback(
+        (element: HTMLDivElement) => {
+            list.current = element;
+            const view = element.ownerDocument.defaultView;
+            if (view) reveal.mounted(view);
+            return () => {
+                list.current = null;
+            };
+        },
+        [reveal],
+    );
     const disclosureAnchor = useRef<MessageListDisclosureAnchor>((disclosure, hold) => {
         const element = list.current;
         if (!element || !element.contains(disclosure)) return;
@@ -4775,7 +4785,7 @@ export function MessageList(props: MessageListProps) {
                         data-revealing={revealing ? "" : undefined}
                         style={props.style}
                         viewportClassName="happy-message-list__viewport"
-                        viewportRef={list}
+                        viewportRef={listAttach}
                         overlay={
                             props.jumpToEnd ? (
                                 <div className="happy-message-list__jump" hidden ref={jump}>
