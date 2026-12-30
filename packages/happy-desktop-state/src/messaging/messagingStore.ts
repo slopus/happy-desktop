@@ -3,9 +3,14 @@ import {
     happyCallsHistoryStoreCreate,
     type HappyCallsHistoryStore,
 } from "../calls/callsHistoryStore.js";
-import { callsFeatureFlagRead } from "../calls/callsRead.js";
+import { callsFeatureFlagRead, voicePluginRead } from "../calls/callsRead.js";
 import { happyCallsStoreCreate, type HappyCallsStore } from "../calls/callsStore.js";
-import type { HappyCallMediaOpen, HappyCallRecordingPlayerOpen } from "../calls/callsTypes.js";
+import type {
+    HappyCallMediaOpen,
+    HappyCallRecordingPlayerOpen,
+    HappyVoiceOffer,
+    HappyVoicePlugin,
+} from "../calls/callsTypes.js";
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { HappyAgentTeamRoster } from "../happyAgentConnection/types.js";
@@ -175,8 +180,9 @@ export interface HappyMessagingSnapshot {
      * already going on runs to its end.
      */
     readonly voiceCalls: boolean;
-    /** The server also offers a private call with an agent. */
-    readonly agentCalls: boolean;
+    /** Available plugins may include disabled providers. Only the member's offer allows a call. */
+    readonly voicePlugins: readonly HappyVoicePlugin[];
+    readonly agentVoice: HappyVoiceOffer | undefined;
 }
 
 /**
@@ -191,6 +197,7 @@ export interface HappyMessagingSnapshot {
 export interface HappyMessagingStore {
     get(): HappyMessagingSnapshot;
     subscribe(listener: () => void): () => void;
+    voiceFocus(): void;
     channelCreateOpen(): void;
     dmCreateOpen(): void;
     /** Opens the public channels the reader is not in, reading them as it opens. */
@@ -383,7 +390,8 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
         channelCreate: false,
         owner: false,
         voiceCalls: false,
-        agentCalls: false,
+        voicePlugins: [],
+        agentVoice: undefined,
     };
     const listeners = new Set<() => void>();
     /** Every joined channel as last read or answered, by ID. */
@@ -408,34 +416,82 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
     const callsHistoryStores = new Map<HappyMessagingChannelId, HappyCallsHistoryStore>();
     /** Whether the server's flags turn voice calls on, as `GET /v0/config` last said. */
     let voiceCallsFlag = false;
-    let agentCallsFlag = false;
+    let agentVoice: HappyVoiceOffer | undefined;
+    let voicePlugins: readonly HappyVoicePlugin[] = [];
+    let voiceRevision = 0;
     const callsAvailable = (): boolean =>
         !disposed && voiceCallsFlag && happyAgentHealthCapability(deps.sync.health(), "calls");
-    const agentCallsAvailable = (): boolean =>
+    const voiceOffer = (): HappyVoiceOffer | undefined =>
         callsAvailable() &&
-        agentCallsFlag &&
-        happyAgentHealthCapability(deps.sync.health(), "agentCalls");
-    /** Publishes whether calls are offered, and tells the calls store when that changes. */
+        happyAgentHealthCapability(deps.sync.health(), "agentCalls") &&
+        agentVoice?.viewerId === deps.team().viewerId
+            ? agentVoice
+            : undefined;
     const voiceCallsPublish = (): void => {
         const available = callsAvailable();
         callsStore?.availableUpdate(available);
         if (!available && callsHistoryStores.size > 0) {
-            // Their pages are no longer shown, and a recording playing stops.
             for (const history of callsHistoryStores.values()) history[Symbol.dispose]();
             callsHistoryStores.clear();
         }
-        const agentCalls = agentCallsAvailable();
-        if (snapshot.voiceCalls !== available || snapshot.agentCalls !== agentCalls)
-            publish({ voiceCalls: available, agentCalls });
+        const offer = voiceOffer();
+        if (
+            snapshot.voiceCalls !== available ||
+            snapshot.agentVoice !== offer ||
+            snapshot.voicePlugins !== voicePlugins
+        )
+            publish({ voiceCalls: available, agentVoice: offer, voicePlugins });
+    };
+    const voiceConfigTake = (config: unknown): void => {
+        const fields = messagingRecordOf(config);
+        const viewerId = deps.team().viewerId;
+        const offered = voicePluginRead(fields?.agentVoice);
+        voiceCallsFlag = callsFeatureFlagRead({ config });
+        voicePlugins = messagingListOf(fields?.voicePlugins).flatMap(
+            (value) => voicePluginRead(value) ?? [],
+        );
+        agentVoice =
+            viewerId && offered?.enabled && callsFeatureFlagRead({ config }, "agent_calls")
+                ? { ...offered, viewerId }
+                : undefined;
+        voiceCallsPublish();
+    };
+    /** A cached bootstrap can never authorize a charge. Ignore reads that crossed a member or config change. */
+    const voiceRead = async (): Promise<HappyVoiceOffer | undefined> => {
+        if (disposed) return undefined;
+        const revision = ++voiceRevision;
+        const viewerId = deps.team().viewerId;
+        try {
+            const answer = await deps.request("GET", "v0/config");
+            if (disposed || revision !== voiceRevision || viewerId !== deps.team().viewerId)
+                return undefined;
+            voiceConfigTake(messagingRecordOf(answer)?.config);
+            return voiceOffer();
+        } catch {
+            if (!disposed && revision === voiceRevision) {
+                agentVoice = undefined;
+                voiceCallsPublish();
+            }
+            return undefined;
+        }
+    };
+    const voiceInvalidate = () => {
+        agentVoice = undefined;
+        voicePlugins = [];
+        voiceCallsPublish();
+        void voiceRead();
     };
     let unsubscribeConfig: (() => void) | undefined;
+    let voiceFollowed = false;
     const voiceCallsFollow = () => {
         if (disposed || listeners.size === 0 || unsubscribeConfig) return;
         unsubscribeConfig = deps.configFollow((config) => {
-            voiceCallsFlag = callsFeatureFlagRead({ config });
-            agentCallsFlag = callsFeatureFlagRead({ config }, "agent_calls");
-            voiceCallsPublish();
+            voiceRevision++;
+            voiceConfigTake(config);
         });
+        // A previous visit may have missed a plugin or policy update while this surface was idle.
+        if (voiceFollowed) void voiceRead();
+        voiceFollowed = true;
     };
     let follow: AbortController | undefined;
     let reading = false;
@@ -636,18 +692,34 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
             let dropped = false;
             for await (const input of deps.sync.follow({
                 signal: active.signal,
-                events: HAPPY_MESSAGING_EVENT_TYPES,
+                events: [
+                    ...HAPPY_MESSAGING_EVENT_TYPES,
+                    "plugins.changed",
+                    "policies.changed",
+                    "profile.updated",
+                ],
             })) {
                 if (input.kind === "error") continue;
                 if (input.kind === "bootstrap" || input.kind === "reconcile") {
                     const initial = input.kind === "bootstrap" ? input.bootstrap : input.startup;
                     dropped = false;
                     voiceCallsPublish();
+                    if (input.kind === "reconcile") void voiceRead();
                     load(initial?.messagingChannels);
                     continue;
                 }
                 if (input.kind === "update") {
                     const kind = input.update.kind;
+                    if (
+                        kind === "event" &&
+                        ["plugins.changed", "policies.changed", "profile.updated"].includes(
+                            input.update.event.type,
+                        )
+                    ) {
+                        voiceInvalidate();
+                        continue;
+                    }
+                    if (kind === "connected" && dropped) void voiceRead();
                     if (kind === "disconnected" || kind === "state_lost") dropped = true;
                     // The feed's first connection replays from what was already read.
                     if (kind !== "event" && (kind !== "connected" || !dropped)) continue;
@@ -867,6 +939,9 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                 follow = undefined;
             };
         },
+        voiceFocus() {
+            void voiceRead();
+        },
         channelCreateOpen() {
             if (disposed || !snapshot.channelCreate) return;
             dialogUpdate({ kind: "channelCreate", saving: false });
@@ -1065,7 +1140,9 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                 sync: deps.sync,
                 team: deps.team,
                 mediaOpen,
-                agentCallsAvailable,
+                voiceOffer,
+                voiceRead,
+                voiceInvalidate,
                 channelKind: (channelId) =>
                     [...snapshot.channels, ...snapshot.dms, ...snapshot.hidden].find(
                         ({ channel }) => channel.id === channelId,
@@ -1168,13 +1245,15 @@ const INERT_SNAPSHOT: HappyMessagingSnapshot = {
     channelCreate: false,
     owner: false,
     voiceCalls: false,
-    agentCalls: false,
+    voicePlugins: [],
+    agentVoice: undefined,
 };
 
 /** Where there is no messaging: it never reads and never changes. */
 export const happyMessagingStoreNoop: HappyMessagingStore = {
     get: () => INERT_SNAPSHOT,
     subscribe: () => () => undefined,
+    voiceFocus: () => undefined,
     channelCreateOpen: () => undefined,
     dmCreateOpen: () => undefined,
     browseOpen: () => undefined,

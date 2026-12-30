@@ -1,3 +1,4 @@
+import { useCloudMessagingSnapshot } from "../calls/AppHappyCalls";
 import { AppHappyAgentStatusSettings } from "./AppHappyAgentStatusSettings";
 import { AppLocationSettings } from "./AppLocationSettings";
 import { formatDate, formatList, formatTime, t } from "happy-desktop-i18n";
@@ -185,6 +186,7 @@ import {
     HappyAgentTaskSettings,
     HappyAgentSurfaceSettings,
     GptLiveSettings,
+    HappyVoiceSettings,
     HappyAgentStateSettings,
     HappyAgentUsageSettings,
     HappyAgentTeamActivitySettings,
@@ -1349,9 +1351,15 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         host && gptLive.call.kind !== "idle" && gptLive.call.connectionId === host.id
             ? gptLive.call
             : undefined;
+    const cloudVoiceStore =
+        happyCloud && section === "voice"
+            ? (host?.session?.messaging?.() ?? happyMessagingStoreNoop)
+            : happyMessagingStoreNoop;
+    const cloudVoice = useCloudMessagingSnapshot(cloudVoiceStore);
     const voiceSettingsStore =
-        (section === "voice" || stateOpen ? host?.session?.voiceSettings : undefined) ??
-        happyAgentVoiceSettingsStoreNoop;
+        (!happyCloud && (section === "voice" || stateOpen)
+            ? host?.session?.voiceSettings
+            : undefined) ?? happyAgentVoiceSettingsStoreNoop;
     const voiceSettings = useSyncExternalStore(
         voiceSettingsStore.subscribe,
         voiceSettingsStore.get,
@@ -1531,7 +1539,10 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         const settings = settingsListed(category.id);
                         return {
                             category,
-                            description: settingsCategoryWords(category.id)?.description,
+                            description:
+                                happyCloud && category.id === "voice"
+                                    ? t().conversation.gptLive.voiceCalls
+                                    : settingsCategoryWords(category.id)?.description,
                             settings,
                             opens: settings === 0 || LISTED_IN_PART.has(category.id),
                         };
@@ -1606,7 +1617,15 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                     }}
                 />
             ) : section === "voice" ? (
-                props.gptLive ? (
+                happyCloud ? (
+                    <HappyVoiceSettings
+                        offer={cloudVoice.agentVoice}
+                        plugins={cloudVoice.voicePlugins}
+                        {...(categories.some((category) => category.id === "plugins")
+                            ? { onPluginsOpen: () => props.onCategorySelect("plugins") }
+                            : {})}
+                    />
+                ) : props.gptLive ? (
                     <>
                         <GptLiveSettings
                             enabled={experiments.voice && gptLive.gptLiveEnabled}
@@ -2892,13 +2911,15 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             description={
                 subpageHeading
                     ? subpageHeading.description
-                    : section === "secrets" && happyCloud
-                      ? t().app.settings.secretsCloudDescription
-                      : section === "payments" && payments.subscriptions
-                        ? payments.available
-                            ? t().app.settings.paymentsSubscriptionsDescription
-                            : t().app.settings.subscriptionsOnlyDescription
-                        : section && settingsCategoryWords(section)?.description
+                    : section === "voice" && happyCloud
+                      ? undefined
+                      : section === "secrets" && happyCloud
+                        ? t().app.settings.secretsCloudDescription
+                        : section === "payments" && payments.subscriptions
+                          ? payments.available
+                              ? t().app.settings.paymentsSubscriptionsDescription
+                              : t().app.settings.subscriptionsOnlyDescription
+                          : section && settingsCategoryWords(section)?.description
             }
             title={
                 skillHeading?.title ??

@@ -82,6 +82,7 @@ import type { HappyMessagingChatAgent } from "./views/HappyMessagingChatPicker";
 import { HappyMessagingForwardingProvider } from "./views/HappyMessagingForwarding";
 import {
     AppHappyAgentCallButton,
+    useCloudMessagingSnapshot,
     AppHappyCallButton,
     AppHappyCallStatus,
     AppHappyCallVoice,
@@ -6283,11 +6284,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         surfaceCatalogStore.get,
     );
     const messagingStore = active?.session?.messaging?.() ?? happyMessagingStoreNoop;
-    const messaging = useSyncExternalStore(
-        messagingStore.subscribe,
-        messagingStore.get,
-        messagingStore.get,
-    );
+    const messaging = useCloudMessagingSnapshot(messagingStore);
     // The quests agents made on a Happy Cloud server, where its `quests` flag is
     // on, for the page listing them all; each opens as the task it is. A Happy
     // Agent's projects are groups, and stay as they are.
@@ -7155,10 +7152,18 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 const phone =
                     active?.happyCloud &&
                     callsStore &&
-                    messaging.agentCalls &&
+                    messaging.agentVoice &&
                     props.messagingChannelId === undefined &&
                     !gptLiveCallHeld ? (
                         <AppHappyAgentCallButton
+                            key={JSON.stringify([
+                                active.id,
+                                messaging.agentVoice.viewerId,
+                                messaging.agentVoice.pluginId,
+                                messaging.agentVoice.pricePerMinuteMicros,
+                                props.chatId,
+                            ])}
+                            offer={messaging.agentVoice}
                             store={callsStore}
                             {...(props.chatId === undefined ? {} : { agentId: props.chatId })}
                             {...callSpace}
@@ -7166,7 +7171,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                 ? {}
                                 : { unavailable: activeAvailability.refusal })}
                         />
-                    ) : props.gptLive && callHost ? (
+                    ) : !active?.happyCloud && props.gptLive && callHost ? (
                         <AppGptLivePhone
                             store={props.gptLive}
                             connectionId={callHost.id}

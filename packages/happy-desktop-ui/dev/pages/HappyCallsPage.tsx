@@ -1,3 +1,4 @@
+import { HappyVoiceSettings } from "../../src/HappyVoiceSettings";
 import type {
     ConversationCall,
     ConversationCallEntry,
@@ -225,7 +226,12 @@ const BUTTONS: readonly { id: string; label: string; props: HappyCallButtonProps
     {
         id: "agent",
         label: "Call an agent",
-        props: { state: "idle", recording: false, onStart: noop, onLeave: noop },
+        props: {
+            state: "idle",
+            voiceOffer: { name: "ElevenLabs Voice", pricePerMinuteMicros: 120000 },
+            onStart: noop,
+            onLeave: noop,
+        },
     },
     { id: "idle", label: "No call", props: { state: "idle", onStart: noop, onLeave: noop } },
     {
@@ -388,6 +394,13 @@ const ACTIONS: HappyCallRowActions = {
 };
 const { onJoin: _join, ...JOINED_ACTIONS } = ACTIONS;
 
+const enabledVoice = {
+    pluginId: "elevenlabs_voice",
+    name: "ElevenLabs Voice",
+    provider: "ElevenLabs",
+    enabled: true,
+    pricePerMinuteMicros: 120000,
+};
 export function HappyCallsPage() {
     return (
         <ComponentPage
@@ -609,6 +622,21 @@ export function HappyCallsPage() {
                                 </span>
                             ))}
                         </div>
+                    )}
+                </Modes>
+            </Specimen>
+            <Specimen
+                label="Cloud Voice settings"
+                number="05"
+                detail="The current provider and its per-minute rate"
+            >
+                <Modes>
+                    {() => (
+                        <HappyVoiceSettings
+                            plugins={[enabledVoice]}
+                            offer={enabledVoice}
+                            onPluginsOpen={noop}
+                        />
                     )}
                 </Modes>
             </Specimen>

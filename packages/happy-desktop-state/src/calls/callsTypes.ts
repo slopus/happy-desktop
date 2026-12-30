@@ -17,6 +17,20 @@ export type HappyCallId = string & { readonly [callIdBrand]: true };
 /** One person's place in one call: the name of the broadcast their voice is published as. */
 export type HappyCallParticipantId = string & { readonly [participantIdBrand]: true };
 
+/** Effective member-specific Cloud Voice configuration, never a provider credential. */
+export interface HappyVoicePlugin {
+    readonly pluginId: string;
+    readonly name: string;
+    readonly provider: string;
+    readonly enabled: boolean;
+    readonly pricePerMinuteMicros: number;
+}
+
+/** The member who saw these terms must still be the one placing the call. */
+export interface HappyVoiceOffer extends HappyVoicePlugin {
+    readonly viewerId: string;
+}
+
 /** `ringing` only in a direct message, until someone answers or it is missed. */
 export type HappyCallStatus = "ringing" | "active" | "ended";
 

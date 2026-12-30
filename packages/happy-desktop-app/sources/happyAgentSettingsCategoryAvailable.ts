@@ -4,5 +4,5 @@
  */
 export function happyAgentSettingsCategoryAvailable(section: string, happyCloud: boolean): boolean {
     if (!happyCloud) return true;
-    return !["debug", "file-tiers", "instructions", "mobile-access", "voice"].includes(section);
+    return !["debug", "file-tiers", "instructions", "mobile-access"].includes(section);
 }

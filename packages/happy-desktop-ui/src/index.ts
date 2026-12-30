@@ -1,3 +1,4 @@
+export { HappyVoiceSettings } from "./HappyVoiceSettings";
 import "./styles.css";
 export { DitherChart, type DitherChartProps } from "./dither/DitherChart";
 export { DitherSparkline } from "./dither/DitherSparkline";

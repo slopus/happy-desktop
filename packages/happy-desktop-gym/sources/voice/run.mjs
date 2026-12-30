@@ -71,7 +71,8 @@ function observeMedia(fingerprint) {
         (event) => {
             const button = event.target.closest?.("button");
             if (!button || !event.isTrusted) return;
-            if (button.closest('[data-happy-desktop-ui="call-button"]')) mark("buttonClick");
+            if (button.closest('[data-happy-desktop-ui="call-button"]'))
+                mark(button.dataset.action === "confirm" ? "buttonClick" : "quoteRequested");
             if (button.matches(".happy-call-bar-card button.happy-gpt-live-phone")) mark("end");
             if (
                 button.closest('[data-testid="client-tool-prompt"]') &&
@@ -325,6 +326,8 @@ async function run() {
             playwright: str,
             "approve-open": bool,
             "hosted-speech": bool,
+            "price-micros": str,
+            "plugin-id": str,
             "expect-client": bool,
         },
     });
@@ -363,6 +366,12 @@ async function run() {
         check(!!opt.wav, "synthetic mic file");
         await access(resolve(opt.wav));
     }
+    const expectedPrice = Number(opt["price-micros"] ?? 120000);
+    const expectedPlugin = opt["plugin-id"] ?? "elevenlabs_voice";
+    check(
+        Number.isSafeInteger(expectedPrice) && expectedPrice > 0,
+        "positive expected fixture rate",
+    );
     const hostedSpeech = opt["hosted-speech"] === true;
     const approveOpen = opt["approve-open"] || hostedSpeech;
     const seconds = Number(opt.seconds ?? (hostedSpeech ? 60 : 20));
@@ -522,6 +531,9 @@ async function run() {
                     if (operation === "agent" || operation === "home") {
                         const body = req.postDataJSON();
                         initiatingClient = req.headers()["x-happy-client-id"];
+                        note.quoteMatches =
+                            body?.pluginId === expectedPlugin &&
+                            body?.pricePerMinuteMicros === expectedPrice;
                         note.mutationId = !!body?.mutationId;
                         note.space = !!body?.sidebarSpaceId;
                     }
@@ -584,8 +596,34 @@ async function run() {
             timing.uncertainty.rendererMinusNodeMs = renderer - (before + after) / 2;
         }
     }
-    timing.node.clickRequested = unixMs();
+    stage("Confirm quoted cost");
     await phone.click();
+    const quote = page.locator(
+        '[data-happy-desktop-ui="call-button"] [data-happy-desktop-ui="confirm-popover"]',
+    );
+    await quote.waitFor();
+    const priceText = new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 6,
+    }).format(expectedPrice / 1_000_000);
+    const terms = await quote.innerText();
+    check(
+        terms.includes(priceText + "/min") &&
+            terms.includes("by the second") &&
+            terms.includes("server credits") &&
+            terms.includes("next cent"),
+        "displayed rate, billing and rounding",
+    );
+    check(
+        !observed.some((r) => ["agent", "home"].includes(r.operation)) &&
+            (await stats()).captured === 0,
+        "no start or microphone before consent",
+    );
+    await shot("consent");
+    timing.node.clickRequested = unixMs();
+    await quote.locator('button[data-action="confirm"]').click();
     await bar.waitFor();
     await bar.locator(".happy-call-bar__face").nth(1).waitFor();
     const starts = () =>
@@ -593,6 +631,7 @@ async function run() {
     check(starts().length === 1 && starts()[0].operation === kind, "single " + kind + " start");
     const start = starts()[0].note;
     check(start.mutationId, "one start mutation ID");
+    check(start.quoteMatches, "confirmed plugin and price on the start request");
     if (opt["expect-client"] || approveOpen) check(start.windowIdSent, "registered window header");
     check(!(await bar.innerText()).toLowerCase().includes("record"), "unrecorded agent call");
     const callTitle = await bar.locator(".happy-call-bar__title").textContent();

@@ -17,6 +17,7 @@ import {
 } from "./callsRead.js";
 import type {
     HappyCall,
+    HappyVoiceOffer,
     HappyMessagingCall,
     HappyCallId,
     HappyCallMedia,
@@ -108,7 +109,11 @@ export interface HappyCallsStore {
      */
     callStart(channelId: HappyMessagingChannelId): Promise<void>;
     /** Calls Happy from Home or with a particular conversation in focus. */
-    agentCallStart(agentId?: string, sidebarSpaceId?: string): Promise<void>;
+    agentCallStart(
+        offer: HappyVoiceOffer,
+        agentId?: string,
+        sidebarSpaceId?: string,
+    ): Promise<void>;
     /** The foreground conversation in the calling window, or null outside an agent. */
     agentCallFocusUpdate(agentId: string | null, sidebarSpaceId?: string): void;
     /** Joins a call by its ID, such as one ringing, leaving any other call first. */
@@ -141,7 +146,9 @@ export interface HappyCallsStoreDeps {
     /** Which one the reader is. */
     readonly team: () => HappyAgentTeamRoster;
     readonly mediaOpen: HappyCallMediaOpen;
-    readonly agentCallsAvailable?: () => boolean;
+    readonly voiceOffer?: () => HappyVoiceOffer | undefined;
+    readonly voiceRead?: () => Promise<HappyVoiceOffer | undefined>;
+    readonly voiceInvalidate?: () => void;
     /** Whether a call's channel is a named channel or a direct message, where known. */
     readonly channelKind?: (channelId: HappyMessagingChannelId) => "channel" | "dm" | undefined;
     readonly now?: () => number;
@@ -724,9 +731,10 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
         callId: HappyCallId | undefined,
         send: () => Promise<unknown>,
         initialFocus?: AgentCallFocus,
+        consent?: HappyVoiceOffer,
     ): Promise<void> => {
         if (disposed) throw new UserError(t().desktop.calls.closed);
-        if (!available || (channelId === null && !deps.agentCallsAvailable?.()))
+        if (!available || (channelId === null && (!consent || consent !== deps.voiceOffer?.())))
             throw new UserError(t().desktop.calls.turnedOff);
         if (attempt) store.callLeave();
         failureClear();
@@ -761,6 +769,17 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
             if (attempt !== current) return;
         }
         try {
+            if (consent) {
+                const fresh = await deps.voiceRead?.();
+                if (attempt !== current) return;
+                if (!fresh || fresh !== deps.voiceOffer?.() || fresh.viewerId !== consent.viewerId)
+                    throw new UserError(t().conversation.call.voiceUnavailable);
+                if (
+                    fresh.pluginId !== consent.pluginId ||
+                    fresh.pricePerMinuteMicros !== consent.pricePerMinuteMicros
+                )
+                    throw new UserError(t().conversation.call.voicePriceChanged);
+            }
             current.sent = true;
             const sent = send();
             if (channelId !== null) placeHold(channelId, sent);
@@ -770,10 +789,21 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
             if (call === undefined || call.channelId !== channelId || session === undefined)
                 throw new UserError(t().desktop.calls.noCall);
         } catch (error) {
-            const refusal =
-                channelId === null && error instanceof HappyCloudRequestRefusal
-                    ? new UserError(error.message, error.code)
-                    : callUserError(error);
+            let refusal = callUserError(error);
+            if (channelId === null && error instanceof HappyCloudRequestRefusal) {
+                const words = t().conversation.call;
+                if (error.code === "voice_disabled" || error.code === "voice_price_changed") {
+                    deps.voiceInvalidate?.();
+                    refusal = new UserError(
+                        error.code === "voice_disabled"
+                            ? words.voiceUnavailable
+                            : words.voicePriceChanged,
+                        error.code,
+                    );
+                } else if (error.code === "voice_payment_required") {
+                    refusal = new UserError(words.voicePaymentRequired, error.code);
+                } else refusal = new UserError(error.message, error.code);
+            }
             attemptEnd(current, refusal);
             if (call !== undefined) leaveSend(channelId, call.id);
             throw refusal;
@@ -846,7 +876,7 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
                 deps.request("POST", `${happyCallsChannelPath(channelId)}/call`),
             );
         },
-        agentCallStart(agentId, sidebarSpaceId) {
+        agentCallStart(offer, agentId, sidebarSpaceId) {
             const path =
                 agentId === undefined
                     ? "v0/calls/agent"
@@ -858,9 +888,12 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
                 () =>
                     deps.request("POST", path, {
                         mutationId: crypto.randomUUID(),
+                        pluginId: offer.pluginId,
+                        pricePerMinuteMicros: offer.pricePerMinuteMicros,
                         ...space,
                     }),
                 { agentId: agentId ?? null, ...space },
+                offer,
             );
         },
         agentCallFocusUpdate(agentId, sidebarSpaceId) {

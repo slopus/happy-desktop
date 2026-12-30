@@ -1,8 +1,9 @@
 import { t } from "happy-desktop-i18n";
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useSyncExternalStore, type ReactNode } from "react";
 import {
     happyMessagingChannelTitle,
     type HappyCall,
+    type HappyVoiceOffer,
     type HappyMessagingCall,
     type HappyCallsHistorySnapshot,
     type HappyCallsHistoryStore,
@@ -11,6 +12,7 @@ import {
     type HappyMessagingChannelId,
     type HappyMessagingPerson,
     type HappyMessagingSnapshot,
+    type HappyMessagingStore,
 } from "happy-desktop-state";
 import {
     HappyCallBar,
@@ -30,6 +32,22 @@ const SUBSCRIBE_NONE = () => () => undefined;
 const CALLS_NONE: HappyCallsSnapshot = { incoming: [] };
 const callsNone = () => CALLS_NONE;
 const historyNone = () => undefined;
+
+/** Keep a single subscription while the same server is active. Access can change in another window. */
+export function useCloudMessagingSnapshot(store: HappyMessagingStore) {
+    const subscribe = useCallback(
+        (listener: () => void) => {
+            const release = store.subscribe(listener);
+            window.addEventListener("focus", store.voiceFocus);
+            return () => {
+                window.removeEventListener("focus", store.voiceFocus);
+                release();
+            };
+        },
+        [store],
+    );
+    return useSyncExternalStore(subscribe, store.get, store.get);
+}
 
 /** The window's calls as one subscription; a server without calls reads as none. */
 function useCalls(store: HappyCallsStore | undefined): HappyCallsSnapshot {
@@ -222,6 +240,7 @@ export function AppHappyCallVoice(props: { store: HappyCallsStore; children?: Re
 
 /** The sidebar phone starts an unrecorded call. Its controls then live on the same bar as any call. */
 export function AppHappyAgentCallButton(props: {
+    offer: HappyVoiceOffer;
     store: HappyCallsStore;
     agentId?: string;
     sidebarSpaceId?: string;
@@ -230,11 +249,11 @@ export function AppHappyAgentCallButton(props: {
     return (
         <HappyCallButton
             state="idle"
-            recording={false}
+            voiceOffer={props.offer}
             onLeave={props.store.callLeave}
             onStart={() =>
                 void props.store
-                    .agentCallStart(props.agentId, props.sidebarSpaceId)
+                    .agentCallStart(props.offer, props.agentId, props.sidebarSpaceId)
                     .catch(() => undefined)
             }
             {...(props.unavailable === undefined ? {} : { unavailable: props.unavailable })}

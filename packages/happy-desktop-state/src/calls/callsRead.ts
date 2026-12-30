@@ -1,3 +1,4 @@
+import type { HappyVoicePlugin } from "./callsTypes.js";
 import { HappyCloudRequestRefusal } from "../happyAgent/happyAgentProviderCredentials.js";
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import type { HappyMessagingChannelId } from "../messaging/messagingTypes.js";
@@ -326,4 +327,24 @@ export function callsFeatureFlagRead(
 ): boolean {
     const flags = messagingRecordOf(messagingRecordOf(answer)?.config)?.featureFlags;
     return Array.isArray(flags) && flags.includes(flag);
+}
+
+/** Cloud provides the same provider and price shape for the catalog and the member's quote. */
+export function voicePluginRead(value: unknown): HappyVoicePlugin | undefined {
+    const fields = messagingRecordOf(value);
+    const pluginId = textOf(fields?.pluginId)?.trim();
+    const name = textOf(fields?.name)?.trim();
+    const provider = textOf(fields?.provider)?.trim();
+    const price = fields?.pricePerMinuteMicros;
+    if (
+        !pluginId ||
+        !name ||
+        !provider ||
+        typeof fields?.enabled !== "boolean" ||
+        typeof price !== "number" ||
+        !Number.isSafeInteger(price) ||
+        price < 1
+    )
+        return undefined;
+    return { pluginId, name, provider, enabled: fields.enabled, pricePerMinuteMicros: price };
 }
