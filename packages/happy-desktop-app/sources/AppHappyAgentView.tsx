@@ -121,6 +121,7 @@ import {
     HappyAgentWidgetCard,
     happyAgentWidgetActions,
     HappyAgentQuestPage,
+    HappyAgentQuestsPage,
     ComputerLinkPage,
     LinkBlockedModal,
     ComputerNamesContext,
@@ -797,14 +798,11 @@ import {
 } from "./views/HappyAgentCollaborativeEditors";
 import { QuestsContext, type QuestReferences } from "./questsContext";
 import {
-    QUESTS_ENTRY_ROW,
+    QUESTS_ITEM,
     questRowId,
     questRowParse,
     questRows,
-    questSectionRowId,
-    questsEntryRows,
-    questsSections,
-    QUESTS_SECTION,
+    questsSidebarItem,
     questView,
 } from "./questsSidebar";
 import type {
@@ -1963,6 +1961,10 @@ export interface AppHappyAgentViewProps {
     userProfileId?: string;
     /** Addresses one person's profile on one Happy Agent. */
     onUserProfileOpen?(happyAgentId: string, userId: string): void;
+    /** Whether the URL addresses every quest on the addressed Happy Cloud server. */
+    questsOpen?: boolean;
+    /** Addresses one server's quests. */
+    onQuestsOpen?(happyAgentId: string): void;
     /** The Happy Cloud server's quest the URL opens, on the addressed server. */
     questId?: string;
     /** Addresses one quest agents made on a Happy Cloud server. */
@@ -4542,8 +4544,7 @@ function sidebarLayoutEntriesOf(
         else if (item.id === FILES_ITEM) add("nav:files", [item], false);
     }
     if (happyAgent.happyCloud) add("nav:plugins", [pluginsSidebarItem()], false);
-    const questsEntry = questsEntryRows(quests);
-    if (questsEntry) add("nav:quests", questsEntry, false);
+    if (quests.enabled) add("nav:quests", [questsSidebarItem()], false);
     const bots = sidebarBots(happyAgent);
     for (const block of sidebarLayoutBlocksOf(
         happyAgentBotsSection(
@@ -5346,7 +5347,6 @@ const QUESTS_NONE: HappyAgentQuestsSnapshot = {
     enabled: false,
     loading: false,
     quests: [],
-    ordered: [],
 };
 const questsNone = () => QUESTS_NONE;
 /** A link's sidebar menu entry that deletes it from every space. */
@@ -6292,7 +6292,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         messagingStore.get,
     );
     // The quests agents made on a Happy Cloud server, where its `quests`
-    // flag is on: a section of the sidebar, and a page each. A Happy Agent's
+    // flag is on: a page listing them all, and a page each. A Happy Agent's
     // projects are groups, and stay as they are.
     const questsStore = active?.happyCloud ? active.session?.quests?.() : undefined;
     const quests = useSyncExternalStore(
@@ -6317,13 +6317,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     const questOpen = (questId: string): void => {
         if (active) props.onQuestOpen?.(active.id, questId);
     };
-    const questReferences: QuestReferences | undefined = quests.enabled
-        ? {
-              names: new Map(quests.quests.map((quest) => [quest.id, quest.name])),
-              open: questOpen,
-          }
-        : undefined;
-    /** The quest a row stands for, its tab's or its Quests row's, while the flag is on. */
+    const questReferences: QuestReferences | undefined =
+        quests.enabled && !quests.loading
+            ? {
+                  names: new Map(quests.quests.map((quest) => [quest.id, quest.name])),
+                  open: questOpen,
+              }
+            : undefined;
+    /** The quest a tab's row stands for, while the flag is on. */
     const questOfRow = (rowId: string) => {
         const questId = questRowParse(rowId);
         return questId === undefined
@@ -6753,6 +6754,16 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         ...(vault.policyVault ? { renameable: false } : {}),
                     },
                     vault.image !== null,
+                );
+            }
+            // A quest's name and icon are its owner's alone; nobody else is offered them.
+            case "quest": {
+                const quest = quests.quests.find((entry) => entry.id === subject.id);
+                if (!quest || !questOwned(quest)) return undefined;
+                return editOf(
+                    false,
+                    { kind: "quest", questId: quest.id, name: quest.name },
+                    quest.avatar?.icon ?? quest.avatar !== null,
                 );
             }
             // Anyone who has a folder may change it, once the server has named
@@ -7470,8 +7481,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   ...(props.sidebarCollapse
                       ? sectionsCollapsed(sidebarLayoutShown.sections, sidebarCollapse.collapsed)
                       : sidebarLayoutShown.sections),
-                  // Other machines keep the sections they always had; this
-                  // server's Quests stand where its layout places them.
+                  // Other machines keep the sections they always had.
                   ...happyAgentSections(
                       directory,
                       titleShimmerEnabled,
@@ -7525,7 +7535,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       voiceFocus,
                       directory,
                   ),
-                  ...questsSections(quests),
               ];
     // Badges and form summaries ask about every row, including rows in folders
     // and splits. Index the same snapshot once instead of rescanning it per row.
@@ -7832,10 +7841,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // The row standing for what is on screen, which the sidebar marks open.
     const sidebarActiveRowListed =
         props.questId !== undefined
-            ? // Its tab where the sidebar draws tabs, else its Quests row.
-              sidebarLayoutShown
-                ? questRowId(props.questId)
-                : questSectionRowId(props.questId)
+            ? questRowId(props.questId)
             : props.messagingChannelId !== undefined
               ? messagingRowId(props.messagingChannelId)
               : inboxOffered && props.inboxOpen
@@ -7891,8 +7897,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 .find((rowId) => rowId !== undefined);
         if (props.artifactsOpen && props.artifactId !== undefined)
             return held(`artifact:${props.artifactId}`);
-        if (props.questId !== undefined)
-            return held(questRowId(props.questId)) ?? held(questSectionRowId(props.questId));
+        if (props.questsOpen) return held(QUESTS_ITEM);
+        if (props.questId !== undefined) return held(questRowId(props.questId));
         if (props.vaultId !== undefined) return held(`vault:${props.vaultId}`);
         if (inboxOffered && props.inboxOpen) return held(INBOX_TAB_ITEM);
         if (props.spacesOpen && !props.spaceId) return held(SPACES_ITEM);
@@ -8087,7 +8093,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             props.onInboxOpen?.();
             return;
         }
-        if (id === QUESTS_ENTRY_ROW) return;
+        if (id === QUESTS_ITEM) {
+            props.onQuestsOpen?.(active?.id ?? props.happyAgentId);
+            return;
+        }
         if (id === SPACES_ITEM && active) {
             props.onSpacesOpen?.(active.id);
             return;
@@ -8793,23 +8802,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   }
                 : {})}
             onItemReorder={(sectionId, move) => {
-                // The Quests section's order is the person's own, kept on this device.
-                if (sectionId === QUESTS_SECTION) {
-                    const questId = questRowParse(move.id);
-                    const afterId = move.afterId === null ? null : questRowParse(move.afterId);
-                    if (questId !== undefined && afterId !== undefined)
-                        questsStore?.questMove(questId, afterId);
-                    return;
-                }
                 if (sidebarLayoutSectionIs(sectionId)) {
-                    // The Quests entry's order is the person's own, kept on this device.
-                    if (move.parentId === QUESTS_ENTRY_ROW) {
-                        const questId = questRowParse(move.id);
-                        const afterId = move.afterId === null ? null : questRowParse(move.afterId);
-                        if (questId !== undefined && afterId !== undefined)
-                            questsStore?.questMove(questId, afterId);
-                        return;
-                    }
                     // A row in a folder is ordered there, for everyone who has it.
                     const parentKey =
                         move.parentId === undefined ? undefined : sidebarLayoutKeyOf(move.parentId);
@@ -8991,6 +8984,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   : {}),
               ...(props.onFilesOpen && sidebarPlaces.files
                   ? { files: () => props.onFilesOpen?.(active.id) }
+                  : {}),
+              ...(props.onQuestsOpen && quests.enabled
+                  ? { quests: () => props.onQuestsOpen?.(active.id) }
                   : {}),
           }
         : {};
@@ -9564,6 +9560,25 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 </>
             );
         }
+
+        // Every quest on the addressed Happy Cloud server; choosing one opens
+        // its tab. Where there are none to have, the page says so.
+        if (props.questsOpen && active?.session)
+            return (
+                <>
+                    {desktop ? <WindowDragRegion /> : null}
+                    <HappyAgentQuestsPage
+                        empty={quests.loading ? "loading" : quests.enabled ? "none" : "off"}
+                        {...(quests.error ? { error: quests.error.message } : {})}
+                        onQuestOpen={questOpen}
+                        onRetry={() => questsStore?.questsRetry()}
+                        quests={quests.quests.map((quest) => ({
+                            id: quest.id,
+                            ...questView(quest, questOwnerName(quest.ownerUserId)),
+                        }))}
+                    />
+                </>
+            );
 
         // A quest agents made on a Happy Cloud server, while its `quests`
         // flag is on; one the server does not have, or with the flag off, says so.
@@ -10609,6 +10624,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     props.pipelineRunId,
                     props.userProfileId,
                     props.computerLink?.address,
+                    props.questsOpen,
+                    props.questId,
                     props.inboxOpen,
                     props.feedOpen,
                     props.artifactsOpen,
@@ -14360,19 +14377,23 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                   : { messagingUnavailable: newTabMessagingRefusal }),
               // One place this window cannot open stays, dimmed, so the rows
               // keep their shape.
-              goTo: commandPalettePlaces().map(({ place, label, detail, icon, animation }) => {
+              // Quests are only named where the server has them.
+              goTo: commandPalettePlaces().flatMap(({ place, label, detail, icon, animation }) => {
                   const open = newTabHost.places[place];
-                  return {
-                      id: place,
-                      label,
-                      detail,
-                      icon,
-                      animation,
-                      ...(open ? {} : { unavailable: t().app.newTabFlow.notOnServer }),
-                      onOpen: () => {
-                          if (open) newTabLeave(open);
+                  if (!open && place === "quests") return [];
+                  return [
+                      {
+                          id: place,
+                          label,
+                          detail,
+                          icon,
+                          animation,
+                          ...(open ? {} : { unavailable: t().app.newTabFlow.notOnServer }),
+                          onOpen: () => {
+                              if (open) newTabLeave(open);
+                          },
                       },
-                  };
+                  ];
               }),
               channel: newTabChannelFinder(newTab, newTabMessaging, newTabStore),
               dm: newTabDmFinder(newTab, newTabMessaging, newTabStore),

@@ -1004,6 +1004,15 @@ export default translation<"es", typeof en>()({
     quests: {
         quests: "Misiones",
         quest: "Misión",
+        count: plural({
+            one: "{count} misión",
+            many: "{count} de misiones",
+            other: "{count} misiones",
+        }),
+        noneTitle: "Aún no hay misiones",
+        noneDescription: "Pide a un agente que cree una.",
+        offTitle: "Aquí no hay misiones",
+        offDescription: "Las misiones están desactivadas en este servidor.",
         unreadable: "No se pudieron leer las misiones del servidor.",
         ownedBy: "Propiedad de {name}",
         emptyTitle: "Aún no hay nada",
@@ -1367,6 +1376,7 @@ export default translation<"es", typeof en>()({
         handbookDetail: "Cómo se trabaja aquí",
         memoryDetail: "Lo que sabe tu equipo",
         filesDetail: "Todas las bóvedas, en un solo lugar",
+        questsDetail: "Creadas por tus agentes",
         writeMessage: "Escribe un mensaje",
         messageTo: "Mensaje a {target}",
         in: "En",

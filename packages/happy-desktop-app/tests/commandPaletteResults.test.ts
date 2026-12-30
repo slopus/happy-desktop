@@ -798,3 +798,25 @@ it("names a .artifact in a Happy Cloud vault as the file it is, and as an app el
         glyph: { kind: "icon", name: "globe" },
     });
 });
+
+it("finds the Quests page by its name, once, only where this window can open it", () => {
+    const hit: HappyAgentSearchHit = {
+        type: "page",
+        key: "page:quests",
+        rank: 1,
+        pageId: "quests",
+        name: "Quests",
+    };
+    const places = new Set(["quests"] as const);
+    for (const remote of [undefined, [], [hit]]) {
+        const result = commandPaletteResults(
+            input({ query: "ques", places, ...(remote ? { remote } : {}) }),
+        );
+        expect(result.rows.filter((row) => row.id === "page:quests")).toMatchObject([
+            { title: "Quests", command: { kind: "placeOpen", place: "quests" } },
+        ]);
+    }
+    expect(ids(commandPaletteResults(input({ query: "ques", places: new Set() })))).not.toContain(
+        "page:quests",
+    );
+});

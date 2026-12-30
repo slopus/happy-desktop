@@ -13,6 +13,7 @@ export type HappyAgentClientToolTab =
     | "files"
     | "automations"
     | "pipelines"
+    | "quests"
     | "settings";
 
 /** What is on screen, in terms an agent can use: never what it says inside. */
@@ -358,7 +359,7 @@ export function clientToolsCatalogFind(
 
 /** A section's name, in the window's language. */
 function clientToolTabLabel(tab: HappyAgentClientToolTab): string {
-    const { rows, widgetsHost, handbook, automata } = t().app;
+    const { rows, widgetsHost, handbook, automata, quests } = t().app;
     const labels: Readonly<Record<HappyAgentClientToolTab, string>> = {
         activity: rows.activity,
         artifacts: rows.artifacts,
@@ -368,6 +369,7 @@ function clientToolTabLabel(tab: HappyAgentClientToolTab): string {
         files: rows.files,
         automations: automata.automations,
         pipelines: rows.pipelines,
+        quests: quests.quests,
         settings: t().common.word.settings,
     };
     return labels[tab];

@@ -54,6 +54,8 @@ export function happyAgentRouteItem(
             return `vault:${route.vaultId}`;
         case "inbox":
             return "nav:inbox";
+        case "quests":
+            return "nav:quests";
         case "quest":
             return `quest:${route.questId}`;
         case "automaton":
@@ -145,6 +147,7 @@ export function happyAgentItemRoute(
                 case "handbook":
                 case "memory":
                 case "pipelines":
+                case "quests":
                 case "widgets":
                     return { kind: id, happyAgentId };
                 default:

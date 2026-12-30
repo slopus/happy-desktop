@@ -1007,6 +1007,15 @@ export default translation<"ca", typeof en>()({
     quests: {
         quests: "Missions",
         quest: "Missió",
+        count: plural({
+            one: "{count} missió",
+            many: "{count} de missions",
+            other: "{count} missions",
+        }),
+        noneTitle: "Encara no hi ha missions",
+        noneDescription: "Demana a un agent que en creï una.",
+        offTitle: "Aquí no hi ha missions",
+        offDescription: "Les missions estan desactivades en aquest servidor.",
         unreadable: "No s'han pogut llegir les missions del servidor.",
         ownedBy: "Propietat de {name}",
         emptyTitle: "Encara no hi ha res",
@@ -1369,6 +1378,7 @@ export default translation<"ca", typeof en>()({
         handbookDetail: "Com es treballa aquí",
         memoryDetail: "El que sap el teu equip",
         filesDetail: "Tots els cofres, en un sol lloc",
+        questsDetail: "Creades pels teus agents",
         writeMessage: "Escriu un missatge",
         messageTo: "Missatge a {target}",
         in: "A",

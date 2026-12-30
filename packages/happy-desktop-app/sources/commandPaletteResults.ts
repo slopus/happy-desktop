@@ -1644,6 +1644,13 @@ export function commandPalettePlaces(): readonly {
             icon: "vault",
             animation: "closed-lock",
         },
+        {
+            place: "quests",
+            label: words.quests.quests,
+            detail: words.newTabFlow.questsDetail,
+            icon: "folder",
+            animation: "party",
+        },
     ];
 }
 
@@ -1879,6 +1886,7 @@ function localFound(input: CommandPaletteInput, offers: readonly WorkOffer[]): R
         ...automatonAndSpaceRows(input),
         ...surfaceRows(input),
         ...messagingRows(input),
+        ...questsPageRows(input),
     ]
         .sort(
             (left, right) =>
@@ -1888,6 +1896,32 @@ function localFound(input: CommandPaletteInput, offers: readonly WorkOffer[]): R
                 right.updatedAt - left.updatedAt,
         )
         .slice(0, FOUND_LIMIT);
+}
+
+/** One of the app's pages as a row, under the key the Happy Agent's search gives it. */
+function pageRow(page: CommandPalettePlace): CommandPaletteCommandRow | undefined {
+    const place = commandPalettePlaces().find((entry) => entry.place === page);
+    if (place === undefined) return undefined;
+    return {
+        kind: "command",
+        id: `page:${page}`,
+        title: place.label,
+        meta: place.detail,
+        glyph: { kind: "icon", name: place.icon },
+        command: { kind: "placeOpen", place: page },
+    };
+}
+
+/**
+ * The Quests page, found by its name here: the Happy Agent's search does not
+ * list it among its pages. One that does is the same row, by its key.
+ */
+function questsPageRows(input: CommandPaletteInput): Ranked[] {
+    const row = input.places?.has("quests") ? pageRow("quests") : undefined;
+    const rank = row && rowRank(input.query.trim().toLowerCase(), row.title);
+    return row === undefined || rank === undefined
+        ? []
+        : [{ row, key: row.id, rank, updatedAt: 0 }];
 }
 
 /**
@@ -2098,18 +2132,8 @@ function remoteRow(
         case "page": {
             // A page this window cannot open is not offered.
             if (!input.places?.has(hit.pageId)) return undefined;
-            const place = commandPalettePlaces().find((entry) => entry.place === hit.pageId);
-            if (place === undefined) return undefined;
-            return {
-                row: {
-                    kind: "command",
-                    id: hit.key,
-                    title: place.label,
-                    meta: place.detail,
-                    glyph: { kind: "icon", name: place.icon },
-                    command: { kind: "placeOpen", place: place.place },
-                },
-            };
+            const row = pageRow(hit.pageId);
+            return row && { row };
         }
         case "vault_file":
         case "vault_folder": {

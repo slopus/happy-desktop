@@ -992,6 +992,15 @@ export default translation<"pt", typeof en>()({
     quests: {
         quests: "Missões",
         quest: "Missão",
+        count: plural({
+            one: "{count} missão",
+            many: "{count} de missões",
+            other: "{count} missões",
+        }),
+        noneTitle: "Ainda não há missões",
+        noneDescription: "Peça a um agente para criar uma.",
+        offTitle: "Não há missões aqui",
+        offDescription: "As missões estão desativadas neste servidor.",
         unreadable: "Não foi possível ler as missões do servidor.",
         ownedBy: "De {name}",
         emptyTitle: "Ainda não há nada",
@@ -1352,6 +1361,7 @@ export default translation<"pt", typeof en>()({
         handbookDetail: "Como o trabalho é feito aqui",
         memoryDetail: "O que sua equipe sabe",
         filesDetail: "Todos os cofres em um só lugar",
+        questsDetail: "Criadas pelos seus agentes",
         writeMessage: "Escreva uma mensagem",
         messageTo: "Mensagem para {target}",
         in: "Em",
