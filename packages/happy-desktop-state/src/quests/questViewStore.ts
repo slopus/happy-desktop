@@ -29,6 +29,11 @@ export type QuestStatusPatch = Partial<
 export interface QuestOwnView {
     readonly fields: ReadonlySet<string>;
     readonly statuses: ReadonlySet<string>;
+    /**
+     * Statuses this layer made, which nothing below it has. Taking its word on
+     * one back only turns it off: what still holds it is shown by it.
+     */
+    readonly statusesAdded: ReadonlySet<string>;
 }
 
 export interface QuestViewSnapshot {
@@ -89,18 +94,29 @@ interface Held {
 }
 
 const KINDS: readonly QuestNodeKind[] = ["quest", "mission", "task"];
-const OWN_NONE: QuestOwnView = { fields: new Set(), statuses: new Set() };
+const OWN_NONE: QuestOwnView = {
+    fields: new Set(),
+    statuses: new Set(),
+    statusesAdded: new Set(),
+};
 const OWN: QuestViewSnapshot["own"] = { quest: OWN_NONE, mission: OWN_NONE, task: OWN_NONE };
 /** The room between two orders, so one moved takes a place without touching the others. */
 const ORDER_STEP = 10;
 
-function ownRead(value: unknown): QuestViewSnapshot["own"] {
+function ownRead(value: unknown, added: unknown): QuestViewSnapshot["own"] {
     const wire = questWireOf(value);
     const keys = (part: "fields" | "statuses", kind: QuestNodeKind) =>
         new Set(Object.keys(questWireOf(questWireOf(wire?.[part])?.[kind]) ?? {}));
+    const made = (kind: QuestNodeKind): ReadonlySet<string> => {
+        const ids = questWireOf(added)?.[kind];
+        return new Set(
+            Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [],
+        );
+    };
     const kind = (name: QuestNodeKind): QuestOwnView => ({
         fields: keys("fields", name),
         statuses: keys("statuses", name),
+        statusesAdded: made(name),
     });
     return { quest: kind("quest"), mission: kind("mission"), task: kind("task") };
 }
@@ -120,13 +136,32 @@ function entriesPatched<T extends P & { readonly order: number }, P>(
 function keysPatched(
     held: ReadonlySet<string>,
     patch: Readonly<Record<string, unknown>> | undefined,
+    kept?: ReadonlySet<string>,
 ): ReadonlySet<string> {
     if (!patch) return held;
     const next = new Set(held);
     for (const [key, value] of Object.entries(patch))
-        if (value === null) next.delete(key);
-        else next.add(key);
+        if (value !== null) next.add(key);
+        else if (!kept?.has(key)) next.delete(key);
     return next;
+}
+
+/** Taking back a status the layer made turns it off, as the server does. */
+function statusesPatch(
+    held: Held,
+    patch: Change["patch"],
+    kind: QuestNodeKind,
+): Readonly<Record<string, QuestStatusPatch | null>> | undefined {
+    const statuses = patch?.statuses?.[kind];
+    return (
+        statuses &&
+        Object.fromEntries(
+            Object.entries(statuses).map(([id, one]) => [
+                id,
+                one === null && held.own[kind].statusesAdded.has(id) ? { enabled: false } : one,
+            ]),
+        )
+    );
 }
 
 /** What a layer reads as once `change` is made. */
@@ -142,13 +177,21 @@ function viewChanged(held: Held, change: Change): Held {
         statuses: entriesPatched<QuestStatusView, QuestStatusPatch>(
             held.view[name].statuses,
             (status) => status.id,
-            patch?.statuses?.[name],
+            statusesPatch(held, patch, name),
             added?.kind === name ? added.status : undefined,
         ),
     });
     const own = (name: QuestNodeKind): QuestOwnView => ({
         fields: keysPatched(held.own[name].fields, patch?.fields?.[name]),
-        statuses: keysPatched(held.own[name].statuses, patch?.statuses?.[name]),
+        statuses: keysPatched(
+            held.own[name].statuses,
+            patch?.statuses?.[name],
+            held.own[name].statusesAdded,
+        ),
+        statusesAdded:
+            added?.kind === name && added.status
+                ? new Set(held.own[name].statusesAdded).add(added.status.id)
+                : held.own[name].statusesAdded,
     });
     return {
         view: { quest: kind("quest"), mission: kind("mission"), task: kind("task") },
@@ -238,7 +281,7 @@ export function questViewStoreCreate(deps: {
         return (
             view && {
                 view,
-                own: ownRead(wire?.ownView),
+                own: ownRead(wire?.ownView, wire?.ownStatusesAdded),
                 workflowItemId:
                     typeof wire?.workflowItemId === "string" ? wire.workflowItemId : null,
             }

@@ -248,10 +248,10 @@ function useQuestHost(window: QuestWindow): QuestHost {
 
 /** Saves an attachment under its own name; a failed save says so among the window's downloads. */
 function attachmentSave(missions: HappyAgentQuestMissions, attachment: QuestAttachment): void {
-    void missions
-        .attachmentRead(attachment.id)
-        .then((blob) => fileDownload(attachment.name, { type: "blob", blob }))
-        .catch(() => undefined);
+    void fileDownload(attachment.name, {
+        type: "url",
+        url: missions.attachmentUrl(attachment.id),
+    }).catch(() => undefined);
 }
 
 /* ---- Pickers -------------------------------------------------------------- */

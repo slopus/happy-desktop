@@ -5,11 +5,6 @@
  * moves nothing beside it.
  */
 
-/* What quests are drawn on: a page's own tone, a dialog's inside one. */
-.happy-modal__dialog {
-    --happy-quest-ground: var(--surface-high);
-}
-
 .happy-quest-tree {
     flex: 1 1 0%;
     min-width: 0;
@@ -46,7 +41,7 @@
     box-sizing: border-box;
     height: 24px;
     padding-right: 4px;
-    background: var(--happy-quest-ground, var(--surface));
+    background: var(--surface);
     color: var(--text-secondary);
     font-size: 11px;
     line-height: 16px;
@@ -95,7 +90,7 @@
 }
 
 .happy-quest-tree__slot[data-held] > .happy-quest-row {
-    background: var(--happy-quest-ground, var(--surface));
+    background: var(--surface);
     box-shadow:
         0 0 0 1px var(--divider),
         0 2px 8px var(--shadow-color);
@@ -293,4 +288,10 @@
 
 .happy-quest-tree__rows[data-dragging] .happy-quest-row:hover {
     background: transparent;
+}
+
+/* In a dialog, what covers the rows is of the dialog's own tone. */
+.happy-modal__dialog .happy-quest-tree__head,
+.happy-modal__dialog .happy-quest-tree__slot[data-held] > .happy-quest-row {
+    background: var(--surface-high);
 }

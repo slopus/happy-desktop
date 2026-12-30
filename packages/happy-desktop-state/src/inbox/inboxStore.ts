@@ -35,7 +35,12 @@ export interface HappyInboxEntry {
     readonly id: string;
     readonly kind: "mention" | "reaction" | "pin" | "folder_shared";
     /** Who did it: a person, or an agent. */
-    readonly actor: { readonly kind: "user" | "agent"; readonly id: string };
+    readonly actor: {
+        readonly kind: "user" | "agent";
+        readonly id: string;
+        /** An agent the reader may not see; its `id` names nobody. */
+        readonly hidden?: true;
+    };
     /** `null` for a folder shared. */
     readonly conversation: HappyInboxConversation | null;
     /** The message it is about, where there is one. */
@@ -156,7 +161,11 @@ function entryRead(value: unknown): HappyInboxEntry | undefined {
     return {
         id: entry.id,
         kind: entry.kind as HappyInboxEntry["kind"],
-        actor: { kind: actor.kind, id: actor.id },
+        actor: {
+            kind: actor.kind,
+            id: actor.id,
+            ...(actor.hidden === true ? { hidden: true as const } : {}),
+        },
         conversation,
         messageId: stringOrNull(entry.messageId),
         emoji: stringOrNull(entry.emoji),

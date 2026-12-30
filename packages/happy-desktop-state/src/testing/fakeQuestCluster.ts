@@ -203,7 +203,8 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
     /* ---- What the server computes ----------------------------------------- */
 
     const layerOf = (id: string) => layers.get(id) ?? { own: {}, version: 0 };
-    const viewResolve = (id: string | null): Json => {
+    /** What a layer makes with those below it, or what those make without it. */
+    const viewResolve = (id: string | null, below = false): Json => {
         const node = id === null ? undefined : nodes.get(id);
         const chain = [
             "",
@@ -211,7 +212,7 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
             ...(node?.kind === "mission" ? [node.id] : node?.missionId ? [node.missionId] : []),
         ];
         const view = copy(fakeQuestView());
-        for (const layer of new Set(chain)) {
+        for (const layer of new Set(below ? chain.slice(0, -1) : chain)) {
             const own = layerOf(layer).own;
             for (const [part, key] of [
                 ["fields", "predicate"],
@@ -536,16 +537,33 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
             settle(parent);
         return resolved;
     };
+    /** The statuses a layer made, by kind: those nothing below it has. */
+    const statusesAdded = (id: string): Record<string, string[]> => {
+        const under = of(viewResolve(id === "" ? null : id, true).statuses);
+        return Object.fromEntries(
+            ["quest", "mission", "task"].map((kind) => [
+                kind,
+                Object.keys(of(of(layerOf(id).own.statuses)[kind])).filter(
+                    (name) => !(under[kind] as Json[]).some((one) => one.id === name),
+                ),
+            ]),
+        );
+    };
     const viewPatch = (id: string, body: Json): Json => {
         const layer = layerOf(id);
         const own = copy(layer.own);
+        const added = statusesAdded(id);
         for (const part of ["fields", "statuses"] as const)
             for (const [kind, patches] of Object.entries(of(of(body.view)[part]))) {
                 const list = (of((own[part] ??= {}))[kind] ??= {}) as Json;
                 for (const [name, patch] of Object.entries(of(patches))) {
-                    if (patch === null) Reflect.deleteProperty(list, name);
-                    else list[name] = { ...of(list[name]), ...of(patch) };
-                    if (part === "statuses" && of(patch).enabled === false) {
+                    // One the layer made is kept, turned off, whatever holds it.
+                    const kept =
+                        patch === null && part === "statuses" && added[kind]?.includes(name);
+                    const change = kept ? { enabled: false } : patch;
+                    if (change === null) Reflect.deleteProperty(list, name);
+                    else list[name] = { ...of(list[name]), ...of(change) };
+                    if (part === "statuses" && of(change).enabled === false) {
                         const count = [...nodes.values()].filter(
                             (one) =>
                                 one.kind === kind &&
@@ -560,6 +578,7 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
         layers.set(id, { own, version: layer.version + 1 });
         return {
             ownView: own,
+            ownStatusesAdded: statusesAdded(id),
             view: viewResolve(id === "" ? null : id),
             version: layer.version + 1,
         };
@@ -635,6 +654,7 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
                     workflowDocumentId: workflows.has(node.id) ? `${node.id}:workflow` : null,
                     view: viewResolve(node.id),
                     ownView: layerOf(node.id).own,
+                    ownStatusesAdded: statusesAdded(node.id),
                     viewVersion: layerOf(node.id).version,
                     counts: {
                         feed: feed.filter((item) => ids.has(String(item.nodeId))).length,
@@ -875,6 +895,7 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
             const layer = layerOf("");
             return {
                 ownView: layer.own,
+                ownStatusesAdded: statusesAdded(""),
                 view: viewResolve(null),
                 workflowItemId,
                 version: layer.version,

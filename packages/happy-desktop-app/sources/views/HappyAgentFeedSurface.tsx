@@ -103,7 +103,9 @@ function inboxActorOf(
             },
         };
     }
-    const bot = world.bots.find((candidate) => candidate.conversation.id === actor.id);
+    const bot = actor.hidden
+        ? undefined
+        : world.bots.find((candidate) => candidate.conversation.id === actor.id);
     if (bot !== undefined)
         return {
             name: bot.name,

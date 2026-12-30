@@ -104,10 +104,18 @@ export function QuestViewSettings(props: {
                 )}
             </QuestPane>
         );
-    const { fields, statuses } = settings.view[kind];
+    const { view } = settings;
+    const { fields, statuses } = view[kind];
     const own = settings.own[kind];
     const any = kinds.some(
-        (one) => settings.own[one].fields.size > 0 || settings.own[one].statuses.size > 0,
+        (one) =>
+            settings.own[one].fields.size > 0 ||
+            // One made here and turned off already is as far back as it goes.
+            [...settings.own[one].statuses].some(
+                (id) =>
+                    !settings.own[one].statusesAdded.has(id) ||
+                    view[one].statuses.some((status) => status.id === id && status.enabled),
+            ),
     );
     return (
         <QuestPane
@@ -222,7 +230,7 @@ export function QuestViewSettings(props: {
                                 )
                             }
                             onPatch={(patch) => actions.statusPatch(kind, status.id, patch)}
-                            own={own.statuses.has(status.id)}
+                            own={own.statuses.has(status.id) && !own.statusesAdded.has(status.id)}
                             only={
                                 status.enabled &&
                                 KEPT.includes(status.category) &&
