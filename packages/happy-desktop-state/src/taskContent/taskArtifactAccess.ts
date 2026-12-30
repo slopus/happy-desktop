@@ -58,6 +58,8 @@ export interface TaskArtifactAccess {
     changed(): void;
     /** Asks about these now, and answers those that are gone. Rejects without an answer. */
     check(agentIds: Iterable<string>): Promise<ReadonlySet<string>>;
+    /** The task of these agents is not the reader's any more: every holder lets go, whatever the task was. */
+    lost(agentIds: readonly string[]): void;
     /** Now, for `goneSince` once the answer to a request that starts now is here. */
     mark(): number;
     /** Which of the artifacts an answer names went while it was on its way. */
@@ -67,13 +69,14 @@ export interface TaskArtifactAccess {
 
 /** The names a server gives, by agent; undefined when it gives no list. */
 function titlesRead(answer: unknown): ReadonlyMap<string, string> | undefined {
-    const listed = questWireOf(answer)?.artifacts;
+    const listed = questWireOf(answer)?.taskArtifacts;
     if (!Array.isArray(listed)) return undefined;
     const titles = new Map<string, string>();
     for (const item of listed) {
         const wire = questWireOf(item);
-        if (typeof wire?.agentId === "string")
-            titles.set(wire.agentId, typeof wire.title === "string" ? wire.title : "");
+        const agentId = questWireOf(wire?.taskArtifact)?.agentId;
+        if (typeof agentId === "string")
+            titles.set(agentId, typeof wire?.title === "string" ? wire.title : "");
     }
     return titles;
 }
@@ -278,6 +281,10 @@ export function taskArtifactAccessCreate(deps: {
                 unsupported = unknownRoute(error);
                 throw error;
             }
+        },
+        lost(agentIds) {
+            if (life.signal.aborted || agentIds.length === 0) return;
+            adopt(agentIds, new Map(), new Set(agentIds));
         },
         mark: () => clock,
         goneSince(mark, agentIds) {

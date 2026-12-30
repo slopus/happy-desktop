@@ -952,11 +952,19 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
         if (path === "v0/quests/tree") return treeRead(query);
         if (path === "v0/task-artifacts")
             return {
-                artifacts: (query.get("agentIds") ?? "").split(",").flatMap((agentId) => {
+                taskArtifacts: (query.get("agentIds") ?? "").split(",").flatMap((agentId) => {
                     const title = seed.taskArtifacts?.[agentId];
                     return title === undefined || hiddenTasks.has(agentId)
                         ? []
-                        : [{ agentId, title }];
+                        : [
+                              {
+                                  artifactId: agentId,
+                                  title,
+                                  type: "html",
+                                  updatedAt: 1,
+                                  taskArtifact: { agentId, taskId: `task-of-${agentId}` },
+                              },
+                          ];
                 }),
             };
         if (path === "v0/quests" && method === "POST") {
