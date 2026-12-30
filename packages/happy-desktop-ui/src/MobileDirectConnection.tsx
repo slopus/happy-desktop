@@ -524,7 +524,7 @@ function PhoneAloneAnswer(
             disabled={props.paired || props.blocked || props.cancelling === true}
             loading={props.cancelling}
             onClick={props.onReject}
-            size="medium"
+            size="large"
             variant="secondary"
         >
             {t().common.action.cancel}
@@ -553,7 +553,7 @@ function BothScreensAnswers(
                     className="happy-mobile-direct-pairing__answer"
                     data-answered=""
                     disabled
-                    size="medium"
+                    size="large"
                     variant="secondary"
                 >
                     {words.noMatch}
@@ -565,7 +565,7 @@ function BothScreensAnswers(
                     data-chosen=""
                     disabled
                     icon="check"
-                    size="medium"
+                    size="large"
                     variant="secondary"
                 >
                     {words.match}
@@ -583,7 +583,7 @@ function BothScreensAnswers(
                     disabled={props.blocked || props.busy}
                     loading={props.cancelling}
                     onClick={props.onReject}
-                    size="medium"
+                    size="large"
                     variant="ghost"
                 >
                     {words.cancelPairing}
@@ -598,7 +598,7 @@ function BothScreensAnswers(
                 disabled={props.blocked || props.busy}
                 loading={props.cancelling}
                 onClick={props.onReject}
-                size="medium"
+                size="large"
                 variant="secondary"
             >
                 {words.noMatch}
@@ -609,7 +609,7 @@ function BothScreensAnswers(
                 disabled={props.blocked || props.busy || props.pending}
                 loading={props.confirming}
                 onClick={props.onConfirm}
-                size="medium"
+                size="large"
                 variant="secondary"
             >
                 {words.match}

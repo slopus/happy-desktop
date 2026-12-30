@@ -41,10 +41,11 @@ import { electronEntrypointResolve, workspaceRootResolve } from "./paths.js";
  *   - `large-window`: the whole chat again on a large window.
  *
  * Each recording's frames are checked as the browser chaos test checks its
- * own (`CloudOnboardingChat.chaos.test.tsx`): no box steps in height, no
- * message moves except by what glided, nothing overlaps. Two more hold on
- * every frame: the dock's foot and left edge stay where they are in the
- * window, and a step's card is the same DOM node from frame to frame.
+ * own (`CloudOnboardingChat.chaos.test.tsx`): no box steps in height, nothing
+ * moves in the transcript except by what glided, the dock inline under the last
+ * message included, nothing overlaps, and the transcript scrolls only on, by
+ * its own glide. Two more hold on every frame: the dock keeps its left edge,
+ * and a step's card is the same DOM node from frame to frame.
  * Screenshots of each window size go next to the videos, with `report.json`.
  */
 
@@ -121,10 +122,13 @@ async function bodyRead(request: IncomingMessage): Promise<string> {
 
 /**
  * Happy Cloud on loopback: `/auth/…` as the identity provider's email-code
- * sign-in, `/api/v1/session` trading its identity token for a session, and
- * the rest of `/api/…` as the fake account API.
+ * sign-in, `/api/v1/session` trading its identity token for a session,
+ * `/api/v1/me` naming the account, and the rest of `/api/…` as the fake
+ * account API. The app takes only a session token issued for the account API,
+ * so the fake's own token travels inside one.
  */
 async function cloudServe(account: FakeHappyCloudAccount) {
+    const sessions = new Map<string, { readonly token: string; readonly email: string }>();
     const answer = async (request: IncomingMessage, response: ServerResponse) => {
         const url = new URL(request.url ?? "/", "http://127.0.0.1");
         const body = await bodyRead(request);
@@ -142,18 +146,28 @@ async function cloudServe(account: FakeHappyCloudAccount) {
             const claims = JSON.parse(
                 Buffer.from(idToken.split(".")[1] ?? "", "base64url").toString("utf8"),
             ) as { email: string };
+            const token = account.sessionOpen(claims.email);
+            const issued = jwt({ aud: HAPPY_CLOUD_API_URL, sub: claims.email, token });
+            sessions.set(`Bearer ${issued}`, { token, email: claims.email });
             return json({
-                access_token: account.sessionOpen(claims.email),
+                access_token: issued,
                 refresh_token: "refresh",
                 expires_in: 3600,
             });
         }
         if (!url.pathname.startsWith("/api/")) return json({ error: "not_found" }, 404);
+        const signedIn = sessions.get(request.headers.authorization ?? "");
+        const owner = signedIn && { account: { id: "account-1", email: signedIn.email } };
+        if (url.pathname === "/api/v1/me")
+            return owner
+                ? json(owner)
+                : json({ code: "unauthorized", error: "Sign in to continue." }, 401);
         const headers: Record<string, string> = {};
         for (const name of ["authorization", "content-type", "accept"]) {
             const value = request.headers[name];
             if (typeof value === "string") headers[name] = value;
         }
+        if (signedIn) headers.authorization = `Bearer ${signedIn.token}`;
         const reply = await account.fetch(
             new URL(`${url.pathname.slice(5)}${url.search}`, HAPPY_CLOUD_API_URL),
             {
@@ -162,6 +176,9 @@ async function cloudServe(account: FakeHappyCloudAccount) {
                 ...(body === "" ? {} : { body }),
             },
         );
+        // The account's servers come with whose they are.
+        if (owner && reply.ok && url.pathname === "/api/v1/servers" && request.method === "GET")
+            return json({ ...((await reply.json()) as object), ...owner });
         response.writeHead(reply.status, {
             "content-type": reply.headers.get("content-type") ?? "application/json",
         });
@@ -179,11 +196,15 @@ async function cloudServe(account: FakeHappyCloudAccount) {
     return { port: address.port, close: () => server.close() };
 }
 
-/** Sends the app's Happy Cloud requests to the loopback server; everything else as it was. */
+/**
+ * Sends the app's Happy Cloud requests to the loopback server; everything else
+ * as it was. The app asks through sessions of its own, one more whenever a
+ * connection looks dead (`cloudNetwork.ts`), beside the default one.
+ */
 async function cloudRoute(app: ElectronApplication, port: number) {
     await app.evaluate(
-        ({ net, protocol }, routes) => {
-            protocol.handle("https", (request) => {
+        ({ net, protocol, session }, routes) => {
+            const handler = (request: Request) => {
                 const url = new URL(request.url);
                 for (const [origin, prefix] of routes)
                     if (url.origin === origin)
@@ -195,13 +216,35 @@ async function cloudRoute(app: ElectronApplication, port: number) {
                             bypassCustomProtocolHandlers: true,
                         } as RequestInit);
                 return net.fetch(request, { bypassCustomProtocolHandlers: true });
-            });
+            };
+            protocol.handle("https", handler);
+            for (const name of [
+                "happy-cloud",
+                ...[2, 3, 4, 5, 6].map((n) => `happy-cloud-${String(n)}`),
+            ])
+                session.fromPartition(name, { cache: false }).protocol.handle("https", handler);
         },
         [
             [new URL(HAPPY_CLOUD_API_URL).origin, `http://127.0.0.1:${String(port)}/api/`],
             [new URL(HAPPY_CLOUD_IDENTITY_URL).origin, `http://127.0.0.1:${String(port)}/auth/`],
         ] as const,
     );
+}
+
+/**
+ * Gives the app a protected storage of its own, held nowhere: a hidden run has
+ * no keyring on Linux, must not ask for the person's on a Mac, and signs in to
+ * nothing real.
+ */
+async function storageStandIn(app: ElectronApplication) {
+    await app.evaluate(({ safeStorage }) => {
+        Object.assign(safeStorage, {
+            isEncryptionAvailable: () => true,
+            getSelectedStorageBackend: () => "gnome_libsecret",
+            encryptString: (plain: string) => Buffer.from(plain, "utf8"),
+            decryptString: (bytes: Buffer) => bytes.toString("utf8"),
+        });
+    });
 }
 
 async function windowSize(app: ElectronApplication, page: Page, width: number, height: number) {
@@ -219,10 +262,11 @@ async function windowSize(app: ElectronApplication, page: Page, width: number, h
 }
 
 /*
- * Every chat box on every painted frame, read in the window as the browser chaos
- * test reads them: each message and hint by its entry, its contents clipped
- * under the room its gliding box keeps, its box's height and running glide;
- * and the dock with what it holds. Plain script: tsx would name inner
+ * Every chat box on every painted frame, read where it stands in the transcript
+ * as the browser chaos test reads them: each message and hint by its entry, its
+ * contents clipped to its gliding box, under the room that keeps at its top,
+ * its box's height and running glide; the lane and the dock with what they
+ * hold; and the transcript's own scroll. Plain script: tsx would name inner
  * functions through a helper the page does not have.
  */
 const SAMPLER = `(() => {
@@ -236,15 +280,27 @@ const SAMPLER = `(() => {
         return { from: parseFloat(keys[0].height), to: parseFloat(keys[keys.length - 1].height),
             time: Number(glide.currentTime) };
     };
-    const clip = (content, box) => {
+    const clip = (content, box, scroll) => {
         const rect = content.getBoundingClientRect();
-        if (box.dataset.gliding === undefined) return { top: rect.top, bottom: rect.bottom };
+        if (box.dataset.gliding === undefined)
+            return { top: rect.top + scroll, bottom: rect.bottom + scroll };
         const room = parseFloat(getComputedStyle(box.firstElementChild).paddingTop);
-        const top = box.getBoundingClientRect().top + room;
-        return { top: Math.max(rect.top, top), bottom: Math.max(top, rect.bottom) };
+        const outer = box.getBoundingClientRect();
+        const top = outer.top + room;
+        return { top: Math.max(rect.top, top) + scroll,
+            bottom: Math.max(top, Math.min(rect.bottom, outer.bottom)) + scroll };
+    };
+    const scrollRead = () => {
+        const element = document.querySelector(
+            '[data-testid="cloud-onboarding-chat"] .happy-cloud-chat__scroll');
+        if (!element) return { top: 0 };
+        const { scrollFrom, scrollTo } = element.dataset;
+        return { top: element.scrollTop,
+            ...(scrollFrom !== undefined && scrollTo !== undefined
+                ? { from: Number(scrollFrom), to: Number(scrollTo) } : {}) };
     };
     const nodes = window.__happyChatNodes || (window.__happyChatNodes = new Map());
-    const read = () => {
+    const read = (scroll) => {
         const boxes = [];
         const chat = document.querySelector('[data-testid="cloud-onboarding-chat"]');
         if (!chat) return boxes;
@@ -255,32 +311,44 @@ const SAMPLER = `(() => {
             // A step's card: which node it is, numbered as first seen, and its state.
             const card = outer.querySelector('[data-happy-desktop-ui="onboarding-step-card"]');
             if (card && !nodes.has(card)) nodes.set(card, nodes.size + 1);
-            boxes.push({ key: outer.dataset.entry, ...clip(content, outer),
+            boxes.push({ key: outer.dataset.entry, ...clip(content, outer, scroll),
                 height: outer.getBoundingClientRect().height, glide,
                 entering: content.getAnimations().length > 0,
                 ...(card ? { card: { node: nodes.get(card), state: card.dataset.state } } : {}) });
         }
-        // The dock: one room for the lane and the text field, whatever of them is there.
+        // The lane, inline under the last message, by what it holds; empty, its foot.
+        const lane = chat.querySelector(".happy-cloud-chat__lane");
+        const slot = lane.querySelector(".happy-cloud-chat__slot");
+        const laneFoot = lane.getBoundingClientRect().bottom + scroll;
+        boxes.push({ key: "lane", content: slot ? slot.dataset.slot : "none",
+            ...(slot ? clip(slot, lane, scroll) : { top: laneFoot, bottom: laneFoot }),
+            height: lane.getBoundingClientRect().height, glide: glideOf(lane), entering: false });
+        // The dock under it: the text field while it is there, by its lines; its
+        // foot otherwise.
         const dock = chat.querySelector('[data-happy-desktop-ui="cloud-chat-dock"]');
+        const field = dock.querySelector('[data-happy-desktop-ui="cloud-chat-compose"]');
         const room = dock.getBoundingClientRect();
-        boxes.push({ key: "dock", content: "room", ...clip(dock.firstElementChild, dock),
-            height: room.height, glide: glideOf(dock), entering: false,
-            foot: room.bottom, left: room.left });
+        const lines = field ? field.querySelector("textarea")?.rows ?? 1 : 0;
+        boxes.push({ key: "dock", content: field ? "field " + lines : "empty",
+            ...(field ? clip(field, dock, scroll)
+                : { top: room.bottom + scroll, bottom: room.bottom + scroll }),
+            height: room.height, glide: glideOf(dock), entering: false, left: room.left });
         return boxes;
     };
-    // Read once the frame has been painted: a task posted from the frame's
-    // callback runs after its layout, resize observers and paint, so it sees
-    // what the frame showed, not a state between an event and the frame.
-    const channel = new MessageChannel();
-    let at = 0;
-    channel.port1.onmessage = () => {
-        if (!state.on) return;
-        frames.push({ at, width: innerWidth, height: innerHeight, boxes: read() });
-        requestAnimationFrame(loop);
-    };
-    const loop = (time) => {
-        at = time;
-        channel.port2.postMessage(0);
+    // Read as the frame is about to be painted: a resize observer made in the
+    // frame's own callback hears of it last, after the frame's layout and the
+    // chat's own observers, so it sees what the frame shows. A task posted from
+    // the callback could come after the chat's next change, or a frame late.
+    const probe = document.documentElement;
+    const loop = (at) => {
+        const observer = new ResizeObserver(() => {
+            observer.disconnect();
+            if (!state.on) return;
+            const scroll = scrollRead();
+            frames.push({ at, width: innerWidth, height: innerHeight, scroll, boxes: read(scroll.top) });
+            requestAnimationFrame(loop);
+        });
+        observer.observe(probe);
     };
     requestAnimationFrame(loop);
 })()`;
@@ -294,8 +362,7 @@ interface SampledBox {
     readonly glide?: { readonly from: number; readonly to: number; readonly time: number };
     readonly entering: boolean;
     readonly content?: string;
-    /** The dock's foot and left edge in the window. */
-    readonly foot?: number;
+    /** The dock's left edge in the window. */
     readonly left?: number;
     /** A step's card: which DOM node it is, and the state it shows. */
     readonly card?: { readonly node: number; readonly state: string };
@@ -304,12 +371,16 @@ interface SampledFrame {
     readonly at: number;
     readonly width: number;
     readonly height: number;
+    /** The transcript's scroll, and its own glide under way, from and to. */
+    readonly scroll: { readonly top: number; readonly from?: number; readonly to?: number };
     readonly boxes: readonly SampledBox[];
 }
 
 /** The glide curve's steepest slope over its average, with a margin: cubic-bezier(0.2, 0, 0, 1) is 4.05. */
 const GLIDE_STEEPEST = 4.2;
 const GLIDE_MS = 280;
+/** The transcript's own scroll: 420ms on the glides' own curve. */
+const SCROLL_MS = 420;
 
 /** The chaos test's per-frame property, over a recording's frames. */
 function jumpsFind(frames: readonly SampledFrame[], typing: boolean): string[] {
@@ -362,16 +433,39 @@ function jumpsFind(frames: readonly SampledFrame[], typing: boolean): string[] {
                     `${box.key} jumped ${move.toFixed(1)}px at frame ${String(index)} (heights glided ${changed.toFixed(1)}px, window ${resized.toFixed(1)}px)`,
                 );
         }
-        // The dock keeps one place in the window, whatever comes and goes above and in it.
+        // The dock keeps its left edge, whatever comes and goes above and in it;
+        // its height and place are judged with every other box, above.
         const dock = now.get("dock");
         const dockWas = before.get("dock");
-        if (dock?.foot !== undefined && dockWas?.foot !== undefined && resized === 0) {
-            const moved = Math.max(
-                Math.abs(dock.foot - dockWas.foot),
-                Math.abs((dock.left ?? 0) - (dockWas.left ?? 0)),
-            );
+        if (dock?.left !== undefined && dockWas?.left !== undefined && resized === 0) {
+            const moved = Math.abs(dock.left - dockWas.left);
             if (moved > 0.5)
-                problems.push(`the dock moved ${moved.toFixed(1)}px at frame ${String(index)}`);
+                problems.push(
+                    `the dock moved ${moved.toFixed(1)}px sideways at frame ${String(index)}`,
+                );
+        }
+        // The transcript scrolls only on, by its own glide, or as the heights
+        // under it and the window let it.
+        const scroll = frame.scroll;
+        const scrollWas = frames[index - 1]!.scroll;
+        const scrolled = scroll.top - scrollWas.top;
+        if (Math.abs(scrolled) > 0.5) {
+            const glide = scroll.to !== undefined ? scroll : scrollWas;
+            const most =
+                glide.to !== undefined && glide.from !== undefined
+                    ? Math.abs(glide.to - glide.from) *
+                          Math.min(1, (GLIDE_STEEPEST * dt) / SCROLL_MS) +
+                      changed +
+                      1
+                    : changed + resized + 0.5;
+            if (Math.abs(scrolled) > most)
+                problems.push(
+                    `the transcript scrolled ${scrolled.toFixed(1)}px in ${dt.toFixed(0)}ms at frame ${String(index)}, more than ${most.toFixed(1)}`,
+                );
+            if (glide.to !== undefined && scrolled < -0.5 && resized === 0)
+                problems.push(
+                    `the transcript scrolled back ${scrolled.toFixed(1)}px at frame ${String(index)}`,
+                );
         }
         // A step's card is one node for its whole life.
         for (const box of now.values()) {
@@ -396,20 +490,7 @@ function jumpsFind(frames: readonly SampledFrame[], typing: boolean): string[] {
 interface Recording {
     readonly video: GymElectronVideoResult;
     readonly frames: number;
-    /** Where the dock's foot stood, lowest and highest, over the frames at the first frame's window size. */
-    readonly dockFoot: readonly [number, number];
     readonly problems: readonly string[];
-}
-
-/** The range the dock's foot stood in, while the window was the size it started at. */
-function dockFootRange(frames: readonly SampledFrame[]): readonly [number, number] {
-    const first = frames[0];
-    const feet = frames
-        .filter((frame) => frame.width === first?.width && frame.height === first.height)
-        .flatMap((frame) =>
-            frame.boxes.flatMap((box) => (box.foot === undefined ? [] : [box.foot])),
-        );
-    return [Math.min(...feet), Math.max(...feet)];
 }
 
 /** Records `act` to `<out>/<name>.webm` while every chat box is read on every frame. */
@@ -431,7 +512,6 @@ async function record(
     return {
         video: result,
         frames: frames.length,
-        dockFoot: dockFootRange(frames),
         problems: jumpsFind(frames, typing).slice(0, 20),
     };
 }
@@ -507,6 +587,7 @@ async function session(
     const app = await appLaunch(root, workspaceRoot);
     try {
         await cloudRoute(app, cloud.port);
+        await storageStandIn(app);
         const page = await app.firstWindow();
         await page.waitForLoadState("domcontentloaded");
         await gymElectronInvisibleAssert(app);
@@ -617,7 +698,6 @@ async function main(): Promise<number> {
                 video: recording.video.path,
                 durationMs: recording.video.durationMs,
                 framesSampled: recording.frames,
-                dockFoot: recording.dockFoot,
                 problems: recording.problems,
             },
         ]),

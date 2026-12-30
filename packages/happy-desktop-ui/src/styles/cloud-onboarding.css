@@ -414,10 +414,13 @@
     max-width: var(--step-list);
 }
 
+/* Two to a row, every row as tall as the tallest: a true grid, since flex rows
+   each take their own height. Four half-tile tracks let an odd last one stand
+   in the middle. */
 .happy-cloud-onboarding__perks {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
     gap: 8px;
     align-self: stretch;
     margin: 0;
@@ -425,10 +428,13 @@
     list-style: none;
 }
 
-/* Two to a row, less the gap between them. */
+.happy-cloud-onboarding__perk:last-child:nth-child(odd) {
+    grid-column: 2 / span 2;
+}
+
 .happy-cloud-onboarding__perk {
     display: flex;
-    flex: 0 0 calc((100% - 8px) / 2);
+    grid-column-end: span 2;
     align-items: center;
     gap: 12px;
     box-sizing: border-box;

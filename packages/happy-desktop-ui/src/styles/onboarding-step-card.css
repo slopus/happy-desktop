@@ -549,7 +549,6 @@
 /* What the credit buys, two to a row in the dialog's width, so each line of
    it takes one or two lines. */
 .happy-step-card-sheet .happy-cloud-onboarding__perk {
-    flex-basis: calc((100% - 8px) / 2);
     gap: 10px;
     padding: 10px 12px;
 }
