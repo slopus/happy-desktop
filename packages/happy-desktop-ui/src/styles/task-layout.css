@@ -22,7 +22,8 @@
     /* Positioning context for the snap guides laid over both panes. */
     position: relative;
     display: flex;
-    flex: 1 1 auto;
+    /* Never measured by its content first: see `.happy-connections__surface`. */
+    flex: 1 1 0%;
     min-width: 0;
     min-height: 0;
 }
@@ -278,7 +279,7 @@
  */
 .happy-task-layout__pane-content {
     display: flex;
-    flex: 1 1 auto;
+    flex: 1 1 0%;
     flex-direction: column;
     min-width: 0;
     min-height: 0;

@@ -1,6 +1,7 @@
 import { t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import {
+    createContext,
     useLayoutEffect,
     useRef,
     useState,
@@ -116,6 +117,12 @@ export type AppShellProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
      */
     findShortcut?: boolean;
 };
+/**
+ * Tells the shell that a task layout on screen stands its corner controls in
+ * pills, until the returned function is called, so a folded sidebar's controls
+ * join them. Undefined where no shell is around the layout.
+ */
+export const AppShellHeaderPillContext = createContext<(() => () => void) | undefined>(undefined);
 const SIDEBAR_DEFAULT_WIDTH = 288;
 export const APP_SHELL_SIDEBAR_DEFAULT_WIDTH = SIDEBAR_DEFAULT_WIDTH;
 const SIDEBAR_MIN_WIDTH = 220;
@@ -317,6 +324,27 @@ export function AppShell(props: AppShellProps) {
         if (!sidebarCollapsedControlled) setSidebarCollapsedLocal(collapsed);
         onSidebarCollapsedChange?.(collapsed);
     };
+    // Marked straight on the DOM: the layouts are deep in the workspace, and
+    // one coming or going must not render the shell again.
+    const [{ mount: headerPillMount, show: headerPillShow }] = useState(() => {
+        let controls: HTMLElement | null = null;
+        let layouts = 0;
+        const mark = () => controls?.toggleAttribute("data-header-pill", layouts > 0);
+        return {
+            mount: (node: HTMLDivElement | null) => {
+                controls = node;
+                mark();
+            },
+            show: () => {
+                layouts += 1;
+                mark();
+                return () => {
+                    layouts -= 1;
+                    mark();
+                };
+            },
+        };
+    });
     const [sidebarWidth, setSidebarWidth] = useState(() =>
         clamp(local.sidebarDefaultWidth ?? SIDEBAR_DEFAULT_WIDTH, sidebarMin, sidebarCap),
     );
@@ -518,6 +546,7 @@ export function AppShell(props: AppShellProps) {
             className="happy-desktop-app-shell__sidebar-controls"
             data-collapsed={sidebarHidden ? "" : undefined}
             data-happy-desktop-ui="app-shell-sidebar-controls"
+            ref={headerPillMount}
         >
             {/* The toggle and the new-work action, which a task's header
                 stands in a pill of their own while the sidebar is folded
@@ -767,7 +796,9 @@ export function AppShell(props: AppShellProps) {
                                 data-app-shell-pane="workspace"
                                 data-happy-desktop-ui="app-shell-workspace"
                             >
-                                {local.children}
+                                <AppShellHeaderPillContext value={headerPillShow}>
+                                    {local.children}
+                                </AppShellHeaderPillContext>
                             </div>
                             {/* After the workspace: its tab band is a drag lane,
                                 and a later rectangle wins. */}

@@ -92,6 +92,21 @@
     background-color: var(--happy-scrollbar-surface-color, transparent);
 }
 
+/* Chromium paints a bar again only when its scrollport's own style changes, not
+   when a rule for its thumb starts or stops matching: without this the thumb
+   stayed as it was when the pointer came or went. Not inherited, so nothing
+   inside the scrollport is restyled for it. */
+@property --happy-scrollbar-surface-active {
+    syntax: "<number>";
+    inherits: false;
+    initial-value: 0;
+}
+
+:hover,
+:focus-visible {
+    --happy-scrollbar-surface-active: 1;
+}
+
 ::-webkit-scrollbar-thumb:hover,
 ::-webkit-scrollbar-thumb:active {
     background-color: var(--happy-scrollbar-interaction-color);

@@ -390,21 +390,6 @@
     top: var(--happy-integrated-band-height);
 }
 
-.happy-desktop-app-shell__main:has(
-        [data-app-shell-pane="workspace"] > .happy-tabbed-pane[data-bar-hidden]
-    )
-    > .happy-desktop-app-shell__sidebar-controls[data-collapsed] {
-    background: transparent;
-}
-
-.happy-desktop-app-shell__main:has(
-        [data-app-shell-pane="workspace"] > .happy-tabbed-pane[data-bar-hidden]
-    )
-    > .happy-desktop-app-shell__sidebar-controls[data-collapsed]
-    > .happy-desktop-app-shell__sidebar-controls-rule {
-    display: none;
-}
-
 /* The collapsed navigation owns a real column, so tabs need no floating-control inset. */
 .happy-desktop-app-shell[data-navigation-chrome="integrated"][data-window-controls][data-sidebar-collapsed]:not(
         [data-sidebar-collapsed-layout="overlay"]
@@ -1077,17 +1062,21 @@
  * forward in another, 8px apart as main's own pills are, each drawn as
  * HeaderPill draws one (header-pill.css has its geometry). The first pill's
  * 2px inset stands left of the toggle, so the toggle holds its place.
+ *
+ * `AppShell` marks the controls itself. Never `:has()` on main or another box
+ * this large: once it has been read, every element added and every inline style
+ * written anywhere inside restyles the whole window.
  */
-.happy-desktop-app-shell__main:has(.happy-task-layout[data-header-pill])
-    > .happy-desktop-app-shell__sidebar-controls[data-collapsed] {
+.happy-desktop-app-shell__main
+    > .happy-desktop-app-shell__sidebar-controls[data-collapsed][data-header-pill] {
     align-items: flex-start;
     gap: 8px;
     padding-top: var(--happy-header-pill-top);
     padding-left: calc(var(--happy-integrated-leading-inset) - var(--happy-header-pill-inset));
 }
 
-.happy-desktop-app-shell__main:has(.happy-task-layout[data-header-pill])
-    > .happy-desktop-app-shell__sidebar-controls[data-collapsed]
+.happy-desktop-app-shell__main
+    > .happy-desktop-app-shell__sidebar-controls[data-collapsed][data-header-pill]
     > :is(.happy-desktop-app-shell__sidebar-pill, .happy-desktop-app-shell__history) {
     box-sizing: border-box;
     display: flex;
@@ -1100,15 +1089,15 @@
 }
 
 /* Their shadow, as a capsule HeaderPill has one (header-pill.css). */
-.happy-desktop-app-shell__main:has(.happy-task-layout[data-header-pill])
-    > .happy-desktop-app-shell__sidebar-controls[data-collapsed]
+.happy-desktop-app-shell__main
+    > .happy-desktop-app-shell__sidebar-controls[data-collapsed][data-header-pill]
     > :is(.happy-desktop-app-shell__sidebar-pill, .happy-desktop-app-shell__history) {
     position: relative;
     isolation: isolate;
 }
 
-.happy-desktop-app-shell__main:has(.happy-task-layout[data-header-pill])
-    > .happy-desktop-app-shell__sidebar-controls[data-collapsed]
+.happy-desktop-app-shell__main
+    > .happy-desktop-app-shell__sidebar-controls[data-collapsed][data-header-pill]
     > :is(.happy-desktop-app-shell__sidebar-pill, .happy-desktop-app-shell__history)::before {
     position: absolute;
     z-index: -1;
@@ -1120,8 +1109,8 @@
     pointer-events: none;
 }
 
-.happy-desktop-app-shell__main:has(.happy-task-layout[data-header-pill])
-    > .happy-desktop-app-shell__sidebar-controls[data-collapsed]
+.happy-desktop-app-shell__main
+    > .happy-desktop-app-shell__sidebar-controls[data-collapsed][data-header-pill]
     > :is(.happy-desktop-app-shell__sidebar-pill, .happy-desktop-app-shell__history)
     button {
     width: var(--happy-header-pill-control);
@@ -1130,15 +1119,15 @@
 }
 
 /* The toggle alone, with no new-work action: a circle, the toggle its face. */
-.happy-desktop-app-shell__main:has(.happy-task-layout[data-header-pill])
-    > .happy-desktop-app-shell__sidebar-controls[data-collapsed]
+.happy-desktop-app-shell__main
+    > .happy-desktop-app-shell__sidebar-controls[data-collapsed][data-header-pill]
     > .happy-desktop-app-shell__sidebar-pill:not(:has(> :nth-child(2))) {
     width: var(--happy-header-pill-size);
     padding: 0;
 }
 
-.happy-desktop-app-shell__main:has(.happy-task-layout[data-header-pill])
-    > .happy-desktop-app-shell__sidebar-controls[data-collapsed]
+.happy-desktop-app-shell__main
+    > .happy-desktop-app-shell__sidebar-controls[data-collapsed][data-header-pill]
     > .happy-desktop-app-shell__sidebar-pill:not(:has(> :nth-child(2)))
     .happy-desktop-app-shell__sidebar-toggle {
     width: var(--happy-header-pill-size);

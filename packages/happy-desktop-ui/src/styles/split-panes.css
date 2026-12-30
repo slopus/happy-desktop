@@ -62,7 +62,7 @@
     > .happy-split-panes__pane
     > .happy-split-panes__content:has(
         .happy-task-layout__pane[data-pane="side"]:not([data-collapsed], [data-floating]):not(
-            [style*="display: none"] *
+            .happy-retained-views__view:not([data-shown]) *
         )
     ) {
     overflow: visible;
