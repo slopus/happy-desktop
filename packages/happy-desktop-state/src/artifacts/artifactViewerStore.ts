@@ -783,9 +783,15 @@ export function happyAgentArtifactViewerStoreCreate(
                             ? { artifactId: of.artifactId }
                             : { taskArtifactId: of.agentId }),
                         version: number,
-                        origin: version.createdBy.kind === "agent",
+                        // What is done on a card a task holds is told to that
+                        // task's agent, whichever agent wrote the version.
+                        origin: of.kind === "taskArtifact" || version.createdBy.kind === "agent",
                         originAgentId:
-                            version.createdBy.kind === "agent" ? version.createdBy.agentId : null,
+                            of.kind === "taskArtifact"
+                                ? of.agentId
+                                : version.createdBy.kind === "agent"
+                                  ? version.createdBy.agentId
+                                  : null,
                         ...(version.createdBy.kind === "agent" &&
                         version.createdBy.reviewedBaseRevision !== undefined
                             ? { reviewedBaseRevision: version.createdBy.reviewedBaseRevision }
