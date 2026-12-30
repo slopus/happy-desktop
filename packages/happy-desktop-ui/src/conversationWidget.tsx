@@ -99,6 +99,7 @@ export function conversationWidget(
                                 <HappyAgentWidgetCard
                                     name={widget.name}
                                     placement="chat"
+                                    frameOwner={`chat:${rowKey}`}
                                     {...(widget.render ? { render: widget.render } : {})}
                                     {...(script ? { script } : {})}
                                     {...(media ? { media } : {})}

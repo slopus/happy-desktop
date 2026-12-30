@@ -99,6 +99,8 @@ export interface HappyAgentWidgetPicture {
  */
 export interface HappyAgentWidgetPage {
     readonly digest: string;
+    /** Aborted once the widget no longer has this page, or its server is gone: nothing keeps it after. */
+    readonly ended: AbortSignal;
     get(): string | undefined;
     subscribe(listener: () => void): () => void;
     /** What the page asked under `/api/v1/`, sent as the reader. The page gets no credential. */

@@ -34,6 +34,11 @@ export interface HappyAgentWidgetCardProps {
     /** The public address of the widget's server, where its pages are hosted; the window's own when absent. */
     readonly serverUrl?: string;
     readonly placement: HappyAgentWidgetCardPlacement;
+    /**
+     * Names this card's place among others of the same widget, so its running
+     * web pages come back to it when it is drawn anew; its placement when absent.
+     */
+    readonly frameOwner?: string;
     /** What its buttons can do, from the host; without it every action is drawn unavailable. */
     readonly actions?: HappyAgentActivityCardActions;
     /** Controls under the card, such as the Widgets page's sidebar and delete buttons. */
@@ -191,6 +196,7 @@ export function HappyAgentWidgetCard(props: HappyAgentWidgetCardProps) {
                         actionsSupported={props.actions?.actionsSupported ?? NO_ACTIONS}
                         document={document}
                         fileUrl={() => MISSING_FILE}
+                        frameOwner={props.frameOwner ?? props.placement}
                         inCard
                         {...(props.media ? { media: props.media } : {})}
                         {...(props.serverUrl === undefined ? {} : { serverUrl: props.serverUrl })}

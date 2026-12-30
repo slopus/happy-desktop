@@ -835,6 +835,10 @@
     text-align: center;
 }
 
+.gen-ui-html__slot {
+    display: contents;
+}
+
 .gen-ui-html__frame {
     position: absolute;
     inset: 0;

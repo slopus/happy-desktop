@@ -22,6 +22,7 @@ import { Avatar, type AvatarTint, type ToneName } from "./Avatar";
 import { ChangeStats } from "./ChangeStats";
 import { escapeLayerRegister } from "./escapeLayers";
 import { fixedBlockMeasure } from "./fixedBlock";
+import { frameMovesKeep } from "./frameMoves";
 import { haptic } from "./haptics";
 import { CountBadge, KeyCap, type CountBadgeProps } from "./Badge";
 import { Button } from "./Button";
@@ -789,7 +790,8 @@ export type SidebarProps = Omit<HTMLAttributes<HTMLElement>, "style"> & {
      * What a carried row or tile may be dropped as among the `movable`
      * sections, reported to `onItemDropSegment`. There a line says where it
      * lands and nothing moves; the tiles and faces it may be instead stand at
-     * the line's right end, picked by moving right. Read only with
+     * the line's right end, picked by moving right. An `apart` row may also be
+     * let go between two grids, where it stands alone. Read only with
      * `itemDragAcrossSections`.
      */
     dropSegmentsOf?: (id: string) => readonly SidebarDropSegment[];
@@ -1423,6 +1425,8 @@ interface SidebarPinnedTile {
 interface SidebarPinnedRow {
     readonly y: number;
     readonly landing: SidebarPinnedLanding;
+    /** How near the hand takes it over a grid; without it a grid under the hand wins. */
+    readonly reach?: number;
     /** The nearest edge of its section, where something dropped apart starts another. */
     readonly apart: { readonly afterSectionId: string | null; readonly line: SidebarDropLine };
 }
@@ -2782,6 +2786,7 @@ function SidebarRow({
                 data-grabbed={props.grabbed ? "" : undefined}
                 data-happy-desktop-ui="sidebar-item"
                 data-item-id={item().id}
+                data-carry-name={item().label}
                 data-kind="widget"
                 onClick={(event) => {
                     if (!sidebarCardControl(event.target, event.currentTarget))
@@ -2810,6 +2815,17 @@ function SidebarRow({
                 tabIndex={props.tabStop === undefined ? 0 : props.tabStop ? 0 : -1}
             >
                 {props.card?.(item())}
+                {/* Over the card's top edge: a web page in the card keeps every
+                    press on it, so this is where such a widget is carried by. */}
+                {props.reorderable ? (
+                    <span
+                        aria-hidden="true"
+                        className="happy-sidebar__widget-handle"
+                        data-happy-desktop-ui="sidebar-widget-handle"
+                        onClick={(event) => event.stopPropagation()}
+                        title={t().shell.documentEditor.dragToMove}
+                    />
+                ) : null}
             </div>
         );
     if (item().kind === "separator")
@@ -4779,7 +4795,9 @@ export function Sidebar(props: SidebarProps) {
         const home = lists.home && sectionIds.has(lists.home.sectionId) ? lists.home : undefined;
         const homeIs = (slot: SidebarDropSlot): boolean =>
             slot.sectionId === home?.sectionId && slot.afterId === home.afterId;
-        const row = segments.find((segment) => segment.shape === "row");
+        const row = segments.find((segment) => segment.shape === "row" && !segment.apart);
+        const rowApart = segments.find((segment) => segment.shape === "row" && segment.apart);
+        const listed = pinned.some((section) => !sectionIsGrid(section));
         const apartOf = (slot: SidebarDropSlot): SidebarPinnedRow["apart"] => {
             const at = pinned.findIndex((section) => section.id === slot.sectionId);
             const node = root.querySelector<HTMLElement>(
@@ -4794,7 +4812,7 @@ export function Sidebar(props: SidebarProps) {
                   }
                 : { afterSectionId: slot.sectionId, line: { top: box.bottom + 3 } };
         };
-        const rows: SidebarPinnedRest["rows"] = [
+        const rows: SidebarPinnedRow[] = [
             ...slots.map((slot) => ({
                 y: slot.y,
                 apart: apartOf(slot),
@@ -4810,7 +4828,7 @@ export function Sidebar(props: SidebarProps) {
                 ? [{ y: home.y, apart: apartOf(home), landing: { shape: "chip" as const } }]
                 : []),
             // With no pinned rows yet, they begin below everything.
-            ...(row && !pinned.some((section) => !sectionIsGrid(section))
+            ...(row && !listed
                 ? [
                       {
                           y: below.top,
@@ -4820,6 +4838,35 @@ export function Sidebar(props: SidebarProps) {
                   ]
                 : []),
         ];
+        // Beside grids alone there is no row to land by, so a row starts its own there.
+        if (rowApart) {
+            const drawn = pinned.flatMap((section) => {
+                const node = root.querySelector<HTMLElement>(
+                    `[data-happy-desktop-ui="sidebar-section"][data-section-id="${CSS.escape(section.id)}"]`,
+                );
+                return node && node.dataset.empty === undefined
+                    ? [{ section, ...boxOf(node) }]
+                    : [];
+            });
+            for (let at = 0; at <= drawn.length; at += 1) {
+                const above = drawn[at - 1];
+                const under = drawn[at];
+                if (!above && !under) continue;
+                if ([above, under].some((side) => side && !sectionIsGrid(side.section))) continue;
+                // Below everything is offered above, while there are no rows at all.
+                if (!under && row && !listed) continue;
+                const half = SIDEBAR_SECTION_GAP / 2;
+                const y = above ? above.bottom + half : Math.max(1, under!.top - half);
+                const line = { top: y };
+                const afterSectionId = above?.section.id ?? null;
+                rows.push({
+                    y,
+                    reach: SIDEBAR_SECTION_GAP,
+                    apart: { afterSectionId, line },
+                    landing: { shape: "chip", segment: rowApart.id, afterSectionId, line },
+                });
+            }
+        }
         const shapeOf = (section: SidebarSection): "avatar" | "icon" =>
             section.layout === "avatars" ? "avatar" : "icon";
         const heldIn = local.sections.find((section) =>
@@ -4911,7 +4958,7 @@ export function Sidebar(props: SidebarProps) {
             Math.max(0, top - hold - y, y - bottom - hold),
         );
         const row = nearest(rest.rows, (entry) => Math.abs(entry.y - y));
-        if (grid && (!row || grid.far < row.far)) {
+        if (grid && (!row || (grid.far < row.far && row.far > (row.entry.reach ?? -1)))) {
             rest.kind = "grid";
             rest.over = undefined;
             const { sectionId, shape, tiles } = grid.entry;
@@ -7045,6 +7092,8 @@ export function Sidebar(props: SidebarProps) {
                     <div
                         className="happy-sidebar__browse"
                         data-happy-desktop-ui="sidebar-browse"
+                        // Sections and rows are reordered around widgets' running pages.
+                        ref={frameMovesKeep}
                         hidden={searching}
                     >
                         {local.onCompose && !composePlaced ? composeRowElement : null}
@@ -7581,6 +7630,7 @@ export function Sidebar(props: SidebarProps) {
                                     !sectionIsGrid(section) ? (
                                         <div
                                             className="happy-sidebar__tree"
+                                            ref={frameMovesKeep}
                                             data-connector-dragging={
                                                 surfaceLift && (!sectionLift || sectionLift.moved)
                                                     ? ""

@@ -532,12 +532,14 @@ export function sidebarLayoutMenuItems(
 }
 
 const SEGMENT_ICONS_APART = "icons-apart";
+const SEGMENT_LIST_APART = "list-apart";
 
 /**
  * What a carried row may be pinned as by dropping it: a row, a small tile or a
  * large face, whichever it is not already, or the first small tile of another
  * grid once there is one. A split or a folder is a whole row, which no grid
- * holds. Dropped among the recents, it is unpinned.
+ * holds. A widget's card may also stand alone between two grids. Dropped among
+ * the recents, it is unpinned.
  */
 export function sidebarLayoutDropSegments(
     layout: HappyAgentSidebarLayoutSnapshot,
@@ -587,6 +589,10 @@ export function sidebarLayoutDropSegments(
                   },
               ]
             : []),
+        ...(key.startsWith("widget:") &&
+        layout.space.widgets.length < HAPPY_AGENT_SIDEBAR_LIMITS.widgets
+            ? [{ id: SEGMENT_LIST_APART, shape: "row" as const, apart: true }]
+            : []),
     ];
 }
 
@@ -596,7 +602,7 @@ export function sidebarLayoutDropSegmentSelect(
         itemPin(key: HappyAgentSidebarItemKey, kind: "list" | "icons" | "avatars"): void;
         itemPinApart(
             key: HappyAgentSidebarItemKey,
-            kind: "icons",
+            kind: "list" | "icons",
             afterWidgetId: string | null,
         ): void;
     },
@@ -610,10 +616,10 @@ export function sidebarLayoutDropSegmentSelect(
     const place = split ? happyAgentSidebarSplitKey(split.id) : key;
     if (segmentId === "list") store.itemPin(place, "list");
     else if (segmentId === "icons" || segmentId === "avatars") store.itemPin(key, segmentId);
-    else if (segmentId === SEGMENT_ICONS_APART)
+    else if (segmentId === SEGMENT_ICONS_APART || segmentId === SEGMENT_LIST_APART)
         store.itemPinApart(
             key,
-            "icons",
+            segmentId === SEGMENT_LIST_APART ? "list" : "icons",
             afterSectionId === null ? null : (sidebarLayoutWidgetOfSection(afterSectionId) ?? null),
         );
 }

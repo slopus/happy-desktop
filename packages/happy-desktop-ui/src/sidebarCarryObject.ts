@@ -66,6 +66,8 @@ const isTile = (node: HTMLElement): boolean =>
 /** A copy of an element as it is painted, live canvases included. */
 function pictureOf(source: HTMLElement): HTMLElement {
     const copy = source.cloneNode(true) as HTMLElement;
+    // A copied frame would load its address anew, blank, over the running one.
+    for (const page of copy.querySelectorAll("iframe")) page.remove();
     const drawn = [...source.querySelectorAll("canvas")];
     copy.querySelectorAll("canvas").forEach((canvas, index) => {
         const from = drawn[index]!;
@@ -403,7 +405,7 @@ export function sidebarCarryObjectCreate() {
         if (!nameNode) {
             // A small tile shows no name; in hand as a row it has one.
             label.className = "happy-sidebar__carry-name";
-            label.textContent = node.getAttribute("aria-label") ?? "";
+            label.textContent = node.dataset.carryName ?? node.getAttribute("aria-label") ?? "";
         }
         box.append(label);
         host.append(box);

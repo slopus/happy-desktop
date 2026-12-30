@@ -337,6 +337,58 @@ button.happy-agent-widget-card__title:focus-visible {
     cursor: grabbing;
 }
 
+/* A grip laid over the card's top edge while the pointer is on the widget. It
+   takes no room, and stands on a face of its own to be seen over any page. */
+.happy-sidebar__widget-handle {
+    position: absolute;
+    top: 5px;
+    left: 50%;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 14px;
+    border-radius: 7px;
+    background: color-mix(in srgb, var(--text) 16%, var(--groupped-background));
+    opacity: 0;
+    transform: translateX(-50%);
+    transition: opacity 120ms ease;
+    cursor: grab;
+    touch-action: none;
+}
+
+.happy-sidebar__widget-handle::before {
+    width: 20px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--text);
+    content: "";
+    opacity: 0.6;
+}
+
+.happy-sidebar__widget:hover > .happy-sidebar__widget-handle,
+.happy-sidebar__widget:focus-visible > .happy-sidebar__widget-handle,
+.happy-sidebar__widget[data-grabbed] > .happy-sidebar__widget-handle {
+    opacity: 1;
+}
+
+.happy-sidebar__widget[data-grabbed] > .happy-sidebar__widget-handle {
+    cursor: grabbing;
+}
+
+/* Something else in hand: no time to offer this one. */
+.happy-sidebar__body-content[data-dragging]
+    .happy-sidebar__widget:not([data-grabbed])
+    > .happy-sidebar__widget-handle {
+    visibility: hidden;
+}
+
+/* On a widget, its own handle is the one offered, not the whole section's. */
+.happy-sidebar__section:has(.happy-sidebar__widget:hover) .happy-sidebar__section-handle-bar {
+    opacity: 0;
+}
+
 /* ---- In a conversation --------------------------------------------------- */
 
 .conversation-widget {

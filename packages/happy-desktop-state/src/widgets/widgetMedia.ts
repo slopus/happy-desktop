@@ -103,7 +103,10 @@ export function happyAgentWidgetMediaCreate(deps: {
     const current = new Map<HappyAgentWidgetId, HappyAgentWidget>();
     const medias = new WeakMap<HappyAgentWidget, HappyAgentWidgetMedia>();
     const pictures = new Map<string, HappyAgentWidgetPicture & { close(): void }>();
-    const pages = new Map<string, HappyAgentWidgetPage & { close(): void }>();
+    const pages = new Map<
+        string,
+        HappyAgentWidgetPage & { readonly widgetId: HappyAgentWidgetId; end(): void }
+    >();
 
     const fileLoad = (
         id: HappyAgentWidgetId,
@@ -178,21 +181,31 @@ export function happyAgentWidgetMediaCreate(deps: {
         const key = `${id} ${digest}`;
         const held = pages.get(key);
         if (held) return held;
+        const life = new AbortController();
+        // Let go at once: drawn next, it takes the styles named then.
+        const { get, subscribe, close } = resourceCreate<string>({
+            keep: 0,
+            load: async (signal) => {
+                const [style, file] = await Promise.all([
+                    styleLoad(id, signal),
+                    fileLoad(id, digest, (widget) => widget.pages, signal).then((bytes) =>
+                        bytes.text(),
+                    ),
+                ]);
+                return `<!doctype html><style>${style}</style>${file}`;
+            },
+        });
         const made = {
             digest,
-            // Let go at once: drawn next, it takes the styles named then.
-            ...resourceCreate<string>({
-                keep: 0,
-                load: async (signal) => {
-                    const [style, file] = await Promise.all([
-                        styleLoad(id, signal),
-                        fileLoad(id, digest, (widget) => widget.pages, signal).then((bytes) =>
-                            bytes.text(),
-                        ),
-                    ]);
-                    return `<!doctype html><style>${style}</style>${file}`;
-                },
-            }),
+            widgetId: id,
+            ended: life.signal,
+            get,
+            subscribe,
+            end() {
+                pages.delete(key);
+                life.abort();
+                close();
+            },
             request: deps.response
                 ? appApiCreate(
                       deps.response,
@@ -229,9 +242,16 @@ export function happyAgentWidgetMediaCreate(deps: {
         widgetsUpdate(items) {
             current.clear();
             for (const [id, widget] of items) current.set(id, widget);
+            // One not listed may only be unread for now, so its pages are left alone.
+            for (const page of [...pages.values()]) {
+                const widget = current.get(page.widgetId);
+                if (widget && !widget.pages.some((entry) => entry.digest === page.digest))
+                    page.end();
+            }
         },
         [Symbol.dispose]() {
-            for (const entry of [...pictures.values(), ...pages.values()]) entry.close();
+            for (const entry of pictures.values()) entry.close();
+            for (const entry of [...pages.values()]) entry.end();
             files[Symbol.dispose]();
             styles[Symbol.dispose]();
         },

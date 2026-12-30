@@ -102,6 +102,8 @@ export type GenUiRenderViewProps = {
     readonly media?: HappyAgentWidgetMedia;
     /** The public address of the server the widget is on; the window's own when absent. */
     readonly serverUrl?: string;
+    /** Names the place this is drawn at: its web pages keep running while it is away, and come back to it. */
+    readonly frameOwner?: string;
     /**
      * Told when the person taps an image that opens the viewer. The viewer is
      * not an action: when the host takes this, it owns the viewer; without it
@@ -159,6 +161,7 @@ type Host = {
     readonly fileUrl: (path: string) => string;
     readonly media?: HappyAgentWidgetMedia;
     readonly serverUrl?: string;
+    readonly frameOwner?: string;
     readonly still: boolean;
     readonly compact: boolean;
     readonly viewerOpen: (
@@ -1127,6 +1130,7 @@ function Node(props: { node: GenUiRenderNode }): ReactNode {
                     }}
                     page={host.media?.page(node.file)}
                     {...(host.serverUrl === undefined ? {} : { serverUrl: host.serverUrl })}
+                    {...(host.frameOwner === undefined ? {} : { owner: host.frameOwner })}
                 />
             );
         case "pill":
@@ -1323,6 +1327,7 @@ export function GenUiRenderView(props: GenUiRenderViewProps) {
         fileUrl: props.fileUrl,
         ...(props.media ? { media: props.media } : {}),
         ...(props.serverUrl === undefined ? {} : { serverUrl: props.serverUrl }),
+        ...(props.frameOwner === undefined ? {} : { frameOwner: props.frameOwner }),
         still: props.still ?? false,
         compact,
         viewerOpen: (elementKey, { group, index }, opener) => {
