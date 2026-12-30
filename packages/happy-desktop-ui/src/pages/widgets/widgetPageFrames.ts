@@ -33,6 +33,9 @@ const POLICY = [
 const OPEN_GAP_MS = 1_000;
 /** How many pages go on running with no place on screen; past it the one longest away ends. */
 const PARKED_MAX = 24;
+/** How long a page that failed in sight waits to be started again, twice as long each time. */
+const RETRY_MS = 2_000;
+const RETRY_MAX_MS = 60_000;
 
 /** The place a page is drawn at now, and who answers for it there. */
 export interface WidgetPagePlace {
@@ -40,6 +43,8 @@ export interface WidgetPagePlace {
     readonly className: string;
     /** Told whether the page can be seen: false until it is drawn, and once it is gone. */
     readonly drawnChange: (drawn: boolean) => void;
+    /** Told when the page cannot go on and is to be started anew. */
+    readonly failed: () => void;
     /** A link the person tapped. The host decides whether it opens. */
     readonly open: (url: string) => void;
 }
@@ -147,6 +152,7 @@ function frameCreate(source: WidgetPageSource, document: Document) {
                     stop();
                     failed = true;
                     element.removeAttribute("src");
+                    place?.failed();
                 };
                 control.onmessage = ({ data }: MessageEvent<unknown>) => {
                     if (data === "drawn") drawnSet(true);
@@ -167,10 +173,11 @@ function frameCreate(source: WidgetPageSource, document: Document) {
                 );
                 return stop;
             },
-            // The title stands in the box, and the next time it is shown tries again.
+            // The title stands in the box until the place starts it again.
             failed: () => {
                 failed = true;
                 drawnSet(false);
+                place?.failed();
             },
         });
     };
@@ -265,20 +272,46 @@ function parkedFind(source: WidgetPageSource, document: Document): Frame | undef
  * its place scrolls away, nor when that is removed and drawn again elsewhere,
  * where the running page is taken back.
  */
-export function widgetPageAttach(source: WidgetPageSource, place: WidgetPagePlace): () => void {
-    const { ownerDocument } = place.slot;
-    let frame = parkedFind(source, ownerDocument);
-    frame?.place(place, source.title);
-    const observer = new IntersectionObserver((entries) => {
-        if (!entries.at(-1)?.isIntersecting || (frame && !frame.failed())) return;
+export function widgetPageAttach(
+    source: WidgetPageSource,
+    at: Omit<WidgetPagePlace, "failed">,
+): () => void {
+    const { ownerDocument } = at.slot;
+    let shown = false;
+    let wait = RETRY_MS;
+    let retrying: ReturnType<typeof setTimeout> | undefined;
+    const start = () => {
+        clearTimeout(retrying);
+        retrying = undefined;
+        if (!shown || (frame && !frame.failed())) return;
         frame?.dispose();
         frame = frameCreate(source, ownerDocument);
         frame.place(place, source.title);
+    };
+    const place: WidgetPagePlace = {
+        ...at,
+        drawnChange(drawn) {
+            if (drawn) wait = RETRY_MS;
+            at.drawnChange(drawn);
+        },
+        failed() {
+            clearTimeout(retrying);
+            retrying = setTimeout(start, wait);
+            wait = Math.min(wait * 2, RETRY_MAX_MS);
+        },
+    };
+    let frame = parkedFind(source, ownerDocument);
+    frame?.place(place, source.title);
+    const observer = new IntersectionObserver((entries) => {
+        shown = entries.at(-1)?.isIntersecting ?? false;
+        // One that just failed keeps its wait, however often it is scrolled past.
+        if (retrying === undefined) start();
     });
     // The slot itself has no box.
-    observer.observe(place.slot.parentElement ?? place.slot);
+    observer.observe(at.slot.parentElement ?? at.slot);
     return () => {
         observer.disconnect();
+        clearTimeout(retrying);
         frame?.leave();
     };
 }

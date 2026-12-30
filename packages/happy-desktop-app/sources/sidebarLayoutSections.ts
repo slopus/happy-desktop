@@ -256,7 +256,9 @@ export function sidebarLayoutView(
     const tileOfRow = new Map<string, string>();
     /**
      * An entry's rows. A split is one row for the two entries it joins, or the
-     * one of them this window holds, standing in the split's place.
+     * one of them this window holds, standing in the split's place. A widget's
+     * card has no half to stand in: where a split holds one, both stand there
+     * as rows of their own.
      */
     const blockOf = (key: HappyAgentSidebarItemKey): readonly SidebarItem[] | undefined => {
         const folderId = happyAgentSidebarFolderIdOf(key);
@@ -269,6 +271,8 @@ export function sidebarLayoutView(
             return block?.[0] ? [{ item, block }] : [];
         });
         if (held.length < 2) return held[0]?.block.map(rowArranged);
+        if (held.some(({ item }) => item.startsWith("widget:")))
+            return held.flatMap(({ block }) => block.map(rowArranged));
         const row = splitRow(
             held.map(({ item }) => item),
             held.map(({ block }) => block[0]!),
@@ -449,9 +453,9 @@ export function sidebarLayoutMenuItems(
     const place = split ? happyAgentSidebarSplitKey(split.id) : key;
     const widget = happyAgentSidebarWidgetOf(layout.space, place);
     const listed = entries.listed.includes(key);
-    // A split or a folder is a whole row, which no grid of tiles holds.
+    // A split, a folder or a widget's card is a whole row, which no grid of tiles holds.
     const folder = happyAgentSidebarFolderIdOf(key) !== undefined;
-    const rowOnly = split !== undefined || folder;
+    const rowOnly = split !== undefined || folder || key.startsWith("widget:");
     // Anything can be pinned large while the space's avatars have room, or it has none yet.
     const avatars = layout.space.widgets.find((entry) => entry.kind === "avatars");
     const avatarPinnable = !avatars || happyAgentSidebarWidgetAccepts(avatars, key);
@@ -537,9 +541,9 @@ const SEGMENT_LIST_APART = "list-apart";
 /**
  * What a carried row may be pinned as by dropping it: a row, a small tile or a
  * large face, whichever it is not already, or the first small tile of another
- * grid once there is one. A split or a folder is a whole row, which no grid
- * holds. A widget's card may also stand alone between two grids. Dropped among
- * the recents, it is unpinned.
+ * grid once there is one. A split, a folder or a widget's card is a whole row,
+ * which no grid holds; a widget's card may also stand alone between two grids.
+ * Dropped among the recents, it is unpinned.
  */
 export function sidebarLayoutDropSegments(
     layout: HappyAgentSidebarLayoutSnapshot,
@@ -548,7 +552,10 @@ export function sidebarLayoutDropSegments(
     const split = splitOfKey(layout, key);
     const place = split ? happyAgentSidebarSplitKey(split.id) : key;
     const widget = happyAgentSidebarWidgetOf(layout.space, place);
-    const rowOnly = split !== undefined || happyAgentSidebarFolderIdOf(key) !== undefined;
+    const rowOnly =
+        split !== undefined ||
+        happyAgentSidebarFolderIdOf(key) !== undefined ||
+        key.startsWith("widget:");
     const avatars = layout.space.widgets.find((entry) => entry.kind === "avatars");
     const avatarPinnable = !avatars || happyAgentSidebarWidgetAccepts(avatars, place);
     return [

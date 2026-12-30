@@ -4648,7 +4648,17 @@ function sidebarLayoutEntriesOf(
         if (!widget) continue;
         add(
             key,
-            [{ id: key, label: widget.name, kind: "widget", icon: "widget", tint: "orange" }],
+            [
+                {
+                    id: key,
+                    label: widget.name,
+                    kind: "widget",
+                    icon: "widget",
+                    // Half a row has no room for a card, so none is joined with another.
+                    splits: false,
+                    tint: "orange",
+                },
+            ],
             false,
         );
     }
@@ -8476,6 +8486,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     layoutKey?.startsWith("widget:") === true
                         ? widgetsSnapshot?.items.get(layoutKey.slice("widget:".length) as never)
                         : undefined;
+                // Taking it out of the sidebar, which keeps the widget, leads.
+                const widgetRemove = layoutItems.findIndex(
+                    (entry) => entry.kind === "item" && entry.id === SIDEBAR_LAYOUT_MENU_REMOVE,
+                );
+                if (layoutKey?.startsWith("widget:") && widgetRemove > 0)
+                    layoutItems.unshift(...layoutItems.splice(widgetRemove, 1), {
+                        kind: "separator",
+                    });
                 if (widget && widgetDeletable(widget))
                     layoutItems.push(
                         { kind: "separator" },

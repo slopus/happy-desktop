@@ -2826,6 +2826,13 @@ function SidebarRow({
                         title={t().shell.documentEditor.dragToMove}
                     />
                 ) : null}
+                {/* Its row's control, over the card: a press in a web page never
+                    reaches the row's menu, so taking it out is offered here. */}
+                {item().action && props.onAction ? (
+                    <span className="happy-sidebar__widget-action">
+                        <SidebarRowAction action={item().action!} onAction={props.onAction} />
+                    </span>
+                ) : null}
             </div>
         );
     if (item().kind === "separator")
@@ -4882,6 +4889,7 @@ export function Sidebar(props: SidebarProps) {
                 section.items.some((item) => item.id === heldId) ||
                 heldKind === "split" ||
                 heldKind === "folder" ||
+                heldKind === "widget" ||
                 // What stands in one grid of a kind may stand in another.
                 (local.dropSegmentsOf &&
                     heldIn?.layout !== section.layout &&

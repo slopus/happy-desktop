@@ -377,10 +377,26 @@ button.happy-agent-widget-card__title:focus-visible {
     cursor: grabbing;
 }
 
+/* The row's own control, on a face of its own as the grip is. */
+.happy-sidebar__widget-action {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    z-index: 2;
+    display: flex;
+    border-radius: var(--happy-hover-radius);
+}
+
+.happy-sidebar__widget-action > .happy-sidebar__item-action {
+    background: color-mix(in srgb, var(--text) 16%, var(--groupped-background));
+    color: var(--text);
+}
+
 /* Something else in hand: no time to offer this one. */
 .happy-sidebar__body-content[data-dragging]
     .happy-sidebar__widget:not([data-grabbed])
-    > .happy-sidebar__widget-handle {
+    > .happy-sidebar__widget-handle,
+.happy-sidebar__body-content[data-dragging] .happy-sidebar__widget-action {
     visibility: hidden;
 }
 
