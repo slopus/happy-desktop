@@ -66,6 +66,11 @@
     white-space: normal;
 }
 
+.happy-quest-text__overdue {
+    display: flex;
+    flex: none;
+}
+
 .happy-quest-text[data-overdue] {
     color: var(--text-destructive);
 }

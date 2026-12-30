@@ -169,7 +169,16 @@ export function QuestFieldValueView(props: {
     const overdue = field.predicate === QUEST_PREDICATE_DUE && questOverdue(host, node);
     return (
         <span className="happy-quest-text" data-overdue={overdue ? "" : undefined}>
-            {overdue ? <Icon name="alert" size={12} /> : null}
+            {overdue ? (
+                <span
+                    aria-label={t().quests.field.overdue}
+                    className="happy-quest-text__overdue"
+                    role="img"
+                    title={t().quests.field.overdue}
+                >
+                    <Icon name="alert" size={12} />
+                </span>
+            ) : null}
             <span className="happy-quest-text__words">{questFieldText(host, node, field)}</span>
         </span>
     );

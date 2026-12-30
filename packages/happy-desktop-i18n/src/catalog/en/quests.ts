@@ -35,8 +35,7 @@ export default source({
             "Not connected. This is what was last read, and your changes are sent once you're back.",
         changeUndone: "“{title}” was changed back. {reason}",
         moved: "{title} moved to place {position} of {count}",
-        movedTo: "{title} moved to {mission}",
-        reorderHint: "Alt with the arrow keys moves it",
+        reorderHint: "Alt with the up and down arrows moves a row",
     },
     action: {
         open: "Open",
@@ -57,9 +56,6 @@ export default source({
         copyLink: "Copy link",
         openChat: "Open chat",
         more: "More actions for {title}",
-        expand: "Expand {title}",
-        collapse: "Collapse {title}",
-        dismiss: "Dismiss",
     },
     category: select("category", {
         todo: "To do",
@@ -137,6 +133,9 @@ export default source({
         invalidNumber: "Enter a number.",
         findPeople: "Find people",
         nobodyFound: "Nobody found",
+        records: "Records",
+        findRecord: "Find a record",
+        noRecords: "No records found",
         unnamed: "Unnamed",
         onePerLine: "One per line",
         value: "{label}: {value}",
@@ -158,7 +157,6 @@ export default source({
         workflow: "Workflow",
         view: "View",
         document: "Description",
-        documentEmpty: "Write what this is about",
     },
     spend: {
         title: "Spending",
@@ -285,7 +283,6 @@ export default source({
         stop: "Take out of use",
         stopConfirm: "Take this workflow out of use?",
         stopDescription: "Agents stop following it. Its text is kept for next time.",
-        placeholder: "How the work is done here",
         teamToo: "Agents also follow the team's workflow: {title}",
         teamPage: "Team workflow",
         teamDescription: "A handbook page that tells agents how every quest works.",
@@ -293,6 +290,7 @@ export default source({
         choosePage: "Choose a page",
         findPage: "Find a page",
         noPages: "No pages found",
+        untitledPage: "Untitled page",
     },
     view: {
         teamDescription: "For every quest on this server. A quest or a mission can differ.",
@@ -346,12 +344,10 @@ export default source({
     },
     unreadable: "The server sent something this app can't read. Updating Happy may help.",
     upload: {
-        uploading: "Uploading {name}",
         failed: "{name} was not uploaded. {reason}",
         retry: "Upload again",
     },
     inbox: {
-        asked: "asked you in {title}",
-        question: "Question",
+        asked: "{name} asks you: {title}",
     },
 });

@@ -24,6 +24,7 @@ import {
     HappyAgentDocumentSurface,
     HappyAgentTodoSurface,
 } from "./views/HappyAgentCollaborativeEditors";
+import { HappyAgentQuestTab, QuestWindowContext } from "./views/HappyAgentQuestMissionsSurface";
 
 /** What the view of a task's content is drawn with. */
 interface TaskContentViewProps {
@@ -154,11 +155,11 @@ export const TASK_CONTENT_KINDS: Readonly<
                 ? { text: words.emptyWrite, suggestions: [words.steps, words.status] }
                 : { text: words.emptyRead, suggestions: [words.status] };
         },
-        view: ({ task }) => {
+        view: ({ agentId, task }) => {
             const { label, labelPlaceholder } = taskNameShown(task);
             const tile = task.avatar?.icon ? happyAgentEntityTile(task.avatar.icon) : undefined;
             const { owner } = task;
-            return (
+            const card = (
                 <HappyAgentQuestCard
                     namePlaceholder={labelPlaceholder === true}
                     quest={{
@@ -171,9 +172,16 @@ export const TASK_CONTENT_KINDS: Readonly<
                     }}
                 />
             );
+            return <QuestTabSlot card={card} questId={agentId} />;
         },
     },
 };
+
+/** A quest with all there is to it, or its card alone on a server without missions. */
+function QuestTabSlot(props: { readonly questId: string; readonly card: ReactNode }) {
+    const window = use(QuestWindowContext);
+    return window ? <HappyAgentQuestTab questId={props.questId} window={window} /> : props.card;
+}
 
 /** What a task holds, or undefined for a plain task and for one to be shown as one. */
 export function taskContentKindOf(task: HappyAgentTask): TaskContentKindEntry | undefined {

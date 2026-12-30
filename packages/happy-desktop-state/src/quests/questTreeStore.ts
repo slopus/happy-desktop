@@ -35,6 +35,29 @@ export function questMissionsAvailability(sync: HappyAgentSync): QuestMissionsAv
     return happyAgentHealthCapability(health, "questMissions") ? "available" : "unsupported";
 }
 
+/** Whether the server has missions, followed: one can start to when it is updated. */
+export interface QuestSupportStore {
+    get(): QuestMissionsAvailability;
+    subscribe(listener: () => void): () => void;
+}
+
+export function questSupportStoreCreate(
+    sync: HappyAgentSync,
+): QuestSupportStore & { [Symbol.dispose](): void } {
+    const get = () => questMissionsAvailability(sync);
+    const subscribers = questSubscribers(
+        questFollowCreate({
+            sync,
+            concerns: () => false,
+            async read() {
+                subscribers.notify();
+                return get() === "unknown" ? "retry" : "done";
+            },
+        }),
+    );
+    return { get, subscribe: subscribers.subscribe, [Symbol.dispose]: subscribers.dispose };
+}
+
 /** What a tree shows: every quest, what is in one quest, or one mission's tasks. */
 export interface QuestTreeScope {
     readonly questId: string;

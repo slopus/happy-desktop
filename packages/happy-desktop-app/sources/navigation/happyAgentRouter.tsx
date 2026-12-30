@@ -21,8 +21,12 @@ import { happyAgentRouteVisit } from "./happyAgentLayoutRoute";
 import { happyAgentHistoryCreate, type HappyAgentRouterHistory } from "./happyAgentHistory";
 import type { HappyAgentChatWindow } from "./happyAgentChatWindow";
 import {
+    happyAgentRoutePageSame,
     happyAgentRoutePath,
     happyAgentRoutePathParse,
+    happyAgentRouteQuest,
+    happyAgentRouteWithQuest,
+    type HappyAgentQuestPlace,
     type HappyAgentRoute,
 } from "./happyAgentRoute";
 import {
@@ -761,6 +765,21 @@ const questsRoute = createRoute({
     path: "/quests/$happyAgentId",
 });
 
+/**
+ * The quest window over a page: which quest, mission, task or post it shows is
+ * the rest of the address. It draws nothing here, so the page under it stays
+ * mounted, with its scroll and folds, while the window opens, moves and closes.
+ */
+const QUEST_OVER = "quest/$";
+const questsQuestRoute = createRoute({ getParentRoute: () => questsRoute, path: QUEST_OVER });
+const chatQuestRoute = createRoute({ getParentRoute: () => chatRoute, path: QUEST_OVER });
+const groupFileQuestRoute = createRoute({ getParentRoute: () => groupFileRoute, path: QUEST_OVER });
+const chatFileQuestRoute = createRoute({ getParentRoute: () => chatFileRoute, path: QUEST_OVER });
+const channelQuestRoute = createRoute({
+    getParentRoute: () => messagingChannelRoute,
+    path: QUEST_OVER,
+});
+
 /** A link's page on one of a Happy Cloud server's computers. */
 const computerLinkRoute = createRoute({
     getParentRoute: () => workspaceRoute,
@@ -1139,9 +1158,9 @@ const routeTree = rootRoute.addChildren([
     workspaceRoute.addChildren([
         chatsIndexRoute,
         groupRoute,
-        chatRoute,
-        groupFileRoute,
-        chatFileRoute,
+        chatRoute.addChildren([chatQuestRoute]),
+        groupFileRoute.addChildren([groupFileQuestRoute]),
+        chatFileRoute.addChildren([chatFileQuestRoute]),
         inboxRoute,
         spacesRoute,
         spaceRoute,
@@ -1164,9 +1183,9 @@ const routeTree = rootRoute.addChildren([
         filesItemRoute,
         feedRoute,
         userProfileRoute,
-        questsRoute,
+        questsRoute.addChildren([questsQuestRoute]),
         computerLinkRoute,
-        messagingChannelRoute,
+        messagingChannelRoute.addChildren([channelQuestRoute]),
         vaultRoute,
         vaultItemRoute,
         surfaceRoute.addChildren([surfaceChatRoute]),
@@ -1389,7 +1408,11 @@ function HappyAgentWorkspaceLayout() {
     const params = useParams({ strict: false });
     // What the content region shows, by the routes matched under this one
     // layout: the window around it stays the same instance at every address.
-    const matched = new Set<string>(useMatches().map((match) => match.routeId));
+    const matches = useMatches();
+    const matched = new Set<string>(matches.map((match) => match.routeId));
+    const quest = happyAgentRouteQuest(
+        happyAgentRoutePathParse(matches[matches.length - 1]?.pathname ?? "/"),
+    );
     const shows = {
         spaces:
             matched.has(spacesRoute.id) ||
@@ -1647,6 +1670,16 @@ function HappyAgentWorkspaceLayout() {
                 ? { userProfileId: params.userId }
                 : {})}
             questsOpen={shows.quests}
+            {...(quest === undefined ? {} : { questShown: quest })}
+            questBehind={quest !== undefined && router.history.questBehind()}
+            onQuestShow={(happyAgentId, place, replace) =>
+                happyAgentRouterQuestShow(router, happyAgentId, place, { replace })
+            }
+            onQuestClose={() => happyAgentRouterQuestClose(router)}
+            onPageLinkOpen={(url) => {
+                if (context.chatWindow?.linkTake(url)) return;
+                happyAgentRouterHappyLinkOpen(router, url, undefined, true);
+            }}
             onQuestsOpen={(happyAgentId) =>
                 void navigate({ params: { happyAgentId }, to: "/quests/$happyAgentId" })
             }
@@ -2046,7 +2079,12 @@ export function happyAgentRouterCreate(history: HappyAgentRouterHistory = defaul
         if (item !== undefined) sidebarLayout?.itemSeen(item);
     };
     router.subscribe("onResolved", (event) => {
-        if (event.pathChanged) visit(happyAgentRoutePathParse(event.toLocation.pathname));
+        if (!event.pathChanged) return;
+        const to = happyAgentRoutePathParse(event.toLocation.pathname);
+        const from = event.fromLocation && happyAgentRoutePathParse(event.fromLocation.pathname);
+        // The quest window opening over a page is no new visit to it.
+        if (to && from && happyAgentRoutePageSame(from, to)) return;
+        visit(to);
     });
     // A conversation or artifact peeked over the page is opened too.
     let peeked: HappyAgentPeekTarget | undefined;
@@ -2290,6 +2328,40 @@ export function happyAgentRouterSurfaceOpen(
             .catch(() => undefined);
 }
 
+/**
+ * Shows a quest, mission, task or post in the quest window. It opens over a
+ * conversation or the Quests page when one is on screen, and over the Quests
+ * page from anywhere else, or when `alone`. What it shows next takes its
+ * place, one step Back returns from.
+ */
+export function happyAgentRouterQuestShow(
+    router: HappyAgentRouter,
+    happyAgentId: string,
+    quest: HappyAgentQuestPlace,
+    options: { readonly alone?: boolean; readonly replace?: boolean } = {},
+): void {
+    const { history } = router;
+    const shown = options.alone ? undefined : happyAgentRoutePathParse(history.location.pathname);
+    const missions = router.options.context?.happyAgents
+        ?.get()
+        .happyAgents.find((entry) => entry.id === happyAgentId)
+        ?.session?.questMissions?.();
+    // Opened anew, the window starts over; a post is on its node's board.
+    if (happyAgentRouteQuest(shown) === undefined) missions?.modal().sectionsForget();
+    if (quest.kind === "node" && quest.postId !== undefined)
+        missions?.modal().sectionUpdate(quest.nodeId, "board");
+    const path = happyAgentRoutePath(happyAgentRouteWithQuest(shown, happyAgentId, quest));
+    if (options.replace) history.replace(path);
+    else history.push(path);
+    if (history.subscribers.size === 0) void router.load({ action: { type: "PUSH" } });
+}
+
+/** Closes the quest window, leaving the page under it as it was. */
+export function happyAgentRouterQuestClose(router: HappyAgentRouter): void {
+    if (router.history.questForget() && router.history.subscribers.size === 0)
+        void router.load({ action: { type: "REPLACE" } });
+}
+
 /** What came of opening a Happy link. The reader is told nothing; an agent that asked is. */
 export type HappyAgentLinkOpened =
     | { readonly kind: "opened" }
@@ -2487,6 +2559,39 @@ export function happyAgentRouterHappyLinkOpen(
         layout.itemSeen(key);
         context.sidebarCollapse?.rowReveal(key, [key]);
         return LINK_OPENED;
+    }
+    // A quest, mission or task opens in the quest window: over the conversation
+    // on screen, or else over the Quests page. A server without them has the
+    // quest's own task alone.
+    if (link.type === "questNode") {
+        const { questId, nodeId, postId } = link.questNode;
+        const support = session.questMissions?.()?.support();
+        if (support?.get() === "unknown")
+            return linkWait(router, support.subscribe, () => {
+                if (support.get() === "unknown") return undefined;
+                const opening = happyAgentRouterHappyLinkOpen(router, url, happyAgentId, asPage);
+                return opening.kind === "pending" ? undefined : opening;
+            });
+        if (support?.get() === "available") {
+            happyAgentRouterQuestShow(
+                router,
+                happyAgentId,
+                {
+                    kind: "node",
+                    questId,
+                    nodeId,
+                    ...(postId === undefined ? {} : { postId }),
+                },
+                { alone: asPage },
+            );
+            return LINK_OPENED;
+        }
+        return happyAgentRouterHappyLinkOpen(
+            router,
+            `happy://agents/${questId}`,
+            happyAgentId,
+            asPage,
+        );
     }
     // A Space and a message were read above by their own parsers.
     if (link.type !== "reference") return linkRefused("unsupported");

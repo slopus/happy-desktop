@@ -140,9 +140,7 @@ export function QuestNodeModal(props: QuestNodeModalProps) {
                       : t().common.state.loading
             }
         >
-            {gone ? (
-                <QuestNodeGone drafts={props.drafts ?? []} />
-            ) : detail ? (
+            {detail && !gone ? (
                 <QuestNodeView
                     column="fill"
                     detail={detail}
@@ -163,23 +161,37 @@ export function QuestNodeModal(props: QuestNodeModalProps) {
                     {props.children}
                 </QuestNodeView>
             ) : (
-                <div className="happy-quest-modal__state">
-                    {snapshot.error ? (
-                        <EmptyState
-                            action={{
-                                label: t().common.action.tryAgain,
-                                onClick: props.onRetry,
-                            }}
-                            description={snapshot.error.message}
-                            icon="alert"
-                            title={words.modal.unreadable}
-                        />
-                    ) : (
-                        <EmptyState icon="folder" title={t().common.state.loading} />
-                    )}
-                </div>
+                <QuestNodeState
+                    drafts={props.drafts ?? []}
+                    node={snapshot}
+                    onRetry={props.onRetry}
+                />
             )}
         </Modal>
+    );
+}
+
+/** What stands in for a node that cannot be shown: on its way, unreadable, or gone. */
+export function QuestNodeState(props: {
+    node: Pick<QuestNodeSnapshot, "phase" | "error">;
+    drafts?: readonly string[];
+    onRetry: () => void;
+}) {
+    const { error, phase } = props.node;
+    if (phase === "gone") return <QuestNodeGone drafts={props.drafts ?? []} />;
+    return (
+        <div className="happy-quest-modal__state">
+            {error ? (
+                <EmptyState
+                    action={{ label: t().common.action.tryAgain, onClick: props.onRetry }}
+                    description={error.message}
+                    icon="alert"
+                    title={t().quests.modal.unreadable}
+                />
+            ) : (
+                <EmptyState icon="folder" title={t().common.state.loading} />
+            )}
+        </div>
     );
 }
 

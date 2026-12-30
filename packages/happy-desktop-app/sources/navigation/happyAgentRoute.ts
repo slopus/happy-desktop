@@ -1,5 +1,20 @@
 import { happyAgentSpaceIdValid, type HappyAgentFileTabKind } from "happy-desktop-state";
 
+/** What the quest window shows over a page: a node with one of its posts, or the team's view settings. */
+export type HappyAgentQuestPlace =
+    | {
+          readonly kind: "node";
+          readonly questId: string;
+          readonly nodeId: string;
+          readonly postId?: string;
+      }
+    | { readonly kind: "view" };
+
+/** Carried by the pages the quest window opens over, so a reload or a link reopens it. */
+interface HappyAgentQuestOver {
+    readonly quest?: HappyAgentQuestPlace;
+}
+
 /**
  * Every place this window can be, as a value. Paths and stored records are only
  * how a place is rendered for the router and written down; both parse back into
@@ -32,12 +47,12 @@ export type HappyAgentRoute =
      * form.
      */
     | { readonly kind: "botCreate"; readonly happyAgentId: string }
-    | {
+    | ({
           readonly kind: "chat";
           readonly happyAgentId: string;
           readonly groupId: string;
           readonly chatId: string;
-      }
+      } & HappyAgentQuestOver)
     | { readonly kind: "chats" }
     /**
      * Where a bug report is made: a task on the addressed machine, with a
@@ -46,7 +61,7 @@ export type HappyAgentRoute =
     | { readonly kind: "bugReportCreate"; readonly happyAgentId: string }
     /** One machine's feed for the reader: what happened there, newest change first. */
     | { readonly kind: "feed"; readonly happyAgentId: string }
-    | {
+    | ({
           readonly kind: "file";
           readonly happyAgentId: string;
           readonly groupId: string;
@@ -54,7 +69,7 @@ export type HappyAgentRoute =
           readonly chatId?: string;
           readonly fileKind: HappyAgentFileTabKind;
           readonly path: string;
-      }
+      } & HappyAgentQuestOver)
     | { readonly kind: "group"; readonly happyAgentId: string; readonly groupId: string }
     | { readonly kind: "home" }
     | { readonly kind: "inbox"; readonly happyAgentId: string }
@@ -132,15 +147,15 @@ export type HappyAgentRoute =
     /** Where a new task is made, on the machine it will live on, as a bot is. */
     | { readonly kind: "taskCreate"; readonly happyAgentId: string }
     /** A channel or direct conversation on a Happy Cloud server. */
-    | {
+    | ({
           readonly kind: "messagingChannel";
           readonly happyAgentId: string;
           readonly channelId: string;
-      }
+      } & HappyAgentQuestOver)
     /** One person's profile on a Happy Cloud server. */
     | { readonly kind: "userProfile"; readonly happyAgentId: string; readonly userId: string }
     /** Every quest agents made on a Happy Cloud server. */
-    | { readonly kind: "quests"; readonly happyAgentId: string }
+    | ({ readonly kind: "quests"; readonly happyAgentId: string } & HappyAgentQuestOver)
     /**
      * A link's page on one of a Happy Cloud server's computers. Being here
      * loads nothing: the page opens only once the reader has clicked the link.
@@ -152,6 +167,47 @@ export type HappyAgentRoute =
           readonly address: string;
       };
 
+/** A page the quest window opens over. */
+export type HappyAgentQuestBase = Extract<
+    HappyAgentRoute,
+    { kind: "quests" | "chat" | "file" | "messagingChannel" }
+>;
+
+function questBaseIs(route: HappyAgentRoute): route is HappyAgentQuestBase {
+    return (
+        route.kind === "quests" ||
+        route.kind === "chat" ||
+        route.kind === "file" ||
+        route.kind === "messagingChannel"
+    );
+}
+
+/** What the quest window shows at a place, or undefined while it is closed. */
+export function happyAgentRouteQuest(
+    route: HappyAgentRoute | undefined,
+): HappyAgentQuestPlace | undefined {
+    return route !== undefined && questBaseIs(route) ? route.quest : undefined;
+}
+
+/** The page itself, with no quest window over it. */
+export function happyAgentRoutePage(route: HappyAgentRoute): HappyAgentRoute {
+    if (!questBaseIs(route) || route.quest === undefined) return route;
+    const { quest: _quest, ...page } = route;
+    return page;
+}
+
+/** The quest window over the page shown, or over the Quests page where that one carries none. */
+export function happyAgentRouteWithQuest(
+    route: HappyAgentRoute | undefined,
+    happyAgentId: string,
+    quest: HappyAgentQuestPlace,
+): HappyAgentQuestBase {
+    const page = route && happyAgentRoutePage(route);
+    return page && questBaseIs(page) && page.happyAgentId === happyAgentId
+        ? { ...page, quest }
+        : { kind: "quests", happyAgentId, quest };
+}
+
 /** The place a window opens on before it has been anywhere. */
 export const HAPPY_AGENT_ROUTE_HOME: HappyAgentRoute = { kind: "home" };
 
@@ -161,6 +217,16 @@ export const HAPPY_AGENT_ROUTE_HOME: HappyAgentRoute = { kind: "home" };
  * must not read as two segments.
  */
 export function happyAgentRoutePath(route: HappyAgentRoute): string {
+    const page = happyAgentRoutePagePath(route);
+    const quest = happyAgentRouteQuest(route);
+    if (quest === undefined) return page;
+    if (quest.kind === "view") return `${page}/quest/view`;
+    const part = encodeURIComponent;
+    const post = quest.postId === undefined ? "" : `/${part(quest.postId)}`;
+    return `${page}/quest/${part(quest.questId)}/${part(quest.nodeId)}${post}`;
+}
+
+function happyAgentRoutePagePath(route: HappyAgentRoute): string {
     const part = encodeURIComponent;
     switch (route.kind) {
         case "spaces":
@@ -278,6 +344,23 @@ function segmentsOf(pathname: string): string[] | undefined {
     }
 }
 
+/** The segments a quest window adds to its page's, read off the end of a path. */
+function questPlaceSplit(
+    segments: readonly string[],
+): { readonly page: readonly string[]; readonly quest: HappyAgentQuestPlace } | undefined {
+    // The page comes first, and a page is never addressed by one word.
+    const at = segments.lastIndexOf("quest");
+    if (at < 2) return undefined;
+    const page = segments.slice(0, at);
+    const [questId, nodeId, postId, ...more] = segments.slice(at + 1);
+    if (questId === "view" && nodeId === undefined) return { page, quest: { kind: "view" } };
+    if (questId === undefined || nodeId === undefined || more.length > 0) return undefined;
+    return {
+        page,
+        quest: { kind: "node", questId, nodeId, ...(postId === undefined ? {} : { postId }) },
+    };
+}
+
 /** A file presentation written into an address, or nothing for an unknown value. */
 function fileKindOf(value: string | undefined): HappyAgentFileTabKind | undefined {
     return value === "file" || value === "diff" || value === "media" || value === "document"
@@ -293,6 +376,15 @@ function fileKindOf(value: string | undefined): HappyAgentFileTabKind | undefine
 export function happyAgentRoutePathParse(pathname: string): HappyAgentRoute | undefined {
     const segments = segmentsOf(pathname);
     if (segments === undefined) return undefined;
+    const split = questPlaceSplit(segments);
+    if (split) {
+        const page = segmentsParse(split.page);
+        if (page && questBaseIs(page)) return { ...page, quest: split.quest };
+    }
+    return segmentsParse(segments);
+}
+
+function segmentsParse(segments: readonly string[]): HappyAgentRoute | undefined {
     const [head, first, second, third, fourth, fifth, sixth] = segments;
     if (head === undefined) return HAPPY_AGENT_ROUTE_HOME;
     switch (head) {
@@ -471,12 +563,32 @@ function fieldOf(record: Record<string, unknown>, name: string): string | undefi
     return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
+/** What the quest window showed over a stored page, dropped when it cannot be read. */
+function questParse(value: unknown): HappyAgentQuestPlace | undefined {
+    if (typeof value !== "object" || value === null) return undefined;
+    const record = value as Record<string, unknown>;
+    if (record["kind"] === "view") return { kind: "view" };
+    const questId = fieldOf(record, "questId");
+    const nodeId = fieldOf(record, "nodeId");
+    const postId = fieldOf(record, "postId");
+    return record["kind"] === "node" && questId && nodeId
+        ? { kind: "node", questId, nodeId, ...(postId ? { postId } : {}) }
+        : undefined;
+}
+
 /**
  * The place a stored record describes, or nothing. Storage holds what an older
  * build wrote, or what somebody edited by hand, so it is parsed rather than
  * asserted: a record naming a place this build lacks is no longer a place.
  */
 export function happyAgentRouteParse(value: unknown): HappyAgentRoute | undefined {
+    const route = pageParse(value);
+    if (route === undefined || !questBaseIs(route)) return route;
+    const quest = questParse((value as { readonly quest?: unknown }).quest);
+    return quest === undefined ? route : { ...route, quest };
+}
+
+function pageParse(value: unknown): HappyAgentRoute | undefined {
     if (typeof value !== "object" || value === null) return undefined;
     const record = value as Record<string, unknown>;
     switch (record["kind"]) {
@@ -723,6 +835,21 @@ export function happyAgentRouteParse(value: unknown): HappyAgentRoute | undefine
     }
 }
 
+function questSame(
+    one: HappyAgentQuestPlace | undefined,
+    other: HappyAgentQuestPlace | undefined,
+): boolean {
+    if (one?.kind !== "node" || other?.kind !== "node") return one?.kind === other?.kind;
+    return (
+        one.questId === other.questId && one.nodeId === other.nodeId && one.postId === other.postId
+    );
+}
+
+/** Whether two places are the same page, whatever the quest window shows over either. */
+export function happyAgentRoutePageSame(one: HappyAgentRoute, other: HappyAgentRoute): boolean {
+    return happyAgentRouteSame(happyAgentRoutePage(one), happyAgentRoutePage(other));
+}
+
 /** Whether two places are the same place. */
 export function happyAgentRouteSame(one: HappyAgentRoute, other: HappyAgentRoute): boolean {
     // A file tab is one destination per checkout and path. Its presentation and
@@ -732,7 +859,8 @@ export function happyAgentRouteSame(one: HappyAgentRoute, other: HappyAgentRoute
         return (
             one.happyAgentId === other.happyAgentId &&
             one.groupId === other.groupId &&
-            one.path === other.path
+            one.path === other.path &&
+            questSame(one.quest, other.quest)
         );
     return happyAgentRoutePath(one) === happyAgentRoutePath(other);
 }
@@ -763,14 +891,17 @@ function happyAgentRouteEntryOf(route: HappyAgentRoute): string | undefined {
     }
 }
 
-/** Whether two places are the same place, or pages of the same sidebar entry. */
+/**
+ * Whether two places are the same page, or pages of the same sidebar entry. The
+ * quest window over a page is part of that page.
+ */
 export function happyAgentRouteEntrySame(one: HappyAgentRoute, other: HappyAgentRoute): boolean {
     const entry = happyAgentRouteEntryOf(one);
     return entry !== undefined &&
         "happyAgentId" in one &&
         happyAgentRouteInConnection(other, one.happyAgentId)
         ? entry === happyAgentRouteEntryOf(other)
-        : happyAgentRouteSame(one, other);
+        : happyAgentRoutePageSame(one, other);
 }
 
 /** Whether a place belongs to one connection: anything addressed by its id. */

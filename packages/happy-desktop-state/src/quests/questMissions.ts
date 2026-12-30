@@ -4,18 +4,25 @@ import { questArtifactsStoreCreate, type QuestArtifactsStore } from "./questArti
 import { questBoardStoreCreate, type QuestBoardStore } from "./questBoardStore.js";
 import { questEditsCreate } from "./questEdits.js";
 import { questFeedStoreCreate, type QuestFeedStore } from "./questFeedStore.js";
-import { questModalStoreCreate, type QuestModalStore } from "./questModalStore.js";
 import { questNodeStoreCreate, type QuestNodeStore } from "./questNodeStore.js";
 import { questPostStoreCreate, type QuestPostStore } from "./questPostStore.js";
 import { questSpendStoreCreate, type QuestSpendStore } from "./questSpendStore.js";
 import {
     questFoldsCreate,
+    questSupportStoreCreate,
     questTreeStoreCreate,
     type QuestFoldsPersistence,
+    type QuestSupportStore,
     type QuestTreeScope,
     type QuestTreeStore,
 } from "./questTreeStore.js";
 import { questViewStoreCreate, type QuestViewStore } from "./questViewStore.js";
+import {
+    questMediaStoreCreate,
+    questSectionsStoreCreate,
+    type QuestMediaStore,
+    type QuestSectionsStore,
+} from "./questWindowStores.js";
 
 /**
  * Quests, missions and mission tasks of one Happy Cloud server. Each store is
@@ -24,6 +31,8 @@ import { questViewStoreCreate, type QuestViewStore } from "./questViewStore.js";
  * there when they come back. The reader's edits are shared by them all.
  */
 export interface HappyAgentQuestMissions {
+    /** Whether this server has missions at all; one without them keeps the page of quests alone. */
+    support(): QuestSupportStore;
     /** Every quest with what is in it. */
     tree(): QuestTreeStore;
     /** One quest's missions with their tasks, or one mission's tasks. */
@@ -36,8 +45,12 @@ export interface HappyAgentQuestMissions {
     spend(questId: string): QuestSpendStore;
     /** One layer of how quests are shown; the team's for `null`. */
     view(nodeId: string | null): QuestViewStore;
-    /** Where the reader is in the quest window. */
-    modal(): QuestModalStore;
+    /** Which part of each node the quest window shows, while it is open. */
+    modal(): QuestSectionsStore;
+    /** Which part of each quest its own tab shows. */
+    tabs(): QuestSectionsStore;
+    /** The pictures and videos open full size. */
+    media(): QuestMediaStore;
     /** The address an attachment's bytes are read from. */
     attachmentUrl(attachmentId: string): string;
     attachmentRead(attachmentId: string): Promise<Blob>;
@@ -55,7 +68,9 @@ export function happyAgentQuestMissionsCreate(deps: {
     const { request, sync, endpoint, idCreate, viewerId } = deps;
     const edits = questEditsCreate({ request, endpoint, idCreate });
     const folds = questFoldsCreate(deps.folds);
-    const modal = questModalStoreCreate();
+    const modal = questSectionsStoreCreate();
+    const tabs = questSectionsStoreCreate();
+    const media = questMediaStoreCreate();
     const stores = new Map<string, { [Symbol.dispose](): void }>();
     let disposed = false;
     const storeOf = <Store extends { [Symbol.dispose](): void }>(
@@ -83,6 +98,7 @@ export function happyAgentQuestMissionsCreate(deps: {
         `v0/quest-attachments/${encodeURIComponent(attachmentId)}`;
 
     return {
+        support: () => storeOf("support", () => questSupportStoreCreate(sync)),
         tree: () =>
             storeOf("tree", () =>
                 questTreeStoreCreate({ request, sync, endpoint, edits, folds, idCreate, viewerId }),
@@ -159,6 +175,8 @@ export function happyAgentQuestMissionsCreate(deps: {
                 }),
             ),
         modal: () => modal,
+        tabs: () => tabs,
+        media: () => media,
         attachmentUrl: (attachmentId) =>
             `${endpoint.replace(/\/$/u, "")}/${attachmentPath(attachmentId)}`,
         async attachmentRead(attachmentId) {

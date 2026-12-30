@@ -18,6 +18,8 @@ export function HappyAgentDocumentSurface(props: {
      * here, and says itself what the server refused.
      */
     titled?: boolean;
+    /** Stands in a page that scrolls, rather than being one. */
+    flow?: boolean;
     focusOnType: boolean;
     onLinkOpen: (url: string) => void;
 }) {
@@ -50,6 +52,7 @@ export function HappyAgentDocumentSurface(props: {
         <HappyAgentDocumentSurfacePage
             content={content}
             {...(props.readOnly ? { readOnly: true } : {})}
+            {...(props.flow ? { flow: true } : {})}
             // A document made here opens with the caret in its empty first line.
             {...(document.status === "live" && document.madeHere && !props.titled
                 ? { focusKey: document.surfaceId }

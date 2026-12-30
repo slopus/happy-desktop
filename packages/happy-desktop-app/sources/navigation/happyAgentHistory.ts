@@ -22,9 +22,12 @@ import {
     happyAgentRouteEntrySame,
     happyAgentRouteInConnection,
     happyAgentRouteInGroup,
+    happyAgentRoutePage,
+    happyAgentRoutePageSame,
     happyAgentRouteParse,
     happyAgentRoutePath,
     happyAgentRoutePathParse,
+    happyAgentRouteQuest,
     happyAgentRouteSame,
     HAPPY_AGENT_ROUTE_HOME,
     type HappyAgentRoute,
@@ -132,6 +135,14 @@ export interface HappyAgentRouterHistory extends RouterHistory {
      * router: the caller replaces that entry next. Answers whether it moved.
      */
     settingsPagesTrim(): boolean;
+    /** Whether the quest window showed something else over this page before what it shows now. */
+    questBehind(): boolean;
+    /**
+     * Closes the quest window: everything it showed over the page on screen is
+     * one step, taken out whole, and the reader is back on the page as it was.
+     * Answers whether it was open.
+     */
+    questForget(): boolean;
 }
 
 function settingsRoute(route: HappyAgentRoute): boolean {
@@ -578,6 +589,11 @@ export function happyAgentHistoryCreate(
         return { from, to };
     };
 
+    /** Whether an entry is the quest window over the page the reader is on. */
+    const questOver = (at: number): boolean =>
+        happyAgentRouteQuest(entries[at]) !== undefined &&
+        happyAgentRoutePageSame(entries[at], entries[index]);
+
     let placeClaim: ((place: HappyAgentRoute) => boolean) | undefined;
     let blockers: Parameters<NonNullable<Parameters<typeof createHistory>[0]["setBlockers"]>>[0] =
         [];
@@ -628,8 +644,13 @@ export function happyAgentHistoryCreate(
             if (placeClaim?.(route) === true) return;
 
             // Another page leaves the places inside this one behind: Back
-            // returns to it with focus in main.
-            pageLeave();
+            // returns to it with focus in main. The quest window opens over the
+            // page, which stays as it is behind it.
+            if (
+                happyAgentRouteQuest(route) === undefined ||
+                !happyAgentRoutePageSame(entries[index], route)
+            )
+                pageLeave();
             // Somewhere new from part-way back abandons what was ahead.
             let forwardSlots: (string | undefined)[] = [];
             if (index < entries.length - 1) {
@@ -1003,6 +1024,7 @@ export function happyAgentHistoryCreate(
                     kind: "file",
                     happyAgentId: route.happyAgentId,
                     path: route.path,
+                    ...(route.quest === undefined ? {} : { quest: route.quest }),
                 };
             });
             const removed = forget(
@@ -1044,6 +1066,29 @@ export function happyAgentHistoryCreate(
                 (route) => happyAgentRouteInConnection(route, happyAgentId),
                 HAPPY_AGENT_ROUTE_HOME,
             ),
+        questBehind: (): boolean => index > 0 && questOver(index - 1),
+        questForget: (): boolean => {
+            if (happyAgentRouteQuest(entries[index]) === undefined) return false;
+            let from = index;
+            while (from > 0 && questOver(from - 1)) from -= 1;
+            let to = index + 1;
+            while (to < entries.length && questOver(to)) to += 1;
+            const page = happyAgentRoutePage(entries[index]);
+            if (from > 0 && happyAgentRouteSame(entries[from - 1], page)) from -= 1;
+            // Opened at this address, the window has no page behind it yet.
+            else {
+                entries[from] = page;
+                states[from] = stateOf();
+                inners[from] = undefined;
+            }
+            stepsApply([
+                { kind: "go", index: from },
+                { kind: "drop", from: from + 1, to },
+            ]);
+            settle();
+            history.notify({ type: "REPLACE" });
+            return true;
+        },
         settingsForget: (): boolean => forget(settingsRoute, HAPPY_AGENT_ROUTE_HOME),
         settingsPagesTrim: (): boolean => {
             if (!settingsRoute(entries[index])) return false;

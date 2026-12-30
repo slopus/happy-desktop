@@ -16,6 +16,7 @@ import {
     memo,
     useCallback,
     useLayoutEffect,
+    useId,
     useRef,
     useState,
     type KeyboardEvent,
@@ -622,6 +623,7 @@ function QuestTreeList(props: {
     const [focused, setFocused] = useState<{ readonly key: string; readonly index: number }>();
     const [dragging, setDragging] = useState<QuestDragging>();
     const [moved, setMoved] = useState("");
+    const hintId = useId();
     const press = useRef<QuestPress | undefined>(undefined);
     const frame = useRef<number | undefined>(undefined);
     const suppressClick = useRef(false);
@@ -1055,6 +1057,7 @@ function QuestTreeList(props: {
                         else press.current = undefined;
                     }}
                     ref={listAttach}
+                    aria-describedby={hintId}
                     role="tree"
                     // Reached from script alone: Tab stops at the row the keyboard is on.
                     tabIndex={-1}
@@ -1110,6 +1113,9 @@ function QuestTreeList(props: {
                         );
                     })}
                 </div>
+                <p className="happy-visually-hidden" id={hintId}>
+                    {t().quests.tree.reorderHint}
+                </p>
                 <p aria-live="polite" className="happy-visually-hidden">
                     {isNode(movedRow)
                         ? t().quests.tree.moved({

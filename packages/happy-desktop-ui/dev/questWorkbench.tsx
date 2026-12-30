@@ -1,4 +1,4 @@
-import type { QuestModalEntry, QuestNodeDetail, QuestNodeName } from "happy-desktop-state";
+import type { QuestNodeDetail, QuestNodeName, QuestSection } from "happy-desktop-state";
 import type { FakeQuestCluster } from "happy-desktop-state/testing";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { ModalOverlay } from "../src/ModalOverlay";
@@ -24,7 +24,41 @@ import { useDocumentAlone } from "./pages/documentFixtures";
  * the app puts it together: each store has one component that reads it.
  */
 
-type Open = (place: { questId: string; nodeId: string; postId?: string }) => void;
+export interface QuestSpecimenEntry {
+    /** Null for the team's own view settings. */
+    readonly questId: string | null;
+    readonly nodeId: string | null;
+    readonly postId?: string;
+    readonly section: QuestSection;
+}
+
+type Open = (place: {
+    questId: string;
+    nodeId: string;
+    postId?: string;
+    section?: QuestSection;
+}) => void;
+
+/** Where the reader is in the dialog, which the app keeps in its address. */
+function usePlaces(first: readonly QuestSpecimenEntry[]) {
+    const [entries, setEntries] = useState(first);
+    return {
+        entry: entries.at(-1),
+        behind: entries.length > 1,
+        open: ((place) =>
+            setEntries([
+                ...entries,
+                { section: place.postId === undefined ? "overview" : "board", ...place },
+            ])) satisfies Open,
+        teamOpen: () => setEntries([{ questId: null, nodeId: null, section: "view" }]),
+        sectionUpdate: (section: QuestSection) => {
+            const { questId = null, nodeId = null } = entries.at(-1) ?? {};
+            setEntries([...entries.slice(0, -1), { questId, nodeId, section }]);
+        },
+        back: () => setEntries(entries.slice(0, -1)),
+        close: () => setEntries(first),
+    };
+}
 
 const DOCUMENT = `The site is slow and says what we did two years ago. This quest replaces it before the January launch.
 
@@ -118,7 +152,7 @@ function Overview(props: { cluster: FakeQuestCluster; detail: QuestNodeDetail; o
             entityPicker={questEntityPickerFixture}
             host={questHostFixture}
             onChange={(change) => missions.node(id).nodeChange(change)}
-            onNeedsOpen={() => missions.modal().sectionUpdate("board")}
+            onNeedsOpen={() => open({ questId, nodeId: id, section: "board" })}
             onNodeOpen={(nodeId) => open({ questId, nodeId })}
             onSpendRetry={spend.spendRetry}
             {...(detail.node.kind === "quest" ? { spend: snapshot } : {})}
@@ -279,7 +313,7 @@ function View(props: {
 export function QuestSectionSpecimen(props: {
     cluster: FakeQuestCluster;
     detail: QuestNodeDetail;
-    entry: QuestModalEntry;
+    entry: QuestSpecimenEntry;
     open: Open;
 }) {
     const { cluster, detail, entry, open } = props;
@@ -321,8 +355,9 @@ export function QuestSectionSpecimen(props: {
 /** The dialog over a node, as its stores say. */
 export function QuestModalSpecimen(props: {
     cluster: FakeQuestCluster;
-    entry: QuestModalEntry & { readonly nodeId: string };
+    entry: QuestSpecimenEntry & { readonly nodeId: string };
     open: Open;
+    onSection: (section: QuestSection) => void;
     onBack?: () => void;
     onClose: () => void;
 }) {
@@ -346,13 +381,9 @@ export function QuestModalSpecimen(props: {
             onNodeOpen={(name: QuestNodeName) =>
                 open({ questId: entry.questId ?? "", nodeId: name.id })
             }
-            onPostLeave={() => open({ questId: entry.questId ?? "", nodeId: entry.nodeId })}
+            onPostLeave={() => props.onSection("board")}
             onRetry={store.nodeRetry}
-            onSectionChange={(section) => {
-                missions.modal().sectionUpdate(section);
-                if (entry.postId !== undefined)
-                    open({ questId: entry.questId ?? "", nodeId: entry.nodeId });
-            }}
+            onSectionChange={props.onSection}
             section={entry.section}
             {...(props.onBack ? { onBack: props.onBack } : {})}
             {...(entry.postId === undefined
@@ -379,27 +410,20 @@ const SCRIM: CSSProperties = {
 /** The dialog by itself on the dim it opens over, at one place. */
 export function QuestModalStill(props: {
     create: () => FakeQuestCluster;
-    entry: QuestModalEntry & { readonly nodeId: string };
+    entry: QuestSpecimenEntry & { readonly nodeId: string };
 }) {
     const [cluster] = useState(props.create);
-    const [entries, setEntries] = useState([props.entry]);
-    const entry = entries.at(-1) ?? props.entry;
-    // Its sections change here, for the modal store holds one place for the whole server.
-    const open: Open = (place) =>
-        setEntries([
-            ...entries,
-            { ...place, section: place.postId === undefined ? "overview" : "board" },
-        ]);
-    cluster.missions.modal().sectionUpdate = (section) =>
-        setEntries((now) => [...now.slice(0, -1), { ...(now.at(-1) ?? props.entry), section }]);
+    const places = usePlaces([props.entry]);
+    const { entry = props.entry } = places;
     return (
         <div style={SCRIM}>
             <QuestModalSpecimen
                 cluster={cluster}
-                entry={entry}
-                onClose={() => setEntries([props.entry])}
-                open={open}
-                {...(entries.length > 1 ? { onBack: () => setEntries(entries.slice(0, -1)) } : {})}
+                entry={{ ...entry, nodeId: entry.nodeId ?? props.entry.nodeId }}
+                onClose={places.close}
+                onSection={places.sectionUpdate}
+                open={places.open}
+                {...(places.behind ? { onBack: places.back } : {})}
             />
         </div>
     );
@@ -422,12 +446,10 @@ export function QuestWorkbench(props: { create: () => FakeQuestCluster }) {
     const [cluster] = useState(props.create);
     const { missions } = cluster;
     const store = missions.tree();
-    const modal = missions.modal();
     const tree = useQuestSnapshot(store);
-    const { entries } = useQuestSnapshot(modal);
-    const entry = entries.at(-1);
+    const places = usePlaces([]);
+    const { entry } = places;
     const nodeId = entry?.nodeId ?? null;
-    const before = entries.at(-2);
     return (
         <>
             <HappyAgentQuestMissionsPage
@@ -435,24 +457,25 @@ export function QuestWorkbench(props: { create: () => FakeQuestCluster }) {
                 entityPicker={questEntityPickerFixture}
                 host={questHostFixture}
                 onLinkCopy={() => undefined}
-                onOpen={(node) => modal.placeUpdate({ questId: node.questId, nodeId: node.id })}
-                onViewOpen={() => modal.placeUpdate({ questId: null, nodeId: null })}
+                onOpen={(node) => places.open({ questId: node.questId, nodeId: node.id })}
+                onViewOpen={places.teamOpen}
                 openId={nodeId}
                 tree={tree}
             />
             {entry ? (
-                <ModalOverlay onDismiss={modal.closed}>
+                <ModalOverlay onDismiss={places.close}>
                     {nodeId === null ? (
-                        <QuestTeamViewModal onClose={modal.closed}>
+                        <QuestTeamViewModal onClose={places.close}>
                             <View cluster={cluster} layer="team" nodeId={null} />
                         </QuestTeamViewModal>
                     ) : (
                         <QuestModalSpecimen
                             cluster={cluster}
                             entry={{ ...entry, nodeId }}
-                            onClose={modal.closed}
-                            open={(place) => modal.placeUpdate(place)}
-                            {...(before ? { onBack: () => modal.placeUpdate(before) } : {})}
+                            onClose={places.close}
+                            onSection={places.sectionUpdate}
+                            open={places.open}
+                            {...(places.behind ? { onBack: places.back } : {})}
                         />
                     )}
                 </ModalOverlay>
@@ -464,7 +487,7 @@ export function QuestWorkbench(props: { create: () => FakeQuestCluster }) {
 /** A node as a quest's own tab shows it, across the pane. */
 export function QuestTabStill(props: { create: () => FakeQuestCluster; nodeId: string }) {
     const [cluster] = useState(props.create);
-    const [entry, setEntry] = useState<QuestModalEntry>({
+    const [entry, setEntry] = useState<QuestSpecimenEntry>({
         questId: props.nodeId,
         nodeId: props.nodeId,
         section: "overview",

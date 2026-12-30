@@ -1,4 +1,4 @@
-import type { QuestModalEntry } from "happy-desktop-state";
+import type { QuestSpecimenEntry } from "../questWorkbench";
 import { fakeQuestClusterCreate, type FakeQuestCluster } from "happy-desktop-state/testing";
 import type { ReactNode } from "react";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
@@ -25,9 +25,9 @@ const demo = (then?: (cluster: FakeQuestCluster) => void) => (): FakeQuestCluste
 };
 const at = (
     nodeId: string,
-    section: QuestModalEntry["section"] = "overview",
+    section: QuestSpecimenEntry["section"] = "overview",
     postId?: string,
-): QuestModalEntry & { nodeId: string } => ({
+): QuestSpecimenEntry & { nodeId: string } => ({
     questId: "relaunch",
     nodeId,
     section,

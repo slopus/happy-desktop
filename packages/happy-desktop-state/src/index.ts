@@ -90,7 +90,10 @@ export * from "./happyAgent/happyAgentCloudStore.js";
 export * from "./happyAgent/happyAgentTeamsStore.js";
 export * from "./happyAgent/happyAgentInboxStore.js";
 export * from "./artifacts/artifactTypes.js";
-export { happyAgentArtifactBackground } from "./artifacts/artifactProject.js";
+export {
+    happyAgentArtifactBackground,
+    happyAgentArtifactTypeProject,
+} from "./artifacts/artifactProject.js";
 export {
     happyAgentArtifactFilterMatches,
     happyAgentArtifactSourceId,
@@ -267,6 +270,7 @@ export {
     HAPPY_REFERENCE_KINDS,
     HAPPY_SETTINGS_PAGES,
     formatHappyFileUrl,
+    formatHappyQuestNodeUrl,
     formatHappyMessageUrl,
     formatHappySettingsUrl,
     formatHappyUrl,
@@ -370,12 +374,12 @@ export type {
     QuestViewStore,
 } from "./quests/questViewStore.js";
 export type {
-    QuestModalEntry,
-    QuestModalPlace,
-    QuestModalSnapshot,
-    QuestModalStore,
+    QuestMediaSnapshot,
+    QuestMediaStore,
     QuestSection,
-} from "./quests/questModalStore.js";
+    QuestSectionsSnapshot,
+    QuestSectionsStore,
+} from "./quests/questWindowStores.js";
 export type { HappyAgentQuestMissions } from "./quests/questMissions.js";
 export {
     HAPPY_AGENT_TASK_UNNAMED,

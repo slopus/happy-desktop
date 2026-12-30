@@ -129,18 +129,23 @@ function inboxFeedEntryOf(
     const words = t().app.feed;
     const name = actor.name;
     const emoji = entry.emoji ?? "";
-    const title =
-        place === undefined
-            ? entry.kind === "mention"
-                ? words.mentioned({ name })
-                : entry.kind === "reaction"
-                  ? words.reacted({ name, emoji })
-                  : words.pinned({ name })
-            : entry.kind === "mention"
-              ? words.mentionedIn({ name, place })
+    // A question on a quest's board is written as a mention, for older apps.
+    const title = entry.quest
+        ? t().quests.inbox.asked({
+              name,
+              title: entry.quest.title.trim() || t().quests.board.untitled,
+          })
+        : place === undefined
+          ? entry.kind === "mention"
+              ? words.mentioned({ name })
               : entry.kind === "reaction"
-                ? words.reactedIn({ name, emoji, place })
-                : words.pinnedIn({ name, place });
+                ? words.reacted({ name, emoji })
+                : words.pinned({ name })
+          : entry.kind === "mention"
+            ? words.mentionedIn({ name, place })
+            : entry.kind === "reaction"
+              ? words.reactedIn({ name, emoji, place })
+              : words.pinnedIn({ name, place });
     return {
         id: entry.id,
         subject: "unknown",
