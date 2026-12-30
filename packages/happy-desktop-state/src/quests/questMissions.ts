@@ -1,4 +1,7 @@
-import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredentials.js";
+import {
+    HappyCloudRequestRefusal,
+    type HappyCloudRequest,
+} from "../happyAgent/happyAgentProviderCredentials.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { TaskArtifactAccess } from "../taskContent/taskArtifactAccess.js";
 import { questAccessCreate, type QuestAccess } from "./questAccess.js";
@@ -77,7 +80,16 @@ export function happyAgentQuestMissionsCreate(deps: {
     /** Told of a quest that is not the reader's any more, as the server answered. */
     readonly questLost?: (questId: string) => void;
 }): HappyAgentQuestMissions {
-    const { request, sync, offered, endpoint, idCreate, taskArtifacts, viewerId } = deps;
+    const { sync, offered, endpoint, idCreate, taskArtifacts, viewerId } = deps;
+    const request: HappyCloudRequest = async (...asked) => {
+        try {
+            return await deps.request(...asked);
+        } catch (error) {
+            // Nothing is there once quests are off, which no event says.
+            if (error instanceof HappyCloudRequestRefusal && error.status === 404) offered.check();
+            throw error;
+        }
+    };
     const edits = questEditsCreate({ request, endpoint, idCreate });
     const folds = questFoldsCreate(deps.folds);
     const modal = questSectionsStoreCreate();
@@ -91,7 +103,6 @@ export function happyAgentQuestMissionsCreate(deps: {
         questLost(questId) {
             edits.questForget(questId);
             deps.questLost?.(questId);
-            offered.check();
             const { shown } = media.get();
             if (shown?.questId && edits.idOf(shown.questId) === questId) media.mediaClose();
         },

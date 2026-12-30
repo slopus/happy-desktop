@@ -1048,7 +1048,6 @@ export function questTreeStoreCreate(deps: {
                 if (error instanceof HappyCloudRequestRefusal && error.status === 404) {
                     // The quest is gone, or quests were turned off here.
                     if (scope) access.check(edits.idOf(scope.questId));
-                    else deps.offered.check();
                     forget();
                     dirtyAll = false;
                     publish({ loading: false, complete: true });

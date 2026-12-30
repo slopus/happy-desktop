@@ -217,7 +217,14 @@ export function questEditsCreate(deps: {
                 },
                 (error: unknown) => {
                     if (life.signal.aborted || !jobs.includes(job)) return;
-                    const refusal = questRefusal(error);
+                    const refused = questRefusal(error);
+                    // Making a quest asks nothing of another: only quests being off refuses it so.
+                    const refusal =
+                        refused.code === "not_found" &&
+                        job.edit.kind === "create" &&
+                        job.edit.nodes[0]?.kind === "quest"
+                            ? new UserError(t().app.quests.offDescription, refused.code, error)
+                            : refused;
                     let left = jobs.filter((other) => other !== job);
                     if (job.edit.kind === "create" && job.edit.committed) {
                         // Its answer never came, but the event did: it was made.
