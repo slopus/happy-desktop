@@ -55,6 +55,36 @@ function Screen(props: {
     );
 }
 
+const DAY = 86_400_000;
+/** Fields of every type a team can add, holding several values where they may. */
+const manyValues = (cluster: FakeQuestCluster): void => {
+    const added = [
+        ["team/reviews", "Review days", "timestamp", "many", [DAY * 20_820, DAY * 20_827]],
+        ["team/signed", "Signed", "boolean", "many", [true, false]],
+        ["team/sizes", "Sizes", "number", "many", [3, 5.5]],
+        ["team/tags", "Tags", "text", "many", ["checkout", "copy"]],
+        ["team/source", "Source", "json", "one", { sheet: 4 }],
+    ] as const;
+    void cluster.request("PATCH", "v0/quest-settings", {
+        view: {
+            fields: {
+                task: Object.fromEntries(
+                    added.map(([predicate, label, valueType, cardinality], index) => [
+                        predicate,
+                        { label, valueType, cardinality, order: 80 + index },
+                    ]),
+                ),
+            },
+        },
+    });
+    cluster.nodeChange("pricing", {
+        fields: {
+            ...cluster.node("pricing")?.fields,
+            ...Object.fromEntries(added.map(([predicate, , , , value]) => [predicate, value])),
+        },
+    });
+};
+
 export function QuestNodeBlueprintPage() {
     return (
         <ComponentPage
@@ -324,6 +354,14 @@ export function QuestNodeBlueprintPage() {
                 number="23"
             >
                 <QuestTabStill create={demo()} nodeId="relaunch" />
+            </Screen>
+            <Screen
+                detail="Fields a team added: several dates, yes and no, numbers and words are changed one value at a time; one with no control is only read."
+                label="Fields with several values"
+                name="values"
+                number="24"
+            >
+                <QuestModalStill create={demo(manyValues)} entry={at("pricing")} />
             </Screen>
         </ComponentPage>
     );

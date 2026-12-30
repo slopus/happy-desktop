@@ -2,6 +2,7 @@ import * as Y from "yjs";
 import type { HappyAgentSurfaceTodoId, HappyAgentTodoListSnapshot } from "happy-desktop-state";
 import { t } from "happy-desktop-i18n";
 import { HappyAgentTaskContentChatEmpty } from "../../src/pages/taskContent/HappyAgentTaskContentChatEmpty";
+import { EmptyState } from "../../src/EmptyState";
 import {
     HappyAgentTaskContentPage,
     type HappyAgentTaskContentPageProps,
@@ -304,6 +305,26 @@ export function HappyAgentTaskContentBlueprintPage() {
                         />
                     }
                 />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Deleted, or no longer the reader's: its name, picture and controls are gone from the header too."
+                label="Gone"
+                number="10"
+                screen="10-gone-1100x640"
+                window={WINDOW}
+            >
+                <HappyAgentTaskContentPage
+                    {...editable}
+                    {...KINDS.quest}
+                    gone={t().quests.modal.goneTitle}
+                    title="Website relaunch"
+                >
+                    <EmptyState
+                        description={t().quests.modal.goneDescription}
+                        icon="folder"
+                        title={t().quests.modal.goneTitle}
+                    />
+                </HappyAgentTaskContentPage>
             </FullScreenSpecimen>
         </ComponentPage>
     );
