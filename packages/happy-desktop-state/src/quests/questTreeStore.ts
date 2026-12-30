@@ -225,6 +225,30 @@ export function questFoldsCreate(persistence?: QuestFoldsPersistence): QuestFold
     };
 }
 
+/** A node as the filter sees it, with what is listed below it. */
+interface QuestBranch {
+    readonly node: QuestNode;
+    readonly match: boolean;
+    /** One below it matches. */
+    readonly below: boolean;
+    /** How many match, it and those below it. */
+    readonly matches: number;
+    readonly children: readonly QuestBranch[];
+}
+
+/** One quest's rows as last listed, and what they were listed from. */
+interface QuestSegment {
+    readonly quest: QuestTreeQuest;
+    readonly branch: QuestBranch;
+    /** What was folded of the quest and its missions. */
+    readonly open: readonly (boolean | undefined)[];
+    /** One was being made in it. */
+    readonly writing: boolean;
+    readonly position: number;
+    readonly setSize: number;
+    readonly rows: readonly QuestTreeRow[];
+}
+
 export const QUEST_TREE_FILTER_NONE: QuestTreeFilter = {
     text: "",
     statuses: [],
@@ -437,6 +461,10 @@ export function questTreeStoreCreate(deps: {
     /** What the reader folded while this filter is on, and what they edited, which stays listed. */
     let filterFolds = new Map<string, boolean>();
     let filterKept = new Set<string>();
+    /** Counts what changes the listing of every quest under a filter at once. */
+    let filterEpoch = 0;
+    const segments = new Map<string, QuestSegment>();
+    let segmentsBy: readonly unknown[] = [];
     let holding = false;
     let disposed = false;
 
@@ -525,7 +553,11 @@ export function questTreeStoreCreate(deps: {
 
     const words = (): readonly string[] => filter.text.toLowerCase().split(/\s+/u).filter(Boolean);
 
-    /** Lists the tree under the filter and the folds, keeping every row that says the same. */
+    /**
+     * Lists the tree under the filter and the folds, keeping every row that
+     * says the same. A quest nothing changed for keeps its rows without being
+     * walked, so an act on one quest costs that quest, not all of them.
+     */
     const rowsOf = (
         quests: ReadonlyMap<string, QuestTreeQuest>,
         creating: QuestCreating | null,
@@ -551,98 +583,151 @@ export function questTreeStoreCreate(deps: {
             const title = node.title.toLowerCase();
             return text.every((word) => title.includes(word));
         };
-        const before = new Map(snapshot.rows.map((row) => [row.key, row]));
-        const rows: QuestTreeRow[] = [];
         const listed = (nodes: readonly QuestNode[]): readonly QuestNode[] =>
             filter.archived || nodes.every((node) => !node.archived)
                 ? nodes
                 : nodes.filter((node) => !node.archived);
-        let matches = 0;
 
-        interface Branch {
-            readonly node: QuestNode;
-            readonly match: boolean;
-            /** One below it matches. */
-            readonly below: boolean;
-            readonly children: readonly Branch[];
-        }
-        const branch = (node: QuestNode, children: readonly Branch[]): Branch => {
+        const branch = (node: QuestNode, children: readonly QuestBranch[]): QuestBranch => {
             const match = !filtered || matched(node);
-            if (match) matches += 1;
             return {
                 node,
                 match,
                 below: children.some((child) => child.match || child.below),
+                matches: children.reduce((sum, child) => sum + child.matches, match ? 1 : 0),
                 children,
             };
         };
-        const missionBranch = (quest: QuestTreeQuest, mission: QuestNode): Branch =>
+        const missionBranch = (quest: QuestTreeQuest, mission: QuestNode): QuestBranch =>
             branch(
                 mission,
                 listed(quest.tasks.get(mission.id) ?? NODES_NONE).map((task) => branch(task, [])),
             );
-        const rowAdd = (row: QuestTreeRow): void => {
-            const old = before.get(row.key);
-            rows.push(old !== undefined && rowSame(old, row) ? old : row);
-        };
-        const createAdd = (kind: QuestNodeKind, parentId: string | null, depth: number): void => {
+        const createAdd = (
+            add: (row: QuestTreeRow) => void,
+            kind: QuestNodeKind,
+            parentId: string | null,
+            depth: number,
+        ): void => {
             if (creating?.kind === kind && creating.parentId === parentId)
-                rowAdd({ type: "create", key: `create:${kind}`, kind, depth });
+                add({ type: "create", key: `create:${kind}`, kind, depth });
         };
-        const list = (branches: readonly Branch[], depth: number, all: boolean): void => {
-            const shown = all ? branches : branches.filter((one) => one.match || one.below);
-            shown.forEach((one, index) => {
-                const { node } = one;
-                const child: QuestNodeKind | undefined =
-                    node.kind === "quest"
-                        ? "mission"
-                        : node.kind === "mission"
-                          ? "task"
-                          : undefined;
-                const adding = creating !== null && creating.parentId === node.id;
-                const open =
-                    child !== undefined &&
-                    (adding ||
-                        (filtered
-                            ? (filterFolds.get(node.id) ?? one.below)
-                            : (folds.get(node.id) ?? node.kind === "quest")));
-                const key = edits.keyOf(node.id);
-                rowAdd({
-                    type: "node",
-                    key,
-                    node,
-                    view: viewOf(node),
-                    depth,
-                    expandable: one.children.length > 0,
-                    open: open && (one.children.length > 0 || adding),
-                    position: index + 1,
-                    setSize: shown.length,
-                    context: !one.match,
-                    pending: edits.idOf(node.id) === node.id && node.id.startsWith(MADE_PREFIX),
-                });
-                if (!open || child === undefined) return;
-                // One opened with nothing in it that matches shows all it holds.
-                list(one.children, depth + 1, !filtered || !one.below);
-                createAdd(child, node.id, depth + 1);
+        const oneList = (
+            add: (row: QuestTreeRow) => void,
+            one: QuestBranch,
+            depth: number,
+            position: number,
+            setSize: number,
+        ): void => {
+            const { node } = one;
+            const child: QuestNodeKind | undefined =
+                node.kind === "quest" ? "mission" : node.kind === "mission" ? "task" : undefined;
+            const adding = creating !== null && creating.parentId === node.id;
+            const open =
+                child !== undefined &&
+                (adding ||
+                    (filtered
+                        ? (filterFolds.get(node.id) ?? one.below)
+                        : (folds.get(node.id) ?? node.kind === "quest")));
+            add({
+                type: "node",
+                key: edits.keyOf(node.id),
+                node,
+                view: viewOf(node),
+                depth,
+                expandable: one.children.length > 0,
+                open: open && (one.children.length > 0 || adding),
+                position,
+                setSize,
+                context: !one.match,
+                pending: edits.idOf(node.id) === node.id && node.id.startsWith(MADE_PREFIX),
             });
+            if (!open || child === undefined) return;
+            // One opened with nothing in it that matches shows all it holds.
+            list(add, one.children, depth + 1, !filtered || !one.below);
+            createAdd(add, child, node.id, depth + 1);
+        };
+        const list = (
+            add: (row: QuestTreeRow) => void,
+            branches: readonly QuestBranch[],
+            depth: number,
+            all: boolean,
+        ): void => {
+            const shown = all ? branches : branches.filter((one) => one.match || one.below);
+            shown.forEach((one, index) => oneList(add, one, depth, index + 1, shown.length));
+        };
+        /** Adds rows, taking the old object for one that says the same. */
+        const keeper = (old: readonly QuestTreeRow[], into: QuestTreeRow[]) => {
+            const before = new Map(old.map((row) => [row.key, row]));
+            return (row: QuestTreeRow): void => {
+                const kept = before.get(row.key);
+                into.push(kept !== undefined && rowSame(kept, row) ? kept : row);
+            };
         };
 
+        const rows: QuestTreeRow[] = [];
+        let matches = 0;
         if (!scope) {
-            createAdd("quest", null, 0);
-            list(
-                listed([...quests.values()].map((quest) => quest.quest)).map((node) => {
+            const by = [teamView, nodeViews, filter, filterEpoch, viewer];
+            const kept = by.every((part, index) => part === segmentsBy[index]);
+            segmentsBy = by;
+            for (const id of segments.keys()) if (!quests.has(id)) segments.delete(id);
+            const parts = listed([...quests.values()].map((quest) => quest.quest)).flatMap(
+                (node) => {
                     const quest = quests.get(node.id);
-                    return branch(
-                        node,
-                        quest
-                            ? listed(quest.missions).map((mission) => missionBranch(quest, mission))
-                            : [],
-                    );
-                }),
-                0,
-                false,
+                    if (!quest) return [];
+                    const old = segments.get(node.id);
+                    const same = kept && old?.quest === quest;
+                    return [
+                        {
+                            quest,
+                            old,
+                            same,
+                            branch: same
+                                ? old.branch
+                                : branch(
+                                      node,
+                                      listed(quest.missions).map((mission) =>
+                                          missionBranch(quest, mission),
+                                      ),
+                                  ),
+                        },
+                    ];
+                },
             );
+            const shown = parts.filter(({ branch: { match, below } }) => match || below);
+            for (const part of parts) matches += part.branch.matches;
+            createAdd((row) => rows.push(row), "quest", null, 0);
+            shown.forEach(({ quest, old, same, branch: one }, index) => {
+                const open = [quest.quest, ...quest.missions].map((node) => folds.get(node.id));
+                const writing = creating !== null && quest.nodes.has(creating.parentId ?? "");
+                if (
+                    same &&
+                    old &&
+                    !writing &&
+                    !old.writing &&
+                    old.position === index + 1 &&
+                    old.setSize === shown.length &&
+                    open.every((fold, at) => fold === old.open[at])
+                ) {
+                    for (const row of old.rows) rows.push(row);
+                    return;
+                }
+                const own: QuestTreeRow[] = [];
+                oneList(keeper(old?.rows ?? [], own), one, 0, index + 1, shown.length);
+                segments.set(quest.quest.id, {
+                    quest,
+                    branch: one,
+                    open,
+                    writing,
+                    position: index + 1,
+                    setSize: shown.length,
+                    rows: own,
+                });
+                for (const row of own) rows.push(row);
+            });
         } else {
+            const add = keeper(snapshot.rows, rows);
             const quest = quests.get(scope.questId);
             const missionId =
                 scope.missionId === undefined ? undefined : edits.idOf(scope.missionId);
@@ -653,8 +738,14 @@ export function questTreeStoreCreate(deps: {
                   : listed(quest.tasks.get(missionId) ?? NODES_NONE).map((task) =>
                         branch(task, []),
                     );
-            list(branches, 0, false);
-            createAdd(missionId === undefined ? "mission" : "task", missionId ?? scope.questId, 0);
+            for (const one of branches) matches += one.matches;
+            list(add, branches, 0, false);
+            createAdd(
+                add,
+                missionId === undefined ? "mission" : "task",
+                missionId ?? scope.questId,
+                0,
+            );
         }
         const same =
             rows.length === snapshot.rows.length &&
@@ -889,7 +980,10 @@ export function questTreeStoreCreate(deps: {
                     const node = nodes[index];
                     const open = folds.get(made.id);
                     if (node && open !== undefined) folds.set(node.id, open);
-                    if (node && filterKept.delete(made.id)) filterKept.add(node.id);
+                    if (node && filterKept.delete(made.id)) {
+                        filterKept.add(node.id);
+                        filterEpoch += 1;
+                    }
                 });
             const quests = new Map(held);
             for (const node of nodes) {
@@ -933,7 +1027,10 @@ export function questTreeStoreCreate(deps: {
     };
     const changeSend = (node: QuestNode, change: QuestNodeChange): void => {
         // What the reader changes stays listed, whatever the filter says of it now.
-        if (snapshot.filtered) filterKept.add(node.id);
+        if (snapshot.filtered) {
+            filterKept.add(node.id);
+            filterEpoch += 1;
+        }
         edits.nodeChange(node, change);
     };
     const statusFirst = (view: QuestKindView): QuestStatusView | undefined =>
@@ -1014,6 +1111,7 @@ export function questTreeStoreCreate(deps: {
         }
         // A new one stays listed under a filter it does not match, until the filter changes.
         for (const node of made) filterKept.add(node.id);
+        filterEpoch += 1;
         derive({ creating: { ...creating, text: "" } });
     };
 
@@ -1048,6 +1146,7 @@ export function questTreeStoreCreate(deps: {
         nodeFoldUpdate(id, open) {
             if (snapshot.filtered) {
                 filterFolds.set(id, open);
+                filterEpoch += 1;
                 derive();
             } else folds.set(id, open);
         },
@@ -1097,8 +1196,10 @@ export function questTreeStoreCreate(deps: {
                 missions[missions.findIndex((mission) => mission.id === node.missionId) + by];
             if (!next) return;
             // Its new mission opens, so it does not leave the reader's sight.
-            if (snapshot.filtered) filterFolds.set(next.id, true);
-            else folds.set(next.id, true);
+            if (snapshot.filtered) {
+                filterFolds.set(next.id, true);
+                filterEpoch += 1;
+            } else folds.set(next.id, true);
             changeSend(node, {
                 missionId: next.id,
                 ...(by === 1 ? { after: null } : {}),
@@ -1203,12 +1304,23 @@ function statusesOf(
     );
 }
 
+/** Who has something to do in each quest, for as long as the quest is the same. */
+const questPersons = new WeakMap<QuestTreeQuest, ReadonlySet<string>>();
+
+function personsOf(quest: QuestTreeQuest): ReadonlySet<string> {
+    const known = questPersons.get(quest);
+    if (known) return known;
+    const ids = new Set<string>();
+    for (const node of quest.nodes.values()) {
+        if (node.ownerUserId !== null) ids.add(node.ownerUserId);
+        for (const actor of node.assignees) if (actor.kind === "user") ids.add(actor.id);
+    }
+    questPersons.set(quest, ids);
+    return ids;
+}
+
 function personIdsOf(quests: ReadonlyMap<string, QuestTreeQuest>): readonly string[] {
     const ids = new Set<string>();
-    for (const quest of quests.values())
-        for (const node of quest.nodes.values()) {
-            if (node.ownerUserId !== null) ids.add(node.ownerUserId);
-            for (const actor of node.assignees) if (actor.kind === "user") ids.add(actor.id);
-        }
+    for (const quest of quests.values()) for (const id of personsOf(quest)) ids.add(id);
     return [...ids].sort();
 }
