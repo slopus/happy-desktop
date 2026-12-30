@@ -1,8 +1,10 @@
-import type {
-    QuestEditFailure,
-    QuestNode,
-    QuestTreeSnapshot,
-    QuestTreeStore,
+import {
+    QUEST_PREDICATE_ASSIGNEE,
+    QUEST_PREDICATE_OWNER,
+    type QuestEditFailure,
+    type QuestNode,
+    type QuestTreeSnapshot,
+    type QuestTreeStore,
 } from "happy-desktop-state";
 import { t } from "happy-desktop-i18n";
 import type { CSSProperties, ReactNode } from "react";
@@ -15,6 +17,7 @@ import { PopoverButton } from "../../PopoverButton";
 import { SearchField } from "../../TitleBar";
 import { initialsOf } from "../surfaces/surfacePresentation";
 import { QuestChoice, QuestChoices, type QuestEntityPick } from "./QuestFields";
+import { questFieldLabel } from "./questFieldValues";
 import { questPersonName, QuestStatusGlyph, type QuestHost } from "./questPresentation";
 import { QuestNotice, QuestNoticeStack } from "./QuestNoticeStack";
 import { QuestTree } from "./QuestTree";
@@ -141,7 +144,6 @@ function QuestTreeBody(props: HappyAgentQuestMissionsPageProps & { none: boolean
     return (
         <QuestTree
             actions={actions}
-            column="page"
             entityPicker={props.entityPicker}
             host={host}
             label={words.tree.label}
@@ -194,16 +196,27 @@ export function QuestNotices(props: {
     );
 }
 
-/** The filters over a tree: words, statuses, a person, what waits on the reader, and archived ones. */
+/** The filters over a tree: words, statuses, an owner, someone it is assigned to, what waits on the reader, and archived ones. */
 export function QuestTreeFilterBar(props: {
     host: QuestHost;
-    tree: Pick<QuestTreeSnapshot, "filter" | "filtered" | "matches" | "statuses" | "personIds">;
+    tree: Pick<
+        QuestTreeSnapshot,
+        | "filter"
+        | "filterText"
+        | "filtered"
+        | "matches"
+        | "statuses"
+        | "ownerIds"
+        | "assigneeIds"
+        | "teamView"
+    >;
     actions: Pick<
         QuestTreeStore,
         | "filterTextUpdate"
         | "filterStatusToggle"
         | "filterBlockedOnMeUpdate"
-        | "filterPersonUpdate"
+        | "filterOwnerUpdate"
+        | "filterAssigneeUpdate"
         | "filterArchivedUpdate"
         | "filterClear"
     >;
@@ -219,7 +232,7 @@ export function QuestTreeFilterBar(props: {
                     onChange={actions.filterTextUpdate}
                     placeholder={words.search}
                     shortcutHint={false}
-                    value={filter.text}
+                    value={tree.filterText}
                 />
             </span>
             <PopoverButton
@@ -260,47 +273,20 @@ export function QuestTreeFilterBar(props: {
                     </QuestChoices>
                 )}
             </PopoverButton>
-            <PopoverButton
-                label={words.person}
-                trigger={(open) => (
-                    <FilterTrigger
-                        {...open}
-                        label={words.person}
-                        on={filter.personId !== null}
-                        value={
-                            filter.personId === null
-                                ? words.person
-                                : questPersonName(host, filter.personId)
-                        }
-                    />
-                )}
-                width={240}
-            >
-                {(close) => (
-                    <QuestChoices label={words.person}>
-                        <QuestChoice
-                            checked={filter.personId === null}
-                            label={words.anyone}
-                            onChoose={() => {
-                                actions.filterPersonUpdate(null);
-                                close();
-                            }}
-                        />
-                        {tree.personIds.map((id) => (
-                            <QuestChoice
-                                checked={filter.personId === id}
-                                key={id}
-                                label={questPersonName(host, id)}
-                                mark={<FilterFace host={host} userId={id} />}
-                                onChoose={() => {
-                                    actions.filterPersonUpdate(id);
-                                    close();
-                                }}
-                            />
-                        ))}
-                    </QuestChoices>
-                )}
-            </PopoverButton>
+            <PersonFilter
+                chosenId={filter.ownerId}
+                host={host}
+                ids={tree.ownerIds}
+                label={questFieldLabel(tree.teamView, QUEST_PREDICATE_OWNER) ?? words.owner}
+                onChoose={actions.filterOwnerUpdate}
+            />
+            <PersonFilter
+                chosenId={filter.assigneeId}
+                host={host}
+                ids={tree.assigneeIds}
+                label={questFieldLabel(tree.teamView, QUEST_PREDICATE_ASSIGNEE) ?? words.assignee}
+                onChoose={actions.filterAssigneeUpdate}
+            />
             <FilterToggle
                 label={words.blockedOnMe}
                 on={filter.blockedOnMe}
@@ -320,6 +306,56 @@ export function QuestTreeFilterBar(props: {
                 </span>
             ) : null}
         </div>
+    );
+}
+
+/** One person, or anyone, among those who have this part in something listed. */
+function PersonFilter(props: {
+    host: QuestHost;
+    label: string;
+    ids: readonly string[];
+    chosenId: string | null;
+    onChoose: (userId: string | null) => void;
+}) {
+    const { chosenId, host, label } = props;
+    return (
+        <PopoverButton
+            label={label}
+            trigger={(open) => (
+                <FilterTrigger
+                    {...open}
+                    label={label}
+                    on={chosenId !== null}
+                    value={chosenId === null ? label : questPersonName(host, chosenId)}
+                />
+            )}
+            width={240}
+        >
+            {(close) => (
+                <QuestChoices label={label}>
+                    <QuestChoice
+                        checked={chosenId === null}
+                        label={t().quests.tree.anyone}
+                        onChoose={() => {
+                            props.onChoose(null);
+                            close();
+                        }}
+                    />
+                    {props.ids.map((id) => (
+                        <QuestChoice
+                            checked={chosenId === id}
+                            key={id}
+                            label={questPersonName(host, id)}
+                            mark={<FilterFace host={host} userId={id} />}
+                            onChoose={() => {
+                                props.onChoose(id);
+                                close();
+                            }}
+                        />
+                    ))}
+                </QuestChoices>
+            )}
+        </PopoverButton>
     );
 }
 

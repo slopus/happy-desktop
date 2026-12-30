@@ -1,6 +1,7 @@
 /*
  * The Quests page of a server with missions: the header band, the filters and
- * the tree, all on the lane's reading column.
+ * the tree. The tree has columns of its own and takes the whole lane, so the
+ * bands over it do as well.
  */
 
 .happy-quests-page {
@@ -18,7 +19,7 @@
 }
 
 .happy-quests-page__header.happy-panel-header {
-    padding-inline: var(--happy-content-inline);
+    padding-inline: var(--happy-content-gutter);
 }
 
 .happy-quests-page__title {
@@ -55,7 +56,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    padding: 0 var(--happy-content-inline) 12px;
+    padding: 0 var(--happy-content-gutter) 12px;
 }
 
 .happy-quests-page__search {

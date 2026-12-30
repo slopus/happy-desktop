@@ -2,6 +2,7 @@ import { t } from "happy-desktop-i18n";
 import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredentials.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
+import type { QuestAccess } from "./questAccess.js";
 import { questWrite, type QuestEdits } from "./questEdits.js";
 import { questPartConcerns } from "./questFeedStore.js";
 import { questSubscribers } from "./questFollow.js";
@@ -66,6 +67,7 @@ export function questBoardStoreCreate(deps: {
     readonly request: HappyCloudRequest;
     readonly sync: HappyAgentSync;
     readonly edits: QuestEdits;
+    readonly access: QuestAccess;
     readonly idCreate: () => string;
     readonly nodeId: string;
     readonly questId: () => string | null;
@@ -79,13 +81,18 @@ export function questBoardStoreCreate(deps: {
     const changed = (): void => {
         snapshot = undefined;
         subscribers.notify();
+        deps.access.wordsChanged();
     };
     const files = questDraftFilesCreate({
         request: deps.request,
         idCreate: deps.idCreate,
         changed,
     });
-    const outbox = questOutboxCreate<QuestPostDraft>({ idCreate: deps.idCreate, changed });
+    const outbox = questOutboxCreate<QuestPostDraft>({
+        idCreate: deps.idCreate,
+        changed,
+        done: (sent) => files.release(sent.files),
+    });
     /** One list for each filter, so going back to one shows what it held. */
     const lists = new Map<QuestPostsFilter, QuestPages<QuestPost>>();
     const listOf = (of: QuestPostsFilter): QuestPages<QuestPost> => {
@@ -94,6 +101,8 @@ export function questBoardStoreCreate(deps: {
             list = questPagesCreate<QuestPost>({
                 request: deps.request,
                 sync: deps.sync,
+                access: deps.access,
+                questId: deps.questId,
                 path,
                 query: { filter: of },
                 read: questPostsPageRead,
@@ -108,15 +117,30 @@ export function questBoardStoreCreate(deps: {
         return list;
     };
     let following = false;
-    const subscribers = questSubscribers({
-        start() {
-            following = true;
-            listOf(filter).follow.start();
+    const subscribers = questSubscribers(
+        {
+            start() {
+                following = true;
+                listOf(filter).follow.start();
+            },
+            stop() {
+                following = false;
+                listOf(filter).follow.stop();
+            },
         },
-        stop() {
-            following = false;
-            listOf(filter).follow.stop();
+        deps.access,
+    );
+    const holdStop = deps.access.hold({
+        questId: deps.questId,
+        followed: subscribers.active,
+        forget(gone) {
+            for (const list of lists.values()) list.forget(gone);
         },
+        words: () =>
+            [...outbox.get().map((sending) => sending.draft), draft].flatMap((one) => [
+                one.title,
+                one.text,
+            ]),
     });
     const draftSet = (next: Partial<typeof draft>): void => {
         draft = { ...draft, ...next };
@@ -204,10 +228,11 @@ export function questBoardStoreCreate(deps: {
             files.restore(taken.files);
             changed();
         },
-        sendingDiscard: (id) => void outbox.take(id),
+        sendingDiscard: outbox.discard,
         [Symbol.dispose]() {
-            files[Symbol.dispose]();
+            holdStop();
             outbox[Symbol.dispose]();
+            files[Symbol.dispose]();
             subscribers.dispose();
         },
     };

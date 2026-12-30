@@ -4,6 +4,8 @@ import {
     QUEST_PREDICATE_BLOCKED_REASON,
     QUEST_PREDICATE_OWNER,
     QUEST_PREDICATE_STATUS,
+    questFieldList,
+    questScalarKey,
     type QuestActorRef,
     type QuestFieldLink,
     type QuestFieldScalar,
@@ -11,6 +13,7 @@ import {
     type QuestFieldView,
     type QuestNode,
     type QuestNodeChange,
+    type QuestView,
 } from "happy-desktop-state";
 import { formatList, formatNumber, formatPercent, t } from "happy-desktop-i18n";
 import { localDayStart, localLaneDate, localShortDate } from "../../localTime";
@@ -27,7 +30,7 @@ const HOUR_MS = 3_600_000;
 
 /** Whether a field names people or agents, which are drawn and picked by face. */
 export const questFieldOfPeople = (field: QuestFieldView): boolean =>
-    field.component === "people" ||
+    (field.component === "people" && field.valueType === "entity") ||
     field.predicate === QUEST_PREDICATE_ASSIGNEE ||
     field.predicate === QUEST_PREDICATE_OWNER ||
     field.predicate === QUEST_PREDICATE_BLOCKED_ON;
@@ -39,14 +42,13 @@ export const questFieldOfOne = (field: QuestFieldView): boolean =>
         field.predicate !== QUEST_PREDICATE_ASSIGNEE &&
         field.predicate !== QUEST_PREDICATE_BLOCKED_ON);
 
-export const questFieldList = (
-    value: QuestFieldValue | null | undefined,
-): readonly QuestFieldScalar[] =>
-    value === null || value === undefined
-        ? []
-        : Array.isArray(value)
-          ? (value as readonly QuestFieldScalar[])
-          : [value as QuestFieldScalar];
+/** What the team calls a field, whichever kind of node has it. */
+export const questFieldLabel = (view: QuestView | null, predicate: string): string | undefined =>
+    view === null
+        ? undefined
+        : [view.quest, view.mission, view.task]
+              .flatMap((kind) => kind.fields)
+              .find((field) => field.predicate === predicate)?.label;
 
 const isLink = (value: QuestFieldScalar): value is QuestFieldLink =>
     typeof value === "object" && "id" in value;
@@ -93,8 +95,9 @@ export function questFieldEmpty(node: QuestNode, field: QuestFieldView): boolean
         : questFieldList(questFieldValueOf(node, field)).length === 0;
 }
 
-/** The change that gives a field of people these. */
+/** The change that gives a field of people these. What else it links to stays. */
 export function questFieldActorsChange(
+    node: QuestNode,
     field: QuestFieldView,
     actors: readonly QuestActorRef[],
     host: QuestHost,
@@ -107,18 +110,27 @@ export function questFieldActorsChange(
         case QUEST_PREDICATE_BLOCKED_ON:
             return { blockedOn: actors.map((actor) => actor.id) };
         default: {
+            const held = questFieldList(node.fields[field.predicate]).filter(isLink);
+            const others = field.many ? held.filter((link) => linkActor(link) === undefined) : [];
             const links = actors.map(
-                (actor): QuestFieldLink => ({
-                    id: `${actor.kind === "user" ? "user" : "session"}:${actor.id}`,
-                    name:
-                        actor.kind === "user"
-                            ? questPersonName(host, actor.id)
-                            : (host.agentName(actor.id) ?? null),
-                    baseType: actor.kind === "user" ? "user" : "session",
-                    baseId: actor.id,
-                }),
+                (actor): QuestFieldLink =>
+                    held.find((link) => {
+                        const before = linkActor(link);
+                        return before?.kind === actor.kind && before.id === actor.id;
+                    }) ?? {
+                        id: `${actor.kind === "user" ? "user" : "session"}:${actor.id}`,
+                        name:
+                            actor.kind === "user"
+                                ? questPersonName(host, actor.id)
+                                : (host.agentName(actor.id) ?? null),
+                        baseType: actor.kind === "user" ? "user" : "session",
+                        baseId: actor.id,
+                    },
             );
-            return questFieldValueChange(field, field.many ? links : (links[0] ?? null));
+            return questFieldValueChange(
+                field,
+                field.many ? [...others, ...links] : (links[0] ?? null),
+            );
         }
     }
 }
@@ -143,7 +155,7 @@ export function questFieldScalarText(
     value: QuestFieldScalar,
     place: "row" | "detail" = "detail",
 ): string {
-    const option = field.options?.find((choice) => choice.value === String(value));
+    const option = field.options?.find((choice) => choice.value === questScalarKey(value));
     if (option) return option.label;
     if (typeof value === "boolean") return value ? t().quests.field.yes : t().quests.field.no;
     if (typeof value === "number") {
@@ -206,19 +218,22 @@ export function questDateText(at: number): string {
 }
 
 /**
- * The moment a chosen day is kept as: its local noon, which is the same day
- * for nearly everyone who reads it. Nothing for a year still being typed.
+ * The moment a chosen day is kept as: the time of day the value had, or local
+ * noon, which is the same day for nearly everyone who reads it. Nothing for a
+ * year still being typed.
  */
-export function questDateParse(text: string): number | undefined {
+export function questDateParse(text: string, before?: number): number | undefined {
     const match = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(text);
     if (!match || Number(match[1]) < 1900) return undefined;
-    const at = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12).getTime();
+    const day = [Number(match[1]), Number(match[2]) - 1, Number(match[3])] as const;
+    if (before !== undefined) {
+        const moved = new Date(before);
+        moved.setFullYear(...day);
+        return moved.getTime();
+    }
+    const at = new Date(...day, 12).getTime();
     return Number.isNaN(at) ? undefined : localDayStart(at) + 12 * HOUR_MS;
 }
-
-export type QuestFieldParsed =
-    | { readonly kind: "value"; readonly value: QuestFieldValue | null }
-    | { readonly kind: "invalid" };
 
 const numberParse = (text: string): number | undefined => {
     // A number is typed as people write one: grouped, or with a decimal comma.
@@ -227,31 +242,36 @@ const numberParse = (text: string): number | undefined => {
     return plain === "" || !Number.isFinite(value) ? undefined : value;
 };
 
-/** What a field's text means, one value a line where it holds several. */
-export function questFieldParse(field: QuestFieldView, text: string): QuestFieldParsed {
-    const lines = (field.many ? text.split("\n") : [text])
-        .map((line) => line.trim())
-        .filter(Boolean);
-    if (lines.length === 0) return { kind: "value", value: null };
-    if (field.valueType !== "number")
-        return { kind: "value", value: field.many ? lines : (lines[0] ?? null) };
-    const numbers = lines.map(numberParse);
-    if (numbers.some((value) => value === undefined)) return { kind: "invalid" };
-    const values = (numbers as readonly number[]).map((value) =>
-        // A share is written as a percent and kept between 0 and 1.
-        field.component === "progress" ? Math.min(1, Math.max(0, value / 100)) : value,
-    );
-    return { kind: "value", value: field.many ? values : (values[0] ?? null) };
+/** A field that is chosen by the day. */
+export const questFieldOfDates = (field: QuestFieldView): boolean =>
+    field.valueType === "timestamp" || (field.component === "date" && field.valueType === "number");
+
+/** One value as the text its control starts from. */
+export function questScalarText(field: QuestFieldView, value: QuestFieldScalar): string {
+    if (typeof value === "object") return "";
+    if (typeof value !== "number") return String(value);
+    if (questFieldOfDates(field)) return questDateText(value);
+    return field.component === "progress" ? String(Math.round(value * 100)) : String(value);
 }
 
-/** A field's value as the text its editor starts from. */
-export const questFieldEditText = (node: QuestNode, field: QuestFieldView): string =>
-    questFieldList(questFieldValueOf(node, field))
-        .map((value) =>
-            typeof value === "number" && field.component === "progress"
-                ? String(Math.round(value * 100))
-                : typeof value === "object"
-                  ? ""
-                  : String(value),
-        )
-        .join("\n");
+/**
+ * What a control's text means as one value: null for none, and nothing for
+ * text that is no value of this kind. Text that still says what it started
+ * from is that value itself, whatever its text leaves out.
+ */
+export function questScalarParse(
+    field: QuestFieldView,
+    text: string,
+    before?: QuestFieldScalar,
+): QuestFieldScalar | null | undefined {
+    if (before !== undefined && text === questScalarText(field, before)) return before;
+    const plain = text.trim();
+    if (plain === "") return null;
+    if (questFieldOfDates(field))
+        return questDateParse(plain, typeof before === "number" ? before : undefined);
+    if (field.valueType !== "number") return plain;
+    const value = numberParse(plain);
+    if (value === undefined) return undefined;
+    // A share is written as a percent and kept between 0 and 1.
+    return field.component === "progress" ? Math.min(1, Math.max(0, value / 100)) : value;
+}

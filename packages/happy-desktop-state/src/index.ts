@@ -340,6 +340,13 @@ export {
     questNodeChanged,
     type QuestNodeChange,
 } from "./quests/questNodeChanges.js";
+export {
+    questFieldList,
+    questOptionValue,
+    questScalarKey,
+    questValuesEdited,
+    questValueToggle,
+} from "./quests/questFieldEdits.js";
 export type { QuestEditFailure } from "./quests/questEdits.js";
 export type { QuestDraftFile } from "./quests/questUploads.js";
 export type { QuestSending } from "./quests/questOutbox.js";
@@ -380,7 +387,8 @@ export type {
     QuestSectionsSnapshot,
     QuestSectionsStore,
 } from "./quests/questWindowStores.js";
-export type { HappyAgentQuestMissions } from "./quests/questMissions.js";
+export type { HappyAgentQuestMissions, QuestWordsStore } from "./quests/questMissions.js";
+export type { QuestWordsSnapshot } from "./quests/questAccess.js";
 export {
     HAPPY_AGENT_TASK_UNNAMED,
     happyAgentTaskContentConfigRead,

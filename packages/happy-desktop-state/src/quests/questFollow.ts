@@ -148,8 +148,13 @@ export function questFollowCreate(deps: {
 }
 
 /** Counts a store's subscribers, following while there is one. */
-export function questSubscribers(follow: Pick<QuestFollow, "start" | "stop">): {
+export function questSubscribers(
+    follow: Pick<QuestFollow, "start" | "stop">,
+    /** Told before the first of them. */
+    access?: { start(): void },
+): {
     subscribe(listener: () => void): () => void;
+    active(): boolean;
     notify(): void;
     dispose(): void;
 } {
@@ -161,11 +166,15 @@ export function questSubscribers(follow: Pick<QuestFollow, "start" | "stop">): {
             const own = () => listener();
             if (disposed) return () => undefined;
             listeners.add(own);
-            if (listeners.size === 1) follow.start();
+            if (listeners.size === 1) {
+                access?.start();
+                follow.start();
+            }
             return () => {
                 if (listeners.delete(own) && listeners.size === 0) follow.stop();
             };
         },
+        active: () => listeners.size > 0,
         notify() {
             for (const listener of listeners) listener();
         },

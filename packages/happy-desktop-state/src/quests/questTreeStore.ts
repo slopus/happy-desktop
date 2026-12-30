@@ -7,6 +7,7 @@ import { deepEqual, happyAgentUserError } from "../happyAgent/happyAgentSupport.
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
+import type { QuestAccess } from "./questAccess.js";
 import type { QuestEdit, QuestEditFailure, QuestEdits } from "./questEdits.js";
 import { questFollowCreate, questSubscribers } from "./questFollow.js";
 import {
@@ -70,8 +71,8 @@ export interface QuestTreeFilter {
     /** Status IDs; none means every status. */
     readonly statuses: readonly string[];
     readonly blockedOnMe: boolean;
-    /** Someone who owns a node or is assigned to it. */
-    readonly personId: string | null;
+    readonly ownerId: string | null;
+    readonly assigneeId: string | null;
     /** Archived ones are listed too. */
     readonly archived: boolean;
 }
@@ -135,14 +136,19 @@ export interface QuestTreeSnapshot {
     readonly teamView: QuestView | null;
     readonly nodeViews: ReadonlyMap<string, QuestView>;
     readonly rows: readonly QuestTreeRow[];
+    /** What the rows are listed by. */
     readonly filter: QuestTreeFilter;
+    /** The filter's words as they are being typed, which the rows follow in a moment. */
+    readonly filterText: string;
     readonly filtered: boolean;
     /** How many nodes the filter matches. */
     readonly matches: number;
     /** The statuses a filter can choose, of every view here. */
     readonly statuses: readonly QuestStatusView[];
-    /** Everyone who owns or is assigned to something here. */
-    readonly personIds: readonly string[];
+    /** Everyone who owns something here. */
+    readonly ownerIds: readonly string[];
+    /** Everyone something here is assigned to. */
+    readonly assigneeIds: readonly string[];
     readonly people: ReadonlyMap<string, QuestPerson>;
     /** The reader, once known. */
     readonly viewerId: string | null;
@@ -156,10 +162,12 @@ export interface QuestTreeStore {
     get(): QuestTreeSnapshot;
     subscribe(listener: () => void): () => void;
     treeRetry(): void;
+    /** Holds the words at once; the rows are listed by them once the typing pauses. */
     filterTextUpdate(text: string): void;
     filterStatusToggle(statusId: string): void;
     filterBlockedOnMeUpdate(on: boolean): void;
-    filterPersonUpdate(userId: string | null): void;
+    filterOwnerUpdate(userId: string | null): void;
+    filterAssigneeUpdate(userId: string | null): void;
     filterArchivedUpdate(on: boolean): void;
     filterClear(): void;
     nodeFoldUpdate(id: string, open: boolean): void;
@@ -255,13 +263,16 @@ export const QUEST_TREE_FILTER_NONE: QuestTreeFilter = {
     text: "",
     statuses: [],
     blockedOnMe: false,
-    personId: null,
+    ownerId: null,
+    assigneeId: null,
     archived: false,
 };
 
 const NODES_NONE: readonly QuestNode[] = [];
 const VIEW_EMPTY: QuestKindView = { fields: [], statuses: [] };
 const VIEW_NONE = { quest: VIEW_EMPTY, mission: VIEW_EMPTY, task: VIEW_EMPTY };
+/** How long the words of the filter rest before the rows follow them, so no key waits for the rows. */
+const FILTER_SETTLE_MS = 80;
 /** The most tasks one request makes. */
 const CREATE_MOST = 100;
 /** With more quests changed than this at once, all are read again. */
@@ -299,6 +310,8 @@ function questBuild(
     for (const siblings of byMission.values()) siblings.sort(questNodeOrder);
     return { quest, missions: [...missions].sort(questNodeOrder), tasks: byMission, nodes };
 }
+
+type QuestCreateEdit = Extract<QuestEdit, { readonly kind: "create" }>;
 
 /** `next`, with every node equal to the held one kept as that one. */
 function questKeep(held: QuestTreeQuest | undefined, next: QuestTreeQuest): QuestTreeQuest {
@@ -354,6 +367,7 @@ function questEdited(
     edits: readonly QuestEdit[],
     recount: boolean,
     idOf: (id: string) => string,
+    twin: (edit: QuestCreateEdit, id: string) => boolean,
 ): QuestTreeQuest {
     if (edits.length === 0 && !recount) return held;
     const nodes = new Map(held.nodes);
@@ -366,6 +380,13 @@ function questEdited(
         );
     for (const edit of edits) {
         if (edit.kind === "create") {
+            const place = edit.nodes[0]?.missionId;
+            if (place === null) missions = missions.filter((id) => !twin(edit, id));
+            else if (place !== undefined)
+                tasks.set(
+                    idOf(place),
+                    (tasks.get(idOf(place)) ?? []).filter((id) => !twin(edit, id)),
+                );
             for (const made of edit.nodes) {
                 if (made.kind === "quest") continue;
                 const node = {
@@ -440,13 +461,14 @@ export function questTreeStoreCreate(deps: {
     readonly sync: HappyAgentSync;
     readonly endpoint: string;
     readonly edits: QuestEdits;
+    readonly access: QuestAccess;
     readonly folds: QuestFolds;
     readonly idCreate: () => string;
     readonly viewerId: () => string | null;
     /** Absent for the tree of them all. */
     readonly scope?: QuestTreeScope;
 }): QuestTreeStore {
-    const { edits, folds, scope } = deps;
+    const { access, edits, folds, scope } = deps;
     /** As the server last answered. */
     let held: ReadonlyMap<string, QuestTreeQuest> = new Map();
     let teamView: QuestView | null = null;
@@ -461,6 +483,8 @@ export function questTreeStoreCreate(deps: {
     /** Quests edited here since the server last counted their progress. */
     const recount = new Set<string>();
     let filter = QUEST_TREE_FILTER_NONE;
+    let filterText = "";
+    let filterSettle: ReturnType<typeof setTimeout> | undefined;
     /** What the reader folded while this filter is on, and what they edited, which stays listed. */
     let filterFolds = new Map<string, boolean>();
     let filterKept = new Set<string>();
@@ -482,10 +506,12 @@ export function questTreeStoreCreate(deps: {
         nodeViews,
         rows: [],
         filter,
+        filterText,
         filtered: false,
         matches: 0,
         statuses: [],
-        personIds: [],
+        ownerIds: [],
+        assigneeIds: [],
         people,
         viewerId: deps.viewerId(),
         creating: null,
@@ -512,6 +538,19 @@ export function questTreeStoreCreate(deps: {
         teamView ??
         VIEW_NONE;
 
+    /**
+     * Whether a node the server listed is, or may be, one the reader is making,
+     * whose answer is still to come. Its row is there already, so a second one
+     * waits until the answer, or the event of it, says which node is whose.
+     */
+    const twin = (edit: QuestCreateEdit, id: string): boolean =>
+        edit.committed
+            ? edit.committed.has(id)
+            : edit.started === true &&
+              snapshot.complete &&
+              !edits.madeHere(id) &&
+              ![...snapshot.quests.values()].some((quest) => quest.nodes.has(id));
+
     /** The quests with the reader's edits, in order. Unchanged ones stay the same objects. */
     const questsEdited = (): ReadonlyMap<string, QuestTreeQuest> => {
         const pending = edits.pending();
@@ -525,6 +564,7 @@ export function questTreeStoreCreate(deps: {
             if (edit.kind === "create") {
                 const made = edit.nodes[0];
                 if (made?.kind === "quest" && !scope) {
+                    order = order.filter((id) => !twin(edit, id));
                     all.set(made.id, questBuild(made, [], []));
                     order = questOrderMove(order, made.id, edit.after);
                 }
@@ -546,6 +586,7 @@ export function questTreeStoreCreate(deps: {
                     byQuest.get(id) ?? [],
                     recount.has(id),
                     edits.idOf,
+                    twin,
                 );
                 return [[id, questKeep(snapshot.quests.get(id), edited)] as const];
             }),
@@ -567,21 +608,26 @@ export function questTreeStoreCreate(deps: {
         const text = words();
         const statuses = new Set(filter.statuses);
         const filtered =
-            text.length > 0 || statuses.size > 0 || filter.blockedOnMe || filter.personId !== null;
+            text.length > 0 ||
+            statuses.size > 0 ||
+            filter.blockedOnMe ||
+            filter.ownerId !== null ||
+            filter.assigneeId !== null;
         const matched = (node: QuestNode): boolean => {
             if (filterKept.has(node.id)) return true;
             if (statuses.size > 0 && !statuses.has(node.status)) return false;
             if (filter.blockedOnMe && (viewer === null || !node.blockedOn.includes(viewer)))
                 return false;
-            const person = filter.personId;
+            if (filter.ownerId !== null && node.ownerUserId !== filter.ownerId) return false;
             if (
-                person !== null &&
-                node.ownerUserId !== person &&
-                !node.assignees.some((actor) => actor.kind === "user" && actor.id === person)
+                filter.assigneeId !== null &&
+                !node.assignees.some(
+                    (actor) => actor.kind === "user" && actor.id === filter.assigneeId,
+                )
             )
                 return false;
             if (text.length === 0) return true;
-            const title = node.title.toLowerCase();
+            const title = titleLower(node);
             return text.every((word) => title.includes(word));
         };
         const listed = (nodes: readonly QuestNode[]): readonly QuestNode[] =>
@@ -770,21 +816,35 @@ export function questTreeStoreCreate(deps: {
             nodeViews,
             people,
             filter,
+            filterText,
             viewerId: deps.viewerId(),
             failures: edits.failures(),
             ...(changed || snapshot.teamView !== teamView
                 ? {
                       statuses: listKept(snapshot.statuses, statusesOf(teamView, nodeViews)),
-                      personIds: listKept(snapshot.personIds, personIdsOf(quests)),
+                      ownerIds: listKept(snapshot.ownerIds, personsAll(quests, "owners")),
+                      assigneeIds: listKept(snapshot.assigneeIds, personsAll(quests, "assignees")),
                   }
                 : {}),
         });
     };
 
-    const pageAdopt = (page: QuestTreePage, into: Map<string, QuestTreeQuest>): void => {
+    const pageAdopt = (
+        page: QuestTreePage,
+        into: Map<string, QuestTreeQuest>,
+        mark: number,
+    ): void => {
         const missions = byQuestOf(page.missions);
         const tasks = byQuestOf(page.tasks);
-        for (const quest of page.quests)
+        for (const quest of page.quests) {
+            // Lost while this answer was on its way.
+            if (!access.adopts(quest.id, mark)) continue;
+            for (const node of [
+                quest,
+                ...(missions.get(quest.id) ?? NODES_NONE),
+                ...(tasks.get(quest.id) ?? NODES_NONE),
+            ])
+                access.nodeKnown(node.id, quest.id);
             into.set(
                 quest.id,
                 questKeep(
@@ -796,6 +856,7 @@ export function questTreeStoreCreate(deps: {
                     ),
                 ),
             );
+        }
     };
     const peopleAdd = (page: QuestTreePage): void => {
         const added = page.users.filter((user) => !deepEqual(people.get(user.id), user));
@@ -850,6 +911,7 @@ export function questTreeStoreCreate(deps: {
     /** Reads every quest, page by page; the first time each page shows as it arrives. */
     const allRead = async (signal: AbortSignal): Promise<void> => {
         const startedAt = clock;
+        const mark = access.mark();
         const first = held.size === 0;
         const quests = new Map<string, QuestTreeQuest>();
         const views = new Map<string, QuestView>();
@@ -860,7 +922,7 @@ export function questTreeStoreCreate(deps: {
                 ...(cursor === null ? {} : { cursor }),
             });
             if (signal.aborted) return;
-            pageAdopt(page, quests);
+            pageAdopt(page, quests, mark);
             viewsAdopt(page, views);
             peopleAdd(page);
             cursor = page.next;
@@ -880,6 +942,9 @@ export function questTreeStoreCreate(deps: {
             dirty.add(id);
         }
         for (const id of recount) if (!dirty.has(id)) recount.delete(id);
+        // One not listed any more may be archived, or not the reader's to see.
+        for (const [id, quest] of held)
+            if (!quests.has(id) && !quest.quest.archived) access.check(id);
         held = ordered(quests);
         viewsSet(views);
     };
@@ -887,6 +952,7 @@ export function questTreeStoreCreate(deps: {
     /** Reads one quest again; one the reader may no longer see leaves the tree. */
     const questRead = async (signal: AbortSignal, id: string): Promise<void> => {
         const startedAt = clock;
+        const mark = access.mark();
         let page: QuestTreePage | null;
         try {
             page = await pageGet(signal, { questId: id });
@@ -895,6 +961,10 @@ export function questTreeStoreCreate(deps: {
             page = null;
         }
         if (signal.aborted) return;
+        if (!page) {
+            access.lost(id);
+            return;
+        }
         if ((answeredAt.get(id) ?? -1) > startedAt) {
             dirty.add(id);
             return;
@@ -904,11 +974,9 @@ export function questTreeStoreCreate(deps: {
         views.delete(id);
         for (const mission of held.get(id)?.missions ?? []) views.delete(mission.id);
         quests.delete(id);
-        if (page) {
-            pageAdopt(page, quests);
-            viewsAdopt(page, views);
-            peopleAdd(page);
-        }
+        pageAdopt(page, quests, mark);
+        viewsAdopt(page, views);
+        peopleAdd(page);
         recount.delete(id);
         held = ordered(quests);
         viewsSet(views);
@@ -955,9 +1023,10 @@ export function questTreeStoreCreate(deps: {
                 else for (const id of ids) dirty.add(id);
                 if (error instanceof HappyCloudRequestRefusal && error.status === 404) {
                     // The quest is gone, or quests were turned off here.
-                    held = new Map();
+                    if (scope) access.check(edits.idOf(scope.questId));
+                    forget();
                     dirtyAll = false;
-                    derive({ loading: false, complete: true, error: null });
+                    publish({ loading: false, complete: true });
                     return "done";
                 }
                 publish({ availability, loading: false, error: happyAgentUserError(error) });
@@ -969,7 +1038,54 @@ export function questTreeStoreCreate(deps: {
             return "done";
         },
     });
-    const subscribers = questSubscribers(follow);
+    const subscribers = questSubscribers(follow, access);
+    /** Keeps words written in a quest that has no row for them any more. */
+    const wordsKeep = (questId: string): void => {
+        const { creating, renaming } = snapshot;
+        if (creating?.parentId && access.questOf(creating.parentId) === questId) {
+            edits.wordsKeep(questId, { title: creating.text });
+            snapshot = { ...snapshot, creating: null };
+        }
+        if (renaming && access.questOf(renaming.id) === questId) {
+            if (renaming.text !== nodeOf(renaming.id)?.title)
+                edits.wordsKeep(questId, { title: renaming.text });
+            snapshot = { ...snapshot, renaming: null };
+        }
+    };
+    /** Drops everything read, to be read again when next shown. */
+    const forget = (): void => {
+        held = new Map();
+        teamView = null;
+        nodeViews = new Map();
+        people = new Map();
+        segments.clear();
+        dirty.clear();
+        recount.clear();
+        dirtyAll = true;
+        clock += 1;
+        derive({ loading: true, complete: false, error: null });
+    };
+    const holdStop = access.hold({
+        questId: () => (scope ? edits.idOf(scope.questId) : null),
+        followed: subscribers.active,
+        forget(gone) {
+            if (gone && scope) wordsKeep(edits.idOf(scope.questId));
+            forget();
+            if (gone) publish({ loading: false, complete: true });
+        },
+        questForget(questId) {
+            wordsKeep(questId);
+            const quest = held.get(questId);
+            if (!quest) return;
+            held = new Map([...held].filter(([id]) => id !== questId));
+            nodeViews = new Map([...nodeViews].filter(([id]) => !quest.nodes.has(id)));
+            segments.delete(questId);
+            recount.delete(questId);
+            dirty.delete(questId);
+            answeredAt.delete(questId);
+            derive();
+        },
+    });
 
     const concerned = (questId: string): boolean =>
         scope === undefined || edits.idOf(questId) === edits.idOf(scope.questId);
@@ -989,7 +1105,30 @@ export function questTreeStoreCreate(deps: {
                     }
                 });
             const quests = new Map(held);
-            for (const node of nodes) {
+            // Its answer never came, but the server said it was made: it stands as it was
+            // written until it is read.
+            const answered =
+                nodes.length > 0 || edit.kind !== "create"
+                    ? nodes
+                    : edit.nodes.flatMap((made) => {
+                          const id = edits.idOf(made.id);
+                          const questId = edits.idOf(made.questId);
+                          return id === made.id || quests.get(questId)?.nodes.has(id)
+                              ? []
+                              : [
+                                    {
+                                        ...made,
+                                        id,
+                                        questId,
+                                        missionId:
+                                            made.missionId === null
+                                                ? null
+                                                : edits.idOf(made.missionId),
+                                    },
+                                ];
+                      });
+            if (nodes.length === 0) dirty.add(edits.idOf(edit.questId));
+            for (const node of answered) {
                 const quest = quests.get(node.questId);
                 if (quest) quests.set(node.questId, questNodePut(quest, node));
                 else if (node.kind === "quest" && !scope)
@@ -1022,8 +1161,10 @@ export function questTreeStoreCreate(deps: {
         }
         return undefined;
     };
-    const filterSet = (next: Partial<QuestTreeFilter>): void => {
-        filter = { ...filter, ...next };
+    /** Lists the rows by this, and by the words typed so far. */
+    const filterSet = (next: Partial<Omit<QuestTreeFilter, "text">>): void => {
+        clearTimeout(filterSettle);
+        filter = { ...filter, ...next, text: filterText };
         filterFolds = new Map();
         filterKept = new Set();
         derive();
@@ -1092,16 +1233,17 @@ export function questTreeStoreCreate(deps: {
             for (const title of named) {
                 const node = nodeMake("quest", title, null, null);
                 made.push(node);
-                edits.questCreate(node);
+                edits.questCreate(node, held);
             }
         } else if (creating.parentId !== null) {
             const parent = nodeOf(creating.parentId);
             if (!parent) return;
+            const known = held.get(parent.questId)?.nodes ?? new Map();
             if (creating.kind === "mission")
                 for (const title of named) {
                     const node = nodeMake("mission", title, parent.questId, null);
                     made.push(node);
-                    edits.missionCreate(node);
+                    edits.missionCreate(node, known);
                 }
             else
                 for (let start = 0; start < named.length; start += CREATE_MOST) {
@@ -1109,7 +1251,7 @@ export function questTreeStoreCreate(deps: {
                         .slice(start, start + CREATE_MOST)
                         .map((title) => nodeMake("task", title, parent.questId, parent.id));
                     made.push(...nodes);
-                    edits.tasksCreate(nodes);
+                    edits.tasksCreate(nodes, known);
                 }
         }
         // A new one stays listed under a filter it does not match, until the filter changes.
@@ -1126,7 +1268,14 @@ export function questTreeStoreCreate(deps: {
             if (snapshot.quests.size === 0) publish({ loading: true, error: null });
             follow.readNow();
         },
-        filterTextUpdate: (text) => filterSet({ text }),
+        filterTextUpdate(text) {
+            filterText = text;
+            publish({ filterText });
+            clearTimeout(filterSettle);
+            filterSettle = setTimeout(() => {
+                if (filter.text !== filterText) filterSet({});
+            }, FILTER_SETTLE_MS);
+        },
         filterStatusToggle(statusId) {
             filterSet({
                 statuses: filter.statuses.includes(statusId)
@@ -1135,7 +1284,8 @@ export function questTreeStoreCreate(deps: {
             });
         },
         filterBlockedOnMeUpdate: (blockedOnMe) => filterSet({ blockedOnMe }),
-        filterPersonUpdate: (personId) => filterSet({ personId }),
+        filterOwnerUpdate: (ownerId) => filterSet({ ownerId }),
+        filterAssigneeUpdate: (assigneeId) => filterSet({ assigneeId }),
         filterArchivedUpdate(archived) {
             if (filter.archived === archived) return;
             filterSet({ archived });
@@ -1144,6 +1294,7 @@ export function questTreeStoreCreate(deps: {
         },
         filterClear() {
             const archived = filter.archived;
+            filterText = "";
             filterSet({ ...QUEST_TREE_FILTER_NONE, archived });
         },
         nodeFoldUpdate(id, open) {
@@ -1257,8 +1408,10 @@ export function questTreeStoreCreate(deps: {
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;
+            clearTimeout(filterSettle);
             editsStop();
             foldsStop();
+            holdStop();
             subscribers.dispose();
         },
     };
@@ -1287,6 +1440,17 @@ function rowSame(left: QuestTreeRow, right: QuestTreeRow): boolean {
     );
 }
 
+/** Titles as the filter reads them, for as long as a node is the same. */
+const titlesLower = new WeakMap<QuestNode, string>();
+
+function titleLower(node: QuestNode): string {
+    const known = titlesLower.get(node);
+    if (known !== undefined) return known;
+    const title = node.title.toLowerCase();
+    titlesLower.set(node, title);
+    return title;
+}
+
 const listKept = <T>(before: readonly T[], after: readonly T[]): readonly T[] =>
     deepEqual(before, after) ? before : after;
 
@@ -1307,23 +1471,34 @@ function statusesOf(
     );
 }
 
-/** Who has something to do in each quest, for as long as the quest is the same. */
-const questPersons = new WeakMap<QuestTreeQuest, ReadonlySet<string>>();
-
-function personsOf(quest: QuestTreeQuest): ReadonlySet<string> {
-    const known = questPersons.get(quest);
-    if (known) return known;
-    const ids = new Set<string>();
-    for (const node of quest.nodes.values()) {
-        if (node.ownerUserId !== null) ids.add(node.ownerUserId);
-        for (const actor of node.assignees) if (actor.kind === "user") ids.add(actor.id);
-    }
-    questPersons.set(quest, ids);
-    return ids;
+/** Who owns something in a quest, and whom it is assigned to. */
+interface QuestPersons {
+    readonly owners: ReadonlySet<string>;
+    readonly assignees: ReadonlySet<string>;
 }
 
-function personIdsOf(quests: ReadonlyMap<string, QuestTreeQuest>): readonly string[] {
+/** Kept for as long as the quest is the same. */
+const questPersons = new WeakMap<QuestTreeQuest, QuestPersons>();
+
+function personsOf(quest: QuestTreeQuest): QuestPersons {
+    const known = questPersons.get(quest);
+    if (known) return known;
+    const owners = new Set<string>();
+    const assignees = new Set<string>();
+    for (const node of quest.nodes.values()) {
+        if (node.ownerUserId !== null) owners.add(node.ownerUserId);
+        for (const actor of node.assignees) if (actor.kind === "user") assignees.add(actor.id);
+    }
+    const persons = { owners, assignees };
+    questPersons.set(quest, persons);
+    return persons;
+}
+
+function personsAll(
+    quests: ReadonlyMap<string, QuestTreeQuest>,
+    who: keyof QuestPersons,
+): readonly string[] {
     const ids = new Set<string>();
-    for (const quest of quests.values()) for (const id of personsOf(quest)) ids.add(id);
+    for (const quest of quests.values()) for (const id of personsOf(quest)[who]) ids.add(id);
     return [...ids].sort();
 }

@@ -6,12 +6,15 @@ import {
 import { deepEqual, happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
+import type { QuestAccess } from "./questAccess.js";
 import { questFollowCreate, type QuestFollow } from "./questFollow.js";
 import type { QuestHint, QuestPage } from "./questNodeRead.js";
 
 const PAGE = 50;
-/** The most pages one reread reads to cover what is held. */
-const REREAD_PAGES = 20;
+/** The most pages one reread reads; what is held beyond them stays as it was read. */
+const REREAD_PAGES = 5;
+/** The most it reads to meet what is held, before starting over from what it read. */
+const REREAD_MOST = 40;
 
 /** A list the server answers in pages, newest first. */
 export interface QuestList<T> {
@@ -45,16 +48,58 @@ export interface QuestPages<T> {
     /** Puts what a write answered in its place, first when it is new. */
     put(item: T): void;
     remove(key: string): void;
+    /** Drops what was read, for good when it is not the reader's to see any more. */
+    forget(gone: boolean): void;
+}
+
+/** Pages of a list, and where the next older one starts. */
+interface Reread<T> {
+    readonly items: readonly T[];
+    readonly next: string | null;
+}
+
+/** How far into `held` the pages read so far reach, counting what they have behind the last one held. */
+function rereadReach<T>(
+    held: ReadonlyMap<string, number>,
+    items: readonly T[],
+    keyOf: (item: T) => string,
+): number {
+    for (let behind = 1; behind <= items.length; behind += 1) {
+        const item = items[items.length - behind];
+        const at = item === undefined ? undefined : held.get(keyOf(item));
+        if (at !== undefined) return at + behind;
+    }
+    return 0;
 }
 
 /**
- * One paged list, kept current while followed. A reread covers as many pages
- * as are held, so something changed or removed further down shows so too, and
- * an answer older than one of the reader's own writes is dropped.
+ * The newest pages over what was held: those answered, and behind them every
+ * older one read before, so news never takes away what the reader loaded.
+ */
+function rereadOver<T>(
+    held: Reread<T>,
+    read: Reread<T>,
+    reach: number,
+    keyOf: (item: T) => string,
+): Reread<T> {
+    if (read.next === null || reach === 0 || reach >= held.items.length) return read;
+    const seen = new Set(read.items.map(keyOf));
+    const older = held.items.slice(reach).filter((item) => !seen.has(keyOf(item)));
+    return { items: [...read.items, ...older], next: held.next };
+}
+
+/**
+ * One paged list, kept current while followed. A reread starts at the newest
+ * and goes on until it meets what is held, or covers it, so something changed
+ * or removed in its first pages shows so too. An answer older than one of the
+ * reader's own writes is dropped.
  */
 export function questPagesCreate<T>(deps: {
     readonly request: HappyCloudRequest;
     readonly sync: HappyAgentSync;
+    readonly access: QuestAccess;
+    /** The quest it belongs to, once known. */
+    readonly questId: () => string | null;
     readonly path: () => string;
     readonly query?: Readonly<Record<string, string>>;
     readonly read: (answer: unknown) => QuestPage<T> | undefined;
@@ -114,12 +159,20 @@ export function questPagesCreate<T>(deps: {
         connected: (connected) => set({ offline: !connected }),
         async read(signal) {
             const at = clock;
-            const want = Math.max(state.items.length, 1);
+            const mark = deps.access.mark();
+            const quest = deps.questId();
+            const held = new Map(state.items.map((item, index) => [deps.keyOf(item), index]));
             const items: T[] = [];
             const seen = new Set<string>();
             let before: string | null = null;
+            let reach = 0;
             try {
-                for (let page = 0; page < REREAD_PAGES; page += 1) {
+                // It goes on until it meets what is held, so no page between is missing.
+                for (
+                    let page = 0;
+                    page < REREAD_PAGES || (reach === 0 && page < REREAD_MOST);
+                    page += 1
+                ) {
                     const answer: QuestPage<T> = await pageGet(before, signal);
                     for (const item of answer.items) {
                         if (seen.has(deps.keyOf(item))) continue;
@@ -127,27 +180,36 @@ export function questPagesCreate<T>(deps: {
                         items.push(item);
                     }
                     before = answer.next;
-                    if (before === null || items.length >= want) break;
+                    reach = rereadReach(held, items, deps.keyOf);
+                    if (before === null || reach >= held.size) break;
                 }
             } catch (error) {
                 if (signal.aborted) return "done";
                 if (error instanceof HappyCloudRequestRefusal && error.status === 404) {
-                    set({ loading: false, gone: true, error: null });
+                    forget(true);
+                    if (quest !== null) deps.access.check(quest);
                     return "done";
                 }
                 set({ loading: false, error: happyAgentUserError(error) });
                 return "retry";
             }
             if (signal.aborted) return "done";
+            if (quest !== null && !deps.access.adopts(quest, mark)) return "done";
             if (clock !== at) {
                 follow.readSoon();
                 return "done";
             }
             clock += 1;
-            next = before;
+            const reread = rereadOver(
+                { items: state.items, next },
+                { items, next: before },
+                reach,
+                deps.keyOf,
+            );
+            next = reread.next;
             set({
                 loading: false,
-                items: kept(items),
+                items: kept(reread.items),
                 hasMore: next !== null,
                 loadingMore: false,
                 error: null,
@@ -157,6 +219,13 @@ export function questPagesCreate<T>(deps: {
         },
     });
     let older: AbortController | undefined;
+    const forget = (gone: boolean): void => {
+        clock += 1;
+        next = null;
+        older?.abort();
+        older = undefined;
+        set({ ...questListEmpty<T>(), loading: !gone, offline: state.offline, gone });
+    };
 
     return {
         get: () => state,
@@ -206,7 +275,10 @@ export function questPagesCreate<T>(deps: {
             if (state.items.length === 0) set({ loading: true, error: null });
             follow.readNow();
         },
+        forget,
         put(item) {
+            // Answered after the reader lost it: it is not shown any more.
+            if (state.gone) return;
             clock += 1;
             const key = deps.keyOf(item);
             const at = state.items.findIndex((held) => deps.keyOf(held) === key);

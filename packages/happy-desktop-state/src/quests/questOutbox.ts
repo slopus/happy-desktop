@@ -21,14 +21,16 @@ export interface QuestOutbox<Draft> {
     retry(id: string): void;
     /** Takes a refused one out, answering its words. */
     take(id: string): Draft | undefined;
+    /** Drops a refused one with all it holds. */
+    discard(id: string): void;
     [Symbol.dispose](): void;
 }
 
 export function questOutboxCreate<Draft>(deps: {
     readonly idCreate: () => string;
     readonly changed: () => void;
-    /** Told as one leaves, sent or taken out. */
-    readonly left?: (draft: Draft, sent: boolean) => void;
+    /** Told of one that is over: sent, dropped, or held at the end. What it holds can go. */
+    readonly done?: (draft: Draft) => void;
 }): QuestOutbox<Draft> {
     const life = new AbortController();
     const sends = new Map<string, (mutationId: string, signal: AbortSignal) => Promise<void>>();
@@ -46,7 +48,7 @@ export function questOutboxCreate<Draft>(deps: {
                 const sent = held.find((one) => one.id === id);
                 sends.delete(id);
                 set(held.filter((one) => one.id !== id));
-                if (sent) deps.left?.(sent.draft, true);
+                if (sent) deps.done?.(sent.draft);
             },
             (error: unknown) => {
                 if (life.signal.aborted) return;
@@ -54,6 +56,13 @@ export function questOutboxCreate<Draft>(deps: {
                 set(held.map((one) => (one.id === id ? { ...one, error: refusal } : one)));
             },
         );
+    };
+    const take = (id: string): Draft | undefined => {
+        const one = held.find((sending) => sending.id === id);
+        if (!one || one.error === null) return undefined;
+        sends.delete(id);
+        set(held.filter((other) => other !== one));
+        return one.draft;
     };
     return {
         get: () => held,
@@ -69,17 +78,16 @@ export function questOutboxCreate<Draft>(deps: {
             set(held.map((other) => (other === one ? { ...one, error: null } : other)));
             run(id);
         },
-        take(id) {
-            const one = held.find((sending) => sending.id === id);
-            if (!one || one.error === null) return undefined;
-            sends.delete(id);
-            set(held.filter((other) => other !== one));
-            deps.left?.(one.draft, false);
-            return one.draft;
+        take,
+        discard(id) {
+            const draft = take(id);
+            if (draft !== undefined) deps.done?.(draft);
         },
         [Symbol.dispose]() {
             life.abort();
             sends.clear();
+            for (const one of held) deps.done?.(one.draft);
+            held = [];
         },
     };
 }

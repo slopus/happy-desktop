@@ -1,8 +1,12 @@
 import { t } from "happy-desktop-i18n";
-import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredentials.js";
+import {
+    HappyCloudRequestRefusal,
+    type HappyCloudRequest,
+} from "../happyAgent/happyAgentProviderCredentials.js";
 import { deepEqual, happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
+import type { QuestAccess } from "./questAccess.js";
 import { questPartConcerns } from "./questFeedStore.js";
 import { questFollowCreate, questSubscribers } from "./questFollow.js";
 import { questSpendRead } from "./questNodeRead.js";
@@ -24,6 +28,7 @@ export interface QuestSpendStore {
 export function questSpendStoreCreate(deps: {
     readonly request: HappyCloudRequest;
     readonly sync: HappyAgentSync;
+    readonly access: QuestAccess;
     readonly questId: () => string;
     readonly timeZone: () => string;
 }): QuestSpendStore {
@@ -37,6 +42,7 @@ export function questSpendStoreCreate(deps: {
         sync: deps.sync,
         concerns: questPartConcerns("spend", deps.questId),
         async read(signal) {
+            const mark = deps.access.mark();
             try {
                 const spend = questSpendRead(
                     await deps.request(
@@ -49,6 +55,7 @@ export function questSpendStoreCreate(deps: {
                 );
                 if (signal.aborted) return "done";
                 if (!spend) throw new UserError(t().quests.unreadable);
+                if (!deps.access.adopts(deps.questId(), mark)) return "done";
                 publish({
                     spend:
                         snapshot.spend && deepEqual(snapshot.spend, spend) ? snapshot.spend : spend,
@@ -57,12 +64,22 @@ export function questSpendStoreCreate(deps: {
                 return "done";
             } catch (error) {
                 if (signal.aborted) return "done";
+                if (error instanceof HappyCloudRequestRefusal && error.status === 404) {
+                    publish({ spend: null, error: null });
+                    deps.access.check(deps.questId());
+                    return "done";
+                }
                 publish({ ...snapshot, error: happyAgentUserError(error) });
                 return "retry";
             }
         },
     });
-    const subscribers = questSubscribers(follow);
+    const subscribers = questSubscribers(follow, deps.access);
+    const holdStop = deps.access.hold({
+        questId: deps.questId,
+        followed: subscribers.active,
+        forget: () => publish({ spend: null, error: null }),
+    });
     return {
         get: () => snapshot,
         subscribe: subscribers.subscribe,
@@ -70,6 +87,9 @@ export function questSpendStoreCreate(deps: {
             publish({ ...snapshot, error: null });
             follow.readNow();
         },
-        [Symbol.dispose]: () => subscribers.dispose(),
+        [Symbol.dispose]() {
+            holdStop();
+            subscribers.dispose();
+        },
     };
 }

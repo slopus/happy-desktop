@@ -383,6 +383,11 @@ button.happy-quest-field:focus-visible {
     border-top: 1px solid var(--divider);
 }
 
+.happy-quest-editor__part {
+    display: flex;
+    flex-direction: column;
+}
+
 .happy-quest-editor__heading {
     margin: 0;
     padding: 8px 12px 0;
@@ -477,6 +482,35 @@ button.happy-quest-field:focus-visible {
     flex: none;
     width: 16px;
     height: 16px;
+}
+
+/* The values of a field that holds several, each with its own control. */
+.happy-quest-values {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 8px;
+    list-style: none;
+}
+
+.happy-quest-values__one {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+}
+
+.happy-quest-values__control {
+    flex: 1 1 0%;
+    min-width: 0;
+}
+
+.happy-quest-values__one > .happy-quest-writer__remove {
+    margin-top: 4px;
+}
+
+.happy-quest-values__one > [data-unused] {
+    visibility: hidden;
 }
 
 .happy-quest-date {

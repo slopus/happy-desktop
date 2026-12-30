@@ -18,6 +18,7 @@ import {
     type QuestMissionsAvailability,
     type QuestNodeDetail,
     type QuestNodeName,
+    type QuestPostStore,
     type QuestSection,
 } from "happy-desktop-state";
 import {
@@ -165,7 +166,7 @@ function questLinkOpen(window: QuestWindow, url: string): void {
 }
 
 /** The window's names, clock, links and pictures, as every quest component asks for them. */
-function useQuestHost(window: QuestWindow): QuestHost {
+function useQuestHost(window: QuestWindow, questId: string | null = null): QuestHost {
     const { missions, session } = window;
     const minute = () => Math.floor(session.clock.get() / MINUTE) * MINUTE;
     // Nothing here says seconds, so a minute is as often as the clock is worth a render.
@@ -240,7 +241,8 @@ function useQuestHost(window: QuestWindow): QuestHost {
         onLinkOpen: window.onWebOpen,
         onFileLinkOpen: fileOpen,
         attachmentUrl: missions.attachmentUrl,
-        onAttachmentOpen: missions.media().mediaOpen,
+        onAttachmentOpen: (attachment, among) =>
+            missions.media().mediaOpen(attachment, among, questId),
         onAttachmentSave: (attachment) => attachmentSave(missions, attachment),
         onArtifactOpen: (artifactId) => window.onPageOpen(artifactUrl(artifactId)),
     };
@@ -819,7 +821,7 @@ function NodeDialog(props: {
     const { shown, window } = props;
     const { missions } = window;
     const { nodeId, postId, questId } = shown;
-    const host = useQuestHost(window);
+    const host = useQuestHost(window, questId);
     const store = missions.node(nodeId);
     const node = useStore(store);
     const modal = missions.modal();
@@ -827,10 +829,10 @@ function NodeDialog(props: {
     const post = postId === undefined ? undefined : missions.post(postId);
     const title = useSyncExternalStore(
         post?.subscribe ?? SUBSCRIBE_NONE,
-        () => post?.get().post?.title,
-        () => post?.get().post?.title,
+        () => postTitle(post),
+        () => postTitle(post),
     );
-    const drafts = useNodeDrafts(missions, nodeId, node.phase === "gone");
+    const drafts = useUnsentWords(window, nodeId, node.phase === "gone");
     const section = sections.get(nodeId) ?? "overview";
     const sectionUpdate = (next: QuestSection): void => {
         modal.sectionUpdate(nodeId, next);
@@ -855,9 +857,7 @@ function NodeDialog(props: {
             onPostLeave={postLeave}
             onRetry={store.nodeRetry}
             onSectionChange={sectionUpdate}
-            {...(postId === undefined
-                ? {}
-                : { post: { id: postId, title: title || t().quests.board.untitled } })}
+            {...(postId === undefined ? {} : { post: { id: postId, title } })}
             section={section}
         >
             {detail ? (
@@ -876,15 +876,32 @@ function NodeDialog(props: {
     );
 }
 
-/** What the reader was writing on a node, read once it is gone and cannot take it. */
-function useNodeDrafts(
-    missions: HappyAgentQuestMissions,
-    nodeId: string,
-    gone: boolean,
-): readonly string[] {
-    if (!gone) return TEXTS_NONE;
-    const board = missions.board(nodeId).get().draft;
-    return [missions.feed(nodeId).get().draft.text, board.title, board.text];
+/** What a dialog calls the post it shows. */
+function postTitle(post: QuestPostStore | undefined): string {
+    const snapshot = post?.get();
+    const words = t().quests.board;
+    return snapshot?.phase === "gone" ? words.gone : snapshot?.post?.title || words.untitled;
+}
+
+/** What the reader wrote in a node's quest that was never sent, once the node is gone and cannot take it. */
+function useUnsentWords(window: QuestWindow, nodeId: string, gone: boolean): readonly string[] {
+    const store = window.missions.words(nodeId);
+    const contents = gone ? window.session.taskContents?.() : undefined;
+    const wordsGet = () => (gone ? store.get() : undefined);
+    const unsent = useSyncExternalStore(
+        gone ? store.subscribe : SUBSCRIBE_NONE,
+        wordsGet,
+        wordsGet,
+    );
+    const unsavedGet = () => contents?.get().unsaved;
+    const unsaved = useSyncExternalStore(
+        contents?.subscribe ?? SUBSCRIBE_NONE,
+        unsavedGet,
+        unsavedGet,
+    );
+    return unsent
+        ? [...unsent.words, ...unsent.documentIds.flatMap((id) => unsaved?.get(id) ?? [])]
+        : TEXTS_NONE;
 }
 
 /** The picture or video open full size, over whatever it was opened from. */
@@ -929,16 +946,17 @@ export function HappyAgentQuestTab(props: {
 }) {
     const { questId, window } = props;
     const { missions } = window;
-    const host = useQuestHost(window);
+    const host = useQuestHost(window, questId);
     const store = missions.node(questId);
     const node = useStore(store);
+    const drafts = useUnsentWords(window, questId, node.phase === "gone");
     const tabs = missions.tabs();
     const { sections } = useStore(tabs);
     const section = sections.get(questId) ?? "overview";
     const sectionUpdate = (next: QuestSection): void => tabs.sectionUpdate(questId, next);
     const { detail } = node;
     if (!detail || node.phase === "gone")
-        return <QuestNodeState node={node} onRetry={store.nodeRetry} />;
+        return <QuestNodeState drafts={drafts} node={node} onRetry={store.nodeRetry} />;
     return (
         <QuestNodeView
             column="page"

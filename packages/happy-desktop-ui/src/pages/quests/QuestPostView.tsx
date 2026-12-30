@@ -3,6 +3,7 @@ import type {
     QuestNodeDetail,
     QuestNodeName,
     QuestPost,
+    QuestPostEditing,
     QuestPostSnapshot,
     QuestPostStore,
     QuestReplySent,
@@ -30,6 +31,7 @@ import { QuestPane } from "./QuestNodeView";
 import type { QuestHost } from "./questPresentation";
 import { QuestSendingNotice } from "./QuestSendingNotice";
 import { QuestAskControl, QuestWriter } from "./QuestWriter";
+import { QuestUnsentWords } from "./QuestUnsentWords";
 import { useCaretAtEnd } from "./useCaretAtEnd";
 
 /** What a post does to its store; the store itself fits. */
@@ -81,12 +83,16 @@ export function QuestPostView(props: {
         return (
             <QuestPane data-testid="quest-post">
                 {snapshot.phase === "gone" ? (
-                    <EmptyState
-                        action={{ label: words.back, onClick: props.onLeave }}
-                        description={t().quests.modal.goneDescription}
-                        icon="chat"
-                        title={words.gone}
-                    />
+                    <>
+                        <EmptyState
+                            action={{ label: words.back, onClick: props.onLeave }}
+                            description={t().quests.modal.goneDescription}
+                            icon="chat"
+                            size={snapshot.unsent.length === 0 ? "panel" : "inline"}
+                            title={words.gone}
+                        />
+                        <QuestUnsentWords words={snapshot.unsent} />
+                    </>
                 ) : snapshot.error ? (
                     <EmptyState
                         action={{ label: t().common.action.tryAgain, onClick: actions.postRetry }}
@@ -110,7 +116,7 @@ export function QuestPostView(props: {
         ),
         sending: grouped(snapshot.sending, (sent) => sent.draft.parentId),
     };
-    const editing = snapshot.editing?.commentId === null ? snapshot.editing : null;
+    const editing = snapshot.editing.get(null);
     return (
         <QuestPane
             data-testid="quest-post"
@@ -222,7 +228,7 @@ function QuestCommentItem(props: { tree: Tree; comment: QuestComment; depth: num
     const words = t().quests.board;
     const collapsed = snapshot.collapsed.has(comment.id);
     const replying = snapshot.replies.has(comment.id);
-    const editing = snapshot.editing?.commentId === comment.id ? snapshot.editing : null;
+    const editing = snapshot.editing.get(comment.id);
     const mine =
         comment.needs !== null && comment.resolvedAt === null && questNeedsMe(host, comment.needs);
     const below = collapsed ? countBelow(tree, comment.id) : 0;
@@ -267,7 +273,10 @@ function QuestCommentItem(props: { tree: Tree; comment: QuestComment; depth: num
             {collapsed ? null : (
                 <div className="happy-quest-comment__body">
                     {comment.deleted ? (
-                        <p className="happy-quest-comment__deleted">{words.deletedComment}</p>
+                        <>
+                            <p className="happy-quest-comment__deleted">{words.deletedComment}</p>
+                            {editing ? <QuestUnsentWords words={[editing.text]} /> : null}
+                        </>
                     ) : editing ? (
                         <QuestEditWriter actions={actions} editing={editing} host={host} />
                     ) : (
@@ -347,7 +356,7 @@ function QuestReplyWriter(props: { tree: Tree; commentId: string | null }) {
 /** A post or a comment rewritten in its own place. */
 function QuestEditWriter(props: {
     host: QuestHost;
-    editing: NonNullable<QuestPostSnapshot["editing"]>;
+    editing: QuestPostEditing;
     actions: QuestPostActions;
     titled?: boolean;
 }) {
@@ -376,9 +385,9 @@ function QuestEditWriter(props: {
                       ),
                   }
                 : {})}
-            onCancel={actions.editClose}
-            onSubmit={actions.editSubmit}
-            onTextChange={actions.editTextUpdate}
+            onCancel={() => actions.editClose(editing.commentId)}
+            onSubmit={() => actions.editSubmit(editing.commentId)}
+            onTextChange={(text) => actions.editTextUpdate(editing.commentId, text)}
             {...(editing.commentId === null ? {} : { openerId: replyButtonId(editing.commentId) })}
             placeholder={words.text}
             sendable={props.titled ? editing.title.trim() !== "" : editing.text.trim() !== ""}

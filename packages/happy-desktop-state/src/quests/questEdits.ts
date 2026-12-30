@@ -11,7 +11,7 @@ import {
     questNodeChangeWire,
     type QuestNodeChange,
 } from "./questNodeChanges.js";
-import { questNodeRead, questWireOf } from "./questNodeRead.js";
+import { questNodeRead, questWireOf, type QuestHint } from "./questNodeRead.js";
 import type { QuestNode } from "./questNodeTypes.js";
 
 /** How often one edit is sent before it is undone; the waits between double from a second. */
@@ -31,7 +31,18 @@ export type QuestEdit =
           readonly questId: string;
           readonly nodes: readonly QuestNode[];
           readonly after?: string | null;
+          /** Tells what stood in its place before it was made, by either ID. */
+          readonly known: QuestNodesKnown;
+          /** It was sent, so the server may have made it. */
+          readonly started?: true;
+          /** What the server made of it, once an event said so before the answer came. */
+          readonly committed?: ReadonlySet<string>;
       };
+
+/** The nodes there were at one moment: a map or a set of them by ID. */
+export interface QuestNodesKnown {
+    has(id: string): boolean;
+}
 
 /** An edit the server refused, or that never reached it. It is undone already. */
 export interface QuestEditFailure {
@@ -39,6 +50,9 @@ export interface QuestEditFailure {
     /** What it was about, as it was called then. */
     readonly title: string;
     readonly error: UserError;
+    readonly questId: string;
+    /** What of it the reader wrote themself. */
+    readonly words: readonly string[];
 }
 
 export interface QuestEditsListener {
@@ -72,12 +86,23 @@ export interface QuestEdits {
         send: (mutationId: string) => Promise<readonly QuestNode[]>,
         failed: (error: UserError) => void,
     ): void;
-    questCreate(node: QuestNode): void;
-    missionCreate(node: QuestNode): void;
-    tasksCreate(nodes: readonly QuestNode[]): void;
+    /** `known` are the quests there are, and the nodes in the quest for the other two. */
+    questCreate(node: QuestNode, known: QuestNodesKnown): void;
+    missionCreate(node: QuestNode, known: QuestNodesKnown): void;
+    tasksCreate(nodes: readonly QuestNode[], known: QuestNodesKnown): void;
+    /** An event, which may be about a create still waiting for its answer. */
+    heard(hint: QuestHint): void;
+    /** The reader lost a quest: what they changed there goes, but for words of their own. */
+    questForget(questId: string): void;
+    /** Keeps the words of a change that has no node to go to any more. */
+    wordsKeep(questId: string, change: QuestNodeChange): void;
+    /** The reader's own words about a quest that never reached the server. */
+    wordsUnsent(questId: string): readonly string[];
     failureDismiss(id: string): void;
     /** The server's ID of a node made here, once it has one. */
     idOf(id: string): string;
+    /** Whether a node of the server's is known to be one made here. */
+    madeHere(id: string): boolean;
     /** What a node made here was first keyed by, so its row stays the same row. */
     keyOf(id: string): string;
     [Symbol.dispose](): void;
@@ -102,6 +127,18 @@ export function questRefusal(error: unknown): UserError {
     }
     return happyAgentUserError(error);
 }
+
+/** What a reader wrote in a change, whatever field it was for. */
+export function questChangeWords(change: QuestNodeChange): readonly string[] {
+    return [
+        change.title,
+        change.blockedReason,
+        ...Object.values(change.fields ?? {}).flat(),
+    ].filter((value): value is string => typeof value === "string" && value.trim() !== "");
+}
+
+const editWords = (edit: QuestEdit): readonly string[] =>
+    edit.kind === "create" ? edit.nodes.map((node) => node.title) : questChangeWords(edit.change);
 
 /** Whether sending the same request again may be answered. */
 function retriable(error: unknown): boolean {
@@ -178,10 +215,14 @@ export function questEditsCreate(deps: {
         if (sending || !job || life.signal.aborted) return;
         sending = true;
         job.started = true;
+        if (job.edit.kind === "create") {
+            job.edit = { ...job.edit, started: true };
+            pendingSet(jobs);
+        }
         void questWrite(life.signal, () => job.send(job.id, job.edit))
             .then(
                 (nodes) => {
-                    if (life.signal.aborted) return;
+                    if (life.signal.aborted || !jobs.includes(job)) return;
                     if (job.edit.kind === "create")
                         job.edit.nodes.forEach((made, index) => {
                             const node = nodes[index];
@@ -193,16 +234,38 @@ export function questEditsCreate(deps: {
                     for (const listener of listeners) listener.settled(job.edit, nodes);
                 },
                 (error: unknown) => {
-                    if (life.signal.aborted) return;
+                    if (life.signal.aborted || !jobs.includes(job)) return;
                     const refusal = questRefusal(error);
                     let left = jobs.filter((other) => other !== job);
+                    if (job.edit.kind === "create" && job.edit.committed) {
+                        // Its answer never came, but the event did: it was made.
+                        const [first] = job.edit.nodes;
+                        const [only, ...more] = job.edit.committed;
+                        if (first && only !== undefined && more.length === 0) {
+                            serverIds.set(first.id, only);
+                            madeIds.set(only, first.id);
+                        } else for (const id of job.edit.committed) madeIds.set(id, id);
+                        pendingSet(left);
+                        for (const listener of listeners) listener.settled(job.edit, []);
+                        return;
+                    }
                     if (job.edit.kind === "create") {
                         const made = new Set(job.edit.nodes.map((node) => node.id));
                         left = left.filter((other) => !dependsOn(other.edit, made));
                     }
                     pendingSet(left);
                     if (job.failed) job.failed(refusal);
-                    else failures = [...failures, { id: job.id, title: job.title, error: refusal }];
+                    else
+                        failures = [
+                            ...failures,
+                            {
+                                id: job.id,
+                                title: job.title,
+                                error: refusal,
+                                questId: idOf(job.edit.questId),
+                                words: editWords(job.edit),
+                            },
+                        ];
                     changed();
                 },
             )
@@ -273,9 +336,9 @@ export function questEditsCreate(deps: {
                 failed,
             });
         },
-        questCreate(node) {
+        questCreate(node, known) {
             add({
-                edit: { kind: "create", questId: node.id, nodes: [node], after: null },
+                edit: { kind: "create", questId: node.id, nodes: [node], after: null, known },
                 title: node.title,
                 async send(mutationId) {
                     const answer = await deps.request("POST", "v0/quests", {
@@ -286,9 +349,9 @@ export function questEditsCreate(deps: {
                 },
             });
         },
-        missionCreate(node) {
+        missionCreate(node, known) {
             add({
-                edit: { kind: "create", questId: node.questId, nodes: [node] },
+                edit: { kind: "create", questId: node.questId, nodes: [node], known },
                 title: node.title,
                 async send(mutationId) {
                     const answer = await deps.request(
@@ -300,12 +363,12 @@ export function questEditsCreate(deps: {
                 },
             });
         },
-        tasksCreate(nodes) {
+        tasksCreate(nodes, known) {
             const first = nodes[0];
             if (!first || first.missionId === null) return;
             const missionId = first.missionId;
             add({
-                edit: { kind: "create", questId: first.questId, nodes },
+                edit: { kind: "create", questId: first.questId, nodes, known },
                 title: first.title,
                 async send(mutationId) {
                     const answer = await deps.request(
@@ -319,6 +382,70 @@ export function questEditsCreate(deps: {
                 },
             });
         },
+        heard(hint) {
+            const job =
+                hint.mutationId === null
+                    ? undefined
+                    : jobs.find((other) => other.id === hint.mutationId);
+            if (job?.edit.kind !== "create" || job.edit.committed) return;
+            const { edit } = job;
+            const ids =
+                edit.nodes[0]?.kind === "quest"
+                    ? hint.questId === null
+                        ? []
+                        : [hint.questId]
+                    : (hint.nodeIds ?? []).filter(
+                          (id) => id !== hint.questId && !edit.known.has(id),
+                      );
+            if (ids.length === 0) return;
+            job.edit = { ...edit, committed: new Set(ids) };
+            pendingSet(jobs);
+            changed();
+        },
+        questForget(questId) {
+            const own = (id: string): boolean => idOf(id) === questId;
+            const error = new UserError(t().quests.refusal.gone, "not_found");
+            const gone = jobs.filter((job) => own(job.edit.questId));
+            // One sent through a composer is the composer's to answer for.
+            pendingSet(jobs.filter((job) => !gone.includes(job) || job.failed !== undefined));
+            failures = [
+                ...failures,
+                ...gone
+                    .filter((job) => job.failed === undefined)
+                    .map((job) => ({
+                        id: job.id,
+                        title: job.title,
+                        error,
+                        questId,
+                        words: editWords(job.edit),
+                    })),
+            ].flatMap((failure) =>
+                !own(failure.questId)
+                    ? [failure]
+                    : failure.words.length === 0
+                      ? []
+                      : // Named by what the reader wrote, not by what the server called it.
+                        [{ ...failure, title: failure.words.join(" · ") }],
+            );
+            changed();
+        },
+        wordsKeep(questId, change) {
+            const words = questChangeWords(change);
+            if (words.length === 0) return;
+            failures = [
+                ...failures,
+                {
+                    id: deps.idCreate(),
+                    title: words.join(" · "),
+                    error: new UserError(t().quests.refusal.gone, "not_found"),
+                    questId,
+                    words,
+                },
+            ];
+            changed();
+        },
+        wordsUnsent: (questId) =>
+            failures.flatMap((failure) => (failure.questId === questId ? failure.words : [])),
         failureDismiss(id) {
             const left = failures.filter((failure) => failure.id !== id);
             if (left.length === failures.length) return;
@@ -326,6 +453,7 @@ export function questEditsCreate(deps: {
             changed();
         },
         idOf,
+        madeHere: (id) => madeIds.has(id),
         keyOf: (id) => madeIds.get(id) ?? id,
         [Symbol.dispose]() {
             life.abort();

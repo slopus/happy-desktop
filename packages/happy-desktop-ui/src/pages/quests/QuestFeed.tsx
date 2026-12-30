@@ -33,7 +33,6 @@ import {
     QuestFieldControl,
     questFieldEditable,
     QuestFieldEditor,
-    questFieldIsStatus,
     questFieldsIn,
     type QuestEntityPick,
 } from "./QuestFields";
@@ -148,12 +147,11 @@ function QuestUpdateWriter(props: QuestFeedProps) {
     const words = t().quests.feed;
     // The node as it will be, so a changed field shows and opens with its new value.
     const next = questNodeChanged(node, draft.change);
-    const fields = questFieldsIn(view, "detail");
-    const status = view.fields.find(questFieldIsStatus);
-    const listed = (status && !fields.includes(status) ? [status, ...fields] : fields).filter(
-        (field) => questFieldEditable(node, field, props.entityPicker !== undefined),
+    const listed = questFieldsIn(view, "detail").filter((field) =>
+        questFieldEditable(node, field, props.entityPicker !== undefined),
     );
-    const changed = listed.filter((field) => questChangeHas(draft.change, field));
+    // Also one its view has turned off since: it is still sent, unless taken out.
+    const changed = view.fields.filter((field) => questChangeHas(draft.change, field));
     const change = (more: Parameters<typeof questNodeChangeMerge>[1]): void =>
         actions.draftChangeUpdate(questNodeChangeMerge(draft.change, more));
     return (

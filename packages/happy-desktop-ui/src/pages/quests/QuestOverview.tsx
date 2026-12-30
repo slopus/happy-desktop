@@ -13,7 +13,6 @@ import { PersonOpenButton } from "../../PersonOpen";
 import {
     questBlockedVisible,
     QuestFieldControl,
-    questFieldIsStatus,
     questFieldsIn,
     type QuestEntityPick,
 } from "./QuestFields";
@@ -58,10 +57,7 @@ export function QuestOverview(props: QuestOverviewProps) {
     const { node } = detail;
     const view = detail.view[node.kind];
     const words = t().quests;
-    const fields = questFieldsIn(view, "detail").filter(
-        (field) => !questFieldIsStatus(field) && questBlockedVisible(node, field),
-    );
-    const status = view.fields.find(questFieldIsStatus);
+    const fields = questFieldsIn(view, "detail").filter(questBlockedVisible.bind(null, node));
     const control = (field: QuestFieldView): ReactNode => (
         <QuestFieldControl
             entityPicker={props.entityPicker}
@@ -119,7 +115,7 @@ export function QuestOverview(props: QuestOverviewProps) {
                 </div>
                 <aside className="happy-quest-overview__side">
                     <dl className="happy-quest-overview__fields">
-                        {(status ? [status, ...fields] : fields).map((field) => (
+                        {fields.map((field) => (
                             <div className="happy-quest-overview__field" key={field.predicate}>
                                 <dt className="happy-quest-overview__label">{field.label}</dt>
                                 <dd className="happy-quest-overview__value">{control(field)}</dd>

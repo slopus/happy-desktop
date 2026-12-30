@@ -6,6 +6,7 @@ import {
 import { deepEqual, happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
+import type { QuestAccess } from "./questAccess.js";
 import { questRefusal, questWrite, type QuestEditFailure, type QuestEdits } from "./questEdits.js";
 import { questFollowCreate, questSubscribers } from "./questFollow.js";
 import { questNodeChanged, type QuestNodeChange } from "./questNodeChanges.js";
@@ -15,8 +16,13 @@ import type { QuestNode, QuestNodeDetail } from "./questNodeTypes.js";
 export interface QuestNodeSnapshot {
     /** `gone` once the server says the reader has no such node: deleted, or not theirs to see. */
     readonly phase: "loading" | "ready" | "gone";
-    /** Its page with the reader's own edits; what was last read stays through a failure. */
+    /**
+     * Its page with the reader's own edits. What was last read stays through a
+     * failure, and goes with the node: nothing of one the reader may not see is kept.
+     */
     readonly detail: QuestNodeDetail | null;
+    /** The IDs of its documents, which outlast it: what the reader wrote in them may be unsent. */
+    readonly documentIds: readonly string[];
     readonly error: UserError | null;
     readonly offline: boolean;
     readonly failures: readonly QuestEditFailure[];
@@ -45,10 +51,11 @@ export function questNodeStoreCreate(deps: {
     readonly sync: HappyAgentSync;
     readonly endpoint: string;
     readonly edits: QuestEdits;
+    readonly access: QuestAccess;
     readonly idCreate: () => string;
     readonly nodeId: string;
 }): QuestNodeStore {
-    const { edits } = deps;
+    const { access, edits } = deps;
     const id = (): string => edits.idOf(deps.nodeId);
     const path = (): string => `v0/quest-nodes/${encodeURIComponent(id())}`;
     const life = new AbortController();
@@ -58,6 +65,7 @@ export function questNodeStoreCreate(deps: {
     let snapshot: QuestNodeSnapshot = {
         phase: "loading",
         detail: null,
+        documentIds: [],
         error: null,
         offline: false,
         failures: edits.failures(),
@@ -97,20 +105,39 @@ export function questNodeStoreCreate(deps: {
     const derive = (next: Partial<QuestNodeSnapshot> = {}): void =>
         publish({ ...next, detail: edited(), failures: edits.failures() });
 
+    const questId = (): string | null => access.questOf(deps.nodeId);
+    /** Lets go of all the server said about it. */
+    const forget = (phase: "loading" | "gone"): void => {
+        held = null;
+        clock += 1;
+        publish({
+            phase,
+            detail: null,
+            error: null,
+            failures: edits.failures(),
+            workflowChanging: false,
+            workflowFailure: null,
+        });
+    };
+
     const follow = questFollowCreate({
         sync: deps.sync,
         concerns: (hint) =>
-            hint.questId === null || held === null || hint.questId === held.node.questId,
+            hint.questId === null || questId() === null || hint.questId === questId(),
         connected: (connected) => publish({ offline: !connected }),
         async read(signal) {
             const at = clock;
+            const mark = access.mark();
             let answer: unknown;
             try {
                 answer = await deps.request("GET", path(), undefined, undefined, signal);
             } catch (error) {
                 if (signal.aborted) return "done";
                 if (error instanceof HappyCloudRequestRefusal && error.status === 404) {
-                    publish({ phase: "gone", error: null });
+                    forget("gone");
+                    const own = questId();
+                    if (own === id()) access.lost(own);
+                    else if (own !== null) access.check(own);
                     return "done";
                 }
                 publish({ error: happyAgentUserError(error) });
@@ -122,17 +149,35 @@ export function questNodeStoreCreate(deps: {
                 publish({ error: new UserError(t().quests.unreadable) });
                 return "retry";
             }
+            // Asked for before the quest went: it was already dropped.
+            if (!access.adopts(detail.node.questId, mark)) return "done";
+            access.nodeKnown(detail.node.id, detail.node.questId);
             if (clock !== at) {
                 // The reader's own change was answered meanwhile, and is newer.
                 follow.readSoon();
                 if (held) return "done";
             }
             held = detail;
-            derive({ phase: "ready", error: null });
+            const documentIds = [detail.documentId, detail.workflowDocumentId].filter(
+                (documentId) => documentId !== null,
+            );
+            derive({
+                phase: "ready",
+                error: null,
+                documentIds: deepEqual(documentIds, snapshot.documentIds)
+                    ? snapshot.documentIds
+                    : documentIds,
+            });
             return "done";
         },
     });
-    const subscribers = questSubscribers(follow);
+    const subscribers = questSubscribers(follow, access);
+    const holdStop = access.hold({
+        questId,
+        followed: subscribers.active,
+        forget: (gone) => forget(gone ? "gone" : "loading"),
+        documentIds: () => snapshot.documentIds,
+    });
     const editsStop = edits.listen({
         changed: () => derive(),
         settled(_edit, nodes) {
@@ -172,7 +217,10 @@ export function questNodeStoreCreate(deps: {
             follow.readNow();
         },
         nodeChange(change) {
+            const own = questId();
             if (held) edits.nodeChange(edited()?.node ?? held.node, change);
+            // Written in a field that went with the node: its words are kept to be copied.
+            else if (own !== null) edits.wordsKeep(own, change);
         },
         workflowStart: () =>
             workflow(async (mutationId) => {
@@ -196,6 +244,7 @@ export function questNodeStoreCreate(deps: {
         [Symbol.dispose]() {
             life.abort();
             editsStop();
+            holdStop();
             subscribers.dispose();
         },
     };

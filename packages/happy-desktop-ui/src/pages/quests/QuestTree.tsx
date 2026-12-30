@@ -1,4 +1,3 @@
-import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import {
     questNodeMade,
     type QuestCreating,
@@ -15,6 +14,7 @@ import { formatNumber, t } from "happy-desktop-i18n";
 import {
     memo,
     useCallback,
+    useDeferredValue,
     useLayoutEffect,
     useId,
     useRef,
@@ -53,12 +53,14 @@ import {
     questDragOf,
     questDragRows,
     questDropNearest,
+    questFieldsHeld,
     questRowLanes,
     questTreeHead,
     questTreeHeaded,
     questTreeShape,
     type QuestDrag,
     type QuestDropSlot,
+    type QuestFieldsHeld,
     type QuestTreeNodeRow,
     type QuestTreeShape,
 } from "./questTreeLayout";
@@ -107,6 +109,10 @@ const EDGE_SPEED = 14;
 const OWN_ACT_MS = 250;
 /** The rows' own height until the list has been measured, for a fixture's first frame. */
 const VIEWPORT_FIRST = 640;
+/** Rows drawn beyond each edge of what is in sight. */
+const OVERSCAN = 10;
+/** Between the names over the lanes, as between the lanes. */
+const HEAD_GAP = 8;
 
 const CHILD_KIND: Partial<Record<QuestNodeKind, QuestNodeKind>> = {
     quest: "mission",
@@ -147,6 +153,7 @@ const QuestTreeRowView = memo(function QuestTreeRowView(props: {
     deepest: number;
     levels: boolean;
     width: number;
+    held: QuestFieldsHeld;
     active: boolean;
     open: boolean;
     renaming: string | undefined;
@@ -161,6 +168,7 @@ const QuestTreeRowView = memo(function QuestTreeRowView(props: {
         row.views,
         { depth: props.deepest, progress: props.levels },
         props.width,
+        props.held,
     );
     const words = t().quests.action;
     const tabIndex = props.active ? 0 : -1;
@@ -284,12 +292,12 @@ const QuestTreeRowView = memo(function QuestTreeRowView(props: {
                     {/* A task has none of its own, and one with no tasks yet has none to show. */}
                     {progress === undefined || progress.total === 0 ? null : (
                         <>
+                            <QuestProgressBar progress={progress} />
                             {lanes.progress === "full" ? (
-                                <QuestProgressBar progress={progress} />
+                                <span aria-hidden="true">
+                                    {formatNumber(progress.done)}/{formatNumber(progress.total)}
+                                </span>
                             ) : null}
-                            <span aria-hidden={lanes.progress === "full" ? "true" : undefined}>
-                                {formatNumber(progress.done)}/{formatNumber(progress.total)}
-                            </span>
                         </>
                     )}
                 </span>
@@ -408,7 +416,11 @@ interface QuestMenuAt {
  * does moves rows in one glide.
  */
 export function QuestTree(props: QuestTreeProps) {
-    const { actions, host, tree } = props;
+    const { actions, host } = props;
+    const late = useDeferredValue(props.tree);
+    // A filter answers in the background, so the next key never waits for the
+    // rows of the last one; every other change is drawn at once.
+    const tree = late.filter === props.tree.filter ? props.tree : late;
     const [menu, setMenu] = useState<QuestMenuAt>();
     const handlers: QuestRowHandlers = {
         fold: actions.nodeFoldUpdate,
@@ -437,6 +449,7 @@ export function QuestTree(props: QuestTreeProps) {
                 label={props.label}
                 onOpen={props.onOpen}
                 openId={props.openId ?? null}
+                quests={tree.quests}
                 renaming={tree.renaming}
                 rows={tree.rows}
             />
@@ -600,11 +613,25 @@ interface QuestDragging {
     readonly offset: number;
 }
 
+/** The rows in sight: the first of them, and how many fit. */
+interface QuestSight {
+    readonly first: number;
+    readonly fit: number;
+}
+
+const sightOf = (top: number, height: number): QuestSight => ({
+    first: Math.max(0, Math.floor(top / QUEST_ROW_PITCH)),
+    fit: Math.ceil(height / QUEST_ROW_PITCH) + 1,
+});
+
+const FIELDS_NONE: QuestFieldsHeld = new Set();
+
 const rowTranslate = (top: number): string => `translateY(${String(top)}px)`;
 
 /** The rows' scrolled column: which are drawn, where the keyboard is, and the drag. */
 function QuestTreeList(props: {
     rows: readonly QuestTreeRow[];
+    quests: ReadonlyMap<string, QuestTreeQuest>;
     host: QuestHost;
     actions: QuestTreeActions;
     handlers: QuestRowHandlers;
@@ -622,6 +649,11 @@ function QuestTreeList(props: {
     const scroller = useRef<HTMLDivElement>(null);
     const list = useRef<HTMLDivElement | null>(null);
     const [width, setWidth] = useState(0);
+    const [sight, setSight] = useState(() => sightOf(0, VIEWPORT_FIRST));
+    /** Where the rows were last scrolled to, kept so that no commit has to measure it. */
+    const scrolled = useRef(0);
+    const [pointed, setPointed] = useState(false);
+    const [held, setHeld] = useState(() => questFieldsHeld(props.quests, FIELDS_NONE));
     /** The row the keyboard was last on, and where, for when it leaves the tree. */
     const [focused, setFocused] = useState<{ readonly key: string; readonly index: number }>();
     const [dragging, setDragging] = useState<QuestDragging>();
@@ -637,9 +669,13 @@ function QuestTreeList(props: {
     const settled = useRef<{
         rows: readonly QuestTreeRow[];
         filter: QuestTreeFilter;
-        scrollTop: number;
         openId: string | null;
-    }>({ rows: props.rows, filter: props.filter, scrollTop: 0, openId: props.openId });
+    }>({ rows: props.rows, filter: props.filter, openId: props.openId });
+
+    // A field someone gives its first value may ask for a lane of its own, which
+    // moves the others: it waits while the pointer is over the rows.
+    const heldNow = questFieldsHeld(props.quests, held);
+    if (heldNow !== held && !pointed && !dragging) setHeld(heldNow);
 
     const rows = dragging ? questDragRows(dragging.drag, dragging.slot) : props.rows;
     const indexOf = (key: string): number => rows.findIndex((row) => row.key === key);
@@ -658,33 +694,24 @@ function QuestTreeList(props: {
     })();
     const activeKey = rows[activeIndex]?.key;
     const shape: QuestTreeShape = questTreeShape(rows);
-    const headHeight = questTreeHeaded(rows, shape, width) ? QUEST_HEAD_HEIGHT : 0;
+    const headHeight = questTreeHeaded(rows, shape, width, held) ? QUEST_HEAD_HEIGHT : 0;
     const createIndex = props.creating ? rows.findIndex((row) => row.type === "create") : -1;
 
-    // TanStack Virtual deliberately owns mutable measurement functions. Keep
-    // this leaf outside compiler memoization; the rows it draws are memoized.
-    // Rows are keyed here and never measured, so it is given no key of its own:
-    // a new `getItemKey` would have it place every row again on every render.
-    // eslint-disable-next-line react-hooks/incompatible-library
-    const virtualizer = useVirtualizer({
-        count: rows.length,
-        estimateSize: () => QUEST_ROW_HEIGHT,
-        gap: QUEST_ROW_GAP,
-        getScrollElement: () => scroller.current,
-        initialRect: { width: 0, height: VIEWPORT_FIRST },
-        overscan: 10,
-        // The rows holding the tab stop, a title being written, and a drag stay
-        // drawn wherever the list is scrolled to.
-        rangeExtractor: (range) => {
-            const drawn = new Set(defaultRangeExtractor(range));
-            for (const index of [activeIndex, createIndex, dragging?.slot.index ?? -1])
-                if (index >= 0) drawn.add(index);
-            return [...drawn].sort((left, right) => left - right);
-        },
-        scrollMargin: headHeight,
-        scrollPaddingStart: headHeight,
-        useFlushSync: false,
-    });
+    // Every row is one height, so which are in sight is a division, and opening
+    // a quest costs its rows rather than a measurement for every row there is.
+    const first = Math.min(sight.first, Math.max(0, rows.length - sight.fit));
+    const inSight = new Set<number>();
+    for (
+        let index = Math.max(0, first - OVERSCAN);
+        index < Math.min(rows.length, first + sight.fit + OVERSCAN);
+        index += 1
+    )
+        inSight.add(index);
+    // The rows holding the tab stop, a title being written, and a drag stay
+    // drawn wherever the list is scrolled to.
+    for (const index of [activeIndex, createIndex, dragging?.slot.index ?? -1])
+        if (index >= 0) inSight.add(index);
+    const drawn = [...inSight].sort((left, right) => left - right);
 
     const ownAct = (): void => {
         ownActAt.current = performance.now();
@@ -697,10 +724,18 @@ function QuestTreeList(props: {
         const row = rows[index];
         if (!row) return;
         setFocused({ key: row.key, index });
-        const drawn = rowElement(row.key);
-        virtualizer.scrollToIndex(index, { align: "auto" });
-        if (drawn) {
-            drawn.focus({ preventScroll: true });
+        const element = rowElement(row.key);
+        const port = scroller.current;
+        if (port) {
+            // Clear of the lanes' names, which stay over the top of the rows.
+            const top = index * QUEST_ROW_PITCH;
+            const bottom = headHeight + top + QUEST_ROW_HEIGHT;
+            if (top < port.scrollTop) port.scrollTop = top;
+            else if (bottom > port.scrollTop + port.clientHeight)
+                port.scrollTop = bottom - port.clientHeight;
+        }
+        if (element) {
+            element.focus({ preventScroll: true });
             return;
         }
         pendingFocus.current = row.key;
@@ -719,6 +754,23 @@ function QuestTreeList(props: {
         )
             row.focus({ preventScroll: true });
     }, []);
+    const portAttach = useCallback((port: HTMLDivElement | null) => {
+        scroller.current = port;
+        if (!port) return undefined;
+        const read = (): void => {
+            scrolled.current = port.scrollTop;
+            const next = sightOf(port.scrollTop, port.clientHeight);
+            setSight((now) => (now.first === next.first && now.fit === next.fit ? now : next));
+        };
+        port.addEventListener("scroll", read, { passive: true });
+        const observer = new ResizeObserver(read);
+        observer.observe(port);
+        return () => {
+            port.removeEventListener("scroll", read);
+            observer.disconnect();
+            scroller.current = null;
+        };
+    }, []);
     const listAttach = useCallback((element: HTMLDivElement | null) => {
         list.current = element;
         if (!element) return undefined;
@@ -735,7 +787,6 @@ function QuestTreeList(props: {
         settled.current = {
             rows: props.rows,
             filter: props.filter,
-            scrollTop: port?.scrollTop ?? 0,
             openId: props.openId,
         };
         if (!port) return;
@@ -764,10 +815,10 @@ function QuestTreeList(props: {
             port.scrollTop = 0;
             return;
         }
-        if (performance.now() - ownActAt.current < OWN_ACT_MS || port.scrollTop === 0) return;
+        if (performance.now() - ownActAt.current < OWN_ACT_MS || scrolled.current === 0) return;
         // Someone else changed the rows: the one the reader is on, or the first
         // on screen, stays exactly where it is.
-        const top = before.scrollTop - headHeight;
+        const top = scrolled.current - headHeight;
         const from = Math.max(0, Math.floor(top / QUEST_ROW_PITCH));
         const to = Math.ceil((top + port.clientHeight) / QUEST_ROW_PITCH);
         const seen = before.rows.slice(from, to);
@@ -781,7 +832,7 @@ function QuestTreeList(props: {
         if (shift === 0) return;
         listHold(list.current);
         port.scrollTop += shift;
-        settled.current.scrollTop = port.scrollTop;
+        scrolled.current = port.scrollTop;
     });
 
     /* ---- Dragging --------------------------------------------------------- */
@@ -983,11 +1034,11 @@ function QuestTreeList(props: {
     const movedRow =
         moved === "" ? undefined : rows.find((row) => isNode(row) && row.node.id === moved);
     const height = Math.max(0, rows.length * QUEST_ROW_PITCH - QUEST_ROW_GAP);
-    const drawn = virtualizer.getVirtualItems();
     const head = questTreeHead(
-        drawn.flatMap((item) => rows[item.index] ?? []),
+        drawn.flatMap((index) => rows[index] ?? []),
         shape,
         width,
+        held,
     );
     return (
         <ScrollArea
@@ -997,7 +1048,7 @@ function QuestTreeList(props: {
             data-testid={props["data-testid"]}
             viewportClassName="happy-quest-tree__viewport"
             viewportProps={{ tabIndex: -1 }}
-            viewportRef={scroller}
+            viewportRef={portAttach}
         >
             <div className="happy-quest-tree__content">
                 {headHeight > 0 ? (
@@ -1013,7 +1064,22 @@ function QuestTreeList(props: {
                                 {lane.name}
                             </span>
                         ))}
-                        <span style={{ width: head.after }} />
+                        {head.progress === 0 ? null : (
+                            <span
+                                className="happy-quest-tree__head-name"
+                                style={{ width: head.progress }}
+                                title={t().quests.progress.label}
+                            >
+                                {t().quests.progress.label}
+                            </span>
+                        )}
+                        <span
+                            style={{
+                                width:
+                                    head.after -
+                                    (head.progress === 0 ? 0 : head.progress + HEAD_GAP),
+                            }}
+                        />
                     </div>
                 ) : null}
                 <div
@@ -1074,6 +1140,8 @@ function QuestTreeList(props: {
                     onLostPointerCapture={() => dragEnd(true)}
                     onPointerCancel={() => dragEnd(false)}
                     onPointerDown={pointerDown}
+                    onPointerEnter={() => setPointed(true)}
+                    onPointerLeave={() => setPointed(false)}
                     onPointerMove={pointerMove}
                     onPointerUp={() => {
                         if (press.current?.drag) dragEnd(true);
@@ -1089,20 +1157,20 @@ function QuestTreeList(props: {
                     {dragging ? (
                         <span hidden ref={escapeLayerRef("bar", () => dragEnd(false))} />
                     ) : null}
-                    {drawn.map((item) => {
-                        const row = rows[item.index];
+                    {drawn.map((index) => {
+                        const row = rows[index];
                         if (!row) return null;
-                        const held = dragging !== undefined && row === dragging.drag.row;
+                        const lifted = dragging !== undefined && row === dragging.drag.row;
                         return (
                             <div
                                 className="happy-quest-tree__slot"
-                                data-held={held ? "" : undefined}
+                                data-held={lifted ? "" : undefined}
                                 key={row.key}
                                 ref={rowAttach}
                                 role="presentation"
                                 style={{
                                     transform: rowTranslate(
-                                        held ? dragging.offset : item.index * QUEST_ROW_PITCH,
+                                        lifted ? dragging.offset : index * QUEST_ROW_PITCH,
                                     ),
                                 }}
                             >
@@ -1130,6 +1198,7 @@ function QuestTreeList(props: {
                                         }
                                         row={row}
                                         width={width}
+                                        held={held}
                                     />
                                 )}
                             </div>

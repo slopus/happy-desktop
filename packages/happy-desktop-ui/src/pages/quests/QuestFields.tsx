@@ -4,9 +4,14 @@ import {
     QUEST_PREDICATE_DUE,
     QUEST_PREDICATE_OWNER,
     QUEST_PREDICATE_STATUS,
+    questFieldList,
+    questOptionValue,
+    questScalarKey,
+    questValueToggle,
     type HappyMessagingPerson,
     type QuestActorRef,
     type QuestFieldLink,
+    type QuestFieldScalar,
     type QuestFieldValue,
     type QuestFieldView,
     type QuestKindView,
@@ -25,20 +30,18 @@ import { SearchField } from "../../TitleBar";
 import { initialsOf } from "../surfaces/surfacePresentation";
 import {
     questActorName,
-    questDateParse,
-    questDateText,
     questFieldActors,
     questFieldActorsChange,
-    questFieldEditText,
     questFieldEmpty,
-    questFieldList,
+    questFieldOfDates,
     questFieldOfOne,
     questFieldOfPeople,
-    questFieldParse,
     questFieldScalarText,
     questFieldText,
     questFieldValueChange,
     questFieldValueOf,
+    questScalarParse,
+    questScalarText,
 } from "./questFieldValues";
 import {
     QuestFace,
@@ -47,6 +50,7 @@ import {
     questStatusOf,
     type QuestHost,
 } from "./questPresentation";
+import { QuestDateInput, QuestValuesEditor } from "./QuestValuesEditor";
 
 /** How many faces a row shows before the rest become a count. */
 const FACES_MOST = 2;
@@ -142,8 +146,8 @@ export function QuestFieldValueView(props: {
                     <span
                         className="happy-quest-badge"
                         data-tone={
-                            field.options?.find((option) => option.value === String(value))?.tone ??
-                            "neutral"
+                            field.options?.find((option) => option.value === questScalarKey(value))
+                                ?.tone ?? "neutral"
                         }
                         key={index}
                     >
@@ -432,28 +436,46 @@ const workersOf = (
     return [...agents].map(([id, name]) => ({ id, name }));
 };
 
-/** What is behind a status that is blocked: who it waits for, and for what. */
+/** Who and what a blocked node waits for: those of the two its view has, by the names it gives them. */
+const blockedFields = (view: QuestKindView): readonly QuestFieldView[] =>
+    view.fields.filter(
+        (field) =>
+            field.enabled &&
+            (field.predicate === QUEST_PREDICATE_BLOCKED_ON ||
+                field.predicate === QUEST_PREDICATE_BLOCKED_REASON),
+    );
+
 function QuestBlockedEditor(props: Omit<QuestFieldEditing, "field"> & { close: () => void }) {
-    const words = t().quests.field;
     const { host, node } = props;
     return (
         <div className="happy-quest-editor__section">
-            <h3 className="happy-quest-editor__heading">{words.blockedReasonAsk}</h3>
-            <QuestTextEditor
-                close={props.close}
-                label={words.blockedReason}
-                onCommit={(text) => props.onChange({ blockedReason: text.trim() || null })}
-                placeholder={words.blockedReason}
-                value={node.blockedReason ?? ""}
-                waits
-            />
-            <h3 className="happy-quest-editor__heading">{words.blockedOn}</h3>
-            <QuestPeopleChoices
-                host={host}
-                label={words.blockedOn}
-                onPick={(actors) => props.onChange({ blockedOn: actors.map((actor) => actor.id) })}
-                selected={node.blockedOn.map((id) => ({ kind: "user", id }))}
-            />
+            {blockedFields(props.view).map((field) => (
+                <div className="happy-quest-editor__part" key={field.predicate}>
+                    <h3 className="happy-quest-editor__heading">{field.label}</h3>
+                    {field.predicate === QUEST_PREDICATE_BLOCKED_ON ? (
+                        <QuestPeopleChoices
+                            host={host}
+                            label={field.label}
+                            onPick={(actors) =>
+                                props.onChange({ blockedOn: actors.map((actor) => actor.id) })
+                            }
+                            selected={node.blockedOn.map((id) => ({ kind: "user", id }))}
+                        />
+                    ) : (
+                        <QuestTextEditor
+                            close={props.close}
+                            label={field.label}
+                            multiline={node.blockedReason?.includes("\n") === true}
+                            onCommit={(text) =>
+                                props.onChange({ blockedReason: text.trim() || null })
+                            }
+                            placeholder={field.label}
+                            value={node.blockedReason ?? ""}
+                            waits
+                        />
+                    )}
+                </div>
+            ))}
         </div>
     );
 }
@@ -463,9 +485,12 @@ export function QuestStatusEditor(
     props: Omit<QuestFieldEditing, "field" | "entityPicker"> & { close: () => void },
 ) {
     const { node, view } = props;
+    const blocked = blockedFields(view).length > 0;
     return (
         <>
-            <QuestChoices label={t().quests.field.status}>
+            <QuestChoices
+                label={view.fields.find(questFieldIsStatus)?.label ?? t().quests.field.status}
+            >
                 {questStatusesOffered(view).map((status) => (
                     <QuestChoice
                         checked={status.id === node.status}
@@ -479,12 +504,12 @@ export function QuestStatusEditor(
                                     status: { id: status.id, category: status.category },
                                 });
                             // Blocked asks at once who it waits for.
-                            if (status.category !== "blocked") props.close();
+                            if (status.category !== "blocked" || !blocked) props.close();
                         }}
                     />
                 ))}
             </QuestChoices>
-            {node.category === "blocked" ? <QuestBlockedEditor {...props} /> : null}
+            {node.category === "blocked" && blocked ? <QuestBlockedEditor {...props} /> : null}
         </>
     );
 }
@@ -509,7 +534,7 @@ export function QuestFieldEditor(props: QuestFieldEditing & { close: () => void 
                 host={host}
                 label={field.label}
                 onPick={(actors) => {
-                    props.onChange(questFieldActorsChange(field, actors, host));
+                    props.onChange(questFieldActorsChange(node, field, actors, host));
                     if (single) close();
                 }}
                 selected={questFieldActors(node, field)}
@@ -517,32 +542,37 @@ export function QuestFieldEditor(props: QuestFieldEditing & { close: () => void 
             />
         );
     if (field.options) {
-        const held = questFieldList(value).map(String);
+        const held = questFieldList(value);
+        const offered = new Set(field.options.map((option) => option.value));
+        /** Choosing one it has takes it back, as Clear does. */
+        const toggle = (one: QuestFieldScalar): void => {
+            set(questValueToggle(!single, held, one));
+            if (single) close();
+        };
         return (
             <QuestChoices label={field.label}>
                 {field.options.map((option) => (
                     <QuestChoice
-                        checked={held.includes(option.value)}
+                        checked={held.some((one) => questScalarKey(one) === option.value)}
                         key={option.value}
                         label={option.label}
                         many={!single}
                         mark={<span className="happy-quest-tone" data-tone={option.tone} />}
-                        onChoose={() => {
-                            const has = held.includes(option.value);
-                            if (!single) {
-                                set(
-                                    has
-                                        ? held.filter((one) => one !== option.value)
-                                        : [...held, option.value],
-                                );
-                                return;
-                            }
-                            // Choosing the one it has takes it back, as Clear does.
-                            set(has ? null : option.value);
-                            close();
-                        }}
+                        onChoose={() => toggle(questOptionValue(field, option))}
                     />
                 ))}
+                {held
+                    .filter((one) => !offered.has(questScalarKey(one)))
+                    .map((one) => (
+                        // Not offered any more, and still the value: it can be taken back.
+                        <QuestChoice
+                            checked
+                            key={questScalarKey(one)}
+                            label={questFieldScalarText(host, field, one)}
+                            many={!single}
+                            onChoose={() => toggle(one)}
+                        />
+                    ))}
                 {held.length === 0 ? null : (
                     <QuestChoice
                         label={words.clear}
@@ -556,54 +586,23 @@ export function QuestFieldEditor(props: QuestFieldEditing & { close: () => void 
             </QuestChoices>
         );
     }
-    if (field.valueType === "boolean")
+    if (field.valueType === "boolean") {
+        const held = questFieldList(value);
         return (
             <QuestChoices label={field.label}>
                 {[true, false].map((one) => (
                     <QuestChoice
-                        checked={value === one}
+                        checked={held.includes(one)}
                         key={String(one)}
                         label={one ? words.yes : words.no}
+                        many={!single}
                         onChoose={() => {
-                            set(value === one ? null : one);
-                            close();
+                            set(questValueToggle(!single, held, one));
+                            if (single) close();
                         }}
                     />
                 ))}
             </QuestChoices>
-        );
-    if (field.valueType === "timestamp" || field.component === "date") {
-        const at = questFieldList(value)[0];
-        return (
-            <div className="happy-quest-editor__field">
-                <span className="happy-quest-date">
-                    <input
-                        aria-label={field.label}
-                        className="happy-quest-date__input"
-                        defaultValue={typeof at === "number" ? questDateText(at) : ""}
-                        onChange={(event) => {
-                            const next = questDateParse(event.currentTarget.value);
-                            if (next !== undefined) set(field.many ? [next] : next);
-                        }}
-                        onKeyDown={(event) => {
-                            if (event.key === "Enter") close();
-                        }}
-                        type="date"
-                    />
-                </span>
-                {at === undefined ? null : (
-                    <Button
-                        onClick={() => {
-                            set(null);
-                            close();
-                        }}
-                        size="small"
-                        variant="ghost"
-                    >
-                        {words.clear}
-                    </Button>
-                )}
-            </div>
         );
     }
     if (field.valueType === "entity")
@@ -617,20 +616,58 @@ export function QuestFieldEditor(props: QuestFieldEditing & { close: () => void 
                 if (single) close();
             },
         });
+    if (field.many)
+        return (
+            <QuestValuesEditor
+                close={close}
+                field={field}
+                onChange={set}
+                values={questFieldList(value)}
+            />
+        );
+    const held = questFieldList(value)[0];
+    if (questFieldOfDates(field))
+        return (
+            <div className="happy-quest-editor__field">
+                <QuestDateInput
+                    label={field.label}
+                    onChange={(text) => {
+                        const next = questScalarParse(field, text, held);
+                        if (next !== undefined && next !== null) set(next);
+                    }}
+                    onSubmit={close}
+                    text={held === undefined ? "" : questScalarText(field, held)}
+                />
+                {held === undefined ? null : (
+                    <Button
+                        onClick={() => {
+                            set(null);
+                            close();
+                        }}
+                        size="small"
+                        variant="ghost"
+                    >
+                        {words.clear}
+                    </Button>
+                )}
+            </div>
+        );
+    const text = held === undefined ? "" : questScalarText(field, held);
     return (
         <QuestTextEditor
             close={close}
-            {...(field.many ? { hint: words.onePerLine } : {})}
-            invalid={(text) =>
-                questFieldParse(field, text).kind === "invalid" ? words.invalidNumber : undefined
+            invalid={(written) =>
+                questScalarParse(field, written, held) === undefined
+                    ? words.invalidNumber
+                    : undefined
             }
             label={field.label}
-            multiline={field.many || field.component === "markdown"}
-            onCommit={(text) => {
-                const parsed = questFieldParse(field, text);
-                if (parsed.kind === "value") set(parsed.value);
+            multiline={field.component === "markdown" || text.includes("\n")}
+            onCommit={(written) => {
+                const next = questScalarParse(field, written, held);
+                if (next !== undefined) set(next);
             }}
-            value={questFieldEditText(node, field)}
+            value={text}
         />
     );
 }

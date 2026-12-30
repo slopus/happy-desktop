@@ -6,6 +6,7 @@ import {
 import { deepEqual, happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
+import type { QuestAccess } from "./questAccess.js";
 import { questRefusal, questWrite, type QuestEdits } from "./questEdits.js";
 import { questFollowCreate, questSubscribers } from "./questFollow.js";
 import { questViewRead, questWireOf } from "./questNodeRead.js";
@@ -246,6 +247,7 @@ export function questViewStoreCreate(deps: {
     readonly request: HappyCloudRequest;
     readonly sync: HappyAgentSync;
     readonly edits: QuestEdits;
+    readonly access: QuestAccess;
     readonly idCreate: () => string;
     /** The quest or mission whose layer it is; the team's own when absent. */
     readonly nodeId?: string;
@@ -287,12 +289,31 @@ export function questViewStoreCreate(deps: {
             }
         );
     };
+    const questId = (): string | null =>
+        deps.nodeId === undefined ? null : deps.access.questOf(deps.nodeId);
+    const forget = (gone: boolean): void => {
+        held = null;
+        queue = [];
+        clock += 1;
+        snapshot = {
+            loading: !gone,
+            gone,
+            error: null,
+            view: null,
+            own: OWN,
+            workflowItemId: null,
+            failure: null,
+        };
+        subscribers.notify();
+    };
     const follow = questFollowCreate({
         sync: deps.sync,
         // A layer below changing changes what this one makes.
         concerns: (hint) => hint.parts === null || hint.parts.has("view"),
         async read(signal) {
             const at = clock;
+            const mark = deps.access.mark();
+            const quest = questId();
             try {
                 const answer = await deps.request("GET", readPath(), undefined, undefined, signal);
                 if (signal.aborted) return "done";
@@ -300,6 +321,7 @@ export function questViewStoreCreate(deps: {
                     deps.nodeId === undefined ? answer : questWireOf(answer)?.node,
                 );
                 if (!read) throw new UserError(t().quests.unreadable);
+                if (quest !== null && !deps.access.adopts(quest, mark)) return "done";
                 if (clock !== at) {
                     follow.readSoon();
                     return "done";
@@ -310,7 +332,8 @@ export function questViewStoreCreate(deps: {
             } catch (error) {
                 if (signal.aborted) return "done";
                 if (error instanceof HappyCloudRequestRefusal && error.status === 404) {
-                    publish({ loading: false, gone: true, error: null });
+                    forget(true);
+                    if (quest !== null) deps.access.check(quest);
                     return "done";
                 }
                 publish({ loading: false, error: happyAgentUserError(error) });
@@ -318,7 +341,15 @@ export function questViewStoreCreate(deps: {
             }
         },
     });
-    const subscribers = questSubscribers(follow);
+    const subscribers = questSubscribers(follow, deps.access);
+    const holdStop = deps.access.hold({
+        questId,
+        followed: subscribers.active,
+        // The team's own settings are no quest's.
+        forget: (gone) => {
+            if (deps.nodeId !== undefined) forget(gone);
+        },
+    });
 
     /** Changes go one at a time, in order: each layer entry is merged, never replaced whole. */
     const pump = (): void => {
@@ -341,7 +372,7 @@ export function questViewStoreCreate(deps: {
         )
             .then(
                 (answer) => {
-                    if (life.signal.aborted || !held) return;
+                    if (life.signal.aborted || !held || queue[0] !== change) return;
                     clock += 1;
                     const read = answerRead(answer);
                     held = read
@@ -356,7 +387,8 @@ export function questViewStoreCreate(deps: {
                     follow.readSoon();
                 },
                 (error: unknown) => {
-                    if (life.signal.aborted) return;
+                    // Let go of meanwhile: it was a change of what is not shown any more.
+                    if (life.signal.aborted || queue[0] !== change) return;
                     queue = queue.slice(1);
                     publish({ failure: questRefusal(error) });
                 },
@@ -456,6 +488,7 @@ export function questViewStoreCreate(deps: {
         failureDismiss: () => publish({ failure: null }),
         [Symbol.dispose]() {
             life.abort();
+            holdStop();
             subscribers.dispose();
         },
     };

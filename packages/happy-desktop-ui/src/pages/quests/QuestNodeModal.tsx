@@ -11,6 +11,7 @@ import { QuestNotices } from "./HappyAgentQuestMissionsPage";
 import { QuestNodeView } from "./QuestNodeView";
 import { QuestNodeMark, questNodeTitle, type QuestHost } from "./questPresentation";
 import { questSectionOf } from "./questSections";
+import { QuestUnsentWords } from "./QuestUnsentWords";
 
 /** What can be done with an open node besides changing it. */
 export interface QuestNodeActs {
@@ -36,7 +37,7 @@ export interface QuestNodeModalProps {
     /** Where the reader was before in this dialog; absent on the first place. */
     readonly onBack?: () => void;
     readonly onClose: () => void;
-    /** What the reader was writing here, kept in sight should the node go. */
+    /** What the reader wrote in its quest that was never sent, in sight once the node is gone. */
     readonly drafts?: readonly string[];
     readonly children: ReactNode;
 }
@@ -217,28 +218,15 @@ export function QuestTeamViewModal(props: { onClose: () => void; children: React
 /** What stands in for a node that went while it was open, with the words the reader had not sent. */
 export function QuestNodeGone(props: { drafts: readonly string[] }) {
     const words = t().quests.modal;
-    const drafts = props.drafts.filter((text) => text.trim() !== "");
     return (
         <div className="happy-quest-modal__state">
             <EmptyState
                 description={words.goneDescription}
                 icon="folder"
-                size={drafts.length === 0 ? "panel" : "inline"}
+                size={props.drafts.length === 0 ? "panel" : "inline"}
                 title={words.goneTitle}
             />
-            {drafts.length === 0 ? null : (
-                <label className="happy-quest-modal__draft">
-                    <span className="happy-quest-modal__draft-label">{words.goneDraft}</span>
-                    <textarea
-                        className="happy-quest-modal__draft-text"
-                        data-scrollbar-axes="vertical"
-                        data-scrollbar-viewport=""
-                        readOnly
-                        rows={5}
-                        value={drafts.join("\n\n")}
-                    />
-                </label>
-            )}
+            <QuestUnsentWords words={props.drafts} />
         </div>
     );
 }

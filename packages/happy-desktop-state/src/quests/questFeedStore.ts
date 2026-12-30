@@ -2,7 +2,8 @@ import { t } from "happy-desktop-i18n";
 import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredentials.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
-import type { QuestEdits } from "./questEdits.js";
+import type { QuestAccess } from "./questAccess.js";
+import { questChangeWords, type QuestEdits } from "./questEdits.js";
 import { questSubscribers } from "./questFollow.js";
 import {
     questNodeChangeMerge,
@@ -91,6 +92,7 @@ export function questFeedStoreCreate(deps: {
     readonly sync: HappyAgentSync;
     readonly endpoint: string;
     readonly edits: QuestEdits;
+    readonly access: QuestAccess;
     readonly idCreate: () => string;
     readonly nodeId: string;
     readonly questId: () => string | null;
@@ -101,23 +103,40 @@ export function questFeedStoreCreate(deps: {
     const changed = (): void => {
         snapshot = undefined;
         subscribers.notify();
+        deps.access.wordsChanged();
     };
     const files = questDraftFilesCreate({
         request: deps.request,
         idCreate: deps.idCreate,
         changed,
     });
-    const outbox = questOutboxCreate<QuestUpdateDraft>({ idCreate: deps.idCreate, changed });
+    const outbox = questOutboxCreate<QuestUpdateDraft>({
+        idCreate: deps.idCreate,
+        changed,
+        done: (sent) => files.release(sent.files),
+    });
     const pages = questPagesCreate<QuestFeedItem>({
         request: deps.request,
         sync: deps.sync,
+        access: deps.access,
+        questId: deps.questId,
         path: () => `${path()}/feed`,
         read: questFeedPageRead,
         keyOf: (item) => item.id,
         concerns: questPartConcerns("feed", deps.questId),
         changed,
     });
-    const subscribers = questSubscribers(pages.follow);
+    const subscribers = questSubscribers(pages.follow, deps.access);
+    const holdStop = deps.access.hold({
+        questId: deps.questId,
+        followed: subscribers.active,
+        forget: pages.forget,
+        words: () =>
+            [...outbox.get().map((sending) => sending.draft), draft].flatMap((one) => [
+                one.text,
+                ...questChangeWords(one.change),
+            ]),
+    });
     const draftSet = (next: Partial<typeof draft>): void => {
         draft = { ...draft, ...next };
         changed();
@@ -220,10 +239,11 @@ export function questFeedStoreCreate(deps: {
             files.restore(taken.files);
             changed();
         },
-        sendingDiscard: (id) => void outbox.take(id),
+        sendingDiscard: outbox.discard,
         [Symbol.dispose]() {
-            files[Symbol.dispose]();
+            holdStop();
             outbox[Symbol.dispose]();
+            files[Symbol.dispose]();
             subscribers.dispose();
         },
     };

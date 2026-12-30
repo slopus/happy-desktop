@@ -92,6 +92,14 @@ export interface FakeQuestCluster {
         error: string,
         more?: { readonly code?: string; readonly always?: boolean },
     ) => void;
+    /** Makes a quest private to somebody else, or gives it back, and says no more than the server does. */
+    readonly readable: (questId: string, on: boolean) => void;
+    /**
+     * Does what the next request that starts with `start` asks and keeps its
+     * answer until the function returned is called; with `lost`, the answer
+     * never arrives.
+     */
+    readonly answerHold: (start: string, lost?: "lost") => () => void;
     /** Never answers while on. */
     readonly hold: (on: boolean) => void;
     readonly offline: (on: boolean) => void;
@@ -330,8 +338,12 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
     };
     const within = (id: string): ReadonlySet<string> =>
         new Set([id, ...children(id).map((one) => one.id)]);
-    const nodeGet = (id: string): FakeQuestNode =>
-        nodes.get(id) ?? refuse(404, "Not found.", "not_found");
+    /** Quests that are another's alone. */
+    const hidden = new Set<string>();
+    const nodeGet = (id: string): FakeQuestNode => {
+        const node = nodes.get(id);
+        return node && !hidden.has(node.questId) ? node : refuse(404, "Not found.", "not_found");
+    };
     const siblingsOf = (node: FakeQuestNode): FakeQuestNode[] =>
         [...nodes.values()]
             .filter(
@@ -444,7 +456,13 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
             ...comment,
         });
 
-    const emit = (payload: Json): void => {
+    /** The mutation of the request being answered, which its events echo. */
+    let mutationId: string | undefined;
+    const emit = (named: Json): void => {
+        const payload =
+            mutationId === undefined || named.questId === undefined
+                ? named
+                : { ...named, mutationId };
         // Only this stream's own followers read it, and they read a payload's fields one by one.
         const input = {
             kind: "update",
@@ -452,8 +470,14 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
         } as unknown as HappyAgentSyncInput;
         for (const listener of listeners) listener(input);
     };
-    const changed = (node: FakeQuestNode, parts: readonly string[] = ["nodes", "feed"]): void =>
-        emit({ questId: node.questId, nodeIds: [node.id], parts });
+    const changed = (
+        node: FakeQuestNode,
+        parts: readonly string[] = ["nodes", "feed"],
+        made: readonly string[] = [],
+    ): void => {
+        if (!hidden.has(node.questId))
+            emit({ questId: node.questId, nodeIds: [node.id, ...made], parts });
+    };
 
     /* ---- Writes ------------------------------------------------------------- */
 
@@ -602,7 +626,7 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
         const tasksOf = new Map<string, FakeQuestNode[]>();
         const quests: FakeQuestNode[] = [];
         for (const node of nodes.values()) {
-            if (node.archived && !archived) continue;
+            if ((node.archived && !archived) || hidden.has(node.questId)) continue;
             if (node.kind === "quest") quests.push(node);
             const list = node.kind === "mission" ? missionsOf : tasksOf;
             const parent = node.kind === "mission" ? node.questId : (node.missionId ?? "");
@@ -685,7 +709,11 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
                 );
                 return nodeWire(one);
             });
-            changed(node);
+            changed(
+                node,
+                undefined,
+                tasks.map((task) => String(task.id)),
+            );
             return { tasks };
         }
         if (rest === "feed") {
@@ -814,6 +842,7 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
     };
     const entryRoute = (method: string, kind: string, id: string, rest: string, body: Json) => {
         const post = posts.get(id);
+        if (post) nodeGet(post.nodeId);
         if (kind === "posts" && rest === "" && method === "GET") {
             if (!post) return refuse(404, "Not found.", "not_found");
             return {
@@ -881,7 +910,7 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
                 { id: `quest-${String((made += 1))}`, kind: "quest", title: String(body.title) },
                 `a${rankOf(1_000_000 - made)}`,
             );
-            emit({});
+            changed(quest);
             return { node: nodeWire(quest), missions: [], tasks: [] };
         }
         if (path === "v0/quest-settings") {
@@ -913,7 +942,7 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
                 },
                 `z${rankOf(made)}`,
             );
-            changed(quest);
+            changed(quest, undefined, [mission.id]);
             return { node: nodeWire(mission), tasks: [] };
         }
         if (parts[1] === "quest-nodes")
@@ -948,6 +977,9 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
         return refuse(404, "Not found.", "not_found");
     };
 
+    /** Answers held back, and those already given by mutation. */
+    const held: { start: string; released: Promise<void>; lost: boolean }[] = [];
+    const done = new Map<string, Promise<unknown>>();
     const request: HappyCloudRequest = async (method, path, body, headers, signal) => {
         calls.push(`${method} ${path}`);
         const failing = [...failures.keys()].find((start) => `${method} ${path}`.startsWith(start));
@@ -962,7 +994,27 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
             await new Promise((_resolve, reject) => {
                 signal?.addEventListener("abort", () => reject(new Error("Aborted.")));
             });
-        const answered = await answer(method, path, body, headers);
+        const given =
+            of(body instanceof Blob ? {} : body).mutationId ??
+            new URLSearchParams(path.split("?")[1]).get("mutationId");
+        const own = typeof given === "string" ? given : undefined;
+        const late = held.find((one) => `${method} ${path}`.startsWith(one.start));
+        if (late) held.splice(held.indexOf(late), 1);
+        // The same mutation again changes nothing and is answered with what the first did.
+        let answering = own === undefined ? undefined : done.get(own);
+        if (!answering) {
+            mutationId = own;
+            answering = answer(method, path, body, headers);
+            mutationId = undefined;
+            if (own !== undefined) done.set(own, answering);
+            // One refused may be asked for again.
+            answering.catch(() => own === undefined || done.delete(own));
+        }
+        const answered = await answering;
+        if (late) {
+            await late.released;
+            if (late.lost) throw new Error("The answer was lost.");
+        }
         signal?.throwIfAborted();
         return answered instanceof Blob ? answered : copy(answered);
     };
@@ -1031,6 +1083,19 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
                 code: more.code,
                 always: more.always === true,
             });
+        },
+        readable(questId, on) {
+            if (on) hidden.delete(questId);
+            else hidden.add(questId);
+            emit({});
+        },
+        answerHold(start, lost) {
+            let release: () => void = () => undefined;
+            const released = new Promise<void>((resolve) => {
+                release = resolve;
+            });
+            held.push({ start, released, lost: lost === "lost" });
+            return release;
         },
         hold(on) {
             holding = on;

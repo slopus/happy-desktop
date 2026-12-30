@@ -6,6 +6,7 @@ import {
 import { deepEqual, happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
+import type { QuestAccess } from "./questAccess.js";
 import { questNeedsAsk } from "./questBoardStore.js";
 import { questRefusal, questWrite } from "./questEdits.js";
 import { questPartConcerns } from "./questFeedStore.js";
@@ -46,6 +47,8 @@ export interface QuestPostEditing {
     /** The post's title; empty for a comment. */
     readonly title: string;
     readonly text: string;
+    /** As it was when it was opened. */
+    readonly from: { readonly title: string; readonly text: string };
 }
 
 export interface QuestPostSnapshot {
@@ -60,7 +63,10 @@ export interface QuestPostSnapshot {
     readonly replies: ReadonlyMap<string, QuestReplyDraft>;
     readonly reply: QuestReplyDraft;
     readonly sending: readonly QuestSending<QuestReplySent>[];
-    readonly editing: QuestPostEditing | null;
+    /** What is being rewritten, each on its own, by comment; `null` for the post. */
+    readonly editing: ReadonlyMap<string | null, QuestPostEditing>;
+    /** What the reader wrote here that was never sent, once the post is gone; empty before. */
+    readonly unsent: readonly string[];
     /** Why the last change was undone. */
     readonly failure: UserError | null;
 }
@@ -87,11 +93,14 @@ export interface QuestPostStore {
     resolvedUpdate(commentId: string | null, resolved: boolean): void;
     /** Takes the question back: the words stay and ask nobody. */
     needsClear(commentId: string | null): void;
+    /** Opens an entry to be rewritten, beside any other that is; `null` for the post. */
     editOpen(commentId: string | null): void;
+    /** The post's title. */
     editTitleUpdate(title: string): void;
-    editTextUpdate(text: string): void;
-    editSubmit(): void;
-    editClose(): void;
+    editTextUpdate(commentId: string | null, text: string): void;
+    editSubmit(commentId: string | null): void;
+    /** Leaves the entry as it was, dropping what was written over it. */
+    editClose(commentId: string | null): void;
     postDelete(): void;
     commentDelete(commentId: string): void;
     failureDismiss(): void;
@@ -112,18 +121,23 @@ interface Reply {
 
 /** The post's own reply, among those of its comments. */
 const POST = "";
+const UNSENT_NONE: readonly string[] = [];
 
 export function questPostStoreCreate(deps: {
     readonly request: HappyCloudRequest;
     readonly sync: HappyAgentSync;
+    readonly access: QuestAccess;
     readonly idCreate: () => string;
     readonly postId: string;
 }): QuestPostStore {
+    const { access } = deps;
     const path = `v0/quest-posts/${encodeURIComponent(deps.postId)}`;
     const targetPath = (commentId: string | null): string =>
         commentId === null ? path : `v0/quest-comments/${encodeURIComponent(commentId)}`;
     const life = new AbortController();
     let post: QuestPost | null = null;
+    /** The node it is about, which is known on after it went. */
+    let nodeId: string | null = null;
     let comments: readonly QuestComment[] = [];
     let clock = 0;
     let state: Pick<
@@ -134,7 +148,7 @@ export function questPostStoreCreate(deps: {
         error: null,
         offline: false,
         collapsed: new Set(),
-        editing: null,
+        editing: new Map(),
         failure: null,
     };
     /** Changes on their way, oldest first, by what they change. */
@@ -147,6 +161,7 @@ export function questPostStoreCreate(deps: {
     const changed = (): void => {
         snapshot = undefined;
         subscribers.notify();
+        access.wordsChanged();
     };
     const set = (next: Partial<typeof state>): void => {
         if ((Object.keys(next) as (keyof typeof state)[]).every((key) => next[key] === state[key]))
@@ -180,7 +195,11 @@ export function questPostStoreCreate(deps: {
             sendable: questDraftFilesReady(files) && (reply.text.trim() !== "" || files.length > 0),
         };
     };
-    const outbox = questOutboxCreate<QuestReplySent>({ idCreate: deps.idCreate, changed });
+    const outbox = questOutboxCreate<QuestReplySent>({
+        idCreate: deps.idCreate,
+        changed,
+        done: (sent) => replies.get(sent.parentId ?? POST)?.files.release(sent.files),
+    });
     const overlaid = <T extends QuestPost | QuestComment>(item: T, key: string): T =>
         overlays.reduce<T>(
             (held, overlay) => (overlay.target === key ? { ...held, ...overlay.change } : held),
@@ -189,19 +208,41 @@ export function questPostStoreCreate(deps: {
     const keep = <T>(before: T | undefined, after: T): T =>
         before !== undefined && deepEqual(before, after) ? before : after;
 
+    const questId = (): string | null => (nodeId === null ? null : access.questOf(nodeId));
+    /** Lets go of all the server said, and keeps what the reader is writing. */
+    const forget = (phase: "loading" | "gone"): void => {
+        post = null;
+        comments = [];
+        overlays = [];
+        shownPost = null;
+        shownComments = [];
+        clock += 1;
+        state = { ...state, phase, error: null, collapsed: new Set() };
+        changed();
+    };
+    const editingSet = (commentId: string | null, next: QuestPostEditing | null): void => {
+        const editing = new Map(state.editing);
+        if (next) editing.set(commentId, next);
+        else editing.delete(commentId);
+        set({ editing });
+    };
+
     const follow = questFollowCreate({
         sync: deps.sync,
-        concerns: questPartConcerns("board", () => null),
+        concerns: questPartConcerns("board", questId),
         connected: (connected) => set({ offline: !connected }),
         async read(signal) {
             const at = clock;
+            const mark = access.mark();
             let answer: unknown;
             try {
                 answer = await deps.request("GET", path, undefined, undefined, signal);
             } catch (error) {
                 if (signal.aborted) return "done";
                 if (error instanceof HappyCloudRequestRefusal && error.status === 404) {
-                    set({ phase: "gone", error: null });
+                    forget("gone");
+                    const own = questId();
+                    if (own !== null) access.check(own);
                     return "done";
                 }
                 set({ error: happyAgentUserError(error) });
@@ -213,6 +254,10 @@ export function questPostStoreCreate(deps: {
                 set({ error: new UserError(t().quests.unreadable) });
                 return "retry";
             }
+            const own = access.questOf(page.post.node.id);
+            // Asked for before the quest went: it was already dropped.
+            if (own !== null && !access.adopts(own, mark)) return "done";
+            nodeId = page.post.node.id;
             if (clock !== at) {
                 follow.readSoon();
                 return "done";
@@ -224,7 +269,22 @@ export function questPostStoreCreate(deps: {
             return "done";
         },
     });
-    const subscribers = questSubscribers(follow);
+    const subscribers = questSubscribers(follow, access);
+    const unsent = (): readonly string[] =>
+        [
+            ...outbox.get().map((sending) => sending.draft.text),
+            ...[...replies.values()].map((reply) => reply.text),
+            ...[...state.editing.values()].flatMap(({ from, text, title }) => [
+                title === from.title ? "" : title,
+                text === from.text ? "" : text,
+            ]),
+        ].filter((text) => text.trim() !== "");
+    const holdStop = access.hold({
+        questId,
+        followed: subscribers.active,
+        forget: (gone) => forget(gone ? "gone" : "loading"),
+        words: unsent,
+    });
 
     /** Sends one change of the post or a comment, shown at once and undone if refused. */
     const change = (
@@ -240,13 +300,13 @@ export function questPostStoreCreate(deps: {
         changed();
         void questWrite(life.signal, () => send(mutationId)).then(
             (answer) => {
-                if (life.signal.aborted) return;
+                if (life.signal.aborted || post === null) return;
                 clock += 1;
                 const wire = questWireOf(answer);
                 const answeredPost = commentId === null ? questPostRead(wire?.post) : undefined;
                 const answered = commentId === null ? undefined : questCommentRead(wire?.comment);
                 if (answeredPost) post = answeredPost;
-                else if (commentId === null && post) post = { ...post, ...overlay };
+                else if (commentId === null) post = { ...post, ...overlay };
                 comments = comments.map((comment) =>
                     comment.id === commentId ? (answered ?? { ...comment, ...overlay }) : comment,
                 );
@@ -307,6 +367,7 @@ export function questPostStoreCreate(deps: {
                 ),
                 reply: replyShown(replyOf(POST)),
                 sending: outbox.get(),
+                unsent: state.phase === "gone" ? unsent() : UNSENT_NONE,
             };
             return snapshot;
         },
@@ -374,8 +435,10 @@ export function questPostStoreCreate(deps: {
                         Array.isArray(answer?.resolved) ? (answer.resolved as unknown[]) : [],
                     );
                     const answeredNow = { resolvedAt: comment.createdAt, resolvedBy: comment.by };
+                    // Said to someone who may not see it any more.
+                    if (post === null) return;
                     clock += 1;
-                    if (post && resolved.has(post.id)) post = { ...post, ...answeredNow };
+                    if (resolved.has(post.id)) post = { ...post, ...answeredNow };
                     comments = [
                         ...comments
                             .filter((held) => held.id !== comment.id)
@@ -399,49 +462,52 @@ export function questPostStoreCreate(deps: {
             reply.files.restore(taken.files);
             changed();
         },
-        sendingDiscard: (id) => void outbox.take(id),
+        sendingDiscard: outbox.discard,
         resolvedUpdate: (commentId, resolved) =>
             patch(commentId, { resolved }, { resolvedAt: resolved ? Date.now() : null }),
         needsClear: (commentId) => patch(commentId, { needs: null }, { needs: null }),
         editOpen(commentId) {
             const target =
                 commentId === null ? post : comments.find((comment) => comment.id === commentId);
-            if (!target) return;
-            set({
-                editing: {
-                    commentId,
-                    title: "title" in target ? target.title : "",
-                    text: target.text,
-                },
-            });
+            if (!target || state.editing.has(commentId)) return;
+            const from = { title: "title" in target ? target.title : "", text: target.text };
+            editingSet(commentId, { commentId, ...from, from });
         },
         editTitleUpdate(title) {
-            if (state.editing) set({ editing: { ...state.editing, title } });
+            const editing = state.editing.get(null);
+            if (editing) editingSet(null, { ...editing, title });
         },
-        editTextUpdate(text) {
-            if (state.editing) set({ editing: { ...state.editing, text } });
+        editTextUpdate(commentId, text) {
+            const editing = state.editing.get(commentId);
+            if (editing) editingSet(commentId, { ...editing, text });
         },
-        editSubmit() {
-            const editing = state.editing;
+        editSubmit(commentId) {
+            const editing = state.editing.get(commentId);
             if (!editing) return;
             const title = editing.title.trim();
             const text = editing.text.trim();
-            if (editing.commentId === null ? title === "" : text === "") return;
-            const words = editing.commentId === null ? { title, text } : { text };
-            set({ editing: null });
-            // Refused, what was written comes back, unless something else is being rewritten.
-            patch(editing.commentId, words, { ...words, editedAt: Date.now() }, () => {
-                state = { ...state, editing: state.editing ?? editing };
+            if (commentId === null ? title === "" : text === "") return;
+            const words = commentId === null ? { title, text } : { text };
+            editingSet(commentId, null);
+            // Refused, what was written comes back, unless it was opened again since: that
+            // one was opened on these words.
+            patch(commentId, words, { ...words, editedAt: Date.now() }, () => {
+                if (!state.editing.has(commentId))
+                    state = {
+                        ...state,
+                        editing: new Map(state.editing).set(commentId, editing),
+                    };
             });
         },
-        editClose: () => set({ editing: null }),
+        editClose: (commentId) => editingSet(commentId, null),
         postDelete: () => remove(null),
         commentDelete: (commentId) => remove(commentId),
         failureDismiss: () => set({ failure: null }),
         [Symbol.dispose]() {
             life.abort();
-            for (const reply of replies.values()) reply.files[Symbol.dispose]();
+            holdStop();
             outbox[Symbol.dispose]();
+            for (const reply of replies.values()) reply.files[Symbol.dispose]();
             subscribers.dispose();
         },
     };

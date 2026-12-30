@@ -1,5 +1,7 @@
 import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredentials.js";
+import { deepEqual } from "../happyAgent/happyAgentSupport.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
+import { questAccessCreate, type QuestWordsSnapshot } from "./questAccess.js";
 import { questArtifactsStoreCreate, type QuestArtifactsStore } from "./questArtifactsStore.js";
 import { questBoardStoreCreate, type QuestBoardStore } from "./questBoardStore.js";
 import { questEditsCreate } from "./questEdits.js";
@@ -49,12 +51,23 @@ export interface HappyAgentQuestMissions {
     modal(): QuestSectionsStore;
     /** Which part of each quest its own tab shows. */
     tabs(): QuestSectionsStore;
+    /**
+     * What the reader wrote in the quest a node is in, or was, and the server
+     * does not have: to be copied from once the quest cannot take it any more.
+     */
+    words(nodeId: string): QuestWordsStore;
     /** The pictures and videos open full size. */
     media(): QuestMediaStore;
     /** The address an attachment's bytes are read from. */
     attachmentUrl(attachmentId: string): string;
     attachmentRead(attachmentId: string): Promise<Blob>;
     [Symbol.dispose](): void;
+}
+
+/** The reader's own unsent words of one quest, followed without reading anything. */
+export interface QuestWordsStore {
+    get(): QuestWordsSnapshot;
+    subscribe(listener: () => void): () => void;
 }
 
 export function happyAgentQuestMissionsCreate(deps: {
@@ -71,6 +84,25 @@ export function happyAgentQuestMissionsCreate(deps: {
     const modal = questSectionsStoreCreate();
     const tabs = questSectionsStoreCreate();
     const media = questMediaStoreCreate();
+    const access = questAccessCreate({
+        request,
+        sync,
+        idOf: edits.idOf,
+        hinted: edits.heard,
+        questLost(questId) {
+            edits.questForget(questId);
+            const { shown } = media.get();
+            if (shown?.questId && edits.idOf(shown.questId) === questId) media.mediaClose();
+        },
+        wordsUnsent: edits.wordsUnsent,
+    });
+    const editsStop = edits.listen({
+        changed: access.wordsChanged,
+        settled(_edit, nodes) {
+            // One made here is known to be in its quest before anything is read of it.
+            for (const node of nodes) access.nodeKnown(node.id, node.questId);
+        },
+    });
     const stores = new Map<string, { [Symbol.dispose](): void }>();
     let disposed = false;
     const storeOf = <Store extends { [Symbol.dispose](): void }>(
@@ -89,11 +121,10 @@ export function happyAgentQuestMissionsCreate(deps: {
     };
     const node = (nodeId: string): QuestNodeStore =>
         storeOf(`node:${nodeId}`, () =>
-            questNodeStoreCreate({ request, sync, endpoint, edits, idCreate, nodeId }),
+            questNodeStoreCreate({ request, sync, endpoint, edits, access, idCreate, nodeId }),
         );
-    /** The quest a node is in, once its page was read: its hints name the quest. */
-    const questIdOf = (nodeId: string) => (): string | null =>
-        node(nodeId).get().detail?.node.questId ?? null;
+    /** The quest a node is in, once the server said: its hints name the quest. */
+    const questIdOf = (nodeId: string) => (): string | null => access.questOf(nodeId);
     const attachmentPath = (attachmentId: string): string =>
         `v0/quest-attachments/${encodeURIComponent(attachmentId)}`;
 
@@ -101,7 +132,16 @@ export function happyAgentQuestMissionsCreate(deps: {
         support: () => storeOf("support", () => questSupportStoreCreate(sync)),
         tree: () =>
             storeOf("tree", () =>
-                questTreeStoreCreate({ request, sync, endpoint, edits, folds, idCreate, viewerId }),
+                questTreeStoreCreate({
+                    request,
+                    sync,
+                    endpoint,
+                    edits,
+                    access,
+                    folds,
+                    idCreate,
+                    viewerId,
+                }),
             ),
         children: (scope) =>
             storeOf(`children:${scope.questId}:${scope.missionId ?? ""}`, () =>
@@ -110,6 +150,7 @@ export function happyAgentQuestMissionsCreate(deps: {
                     sync,
                     endpoint,
                     edits,
+                    access,
                     folds,
                     idCreate,
                     viewerId,
@@ -124,6 +165,7 @@ export function happyAgentQuestMissionsCreate(deps: {
                     sync,
                     endpoint,
                     edits,
+                    access,
                     idCreate,
                     nodeId,
                     questId: questIdOf(nodeId),
@@ -135,6 +177,7 @@ export function happyAgentQuestMissionsCreate(deps: {
                     request,
                     sync,
                     edits,
+                    access,
                     idCreate,
                     nodeId,
                     questId: questIdOf(nodeId),
@@ -146,6 +189,7 @@ export function happyAgentQuestMissionsCreate(deps: {
                     request,
                     sync,
                     edits,
+                    access,
                     idCreate,
                     nodeId,
                     questId: questIdOf(nodeId),
@@ -153,13 +197,14 @@ export function happyAgentQuestMissionsCreate(deps: {
             ),
         post: (postId) =>
             storeOf(`post:${postId}`, () =>
-                questPostStoreCreate({ request, sync, idCreate, postId }),
+                questPostStoreCreate({ request, sync, access, idCreate, postId }),
             ),
         spend: (questId) =>
             storeOf(`spend:${questId}`, () =>
                 questSpendStoreCreate({
                     request,
                     sync,
+                    access,
                     questId: () => edits.idOf(questId),
                     timeZone: () => new Intl.DateTimeFormat().resolvedOptions().timeZone,
                 }),
@@ -170,12 +215,27 @@ export function happyAgentQuestMissionsCreate(deps: {
                     request,
                     sync,
                     edits,
+                    access,
                     idCreate,
                     ...(nodeId === null ? {} : { nodeId }),
                 }),
             ),
         modal: () => modal,
         tabs: () => tabs,
+        words(nodeId) {
+            return storeOf(`words:${nodeId}`, () => {
+                let snapshot = access.wordsOf(nodeId);
+                return {
+                    get() {
+                        const next = access.wordsOf(nodeId);
+                        if (!deepEqual(snapshot, next)) snapshot = next;
+                        return snapshot;
+                    },
+                    subscribe: access.wordsListen,
+                    [Symbol.dispose]() {},
+                };
+            });
+        },
         media: () => media,
         attachmentUrl: (attachmentId) =>
             `${endpoint.replace(/\/$/u, "")}/${attachmentPath(attachmentId)}`,
@@ -191,6 +251,9 @@ export function happyAgentQuestMissionsCreate(deps: {
             disposed = true;
             for (const store of stores.values()) store[Symbol.dispose]();
             stores.clear();
+            media.mediaClose();
+            editsStop();
+            access[Symbol.dispose]();
             edits[Symbol.dispose]();
         },
     };

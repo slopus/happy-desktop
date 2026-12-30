@@ -4,13 +4,14 @@ import {
     QUEST_PREDICATE_BLOCKED_REASON,
     QUEST_PREDICATE_OWNER,
     QUEST_PREDICATE_STATUS,
+    questFieldList,
     type QuestChange,
     type QuestFieldView,
     type QuestNodeChange,
     type QuestView,
 } from "happy-desktop-state";
 import { formatList, t } from "happy-desktop-i18n";
-import { questFieldList, questFieldScalarText } from "./questFieldValues";
+import { questFieldScalarText } from "./questFieldValues";
 import type { QuestHost } from "./questPresentation";
 
 /** Whether an edit says something about a field. */

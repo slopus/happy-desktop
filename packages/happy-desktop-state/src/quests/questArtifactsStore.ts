@@ -1,6 +1,7 @@
 import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredentials.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { UserError } from "../types.js";
+import type { QuestAccess } from "./questAccess.js";
 import { questRefusal, questWrite, type QuestEdits } from "./questEdits.js";
 import type { QuestArtifactChoice } from "./questFeedStore.js";
 import { questPartConcerns } from "./questFeedStore.js";
@@ -32,6 +33,7 @@ export function questArtifactsStoreCreate(deps: {
     readonly request: HappyCloudRequest;
     readonly sync: HappyAgentSync;
     readonly edits: QuestEdits;
+    readonly access: QuestAccess;
     readonly idCreate: () => string;
     readonly nodeId: string;
     readonly questId: () => string | null;
@@ -52,6 +54,8 @@ export function questArtifactsStoreCreate(deps: {
     const pages = questPagesCreate<QuestArtifact>({
         request: deps.request,
         sync: deps.sync,
+        access: deps.access,
+        questId: deps.questId,
         path: () => path(deps.nodeId),
         read: questArtifactsPageRead,
         keyOf: (artifact) => artifact.artifactId,
@@ -59,7 +63,18 @@ export function questArtifactsStoreCreate(deps: {
         concerns: questPartConcerns("feed", deps.questId),
         changed,
     });
-    const subscribers = questSubscribers(pages.follow);
+    const subscribers = questSubscribers(pages.follow, deps.access);
+    const holdStop = deps.access.hold({
+        questId: deps.questId,
+        followed: subscribers.active,
+        forget(gone) {
+            linking = [];
+            unlinking = [];
+            failure = null;
+            snapshot = undefined;
+            pages.forget(gone);
+        },
+    });
 
     return {
         get() {
@@ -91,7 +106,7 @@ export function questArtifactsStoreCreate(deps: {
             ).then(
                 () => pages.follow.readNow(),
                 (error: unknown) => {
-                    if (life.signal.aborted) return;
+                    if (life.signal.aborted || !linking.includes(artifact)) return;
                     linking = linking.filter((one) => one !== artifact);
                     failure = { title: artifact.title, error: questRefusal(error) };
                     changed();
@@ -115,7 +130,8 @@ export function questArtifactsStoreCreate(deps: {
                 .then(
                     () => pages.remove(id),
                     (error: unknown) => {
-                        failure = { title: artifact.title, error: questRefusal(error) };
+                        if (unlinking.includes(id))
+                            failure = { title: artifact.title, error: questRefusal(error) };
                     },
                 )
                 .finally(() => {
@@ -130,6 +146,7 @@ export function questArtifactsStoreCreate(deps: {
         },
         [Symbol.dispose]() {
             life.abort();
+            holdStop();
             subscribers.dispose();
         },
     };

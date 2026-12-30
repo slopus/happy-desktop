@@ -47,13 +47,22 @@ export function questSectionsStoreCreate(): QuestSectionsStore {
 
 /** The pictures and videos open full size, and which of them is shown. */
 export interface QuestMediaSnapshot {
-    readonly shown: { readonly items: readonly QuestAttachment[]; readonly index: number } | null;
+    readonly shown: {
+        readonly items: readonly QuestAttachment[];
+        readonly index: number;
+        /** The quest they are from; null for none. */
+        readonly questId: string | null;
+    } | null;
 }
 
 export interface QuestMediaStore {
     get(): QuestMediaSnapshot;
     subscribe(listener: () => void): () => void;
-    mediaOpen(attachment: QuestAttachment, among: readonly QuestAttachment[]): void;
+    mediaOpen(
+        attachment: QuestAttachment,
+        among: readonly QuestAttachment[],
+        questId: string | null,
+    ): void;
     /** The next picture, or the one before; the last stays the last. */
     mediaStep(by: 1 | -1): void;
     mediaClose(): void;
@@ -64,11 +73,14 @@ export function questMediaStoreCreate(): QuestMediaStore {
     return {
         get: state.getState,
         subscribe: state.subscribe,
-        mediaOpen(attachment, among) {
+        mediaOpen(attachment, among, questId) {
             const items = among.filter((item) => item.kind !== "file");
             const index = items.findIndex((item) => item.id === attachment.id);
             state.setState({
-                shown: index < 0 ? { items: [attachment], index: 0 } : { items, index },
+                shown:
+                    index < 0
+                        ? { items: [attachment], index: 0, questId }
+                        : { items, index, questId },
             });
         },
         mediaStep(by) {

@@ -158,7 +158,7 @@
     padding: 28px;
 }
 
-.happy-quest-modal__draft {
+.happy-quest-unsent {
     display: flex;
     flex: none;
     flex-direction: column;
@@ -167,13 +167,13 @@
     max-width: 480px;
 }
 
-.happy-quest-modal__draft-label {
+.happy-quest-unsent__label {
     color: var(--text-secondary);
     font-size: 13px;
     line-height: 20px;
 }
 
-.happy-quest-modal__draft-text {
+.happy-quest-unsent__text {
     min-height: 0;
     margin: 0;
     padding: 8px 12px;
