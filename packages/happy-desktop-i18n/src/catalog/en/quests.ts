@@ -5,7 +5,6 @@ import { plural, select, source } from "../../message.js";
  * mission; an "agent task" is a conversation with an agent.
  */
 export default source({
-    kind: select("kind", { quest: "Quest", mission: "Mission", task: "Task" }),
     kinds: select("kind", { quest: "Quests", mission: "Missions", task: "Tasks" }),
     untitled: select("kind", {
         quest: "Untitled quest",
@@ -21,7 +20,6 @@ export default source({
         person: "Person",
         anyone: "Anyone",
         archived: "Archived too",
-        filter: "Filter",
         clearFilter: "Clear filters",
         matches: plural({ one: "{count} match", other: "{count} matches" }),
         viewSettings: "View settings",
@@ -89,7 +87,6 @@ export default source({
         }),
         hiddenAgent: "An agent you can't see",
         none: "Nobody is working on it",
-        count: plural({ one: "{count} agent", other: "{count} agents" }),
         agent: "Agent",
         unknownPerson: "Someone",
         runningNow: "Working now",
@@ -120,7 +117,6 @@ export default source({
         none: "None",
         nobody: "Nobody",
         status: "Status",
-        owner: "Owner",
         blockedOn: "Blocked on",
         blockedReason: "Reason",
         blockedReasonAsk: "What is it waiting for?",
@@ -344,10 +340,6 @@ export default source({
         gone: "It was deleted, or you can no longer see it.",
     },
     unreadable: "The server sent something this app can't read. Updating Happy may help.",
-    upload: {
-        failed: "{name} was not uploaded. {reason}",
-        retry: "Upload again",
-    },
     inbox: {
         asked: "{name} asks you: {title}",
     },
