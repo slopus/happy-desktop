@@ -104,7 +104,10 @@ export interface HappyAgentProviderRow {
     /** The keys of one of a Happy Cloud team's own providers. */
     readonly keys?: HappyAgentProviderKeys;
     /** A provider the team added itself, with the protocol it speaks. */
-    readonly custom?: { readonly protocol: HappyAgentCustomProviderProtocolId };
+    readonly custom?: {
+        readonly protocol: HappyAgentCustomProviderProtocolId;
+        readonly scope?: "team" | "private";
+    };
     /** A Codex, Claude, or Grok account's credential, where the daemon can sign it in. */
     readonly signIn?: HappyAgentProviderSignInRow;
     /** The vendor's own mark, for a provider that is one vendor's account. */
@@ -141,6 +144,8 @@ export type HappyAgentProviderSettingsProps = {
     detail?: string;
     /** Leaves the accounts switched off out of the list, as a Happy Agent does. */
     hideDisabled?: boolean;
+    /** The cloud account group already owns the list. */
+    sheetOnly?: boolean;
     onDetailOpen?: (providerId: string) => void;
     onDetailClose?: () => void;
     onModelEnabledChange: (id: string, enabled: boolean) => void;
@@ -225,6 +230,15 @@ export function HappyAgentProviderSettings(props: HappyAgentProviderSettingsProp
         sheetId === undefined
             ? undefined
             : props.providers.find((provider) => provider.id === sheetId);
+    if (props.sheetOnly)
+        return sheet ? (
+            <HappyAgentProviderSheet
+                line={providerLine(sheet, now)}
+                now={now}
+                provider={sheet}
+                settings={props}
+            />
+        ) : null;
     return (
         <>
             {props.unavailable ? (
@@ -412,7 +426,15 @@ function HappyAgentProviderSheet(props: {
                     <Box className="happy-agent-provider-sheet__identity">
                         <Box className="happy-agent-provider__naming">
                             <span className="happy-agent-provider__name">
-                                {[provider.typeName ?? provider.name, provider.plan]
+                                {[
+                                    provider.custom?.scope
+                                        ? provider.custom.scope === "private"
+                                            ? t().app.inference.personal
+                                            : t().app.inference.team
+                                        : undefined,
+                                    provider.typeName ?? provider.name,
+                                    provider.plan,
+                                ]
                                     .filter(Boolean)
                                     .join(" · ")}
                             </span>
@@ -432,16 +454,19 @@ function HappyAgentProviderSheet(props: {
                             </span>
                         </Box>
                         {provider.saving ? <Spinner size={16} /> : null}
-                        <Switch
-                            aria-label={words.enabled({
-                                name: `${provider.typeName ? `${provider.typeName} · ` : ""}${provider.name}`,
-                            })}
-                            checked={provider.enabled}
-                            disabled={unavailable || provider.saving}
-                            onChange={(enabled) =>
-                                settings.onProviderEnabledChange(provider.id, enabled)
-                            }
-                        />
+                        {provider.custom?.scope === "private" ||
+                        (provider.custom && !settings.onCustomProviderEdit) ? null : (
+                            <Switch
+                                aria-label={words.enabled({
+                                    name: `${provider.typeName ? `${provider.typeName} · ` : ""}${provider.name}`,
+                                })}
+                                checked={provider.enabled}
+                                disabled={unavailable || provider.saving}
+                                onChange={(enabled) =>
+                                    settings.onProviderEnabledChange(provider.id, enabled)
+                                }
+                            />
+                        )}
                     </Box>
                 }
                 title={

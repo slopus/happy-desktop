@@ -613,6 +613,9 @@ export type ProviderPool = Static<typeof providerPoolSchema>;
 
 /** One configured inference provider and the models it serves. */
 export const providerConfigSchema = Type.Object({
+    /** Happy Cloud custom endpoints state their ownership and wire protocol. */
+    scope: Type.Optional(Type.Union([Type.Literal("private"), Type.Literal("team")])),
+    protocol: Type.Optional(Type.String()),
     name: Type.Optional(Type.String({ minLength: 1, maxLength: 256, pattern: "\\S" })),
     /** Whether the account is on and may be routed to. It never includes `hidden`. */
     enabled: Type.Boolean(),
@@ -678,6 +681,8 @@ export type WorkspaceConfig = Static<typeof workspaceConfigSchema>;
 
 /** The daemon's effective configuration, with every secret removed. */
 export const daemonConfigSchema = Type.Object({
+    /** Only Happy Cloud servers with private endpoint routes advertise this. */
+    privateCustomProviders: Type.Optional(Type.Boolean()),
     /** Public endpoint shared by ordinary API and mobile clients. */
     api: Type.Optional(apiConfigSchema),
     /** Installation name and avatar. Absent on older compatible daemons. */

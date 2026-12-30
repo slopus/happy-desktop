@@ -84,8 +84,15 @@ function settingsOpen(capabilities: object, protocol = "openai_responses") {
     const cloud = happyAgentCloudProvidersStoreCreate({
         api: happyAgentCloudProvidersApiCreate(happyCloudRequestCreate(connection)),
     });
+    const daemon = fakeHappyAgentDaemonCreate();
+    daemon.configSet({
+        ...daemon.configGet(),
+        providers: {
+            acme: { scope: "team", protocol, enabled: true, type: "openai_compatible", models: [] },
+        },
+    });
     const providers = happyAgentProvidersStoreCreate({
-        client: fakeHappyAgentDaemonCreate().client,
+        client: daemon.client,
         credentials: happyAgentProviderCredentialsApiCreate(connection),
     });
     const connected = { connection: "connected", daemon: "ready", attempt: 0 };
@@ -161,7 +168,7 @@ function settingsOpen(capabilities: object, protocol = "openai_responses") {
 type Opened = ReturnType<typeof settingsOpen>;
 
 function customAdd(opened: Opened) {
-    act(() => opened.providers.customProviderCreateOpen());
+    act(() => opened.providers.customProviderCreateOpen("team"));
     opened.type("Name", "Acme");
     opened.type("Base URL", ENDPOINT);
     opened.type("Model name, sent exactly as typed", "qwen-3");

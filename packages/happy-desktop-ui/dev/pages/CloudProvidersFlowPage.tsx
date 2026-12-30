@@ -422,7 +422,25 @@ function AiProvidersSpecimen(props: {
             zone: ZONE,
             onAccountAdd: () =>
                 detailSet({ id, add: { flow: flowsOf(fixture)[0]!, phase: "idle" } }),
-            sections: [sectionOf(fixture)],
+            sections: [
+                sectionOf(fixture),
+                ...(fixture.scope === "private"
+                    ? [
+                          {
+                              id: "endpoint:river",
+                              name: "River",
+                              tile: { icon: "globe" as const, tone: "blue" as const },
+                              accounts: [],
+                              columns: [],
+                              pool: null,
+                              endpoint: {
+                                  description: "OpenAI-compatible · 2 models",
+                                  onOpen: () => {},
+                              },
+                          },
+                      ]
+                    : []),
+            ],
         };
     };
     const sectionOf = (fixture: AiProviderFixture): HappyAgentCloudSection => {

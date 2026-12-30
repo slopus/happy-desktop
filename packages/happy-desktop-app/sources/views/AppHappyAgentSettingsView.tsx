@@ -1288,18 +1288,22 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         (cloudProvidersStore ?? happyAgentCloudProvidersStoreNoop).get,
         (cloudProvidersStore ?? happyAgentCloudProvidersStoreNoop).get,
     );
+    const addScope = cloudProviders.add?.to;
+    const detailScope = providers.providers.find(
+        (entry) => entry.id === providers.providerDetail?.providerId,
+    )?.custom?.scope;
     const cloudProviderDialogs = cloudProvidersStore
         ? providerDialogsProps(
               cloudProviders,
               cloudProvidersStore,
               props.externalLinkOpen,
-              providers.customProvidersManageable
+              addScope && providers.customScopes[addScope]
                   ? (prefill) => {
                         if (!happyAgentOnline()) return;
                         // The provider's own dialog takes the key form's place.
                         cloudProvidersStore.addClose();
                         cloudProvidersStore.detailClose();
-                        providersStore.customProviderCreateOpen(prefill);
+                        providersStore.customProviderCreateOpen(addScope, prefill);
                     }
                   : undefined,
           )
@@ -2082,6 +2086,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                 cloudUsageStore,
                                 currentTime,
                                 memberNames(members),
+                                providers.providers,
+                                providersStore.providerDetailOpen,
                             )}
                             reset={
                                 reset &&
@@ -2098,8 +2104,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                 cloudProvidersStore,
                             )}
                             loading={cloudProviders.loading}
-                            {...(cloudProviders.error
-                                ? { error: cloudProviders.error.message }
+                            {...((cloudProviders.error ?? providers.error)
+                                ? { error: (cloudProviders.error ?? providers.error)!.message }
                                 : {})}
                             {...(cloudProviders.saveError
                                 ? { saveError: cloudProviders.saveError.message }
@@ -2124,12 +2130,12 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                                   cloudProviders,
                                                   cloudProvidersStore,
                                                   providers,
-                                                  providers.customProvidersManageable
-                                                      ? () => {
-                                                            if (happyAgentOnline())
-                                                                providersStore.customProviderCreateOpen();
-                                                        }
-                                                      : undefined,
+                                                  (scope) => {
+                                                      if (happyAgentOnline())
+                                                          providersStore.customProviderCreateOpen(
+                                                              scope,
+                                                          );
+                                                  },
                                                   to,
                                               ),
                                       },
@@ -2171,9 +2177,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                             state={appThisComputerSettingsState(thisComputer)}
                         />
                     ) : null}
-                    {/* Happy Cloud lists only what was added: its providers above, and
-                        here the team's own endpoints, never its built-in catalog. */}
-                    {happyCloud && !providers.providers.some((entry) => entry.custom) ? null : (
+                    {/* Cloud accounts open this same details sheet from their own group. */}
+                    {happyCloud && !detailScope ? null : (
                         <HappyAgentProviderSettings
                             loading={providers.loading}
                             currentTime={currentTime}
@@ -2184,7 +2189,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                 providersStore.providerDetailOpen(providerId)
                             }
                             onDetailClose={() => providersStore.providerDetailClose()}
-                            // A Happy Cloud server keeps its own endpoints listed while switched off.
+                            sheetOnly={happyCloud}
                             hideDisabled={!happyCloud}
                             onModelEnabledChange={(id, enabled) =>
                                 happyAgentOnline()
@@ -2198,27 +2203,27 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                 if (happyAgentOnline())
                                     providersStore.providerEnabledUpdate(id, enabled);
                             }}
-                            onKeyAdd={(providerId, input) =>
-                                providersStore.credentialAdd(providerId, input)
-                            }
-                            onKeyEnabledChange={(providerId, keyId, enabled) => {
-                                if (happyAgentOnline())
-                                    providersStore.credentialEnabledUpdate(
-                                        providerId,
-                                        keyId,
-                                        enabled,
-                                    );
-                            }}
-                            onKeyRemove={(providerId, keyId) => {
-                                if (happyAgentOnline())
-                                    providersStore.credentialRemove(providerId, keyId);
-                            }}
-                            {...(providers.customProvidersManageable
+                            {...(!happyCloud ||
+                            (detailScope === "team" && providers.customScopes.team)
                                 ? {
-                                      onCustomProviderCreate: () => {
+                                      onKeyAdd: (providerId, input) =>
+                                          providersStore.credentialAdd(providerId, input),
+                                      onKeyEnabledChange: (providerId, keyId, enabled) => {
                                           if (happyAgentOnline())
-                                              providersStore.customProviderCreateOpen();
+                                              providersStore.credentialEnabledUpdate(
+                                                  providerId,
+                                                  keyId,
+                                                  enabled,
+                                              );
                                       },
+                                      onKeyRemove: (providerId, keyId) => {
+                                          if (happyAgentOnline())
+                                              providersStore.credentialRemove(providerId, keyId);
+                                      },
+                                  }
+                                : {})}
+                            {...(detailScope && providers.customScopes[detailScope]
+                                ? {
                                       onCustomProviderEdit: (providerId: string) => {
                                           if (!happyAgentOnline()) return;
                                           // The editor takes the details' place rather than stacking on them.
@@ -2229,7 +2234,11 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                 : {})}
                             providers={providerRows(
                                 happyCloud
-                                    ? providers.providers.filter((entry) => entry.custom)
+                                    ? providers.providers.filter(
+                                          (entry) =>
+                                              entry.custom &&
+                                              entry.id === providers.providerDetail?.providerId,
+                                      )
                                     : providers.providers,
                                 settings,
                                 selection,
@@ -2306,6 +2315,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         onAnthropicAdd={appAnthropicEndpointAdd(
                             cloudProviders,
                             cloudProvidersStore,
+                            providers.customProviderEditor?.scope,
                             () => providersStore.customProviderEditorClose(),
                         )}
                         snapshot={providers}
@@ -3584,7 +3594,7 @@ function providerRow(
             ),
         ],
         status: provider.disabledReason ?? "ready",
-        ...(provider.custom ? { custom: { protocol: provider.custom.protocol } } : {}),
+        ...(provider.custom ? { custom: provider.custom } : {}),
         ...(provider.credentials
             ? {
                   keys: {
@@ -3808,6 +3818,8 @@ function cloudGroups(
     usageStore: HappyAgentCloudUsageStore,
     currentTime: number,
     names: ReadonlyMap<string, string>,
+    providers: readonly HappyAgentProviderEntry[],
+    open: (providerId: string) => void,
 ): readonly HappyAgentAiProviderGroup[] {
     const now = (connection: HappyAgentCloudConnection): number =>
         currentTime > 0 ? currentTime : (usage.readings.get(connection.id)?.usage?.sampledAt ?? 0);
@@ -3836,12 +3848,32 @@ function cloudGroups(
                       : undefined,
             ),
         );
+    const endpoints = (scope: "team" | "private"): HappyAgentCloudSection[] =>
+        providers
+            .filter((provider) => provider.custom?.scope === scope)
+            .map((provider) => ({
+                id: `endpoint:${provider.id}`,
+                name: providerAccountName(provider.id, provider.name),
+                tile: { icon: "globe", tone: "blue" },
+                accounts: [],
+                columns: [],
+                pool: null,
+                endpoint: {
+                    description: [
+                        happyAgentServiceName(provider.type),
+                        t().settingsGeneral.providers.modelCount({ count: provider.models.length }),
+                    ].join(" · "),
+                    onOpen: () => open(provider.id),
+                },
+            }));
+    const teamEndpoints = endpoints("team");
+    const ownEndpoints = endpoints("private");
     const team = ofScope("team");
     const own = ofScope("private");
     const groups: HappyAgentAiProviderGroup[] = [];
     const plugins = snapshot.pluginProviders.filter((provider) => provider.modelIds.length > 0);
-    if (team.length > 0 || snapshot.teamAllowed || plugins.length > 0) {
-        const sections = sectionsOf(team);
+    if (team.length > 0 || snapshot.teamAllowed || plugins.length > 0 || teamEndpoints.length > 0) {
+        const sections = [...sectionsOf(team), ...teamEndpoints];
         for (const provider of plugins) {
             sections.push({
                 id: provider.id,
@@ -3865,24 +3897,24 @@ function cloudGroups(
             id: "team",
             name: t().app.inference.team,
             tile: { ionicon: "layers-outline", tone: "indigo" },
-            meta: cloudGroupMeta(t().app.inference.teamMeta, team),
+            meta: cloudGroupMeta(t().app.inference.teamMeta, team, teamEndpoints.length),
             now: sampled,
             sections,
             empty: t().app.inference.teamEmpty,
-            ...(snapshot.teamAllowed ? { addTo: "team" as const } : {}),
+            ...(snapshot.teamAllowed ? { addTo: "team" as const, persistent: true } : {}),
         });
     }
-    if (own.length > 0 || snapshot.privateAllowed) {
-        const sections = sectionsOf(own);
+    if (own.length > 0 || snapshot.privateAllowed || ownEndpoints.length > 0) {
+        const sections = [...sectionsOf(own), ...ownEndpoints];
         groups.push({
             id: "private",
             name: t().app.inference.personal,
             tile: { ionicon: "person-outline", tone: "blue" },
-            meta: cloudGroupMeta(t().app.inference.personalMeta, own),
+            meta: cloudGroupMeta(t().app.inference.personalMeta, own, ownEndpoints.length),
             now: own[0] ? now(own[0]) : sampled,
             sections,
             empty: t().app.inference.personalEmpty,
-            ...(snapshot.privateAllowed ? { addTo: "private" as const } : {}),
+            ...(snapshot.privateAllowed ? { addTo: "private" as const, persistent: true } : {}),
         });
     }
     // Every other member's own, as a manager reads them: read here, changed only by their owner.
@@ -3947,8 +3979,15 @@ function cloudSectionMove(
 }
 
 /** Whose a group is and what it holds: "Team pool · 7 accounts · 1 signed out". */
-function cloudGroupMeta(whose: string, connections: readonly HappyAgentCloudConnection[]): string {
-    const count = connections.reduce((sum, connection) => sum + connection.credentialCount, 0);
+function cloudGroupMeta(
+    whose: string,
+    connections: readonly HappyAgentCloudConnection[],
+    endpoints = 0,
+): string {
+    const count = connections.reduce(
+        (sum, connection) => sum + connection.credentialCount,
+        endpoints,
+    );
     const credentials = connections.flatMap((connection) => connection.credentials ?? []);
     const signedOut = credentials.filter((credential) => credential.state === "invalid").length;
     const paused = credentials.filter(
@@ -4184,7 +4223,10 @@ function providerAddFormProps(
     const add = snapshot.add!;
     const labelPlaceholder = happyAgentCloudProviderAddLabelDefault(add.flow);
     // A key whose endpoint serves other models is offered as a provider of its own.
-    const offer = customProviderOpen ? add.error?.customProvider : undefined;
+    const offer =
+        customProviderOpen && add.error?.customProvider?.scope === add.to
+            ? add.error.customProvider
+            : undefined;
     return {
         flows: happyAgentCloudProviderAddFlows(snapshot),
         flow: add.flow,
@@ -4245,11 +4287,12 @@ export function AppCustomProviderDialog(props: {
 }) {
     const { snapshot: providers, store: providersStore } = props;
     if (!providers.customProviderEditor) return null;
+    const team = providers.customProviderEditor.scope === "team";
     return (
         <HappyAgentCustomProviderDialog
             {...customProviderDialogValues(providers.customProviderEditor)}
             {...(props.onAnthropicAdd ? { onAnthropicAdd: props.onAnthropicAdd } : {})}
-            endpointImages={props.endpointImages}
+            endpointImages={team && props.endpointImages}
             onClose={() => providersStore.customProviderEditorClose()}
             onModelsLoad={(baseUrl, apiKey) =>
                 providersStore.customProviderModelsLoad(baseUrl, apiKey)
@@ -4292,6 +4335,7 @@ function customProviderDialogValues(
 ): Omit<HappyAgentCustomProviderDialogProps, "onSave" | "onAnthropicAdd" | "onRemove" | "onClose"> {
     const definition = editor.definition;
     return {
+        scope: editor.scope,
         loading: editor.loading,
         saving: editor.saving,
         removing: editor.removing,

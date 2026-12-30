@@ -315,13 +315,14 @@ function useAppCloudOnboardingStep(
         providers && providersStore
             ? appPluginProviderDialogProps(providers, providersStore)
             : undefined;
-    // The team's own providers, for the Custom tile, where the reader may add one.
-    const customStore = providers?.teamAllowed ? input?.providers?.() : undefined;
+    // Personal endpoints are available to members without team management.
+    const customStore =
+        providers?.teamAllowed || providers?.privateAllowed ? input?.providers?.() : undefined;
     const custom = useStepStore(customStore);
     const customCreate = customStore
-        ? () => {
+        ? (scope: "team" | "private") => {
               providersStore?.addClose();
-              customStore.customProviderCreateOpen();
+              customStore.customProviderCreateOpen(scope);
           }
         : undefined;
     const pluginsStore = gate?.kind === "plugins" ? input?.plugins?.() : undefined;
@@ -825,8 +826,11 @@ function useAppCloudOnboardingStep(
             {customStore && custom ? (
                 <AppCustomProviderDialog
                     endpointImages={providers?.endpointImages === true}
-                    onAnthropicAdd={appAnthropicEndpointAdd(providers, providersStore, () =>
-                        customStore.customProviderEditorClose(),
+                    onAnthropicAdd={appAnthropicEndpointAdd(
+                        providers,
+                        providersStore,
+                        custom.customProviderEditor?.scope,
+                        () => customStore.customProviderEditorClose(),
                     )}
                     snapshot={custom}
                     store={customStore}

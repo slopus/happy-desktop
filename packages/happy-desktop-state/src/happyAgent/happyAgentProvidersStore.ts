@@ -1,3 +1,4 @@
+import type { HappyAgentCloudScope } from "./happyAgentCloudProviders.js";
 import { createStore } from "zustand/vanilla";
 import type { DaemonConfig, HappyAgentClient } from "happy-desktop-client";
 import type { UserError } from "../types.js";
@@ -7,7 +8,7 @@ import {
     type HappyAgentCustomProviderDefinition,
     type HappyAgentCustomProviderInput,
     type HappyAgentCustomProviderListedModel,
-    type HappyAgentCustomProviderProtocol,
+    type HappyAgentCustomProvider,
     type HappyAgentProviderCredentialInput,
     type HappyAgentProviderCredentials,
     type HappyAgentProviderCredentialsApi,
@@ -31,15 +32,14 @@ export interface HappyAgentProviderEntry extends HappyAgentModelProvider {
     readonly credentials?: HappyAgentProviderCredentials & {
         readonly saving: ReadonlySet<string>;
     };
-    /**
-     * The protocol of a provider the team added itself on a Happy Cloud
-     * server, which the team may edit and remove. Absent on built-ins.
-     */
-    readonly custom?: { readonly protocol: HappyAgentCustomProviderProtocol };
+    readonly custom?: HappyAgentCustomProvider;
 }
 
-/** The team's own provider being added or edited, while its dialog is open. */
+/** The destination stays fixed for the entire lifetime of the editor. */
 export interface HappyAgentCustomProviderEditor {
+    readonly scope: HappyAgentCloudScope;
+    /** Never derived from a private endpoint’s name, even on retries. */
+    readonly privateId?: string;
     /** The provider being edited; absent while a new one is being added. */
     readonly providerId?: string;
     /** What the server stores for the provider being edited, once read. */
@@ -85,13 +85,12 @@ export interface HappyAgentProvidersSnapshot {
     readonly error?: UserError;
     /** Why the last enablement change was refused. Cleared by the next attempt. */
     readonly saveError?: UserError;
-    /** Whether the reader may add, edit, and remove the team's own providers. */
-    readonly customProvidersManageable: boolean;
+    readonly customScopes: Readonly<Record<HappyAgentCloudScope, boolean>>;
     readonly customProviderEditor?: HappyAgentCustomProviderEditor;
     /** The account whose details are open, by id. */
     readonly providerDetail?: { readonly providerId: string };
     /**
-     * How the request run through each of the team's own providers saved from
+     * How the request run through each of custom providers saved from
      * this window went: it counts as connected only once it passes.
      */
     readonly customProviderChecks?: ReadonlyMap<string, HappyAgentCustomProviderCheck>;
@@ -128,11 +127,14 @@ export interface HappyAgentProvidersStore {
     /** Removes one team key; a refusal lands in `saveError`. */
     credentialRemove(providerId: string, credentialId: string): void;
     /**
-     * Opens the dialog that adds a provider of the team's own, starting from
+     * Opens the dialog that adds a custom provider, starting from
      * `prefill` when given, whose models are then read at once.
      */
-    customProviderCreateOpen(prefill?: HappyAgentCustomProviderPrefill): void;
-    /** Opens the dialog for one of the team's own providers and reads what it stores. */
+    customProviderCreateOpen(
+        scope: HappyAgentCloudScope,
+        prefill?: HappyAgentCustomProviderPrefill,
+    ): void;
+    /** Opens the dialog for a custom provider and reads what it stores. */
     customProviderEditOpen(providerId: string): void;
     customProviderEditorClose(): void;
     /** Creates or replaces the provider; the dialog closes once the server accepts. */
@@ -163,7 +165,7 @@ export interface HappyAgentProvidersStoreDeps {
 const EMPTY: HappyAgentProvidersSnapshot = {
     providers: [],
     loading: true,
-    customProvidersManageable: false,
+    customScopes: { team: false, private: false },
 };
 
 /**
@@ -190,17 +192,15 @@ export function happyAgentProvidersStoreCreate(
     let credentialSettles: (() => void)[] = [];
     /** The team keys the server last reported, by provider. */
     let credentials: ReadonlyMap<string, HappyAgentProviderCredentials> = new Map();
-    /** The team's own providers the server last reported, by protocol. */
-    let customProtocols: ReadonlyMap<string, HappyAgentCustomProviderProtocol> = new Map();
-    /** Whether the reader's permissions have been asked for since the surface was watched. */
-    let permissionsAsked = false;
+    let customProviders: ReadonlyMap<string, HappyAgentCustomProvider> = new Map();
+    const allowed = (scope: HappyAgentCloudScope) => store.getState().customScopes[scope] === true;
     const entryOf = (provider: HappyAgentModelProvider): HappyAgentProviderEntry => {
         const keys = credentials.get(provider.id);
-        const protocol = customProtocols.get(provider.id);
+        const custom = customProviders.get(provider.id);
         const { custom: _custom, ...rest } = provider as HappyAgentProviderEntry;
         return {
             ...rest,
-            ...(protocol ? { custom: { protocol } } : {}),
+            ...(custom ? { custom } : {}),
             saving: saving.has(provider.id),
             ...(keys
                 ? {
@@ -238,7 +238,7 @@ export function happyAgentProvidersStoreCreate(
     const settle = (config: DaemonConfig): void => {
         const catalog = happyAgentModelCatalogProject(config);
         credentials = happyAgentProviderCredentialsProject(config);
-        customProtocols = happyAgentCustomProvidersProject(config);
+        customProviders = happyAgentCustomProvidersProject(config);
         for (const clear of credentialSettles) clear();
         credentialSettles = [];
         const current = store.getState();
@@ -265,30 +265,34 @@ export function happyAgentProvidersStoreCreate(
         store.setState({ providers }, false);
     };
 
+    let latest: AbortController | undefined;
     const load = (): void => {
         if (disposed || listeners.size === 0 || controller !== undefined) return;
         timerCancel();
         const currentController = new AbortController();
-        controller = currentController;
+        latest = controller = currentController;
         void deps.client.getConfig({ signal: currentController.signal }).then(
             (response) => {
                 if (disposed || controller !== currentController) return;
                 settle(response.config);
-                // Only a Happy Cloud server keeps team keys and the team's own providers.
                 const api = deps.credentials;
-                if (api && credentials.size > 0 && !permissionsAsked) {
-                    permissionsAsked = true;
-                    void api.permissionsRead().then(
-                        (granted) => {
-                            if (disposed) return;
-                            const manageable = granted.has("providers.manage");
-                            if (store.getState().customProvidersManageable !== manageable)
-                                store.setState({ customProvidersManageable: manageable }, false);
-                        },
-                        () => {
-                            permissionsAsked = false;
-                        },
-                    );
+                const supported = response.config.privateCustomProviders === true;
+                if (api && (supported || credentials.size > 0 || customProviders.size > 0)) {
+                    const access = (granted: ReadonlySet<string>) => {
+                        if (
+                            disposed ||
+                            currentController.signal.aborted ||
+                            listeners.size === 0 ||
+                            latest !== currentController
+                        )
+                            return;
+                        const team = granted.has("providers.manage");
+                        const personal = supported && granted.has("providers.own");
+                        const previous = store.getState().customScopes;
+                        if (team !== previous.team || personal !== previous.private)
+                            store.setState({ customScopes: { team, private: personal } }, false);
+                    };
+                    void api.permissionsRead().then(access, () => access(new Set()));
                 }
                 controller = undefined;
                 schedule();
@@ -326,7 +330,14 @@ export function happyAgentProvidersStoreCreate(
         change: (api: HappyAgentProviderCredentialsApi) => Promise<void>,
     ): void {
         const api = deps.credentials;
-        if (disposed || !api || credentialSaving.get(providerId)?.has(credentialId)) return;
+        if (
+            disposed ||
+            !api ||
+            !credentials.has(providerId) ||
+            !allowed("team") ||
+            credentialSaving.get(providerId)?.has(credentialId)
+        )
+            return;
         credentialSaving.set(
             providerId,
             new Set(credentialSaving.get(providerId)).add(credentialId),
@@ -356,11 +367,15 @@ export function happyAgentProvidersStoreCreate(
     }
 
     /**
-     * Runs one request through a team's own provider just saved, so it counts
+     * Runs one request through a custom provider just saved, so it counts
      * once it works rather than once it is stored. A newer check of the same
      * provider wins.
      */
-    const customProviderCheck = (api: HappyAgentProviderCredentialsApi, providerId: string) => {
+    const customProviderCheck = (
+        api: HappyAgentProviderCredentialsApi,
+        scope: HappyAgentCloudScope,
+        providerId: string,
+    ) => {
         const checkSet = (check: HappyAgentCustomProviderCheck) => {
             const checks = new Map(store.getState().customProviderChecks);
             checks.set(providerId, check);
@@ -369,7 +384,7 @@ export function happyAgentProvidersStoreCreate(
         const attempt = (customCheckAttempts.get(providerId) ?? 0) + 1;
         customCheckAttempts.set(providerId, attempt);
         checkSet("checking");
-        void api.customProviderVerify(providerId).then(
+        void api.customProviderVerify(scope, providerId).then(
             (passed) => {
                 if (disposed || customCheckAttempts.get(providerId) !== attempt) return;
                 checkSet(passed ? "passed" : "failed");
@@ -411,7 +426,8 @@ export function happyAgentProvidersStoreCreate(
         apiKey: string,
     ): void => {
         const api = deps.credentials;
-        if (disposed || !api || !store.getState().customProviderEditor) return;
+        const editor = store.getState().customProviderEditor;
+        if (disposed || !api || !editor || !allowed(editor.scope)) return;
         const attempt = ++modelsAttempt;
         const settled = (modelList: HappyAgentCustomProviderModelList): void => {
             if (attempt !== modelsAttempt) return;
@@ -421,6 +437,7 @@ export function happyAgentProvidersStoreCreate(
         const key = apiKey.trim();
         void api
             .customProviderModelsRead(
+                editor.scope,
                 providerId === undefined
                     ? { baseUrl: baseUrl ?? "", ...(key ? { apiKey: key } : {}) }
                     : {
@@ -455,7 +472,7 @@ export function happyAgentProvidersStoreCreate(
                 unsubscribe();
                 listeners.delete(listener);
                 if (listeners.size !== 0) return;
-                permissionsAsked = false;
+                latest = undefined;
                 timerCancel();
                 controller?.abort();
                 controller = undefined;
@@ -467,7 +484,12 @@ export function happyAgentProvidersStoreCreate(
             };
         },
         providerEnabledUpdate(providerId, enabled) {
-            if (disposed || saving.has(providerId)) return;
+            if (
+                disposed ||
+                customProviders.get(providerId)?.scope === "private" ||
+                saving.has(providerId)
+            )
+                return;
             saving.add(providerId);
             const { saveError: _cleared, ...rest } = store.getState();
             store.setState(rest, true);
@@ -495,7 +517,7 @@ export function happyAgentProvidersStoreCreate(
         },
         credentialAdd(providerId, input) {
             const api = deps.credentials;
-            if (disposed || !api)
+            if (disposed || !api || !credentials.has(providerId) || !allowed("team"))
                 return Promise.reject(happyAgentUserError(t().desktop.general.notAvailableHere));
             return api.credentialAdd(providerId, input).then(reread, (error: unknown) => {
                 throw happyAgentUserError(error);
@@ -520,12 +542,24 @@ export function happyAgentProvidersStoreCreate(
             const { providerDetail: _closed, ...rest } = store.getState();
             store.setState(rest, true);
         },
-        customProviderCreateOpen(prefill) {
-            if (disposed || !deps.credentials) return;
+        customProviderCreateOpen(scope, prefill) {
+            if (
+                disposed ||
+                !deps.credentials ||
+                !allowed(scope) ||
+                store.getState().customProviderEditor
+            )
+                return;
             modelsAttempt += 1;
             store.setState(
                 {
                     customProviderEditor: {
+                        scope,
+                        ...(scope === "private"
+                            ? {
+                                  privateId: `private_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`,
+                              }
+                            : {}),
                         loading: false,
                         saving: false,
                         removing: false,
@@ -538,11 +572,20 @@ export function happyAgentProvidersStoreCreate(
         },
         customProviderEditOpen(providerId) {
             const api = deps.credentials;
-            if (disposed || !api) return;
+            const scope = customProviders.get(providerId)?.scope;
+            if (
+                disposed ||
+                !api ||
+                !scope ||
+                !allowed(scope) ||
+                store.getState().customProviderEditor
+            )
+                return;
             modelsAttempt += 1;
             store.setState(
                 {
                     customProviderEditor: {
+                        scope,
                         providerId,
                         loading: true,
                         saving: false,
@@ -551,7 +594,7 @@ export function happyAgentProvidersStoreCreate(
                 },
                 false,
             );
-            void api.customProviderRead(providerId).then(
+            void api.customProviderRead(scope, providerId).then(
                 (definition) => {
                     editorUpdate(providerId, (editor) =>
                         editorClean(editor, { definition, loading: false }),
@@ -579,14 +622,26 @@ export function happyAgentProvidersStoreCreate(
             const api = deps.credentials;
             const editor = store.getState().customProviderEditor;
             if (disposed || !api || !editor || editor.saving || editor.removing) return;
+            if (
+                !allowed(editor.scope) ||
+                editor.loading ||
+                (editor.providerId && (!editor.definition || editor.providerId !== providerId))
+            )
+                return;
+            if (
+                editor.scope === "private" &&
+                (input.protocol === "anthropic_messages" || input.supportsImages !== undefined)
+            )
+                return;
+            const id = editor.providerId ?? editor.privateId ?? providerId;
             const key = editor.providerId;
             editorUpdate(key, (current) => editorClean(current, { saving: true }));
-            void api.customProviderSave(providerId, input).then(
-                (saved) => {
+            void api.customProviderSave(editor.scope, id, input).then(
+                () => {
                     editorUpdate(key, () => undefined);
                     if (disposed) return;
                     reread();
-                    customProviderCheck(api, saved.providerId);
+                    customProviderCheck(api, editor.scope, id);
                 },
                 (error: unknown) =>
                     editorUpdate(key, (current) => ({
@@ -600,9 +655,9 @@ export function happyAgentProvidersStoreCreate(
             const api = deps.credentials;
             const editor = store.getState().customProviderEditor;
             if (disposed || !api || editor?.providerId !== providerId) return;
-            if (editor.saving || editor.removing) return;
+            if (editor.saving || editor.removing || !allowed(editor.scope)) return;
             editorUpdate(providerId, (current) => editorClean(current, { removing: true }));
-            void api.customProviderRemove(providerId).then(
+            void api.customProviderRemove(editor.scope, providerId).then(
                 () => {
                     editorUpdate(providerId, () => undefined);
                     if (!disposed) reread();
@@ -635,7 +690,7 @@ export function happyAgentProvidersStoreCreate(
 const INERT_SNAPSHOT: HappyAgentProvidersSnapshot = {
     providers: [],
     loading: false,
-    customProvidersManageable: false,
+    customScopes: { team: false, private: false },
 };
 
 /**

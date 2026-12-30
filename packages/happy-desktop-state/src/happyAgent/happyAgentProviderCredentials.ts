@@ -1,3 +1,4 @@
+import type { HappyAgentCloudScope } from "./happyAgentCloudProviders.js";
 import type { DaemonConfig } from "happy-desktop-client";
 import { UserError } from "../types.js";
 import { happyAgentNetworkFailed, HAPPY_AGENT_NETWORK_FAILURE_CODES } from "./happyAgentSupport.js";
@@ -41,7 +42,7 @@ export interface HappyAgentProviderCredentialInput {
 }
 
 /**
- * The wire protocol a team's own provider speaks. Only `openai_responses` is
+ * The wire protocol a custom provider speaks. Only `openai_responses` is
  * served today; a provider stored with another is listed but offers nothing.
  */
 export type HappyAgentCustomProviderProtocol =
@@ -52,7 +53,7 @@ export type HappyAgentCustomProviderProtocol =
 /** What a model reads besides text. Every model reads text. */
 export type HappyAgentModelInputType = "text" | "image";
 
-/** The reasoning efforts a model of a team's own provider may take, lowest first. */
+/** The reasoning efforts a model of a custom provider may take, lowest first. */
 export const HAPPY_AGENT_CUSTOM_PROVIDER_EFFORTS = [
     "off",
     "minimal",
@@ -64,7 +65,7 @@ export const HAPPY_AGENT_CUSTOM_PROVIDER_EFFORTS = [
 ] as const;
 export type HappyAgentCustomProviderEffort = (typeof HAPPY_AGENT_CUSTOM_PROVIDER_EFFORTS)[number];
 
-/** One model of a team's own provider, as stored. */
+/** One model of a custom provider, as stored. */
 export interface HappyAgentCustomProviderModel {
     /** The provider's own model ID, without the provider prefix. */
     readonly id: string;
@@ -76,7 +77,7 @@ export interface HappyAgentCustomProviderModel {
     readonly efforts: readonly HappyAgentCustomProviderEffort[];
 }
 
-/** A team's own provider as the server stores it, which an edit sends back whole. */
+/** A custom provider as the server stores it, which an edit sends back whole. */
 export interface HappyAgentCustomProviderDefinition {
     readonly providerId: string;
     readonly name: string;
@@ -90,7 +91,7 @@ export interface HappyAgentCustomProviderDefinition {
 }
 
 /**
- * What saving a team's own provider sends. `apiKey` replaces its key; left out,
+ * What saving a custom provider sends. `apiKey` replaces its key; left out,
  * the key it has stays. A key is never read back. `supportsImages` left out
  * stays too, as a server before it refuses the field.
  */
@@ -151,21 +152,26 @@ export interface HappyAgentProviderCredentialsApi {
     credentialRemove(providerId: string, credentialId: string): Promise<void>;
     /** What the signed-in member may do on this server, such as `providers.manage`. */
     permissionsRead(): Promise<ReadonlySet<string>>;
-    /** A team's own provider as stored. */
-    customProviderRead(providerId: string): Promise<HappyAgentCustomProviderDefinition>;
-    /** Creates or replaces a team's own provider. */
+    /** A custom provider as stored. */
+    customProviderRead(
+        scope: HappyAgentCloudScope,
+        providerId: string,
+    ): Promise<HappyAgentCustomProviderDefinition>;
+    /** Creates or replaces a custom provider. */
     customProviderSave(
+        scope: HappyAgentCloudScope,
         providerId: string,
         input: HappyAgentCustomProviderInput,
     ): Promise<HappyAgentCustomProviderDefinition>;
-    customProviderRemove(providerId: string): Promise<void>;
+    customProviderRemove(scope: HappyAgentCloudScope, providerId: string): Promise<void>;
     /**
-     * Runs one real request through a team's own provider with its key. Only
+     * Runs one real request through a custom provider with its key. Only
      * one that passes counts as connected; the server says nothing more.
      */
-    customProviderVerify(providerId: string): Promise<boolean>;
+    customProviderVerify(scope: HappyAgentCloudScope, providerId: string): Promise<boolean>;
     /** Asks an endpoint for the models it serves, through Happy Cloud. */
     customProviderModelsRead(
+        scope: HappyAgentCloudScope,
         query: HappyAgentCustomProviderModelsQuery,
     ): Promise<HappyAgentCustomProviderModelsAnswer>;
 }
@@ -222,7 +228,7 @@ export function happyAgentProviderCredentialsProject(
             readonly credentialList?: unknown;
             readonly source?: unknown;
         };
-        if (!Array.isArray(extra.credentialList)) continue;
+        if (provider.scope === "private" || !Array.isArray(extra.credentialList)) continue;
         const source =
             extra.source === "tenant" || extra.source === "operator" ? extra.source : null;
         projected.set(providerId, {
@@ -252,18 +258,21 @@ function protocolOf(value: unknown): HappyAgentCustomProviderProtocol | undefine
         : undefined;
 }
 
-/**
- * The team's own providers in a Happy Cloud configuration, by the protocol each
- * speaks. Built-ins and an operator's endpoints carry no protocol and are not
- * the team's to edit.
- */
+export interface HappyAgentCustomProvider {
+    readonly scope: HappyAgentCloudScope;
+    readonly protocol: HappyAgentCustomProviderProtocol;
+}
+
+/** Only explicitly scoped endpoints belong in an account group. */
 export function happyAgentCustomProvidersProject(
     config: DaemonConfig,
-): ReadonlyMap<string, HappyAgentCustomProviderProtocol> {
-    const projected = new Map<string, HappyAgentCustomProviderProtocol>();
+): ReadonlyMap<string, HappyAgentCustomProvider> {
+    const projected = new Map<string, HappyAgentCustomProvider>();
     for (const [providerId, provider] of Object.entries(config.providers)) {
-        const protocol = protocolOf((provider as { readonly protocol?: unknown }).protocol);
-        if (protocol) projected.set(providerId, protocol);
+        const protocol = protocolOf(provider.protocol);
+        const scope = provider.scope;
+        if (protocol && (scope === "team" || scope === "private"))
+            projected.set(providerId, { protocol, scope });
     }
     return projected;
 }
@@ -495,9 +504,14 @@ export function happyAgentProviderCredentialsApiCreate(options: {
     readonly fetch?: typeof fetch;
 }): HappyAgentProviderCredentialsApi {
     const send = happyCloudRequestCreate(options);
-    const provider = (providerId: string): string =>
-        `v0/providers/${encodeURIComponent(providerId)}`;
-    const credentials = (providerId: string): string => `${provider(providerId)}/credentials`;
+    const routes: Record<HappyAgentCloudScope, string> = {
+        team: "v0/providers",
+        private: "v0/private/providers",
+    };
+    const provider = (scope: HappyAgentCloudScope, providerId: string): string =>
+        `${routes[scope]}/${encodeURIComponent(providerId)}`;
+    const credentials = (providerId: string): string =>
+        `${provider("team", providerId)}/credentials`;
     const unit = async (pending: Promise<unknown>): Promise<void> => {
         await pending;
     };
@@ -517,11 +531,11 @@ export function happyAgentProviderCredentialsApiCreate(options: {
             ),
         credentialRemove: (providerId, credentialId) =>
             unit(send("DELETE", `${credentials(providerId)}/${encodeURIComponent(credentialId)}`)),
-        customProviderRead: async (providerId) =>
-            customProviderRead(await send("GET", provider(providerId))),
-        customProviderSave: async (providerId, input) =>
+        customProviderRead: async (scope, providerId) =>
+            customProviderRead(await send("GET", provider(scope, providerId))),
+        customProviderSave: async (scope, providerId, input) =>
             customProviderRead(
-                await send("PUT", provider(providerId), {
+                await send("PUT", provider(scope, providerId), {
                     name: input.name,
                     baseUrl: input.baseUrl,
                     protocol: input.protocol,
@@ -541,16 +555,17 @@ export function happyAgentProviderCredentialsApiCreate(options: {
                     ...(input.apiKey ? { apiKey: input.apiKey } : {}),
                 }),
             ),
-        customProviderRemove: (providerId) => unit(send("DELETE", provider(providerId))),
-        customProviderVerify: async (providerId) => {
-            const answer = (await send("POST", `${provider(providerId)}/verify`, {
+        customProviderRemove: (scope, providerId) =>
+            unit(send("DELETE", provider(scope, providerId))),
+        customProviderVerify: async (scope, providerId) => {
+            const answer = (await send("POST", `${provider(scope, providerId)}/verify`, {
                 level: "inference",
             })) as { readonly status?: unknown } | undefined;
             return answer?.status === "passed";
         },
-        customProviderModelsRead: async (query) =>
+        customProviderModelsRead: async (scope, query) =>
             customProviderModelsAnswerRead(
-                await send("POST", "v0/providers/models", {
+                await send("POST", `${routes[scope]}/models`, {
                     ...("providerId" in query ? { providerId: query.providerId } : {}),
                     ...(query.baseUrl === undefined ? {} : { baseUrl: query.baseUrl }),
                     ...(query.apiKey === undefined ? {} : { apiKey: query.apiKey }),
