@@ -508,7 +508,7 @@ export default translation<"ko", typeof en>()({
         folderNote:
             "추가한 사람의 사이드바에 이 폴더가 나타나고, 폴더를 바꿀 수 있어요. 안에 있는 비공개 항목은 계속 비공개예요.",
         documentNote:
-            "추가한 사람은 이 문서를 읽고 편집할 수 있어요. 옆에 있는 대화도 읽을 수 있어요.",
+            "추가한 사람은 이 문서와 전체 대화를 읽고 편집할 수 있으며, 문서의 에이전트에게 나를 대신해 작업하도록 요청할 수 있어요.",
         removePerson: "{name} 제거",
         hasAccess: "접근 가능",
         owner: "소유자",

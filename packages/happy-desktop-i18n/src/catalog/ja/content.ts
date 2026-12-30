@@ -514,7 +514,8 @@ export default translation<"ja", typeof en>()({
         shareDocument: "ドキュメントを共有",
         folderNote:
             "追加した人のサイドバーにこのフォルダが表示され、変更もできます。中の非公開のものは非公開のままです。",
-        documentNote: "追加した人はこのドキュメントを閲覧・編集できます。横の会話も読めます。",
+        documentNote:
+            "追加した人は、このドキュメントとその会話全体を閲覧・編集でき、エージェントにあなたの代理として作業を依頼できます。",
         removePerson: "{name}を外す",
         hasAccess: "アクセス可",
         owner: "オーナー",

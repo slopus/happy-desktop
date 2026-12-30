@@ -546,7 +546,7 @@ export default translation<"it", typeof en>()({
         folderNote:
             "Le persone che aggiungi avranno questa cartella nella barra laterale e potranno modificarla. Ciò che contiene di privato resta privato.",
         documentNote:
-            "Le persone che aggiungi possono leggere e modificare questo documento. Possono anche leggere la conversazione accanto.",
+            "Le persone che aggiungi possono leggere e modificare questo documento e tutta la sua conversazione, e chiedere al suo agente di agire per tuo conto.",
         removePerson: "Rimuovi {name}",
         hasAccess: "Ha accesso",
         owner: "Proprietario",

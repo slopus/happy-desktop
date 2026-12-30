@@ -486,7 +486,7 @@ export default translation<"zh-Hans", typeof en>()({
         shareDocument: "共享文档",
         folderNote:
             "你添加的人会在侧边栏中看到此文件夹，并且可以更改它。其中的私密内容仍然保持私密。",
-        documentNote: "你添加的人可以阅读和编辑此文档，也可以阅读旁边的对话。",
+        documentNote: "你添加的人可以阅读和编辑此文档及其完整对话，并可让其智能体代表你执行操作。",
         removePerson: "移除 {name}",
         hasAccess: "可访问",
         owner: "所有者",

@@ -560,7 +560,7 @@ export default translation<"pl", typeof en>()({
         folderNote:
             "Dodane osoby zobaczą ten folder na swoim pasku bocznym i będą mogły go zmieniać. Prywatne rzeczy w nim pozostaną prywatne.",
         documentNote:
-            "Dodane osoby mogą czytać i edytować ten dokument. Mogą też czytać rozmowę obok niego.",
+            "Dodane osoby mogą czytać i edytować ten dokument i całą jego rozmowę oraz prosić jego agenta o działanie w Twoim imieniu.",
         removePerson: "Usuń: {name}",
         hasAccess: "Ma dostęp",
         owner: "Właściciel",

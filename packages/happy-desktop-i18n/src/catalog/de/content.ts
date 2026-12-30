@@ -521,7 +521,7 @@ export default translation<"de", typeof en>()({
         folderNote:
             "Wen du hinzufügst, hat diesen Ordner in der Seitenleiste und kann ihn ändern. Privates darin bleibt privat.",
         documentNote:
-            "Wen du hinzufügst, kann dieses Dokument lesen und bearbeiten – und auch die Unterhaltung daneben lesen.",
+            "Wen du hinzufügst, kann dieses Dokument und die gesamte Unterhaltung dazu lesen und bearbeiten und den Agenten bitten, Dinge in deinem Namen zu tun.",
         removePerson: "{name} entfernen",
         hasAccess: "Hat Zugriff",
         owner: "Eigentümer",

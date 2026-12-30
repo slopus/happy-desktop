@@ -81,7 +81,7 @@ const screens: readonly {
     },
     {
         label: "Share document",
-        detail: "Says that people added read the conversation too. Its owner may take it back.",
+        detail: "Says what people added can do, its conversation and agent included. Its owner may take it back.",
         screen: "people-share-document",
         snapshot: document,
     },

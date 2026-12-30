@@ -514,7 +514,7 @@ export default source({
         folderNote:
             "People you add get this folder in their sidebar and can change it. Private things in it stay private.",
         documentNote:
-            "People you add can read and edit this document. They can also read the conversation beside it.",
+            "People you add can read and edit this document and its whole conversation, and ask its agent to do things on your behalf.",
         removePerson: "Remove {name}",
         hasAccess: "Has access",
         owner: "Owner",

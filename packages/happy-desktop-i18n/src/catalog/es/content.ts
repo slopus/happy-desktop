@@ -550,7 +550,7 @@ export default translation<"es", typeof en>()({
         folderNote:
             "Las personas que añadas tendrán esta carpeta en su barra lateral y podrán cambiarla. Lo privado que contiene seguirá siendo privado.",
         documentNote:
-            "Las personas que añadas pueden leer y editar este documento. También pueden leer la conversación que hay al lado.",
+            "Las personas que añadas pueden leer y editar este documento y toda su conversación, y pedir a su agente que haga cosas en tu nombre.",
         removePerson: "Quitar a {name}",
         hasAccess: "Tiene acceso",
         owner: "Propietario",

@@ -550,7 +550,7 @@ export default translation<"ca", typeof en>()({
         folderNote:
             "Les persones que afegeixis tindran aquesta carpeta a la barra lateral i la podran canviar. El que hi ha de privat continua sent privat.",
         documentNote:
-            "Les persones que afegeixis poden llegir i editar aquest document. També poden llegir la conversa del costat.",
+            "Les persones que afegeixis poden llegir i editar aquest document i tota la seva conversa, i demanar al seu agent que faci coses en nom teu.",
         removePerson: "Treu {name}",
         hasAccess: "Té accés",
         owner: "Propietari",
