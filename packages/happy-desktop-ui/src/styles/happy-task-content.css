@@ -42,6 +42,16 @@
     flex: none;
 }
 
+/* The window's own controls stand over the band while the sidebar is folded,
+   back, forward and new work among them: the name starts past the last. */
+.happy-desktop-app-shell[data-window-controls][data-sidebar-collapsed]
+    .happy-task-content__header.happy-panel-header {
+    padding-left: max(
+        16px,
+        calc(var(--happy-app-shell-controls-lane, 0px) - var(--happy-shell-card-gap, 8px))
+    );
+}
+
 .happy-task-content__lead {
     display: flex;
     flex: 0 1 auto;

@@ -14684,7 +14684,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // The empty workspace has no checkout to show a panel of: the side pane
     // there is the page's own. A quest the reader has lost takes its
     // conversation and all beside it along.
-    const panelOffered = !checkoutClosed && props.groupId !== undefined && !questGone;
+    const panelOffered =
+        !checkoutClosed &&
+        props.groupId !== undefined &&
+        !questGone &&
+        workspace.questLost !== true;
     const panelCloseTarget = checkoutClosed ? undefined : panelCloseTargetFind(panel);
     // The address the reader was sent to when a creation was accepted locally
     // and then refused. There is no row at it any more — happy-agent-connect withdrew

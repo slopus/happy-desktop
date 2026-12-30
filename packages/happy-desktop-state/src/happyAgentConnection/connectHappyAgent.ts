@@ -3805,6 +3805,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             const readable = new Map(answer.tasks.map((task) => [task.id, task]));
             const changed = (id: string): boolean => (taskMembershipChanges.get(id) ?? 0) > started;
             const tasks: Task[] = [];
+            const asked = new Set<string>();
             for (const task of state.tasks) {
                 const read = readable.get(task.id);
                 if (!read) {
@@ -3819,6 +3820,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         // One that is open is asked about, and goes by its own
                         // answer: whether it was lost or is only not listed here.
                         tasks.push(task);
+                        asked.add(task.id);
                         taskRefetch(task.id);
                     }
                     continue;
@@ -3842,7 +3844,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             const ids = new Set(tasks.map((task) => task.id));
             const taskMemberships = [
                 ...answer.memberships.filter(({ taskId }) => ids.has(taskId) && !changed(taskId)),
-                ...state.taskMemberships.filter(({ taskId }) => changed(taskId) && ids.has(taskId)),
+                ...state.taskMemberships.filter(
+                    ({ taskId }) => (changed(taskId) || asked.has(taskId)) && ids.has(taskId),
+                ),
             ];
             directoryComplete = all;
             taskAccessPending = false;
@@ -4317,13 +4321,17 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 return;
             }
             case "task.left":
-                taskMembershipRemove(event.payload.membership.taskId);
-                // The same is said to those a private task was taken from.
+                // Happy Cloud says the same to those a private task was taken from.
                 if (happyCloud) {
                     const { taskId } = event.payload.membership;
-                    if (taskOf(taskId) === undefined) taskCheck(taskId);
+                    const task = taskOf(taskId);
+                    if (task === undefined) taskCheck(taskId);
                     else taskRefetch(taskId);
+                    // Where it is open, that read says which it was, and takes the
+                    // membership or the whole task: its page can then say so.
+                    if (task !== undefined && sessions.has(task.agent.id)) return;
                 }
+                taskMembershipRemove(event.payload.membership.taskId);
                 return;
             case "task.deleted":
                 taskDeletedSince.add(event.payload.taskId);
