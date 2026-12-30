@@ -1,9 +1,10 @@
-import type {
-    QuestArtifact,
-    QuestArtifactsSnapshot,
-    QuestArtifactsStore,
-    QuestNodeDetail,
-    QuestNodeName,
+import {
+    questArtifactKey,
+    type QuestArtifact,
+    type QuestArtifactsSnapshot,
+    type QuestArtifactsStore,
+    type QuestNodeDetail,
+    type QuestNodeName,
 } from "happy-desktop-state";
 import { t } from "happy-desktop-i18n";
 import type { ReactNode } from "react";
@@ -62,7 +63,7 @@ export function QuestArtifacts(props: {
                     >
                         {(close) =>
                             props.artifactPicker?.({
-                                chosen: artifacts.items.map((one) => one.artifactId),
+                                chosen: artifacts.items,
                                 onPick: (artifact) => {
                                     actions.artifactLink(artifact);
                                     close();
@@ -106,7 +107,7 @@ export function QuestArtifacts(props: {
             ) : (
                 <ul className="happy-quest-artifacts">
                     {artifacts.linking.map((one) => (
-                        <li className="happy-quest-artifact" key={one.artifactId}>
+                        <li className="happy-quest-artifact" key={questArtifactKey(one)}>
                             <span className="happy-quest-artifact__icon">
                                 <Spinner size={14} tone="muted" />
                             </span>
@@ -121,7 +122,7 @@ export function QuestArtifacts(props: {
                             artifact={artifact}
                             here={artifact.node.id === detail.node.id}
                             host={host}
-                            key={artifact.artifactId}
+                            key={questArtifactKey(artifact)}
                             onNodeOpen={props.onNodeOpen}
                             onUnlink={() => actions.artifactUnlink(artifact)}
                         />
@@ -152,7 +153,7 @@ function QuestArtifactRow(props: {
             <span className="happy-quest-artifact__copy">
                 <button
                     className="happy-quest-artifact__title happy-quest-artifact__open"
-                    onClick={() => host.onArtifactOpen(artifact.artifactId)}
+                    onClick={() => host.onArtifactOpen(artifact)}
                     title={title}
                     type="button"
                 >

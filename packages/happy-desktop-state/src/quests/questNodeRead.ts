@@ -467,6 +467,7 @@ export function questArtifactRead(value: unknown): QuestArtifact | undefined {
     const node = nodeNameRead(wire?.node);
     if (!wire || !artifactId || !node) return undefined;
     return {
+        kind: questWireOf(wire.taskArtifact) ? "task" : "catalog",
         artifactId,
         title: textOf(wire.title) ?? "",
         type: textOf(wire.type),

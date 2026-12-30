@@ -1,4 +1,9 @@
-import type { QuestNodeDetail, QuestNodeName, QuestSection } from "happy-desktop-state";
+import {
+    questArtifactKey,
+    type QuestNodeDetail,
+    type QuestNodeName,
+    type QuestSection,
+} from "happy-desktop-state";
 import type { FakeQuestCluster } from "happy-desktop-state/testing";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { ModalOverlay } from "../src/ModalOverlay";
@@ -78,19 +83,33 @@ const WORKFLOW = `## How we work here
 Ask a person before changing a price.`;
 
 const ARTIFACTS = [
-    { id: "a1", label: "Pricing page draft", icon: "globe" },
-    { id: "a2", label: "What twelve competitors charge, by plan and by country", icon: "doc" },
-    { id: "a4", label: "Brand colors", icon: "image" },
-    { id: "a5", label: "Interview notes, December", icon: "doc" },
+    { kind: "catalog", id: "a1", label: "Pricing page draft", icon: "globe" },
+    {
+        kind: "catalog",
+        id: "a2",
+        label: "What twelve competitors charge, by plan and by country",
+        icon: "doc",
+    },
+    { kind: "catalog", id: "a4", label: "Brand colors", icon: "image" },
+    { kind: "task", id: "a1", label: "Price calculator", icon: "globe" },
+    { kind: "catalog", id: "a5", label: "Interview notes, December", icon: "doc" },
 ] as const;
 
 export const questArtifactPickerFixture = (pick: QuestArtifactPick): ReactNode => (
     <QuestFindList
-        chosen={pick.chosen}
-        items={ARTIFACTS}
+        chosen={pick.chosen.map(questArtifactKey)}
+        items={ARTIFACTS.map(({ kind, id, ...item }) => ({
+            ...item,
+            id: questArtifactKey({ kind, artifactId: id }),
+        }))}
         label="Artifacts"
         noneLabel="No artifacts found"
-        onChoose={(item) => pick.onPick({ artifactId: item.id, title: item.label })}
+        onChoose={(item) => {
+            const one = ARTIFACTS.find(
+                ({ kind, id }) => questArtifactKey({ kind, artifactId: id }) === item.id,
+            );
+            if (one) pick.onPick({ kind: one.kind, artifactId: one.id, title: one.label });
+        }}
         placeholder="Find an artifact"
     />
 );

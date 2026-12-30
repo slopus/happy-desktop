@@ -1,8 +1,9 @@
 import {
     questNodeChanged,
     questNodeChangeMerge,
-    type QuestArtifact,
+    questArtifactKey,
     type QuestArtifactChoice,
+    type QuestArtifactName,
     type QuestFeedItem,
     type QuestFeedSnapshot,
     type QuestFeedStore,
@@ -43,8 +44,8 @@ import { QuestWriter } from "./QuestWriter";
 
 /** A list of the team's artifacts to pick from, drawn by the window, which alone can read them. */
 export interface QuestArtifactPick {
-    /** Those there already, by ID. */
-    readonly chosen: readonly string[];
+    /** Those there already. */
+    readonly chosen: readonly QuestArtifactName[];
     readonly onPick: (artifact: QuestArtifactChoice) => void;
 }
 
@@ -185,16 +186,17 @@ function QuestUpdateWriter(props: QuestFeedProps) {
                             </li>
                         ))}
                         {draft.artifacts.map((artifact) => (
-                            <li className="happy-quest-writer__extra" key={artifact.artifactId}>
+                            <li
+                                className="happy-quest-writer__extra"
+                                key={questArtifactKey(artifact)}
+                            >
                                 <Icon name="doc" size={14} />
                                 <span className="happy-quest-writer__extra-name">
                                     {artifact.title}
                                 </span>
                                 <Remove
                                     name={artifact.title}
-                                    onRemove={() =>
-                                        actions.draftArtifactRemove(artifact.artifactId)
-                                    }
+                                    onRemove={() => actions.draftArtifactRemove(artifact)}
                                 />
                             </li>
                         ))}
@@ -248,7 +250,7 @@ function QuestUpdateWriter(props: QuestFeedProps) {
                         >
                             {(close) =>
                                 props.artifactPicker?.({
-                                    chosen: draft.artifacts.map((one) => one.artifactId),
+                                    chosen: draft.artifacts,
                                     onPick: (artifact) => {
                                         actions.draftArtifactAdd(artifact);
                                         close();
@@ -450,7 +452,7 @@ function QuestFeedRow(props: {
                         {item.artifacts.map((artifact) => (
                             <QuestArtifactChip
                                 artifact={artifact}
-                                key={artifact.artifactId}
+                                key={questArtifactKey(artifact)}
                                 onOpen={host.onArtifactOpen}
                             />
                         ))}
@@ -464,14 +466,14 @@ function QuestFeedRow(props: {
 
 /** An artifact by its name, which opens it. */
 export function QuestArtifactChip(props: {
-    artifact: Pick<QuestArtifact, "artifactId" | "title">;
-    onOpen: (artifactId: string) => void;
+    artifact: QuestArtifactChoice;
+    onOpen: (artifact: QuestArtifactName) => void;
 }) {
     const title = props.artifact.title.trim() || t().quests.artifacts.untitled;
     return (
         <button
             className="happy-quest-artifact-chip"
-            onClick={() => props.onOpen(props.artifact.artifactId)}
+            onClick={() => props.onOpen(props.artifact)}
             title={title}
             type="button"
         >

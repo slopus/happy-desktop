@@ -228,9 +228,21 @@ export interface QuestAttachment {
     readonly thumbhash?: string;
 }
 
-/** An artifact linked to a node. */
-export interface QuestArtifact {
+/**
+ * An artifact as a quest names it: one of the team's catalog, or a task that
+ * is an artifact, whose ID is its agent's. One may have the other's ID, so
+ * both together tell it apart.
+ */
+export interface QuestArtifactName {
+    readonly kind: "catalog" | "task";
     readonly artifactId: string;
+}
+
+export const questArtifactKey = (artifact: QuestArtifactName): string =>
+    `${artifact.kind}:${artifact.artifactId}`;
+
+/** An artifact linked to a node. */
+export interface QuestArtifact extends QuestArtifactName {
     readonly title: string;
     readonly type: string | null;
     readonly by: QuestAuthor | null;

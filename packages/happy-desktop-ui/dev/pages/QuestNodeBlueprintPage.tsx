@@ -141,6 +141,7 @@ export function QuestNodeBlueprintPage() {
                                 fields: { "quest/priority": "high" },
                             });
                             feed.draftArtifactAdd({
+                                kind: "catalog",
                                 artifactId: "a1",
                                 title: "Pricing page draft",
                             });

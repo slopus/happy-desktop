@@ -2,6 +2,7 @@ import {
     QUEST_PREDICATE_DUE,
     happyAgentEntityTile,
     type HappyMessagingPerson,
+    type QuestArtifactName,
     type QuestAttachment,
     type QuestAuthor,
     type QuestNode,
@@ -59,7 +60,7 @@ export interface QuestHost {
         among: readonly QuestAttachment[],
     ) => void;
     readonly onAttachmentSave: (attachment: QuestAttachment) => void;
-    readonly onArtifactOpen: (artifactId: string) => void;
+    readonly onArtifactOpen: (artifact: QuestArtifactName) => void;
 }
 
 /* ---- Words ---------------------------------------------------------------- */

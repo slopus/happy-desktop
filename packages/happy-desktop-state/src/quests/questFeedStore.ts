@@ -17,7 +17,12 @@ import {
     questWireOf,
     type QuestHint,
 } from "./questNodeRead.js";
-import type { QuestFeedItem, QuestNode } from "./questNodeTypes.js";
+import {
+    questArtifactKey,
+    type QuestArtifactName,
+    type QuestFeedItem,
+    type QuestNode,
+} from "./questNodeTypes.js";
 import { questOutboxCreate, type QuestSending } from "./questOutbox.js";
 import { questPagesCreate, type QuestList } from "./questPages.js";
 import {
@@ -27,9 +32,8 @@ import {
     type QuestDraftFile,
 } from "./questUploads.js";
 
-/** An artifact chosen for an update, by its ID and what it is called. */
-export interface QuestArtifactChoice {
-    readonly artifactId: string;
+/** An artifact chosen to be linked, and what it is called. */
+export interface QuestArtifactChoice extends QuestArtifactName {
     readonly title: string;
 }
 
@@ -58,7 +62,7 @@ export interface QuestFeedStore {
     /** What the update changes, whole. */
     draftChangeUpdate(change: QuestNodeChange): void;
     draftArtifactAdd(artifact: QuestArtifactChoice): void;
-    draftArtifactRemove(artifactId: string): void;
+    draftArtifactRemove(artifact: QuestArtifactName): void;
     draftFilesAdd(files: readonly File[]): void;
     draftFileRetry(id: string): void;
     draftFileRemove(id: string): void;
@@ -77,6 +81,27 @@ const DRAFT_NONE: Omit<QuestUpdateDraft, "files"> = {
     change: CHANGE_NONE,
     artifacts: [],
 };
+
+/** Both, each artifact once. */
+const questArtifactsJoin = (
+    first: readonly QuestArtifactChoice[],
+    second: readonly QuestArtifactChoice[],
+): readonly QuestArtifactChoice[] => {
+    const known = new Set(first.map(questArtifactKey));
+    return [...first, ...second.filter((one) => !known.has(questArtifactKey(one)))];
+};
+
+/** The two lists an update names its artifacts in. */
+function artifactsWire(artifacts: readonly QuestArtifactChoice[]): Record<string, unknown> {
+    const ids = (kind: QuestArtifactName["kind"]): readonly string[] =>
+        artifacts.flatMap((one) => (one.kind === kind ? [one.artifactId] : []));
+    const catalog = ids("catalog");
+    const tasks = ids("task");
+    return {
+        ...(catalog.length === 0 ? {} : { artifactIds: catalog }),
+        ...(tasks.length === 0 ? {} : { taskArtifactIds: tasks }),
+    };
+}
 
 /** Hints about one part of a node: its own, and those that name no part or no node. */
 export const questPartConcerns =
@@ -162,12 +187,13 @@ export function questFeedStoreCreate(deps: {
         draftTextUpdate: (text) => draftSet({ text }),
         draftChangeUpdate: (change) => draftSet({ change }),
         draftArtifactAdd(artifact) {
-            if (draft.artifacts.some((held) => held.artifactId === artifact.artifactId)) return;
-            draftSet({ artifacts: [...draft.artifacts, artifact] });
+            draftSet({ artifacts: questArtifactsJoin(draft.artifacts, [artifact]) });
         },
-        draftArtifactRemove: (artifactId) =>
+        draftArtifactRemove: (artifact) =>
             draftSet({
-                artifacts: draft.artifacts.filter((held) => held.artifactId !== artifactId),
+                artifacts: draft.artifacts.filter(
+                    (held) => questArtifactKey(held) !== questArtifactKey(artifact),
+                ),
             }),
         draftFilesAdd: files.add,
         draftFileRetry: files.retry,
@@ -184,9 +210,7 @@ export function questFeedStoreCreate(deps: {
                         ...(Object.keys(sent.change).length === 0
                             ? {}
                             : { changes: questNodeChangeWire(sent.change, deps.edits.idOf) }),
-                        ...(sent.artifacts.length === 0
-                            ? {}
-                            : { artifactIds: sent.artifacts.map((one) => one.artifactId) }),
+                        ...artifactsWire(sent.artifacts),
                         ...(sent.files.length === 0
                             ? {}
                             : {
@@ -228,13 +252,7 @@ export function questFeedStoreCreate(deps: {
             draft = {
                 text: [taken.text, draft.text].filter(Boolean).join("\n\n"),
                 change: questNodeChangeMerge(taken.change, draft.change),
-                artifacts: [
-                    ...taken.artifacts,
-                    ...draft.artifacts.filter(
-                        (held) =>
-                            !taken.artifacts.some((one) => one.artifactId === held.artifactId),
-                    ),
-                ],
+                artifacts: questArtifactsJoin(taken.artifacts, draft.artifacts),
             };
             files.restore(taken.files);
             changed();

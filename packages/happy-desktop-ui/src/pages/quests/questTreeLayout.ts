@@ -334,7 +334,12 @@ export function questTreeHead(
                     (one, at) => laneName(one) === name && laneAfter(other, at) === after,
                 ),
             );
-            return { key: lane.key, name: agreed ? name : "", width: lane.width };
+            // A mark alone is narrower than any name for it, and says its own.
+            return {
+                key: lane.key,
+                name: agreed && !lane.glyphOnly ? name : "",
+                width: lane.width,
+            };
         }),
         progress: [...sets].every((one) => one.progress === "full" && one.marks === first.marks)
             ? LANE_PROGRESS

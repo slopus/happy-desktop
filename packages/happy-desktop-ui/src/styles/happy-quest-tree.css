@@ -15,6 +15,11 @@
     font-synthesis: none;
 }
 
+.happy-quest-tree__viewport {
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
 .happy-quest-tree__content {
     display: flex;
     flex-direction: column;

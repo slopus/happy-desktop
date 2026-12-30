@@ -6,6 +6,10 @@ import {
     formatHappyReferenceUrl,
     happyAgentArtifactCatalogStoreNoop,
     happyAgentArtifactTypeProject,
+    HAPPY_AGENT_TASK_UNNAMED,
+    happyAgentTaskContentShown,
+    questArtifactKey,
+    type QuestArtifactChoice,
     happyMessagingStoreNoop,
     parseHappyUrl,
     type HappyAgentArtifactPeopleStore,
@@ -42,6 +46,7 @@ import {
     QuestWorkflow,
     type DocumentEditorUser,
     type FileLinkOpenHandler,
+    type IconName,
     type LinkOpenHandler,
     type MessageHandbookPages,
     type QuestArtifactPick,
@@ -244,7 +249,8 @@ function useQuestHost(window: QuestWindow, questId: string | null = null): Quest
         onAttachmentOpen: (attachment, among) =>
             missions.media().mediaOpen(attachment, among, questId),
         onAttachmentSave: (attachment) => attachmentSave(missions, attachment),
-        onArtifactOpen: (artifactId) => window.onPageOpen(artifactUrl(artifactId)),
+        onArtifactOpen: ({ artifactId, kind }) =>
+            window.onPageOpen(kind === "task" ? agentUrl(artifactId) : artifactUrl(artifactId)),
     };
 }
 
@@ -258,46 +264,100 @@ function attachmentSave(missions: HappyAgentQuestMissions, attachment: QuestAtta
 
 /* ---- Pickers -------------------------------------------------------------- */
 
-/** The team's artifacts, newest first, and those the server's search finds for the words typed. */
+/** One artifact to pick, and when it last changed. */
+interface ArtifactOffer extends QuestArtifactChoice {
+    readonly icon: IconName;
+    readonly at: number;
+}
+
+/**
+ * The team's artifacts and the tasks that are artifacts, newest first, and
+ * those the server's search finds for the words typed.
+ */
 function ArtifactPicker(props: { window: QuestWindow; pick: QuestArtifactPick }) {
-    const { artifacts, search } = props.window.session;
+    const { artifacts, search, taskContents, workspace } = props.window.session;
     const catalog = useStore(artifacts?.catalog() ?? happyAgentArtifactCatalogStoreNoop);
     const answer = useSyncExternalStore(
         search?.subscribe ?? SUBSCRIBE_NONE,
         () => search?.get(),
         () => search?.get(),
     );
-    const words = t().quests.artifacts;
-    const untitled = words.untitled;
-    const listed = catalog.artifacts
-        .filter((artifact) => artifact.status === "active")
-        .map((artifact) => ({
-            id: artifact.id as string,
-            label: artifact.title.trim() || untitled,
-            icon: artifactGlyph(artifact.type),
-        }));
-    const known = new Set(listed.map((item) => item.id));
-    const hits = answer && "hits" in answer ? answer.hits : [];
-    const found = hits.flatMap((hit) =>
-        hit.type === "artifact" && !known.has(hit.artifactId)
-            ? [
-                  {
-                      id: hit.artifactId as string,
-                      label: hit.title.trim() || untitled,
-                      icon: artifactGlyph(happyAgentArtifactTypeProject(hit.artifactType)),
-                  },
-              ]
-            : [],
+    const listGet = () => workspace.get().list;
+    // Subscribed to by this, the workspace holds every task the reader may read.
+    const list = useSyncExternalStore(
+        workspace.taskDirectory?.subscribe ?? workspace.subscribe,
+        listGet,
+        listGet,
     );
+    const contents = taskContents?.();
+    const contentsGet = () => contents?.get();
+    const shown = useSyncExternalStore(
+        contents?.subscribe ?? SUBSCRIBE_NONE,
+        contentsGet,
+        contentsGet,
+    );
+    const words = t().quests.artifacts;
+    const { untitled } = words;
+    const offers = new Map<string, ArtifactOffer>();
+    const offer = (one: ArtifactOffer): void => {
+        const key = questArtifactKey(one);
+        if (!offers.has(key)) offers.set(key, one);
+    };
+    for (const artifact of catalog.artifacts)
+        if (artifact.status === "active")
+            offer({
+                kind: "catalog",
+                artifactId: artifact.id,
+                title: artifact.title.trim() || untitled,
+                icon: artifactGlyph(artifact.type),
+                at: artifact.updatedAt,
+            });
+    for (const task of shown ? [...list.tasks, ...list.taskDirectory] : []) {
+        const content = shown && happyAgentTaskContentShown(task.about, shown);
+        if (content?.kind === "artifact")
+            offer({
+                kind: "task",
+                artifactId: content.agentId,
+                title:
+                    task.name === HAPPY_AGENT_TASK_UNNAMED
+                        ? t().documents.untitledArtifact
+                        : task.name,
+                icon: "spark",
+                at: task.conversation.updatedAt,
+            });
+    }
+    const listed = [...offers.values()].sort((left, right) => right.at - left.at);
+    for (const hit of answer && "hits" in answer ? answer.hits : [])
+        if (hit.type === "artifact")
+            offer({
+                kind: "catalog",
+                artifactId: hit.artifactId,
+                title: hit.title.trim() || untitled,
+                icon: artifactGlyph(happyAgentArtifactTypeProject(hit.artifactType)),
+                at: 0,
+            });
+    const found = [...offers.values()].slice(listed.length);
     return (
         <QuestFindList
-            chosen={props.pick.chosen}
+            chosen={props.pick.chosen.map(questArtifactKey)}
             {...(catalog.error ? { error: catalog.error.message } : {})}
-            items={[...listed, ...found]}
+            items={[...listed, ...found].map((one) => ({
+                id: questArtifactKey(one),
+                label: one.title,
+                icon: one.icon,
+            }))}
             label={t().quests.modal.artifacts}
             loading={catalog.loading || answer?.status === "searching"}
             noneLabel={words.noneFound}
-            onChoose={(item) => props.pick.onPick({ artifactId: item.id, title: item.label })}
+            onChoose={(item) => {
+                const one = offers.get(item.id);
+                if (one)
+                    props.pick.onPick({
+                        kind: one.kind,
+                        artifactId: one.artifactId,
+                        title: one.title,
+                    });
+            }}
             {...(search ? { onQuery: (query) => search.queryUpdate(query, "artifacts") } : {})}
             placeholder={words.find}
         />

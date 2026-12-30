@@ -153,6 +153,7 @@ export function QuestPane(props: {
                     className={["happy-quest-pane", props.className].filter(Boolean).join(" ")}
                     data-happy-desktop-ui="quest-pane"
                     data-testid={props["data-testid"]}
+                    viewportClassName="happy-quest-pane__viewport"
                 >
                     <div className="happy-quest-pane__content">{props.children}</div>
                 </ScrollArea>

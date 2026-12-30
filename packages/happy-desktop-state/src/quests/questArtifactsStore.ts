@@ -7,7 +7,7 @@ import type { QuestArtifactChoice } from "./questFeedStore.js";
 import { questPartConcerns } from "./questFeedStore.js";
 import { questSubscribers } from "./questFollow.js";
 import { questArtifactsPageRead } from "./questNodeRead.js";
-import type { QuestArtifact } from "./questNodeTypes.js";
+import { questArtifactKey, type QuestArtifact, type QuestArtifactName } from "./questNodeTypes.js";
 import { questPagesCreate, type QuestList } from "./questPages.js";
 
 export interface QuestArtifactsSnapshot extends QuestList<QuestArtifact> {
@@ -39,10 +39,10 @@ export function questArtifactsStoreCreate(deps: {
     readonly questId: () => string | null;
 }): QuestArtifactsStore {
     const life = new AbortController();
-    const path = (nodeId: string, artifactId?: string): string =>
-        `v0/quest-nodes/${encodeURIComponent(deps.edits.idOf(nodeId))}/artifacts${
-            artifactId === undefined ? "" : `/${encodeURIComponent(artifactId)}`
-        }`;
+    const nodePath = (nodeId: string): string =>
+        `v0/quest-nodes/${encodeURIComponent(deps.edits.idOf(nodeId))}`;
+    const linkPath = (nodeId: string, { artifactId, kind }: QuestArtifactName): string =>
+        `${nodePath(nodeId)}/${kind === "task" ? "task-artifacts" : "artifacts"}/${encodeURIComponent(artifactId)}`;
     let linking: readonly QuestArtifactChoice[] = [];
     let unlinking: readonly string[] = [];
     let failure: QuestArtifactsSnapshot["failure"] = null;
@@ -56,9 +56,9 @@ export function questArtifactsStoreCreate(deps: {
         sync: deps.sync,
         access: deps.access,
         questId: deps.questId,
-        path: () => path(deps.nodeId),
+        path: () => `${nodePath(deps.nodeId)}/artifacts`,
         read: questArtifactsPageRead,
-        keyOf: (artifact) => artifact.artifactId,
+        keyOf: questArtifactKey,
         // Linking one is told as feed news; a title changes with its artifact.
         concerns: questPartConcerns("feed", deps.questId),
         changed,
@@ -80,14 +80,14 @@ export function questArtifactsStoreCreate(deps: {
         get() {
             if (snapshot) return snapshot;
             const list = pages.get();
-            const known = new Set(list.items.map((item) => item.artifactId));
+            const known = new Set(list.items.map(questArtifactKey));
             snapshot = {
                 ...list,
                 items:
                     unlinking.length === 0
                         ? list.items
-                        : list.items.filter((item) => !unlinking.includes(item.artifactId)),
-                linking: linking.filter((one) => !known.has(one.artifactId)),
+                        : list.items.filter((item) => !unlinking.includes(questArtifactKey(item))),
+                linking: linking.filter((one) => !known.has(questArtifactKey(one))),
                 failure,
             };
             return snapshot;
@@ -96,13 +96,13 @@ export function questArtifactsStoreCreate(deps: {
         olderLoad: pages.olderLoad,
         artifactsRetry: pages.retry,
         artifactLink(artifact) {
-            if (linking.some((one) => one.artifactId === artifact.artifactId)) return;
+            if (linking.some((one) => questArtifactKey(one) === questArtifactKey(artifact))) return;
             const mutationId = deps.idCreate();
             linking = [artifact, ...linking];
             failure = null;
             changed();
             void questWrite(life.signal, () =>
-                deps.request("PUT", path(deps.nodeId, artifact.artifactId), { mutationId }),
+                deps.request("PUT", linkPath(deps.nodeId, artifact), { mutationId }),
             ).then(
                 () => pages.follow.readNow(),
                 (error: unknown) => {
@@ -114,29 +114,29 @@ export function questArtifactsStoreCreate(deps: {
             );
         },
         artifactUnlink(artifact) {
-            const id = artifact.artifactId;
-            if (unlinking.includes(id)) return;
+            const key = questArtifactKey(artifact);
+            if (unlinking.includes(key)) return;
             const mutationId = deps.idCreate();
-            unlinking = [...unlinking, id];
-            linking = linking.filter((one) => one.artifactId !== id);
+            unlinking = [...unlinking, key];
+            linking = linking.filter((one) => questArtifactKey(one) !== key);
             failure = null;
             changed();
             void questWrite(life.signal, () =>
                 deps.request(
                     "DELETE",
-                    `${path(artifact.node.id, id)}?mutationId=${encodeURIComponent(mutationId)}`,
+                    `${linkPath(artifact.node.id, artifact)}?mutationId=${encodeURIComponent(mutationId)}`,
                 ),
             )
                 .then(
-                    () => pages.remove(id),
+                    () => pages.remove(key),
                     (error: unknown) => {
-                        if (unlinking.includes(id))
+                        if (unlinking.includes(key))
                             failure = { title: artifact.title, error: questRefusal(error) };
                     },
                 )
                 .finally(() => {
                     if (life.signal.aborted) return;
-                    unlinking = unlinking.filter((one) => one !== id);
+                    unlinking = unlinking.filter((one) => one !== key);
                     changed();
                 });
         },

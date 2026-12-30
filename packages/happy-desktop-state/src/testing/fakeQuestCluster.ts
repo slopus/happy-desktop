@@ -658,6 +658,19 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
             next: from + QUESTS_PAGE < listed.length ? String(from + QUESTS_PAGE) : null,
         };
     };
+    const artifactPut = (node: FakeQuestNode, id: string, ofTask: boolean): Json => {
+        const one = {
+            artifactId: id,
+            title: id,
+            type: ofTask ? "html" : "document",
+            by: me,
+            at: now(),
+            nodeId: node.id,
+            ...(ofTask ? { taskArtifact: { agentId: id, taskId: `task-of-${id}` } } : {}),
+        };
+        artifacts.unshift(one);
+        return one;
+    };
     const nodeRoute = async (
         method: string,
         node: FakeQuestNode,
@@ -727,25 +740,18 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
             const asked = of(body.changes);
             const changes = changesOf(node, asked);
             nodePatch(node, asked);
-            for (const id of (body.artifactIds ?? []) as string[])
-                artifacts.unshift({
-                    artifactId: id,
-                    title: id,
-                    type: "document",
-                    by: me,
-                    at: now(),
-                    nodeId: node.id,
-                });
+            const named = [
+                ...((body.artifactIds ?? []) as string[]).map((id) => artifactPut(node, id, false)),
+                ...((body.taskArtifactIds ?? []) as string[]).map((id) =>
+                    artifactPut(node, id, true),
+                ),
+            ];
             const item = feedPut({
                 nodeId: node.id,
                 kind: "update",
                 text: body.text ?? "",
                 changes,
-                artifacts: artifacts
-                    .filter((one) =>
-                        ((body.artifactIds ?? []) as unknown[]).includes(one.artifactId),
-                    )
-                    .map((one) => ({ ...one, node: nameOf(node.id) })),
+                artifacts: named.map((one) => ({ ...one, node: nameOf(node.id) })),
                 attachments: attachmentsOf(body.attachmentIds),
             });
             changed(node);
@@ -761,19 +767,18 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
                 next: found.next,
             };
         }
-        if (rest.startsWith("artifacts/")) {
-            const id = decodeURIComponent(rest.slice("artifacts/".length));
-            artifacts = artifacts.filter((one) => one.artifactId !== id || one.nodeId !== node.id);
+        const link = /^(task-)?artifacts\/(.+)$/u.exec(rest);
+        if (link) {
+            const id = link[2] ?? "";
+            const ofTask = link[1] !== undefined;
+            artifacts = artifacts.filter(
+                (one) =>
+                    one.artifactId !== id ||
+                    one.nodeId !== node.id ||
+                    (one.taskArtifact !== undefined) !== ofTask,
+            );
             if (method === "PUT") {
-                const one = {
-                    artifactId: id,
-                    title: id,
-                    type: "document",
-                    by: me,
-                    at: now(),
-                    nodeId: node.id,
-                };
-                artifacts.unshift(one);
+                const one = artifactPut(node, id, ofTask);
                 feedPut({
                     nodeId: node.id,
                     kind: "artifact",

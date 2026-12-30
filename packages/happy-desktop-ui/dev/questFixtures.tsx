@@ -318,6 +318,15 @@ export const questSeedFixture: FakeQuestSeed = {
             nodeId: "pricing",
         },
         {
+            artifactId: "calculator",
+            title: "Price calculator",
+            type: "html",
+            by: agent("builder"),
+            at: ago(HOUR),
+            nodeId: "pricing",
+            taskArtifact: { agentId: "calculator", taskId: "calculator-task" },
+        },
+        {
             artifactId: "a2",
             title: "What twelve competitors charge, by plan and by country",
             type: "document",
