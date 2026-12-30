@@ -398,8 +398,12 @@ out** above it rather than being cut off.
   (`--happy-cloud-chat-floor`, raised to every extent the chat has shown),
   so nothing that goes or shrinks ever pulls the transcript back.
 - An answer the person sends is scrolled into sight above the dock.
-- A chat opened with its transcript stands with its latest batch at 30% at
-  once; one whose transcript arrives later glides there once it has opened.
+- A chat returned to (one that already holds an answer or a finished step)
+  opens around its active step: the step stands at its resting place from the
+  first frame, whether the transcript was there or is read later, and the
+  rows above it only open upwards (`scrollHold`). One just started, with
+  nothing but the agent's first words, glides there once they have opened.
+- A server left while its chat scrolls comes back with it where it was going.
 - The person's own scroll (wheel, touch, keys) stops the chat's scroll at
   once.
 - The scrollbar's room is kept on both sides from the start
