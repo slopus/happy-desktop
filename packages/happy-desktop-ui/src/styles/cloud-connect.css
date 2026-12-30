@@ -74,15 +74,6 @@
     }
 }
 
-/* Still ends, so closing still reaches the caller. */
-@media (prefers-reduced-motion: reduce) {
-    .happy-cloud-connect__window,
-    .happy-cloud-connect__window[data-closing],
-    .happy-cloud-connect--welcome .happy-welcome-screen__body {
-        animation-duration: 1ms;
-    }
-}
-
 /*
  * Top right, the close button's mark exactly where setup's "Save and exit"
  * holds its own (setup-page.css: a 36px button 12px from the top and right,

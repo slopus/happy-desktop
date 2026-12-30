@@ -93,4 +93,5 @@ the joined waitlist (20px) and for signing in to a test account.
 One transition: the old words, art and body fade out in 140ms, the new ones fade
 in over 200ms, both ease-out, in place. The sky, the step bar and the corners
 stay mounted. Between two steps of one template the title, the art and the
-primary stand where they were. Reduced motion changes them at once.
+primary stand where they were. It is a fade and nothing
+else, so reduced motion keeps it.

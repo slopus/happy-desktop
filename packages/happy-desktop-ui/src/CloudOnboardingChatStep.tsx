@@ -1665,19 +1665,13 @@ function OtherCard(props: {
             <Card
                 actions={
                     <StepCardActions
-                        {...(paying
-                            ? later
-                                ? {
-                                      // As wide as the button it answers.
-                                      secondary: {
-                                          ...later,
-                                          label:
-                                              step.copy?.skipLabel ??
-                                              t().onboarding.chatStep.notNow,
-                                      },
-                                      even: true,
-                                  }
-                                : {}
+                        {...(paying && later
+                            ? {
+                                  later: {
+                                      ...later,
+                                      label: step.copy?.skipLabel ?? t().onboarding.chatStep.notNow,
+                                  },
+                              }
                             : { later })}
                         primary={
                             // While Stripe's page is open in the browser, the
