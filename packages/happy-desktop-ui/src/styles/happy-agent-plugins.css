@@ -1344,11 +1344,6 @@
 
 /* ---- Configure dialog -------------------------------------------------- */
 
-/* The setup dialog is drawn on the page's own white, not the raised grey. */
-.happy-plugin-configure .happy-modal__dialog {
-    background: var(--surface);
-}
-
 /* With a guide the card widens to read the guide beside the form. */
 .happy-plugin-configure--guide .happy-modal__dialog {
     width: min(1000px, calc(100vw - 48px));

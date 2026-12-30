@@ -116,12 +116,6 @@
     box-shadow: 0 0 0 2px var(--surface);
 }
 
-/* In a dialog the ring is of the dialog's own tone. */
-.happy-modal__dialog .happy-quest-faces__one + .happy-quest-faces__one {
-    background: var(--surface-high);
-    box-shadow: 0 0 0 2px var(--surface-high);
-}
-
 .happy-quest-faces__more {
     padding-left: 3px;
     color: var(--text-secondary);

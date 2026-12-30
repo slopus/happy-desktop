@@ -140,7 +140,7 @@
     flex-direction: column;
     max-width: min(100%, 640px);
     border-radius: var(--happy-radius-md);
-    background: var(--surface-high);
+    background: var(--surface);
     box-shadow: 0 2px 12px var(--shadow-color);
     pointer-events: auto;
 }

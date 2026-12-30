@@ -495,7 +495,14 @@ export function QuestTabStill(props: { create: () => FakeQuestCluster; nodeId: s
     const { detail } = useQuestSnapshot(cluster.missions.node(props.nodeId));
     if (!detail) return null;
     return (
-        <div style={{ ...SCRIM, background: "var(--surface)", paddingTop: 12 }}>
+        <div
+            style={{
+                ...SCRIM,
+                alignItems: "stretch",
+                background: "var(--surface)",
+                paddingTop: 12,
+            }}
+        >
             <QuestNodeView
                 column="page"
                 detail={detail}

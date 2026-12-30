@@ -663,12 +663,13 @@ function QuestTreeList(props: {
 
     // TanStack Virtual deliberately owns mutable measurement functions. Keep
     // this leaf outside compiler memoization; the rows it draws are memoized.
+    // Rows are keyed here and never measured, so it is given no key of its own:
+    // a new `getItemKey` would have it place every row again on every render.
     // eslint-disable-next-line react-hooks/incompatible-library
     const virtualizer = useVirtualizer({
         count: rows.length,
         estimateSize: () => QUEST_ROW_HEIGHT,
         gap: QUEST_ROW_GAP,
-        getItemKey: (index) => rows[index]?.key ?? index,
         getScrollElement: () => scroller.current,
         initialRect: { width: 0, height: VIEWPORT_FIRST },
         overscan: 10,

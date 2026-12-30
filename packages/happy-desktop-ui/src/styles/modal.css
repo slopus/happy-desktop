@@ -1,11 +1,11 @@
 /*
- * C-028 Modal — dialog card (header / body / footer) on a raised surface.
+ * C-028 Modal — dialog card (header / body / footer) on the page's own surface.
  *
  * The root .happy-modal is a transparent centering layer (no scrim / no fixed
  * positioning) so the dialog renders as a screenshot-safe specimen; a consuming
  * app portals it over its own backdrop. The inner .happy-modal__dialog is the
  * measured card: three fixed widths (360 / 480 / 640), a 14px shell radius, a
- * 1px modal hairline, the high surface background, and an elevated drop
+ * 1px modal hairline, the same background as the main card, and an elevated drop
  * shadow (the same black-on-dark elevation used by the composer picker).
  *
  * Geometry contract (border-box): header is a fixed 60px control row (28px
@@ -40,7 +40,7 @@
     flex: none;
     flex-direction: column;
     overflow: hidden;
-    background: var(--surface-high);
+    background: var(--surface);
     border: 1px solid var(--modal-border);
     border-radius: var(--happy-radius-shell);
     box-shadow: 0 24px 64px var(--shadow-elevated);

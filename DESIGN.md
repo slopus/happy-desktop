@@ -260,7 +260,9 @@ padding, content, and `box-sizing` must resolve to that size. Test fixed,
 content-sized, percentage, full-width, nested, and constrained-container cases
 as applicable.
 
-Every modal-class surface uses one of three widths and one of three sanctioned
+Every modal-class surface is drawn on `--surface`, the same background as the main
+card. It is told from the page by its scrim, hairline, and shadow, never by a
+tone of its own. It uses one of three widths and one of three sanctioned
 placements. The `Modal` card is `small` (360), `medium` (480), or `large` (640):
 confirmations and pickers are `small`, forms are `medium`, and content-heavy
 detail is `large`. Two more sizes are fixed frames, clamped to the window with

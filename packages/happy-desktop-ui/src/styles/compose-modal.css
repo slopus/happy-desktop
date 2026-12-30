@@ -30,7 +30,7 @@
     height: min(420px, calc(100vh - 128px));
     max-height: min(calc(100vh - 128px), 560px);
     overflow: hidden;
-    background: var(--surface-high);
+    background: var(--surface);
     border: 1px solid var(--modal-border);
     border-radius: var(--happy-radius-shell);
     box-shadow: 0 24px 64px var(--shadow-elevated);

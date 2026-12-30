@@ -117,7 +117,7 @@ it("holds Modal dialog geometry, header/body/footer layout, and painted chrome g
             "width",
         ]),
     ).toEqual({
-        "background-color": "rgb(243, 243, 243)",
+        "background-color": "rgb(255, 255, 255)",
         "border-bottom-left-radius": "14px",
         "border-top-color": "rgba(0, 0, 0, 0.1)",
         "border-top-left-radius": "14px",

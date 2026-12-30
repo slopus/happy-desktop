@@ -289,9 +289,3 @@
 .happy-quest-tree__rows[data-dragging] .happy-quest-row:hover {
     background: transparent;
 }
-
-/* In a dialog, what covers the rows is of the dialog's own tone. */
-.happy-modal__dialog .happy-quest-tree__head,
-.happy-modal__dialog .happy-quest-tree__slot[data-held] > .happy-quest-row {
-    background: var(--surface-high);
-}
