@@ -3,37 +3,43 @@
  * chat is drawn in. It sits on the onboarding sky and takes its ink; every
  * colour is an onboarding role, and every dimension is on the 4px grid.
  *
- * The frame is 20px from its content on every side (`master-plans/11-design.md`):
+ * The frame is 16px from its content on every side (`master-plans/11-design.md`):
  * the header's tile on the left and top, the rows' end boxes and Later's ink
  * on the right, the buttons at the bottom. Inside it, two columns:
- * the marks, 44px wide, and the words, 12px after them.
+ * the marks, 40px wide, and the words, 12px after them.
  *
- * Band heights, top to bottom, with 16px between bands:
- *   header   44    the title's line and the why's
+ * Band heights, top to bottom, with 12px between bands:
+ *   header   40    the title's line and the why's
  *   rows     n×56  one rule over each row and one under the last (1px)
- *   status   20    one line, which always says something
- *   actions  36    the buttons, or the summary that replaces them; 12px under the status
+ *   status   18    one line, which always says something
+ *   actions  36    the buttons, or the summary that replaces them
+ *
+ * It wears the chat's surface and corners (`cloud-onboarding-chat.css`); on
+ * its own, as in Blueprint, it falls back to the same ones.
  */
 
 .happy-step-card {
-    --happy-step-card-marks: 44px;
+    --happy-step-card-marks: 40px;
     --happy-step-card-gutter: 12px;
+    --happy-step-card-fade: 200ms ease-out;
     box-sizing: border-box;
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
-    gap: 16px;
+    gap: 12px;
     min-width: 0;
-    /* The frame's edge is part of the inset: 1px of it, 19px of padding. */
-    padding: 19px;
+    max-width: 560px;
+    /* The frame's edge is part of the inset: 1px of it, 15px of padding. */
+    padding: 15px;
     border: 1px solid var(--onboarding-panel-edge);
-    border-radius: var(--happy-peer-radius-top, 16px) var(--happy-peer-radius, 16px)
-        var(--happy-peer-radius, 16px) var(--happy-peer-radius-bottom, 16px);
+    border-radius: var(--happy-peer-radius-top, 20px) var(--happy-peer-radius, 20px)
+        var(--happy-peer-radius, 20px) var(--happy-peer-radius-bottom, 20px);
     background: var(--onboarding-panel);
     box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
     color: var(--onboarding-foreground);
     font-family: var(--happy-font-ui);
     text-align: start;
+    transition: opacity var(--happy-step-card-fade);
 }
 
 /* Asked again further down: the whole card steps back. */
@@ -48,7 +54,7 @@
     flex: none;
     align-items: center;
     gap: var(--happy-step-card-gutter);
-    height: 44px;
+    height: 40px;
     margin: 0;
 }
 
@@ -58,7 +64,7 @@
     align-items: center;
     justify-content: center;
     width: var(--happy-step-card-marks);
-    height: 44px;
+    height: 40px;
     border-radius: 12px;
     background: color-mix(in srgb, var(--onboarding-foreground) 6%, transparent);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--onboarding-foreground) 12%, transparent);
@@ -75,15 +81,15 @@
 .happy-step-card__title {
     margin: 0;
     font-size: 17px;
-    font-weight: 650;
-    line-height: 24px;
+    font-weight: 600;
+    line-height: 22px;
 }
 
 .happy-step-card__why {
     margin: 0;
     color: var(--onboarding-muted);
     font-size: 13px;
-    line-height: 20px;
+    line-height: 18px;
 }
 
 /* One line each, as the header's height promises. */
@@ -119,12 +125,12 @@
     background: color-mix(in srgb, var(--onboarding-problem) 14%, transparent);
     color: var(--onboarding-foreground);
     font-size: 13px;
-    line-height: 20px;
+    line-height: 18px;
 }
 
 .happy-step-card__caution > :first-child {
     flex: none;
-    margin-block-start: 2px;
+    margin-block-start: 1px;
     color: var(--onboarding-problem);
 }
 
@@ -185,7 +191,6 @@
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
-    gap: 2px;
     min-width: 0;
 }
 
@@ -197,8 +202,8 @@
 
 .happy-step-card__row-detail {
     color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
-    font-size: 12px;
-    line-height: 16px;
+    font-size: 13px;
+    line-height: 18px;
 }
 
 .happy-step-card__row-detail[data-tone="problem"] {
@@ -221,7 +226,7 @@
     gap: 4px;
     color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
     font-size: 13px;
-    line-height: 20px;
+    line-height: 18px;
     white-space: nowrap;
 }
 
@@ -306,10 +311,10 @@
 /* A body's words, in the words column, as many lines as its height holds. */
 .happy-step-card__body-text {
     margin: 0;
-    padding-inline-start: 56px;
+    padding-inline-start: calc(var(--happy-step-card-marks) + var(--happy-step-card-gutter));
     color: var(--onboarding-foreground);
-    font-size: 14px;
-    line-height: 20px;
+    font-size: 13px;
+    line-height: 18px;
     /* An agent's own words may run longer: as many lines as the box holds. */
     display: -webkit-box;
     overflow: hidden;
@@ -328,7 +333,6 @@
     display: flex;
     flex: none;
     flex-direction: column;
-    /* Closer to the buttons it speaks for than the 16px to the band over it. */
     gap: 12px;
     /* In the words' column. */
     padding-inline-start: calc(var(--happy-step-card-marks) + var(--happy-step-card-gutter));
@@ -422,11 +426,26 @@
     flex: none;
     align-items: center;
     gap: 6px;
-    height: 20px;
+    height: 18px;
     margin: 0;
     color: var(--onboarding-muted);
     font-size: 13px;
-    line-height: 20px;
+    line-height: 18px;
+}
+
+/* What takes another's place in a band fades in there, the bands holding still. */
+.happy-step-card__status-text,
+.happy-step-card__summary,
+.happy-step-card__waiting,
+.happy-step-card__actions,
+.happy-step-card__row-state {
+    animation: happy-step-card-change var(--happy-step-card-fade) both;
+}
+
+@keyframes happy-step-card-change {
+    from {
+        opacity: 0;
+    }
 }
 
 .happy-step-card__status[data-tone="problem"] {
@@ -439,6 +458,12 @@
 }
 
 /* ---- Controls on the sky ------------------------------------------------------ */
+
+.happy-step-card .happy-button {
+    transition:
+        background-color var(--happy-step-card-fade),
+        color var(--happy-step-card-fade);
+}
 
 .happy-step-card .happy-spinner {
     color: currentColor;

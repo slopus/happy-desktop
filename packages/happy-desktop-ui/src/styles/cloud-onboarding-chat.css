@@ -1,13 +1,53 @@
 /*
  * C-405 CloudOnboardingChat — Happy Cloud's onboarding chat on the onboarding
- * sky. One readable column, centred: the transcript, its lane inline under the
- * agent's last message, and room beneath. Every dimension is on the 4px grid.
+ * sky. One readable column, centred: the transcript, what the agent offers
+ * inline under its last words, and room beneath.
  *
- * The active card, choices or field start halfway down the window. The
- * transcript can move up to keep their actions in view.
+ * Every number the chat's surfaces share is one of the properties below; the
+ * step card, the choices, the theme picker and the attachments read them too.
+ * iOS and Android draw the same chat to the same numbers.
+ *
+ * A new batch of the agent's rests with its top `--chat-line` down the window
+ * (`transcriptRest` in `CloudOnboardingChat.tsx`), further up only as far as
+ * its foot needs to be in sight.
  */
 
 .happy-cloud-chat {
+    /* The window's own band over the transcript, which goes under it. */
+    --chat-bar: 40px;
+    /* 30% down what is left under that band. */
+    --chat-line: calc(var(--chat-bar) + round(down, 0.3 * (100cqh - var(--chat-bar)), 1px));
+    --chat-inset: 24px;
+    /* The room under the foot of what shows. */
+    --chat-foot: 16px;
+    --chat-gap-run: 4px;
+    --chat-gap-turn: 16px;
+    --chat-gap-offer: 12px;
+    --chat-gap-option: 8px;
+    --chat-face: 28px;
+    --chat-face-gap: 8px;
+    --chat-radius: 20px;
+    --chat-radius-joined: 6px;
+    /* One line of a bubble, which the dots are as tall as. */
+    --chat-line-box: 42px;
+    --chat-dots: 64px;
+    --chat-action: 44px;
+    --chat-field: 48px;
+    /* The one surface of what the agent says and offers and the field. */
+    --chat-surface: var(--onboarding-panel);
+    --chat-surface-hover: color-mix(in srgb, var(--onboarding-tag) 8%, var(--onboarding-panel));
+    --chat-edge: var(--onboarding-panel-edge);
+    --chat-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
+    /* The one surface of what the person says and does. */
+    --chat-own: var(--onboarding-tag);
+    --chat-own-hover: color-mix(in srgb, var(--onboarding-foreground) 12%, var(--onboarding-tag));
+    --chat-own-label: var(--onboarding-tag-label);
+    /* Rooms opening, rows arriving and the scroll share one curve; what only
+       fades or changes colour eases out. */
+    --chat-curve: cubic-bezier(0.2, 0, 0, 1);
+    --chat-open: 280ms var(--chat-curve);
+    --chat-fade: 200ms ease-out;
+    --chat-leave: 140ms ease-out;
     position: relative;
     display: flex;
     flex: 1 1 auto;
@@ -73,8 +113,8 @@
     max-width: 640px;
     min-height: max(100%, var(--happy-cloud-chat-floor, 0px));
     margin: 0 auto;
-    /* Even the first card can start at the midpoint. */
-    padding: calc(50cqh - 12px) 24px 40px;
+    /* The first row, under a turn's room, starts where every batch rests. */
+    padding: calc(var(--chat-line) - var(--chat-gap-turn)) var(--chat-inset) var(--chat-foot);
     overflow-anchor: none;
 }
 
@@ -107,29 +147,51 @@
     pointer-events: none;
 }
 
+.happy-cloud-chat__glide[data-leaving] > .happy-cloud-chat__glide-inner {
+    animation: happy-cloud-chat-leave var(--chat-leave) both;
+}
+
+@keyframes happy-cloud-chat-leave {
+    to {
+        opacity: 0;
+    }
+}
+
 /*
- * The space over an entry is its own, so it comes and goes with it. Runs as
- * the conversation's own bubbles group them (`message.css`, people's
- * bubbles): one sender's rows stand 2px apart and a new run 12px under the
- * last; round by 16px, the corners that face a neighbour of the same run, on
- * the sender's side, joined at 6px. An agent's message and its step's card
- * are one run, the face by its last row.
+ * The space over an entry is its own, so it comes and goes with it: a turn's
+ * over the first row of one sender's turn, a run's between its rows. Round,
+ * and joined at the corners that face a neighbour of the same run on the
+ * sender's side. An agent's message, its attachments and its step's card are
+ * one run, the face by its first row.
  */
 .happy-cloud-chat__entry {
-    --happy-cloud-chat-glide-room: 12px;
-    --happy-peer-radius: 16px;
-    --happy-peer-radius-joined: 6px;
+    --happy-cloud-chat-glide-room: var(--chat-gap-offer);
+    --happy-peer-radius: var(--chat-radius);
+    --happy-peer-radius-joined: var(--chat-radius-joined);
     --happy-peer-radius-top: var(--happy-peer-radius);
     --happy-peer-radius-bottom: var(--happy-peer-radius-joined);
 }
 
+.happy-cloud-chat__entry[data-role] {
+    --happy-cloud-chat-glide-room: var(--chat-gap-turn);
+}
+
 .happy-cloud-chat__entry[data-role]:not([data-opens]) {
-    --happy-cloud-chat-glide-room: 2px;
+    --happy-cloud-chat-glide-room: var(--chat-gap-run);
     --happy-peer-radius-top: var(--happy-peer-radius-joined);
 }
 
 .happy-cloud-chat__entry[data-closes] {
     --happy-peer-radius-bottom: var(--happy-peer-radius);
+}
+
+/* The row the dots stood in: its top stays, and it opens downwards. */
+.happy-cloud-chat__entry[data-grown]:not([data-leaving]) {
+    justify-content: flex-start;
+}
+
+.happy-cloud-chat__entry[data-grown][data-gliding]:not([data-leaving]) {
+    clip-path: inset(var(--happy-cloud-chat-glide-room) -48px 0);
 }
 
 .happy-cloud-chat__entry > .happy-cloud-chat__glide-inner {
@@ -150,19 +212,21 @@
 
 .happy-cloud-chat__bubble {
     box-sizing: border-box;
-    max-width: 80%;
-    padding: 12px 16px;
+    max-width: 82%;
+    padding: 10px 16px;
     font-size: 15px;
     line-height: 22px;
     overflow-wrap: anywhere;
 }
 
 .happy-cloud-chat__entry[data-role="agent"] .happy-cloud-chat__bubble {
-    border: 1px solid var(--onboarding-panel-edge);
+    /* The edge is part of the inset. */
+    padding: 9px 15px;
+    border: 1px solid var(--chat-edge);
     border-radius: var(--happy-peer-radius-top) var(--happy-peer-radius) var(--happy-peer-radius)
         var(--happy-peer-radius-bottom);
-    background: var(--onboarding-panel);
-    box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
+    background: var(--chat-surface);
+    box-shadow: var(--chat-shadow);
     color: var(--onboarding-foreground);
 }
 
@@ -171,8 +235,8 @@
     white-space: pre-wrap;
     border-radius: var(--happy-peer-radius) var(--happy-peer-radius-top)
         var(--happy-peer-radius-bottom) var(--happy-peer-radius);
-    background: var(--onboarding-tag);
-    color: var(--onboarding-tag-label);
+    background: var(--chat-own);
+    color: var(--chat-own-label);
 }
 
 /* On its way: the same bubble in the same place, only quieter. */
@@ -218,20 +282,18 @@
     font-weight: 700;
 }
 
-/* Three dots in the dock's lane while the agent writes, each rising and
-   brightening in turn, on the bubbles' own surface. */
-.happy-cloud-chat__typing {
-    box-sizing: border-box;
+/* Three dots while the agent writes, each rising and brightening in turn: a
+   bubble of one line, which the message then grows out of. */
+.happy-cloud-chat__entry[data-role="agent"] .happy-cloud-chat__typing {
     display: flex;
+    flex: 0 0 auto;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    width: 72px;
-    height: 44px;
-    border: 1px solid var(--onboarding-panel-edge);
-    border-radius: var(--happy-radius-pill);
-    background: var(--onboarding-panel);
-    box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
+    width: var(--chat-dots);
+    height: var(--chat-line-box);
+    padding: 0;
+    animation: happy-cloud-chat-appear var(--chat-fade) both;
 }
 
 .happy-cloud-chat__typing > span {
@@ -265,12 +327,15 @@
     }
 }
 
-/*
- * A message that arrives comes up out of the dock as its room opens: the
- * agent's from where the dots were, the person's from the field.
- */
+/* A row that arrives comes up from its sender's bottom corner as its room
+   opens; a card, once the words it came with are typed out. */
 .happy-cloud-chat__entry[data-arriving] .happy-cloud-chat__bubble {
-    animation: happy-cloud-chat-arrive 280ms cubic-bezier(0.2, 0, 0, 1) both;
+    animation: happy-cloud-chat-arrive var(--chat-open) both;
+}
+
+.happy-cloud-chat__entry[data-arriving] .happy-cloud-chat__card-slot {
+    transform-origin: bottom left;
+    animation: happy-cloud-chat-arrive var(--chat-open) var(--happy-cloud-chat-after, 0ms) both;
 }
 
 .happy-cloud-chat__entry[data-role="agent"] .happy-cloud-chat__bubble {
@@ -284,7 +349,64 @@
 @keyframes happy-cloud-chat-arrive {
     from {
         opacity: 0;
-        transform: scale(0.6);
+        transform: scale(0.92);
+    }
+}
+
+/*
+ * What takes the dots' place grows out of them: the same surface from their
+ * size to its own, on the glide of its room, its shadow once it is whole. The
+ * dots go in it.
+ */
+.happy-cloud-chat__entry[data-grown] .happy-cloud-chat__bubble:not(.happy-cloud-chat__typing),
+.happy-cloud-chat__entry[data-grown] .happy-cloud-chat__card-slot {
+    position: relative;
+    animation:
+        happy-cloud-chat-grow var(--chat-open),
+        happy-cloud-chat-shadow var(--chat-fade) 280ms backwards;
+}
+
+@keyframes happy-cloud-chat-grow {
+    from {
+        clip-path: inset(
+            0 calc(100% - var(--chat-dots)) calc(100% - var(--chat-line-box)) 0 round
+                var(--chat-radius)
+        );
+    }
+
+    to {
+        clip-path: inset(0 0 0 0 round var(--chat-radius));
+    }
+}
+
+@keyframes happy-cloud-chat-shadow {
+    from {
+        box-shadow: none;
+    }
+}
+
+.happy-cloud-chat__entry[data-grown]
+    .happy-cloud-chat__bubble:not(.happy-cloud-chat__typing)::before {
+    position: absolute;
+    top: 16px;
+    left: 13px;
+    width: 36px;
+    height: 8px;
+    background: radial-gradient(
+            circle at 4px 4px,
+            var(--onboarding-foreground) 3.5px,
+            transparent 4px
+        )
+        0 0 / 14px 8px;
+    content: "";
+    opacity: 0;
+    pointer-events: none;
+    animation: happy-cloud-chat-dots-go var(--chat-leave);
+}
+
+@keyframes happy-cloud-chat-dots-go {
+    from {
+        opacity: 0.3;
     }
 }
 
@@ -299,48 +421,50 @@
     }
 }
 
-/* A step's card comes with the message that asks for it, as its room opens. */
-.happy-cloud-chat__entry[data-arriving] .happy-cloud-chat__card-slot {
-    animation: happy-cloud-chat-answer 280ms ease-out var(--happy-cloud-chat-after, 0ms) both;
-}
-
+/* Reduced motion: what comes and goes still fades, and nothing travels or
+   changes size. The glides and the scroll land at once (`glideAttach`, `scrollOn`). */
 @media (prefers-reduced-motion: reduce) {
-    .happy-cloud-chat__typing > span,
-    .happy-cloud-chat__entry[data-arriving] .happy-cloud-chat__bubble,
-    .happy-cloud-chat__entry[data-arriving] .happy-cloud-chat__card-slot,
-    .happy-cloud-chat__word,
-    .happy-cloud-chat__slot,
-    .happy-cloud-chat__compose {
-        animation: none;
+    .happy-cloud-chat__typing > span {
+        animation-name: happy-cloud-chat-typing-still;
     }
 
-    .happy-cloud-chat__typing > span {
-        opacity: 0.6;
+    .happy-cloud-chat__entry[data-arriving] .happy-cloud-chat__bubble,
+    .happy-cloud-chat__entry[data-arriving] .happy-cloud-chat__card-slot,
+    .happy-cloud-chat__word {
+        animation-name: happy-cloud-chat-appear;
+    }
+
+    .happy-cloud-chat__entry[data-grown] .happy-cloud-chat__bubble:not(.happy-cloud-chat__typing),
+    .happy-cloud-chat__entry[data-grown] .happy-cloud-chat__card-slot {
+        animation: happy-cloud-chat-appear var(--chat-fade) both;
+    }
+}
+
+@keyframes happy-cloud-chat-typing-still {
+    30% {
+        opacity: 0.85;
     }
 }
 
 /*
- * The lane: what the agent offers or does right now, at the top of the dock,
- * right under what it said. It is 44px for the dots, Complete and one line of
- * options; wrapped options and the theme picker are taller, within the
- * dock's room. With nothing to offer (a step's card waits in the transcript,
- * or only words are asked for) it is not there. A change of what it holds
- * fades in.
+ * The lane: what the agent offers right under what it said, on the agent's
+ * own edge: options, the theme picker or Complete. With nothing to offer (a
+ * step's card waits in the transcript, or only words are asked for) it is not
+ * there.
  */
-/* The lane's room over it, as a new run of the agent's has. */
-.happy-cloud-chat__lane > .happy-cloud-chat__glide-inner {
-    padding-top: 12px;
+.happy-cloud-chat__lane > .happy-cloud-chat__glide-inner:has(> .happy-cloud-chat__slot) {
+    padding-top: var(--chat-gap-offer);
 }
 
 .happy-cloud-chat__slot {
     display: flex;
     flex: 0 0 auto;
-    align-items: center;
+    align-items: flex-start;
     justify-content: flex-start;
     min-width: 0;
-    min-height: 44px;
+    min-height: var(--chat-action);
     /* What the agent offers comes once its words are typed out. */
-    animation: happy-cloud-chat-answer 200ms ease-out var(--happy-cloud-chat-after, 0ms) both;
+    animation: happy-cloud-chat-appear var(--chat-fade) var(--happy-cloud-chat-after, 0ms) both;
 }
 
 .happy-cloud-chat__options {
@@ -348,63 +472,57 @@
     flex: 1 1 auto;
     flex-wrap: wrap;
     justify-content: flex-start;
-    gap: 8px;
+    gap: var(--chat-gap-option);
     min-width: 0;
 }
 
-@keyframes happy-cloud-chat-answer {
+@keyframes happy-cloud-chat-appear {
     from {
         opacity: 0;
     }
 }
 
+/* What went wrong, or that the network is not answering: a line of the agent's side. */
+.happy-cloud-chat[data-avatar] .happy-cloud-chat__error,
+.happy-cloud-chat[data-avatar] .happy-cloud-chat__reconnecting {
+    margin-inline-start: calc(var(--chat-face) + var(--chat-face-gap));
+}
+
 .happy-cloud-chat__error {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     gap: 12px;
     color: var(--onboarding-problem);
     font-size: 13px;
     font-weight: 600;
-    line-height: 16px;
+    line-height: 18px;
 }
 
-/* Quiet, on the person's side, under the answer that is still on its way. */
 .happy-cloud-chat__reconnecting {
     margin: 0;
     color: var(--onboarding-muted);
-    font-size: 12px;
-    line-height: 16px;
-    text-align: right;
+    font-size: 13px;
+    line-height: 18px;
 }
 
 .happy-cloud-chat__error > p {
     margin: 0;
 }
 
-/* The field follows the choices, aligned with the agent's words. */
+/* The field, under what the agent offers, across the whole column: one
+   control with Send inside its trailing end. It fades in as it comes. */
 .happy-cloud-chat__dock > .happy-cloud-chat__glide-inner:has(form) {
-    padding-top: 12px;
+    padding-top: var(--chat-gap-offer);
 }
 
-.happy-cloud-chat[data-avatar] .happy-cloud-chat__dock {
-    padding-left: 36px;
-}
-
-.happy-cloud-chat__slot[data-slot="typing"] .happy-cloud-chat__face {
-    align-self: center;
-}
-
-/* The field and Send, under the lane, or at the dock's top when only words
-   are asked for. It fades in as it comes. */
 .happy-cloud-chat__compose {
+    position: relative;
     display: flex;
     flex: 0 0 auto;
-    align-items: flex-end;
-    gap: 8px;
     min-width: 0;
     margin: 0;
-    animation: happy-cloud-chat-answer 200ms ease-out var(--happy-cloud-chat-after, 0ms) both;
+    animation: happy-cloud-chat-appear var(--chat-fade) var(--happy-cloud-chat-after, 0ms) both;
 }
 
 .happy-cloud-chat__field {
@@ -427,19 +545,19 @@
  * to send, and Complete wears it, so what the person does reads as theirs.
  */
 .happy-cloud-chat__compose .happy-text-field__control,
-.happy-cloud-chat__option.happy-button,
-.happy-cloud-chat__send.happy-button {
-    border: 1px solid var(--onboarding-panel-edge);
-    background: var(--onboarding-panel);
-    box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
+.happy-cloud-chat__option.happy-button {
+    border: 1px solid var(--chat-edge);
+    background: var(--chat-surface);
+    box-shadow: var(--chat-shadow);
     color: var(--onboarding-foreground);
 }
 
-/* One line is 44px, as every other thing the dock holds (a 20px line, 11px
-   over and under it, the 1px edge); more lines grow it. */
+/* One line is 48px (a 20px line, 13px over and under it, the 1px edge); more
+   lines grow it. Its words end 8px before Send. */
 .happy-cloud-chat__compose .happy-text-field__control[data-multiline] {
-    border-radius: 22px;
-    padding: 11px 20px;
+    border-radius: calc(var(--chat-field) / 2);
+    padding: 13px 49px 13px 19px;
+    transition: border-color var(--chat-fade);
 }
 
 /* The caret is in this field whenever it is there, so its focus is said
@@ -457,43 +575,72 @@
     color: var(--onboarding-muted);
 }
 
-.happy-cloud-chat__option.happy-button:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--onboarding-tag) 8%, var(--onboarding-panel));
+/* As wide as its label, up to the agent's side; a longer label wraps inside
+   and the pill grows (a 20px line, 11px over and under it, the 1px edge). */
+.happy-cloud-chat__option.happy-button {
+    flex: 0 1 auto;
+    height: auto;
+    min-height: var(--chat-action);
+    max-width: 100%;
+    padding: 11px 17px;
+    border-radius: calc(var(--chat-action) / 2);
+    text-align: start;
+    white-space: normal;
+    transition:
+        background-color var(--chat-fade),
+        border-color var(--chat-fade);
 }
 
-/* Send: one 44px circle whatever it holds; only its colours change. Empty, the
-   bubble's surface with the arrow in the accent; ready, the accent itself. */
+.happy-cloud-chat__option .happy-button__content,
+.happy-cloud-chat__option .happy-button__label {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.happy-cloud-chat__option.happy-button:hover:not(:disabled) {
+    background: var(--chat-surface-hover);
+}
+
+/* Send: one 36px circle, 6px inside the field's trailing end and foot,
+   whatever it holds; only its colours change. Empty, the arrow in the accent;
+   ready, the accent itself. */
 .happy-cloud-chat__send.happy-button {
-    flex: 0 0 auto;
-    width: 44px;
-    height: 44px;
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
     transition:
-        background-color 120ms ease,
-        color 120ms ease;
+        background-color var(--chat-fade),
+        color var(--chat-fade);
 }
 
 .happy-cloud-chat__send.happy-button:disabled {
+    border-color: transparent;
+    background: transparent;
     opacity: 1;
-    color: color-mix(in srgb, var(--onboarding-tag) 55%, transparent);
+    color: color-mix(in srgb, var(--chat-own) 55%, transparent);
 }
 
+/* What the person does wears their bubble's surface. */
 .happy-cloud-chat__send.happy-button:not(:disabled),
-.happy-cloud-chat__complete.happy-button {
+.happy-cloud-chat__primary.happy-button {
     border-color: transparent;
-    background: var(--onboarding-tag);
-    color: var(--onboarding-tag-label);
+    background: var(--chat-own);
+    color: var(--chat-own-label);
+}
+
+.happy-cloud-chat__primary.happy-button {
+    flex: none;
+    box-shadow: var(--chat-shadow);
+    transition: background-color var(--chat-fade);
 }
 
 .happy-cloud-chat__send.happy-button:hover:not(:disabled),
-.happy-cloud-chat__complete.happy-button:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--onboarding-foreground) 12%, var(--onboarding-tag));
+.happy-cloud-chat__primary.happy-button:hover:not(:disabled) {
+    background: var(--chat-own-hover);
 }
 
-.happy-cloud-chat__complete.happy-button {
-    box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
-}
-
-.happy-cloud-chat__complete.happy-button .happy-spinner {
+.happy-cloud-chat__primary.happy-button .happy-spinner {
     color: var(--onboarding-tag-label);
 }
 
@@ -502,27 +649,38 @@
 }
 
 /*
- * The agent's face, beside the last of its messages in a row and beside its
- * typing; every agent row keeps the face's room, so bubbles line up.
+ * The agent's face, beside the first row of its turn, on the middle of that
+ * row's first line; every other row keeps its room, so everything the agent
+ * says and offers starts on one edge.
  */
 .happy-cloud-chat__face {
     display: flex;
     flex: 0 0 auto;
-    align-self: flex-end;
-    width: 28px;
-    height: 28px;
-    margin-right: 8px;
+    align-self: flex-start;
+    width: var(--chat-face);
+    height: var(--chat-face);
+    margin-top: calc((var(--chat-line-box) - var(--chat-face)) / 2);
+    margin-right: var(--chat-face-gap);
+}
+
+/* A card's first line is its title: a 22px line, 16px in. */
+.happy-cloud-chat__entry[data-kind="step"] .happy-cloud-chat__face {
+    margin-top: 13px;
+}
+
+.happy-cloud-chat__face[data-comes] {
+    animation: happy-cloud-chat-appear var(--chat-fade) both;
 }
 
 .happy-cloud-chat__face .happy-avatar {
-    width: 28px;
-    height: 28px;
+    width: var(--chat-face);
+    height: var(--chat-face);
 }
 
 /*
  * A step's card in the transcript: an `OnboardingStepCard`, as wide as the
- * column beside the face's lane, joined to its run as a bubble is. The card
- * is one height in every state of its step by its own design; where its rows
+ * agent's side of the column, joined to its run as a bubble is. The card is
+ * one height in every state of its step by its own design; where its rows
  * band grows, that band glides and its entry's box follows it.
  */
 .happy-cloud-chat__card-slot,
@@ -530,22 +688,4 @@
     display: flex;
     flex: 1 1 auto;
     min-width: 0;
-}
-
-/*
- * A payment step's card is only its title and its two buttons: it keeps one
- * width of its own in every state, so it never stretches across the column.
- */
-.happy-cloud-chat__card-slot .happy-step-card[data-step="paymentMethod"],
-.happy-cloud-chat__card-slot .happy-step-card[data-step="payment"] {
-    flex: 0 1 440px;
-}
-
-/* Inline in the lane, the theme picker starts where the agent's bubbles do. */
-.happy-cloud-chat__slot .happy-chat-themes {
-    align-items: flex-start;
-}
-
-.happy-cloud-chat__slot .happy-chat-themes__tiles {
-    justify-content: flex-start;
 }
