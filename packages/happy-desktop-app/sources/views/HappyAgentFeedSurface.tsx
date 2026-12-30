@@ -77,7 +77,9 @@ const peopleNone = () => PEOPLE_NONE;
 
 /** What an inbox entry needs named: who did it, and where. */
 interface InboxWorld {
-    readonly bots: readonly HappyAgentBot[];
+    readonly feed: FeedWorld;
+    /** Reads what an agent is called, once; it shows as soon as it is known. */
+    readonly agentRequest: (agentId: string) => void;
     readonly people: HappyAgentArtifactPeopleStore | undefined;
     readonly place: ((conversation: HappyInboxConversation) => string | undefined) | undefined;
 }
@@ -103,14 +105,11 @@ function inboxActorOf(
             },
         };
     }
-    const bot = actor.hidden
-        ? undefined
-        : world.bots.find((candidate) => candidate.conversation.id === actor.id);
-    if (bot !== undefined)
-        return {
-            name: bot.name,
-            face: { type: "agent", initials: ownerInitials(bot.name), ...botFace(bot) },
-        };
+    if (!actor.hidden) {
+        const agent = feedActorOf({ agentId: actor.id, userId: null }, world.feed);
+        if (agent !== undefined) return agent;
+        world.agentRequest(actor.id);
+    }
     return {
         name: t().app.who.anAgent,
         face: { type: "agent", initials: "A", placeholderSeed: actor.id },
@@ -543,7 +542,8 @@ export function HappyAgentFeedSurface(props: {
         (item) => feedEntryOf(item, item.seenAt === null || page.newIds.has(item.id), world) ?? [],
     );
     const inboxWorld: InboxWorld = {
-        bots: list.bots,
+        feed: world,
+        agentRequest: (agentId) => referencesStore.request({ agentIds: [agentId] }),
         people: props.people,
         place: props.inboxPlace,
     };
