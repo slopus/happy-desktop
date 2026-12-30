@@ -921,15 +921,15 @@ export default translation<"zh-Hant", typeof en>()({
         noComputer: "頁面沒有說明連結在哪台電腦上。",
         deleteLink: "刪除連結",
     },
-    serverProjects: {
-        projects: "專案",
-        project: "專案",
-        unreadable: "無法讀取伺服器的專案。",
+    quests: {
+        quests: "征程",
+        quest: "征程",
+        unreadable: "無法讀取伺服器的征程。",
         ownedBy: "擁有者：{name}",
         emptyTitle: "這裡還沒有內容",
-        emptyDescription: "專案由代理建立。這個專案目前是空的。",
-        missingTitle: "此專案不在這裡",
-        missingDescription: "它可能已被移除，或此伺服器已關閉專案功能。",
+        emptyDescription: "征程由代理建立。這個征程目前是空的。",
+        missingTitle: "此征程不在這裡",
+        missingDescription: "它可能已被移除，或此伺服器已關閉征程功能。",
     },
     stream: {
         cannotDecode: "此 App 無法解碼串流的影片。",

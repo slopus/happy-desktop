@@ -945,16 +945,15 @@ export default translation<"ja", typeof en>()({
         noComputer: "ページがどのコンピュータのリンクかを示していません。",
         deleteLink: "リンクを削除",
     },
-    serverProjects: {
-        projects: "プロジェクト",
-        project: "プロジェクト",
-        unreadable: "サーバーのプロジェクトを読み込めませんでした。",
+    quests: {
+        quests: "クエスト",
+        quest: "クエスト",
+        unreadable: "サーバーのクエストを読み込めませんでした。",
         ownedBy: "所有者: {name}",
         emptyTitle: "まだ何もありません",
-        emptyDescription:
-            "プロジェクトはエージェントが作成します。このプロジェクトは今のところ空です。",
-        missingTitle: "このプロジェクトはありません",
-        missingDescription: "削除されたか、このサーバーではプロジェクトがオフになっています。",
+        emptyDescription: "クエストはエージェントが作成します。このクエストは今のところ空です。",
+        missingTitle: "このクエストはありません",
+        missingDescription: "削除されたか、このサーバーではクエストがオフになっています。",
     },
     stream: {
         cannotDecode: "このアプリではストリームのビデオをデコードできません。",

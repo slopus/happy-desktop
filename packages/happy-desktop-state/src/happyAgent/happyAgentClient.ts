@@ -278,10 +278,10 @@ import {
     type HappyAgentTunnelsStore,
 } from "./happyAgentTunnelsStore.js";
 import {
-    happyAgentServerProjectsStoreCreate,
-    type HappyAgentServerProjectsOrderPersistence,
-    type HappyAgentServerProjectsStore,
-} from "../serverProjects/serverProjectsStore.js";
+    happyAgentQuestsStoreCreate,
+    type HappyAgentQuestsOrderPersistence,
+    type HappyAgentQuestsStore,
+} from "../quests/questsStore.js";
 import { happyAgentLinksStoreCreate, type HappyAgentLinksStore } from "../links/linksStore.js";
 import {
     happyAgentSandboxesStoreCreate,
@@ -636,11 +636,11 @@ export interface HappyAgentWorkspaceClient {
     /** The catalog and viewer on a server advertising Spaces. */
     spaces(): HappyAgentSpaces | undefined;
     /**
-     * The projects agents made on a Happy Cloud server, and whether its
-     * `projects` feature flag is on; undefined anywhere else. Unrelated to
-     * a Happy Agent daemon's own projects, its folders and repositories.
+     * The quests agents made on a Happy Cloud server, and whether its
+     * `quests` feature flag is on; undefined anywhere else. Unrelated to
+     * a Happy Agent daemon's projects, its folders and repositories.
      */
-    serverProjects(): HappyAgentServerProjectsStore | undefined;
+    quests(): HappyAgentQuestsStore | undefined;
     /** Whether links are drawn here, and how one opens. Undefined on a Happy Agent daemon. */
     links(): HappyAgentLinksStore | undefined;
     /**
@@ -1199,8 +1199,8 @@ export interface HappyAgentWorkspaceClientDeps {
     /** Where widgets' pictures and pages, and the pages' base styles, are kept on this device. */
     readonly widgetFilePersistence?: HappyAgentWidgetFilePersistence;
     readonly widgetPageStylePersistence?: HappyAgentWidgetPageStylePersistence;
-    /** Where this server's Projects section order is kept on the device; omitted keeps it in memory. */
-    readonly serverProjectsOrderPersistence?: HappyAgentServerProjectsOrderPersistence;
+    /** Where this server's Quests section order is kept on the device; omitted keeps it in memory. */
+    readonly questsOrderPersistence?: HappyAgentQuestsOrderPersistence;
     /**
      * Builds the driver behind a terminal: the app-layer machinery that owns the
      * terminal protocol client and the VT emulator. Omitting it leaves terminals
@@ -1564,7 +1564,7 @@ export function happyAgentWorkspaceClientCreate(
     let computeStore: HappyAgentComputeStore | undefined;
     let tunnelsStore: HappyAgentTunnelsStore | undefined;
     let sandboxesStore: HappyAgentSandboxesStore | undefined;
-    let serverProjectsStore: HappyAgentServerProjectsStore | undefined;
+    let questsStore: HappyAgentQuestsStore | undefined;
     let linksStore: HappyAgentLinksStore | undefined;
     // Cloud includes the same effective settings in bootstrap and GET /v0/config.
     const configFollow = (listener: (config: DaemonConfig) => void) => {
@@ -2248,7 +2248,7 @@ export function happyAgentWorkspaceClientCreate(
                 ...(deps.cloudRequest
                     ? {
                           happyCloud: true,
-                          serverProjectsEnabled: () => serverProjectsStore?.get().enabled === true,
+                          questsEnabled: () => questsStore?.get().enabled === true,
                           endpoint: deps.client.endpoint,
                       }
                     : {}),
@@ -2610,20 +2610,20 @@ export function happyAgentWorkspaceClientCreate(
             });
             return sandboxesStore;
         },
-        serverProjects() {
+        quests() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
             if (!request) return undefined;
-            serverProjectsStore ??= happyAgentServerProjectsStoreCreate({
+            questsStore ??= happyAgentQuestsStoreCreate({
                 configFollow,
                 request,
                 sync: deps.connection.sync,
                 endpoint: deps.client.endpoint,
-                ...(deps.serverProjectsOrderPersistence
-                    ? { orderPersistence: deps.serverProjectsOrderPersistence }
+                ...(deps.questsOrderPersistence
+                    ? { orderPersistence: deps.questsOrderPersistence }
                     : {}),
             });
-            return serverProjectsStore;
+            return questsStore;
         },
         links() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -3512,8 +3512,8 @@ export function happyAgentWorkspaceClientCreate(
             tunnelsStore = undefined;
             sandboxesStore?.[Symbol.dispose]();
             sandboxesStore = undefined;
-            serverProjectsStore?.[Symbol.dispose]();
-            serverProjectsStore = undefined;
+            questsStore?.[Symbol.dispose]();
+            questsStore = undefined;
             linksStore?.[Symbol.dispose]();
             linksStore = undefined;
             taskContents?.store[Symbol.dispose]();

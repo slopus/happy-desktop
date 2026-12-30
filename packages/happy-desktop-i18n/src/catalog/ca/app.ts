@@ -1004,16 +1004,16 @@ export default translation<"ca", typeof en>()({
         noComputer: "La pàgina no ha indicat en quin ordinador hi ha l'enllaç.",
         deleteLink: "Elimina l'enllaç",
     },
-    serverProjects: {
-        projects: "Projectes",
-        project: "Projecte",
-        unreadable: "No s'han pogut llegir els projectes del servidor.",
+    quests: {
+        quests: "Missions",
+        quest: "Missió",
+        unreadable: "No s'han pogut llegir les missions del servidor.",
         ownedBy: "Propietat de {name}",
         emptyTitle: "Encara no hi ha res",
-        emptyDescription: "Els agents creen els projectes. De moment aquest és buit.",
-        missingTitle: "Aquest projecte no hi és",
+        emptyDescription: "Els agents creen les missions. De moment aquesta és buida.",
+        missingTitle: "Aquesta missió no hi és",
         missingDescription:
-            "Potser s'ha eliminat, o els projectes estan desactivats en aquest servidor.",
+            "Potser s'ha eliminat, o les missions estan desactivades en aquest servidor.",
     },
     stream: {
         cannotDecode: "Aquesta app no pot descodificar el vídeo de la transmissió.",

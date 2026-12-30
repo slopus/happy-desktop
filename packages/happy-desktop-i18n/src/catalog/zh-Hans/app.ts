@@ -918,15 +918,15 @@ export default translation<"zh-Hans", typeof en>()({
         noComputer: "页面没有说明链接在哪台电脑上。",
         deleteLink: "删除链接",
     },
-    serverProjects: {
-        projects: "项目",
-        project: "项目",
-        unreadable: "无法读取服务器的项目。",
+    quests: {
+        quests: "征程",
+        quest: "征程",
+        unreadable: "无法读取服务器的征程。",
         ownedBy: "所有者：{name}",
         emptyTitle: "这里还没有内容",
-        emptyDescription: "项目由智能体创建。这个项目暂时是空的。",
-        missingTitle: "此项目不在这里",
-        missingDescription: "它可能已被移除，或此服务器已关闭项目功能。",
+        emptyDescription: "征程由智能体创建。这个征程暂时是空的。",
+        missingTitle: "此征程不在这里",
+        missingDescription: "它可能已被移除，或此服务器已关闭征程功能。",
     },
     stream: {
         cannotDecode: "此应用无法解码该流的视频。",

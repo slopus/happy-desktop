@@ -58,7 +58,7 @@ import {
     type HappyAgentSessionLocation,
     type HappyAgentWorkspaceMemoryDocument,
     type HappyAgentStickersAvailablePersistence,
-    type HappyAgentServerProjectsOrderPersistence,
+    type HappyAgentQuestsOrderPersistence,
     type HappyAgentWorkspaceMemoryPersistence,
     type HappyAgentWorkspaceOutput,
     type HappyAgentWorkspaceStore,
@@ -131,7 +131,7 @@ function protocolMismatchOf(
 
 const WORKSPACE_MEMORY_PREFIX = "happy.happy-agent.workspace-memory.v1:";
 const STICKERS_AVAILABLE_PREFIX = "happy.happy-agent.stickers-available.v1:";
-const SERVER_PROJECTS_ORDER_PREFIX = "happy.happy-cloud.server-projects-order.v1:";
+const QUESTS_ORDER_PREFIX = "happy.happy-cloud.quests-order.v1:";
 const RETRY_MS = 1_000;
 /**
  * The longest the first sidebar waits for its channels, which stand above its tasks: drawn
@@ -187,11 +187,9 @@ function stickersAvailablePersistence(
     };
 }
 
-/** The order of one Happy Cloud server's Projects section, kept on this device. */
-function serverProjectsOrderPersistence(
-    happyAgentId: string,
-): HappyAgentServerProjectsOrderPersistence {
-    const key = `${SERVER_PROJECTS_ORDER_PREFIX}${happyAgentId}`;
+/** The order of one Happy Cloud server's Quests section, kept on this device. */
+function questsOrderPersistence(happyAgentId: string): HappyAgentQuestsOrderPersistence {
+    const key = `${QUESTS_ORDER_PREFIX}${happyAgentId}`;
     return {
         read() {
             try {
@@ -330,9 +328,7 @@ export interface HappyAgentSession {
     /** This Happy Agent's published artifacts, materialized as their surfaces open. */
     readonly artifacts: HappyAgentArtifacts;
     readonly spaces: () => import("happy-desktop-state").HappyAgentSpaces | undefined;
-    readonly serverProjects: () =>
-        | import("happy-desktop-state").HappyAgentServerProjectsStore
-        | undefined;
+    readonly quests: () => import("happy-desktop-state").HappyAgentQuestsStore | undefined;
     readonly links: () => import("happy-desktop-state").HappyAgentLinksStore | undefined;
     readonly taskContents: () => import("happy-desktop-state").HappyAgentTaskContents | undefined;
     /** The reader's feed on this Happy Agent, materialized as its surfaces open. */
@@ -1062,7 +1058,7 @@ export function happyAgentConnectionOpen(input: {
         widgetPreamblePersistence: happyAgentWidgetPreamblePersistence,
         widgetFilePersistence: happyAgentWidgetFilePersistence,
         widgetPageStylePersistence: happyAgentWidgetPageStylePersistence,
-        serverProjectsOrderPersistence: serverProjectsOrderPersistence(input.happyAgentId),
+        questsOrderPersistence: questsOrderPersistence(input.happyAgentId),
         catalogSource,
         profileActions: profile.actions,
         profilePhotoCodec: { open: imageCropOpen },
@@ -1389,7 +1385,7 @@ export function happyAgentConnectionOpen(input: {
                     policies: () => configObserved("policies", client.policies()),
                     artifacts: client.artifacts(),
                     spaces: () => client.spaces(),
-                    serverProjects: () => client.serverProjects(),
+                    quests: () => client.quests(),
                     links: () => client.links(),
                     taskContents: () => client.taskContents(),
                     feed: client.feed(),

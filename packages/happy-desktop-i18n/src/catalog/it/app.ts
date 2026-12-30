@@ -999,16 +999,16 @@ export default translation<"it", typeof en>()({
         noComputer: "La pagina non ha indicato su quale computer si trova il link.",
         deleteLink: "Elimina link",
     },
-    serverProjects: {
-        projects: "Progetti",
-        project: "Progetto",
-        unreadable: "Impossibile leggere i progetti del server.",
+    quests: {
+        quests: "Missioni",
+        quest: "Missione",
+        unreadable: "Impossibile leggere le missioni del server.",
         ownedBy: "Di proprietà di {name}",
         emptyTitle: "Ancora niente qui",
-        emptyDescription: "I progetti li creano gli agenti. Per ora questo è vuoto.",
-        missingTitle: "Questo progetto non c'è",
+        emptyDescription: "Le missioni le creano gli agenti. Per ora questa è vuota.",
+        missingTitle: "Questa missione non c'è",
         missingDescription:
-            "Potrebbe essere stato rimosso, oppure i progetti sono disattivati su questo server.",
+            "Potrebbe essere stata rimossa, oppure le missioni sono disattivate su questo server.",
     },
     stream: {
         cannotDecode: "Questa app non può decodificare il video dello stream.",

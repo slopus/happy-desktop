@@ -1033,15 +1033,15 @@ export default translation<"ru", typeof en>()({
         noComputer: "Страница не указала, на каком компьютере находится ссылка.",
         deleteLink: "Удалить ссылку",
     },
-    serverProjects: {
-        projects: "Проекты",
-        project: "Проект",
-        unreadable: "Не удалось прочитать проекты сервера.",
+    quests: {
+        quests: "Квесты",
+        quest: "Квест",
+        unreadable: "Не удалось прочитать квесты сервера.",
         ownedBy: "Владелец: {name}",
         emptyTitle: "Здесь пока ничего нет",
-        emptyDescription: "Проекты создают агенты. Этот пока пуст.",
-        missingTitle: "Этого проекта здесь нет",
-        missingDescription: "Возможно, он удалён или проекты выключены на этом сервере.",
+        emptyDescription: "Квесты создают агенты. Этот пока пуст.",
+        missingTitle: "Этого квеста здесь нет",
+        missingDescription: "Возможно, он удалён или квесты выключены на этом сервере.",
     },
     stream: {
         cannotDecode: "Это приложение не может декодировать видео трансляции.",

@@ -120,7 +120,7 @@ import {
     GenUiFormTray,
     HappyAgentWidgetCard,
     happyAgentWidgetActions,
-    HappyAgentServerProjectPage,
+    HappyAgentQuestPage,
     ComputerLinkPage,
     LinkBlockedModal,
     ComputerNamesContext,
@@ -191,7 +191,7 @@ import {
     HAPPY_AGENT_GEN_UI_FORM_EMPTY,
     type HappyAgentGenUiActionResultsStore,
     type HappyAgentGenUiSource,
-    type HappyAgentServerProjectsSnapshot,
+    type HappyAgentQuestsSnapshot,
     type HappyAgentTaskContents,
     type HappyAgentTaskContentsSnapshot,
 } from "happy-desktop-state";
@@ -795,18 +795,18 @@ import {
     HappyAgentDocumentSurface,
     HappyAgentTodoSurface,
 } from "./views/HappyAgentCollaborativeEditors";
-import { ServerProjectsContext, type ServerProjectReferences } from "./serverProjectsContext";
+import { QuestsContext, type QuestReferences } from "./questsContext";
 import {
-    SERVER_PROJECTS_ENTRY_ROW,
-    serverProjectRowId,
-    serverProjectRowParse,
-    serverProjectRows,
-    serverProjectSectionRowId,
-    serverProjectsEntryRows,
-    serverProjectsSections,
-    SERVER_PROJECTS_SECTION,
-    serverProjectView,
-} from "./serverProjectsSidebar";
+    QUESTS_ENTRY_ROW,
+    questRowId,
+    questRowParse,
+    questRows,
+    questSectionRowId,
+    questsEntryRows,
+    questsSections,
+    QUESTS_SECTION,
+    questView,
+} from "./questsSidebar";
 import type {
     AppHappyAgentDaemonSnapshot,
     AppHappyAgentDaemonStore,
@@ -1467,13 +1467,11 @@ export interface AppHappyAgentSession {
      */
     readonly spaces?: () => import("happy-desktop-state").HappyAgentSpaces | undefined;
     /**
-     * The projects agents made on a Happy Cloud server, and whether its
-     * `projects` flag is on; absent or undefined elsewhere. Unrelated to a
-     * Happy Agent's own projects, which are groups.
+     * The quests agents made on a Happy Cloud server, and whether its
+     * `quests` flag is on; absent or undefined elsewhere. Unrelated to a
+     * Happy Agent's projects, which are groups.
      */
-    readonly serverProjects?: () =>
-        | import("happy-desktop-state").HappyAgentServerProjectsStore
-        | undefined;
+    readonly quests?: () => import("happy-desktop-state").HappyAgentQuestsStore | undefined;
     /** Whether a Happy Cloud server has links, and how one opens; absent or undefined elsewhere. */
     readonly links?: () => import("happy-desktop-state").HappyAgentLinksStore | undefined;
     /** What a Happy Cloud server's tasks hold besides their conversations; undefined elsewhere. */
@@ -1965,10 +1963,10 @@ export interface AppHappyAgentViewProps {
     userProfileId?: string;
     /** Addresses one person's profile on one Happy Agent. */
     onUserProfileOpen?(happyAgentId: string, userId: string): void;
-    /** The Happy Cloud server project the URL opens, on the addressed server. */
-    serverProjectId?: string;
-    /** Addresses one project agents made on a Happy Cloud server. */
-    onServerProjectOpen?(happyAgentId: string, projectId: string): void;
+    /** The Happy Cloud server's quest the URL opens, on the addressed server. */
+    questId?: string;
+    /** Addresses one quest agents made on a Happy Cloud server. */
+    onQuestOpen?(happyAgentId: string, questId: string): void;
     /** The computer link the URL addresses, whose page opens once the reader clicked it. */
     computerLink?: { readonly computerId: string; readonly address: string };
     /** Addresses a computer link's page. */
@@ -4519,8 +4517,8 @@ function sidebarLayoutEntriesOf(
     shared: ReadonlyMap<HappyAgentSidebarItemKey, HappyAgentSidebarShared>,
     /** The server's live widgets, which a `widget:` entry draws as its card. */
     widgets: ReadonlyMap<string, import("happy-desktop-state").HappyAgentWidget>,
-    /** The server's projects, each a tab of its own, while its `projects` flag is on. */
-    serverProjects: HappyAgentServerProjectsSnapshot,
+    /** The server's quests, each a tab of its own, while its `quests` flag is on. */
+    quests: HappyAgentQuestsSnapshot,
     /** The links the member's sidebar holds, by ID. */
     sidebarLinks: ReadonlyMap<string, HappyAgentSidebarLink>,
     links: HappyAgentLinksSnapshot,
@@ -4544,8 +4542,8 @@ function sidebarLayoutEntriesOf(
         else if (item.id === FILES_ITEM) add("nav:files", [item], false);
     }
     if (happyAgent.happyCloud) add("nav:plugins", [pluginsSidebarItem()], false);
-    const projectsEntry = serverProjectsEntryRows(serverProjects);
-    if (projectsEntry) add("nav:projects", projectsEntry, false);
+    const questsEntry = questsEntryRows(quests);
+    if (questsEntry) add("nav:quests", questsEntry, false);
     const bots = sidebarBots(happyAgent);
     for (const block of sidebarLayoutBlocksOf(
         happyAgentBotsSection(
@@ -4581,10 +4579,9 @@ function sidebarLayoutEntriesOf(
                 : undefined;
             if (channelId) add(`channel:${channelId}`, [item], true);
         }
-    // A Happy Cloud project is a tab, drawn where the server placed it: its
+    // A Happy Cloud quest is a tab, drawn where the server placed it: its
     // owner's recents when an agent made it, anyone's once they visit it.
-    for (const item of serverProjectRows(serverProjects))
-        add(item.id as `project:${string}`, [item], false);
+    for (const item of questRows(quests)) add(item.id as `quest:${string}`, [item], false);
     for (const section of openedSpaceSections(navigation))
         for (const item of section.items)
             if (item.id.startsWith("space:")) add(item.id as `space:${string}`, [item], false);
@@ -5345,13 +5342,13 @@ const FEED_ITEM = "feed";
 
 /** A subscription to nothing, for a hook whose store is absent. */
 const SUBSCRIBE_NONE = (): (() => void) => () => undefined;
-const SERVER_PROJECTS_NONE: HappyAgentServerProjectsSnapshot = {
+const QUESTS_NONE: HappyAgentQuestsSnapshot = {
     enabled: false,
     loading: false,
-    projects: [],
+    quests: [],
     ordered: [],
 };
-const serverProjectsNone = () => SERVER_PROJECTS_NONE;
+const questsNone = () => QUESTS_NONE;
 /** A link's sidebar menu entry that deletes it from every space. */
 const SIDEBAR_LINK_MENU_DELETE = "link:delete";
 const TASK_CONTENTS_NONE: HappyAgentTaskContentsSnapshot = {
@@ -6294,14 +6291,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         messagingStore.get,
         messagingStore.get,
     );
-    // The projects agents made on a Happy Cloud server, where its `projects`
+    // The quests agents made on a Happy Cloud server, where its `quests`
     // flag is on: a section of the sidebar, and a page each. A Happy Agent's
-    // own projects are groups, and stay as they are.
-    const serverProjectsStore = active?.happyCloud ? active.session?.serverProjects?.() : undefined;
-    const serverProjects = useSyncExternalStore(
-        serverProjectsStore?.subscribe ?? SUBSCRIBE_NONE,
-        serverProjectsStore?.get ?? serverProjectsNone,
-        serverProjectsStore?.get ?? serverProjectsNone,
+    // projects are groups, and stay as they are.
+    const questsStore = active?.happyCloud ? active.session?.quests?.() : undefined;
+    const quests = useSyncExternalStore(
+        questsStore?.subscribe ?? SUBSCRIBE_NONE,
+        questsStore?.get ?? questsNone,
+        questsStore?.get ?? questsNone,
     );
     // The artifacts and conversations the new sidebar holds, named by their reads by id.
     const sidebarArtifactTitlesStore =
@@ -6317,27 +6314,27 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         sidebarAgentTitlesStore?.get ?? sidebarAgentTitlesNone,
         sidebarAgentTitlesStore?.get ?? sidebarAgentTitlesNone,
     );
-    const serverProjectOpen = (projectId: string): void => {
-        if (active) props.onServerProjectOpen?.(active.id, projectId);
+    const questOpen = (questId: string): void => {
+        if (active) props.onQuestOpen?.(active.id, questId);
     };
-    const serverProjectReferences: ServerProjectReferences | undefined = serverProjects.enabled
+    const questReferences: QuestReferences | undefined = quests.enabled
         ? {
-              names: new Map(serverProjects.projects.map((project) => [project.id, project.name])),
-              open: serverProjectOpen,
+              names: new Map(quests.quests.map((quest) => [quest.id, quest.name])),
+              open: questOpen,
           }
         : undefined;
-    /** The project a row stands for, its tab's or its Projects row's, while the flag is on. */
-    const serverProjectOfRow = (rowId: string) => {
-        const projectId = serverProjectRowParse(rowId);
-        return projectId === undefined
+    /** The quest a row stands for, its tab's or its Quests row's, while the flag is on. */
+    const questOfRow = (rowId: string) => {
+        const questId = questRowParse(rowId);
+        return questId === undefined
             ? undefined
-            : serverProjects.projects.find((project) => project.id === projectId);
+            : quests.quests.find((quest) => quest.id === questId);
     };
-    /** Whether the reader owns a project, the one person who may rename it or change its icon. */
-    const serverProjectOwned = (project: { readonly ownerUserId: string }): boolean =>
-        messaging.viewerId !== undefined && project.ownerUserId === messaging.viewerId;
-    /** Who owns a project, by the name the team knows them by; undefined until known. */
-    const serverProjectOwnerName = (userId: string): string | undefined =>
+    /** Whether the reader owns a quest, the one person who may rename it or change its icon. */
+    const questOwned = (quest: { readonly ownerUserId: string }): boolean =>
+        messaging.viewerId !== undefined && quest.ownerUserId === messaging.viewerId;
+    /** Who owns a quest, by the name the team knows them by; undefined until known. */
+    const questOwnerName = (userId: string): string | undefined =>
         messaging.people.get(userId)?.name ??
         active?.session?.team?.().members.find((member) => member.id === userId)?.name;
     // Icons people give their tasks, Happy Spaces and channels, on a server
@@ -6362,17 +6359,17 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         /** What it wears now: an icon, a picture (`true`), or nothing. */
         current: import("happy-desktop-state").HappyAgentEntityIcon | boolean,
     ): void => store.pickerOpen(target, at, current);
-    /** Opens the picker of a project's name and icon for its owner; nobody else may. */
-    const serverProjectEdit = (
-        project: import("happy-desktop-state").HappyAgentServerProject,
+    /** Opens the picker of a quest's name and icon for its owner; nobody else may. */
+    const questEdit = (
+        quest: import("happy-desktop-state").HappyAgentQuest,
         at: { readonly x: number; readonly y: number },
     ): void => {
-        if (!entityAvatars || !serverProjectOwned(project)) return;
+        if (!entityAvatars || !questOwned(quest)) return;
         entityIconChange(
             entityAvatars,
-            { kind: "project", projectId: project.id, name: project.name },
+            { kind: "quest", questId: quest.id, name: quest.name },
             at,
-            project.avatar?.icon ?? project.avatar !== null,
+            quest.avatar?.icon ?? quest.avatar !== null,
         );
     };
     const messagingIconChange = (
@@ -6860,7 +6857,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                           happyAgentSidebarItemsPlaced(sidebarLayout.space, sidebarLayout.folders),
                           sidebarLayout.shared,
                           widgetsSnapshot?.items ?? WIDGETS_NONE,
-                          serverProjects,
+                          quests,
                           sidebarLayout.links,
                           links,
                       ),
@@ -6979,15 +6976,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             : undefined,
                 };
             }
-            // A project's owner renames it here, as its icon is changed.
-            case "project": {
-                const project = serverProjects.projects.find(
-                    (entry) => entry.id === target.projectId,
-                );
-                const view = project ? serverProjectView(project, undefined) : undefined;
+            // A quest's owner renames it here, as its icon is changed.
+            case "quest": {
+                const quest = quests.quests.find((entry) => entry.id === target.questId);
+                const view = quest ? questView(quest, undefined) : undefined;
                 return {
-                    key: `project:${target.projectId}`,
-                    title: project?.name ?? target.name,
+                    key: `quest:${target.questId}`,
+                    title: quest?.name ?? target.name,
                     face: view
                         ? {
                               ...(view.imageUrl ? { imageUrl: view.imageUrl } : {}),
@@ -6996,10 +6991,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                           }
                         : {},
                     rename:
-                        serverProjectsStore && project && serverProjectOwned(project)
+                        questsStore && quest && questOwned(quest)
                             ? (name) =>
-                                  void serverProjectsStore
-                                      .projectRename(target.projectId, name)
+                                  void questsStore
+                                      .questRename(target.questId, name)
                                       .catch(() => undefined)
                             : undefined,
                 };
@@ -7476,7 +7471,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       ? sectionsCollapsed(sidebarLayoutShown.sections, sidebarCollapse.collapsed)
                       : sidebarLayoutShown.sections),
                   // Other machines keep the sections they always had; this
-                  // server's Projects stand where its layout places them.
+                  // server's Quests stand where its layout places them.
                   ...happyAgentSections(
                       directory,
                       titleShimmerEnabled,
@@ -7530,7 +7525,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       voiceFocus,
                       directory,
                   ),
-                  ...serverProjectsSections(serverProjects),
+                  ...questsSections(quests),
               ];
     // Badges and form summaries ask about every row, including rows in folders
     // and splits. Index the same snapshot once instead of rescanning it per row.
@@ -7616,10 +7611,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     entry.channel.canEdit ?? (messaging.owner || entry.membership.role === "admin"),
                 ),
             ];
-        // A project's name and icon are its owner's alone; nobody else is offered them.
-        const serverProject = serverProjectOfRow(item.id);
-        if (serverProject !== undefined)
-            return entityAvatars && serverProjectOwned(serverProject) ? [entityEditMenuItem()] : [];
+        // A quest's name and icon are its owner's alone; nobody else is offered them.
+        const quest = questOfRow(item.id);
+        if (quest !== undefined)
+            return entityAvatars && questOwned(quest) ? [entityEditMenuItem()] : [];
         const subject = rowEditSubject(item.id);
         if (subject !== undefined) {
             const edit = entityEditOf(subject);
@@ -7671,9 +7666,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         actionId: string,
         at: { readonly x: number; readonly y: number },
     ): void => {
-        const serverProject = serverProjectOfRow(item.id);
-        if (serverProject !== undefined) {
-            if (actionId === ROW_MENU_EDIT) serverProjectEdit(serverProject, at);
+        const quest = questOfRow(item.id);
+        if (quest !== undefined) {
+            if (actionId === ROW_MENU_EDIT) questEdit(quest, at);
             return;
         }
         const subject = rowEditSubject(item.id);
@@ -7836,11 +7831,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     };
     // The row standing for what is on screen, which the sidebar marks open.
     const sidebarActiveRowListed =
-        props.serverProjectId !== undefined
-            ? // Its tab where the sidebar draws tabs, else its Projects row.
+        props.questId !== undefined
+            ? // Its tab where the sidebar draws tabs, else its Quests row.
               sidebarLayoutShown
-                ? serverProjectRowId(props.serverProjectId)
-                : serverProjectSectionRowId(props.serverProjectId)
+                ? questRowId(props.questId)
+                : questSectionRowId(props.questId)
             : props.messagingChannelId !== undefined
               ? messagingRowId(props.messagingChannelId)
               : inboxOffered && props.inboxOpen
@@ -7896,11 +7891,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 .find((rowId) => rowId !== undefined);
         if (props.artifactsOpen && props.artifactId !== undefined)
             return held(`artifact:${props.artifactId}`);
-        if (props.serverProjectId !== undefined)
-            return (
-                held(serverProjectRowId(props.serverProjectId)) ??
-                held(serverProjectSectionRowId(props.serverProjectId))
-            );
+        if (props.questId !== undefined)
+            return held(questRowId(props.questId)) ?? held(questSectionRowId(props.questId));
         if (props.vaultId !== undefined) return held(`vault:${props.vaultId}`);
         if (inboxOffered && props.inboxOpen) return held(INBOX_TAB_ITEM);
         if (props.spacesOpen && !props.spaceId) return held(SPACES_ITEM);
@@ -8065,9 +8057,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             props.onInboxOpen?.();
             return;
         }
-        const serverProjectId = serverProjectRowParse(id);
-        if (serverProjectId !== undefined) {
-            serverProjectOpen(serverProjectId);
+        const questId = questRowParse(id);
+        if (questId !== undefined) {
+            questOpen(questId);
             return;
         }
         const sidebarLink = sidebarLinkOf(id);
@@ -8095,7 +8087,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             props.onInboxOpen?.();
             return;
         }
-        if (id === SERVER_PROJECTS_ENTRY_ROW) return;
+        if (id === QUESTS_ENTRY_ROW) return;
         if (id === SPACES_ITEM && active) {
             props.onSpacesOpen?.(active.id);
             return;
@@ -8801,23 +8793,21 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   }
                 : {})}
             onItemReorder={(sectionId, move) => {
-                // The Projects section's order is the person's own, kept on this device.
-                if (sectionId === SERVER_PROJECTS_SECTION) {
-                    const projectId = serverProjectRowParse(move.id);
-                    const afterId =
-                        move.afterId === null ? null : serverProjectRowParse(move.afterId);
-                    if (projectId !== undefined && afterId !== undefined)
-                        serverProjectsStore?.projectMove(projectId, afterId);
+                // The Quests section's order is the person's own, kept on this device.
+                if (sectionId === QUESTS_SECTION) {
+                    const questId = questRowParse(move.id);
+                    const afterId = move.afterId === null ? null : questRowParse(move.afterId);
+                    if (questId !== undefined && afterId !== undefined)
+                        questsStore?.questMove(questId, afterId);
                     return;
                 }
                 if (sidebarLayoutSectionIs(sectionId)) {
-                    // The Projects entry's order is the person's own, kept on this device.
-                    if (move.parentId === SERVER_PROJECTS_ENTRY_ROW) {
-                        const projectId = serverProjectRowParse(move.id);
-                        const afterId =
-                            move.afterId === null ? null : serverProjectRowParse(move.afterId);
-                        if (projectId !== undefined && afterId !== undefined)
-                            serverProjectsStore?.projectMove(projectId, afterId);
+                    // The Quests entry's order is the person's own, kept on this device.
+                    if (move.parentId === QUESTS_ENTRY_ROW) {
+                        const questId = questRowParse(move.id);
+                        const afterId = move.afterId === null ? null : questRowParse(move.afterId);
+                        if (questId !== undefined && afterId !== undefined)
+                            questsStore?.questMove(questId, afterId);
                         return;
                     }
                     // A row in a folder is ordered there, for everyone who has it.
@@ -9100,7 +9090,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         ...(artifactOpen ? { onArtifactOpen: artifactOpen } : {}),
         ...(spaces ? { onSpaceOpen: props.onSpaceOpen } : {}),
         ...(props.onUserProfileOpen ? { onUserProfileOpen: props.onUserProfileOpen } : {}),
-        ...(props.onServerProjectOpen ? { onServerProjectOpen: props.onServerProjectOpen } : {}),
+        ...(props.onQuestOpen ? { onQuestOpen: props.onQuestOpen } : {}),
         ...(props.onHappyLinkOpen ? { onHappyLinkOpen: props.onHappyLinkOpen } : {}),
         ...(props.onAutomatonOpen ? { onAutomatonOpen: props.onAutomatonOpen } : {}),
         ...(props.onSurfaceOpen && active?.session?.surfaces
@@ -9575,26 +9565,21 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             );
         }
 
-        // A project agents made on a Happy Cloud server, while its `projects`
+        // A quest agents made on a Happy Cloud server, while its `quests`
         // flag is on; one the server does not have, or with the flag off, says so.
-        if (props.serverProjectId !== undefined && active?.happyCloud && serverProjectsStore) {
-            const project = serverProjects.projects.find(
-                (entry) => entry.id === props.serverProjectId,
-            );
+        if (props.questId !== undefined && active?.happyCloud && questsStore) {
+            const quest = quests.quests.find((entry) => entry.id === props.questId);
             return (
                 <>
                     {desktop ? <WindowDragRegion /> : null}
-                    <HappyAgentServerProjectPage
-                        loading={serverProjects.loading}
-                        {...(project && entityAvatars && serverProjectOwned(project)
-                            ? { onEdit: (at) => serverProjectEdit(project, at) }
+                    <HappyAgentQuestPage
+                        loading={quests.loading}
+                        {...(quest && entityAvatars && questOwned(quest)
+                            ? { onEdit: (at) => questEdit(quest, at) }
                             : {})}
-                        {...(project
+                        {...(quest
                             ? {
-                                  project: serverProjectView(
-                                      project,
-                                      serverProjectOwnerName(project.ownerUserId),
-                                  ),
+                                  quest: questView(quest, questOwnerName(quest.ownerUserId)),
                               }
                             : {})}
                     />
@@ -10792,8 +10777,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                             <LinkCopyContext.Provider
                                                                 value={linkCopy}
                                                             >
-                                                                <ServerProjectsContext
-                                                                    value={serverProjectReferences}
+                                                                <QuestsContext
+                                                                    value={questReferences}
                                                                 >
                                                                     <SpaceOpenContext
                                                                         value={
@@ -11096,7 +11081,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                                             )}
                                                                         </WindowSearchContext>
                                                                     </SpaceOpenContext>
-                                                                </ServerProjectsContext>
+                                                                </QuestsContext>
                                                             </LinkCopyContext.Provider>
                                                         </ShareOpenContext.Provider>
                                                     </AppChannelNamesContext.Provider>
@@ -11201,8 +11186,8 @@ interface HappyAgentPaletteActions {
     /** Opens a vault on one of its folders or files. */
     onVaultItemOpen?(happyAgentId: string, surfaceId: string, itemId: string): void;
     onUserProfileOpen?(happyAgentId: string, userId: string): void;
-    /** Opens a Happy Cloud server's project in its tab. */
-    onServerProjectOpen?(happyAgentId: string, projectId: string): void;
+    /** Opens a Happy Cloud server's quest in its tab. */
+    onQuestOpen?(happyAgentId: string, questId: string): void;
     /** Opens a `happy://` link as the same link in a message would. */
     onHappyLinkOpen?(url: string): void;
     onAutomatonOpen?(happyAgentId: string, automatonId: string): void;
@@ -11951,8 +11936,8 @@ function paletteCommandRun(
         case "userProfileOpen":
             props.onUserProfileOpen?.(command.happyAgentId, command.userId);
             return;
-        case "serverProjectOpen":
-            props.onServerProjectOpen?.(command.happyAgentId, command.projectId);
+        case "questOpen":
+            props.onQuestOpen?.(command.happyAgentId, command.questId);
             return;
         case "happyLinkOpen":
             props.onHappyLinkOpen?.(command.url);
@@ -12349,9 +12334,9 @@ function HappyAgentArtifactViewerSurface(props: {
     const titlesStore = props.artifacts.titles();
     const titles = useSyncExternalStore(titlesStore.subscribe, titlesStore.get, titlesStore.get);
     // Only links to artifacts open from here; every other reference is named.
-    const serverProjectReferences = use(ServerProjectsContext);
+    const questReferences = use(QuestsContext);
     const entities = messageReferencesCreate({
-        ...(serverProjectReferences ? { serverProjects: serverProjectReferences } : {}),
+        ...(questReferences ? { quests: questReferences } : {}),
         onSpaceOpen: use(SpaceOpenContext)?.openInChat,
         instanceId: props.instanceId,
         webOrigin: props.webOrigin,
@@ -15810,9 +15795,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         );
     // The `happy://` links a document names read and open the way a message's
     // do, from the same snapshots this surface already holds.
-    const serverProjectReferences = use(ServerProjectsContext);
+    const questReferences = use(QuestsContext);
     const documentEntities = messageReferencesCreate({
-        ...(serverProjectReferences ? { serverProjects: serverProjectReferences } : {}),
+        ...(questReferences ? { quests: questReferences } : {}),
         onSpaceOpen: use(SpaceOpenContext)?.openInChat,
         instanceId: props.instanceId,
         webOrigin: props.webOrigin,
@@ -20454,9 +20439,9 @@ function HappyAgentConversationSurface(props: {
           })
         : undefined;
     const spaceOpen = use(SpaceOpenContext)?.openInChat;
-    const serverProjectReferences = use(ServerProjectsContext);
+    const questReferences = use(QuestsContext);
     const references = messageReferencesCreate({
-        ...(serverProjectReferences ? { serverProjects: serverProjectReferences } : {}),
+        ...(questReferences ? { quests: questReferences } : {}),
         onSpaceOpen: spaceOpen,
         ...(genUiMachine.happyLinkOpen ? { onMessageLinkOpen: genUiMachine.happyLinkOpen } : {}),
         instanceId: props.instanceId,

@@ -54,8 +54,8 @@ export function happyAgentRouteItem(
             return `vault:${route.vaultId}`;
         case "inbox":
             return "nav:inbox";
-        case "serverProject":
-            return `project:${route.projectId}`;
+        case "quest":
+            return `quest:${route.questId}`;
         case "automaton":
             return `automaton:${route.automatonId}`;
         case "space":
@@ -111,8 +111,8 @@ export function happyAgentItemRoute(
         }
         case "channel":
             return { kind: "messagingChannel", happyAgentId, channelId: id };
-        case "project":
-            return { kind: "serverProject", happyAgentId, projectId: id };
+        case "quest":
+            return { kind: "quest", happyAgentId, questId: id };
         case "artifact":
             return { kind: "artifact", happyAgentId, artifactId: id };
         case "vault":

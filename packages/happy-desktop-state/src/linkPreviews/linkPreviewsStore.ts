@@ -41,6 +41,7 @@ export type HappyLinkPreviewType =
     | "space"
     | "workspace"
     | "project"
+    | "quest"
     | "file"
     | "settings";
 
@@ -56,6 +57,7 @@ const HAPPY_LINK_PREVIEW_TYPES: readonly HappyLinkPreviewType[] = [
     "space",
     "workspace",
     "project",
+    "quest",
     "file",
     "settings",
 ];

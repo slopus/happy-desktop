@@ -726,13 +726,12 @@ const userProfileRoute = createRoute({
 });
 
 /**
- * One project agents made on a Happy Cloud server (`features.projects`). Its
- * address says `server-projects` so it never reads as a Happy Agent's own
- * project, which is a group of conversations under `/chats`.
+ * One quest agents made on a Happy Cloud server (`features.quests`). Unrelated
+ * to a Happy Agent's projects, which are groups of conversations under `/chats`.
  */
-const serverProjectRoute = createRoute({
+const questRoute = createRoute({
     getParentRoute: () => workspaceRoute,
-    path: "/server-projects/$happyAgentId/$projectId",
+    path: "/quests/$happyAgentId/$questId",
 });
 
 /** A link's page on one of a Happy Cloud server's computers. */
@@ -1138,7 +1137,7 @@ const routeTree = rootRoute.addChildren([
         filesItemRoute,
         feedRoute,
         userProfileRoute,
-        serverProjectRoute,
+        questRoute,
         computerLinkRoute,
         messagingChannelRoute,
         vaultRoute,
@@ -1393,7 +1392,7 @@ function HappyAgentWorkspaceLayout() {
         taskCreate: matched.has(taskCreateRoute.id),
         bugReportCreate: matched.has(bugReportCreateRoute.id),
         userProfile: matched.has(userProfileRoute.id),
-        serverProject: matched.has(serverProjectRoute.id),
+        quest: matched.has(questRoute.id),
         computerLink: matched.has(computerLinkRoute.id),
     };
     // The router is constructed before RouterProvider supplies the real context,
@@ -1620,13 +1619,11 @@ function HappyAgentWorkspaceLayout() {
             {...(shows.userProfile && params.userId !== undefined
                 ? { userProfileId: params.userId }
                 : {})}
-            {...(shows.serverProject && params.projectId !== undefined
-                ? { serverProjectId: params.projectId }
-                : {})}
-            onServerProjectOpen={(happyAgentId, projectId) =>
+            {...(shows.quest && params.questId !== undefined ? { questId: params.questId } : {})}
+            onQuestOpen={(happyAgentId, questId) =>
                 void navigate({
-                    params: { happyAgentId, projectId },
-                    to: "/server-projects/$happyAgentId/$projectId",
+                    params: { happyAgentId, questId },
+                    to: "/quests/$happyAgentId/$questId",
                 })
             }
             {...(shows.computerLink &&
@@ -2464,19 +2461,6 @@ export function happyAgentRouterHappyLinkOpen(
     // A Space and a message were read above by their own parsers.
     if (link.type !== "reference") return linkRefused("unsupported");
     const reference = link.reference;
-    // On a Happy Cloud server a project is one its agents made there; a Happy
-    // Agent's own projects are groups of its conversations, opened below.
-    if (reference.kind === "project" && target?.happyCloud === true) {
-        // Inert where the server's `projects` flag is off, as its sidebar shows none.
-        const projects = session.serverProjects?.()?.get();
-        if (projects === undefined || (!projects.loading && !projects.enabled))
-            return linkRefused("unsupported");
-        void router.navigate({
-            params: { happyAgentId, projectId: reference.id },
-            to: "/server-projects/$happyAgentId/$projectId",
-        });
-        return LINK_OPENED;
-    }
     const side = happyAgentRouterSide(router);
     switch (reference.kind) {
         case "artifact":
@@ -2574,6 +2558,18 @@ export function happyAgentRouterHappyLinkOpen(
                 to: "/people/$happyAgentId/$userId",
             });
             return LINK_OPENED;
+        case "quest": {
+            // Inert where the server's `quests` flag is off, as its sidebar shows none,
+            // and on a Happy Agent, which has no quests.
+            const quests = session.quests?.()?.get();
+            if (quests === undefined || (!quests.loading && !quests.enabled))
+                return linkRefused("unsupported");
+            void router.navigate({
+                params: { happyAgentId, questId: reference.id },
+                to: "/quests/$happyAgentId/$questId",
+            });
+            return LINK_OPENED;
+        }
         case "agent":
         case "workspace":
         case "project": {

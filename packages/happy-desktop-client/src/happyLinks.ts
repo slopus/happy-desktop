@@ -36,6 +36,9 @@
  * same file suffix, names one too: a Happy Agent's vaults have no other form, link.happy.page reads
  * no other, and older apps open no other.
  *
+ * A quest, `happy://quests/<id>`, is a Happy Cloud server's own, which agents make there. A project,
+ * `happy://projects/<id>`, is a Happy Agent's: a folder or repository on its computer.
+ *
  * A sidebar folder, `happy://folders/<folderId>`, names a group of tabs that everyone who has the
  * link may add to their sidebar; its ID is unguessable, so the link is the only way to it. It has
  * an instance and a share form too.
@@ -52,6 +55,7 @@ export const HAPPY_REFERENCE_KINDS = [
     "agent",
     "workspace",
     "project",
+    "quest",
     "service",
     "surface",
     "vault",
@@ -203,6 +207,7 @@ const HOSTS: Record<HappyReferenceKind, string> = {
     agent: "agents",
     workspace: "workspaces",
     project: "projects",
+    quest: "quests",
     service: "services",
     surface: "surfaces",
     vault: "vaults",
@@ -211,7 +216,7 @@ const HOSTS: Record<HappyReferenceKind, string> = {
 };
 
 const ENTITY_URL = new RegExp(
-    `^happy://(artifacts|agents|workspaces|projects|surfaces|vaults|users|channels)/(${ID_PATTERN})` +
+    `^happy://(artifacts|agents|workspaces|projects|quests|surfaces|vaults|users|channels)/(${ID_PATTERN})` +
         `(?:\\?version=(${VERSION_PATTERN}))?$`,
 );
 const SERVICE_URL = new RegExp(`^happy://workspaces/(${ID_PATTERN})/services/(${ID_PATTERN})$`);

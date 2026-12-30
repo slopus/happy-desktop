@@ -97,6 +97,7 @@ const KIND_GLYPHS: Record<HappyReferenceKind, IconName> = {
     artifact: "spark",
     workspace: "folder",
     project: "folder",
+    quest: "folder",
     service: "globe",
     surface: "list",
     vault: "vault",
@@ -199,6 +200,7 @@ const SERVER_GLYPHS: Record<HappyLinkPreviewType, IconName> = {
     space: "space",
     workspace: "folder",
     project: "folder",
+    quest: "folder",
     file: "doc",
     settings: "settings",
 };

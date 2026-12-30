@@ -1426,10 +1426,10 @@ export { ComputerNamesContext } from "./computerNames";
 export { LinkBlockedModal } from "./pages/links/LinkBlockedModal";
 export { ComputerLinkPage, type ComputerLinkPageProps } from "./pages/links/ComputerLinkPage";
 export {
-    HappyAgentServerProjectPage,
-    type HappyAgentServerProjectPageProps,
-    type HappyAgentServerProjectView,
-} from "./pages/serverProjects/HappyAgentServerProjectPage";
+    HappyAgentQuestPage,
+    type HappyAgentQuestPageProps,
+    type HappyAgentQuestView,
+} from "./pages/quests/HappyAgentQuestPage";
 export {
     HappyAgentTaskContentPage,
     type HappyAgentTaskContentPageProps,

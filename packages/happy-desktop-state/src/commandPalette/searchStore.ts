@@ -14,7 +14,7 @@ import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredenti
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import { happyAgentSpaceIdValid } from "../spaces/spaceLink.js";
 import { happyAgentEntityAvatarProject } from "../happyAgent/happyAgentEntityIcon.js";
-import { serverProjectPath } from "../serverProjects/serverProjectRead.js";
+import { questPath } from "../quests/questRead.js";
 import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { HappyAgentTeamRoster } from "../happyAgentConnection/types.js";
@@ -64,10 +64,10 @@ export interface HappyAgentSearchDeps {
     /** The team as the connection holds it, whose photos a person found wears. */
     readonly team?: () => HappyAgentTeamRoster;
     /**
-     * Whether the Happy Cloud server's `projects` flag is on: only then are its
-     * projects asked for and shown. Absent, they never are.
+     * Whether the Happy Cloud server's `quests` flag is on: only then are its
+     * quests asked for and shown. Absent, they never are.
      */
-    readonly serverProjectsEnabled?: () => boolean;
+    readonly questsEnabled?: () => boolean;
     /** A Happy Cloud server, whose vaults are found as vaults and which has no Surfaces. */
     readonly happyCloud?: boolean;
     /** Where the server serves avatars from, for a project found. */
@@ -178,21 +178,17 @@ const v2Hit = Type.Union([
     }),
 ]);
 type V2Hit = Static<typeof v2Hit>;
-/**
- * A Happy Cloud server's project (`features.projects`). Its `project` type is
- * the same word as a Happy Agent's own project hit, whose shape it does not
- * share, so it is told apart by that shape and only read from Happy Cloud.
- */
-const serverProjectHit = Type.Object({
+/** A Happy Cloud server's quest (`features.quests`), only read where the flag is on. */
+const questHit = Type.Object({
     ...hitFields,
-    type: Type.Literal("project"),
-    id: Type.String({ minLength: 1, maxLength: 64, pattern: "^[a-z0-9]+$" }),
+    type: Type.Literal("quest"),
+    questId: Type.String({ minLength: 1, maxLength: 64, pattern: "^[a-z0-9]+$" }),
     name: Type.String(),
     avatar: Type.Optional(Type.Unknown()),
     ownerUserId: Type.String({ minLength: 1 }),
 });
-type ServerProjectHit = Static<typeof serverProjectHit> & { readonly serverProject: true };
-type WireHit = SearchResult | SpaceHit | V2Hit | ServerProjectHit;
+type QuestHit = Static<typeof questHit>;
+type WireHit = SearchResult | SpaceHit | V2Hit | QuestHit;
 
 /**
  * Every type a `searchV2` search asks for by name: naming `task` is what
@@ -247,12 +243,12 @@ async function search(
     const health = deps.sync.health();
     // Only a search that reads the new types itself names them.
     const v2 = deps.spaceRequest !== undefined && happyAgentHealthCapability(health, "searchV2");
-    // A server's projects are asked for only while its `projects` flag is on.
-    const projects = v2 && scope === "everything" && deps.serverProjectsEnabled?.() === true;
+    // A server's quests are asked for only while its `quests` flag is on.
+    const quests = v2 && scope === "everything" && deps.questsEnabled?.() === true;
     const types =
         scope === "everything"
-            ? projects
-                ? [...V2_TYPES, "project" as const]
+            ? quests
+                ? [...V2_TYPES, "quest" as const]
                 : V2_TYPES
             : SCOPE_TYPES[scope];
     const body = v2 ? { q: query, limit: LIMIT, types: [...types] } : { q: query, limit: LIMIT };
@@ -269,9 +265,8 @@ async function search(
     return {
         results: hits(
             answer.results.map(workspaceStated).flatMap((hit): WireHit[] => {
-                // Read before the protocol's own `project`, which is a Happy Agent's.
-                if (projects && Value.Check(serverProjectHit, hit))
-                    return [{ ...hit, serverProject: true }];
+                if (quests && Value.Check(questHit, hit)) return [hit];
+                // A Happy Agent's own `project` hits are left out of this answer.
                 if (
                     (hit as { readonly type?: unknown }).type !== "project" &&
                     (Value.Check(searchResultSchema, hit) ||
@@ -343,19 +338,6 @@ function hitProject(
     endpoint: string,
 ): HappyAgentSearchHit {
     const base = { key: result.key, rank: result.rank };
-    if ("serverProject" in result)
-        return {
-            ...base,
-            type: "server_project",
-            projectId: result.id,
-            name: result.name,
-            avatar: happyAgentEntityAvatarProject(
-                endpoint,
-                `/${serverProjectPath(result.id)}/avatar`,
-                result.avatar,
-            ),
-            ownerUserId: result.ownerUserId,
-        };
     switch (result.type) {
         case "page":
             return {
@@ -515,6 +497,19 @@ function hitProject(
                 projectId: result.projectId as HappyAgentProjectId,
                 name: result.name,
                 archived: result.archived,
+            };
+        case "quest":
+            return {
+                ...base,
+                type: "quest",
+                questId: result.questId,
+                name: result.name,
+                avatar: happyAgentEntityAvatarProject(
+                    endpoint,
+                    `/${questPath(result.questId)}/avatar`,
+                    result.avatar,
+                ),
+                ownerUserId: result.ownerUserId,
             };
         case "workspace":
             return {
