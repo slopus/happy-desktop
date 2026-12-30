@@ -8,7 +8,19 @@ import { fileURLToPath } from "node:url";
 import { resolve, dirname, sep } from "node:path";
 import { parseArgs } from "node:util";
 const root = dirname(fileURLToPath(import.meta.url));
-const report = { stage: "setup", ok: false, requests: [], errors: [], checks: [] };
+const unixMs = () => performance.timeOrigin + performance.now();
+const timing = {
+    clock: "performance.timeOrigin + performance.now() (Unix ms, same host, Node and renderer)",
+    marks: {},
+    node: {},
+    uncertainty: {
+        observations:
+            "Callback or DOM observations include scheduling delay. Worklet, codec and track callbacks run in the renderer. UI visibility uses animation frames. No estimated durations or wall clock corrections are applied.",
+        playback:
+            "First matching analyser window at playback output before speaker mute. Poll gap and FFT history are measured separately. No physical device latency is inferred.",
+    },
+};
+const report = { timing, stage: "setup", ok: false, requests: [], errors: [], checks: [] };
 let browser, page, artifacts, scratch, runDir, server;
 function stage(label) {
     report.stage = label;
@@ -47,11 +59,102 @@ function observeMedia(fingerprint) {
         },
     };
     const { microphones, counts } = globalThis.__voiceTest;
+    const marks = {},
+        observed = {};
+    globalThis.__voiceTest.timing = { marks, observed };
+    const now = () => performance.timeOrigin + performance.now();
+    const mark = (name) => {
+        marks[name] ??= now();
+    };
+    document.addEventListener(
+        "click",
+        (event) => {
+            const button = event.target.closest?.("button");
+            if (!button || !event.isTrusted) return;
+            if (button.closest('[data-happy-desktop-ui="call-button"]')) mark("buttonClick");
+            if (button.matches(".happy-call-bar-card button.happy-gpt-live-phone")) mark("end");
+            if (
+                button.closest('[data-testid="client-tool-prompt"]') &&
+                button.textContent.trim() === "Allow once"
+            )
+                mark("approvalClicked");
+        },
+        true,
+    );
+    const observeUI = () => {
+        if (marks.end || marks.focusChanged) return;
+        if (marks.buttonClick && !marks.approvalDisplayed) {
+            const element = document.querySelector('[data-testid="client-tool-prompt"]');
+            if (
+                element?.getClientRects().length &&
+                element.textContent.includes("Open this link in Happy?")
+            )
+                mark("approvalDisplayed");
+        }
+        if (
+            marks.approvalClicked &&
+            [...document.querySelectorAll("[data-active][data-item-id]")].some(
+                (row) => row.textContent.includes("Release notes") && row.getClientRects().length,
+            )
+        )
+            mark("focusChanged");
+        const t = now();
+        if (previousFrame !== undefined)
+            observed.maxAnimationFrameGapMs = Math.max(
+                observed.maxAnimationFrameGapMs ?? 0,
+                t - previousFrame,
+            );
+        previousFrame = t;
+        requestAnimationFrame(observeUI);
+    };
+    let previousFrame;
+    requestAnimationFrame(observeUI);
+    const fetchOriginal = globalThis.fetch;
+    globalThis.fetch = async function (...args) {
+        const response = await Reflect.apply(fetchOriginal, this, args);
+        if (
+            response.url &&
+            /^\/v0\/(?:calls\/agent|agents\/[^/]+\/call)$/.test(new URL(response.url).pathname)
+        )
+            mark("apiResponse");
+        return response;
+    };
+    const stop = MediaStreamTrack.prototype.stop;
+    MediaStreamTrack.prototype.stop = function () {
+        const result = Reflect.apply(stop, this, []);
+        if (
+            microphones.includes(this) &&
+            microphones.every((track) => track.readyState === "ended")
+        )
+            mark("release");
+        return result;
+    };
+    for (const [name, event] of [
+        ["AudioEncoder", "firstEncoded"],
+        ["AudioDecoder", "firstDecoded"],
+    ]) {
+        const codec = globalThis[name];
+        if (!codec) continue;
+        globalThis[name] = new Proxy(codec, {
+            construct(target, [init]) {
+                return Reflect.construct(target, [
+                    {
+                        ...init,
+                        output(...args) {
+                            mark(event);
+                            return init.output(...args);
+                        },
+                    },
+                ]);
+            },
+        });
+    }
     if (navigator.mediaDevices) {
         const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
         navigator.mediaDevices.getUserMedia = async (...args) => {
             const stream = await get(...args);
             microphones.push(...stream.getAudioTracks());
+            mark("micStreamReady");
             counts.captured++;
             return stream;
         };
@@ -77,6 +180,7 @@ function observeMedia(fingerprint) {
             const relevant = args[0]?.name === "AES-GCM";
             try {
                 const result = await Reflect.apply(method, this, args);
+                if (relevant && verb === "decrypt") mark("firstDecrypted");
                 if (relevant) counts[key]++;
                 return result;
             } catch (error) {
@@ -91,6 +195,10 @@ function observeMedia(fingerprint) {
         globalThis.AudioWorkletNode = new Proxy(worklet, {
             construct(target, args) {
                 const output = Reflect.construct(target, args);
+                if (args[1] === "happy-call-capture")
+                    output.port.addEventListener("message", () => mark("firstCapturedMic"), {
+                        once: true,
+                    });
                 if (args[1] !== "happy-call-playback") return output;
                 const context = args[0];
                 const analyser = context.createAnalyser();
@@ -98,11 +206,27 @@ function observeMedia(fingerprint) {
                 analyser.smoothingTimeConstant = 0;
                 output.connect(analyser);
                 const spectrum = new Float32Array(analyser.frequencyBinCount);
+                const samples = new Float32Array(analyser.fftSize);
+                counts.nonSilentWindows = 0;
                 counts.toneWindows = 0;
+                let previousPoll = now();
+                observed.fftWindowMs = (1000 * analyser.fftSize) / context.sampleRate;
                 const interval = setInterval(() => {
                     if (context.state === "closed") {
                         clearInterval(interval);
                         return;
+                    }
+                    analyser.getFloatTimeDomainData(samples);
+                    let energy = 0;
+                    for (const sample of samples) energy += sample * sample;
+                    // -50 dBFS RMS. Count only actual output, never mic samples or decoder input.
+                    if (energy / samples.length > 1e-5) {
+                        if (!marks.firstNonSilentPlayback) {
+                            mark("firstNonSilentPlayback");
+                            observed.firstNonSilentPollGapMs =
+                                marks.firstNonSilentPlayback - previousPoll;
+                        }
+                        counts.nonSilentWindows++;
                     }
                     analyser.getFloatFrequencyData(spectrum);
                     let peak = 1;
@@ -111,8 +235,16 @@ function observeMedia(fingerprint) {
                     const hz = Math.round((peak * context.sampleRate) / analyser.fftSize);
                     if (spectrum[peak] > -58) {
                         counts.lastPeakHz = hz;
-                        if (Math.abs(hz - 900) < 40) counts.toneWindows++;
+                        if (Math.abs(hz - 900) < 40) {
+                            if (!marks.firstPlaybackTone) {
+                                mark("firstPlaybackTone");
+                                observed.firstTonePollGapMs =
+                                    marks.firstPlaybackTone - previousPoll;
+                            }
+                            counts.toneWindows++;
+                        }
                     }
+                    previousPoll = now();
                 }, 20);
                 return output;
             },
@@ -145,7 +277,10 @@ function observeMedia(fingerprint) {
                 }
                 const session = Reflect.construct(target, params);
                 session.ready.then(
-                    () => counts.transportReady++,
+                    () => {
+                        mark("transportReady");
+                        counts.transportReady++;
+                    },
                     () => {},
                 );
                 return session;
@@ -187,6 +322,7 @@ async function run() {
             chromium: str,
             playwright: str,
             "approve-open": bool,
+            "hosted-speech": bool,
             "expect-client": bool,
         },
     });
@@ -225,7 +361,9 @@ async function run() {
         check(!!opt.wav, "synthetic mic file");
         await access(resolve(opt.wav));
     }
-    const seconds = Number(opt.seconds ?? 20);
+    const hostedSpeech = opt["hosted-speech"] === true;
+    const approveOpen = opt["approve-open"] || hostedSpeech;
+    const seconds = Number(opt.seconds ?? (hostedSpeech ? 60 : 20));
     check(Number.isFinite(seconds) && seconds > 0 && seconds <= 180, "bounded run");
     const ext = {
         ".js": "text/javascript",
@@ -346,9 +484,11 @@ async function run() {
               ? "agent"
               : /^\/v0\/messaging\/channels\/[^/]+\/call$/.test(path)
                 ? "human"
-                : (/^\/v0\/calls\/[^/]+\/(heartbeat|leave|token|join|decline)$/.exec(path)?.[1] ??
-                  (/^\/v0\/calls\/[^/]+$/.test(path) ? "read" : undefined));
+                : (/^\/v0\/calls\/[^/]+\/(heartbeat|leave|token|join|decline|focus)$/.exec(
+                      path,
+                  )?.[1] ?? (/^\/v0\/calls\/[^/]+$/.test(path) ? "read" : undefined));
     const observed = [];
+    let initiatingClient;
     await page.route("**/*", async (route) => {
         try {
             const req = route.request();
@@ -379,8 +519,18 @@ async function run() {
                     };
                     if (operation === "agent" || operation === "home") {
                         const body = req.postDataJSON();
+                        initiatingClient = req.headers()["x-happy-client-id"];
                         note.mutationId = !!body?.mutationId;
                         note.space = !!body?.sidebarSpaceId;
+                    }
+                    if (operation === "focus") {
+                        const body = req.postDataJSON();
+                        note.sameWindow =
+                            !!initiatingClient &&
+                            req.headers()["x-happy-client-id"] === initiatingClient;
+                        note.releaseNotes = body.agentId === "notesagent";
+                        note.space = !!body.sidebarSpaceId;
+                        timing.node.focusRequest ??= unixMs();
                     }
                     observed.push({ path, operation, note });
                     report.requests.push(note);
@@ -396,6 +546,8 @@ async function run() {
         const u = new URL(response.url());
         const op = callPath(u.pathname);
         if (!op) return;
+        if (op === "home" || op === "agent") timing.node.apiResponse ??= unixMs();
+        if (op === "focus") timing.node.focusResponse ??= unixMs();
         const record = observed.find((x) => x.path === u.pathname && x.note.status === undefined);
         if (record) record.note.status = response.status();
     });
@@ -419,6 +571,18 @@ async function run() {
     await phone.waitFor();
     await shot(opt.home ? "home" : "focused");
     stage("Start " + kind + " call");
+    // Bracket renderer time with the same host's Node clock. Retain the tightest probe.
+    for (let i = 0; i < 7; i++) {
+        const before = unixMs();
+        const renderer = await page.evaluate(() => performance.timeOrigin + performance.now());
+        const after = unixMs();
+        const halfRTT = (after - before) / 2;
+        if (halfRTT < (timing.uncertainty.halfRoundTripMs ?? Infinity)) {
+            timing.uncertainty.halfRoundTripMs = halfRTT;
+            timing.uncertainty.rendererMinusNodeMs = renderer - (before + after) / 2;
+        }
+    }
+    timing.node.clickRequested = unixMs();
     await phone.click();
     await bar.waitFor();
     await bar.locator(".happy-call-bar__face").nth(1).waitFor();
@@ -427,8 +591,7 @@ async function run() {
     check(starts().length === 1 && starts()[0].operation === kind, "single " + kind + " start");
     const start = starts()[0].note;
     check(start.mutationId, "one start mutation ID");
-    if (opt["expect-client"] || opt["approve-open"])
-        check(start.windowIdSent, "registered window header");
+    if (opt["expect-client"] || approveOpen) check(start.windowIdSent, "registered window header");
     check(!(await bar.innerText()).toLowerCase().includes("record"), "unrecorded agent call");
     const callTitle = await bar.locator(".happy-call-bar__title").textContent();
     check(!!callTitle, "title visible");
@@ -439,16 +602,18 @@ async function run() {
         .locator('[data-happy-desktop-ui="call-bar-card"][data-state="live"]')
         .waitFor({ timeout: 20000 });
     await shot(kind + "-call");
-    stage("Check 900 Hz through playback");
-    await page.waitForFunction(() => globalThis.__voiceTest.counts.toneWindows >= 4, undefined, {
-        timeout: seconds * 1000,
-    });
-    check(true, "900 Hz at the playback worklet output");
-    report.media = await stats();
-    check(report.media.transportReady > 0, "pinned WebTransport");
-    check(report.media.sealed > 0 && report.media.encoded > 0, "encrypted uplink");
-    check(report.media.opened > 0 && report.media.decoded > 0, "decrypted downlink");
-    if (opt["approve-open"]) {
+    if (!hostedSpeech) {
+        stage("Check 900 Hz through playback");
+        await page.waitForFunction(
+            () => globalThis.__voiceTest.counts.toneWindows >= 4,
+            undefined,
+            {
+                timeout: seconds * 1000,
+            },
+        );
+        check(true, "900 Hz at the playback worklet output");
+    }
+    if (approveOpen) {
         stage("Wait for open_link approval");
         const dialog = page
             .getByTestId("client-tool-prompt")
@@ -463,8 +628,46 @@ async function run() {
             .first();
         check(!(await active.isVisible()), "destination initially inactive");
         await shot("approve-open");
-        await dialog.getByRole("button", { name: "Allow once", exact: true }).click();
-        await dialog.waitFor({ state: "detached" });
+        // clientToolsStore deliberately ignores approval during its 500 ms prompt guard.
+        // Time from the first visible frame, so this works even if the request precedes the tone.
+        await page.waitForFunction(() => {
+            const shown = globalThis.__voiceTest.timing.marks.approvalDisplayed;
+            return shown !== undefined && performance.timeOrigin + performance.now() - shown >= 500;
+        });
+        stage("Click Allow once");
+        const allow = dialog
+            .locator(".happy-client-tool-prompt__actions button")
+            .filter({ hasText: /^\s*Allow once\s*$/ });
+        try {
+            await allow.click({ timeout: 6000 });
+            stage("Wait for approval to close");
+            await dialog.waitFor({ state: "hidden", timeout: 6000 });
+        } catch (error) {
+            report.approval = await dialog
+                .evaluateAll((items) =>
+                    items.map((el) => ({
+                        actions: [
+                            ...el.querySelectorAll(".happy-client-tool-prompt__actions button"),
+                        ].map((b) => {
+                            const rect = b.getBoundingClientRect();
+                            return {
+                                once: b.textContent.trim() === "Allow once",
+                                visible: rect.width > 0 && rect.height > 0,
+                                disabled: b.disabled,
+                                inert: !!b.closest("[inert]"),
+                                hit: b.contains(
+                                    document.elementFromPoint(
+                                        rect.x + rect.width / 2,
+                                        rect.y + rect.height / 2,
+                                    ),
+                                ),
+                            };
+                        }),
+                    })),
+                )
+                .catch(() => null);
+            throw error;
+        }
         stage("Check focused conversation during call");
         await active.waitFor({ timeout: seconds * 1000 });
         check(
@@ -474,7 +677,33 @@ async function run() {
             "new task focused with original call live",
         );
         await shot("opened");
+        const focus = () =>
+            report.requests.find(
+                (entry) =>
+                    entry.operation === "focus" && entry.releaseNotes && entry.status !== undefined,
+            );
+        const until = unixMs() + seconds * 1000;
+        while (!focus() && unixMs() < until)
+            await new Promise((resolve) => setTimeout(resolve, 25));
+        check(
+            focus()?.sameWindow && focus().status === 204,
+            "Release notes focus accepted for calling window",
+        );
     }
+    // Some providers speak only once the tool gets its answer.
+    if (hostedSpeech) {
+        stage("Check non-silent playback");
+        await page.waitForFunction(
+            () => globalThis.__voiceTest.counts.nonSilentWindows >= 4,
+            undefined,
+            { timeout: seconds * 1000 },
+        );
+        check(true, "non-silent audio at the playback worklet output");
+    }
+    report.media = await stats();
+    check(report.media.transportReady > 0, "pinned WebTransport");
+    check(report.media.sealed > 0 && report.media.encoded > 0, "encrypted uplink");
+    check(report.media.opened > 0 && report.media.decoded > 0, "decrypted downlink");
     stage("Check " + kind + " controls");
     await mute.click();
     check((await mute.getAttribute("aria-pressed")) === "true", "mute");
@@ -508,6 +737,13 @@ try {
             .catch(() => {});
     }
 } finally {
+    if (page) {
+        const traced = await page.evaluate(() => globalThis.__voiceTest?.timing).catch(() => null);
+        if (traced) {
+            timing.marks = traced.marks;
+            Object.assign(timing.uncertainty, traced.observed);
+        }
+    }
     await browser?.close().catch(() => {});
     if (server) {
         server.closeAllConnections();

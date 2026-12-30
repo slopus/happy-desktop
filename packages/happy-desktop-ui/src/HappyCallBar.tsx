@@ -20,6 +20,7 @@ export interface HappyCallPerson {
 }
 
 export interface HappyCallBarProps {
+    readonly cardRef?: (element: HTMLDivElement | null) => void;
     /**
      * `ringing` while a direct message call waits for an answer; `connecting`
      * and `reconnecting` while the audio is not through.
@@ -114,6 +115,7 @@ export function HappyCallBar(props: HappyCallBarProps) {
             : t().conversation.call.callInRecorded({ title: props.title });
     return (
         <div
+            ref={props.cardRef}
             className="happy-call-float happy-call-bar-card"
             data-happy-desktop-ui="call-bar-card"
             data-state={props.state}

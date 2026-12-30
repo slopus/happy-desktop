@@ -109,6 +109,8 @@ export interface HappyCallsStore {
     callStart(channelId: HappyMessagingChannelId): Promise<void>;
     /** Calls Happy from Home or with a particular conversation in focus. */
     agentCallStart(agentId?: string, sidebarSpaceId?: string): Promise<void>;
+    /** The foreground conversation in the calling window, or null outside an agent. */
+    agentCallFocusUpdate(agentId: string | null, sidebarSpaceId?: string): void;
     /** Joins a call by its ID, such as one ringing, leaving any other call first. */
     callJoin(callId: HappyCallId): Promise<void>;
     /** Leaves this window's call at once; the server is told in the background. */
@@ -182,6 +184,11 @@ function othersOf(
     );
 }
 
+interface AgentCallFocus {
+    readonly agentId: string | null;
+    readonly sidebarSpaceId?: string;
+}
+
 /** The call this window is in, with everything it holds for it. */
 interface Attempt {
     readonly controller: AbortController;
@@ -189,6 +196,8 @@ interface Attempt {
     readonly channelId: HappyMessagingChannelId | null;
     /** Whether its start or join went out to the server. */
     sent: boolean;
+    /** The start request names the initial view. While sending a change, keep only the latest. */
+    focus?: { sent: AgentCallFocus; latest: AgentCallFocus; sending: boolean };
     callId?: HappyCallId;
     session?: HappyCallMediaSession;
     media?: HappyCallMedia;
@@ -683,11 +692,38 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
         },
     });
 
+    const focusSend = (current: Attempt): void => {
+        const { focus, callId } = current;
+        if (attempt !== current || !focus || !callId || focus.sending) return;
+        if (
+            focus.sent.agentId === focus.latest.agentId &&
+            focus.sent.sidebarSpaceId === focus.latest.sidebarSpaceId
+        )
+            return;
+        focus.sending = true;
+        focus.sent = focus.latest;
+        // A missed focus hint never interrupts media or retries an old view.
+        void deps
+            .request(
+                "POST",
+                `${happyCallPath(callId)}/focus`,
+                focus.sent,
+                undefined,
+                current.controller.signal,
+            )
+            .catch(() => undefined)
+            .finally(() => {
+                focus.sending = false;
+                focusSend(current);
+            });
+    };
+
     /** Joins through `send`, which answers `{ call, session }`, then opens the media. */
     const join = async (
         channelId: HappyMessagingChannelId | null,
         callId: HappyCallId | undefined,
         send: () => Promise<unknown>,
+        initialFocus?: AgentCallFocus,
     ): Promise<void> => {
         if (disposed) throw new UserError(t().desktop.calls.closed);
         if (!available || (channelId === null && !deps.agentCallsAvailable?.()))
@@ -699,6 +735,9 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
             controller: new AbortController(),
             channelId,
             sent: false,
+            ...(initialFocus
+                ? { focus: { sent: initialFocus, latest: initialFocus, sending: false } }
+                : {}),
             retries: 0,
         };
         attempt = current;
@@ -758,6 +797,7 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
         if (attempt !== current) return;
         if (channelId === null) {
             heartbeatStart(current);
+            focusSend(current);
             // A change could have arrived before the start response identified our call.
             callRead(call.id);
         }
@@ -811,12 +851,25 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
                 agentId === undefined
                     ? "v0/calls/agent"
                     : `v0/agents/${encodeURIComponent(agentId)}/call`;
-            return join(null, undefined, () =>
-                deps.request("POST", path, {
-                    mutationId: crypto.randomUUID(),
-                    ...(sidebarSpaceId === undefined ? {} : { sidebarSpaceId }),
-                }),
+            const space = sidebarSpaceId === undefined ? {} : { sidebarSpaceId };
+            return join(
+                null,
+                undefined,
+                () =>
+                    deps.request("POST", path, {
+                        mutationId: crypto.randomUUID(),
+                        ...space,
+                    }),
+                { agentId: agentId ?? null, ...space },
             );
+        },
+        agentCallFocusUpdate(agentId, sidebarSpaceId) {
+            if (!attempt?.focus) return;
+            attempt.focus.latest = {
+                agentId,
+                ...(sidebarSpaceId === undefined ? {} : { sidebarSpaceId }),
+            };
+            focusSend(attempt);
         },
         async callJoin(callId) {
             let known = calls.get(callId);

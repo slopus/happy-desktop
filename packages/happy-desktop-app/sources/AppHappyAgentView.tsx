@@ -7103,6 +7103,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 {entityCropDialog}
             </>
         );
+    const callSpace =
+        sidebarLayoutOn && sidebarLayout.status === "ready"
+            ? { sidebarSpaceId: sidebarLayout.space.id }
+            : {};
     const sidebarFooter = (
         <SidebarFooter
             bugReport={
@@ -7121,6 +7125,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     <>
                         {callsStore ? (
                             <AppHappyCallStatus
+                                agentId={
+                                    props.messagingChannelId === undefined
+                                        ? (props.chatId ?? null)
+                                        : null
+                                }
+                                {...callSpace}
                                 messaging={messaging}
                                 onChannelOpen={messagingChannelOpen}
                                 {...(props.callMicrophone?.settingsOpen
@@ -7151,9 +7161,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         <AppHappyAgentCallButton
                             store={callsStore}
                             {...(props.chatId === undefined ? {} : { agentId: props.chatId })}
-                            {...(sidebarLayoutOn && sidebarLayout.status === "ready"
-                                ? { sidebarSpaceId: sidebarLayout.space.id }
-                                : {})}
+                            {...callSpace}
                             {...(activeAvailability?.refusal === undefined
                                 ? {}
                                 : { unavailable: activeAvailability.refusal })}

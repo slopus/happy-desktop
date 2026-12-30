@@ -85,6 +85,8 @@ function presentOf(people: ReadonlyMap<string, HappyMessagingPerson>, call: Happ
  * microphone, or why the last call could not go on.
  */
 export function AppHappyCallStatus(props: {
+    agentId: string | null;
+    sidebarSpaceId?: string;
     store: HappyCallsStore;
     messaging: HappyMessagingSnapshot;
     onChannelOpen: (channelId: HappyMessagingChannelId) => void;
@@ -128,6 +130,16 @@ export function AppHappyCallStatus(props: {
                   : t().app.calls.call;
         bar = (
             <HappyCallBar
+                {...(channelId === null
+                    ? {
+                          cardRef: (element: HTMLDivElement | null) => {
+                              // Observe the committed foreground route, never a speculative render or a hidden window.
+                              const page = element?.ownerDocument;
+                              if (page?.visibilityState === "visible" && page.hasFocus())
+                                  store.agentCallFocusUpdate(props.agentId, props.sidebarSpaceId);
+                          },
+                      }
+                    : {})}
                 {...(channelId === null
                     ? { recording: false }
                     : { onOpen: () => props.onChannelOpen(channelId) })}
