@@ -22,9 +22,37 @@
     padding-inline: var(--happy-content-gutter);
 }
 
+/* The page has no tab strip over it, so its header is the window's top band:
+   it ends before the native caption buttons, which stand over the trailing
+   pane alone, and starts past the controls of a folded sidebar. */
+.happy-desktop-app-shell[data-window-controls] .happy-quests-page__header.happy-panel-header {
+    padding-right: max(
+        var(--happy-content-gutter),
+        var(--happy-desktop-app-shell-caption-inset, 0px)
+    );
+}
+
+.happy-desktop-app-shell[data-window-controls]
+    .happy-split-panes__pane[data-side="leading"]
+    .happy-quests-page__header.happy-panel-header {
+    padding-right: var(--happy-content-gutter);
+}
+
+.happy-desktop-app-shell[data-window-controls][data-sidebar-collapsed]
+    :is(.happy-quests-page__header, [data-happy-desktop-ui="happy-quests"] .happy-panel-header) {
+    padding-left: max(
+        var(--happy-content-gutter),
+        calc(var(--happy-app-shell-controls-lane, 0px) - var(--happy-shell-card-gap, 8px))
+    );
+}
+
 .happy-quests-page__title {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
     margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: 15px;
     font-weight: 700;
     letter-spacing: -0.01em;
@@ -32,7 +60,7 @@
 }
 
 .happy-quests-page__count {
-    flex: 0 1 auto;
+    flex: 0 100 auto;
     min-width: 0;
     overflow: hidden;
     color: var(--text-secondary);

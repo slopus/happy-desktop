@@ -9546,33 +9546,28 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         }
 
         // Every quest on the addressed Happy Cloud server; choosing one opens
-        // its tab. Where there are none to have, the page says so.
+        // its tab. Where there are none to have, the page says so. As above,
+        // its header carries controls and is itself the window's drag band.
         if (props.questsOpen && questWindow)
             return (
-                <>
-                    {desktop ? <WindowDragRegion /> : null}
-                    <HappyAgentQuestMissionsSurface
-                        {...(props.questShown ? { shown: props.questShown } : {})}
-                        window={questWindow}
-                    />
-                </>
+                <HappyAgentQuestMissionsSurface
+                    {...(props.questShown ? { shown: props.questShown } : {})}
+                    window={questWindow}
+                />
             );
         if (props.questsOpen && active?.session)
             return (
-                <>
-                    {desktop ? <WindowDragRegion /> : null}
-                    <HappyAgentQuestsPage
-                        empty={quests.loading ? "loading" : quests.enabled ? "none" : "off"}
-                        {...(quests.error ? { error: quests.error.message } : {})}
-                        onQuestOpen={questOpen}
-                        onRetry={() => questsStore?.questsRetry()}
-                        quests={quests.quests.map((quest) => ({
-                            id: quest.id,
-                            ...(quest.taskId === undefined ? {} : { taskId: quest.taskId }),
-                            ...questView(quest, questOwnerName(quest.ownerUserId)),
-                        }))}
-                    />
-                </>
+                <HappyAgentQuestsPage
+                    empty={quests.loading ? "loading" : quests.enabled ? "none" : "off"}
+                    {...(quests.error ? { error: quests.error.message } : {})}
+                    onQuestOpen={questOpen}
+                    onRetry={() => questsStore?.questsRetry()}
+                    quests={quests.quests.map((quest) => ({
+                        id: quest.id,
+                        ...(quest.taskId === undefined ? {} : { taskId: quest.taskId }),
+                        ...questView(quest, questOwnerName(quest.ownerUserId)),
+                    }))}
+                />
             );
 
         // A link's page on one of the server's computers, loaded through that
