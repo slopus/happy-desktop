@@ -16,8 +16,8 @@ import { Ionicon } from "../../vectorIcons/VectorIcon";
  * three; the surfaces only decide where each one goes.
  */
 export interface HappyAgentArtifactLabels {
-    /** Where an artifact or one of its versions was made. */
-    readonly source: (source: HappyAgentArtifactSource | null) => string;
+    /** Where an artifact or one of its versions was made; nothing where that is not told. */
+    readonly source: (source: HappyAgentArtifactSource | null) => string | undefined;
     /** Who made a change. */
     readonly author: (author: HappyAgentArtifactAuthor) => string;
     /** How that author is pictured: their photo, their bot's, or their placeholder. */
@@ -95,7 +95,10 @@ export function artifactFileName(path: string): string {
 /**
  * Who made something and where, said once when the two are the same name — an
  * agent credited by its own conversation's title, or a bot in its own chat.
+ * Without a place it is who alone.
  */
-export function artifactMadeBy(author: string, place: string): string {
-    return author === place ? author : t().content.artifacts.madeBy({ author, place });
+export function artifactMadeBy(author: string, place: string | undefined): string {
+    return place === undefined || author === place
+        ? author
+        : t().content.artifacts.madeBy({ author, place });
 }

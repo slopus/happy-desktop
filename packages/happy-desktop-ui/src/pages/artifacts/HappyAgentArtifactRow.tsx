@@ -96,10 +96,10 @@ export function HappyAgentArtifactRow(props: HappyAgentArtifactRowProps) {
         props.density === "page"
             ? [
                   t().content.artifactType({ type: artifact.type }),
-                  place,
+                  ...(place === undefined ? [] : [place]),
                   ...(author === place ? [] : [author]),
               ]
-            : [place];
+            : [place ?? author];
     return (
         <>
             <button

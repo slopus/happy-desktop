@@ -80,6 +80,24 @@ const list = (readOnly: boolean) => (
 /** An artifact a task holds is not deleted or left by itself. */
 const { deletion: _deletion, onBack: _onBack, ...artifactHandlers } = viewerHandlers;
 
+/**
+ * Of a task's artifact the server says which agent wrote a version, and not
+ * where: one of another task cannot be named here.
+ */
+const artifactLabels = { ...labels, source: () => undefined };
+const artifactAuthor = { kind: "agent", agentId: "agent-elsewhere", botId: null } as const;
+const artifactVersions = launchViewer.versions.map((version) => ({
+    ...version,
+    source: null,
+    createdBy: version.number === 2 ? artifactAuthor : version.createdBy,
+}));
+const artifactViewer = {
+    ...launchViewer,
+    versions: artifactVersions,
+    versionSelected: 2,
+    version: artifactVersions.find((version) => version.number === 2)!,
+};
+
 const LONG_NAME =
     "Move every customer still on the old billing plan to the new one before the end of the quarter";
 
@@ -246,7 +264,7 @@ export function HappyAgentTaskContentBlueprintPage() {
                 </FullScreenSpecimen>
             </PersonOpenContext>
             <FullScreenSpecimen
-                detail="An artifact: its version history and file actions join the task's own header, and nothing deletes or shares it by itself."
+                detail="An artifact: its version history and file actions join the task's own header, and nothing deletes or shares it by itself. Version 2 was written by an agent this reader cannot see."
                 label="Artifact"
                 number="09"
                 screen="09-artifact-1280x720"
@@ -257,7 +275,8 @@ export function HappyAgentTaskContentBlueprintPage() {
                     main={
                         <HappyAgentArtifactViewer
                             {...artifactHandlers}
-                            labels={labels}
+                            defaultHistoryShown
+                            labels={artifactLabels}
                             page={({ tools, content }) => (
                                 <HappyAgentTaskContentPage
                                     {...editable}
@@ -268,7 +287,7 @@ export function HappyAgentTaskContentBlueprintPage() {
                                     {content}
                                 </HappyAgentTaskContentPage>
                             )}
-                            viewer={launchViewer}
+                            viewer={artifactViewer}
                         />
                     }
                     onSideCollapsedChange={noop}

@@ -13435,7 +13435,12 @@ function HappyAgentTaskArtifactSurface(props: {
             capture={props.capture}
             entities={props.entities}
             genUi={genUiViewerHost}
-            labels={artifactLabels(props.places, people, peopleStore)}
+            // The server never says where a task's artifact was written, since
+            // this task's readers may not see that place: only who is said.
+            labels={{
+                ...artifactLabels(props.places, people, peopleStore),
+                source: () => undefined,
+            }}
             memoryAccess={{
                 onAllow: store.memoryAccessAllow,
                 onDecline: store.memoryAccessDecline,
@@ -17431,7 +17436,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                       entities={documentEntities}
                                       onFileLinkOpen={documentFileLinkOpen}
                                       page={page}
-                                      places={artifactPlaces}
+                                      // A task open here names its agent, joined or not.
+                                      places={{
+                                          ...artifactPlaces,
+                                          tasks: tasksOpenable(workspace.list),
+                                      }}
                                       store={store}
                                       writable={taskContentWritable}
                                       {...(taskCardMessageSend
