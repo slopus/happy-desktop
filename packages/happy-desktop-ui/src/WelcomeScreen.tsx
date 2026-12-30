@@ -177,7 +177,7 @@ function appearanceCycleOf(appearance: HappyAgentAppearanceChoice) {
  * It fills the window of an Electron app that draws no native title bar, so it
  * owns the drag lane across its own top 56px the way every other full-window
  * state does. The lane is an absolutely positioned overlay outside the flex
- * flow: the centred column is laid out as if it were not there, and it stays
+ * flow: the column is laid out as if it were not there, and it stays
  * pinned to the window's top edge rather than scrolling away with the content
  * at the minimum window height.
  *

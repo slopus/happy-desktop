@@ -3,7 +3,7 @@
 The onboarding chat asks for setup steps (pair a computer, connect an AI
 account, connect code, invite the team, get the phone app, and the rest of the
 server's gates). Each one is a card under the agent message that asked for it.
-This is the design contract for those cards and for the dock under the chat.
+This is the design contract for those cards and for the chat they stand in.
 
 Code: `OnboardingStepCard` and its parts in
 `packages/happy-desktop-ui/src/OnboardingStepCard.tsx` (C-410), composed per
@@ -11,6 +11,8 @@ step in `CloudOnboardingChatStep.tsx` (C-409), placed by `CloudOnboardingChat.ts
 (C-405). Blueprint: `onboarding-step-card` (the anatomy),
 `cloud-onboarding-chat-steps` (the cards in a chat) and
 `cloud-onboarding-chat-themes` (the theme picker).
+
+The full-screen steps around the chat follow `docs/onboarding-steps.md`.
 
 ## The one rule
 
@@ -28,8 +30,8 @@ uncovers them; the chat's box follows it, and the chat scrolls on just far
 enough to keep the card's foot in sight. Once found, they stay to the end of
 the card's life, so the card grows once.
 
-"Connect this Mac" has no rows: its words say why, in full, in a band of 60px
-that holds three lines (`whyFull`). It is 208px in every state.
+"Connect this Mac" has no rows: its words say why, in full, in a band of 54px
+that holds three lines (`whyFull`). It is 186px in every state.
 
 **The status line always says something.** It stands over the buttons, so an
 empty one would be a gap, and one that opened only when it had something to
@@ -41,26 +43,29 @@ still waiting for its server included.
 
 One frame, four bands, always in this order: whatever a card says comes before
 its buttons, which are the last thing in it. Two columns run through all of
-them: the **marks** (44px) and the **words** (12px after it).
+them: the **marks** (40px) and the **words** (12px after it).
 
 | Band               | Height     | Holds                                                                                                                                                                                                                                                                                                                                                             |
 | ------------------ | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Header             | 44         | A 44×44 tile (radius 12) with one 20px glyph; the title, 17/24, weight 650; one line of why, 13/20, muted; up to three lines with `whyFull`. The same words in every state.                                                                                                                                                                                       |
-| Rows               | n × 56 + 1 | `StepCardRows`, reserved by count (`reserve`). Each `StepCardRow`: a mark in the marks column (glyph up to 24px), a label 14/20 weight 600, a detail 12/16, and an end box 96×28 that is always there. A rule over each row and one under the last.                                                                                                               |
-| Status             | 20         | `StepCardStatus`, one line, 13/20, over the actions. It always says something.                                                                                                                                                                                                                                                                                    |
+| Header             | 40         | A 40×40 tile (radius 12) with one 20px glyph; the title, 17/22, weight 600; one line of why, 13/18, muted; up to three lines with `whyFull` (76 in all). The same words in every state.                                                                                                                                                                           |
+| Rows               | n × 56 + 1 | `StepCardRows`, reserved by count (`reserve`). Each `StepCardRow`: a mark in the marks column (glyph up to 24px), a label 14/20 weight 600, a detail 13/18, and an end box 96×28 that is always there. A rule over each row and one under the last.                                                                                                               |
+| Status             | 18         | `StepCardStatus`, one line, 13/18, over the actions. It always says something.                                                                                                                                                                                                                                                                                    |
 | Actions or summary | 36         | Open: `StepCardActions`, every way on or out at the card's right edge: Skip, words alone with no outline, the secondary, outlined, and the primary, the only filled one, always last (168px). No longer open: `StepCardSummary` in the same box. On the AI and code cards the status line stands in this box, left of the buttons (`note`), with no band over it. |
 
-- Frame: 1px edge (`--onboarding-panel-edge`) plus 19px padding, so content is
-  20px from every side; radius 16, and 6 on the corners that join its run in
-  the chat. Fill `--onboarding-panel`, shadow `0 8px 24px -16px
-var(--onboarding-panel-shadow)`: an agent bubble's own surface.
-- 16px between bands, and 12px between the status line and the actions it
-  speaks for. The words column starts 76px from the frame's edge
-  (20 + 44 + 12).
-- A step that is not rows (the phone's code to scan) uses `StepCardBody` with
-  its own fixed height in the rows' place, and no rules.
-- Heights: no rows with `whyFull` 208px, one row 241px, the phone and notifications cards 224px, a payment step's 168px. Width 556px in
-  the chat (the 640px column, less its gutters and the face's lane).
+- Frame: 1px edge (`--onboarding-panel-edge`) plus 15px padding, so content is
+  16px from every side; radius 20, and 6 on the corners that join its run in
+  the chat. Fill `--onboarding-panel`: an agent bubble's own surface, edge,
+  shadow and corners, read from the chat's `--chat-*` properties.
+- 12px between bands. The words column starts 68px from the frame's edge
+  (16 + 40 + 12).
+- A step that is not rows (the phone's and notifications' two lines) uses
+  `StepCardBody` with its own fixed height in the rows' place, and no rules.
+- Heights: no rows with `whyFull` 186px, one row 219px, the phone and
+  notifications cards 198px, a payment step's 150px. Every card, payment and
+  credit included, is as wide as the agent's side of the column, 560px at
+  most: 556px in the chat (the 640px column, less its 24px insets and the
+  face's 36px).
+- What a card says cross-fades in 200ms; its rows' room glides in 280ms.
 - Colour: onboarding roles only (`--onboarding-foreground`, `-muted`,
   `-panel`, `-panel-edge`, `-panel-shadow`, `-positive`, `-problem`, `-tag`,
   `-action-label`). No new colours. Rules are the foreground at 10%.
@@ -307,14 +312,14 @@ parsed for it.
 | Pair your computer      | 1: this computer, or the machine joined by command                                                                                                                                                                                      | Use this Mac / Try again / Show command | Connect Server, bordered | The command for another machine        |
 | Connect your AI         | 5, and one for each sign-in found: Find AI sign-ins on this computer, and what it found under it; then ChatGPT, Claude (their own sign-in), Something else, Happy credits, the agent's focus (the AI they said) first, none highlighted | none: each row acts                     |                          | Other providers; a provider's own form |
 | Connect your code       | 2: GitHub and GitLab, the agent's focus first, none highlighted                                                                                                                                                                         | none: each row acts                     |                          | none                                   |
-| Get Happy on your phone | The code and its four steps (176px)                                                                                                                                                                                                     | none: "Waiting for your phone…"         |                          |                                        |
-| Notifications           | none: two lines of why in a 40px body                                                                                                                                                                                                   | Turn on mobile notifications (240px)    |                          |                                        |
+| Get Happy on your phone | none: two lines of why in a 36px body                                                                                                                                                                                                   | none: "Waiting for your phone…"         |                          |                                        |
+| Notifications           | none: two lines of why in a 36px body                                                                                                                                                                                                   | Turn on mobile notifications (240px)    |                          |                                        |
 | Profile, team, unknown  | 1: what the step is and where it stands                                                                                                                                                                                                 | Opens the step's form                   |                          | The step's form                        |
 
 A card and credit have no rows: the title, one line of why, the status line,
 then Not now and, at the right, Add a card or Add credit at the same width
 (168px each). Not now is these cards' Skip, in the agent's words where it gives
-some. The card is 440px wide in every state.
+some. The card is as wide as every other.
 
 Every open card but the computer's and the AI's has Skip, on every step
 whatever it requires, except that the code card's asks first in a dialog, and
@@ -338,68 +343,110 @@ The gate is done once consent is granted. Desktop's setup never stands on
 notifications unless they hold the reader back; then the setup shows the
 same words with the same action.
 
-## The lane and the dock
+## The chat's numbers
+
+One set of properties, `--chat-*` on `.happy-cloud-chat`
+(`styles/cloud-onboarding-chat.css`), read by the bubbles, the cards, the
+options, the theme picker, the attachments and the field. iOS and Android use
+the same numbers.
+
+|                              |                                                                                                                                                        |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Column                       | 640 at most, centred, 24 inset                                                                                                                         |
+| Leading edge                 | one, for everything the agent says, shows or offers: the column's edge + the face's 28 + 8. No room is kept where the chat has no face                 |
+| Bubble                       | radius 20, 6 where it joins its run on the sender's side; 10 over and under, 16 at each side; type 15/22, so one line is 42; 82% of the column at most |
+| Gaps                         | 4 in a run, 16 between turns, 12 to what is offered                                                                                                    |
+| Face                         | 28, beside the first row of the agent's turn, centred on its first line                                                                                |
+| Typing dots                  | the agent's bubble, 64×42; three 8px dots, 6 apart. The message grows out of that box                                                                  |
+| Options                      | pills 44 tall, 8 apart, wrapping, as wide as their label; a longer label wraps inside                                                                  |
+| Picture options, themes      | tiles 8 apart, radius 20                                                                                                                               |
+| Attachments                  | as wide as a card, in the run's corners; a link's or file's row is 64 tall                                                                             |
+| Complete, Continue, Use Dark | one accent button, 240×44                                                                                                                              |
+| Field                        | 48 at one line, radius 24, across the column; Send is a 36 circle 6 inside its end                                                                     |
+
+A step's card ends a turn: what the agent says after it is a new one, 16 under
+it, with its own face.
+
+## The lane and the field
 
 **The lane** stands inline in the transcript, under the agent's last message,
 and lines up with its bubbles (the face's room, then the bubbles' edge): what
-the agent offers or does now, options to tap, Complete, the typing dots, the
-theme picker. It is not there while a step's card waits in the transcript,
-or when only words are asked for. What it holds fades in where it stands;
-its height glides like any entry's.
+the agent offers or does now, options to tap, Complete, the theme picker. It is
+not there while a step's card waits in the transcript, or when only words are
+asked for. What it holds fades in where it stands; its height glides like any
+entry's. The typing dots are a row of the transcript, where the message they
+become will stand.
 
 **What the agent offers comes after its words.** Options, the theme picker,
-Complete, a step's card and the text field fade in only once the agent's
-arriving words are typed out (`typingAfter` in `CloudOnboardingChat.tsx`).
-Their room is there from the start, so nothing moves when they come.
+Complete, a step's card and the text field fade in, in 200ms, only once the
+agent's arriving words are typed out (`typingAfter` in
+`CloudOnboardingChat.tsx`). Their room is there from the start, so nothing
+moves when they come.
 
-**The dock** holds the text field, and only it: 16px over it, the 44px
-field, 40px under it, 100px in all.
+**The text field** stands inline too, 12px under the message that asks.
 
-- **The text field is there only when the agent's question takes typed
-  words**: asked for alone (input `text`), or beside options the person may
-  tap instead (`options` with `text`). The server says so with `text_open`.
-  The first basic questions are options only. Once an answer is sent the
-  field goes, with the options, until the agent offers it again.
+- **It is there only when the agent's question takes typed words**: asked for
+  alone (input `text`), or beside options the person may tap instead
+  (`options` with `text`). The server says so with `text_open`. The first basic
+  questions are options only. Once an answer is sent the field goes, with the
+  options, until the agent offers it again.
 - Its placeholder is the agent's where it gives one; otherwise "Type your
   answer", or "Or type your own answer" under options.
-- The field grows upwards to five lines (124), then scrolls; the dock's foot
-  does not move.
+- The field grows to five lines, then scrolls.
 
-### Where the dock stands, and where the transcript rests
+### Where the transcript rests
 
-The dock's foot is one line of the window for the whole chat, from the first
-message through the hand-off: lifted off the window's foot by half of what
-the window has over 640px (98px on a 1280×836 window, nothing at 640 or
-under). It stands over the transcript, which scrolls under it and **fades
-out** above it rather than being cut off.
+What shows of the transcript is the window under its 40px band of window
+controls. `transcriptRest` in `CloudOnboardingChat.tsx` is the one place that
+works out where it stops.
 
 - **A new batch of the agent's messages** (its rows after the person's, or
-  its words after a step's card, which come once the step is done) comes
-  to rest with the top of its first message about **30% down** what
-  shows of the transcript (the window less the dock's lift and room). The
-  transcript scrolls there in one 420ms ease-out (`scrollOn` in
-  `CloudOnboardingChat.tsx`), only ever forward. The first message of a chat
-  stands there from the start.
+  its words after a step's card, which come once the step is done) comes to
+  rest with the top of its first row **30% down** what shows: 265px on a 792px
+  window, 229px on a 670px one. The first message of a chat stands there from
+  the start.
+- **Where its foot would be out of sight**, what it offers included, the
+  transcript goes on just far enough to show the foot and 16px under it, and
+  never so far that the batch's top is less than 12px from the top of what
+  shows.
+- It scrolls there in 420ms on the chat's one curve,
+  `cubic-bezier(0.2, 0, 0, 1)` (`scrollOn`), only ever forward, starting with
+  the glide of the room it goes to.
 - **Room is added beneath** where the transcript is too short to scroll
   that far, and **room once added is never taken away**
   (`--happy-cloud-chat-floor`, raised to every extent the chat has shown),
   so nothing that goes or shrinks ever pulls the transcript back.
-- An answer the person sends is scrolled into sight above the dock.
+- The person's answer and the dots after it land in room already there, so
+  nothing above them moves.
 - A chat returned to (one that already holds an answer or a finished step)
-  opens around its active step: the step stands at its resting place from the
-  first frame, whether the transcript was there or is read later, and the
-  rows above it only open upwards (`scrollHold`). One just started, with
-  nothing but the agent's first words, glides there once they have opened.
+  opens at that same resting place on its first frame, whether the transcript
+  was there or is read later, and the rows above it only open upwards
+  (`scrollHold`).
 - A server left while its chat scrolls comes back with it where it was going.
-- The person's own scroll (wheel, touch, keys) stops the chat's scroll at
-  once.
+- The person's own scroll (wheel, touch, scrolling keys) stops the chat's
+  scroll at once, and is left alone until the next batch. A click or typing is
+  not a scroll.
 - The scrollbar's room is kept on both sides from the start
   (`scrollbar-gutter: stable both-edges`), so the column stands on the same
   centre before and after the bar comes.
 
+### Motion
+
+| What                                                                                    | How long            | Curve                        |
+| --------------------------------------------------------------------------------------- | ------------------- | ---------------------------- |
+| Room opening or closing, a card's rows, the dots growing into a message                 | 280ms               | `cubic-bezier(0.2, 0, 0, 1)` |
+| A bubble or card arriving: opacity from 0, scale from 0.92 at its sender's lower corner | 280ms               | the same                     |
+| The scroll to a batch                                                                   | 420ms               | the same                     |
+| Options, the field, Complete, the face appearing                                        | 200ms fade          | ease-out                     |
+| A card's words, the theme's ring, press states                                          | 200ms cross-fade    | ease-out                     |
+| Anything leaving                                                                        | 140ms fade in place | ease-out                     |
+
+Nothing overshoots; only the dots hop. With reduced motion everything fades,
+nothing scales, and the transcript is at its resting place at once.
+
 ### Nothing jumps
 
-Every message, card and hint, and the dock, is a box whose height
+Every message, card and hint, the lane and the field, is a box whose height
 only ever glides (`Glide` in `CloudOnboardingChat.tsx`, 280ms on
 `cubic-bezier(0.2, 0, 0, 1)`). A message that comes opens its room, one that
 goes closes it, and whatever stands above or below moves in that one glide or
@@ -418,7 +465,7 @@ one closing while another opens.
 
 The caret is in the text field from the moment it comes, and a character
 typed with nothing focused lands in it, so nobody has to click the field
-first, whatever else the dock offers.
+first, whatever else is offered.
 
 ## The theme picker
 
@@ -431,7 +478,7 @@ Blueprint: `cloud-onboarding-chat-themes`.
   that look's own theme roles (sidebar, the person's bubble, the agent's
   words, the composer). System is the light and the dark miniature, half
   each. Under them, one button that keeps the chosen look: "Use Dark".
-- One size whatever is chosen: tiles 136×104, 16px apart; the row 104; 12px;
+- One size whatever is chosen: tiles 136×104, 8px apart; the row 104; 12px;
   the button 240×44; 160px in all. Choosing moves only the ring, the dot and
   the button's words inside its fixed width.
 - **Moving the choice rethemes the whole window, and the text stays
@@ -460,8 +507,8 @@ Blueprint: `cloud-onboarding-chat-themes`.
   while its chat is on screen), and answers the agent with the look's id as
   an option. The bubble on its way reads as the item the server writes:
   "Picked the Dark theme".
-- Arrow keys move the choice; Tab reaches the button. The picker fills the
-  dock's room; there is no text field with it.
+- Arrow keys move the choice; Tab reaches the button. There is no text field
+  with it.
 - The looks are System, Light and Dark, the ones the theme setting keeps on
   every device. Any other id the server lists is left out, and where it
   lists none these three are offered.
@@ -477,8 +524,8 @@ wraps anywhere.
 ## After Complete
 
 Tapping Complete makes it spin in its place, as on iOS; nothing else is said.
-**The same chat stands exactly like that**, its transcript and its dock where
-they were, while the server takes its real name, connects, finishes its setup
+**The same chat stands exactly like that**, its transcript where it
+was, while the server takes its real name, connects, finishes its setup
 and starts the Chief of Staff's conversation. Once that conversation is ready
 under it, the window cross-fades once from the chat straight into it
 (`windowCrossfade`: the new window fades in over the old one, which stays
@@ -532,15 +579,15 @@ the Chief of Staff's conversation, read on every painted frame (about 6,000).
 
 |                                                                    |                                                                               |
 | ------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| The dock's foot in the window                                      | 737.5 on every frame                                                          |
-| The dock's left edge                                               | 344 on every frame                                                            |
+| The field's left edge                                              | 344 on every frame                                                            |
 | The chat after Complete                                            | the same chat, its rows and Complete spinning unchanged, until one cross-fade |
 | A card's DOM nodes over its life                                   | 1 each, over 7 state changes                                                  |
 | Text under 30% of its contrast on the worst frame of Light to Dark | 7.4%, the soft edge passing (98.9% with a plain cross-fade)                   |
 
-Card sizes, light and dark, in every state: computer 556×241 (this computer 556×208), AI 556×433 and 56 more for each sign-in found, code
-556×265, phone and notifications 556×224, card and credit 440×168, the others 556×241. The dock is 100px with one line in its field;
-the theme picker 592×160.
+Card sizes, light and dark, in every state, all 556 wide: one row 219 (this
+computer 186), AI 413 and 56 more for each sign-in found or account connected,
+code 245, phone and notifications 198, card and credit 150. The theme picker is
+160 tall.
 
-`gym:electron:onboarding-chat` holds the dock and the card nodes to this on
+`gym:electron:onboarding-chat` holds the card nodes to this on
 every recording, and `CloudOnboardingChat.chaos.test.tsx` holds the glides.

@@ -499,39 +499,31 @@ convert them when you touch them.
 
 ## Setup page layout
 
-Every first-run setup screen is the same four bands, in this order, and
-`SetupPage` is the only component that lays them out:
+Every first-run setup screen is one of four templates: Hero (`WelcomeScreen`),
+Form, List and Status (`SetupPage`'s `template`). `docs/onboarding-steps.md` has
+their lines, gaps and measures; the values are the `--step-*` properties of
+`setup-page.css`. A new step picks a template. It never overrides a line, a gap
+or a control's size, and never adds a layout flag.
 
-1. **Header** — the scene, title, and subtitle. Its height does not depend on
-   its contents: the scene box is a fixed 96 px square whether or not a page
-   has art and whatever size that art is drawn at, so the title sits at one
-   coordinate across the whole sequence.
-2. **Spacer** — flexible.
-3. **Core** — what the page is for, and its primary action. Nothing else. A
-   line about the action, such as why it is not available yet, goes directly
-   above it, never under it: buttons come last.
-4. **Spacer** — flexible.
-5. **Auxiliary** — everything that is not the point of the page: how a
-   background operation is going, a way to skip an optional step.
+A `SetupPage` is three places, in this order:
 
-Pass core content as `children` and everything in band five as `auxiliary`. A
-skip control, a progress bar, or a status note in `children` is a defect: it
-puts a secondary control at the same height as the primary one. Help is pinned
-to the window's bottom-right corner through `help`, outside the bands
-entirely.
+1. **Header** — the art, title, and words. The title stands on its template's
+   line of the window whatever the page holds; the art stands on the title.
+2. **Core** — the status line, then what the page is for, in a scrollport of
+   its own. A body that outgrows the window scrolls there and fades at its edges;
+   it never moves the title or, on the bottom line, the action.
+3. **Footer** — a line about the action, such as why it is not available yet,
+   then the primary action, then the quiet way out under it. Buttons come last.
+   It stands on the window's bottom line, except in a Form, where it follows the
+   last field.
+
+The page's action and its way out are `action` and `secondary`, never buttons in
+`children`. Help is pinned to the window's bottom-right corner through `help`.
 
 Moving between two setup screens must change the words, not where they are.
-
-A sequence whose bodies differ in height, or grow while they are open, uses
-`placement="top"`: the title holds one line near the top of the window at the
-same coordinate on every page, with the subtitle's line reserved under it. The
-body hangs under the words and scrolls inside its own area, so it never moves
-the title or the primary action. Anything that can appear in a body has its
-box reserved from the first frame, and a list that can outgrow its room
-scrolls in its own area and fades at its edges. Between stages only the words
-and the body crossfade; the frame stays mounted. Happy Cloud onboarding, the
-Cloud connect create and join steps, and its list of every account's servers use
-it.
+Anything that can appear in a body has its box reserved from the first frame.
+Between stages only the art, the words and the body crossfade; the frame stays
+mounted.
 
 ## User-facing errors
 

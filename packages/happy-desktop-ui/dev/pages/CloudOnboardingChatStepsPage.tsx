@@ -449,7 +449,7 @@ const SPECIMENS: readonly {
     ...(["light", "dark"] as const).map((mode) => ({
         screen: `steps-ai-${mode}`,
         label: "The AI card in each state",
-        detail: "this computer not connected, failed to, connecting; Find, looking; found, importing, one refused, one imported, at 556 × 513 for three; nothing found, failed, access denied, not allowed; a saved account being checked, and one that isn't working; ChatGPT signing in; connected · the others 556 × 345",
+        detail: "this computer not connected, failed to, connecting; Find, looking; found, importing, one refused, one imported, at 556 × 581 for three; nothing found, failed, access denied, not allowed; a saved account being checked, and one that isn't working; ChatGPT signing in; connected · the others 556 × 413",
         mode,
         messages: AI_STATES,
         height: 11200,
@@ -465,14 +465,14 @@ const SPECIMENS: readonly {
     ...(["light", "dark"] as const).map((mode) => ({
         screen: `steps-${mode}`,
         label: "Steps in the chat",
-        detail: "a card under the message that asked for it: done, skipped, and the open one, at their sizes · 556 wide · 233, 345, 289 high",
+        detail: "a card under the message that asked for it: done, skipped, and the open one, at their sizes · 556 wide · 219, 413, 245 high",
         mode,
         messages: OPEN,
     })),
     {
         screen: "steps-other-light",
         label: "Asked again, a body, no server yet",
-        detail: "a card asked again points down · the phone's code is a body, not rows · a card whose server is still connecting waits at its size · 345, 352, 345 high",
+        detail: "a card asked again points down · the phone's words are a body, not rows · a card whose server is still connecting waits at its size · 413, 198, 413 high",
         mode: "light",
         messages: OTHER,
     },
