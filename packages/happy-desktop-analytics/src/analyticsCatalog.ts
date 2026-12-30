@@ -1100,8 +1100,50 @@ interface AnalyticsChatPromptAbout {
     readonly prompt_index: number;
 }
 
+const SETUP_KINDS = ["plugin", "secret", "mixed"] as const;
+const SETUP_OPTIONS = [
+    "plugin",
+    "plugin_configure",
+    "secret",
+    "cluster_secret",
+    "link",
+    "other",
+] as const;
+const SETUP_POSITIONS = ["first", "second", "third", "fourth", "later"] as const;
+const SETUP_STEPS = [
+    "install_opened",
+    "configure_opened",
+    "fields_selected",
+    "oauth_selected",
+    "guide_opened",
+    "oauth_link",
+    "oauth_browser",
+    "next_step",
+    "sign_in_required",
+    "active",
+    "blocked",
+    "closed",
+    "form_opened",
+    "open_failed",
+    "save_started",
+    "save_failed",
+    "saved",
+] as const;
+interface SetupOption {
+    readonly setup_kind: (typeof SETUP_KINDS)[number];
+    readonly option_kind: (typeof SETUP_OPTIONS)[number];
+    readonly position: (typeof SETUP_POSITIONS)[number];
+}
+
 /** Event-specific properties, by event name. */
 export interface AnalyticsEvents {
+    readonly setup_card_shown: { readonly setup_kind: SetupOption["setup_kind"] };
+    readonly setup_option_shown: SetupOption;
+    readonly setup_option_clicked: SetupOption;
+    readonly setup_step: {
+        readonly setup_kind: "plugin" | "secret";
+        readonly step: (typeof SETUP_STEPS)[number];
+    };
     readonly app_opened: {
         /** Every desktop launch is a cold start: the renderer has no background state. */
         readonly is_cold_start: true;
@@ -1473,6 +1515,11 @@ const MODEL_RULES = {
 } as const;
 /** Sent with every arrival, though the catalog lets an older client leave it out. */
 const PREVIOUS_SCREEN = optional(oneOf(ANALYTICS_PLACES));
+const SETUP_OPTION_RULES = {
+    setup_kind: oneOf(SETUP_KINDS),
+    option_kind: oneOf(SETUP_OPTIONS),
+    position: oneOf(SETUP_POSITIONS),
+} as const;
 const CONFIG_RULES = {
     action: oneOf(ANALYTICS_CONFIG_ACTIONS),
     surface: oneOf(ANALYTICS_CONFIG_SURFACES),
@@ -1517,6 +1564,10 @@ export const ANALYTICS_COMMON_RULES: AnalyticsPropertyRules<AnalyticsCommonPrope
 export const ANALYTICS_EVENT_RULES: {
     readonly [E in AnalyticsEventName]: AnalyticsPropertyRules<AnalyticsEvents[E]>;
 } = {
+    setup_card_shown: { setup_kind: oneOf(SETUP_KINDS) },
+    setup_option_shown: SETUP_OPTION_RULES,
+    setup_option_clicked: SETUP_OPTION_RULES,
+    setup_step: { setup_kind: oneOf(["plugin", "secret"]), step: oneOf(SETUP_STEPS) },
     app_opened: { is_cold_start: BOOL },
     onboarding_step_viewed: {
         step: oneOf([...ANALYTICS_LOCAL_SETUP_STEPS, ...ANALYTICS_GETTING_IN_STEPS]),
