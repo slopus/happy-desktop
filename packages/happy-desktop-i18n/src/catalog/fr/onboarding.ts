@@ -876,7 +876,7 @@ export default translation<"fr", typeof en>()({
         whyComputer:
             "Les agents travaillent dans vos vrais projets et continuent pendant votre absence.",
         whyThisComputer:
-            "C’est ici que travaillent vos agents\u00a0: ils ouvrent vos projets et exécutent du code. Happy peut aussi y trouver les comptes d’IA et les connexions git que vous utilisez déjà. Seuls vous et vos agents pouvez l’utiliser.",
+            "C’est ici que travaillent vos agents\u00a0: ils ouvrent vos projets et exécutent du code. Happy peut aussi y trouver les comptes d’IA que vous utilisez déjà. Seuls vous et vos agents pouvez l’utiliser.",
         whyMobileApp: "Approuvez, répondez et relisez où que vous soyez.",
         whyNotifications: "Facultatif",
         whyInference:
@@ -966,11 +966,6 @@ export default translation<"fr", typeof en>()({
         somethingElse: "Autre chose",
         somethingElseDetail: "Un autre fournisseur ou une clé API.",
         aiAccounts: "Comptes d’IA",
-        quickStart: "Démarrage rapide avec GitHub CLI",
-        quickStartDetail: "Accès temporaire\u00a0: {account}.",
-        quickStartUnnamed: "Accès temporaire avec la connexion de cet ordinateur.",
-        quickStartUse: "Utiliser",
-        quickStartAccess: "Autorisez l’accès dans la fenêtre de Happy, puis réessayez.",
         githubAppDetail: "Connectez-vous avec la GitHub App.",
         githubDetail: "Dépôts, pull requests et Actions.",
         gitlabDetail: "Projets, merge requests et CI.",

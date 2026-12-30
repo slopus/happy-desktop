@@ -858,7 +858,7 @@ export default translation<"ru", typeof en>()({
         whyProfile: "Чтобы команда знала, с кем работает.",
         whyComputer: "Агенты работают в ваших настоящих проектах и продолжают, пока вас нет.",
         whyThisComputer:
-            "Здесь работают ваши агенты: открывают проекты и запускают код. Happy найдёт ваши аккаунты ИИ и входы в git. Доступ есть только у вас и ваших агентов.",
+            "Здесь работают ваши агенты: открывают проекты и запускают код. Happy найдёт ваши аккаунты ИИ. Доступ есть только у вас и ваших агентов.",
         whyMobileApp: "Подтверждайте, отвечайте и проверяйте откуда угодно.",
         whyNotifications: "Необязательно",
         whyInference:
@@ -945,11 +945,6 @@ export default translation<"ru", typeof en>()({
         somethingElse: "Другое",
         somethingElseDetail: "Другой провайдер или ключ API.",
         aiAccounts: "Аккаунты ИИ",
-        quickStart: "Быстрый старт с GitHub CLI",
-        quickStartDetail: "Временный доступ: {account}.",
-        quickStartUnnamed: "Временный доступ с этого компьютера.",
-        quickStartUse: "Начать",
-        quickStartAccess: "Разрешите доступ в окне Happy и повторите попытку.",
         githubAppDetail: "Войдите через GitHub App.",
         githubDetail: "Репозитории, pull request и Actions.",
         gitlabDetail: "Проекты, merge request и CI.",

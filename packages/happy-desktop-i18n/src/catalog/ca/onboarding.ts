@@ -860,7 +860,7 @@ export default translation<"ca", typeof en>()({
         whyComputer:
             "Els agents treballen en els teus projectes reals i continuen mentre no hi ets.",
         whyThisComputer:
-            "Aquí és on treballen els teus agents: obren els teus projectes i hi executen codi. També permet que Happy trobi els comptes d'IA i les sessions de git que ja fas servir. Només el podeu fer servir tu i els teus agents.",
+            "Aquí és on treballen els teus agents: obren els teus projectes i hi executen codi. També permet que Happy trobi els comptes d'IA que ja fas servir. Només el podeu fer servir tu i els teus agents.",
         whyMobileApp: "Aprova, respon i revisa des de qualsevol lloc.",
         whyNotifications: "Opcional",
         whyInference:
@@ -948,11 +948,6 @@ export default translation<"ca", typeof en>()({
         somethingElse: "Una altra cosa",
         somethingElseDetail: "Un altre proveïdor o una clau d'API.",
         aiAccounts: "Comptes d'IA",
-        quickStart: "Inici ràpid amb GitHub CLI",
-        quickStartDetail: "Accés temporal com a {account}.",
-        quickStartUnnamed: "Accés temporal amb la sessió d'aquest ordinador.",
-        quickStartUse: "Fes servir",
-        quickStartAccess: "Permet l'accés a la finestra de Happy i torna-ho a provar.",
         githubAppDetail: "Inicia la sessió amb la GitHub App.",
         githubDetail: "Repositoris, pull requests i Actions.",
         gitlabDetail: "Projectes, merge requests i CI.",

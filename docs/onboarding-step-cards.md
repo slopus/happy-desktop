@@ -22,9 +22,8 @@ its card says and never how tall it is, so nothing above or below it moves.
 Anything that would make a card grow opens over the chat instead: the command
 for another machine, the other AI providers, a step's own form.
 
-The one exception is the sign-ins found on this computer: they are listed in
-the card, the AI card's under the row that looked for them and the GitHub CLI's
-under GitHub, and the card grows by 56px for each. The rows band glides to its new height (280ms, the chat's own curve) and
+The AI card lists sign-ins found on this computer under the row that looked
+for them. The card grows by 56px for each. The rows band glides to its new height (280ms, the chat's own curve) and
 uncovers them; the chat's box follows it, and the chat scrolls on just far
 enough to keep the card's foot in sight. Once found, they stay to the end of
 the card's life, so the card grows once.
@@ -261,31 +260,9 @@ in its own row and never in Find's, and a provider's row says nothing of an
 imported account while the gates are read again for it. Only a new look that
 finished with other findings changes the rows, in one glide.
 
-### Quick start with GitHub CLI
-
-Where `gh` is signed in on this computer, the code card offers it as temporary
-access, nested under GitHub: "Quick start with GitHub CLI", "Temporary access
-as octocat.", Use. GitHub's own row, the GitHub App, stands over it with the
-same button.
-
-- **The look is the code card's own** (`happyAgentGithubCli.ts`), apart from
-  the AI card's: it names the account, reads no token and never brings up the
-  computer access sheet. Nothing found is nothing shown. Where the sheet has
-  still to be answered, the row says "Temporary access with this computer's
-  sign-in", and Use brings the sheet up.
-- **Use** has the server run `gh auth token` on this computer and keep what it
-  gives as the team's GitHub connection named "Temporary GitHub access". No
-  token passes through the app. It is not renewed: a sign-in made with
-  `gh` 2.108 or later gives one that ends within about eight hours, an older
-  one lasts until it is revoked. Once GitHub refuses it, agents ask the person
-  for the GitHub App.
-- It is not offered while GitHub is connected another way, in a shell whose
-  access sheet does not name git sign-ins (`gitAccess`), or by a server
-  without the route.
-
 ### The message waits for its card's look
 
-The agent's message that brings the AI or the code card is held back, the
+The agent's message that brings the AI card is held back, the
 agent shown typing, while that card's own look runs (`useAppCloudChatHold`,
 `cardWaits` and `cardLook` on the computer's store), so the card comes with
 what was found already in it. It waits for 3 seconds at most, and only where
@@ -329,7 +306,7 @@ parsed for it.
 | Connect this Mac        | none: what connecting is for, in full. On a Mac or Linux whose app connects it itself                                                                                                                                                   | Use this Mac / Try again                | Connect Server, bordered | The command for another machine        |
 | Pair your computer      | 1: this computer, or the machine joined by command                                                                                                                                                                                      | Use this Mac / Try again / Show command | Connect Server, bordered | The command for another machine        |
 | Connect your AI         | 5, and one for each sign-in found: Find AI sign-ins on this computer, and what it found under it; then ChatGPT, Claude (their own sign-in), Something else, Happy credits, the agent's focus (the AI they said) first, none highlighted | none: each row acts                     |                          | Other providers; a provider's own form |
-| Connect your code       | 2, and one more where the GitHub CLI is signed in: GitHub, its quick start under it, GitLab, the agent's focus first, none highlighted                                                                                                  | none: each row acts                     |                          | none                                   |
+| Connect your code       | 2: GitHub and GitLab, the agent's focus first, none highlighted                                                                                                                                                                         | none: each row acts                     |                          | none                                   |
 | Get Happy on your phone | The code and its four steps (176px)                                                                                                                                                                                                     | none: "Waiting for your phone…"         |                          |                                        |
 | Notifications           | none: two lines of why in a 40px body                                                                                                                                                                                                   | Turn on mobile notifications (240px)    |                          |                                        |
 | Profile, team, unknown  | 1: what the step is and where it stands                                                                                                                                                                                                 | Opens the step's form                   |                          | The step's form                        |
@@ -562,7 +539,7 @@ the Chief of Staff's conversation, read on every painted frame (about 6,000).
 | Text under 30% of its contrast on the worst frame of Light to Dark | 7.4%, the soft edge passing (98.9% with a plain cross-fade)                   |
 
 Card sizes, light and dark, in every state: computer 556×241 (this computer 556×208), AI 556×433 and 56 more for each sign-in found, code
-556×265, or 556×321 with its quick start, phone and notifications 556×224, card and credit 440×168, the others 556×241. The dock is 100px with one line in its field;
+556×265, phone and notifications 556×224, card and credit 440×168, the others 556×241. The dock is 100px with one line in its field;
 the theme picker 592×160.
 
 `gym:electron:onboarding-chat` holds the dock and the card nodes to this on

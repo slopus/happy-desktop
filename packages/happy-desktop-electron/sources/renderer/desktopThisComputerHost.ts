@@ -102,7 +102,6 @@ export function desktopThisComputerHostCreate(
         if (!result.ok) throw new UserError(result.message, result.code);
     };
     return {
-        ...(supervisor.gitAccess === true ? { gitAccess: true as const } : {}),
         works: desktopThisComputerWorks(supervisor),
         ...(desktopWithoutSandbox() ? { withoutSandbox: true as const } : {}),
         get: () => snapshot,

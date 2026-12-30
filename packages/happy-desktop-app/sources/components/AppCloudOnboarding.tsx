@@ -2,8 +2,6 @@ import { formatList, t } from "happy-desktop-i18n";
 import { useCallback, useSyncExternalStore } from "react";
 import {
     type HappyAgentClockStore,
-    type HappyAgentGithubCliSnapshot,
-    type HappyAgentGithubCliStore,
     type HappyAgentOnboardingComputerSnapshot,
     type HappyAgentThisComputerSnapshot,
     type HappyAgentCloudProvidersStore,
@@ -207,22 +205,6 @@ function readerActs(stance: string | undefined): boolean {
     return stance === undefined || stance === "act";
 }
 
-/** The GitHub CLI's sign-in on this computer as the code card offers it: nothing without one. */
-function quickStartView(
-    cli: HappyAgentGithubCliSnapshot,
-    store: HappyAgentGithubCliStore,
-): Pick<Extract<CloudOnboardingScreenProps["view"], { readonly kind: "plugins" }>, "quickStart"> {
-    if (cli.state !== "offered" && cli.state !== "importing" && cli.state !== "imported") return {};
-    return {
-        quickStart: {
-            state: cli.state,
-            ...(cli.account ? { account: cli.account } : {}),
-            ...(cli.error ? { error: cli.error } : {}),
-            onUse: store.signInImport,
-        },
-    };
-}
-
 function computerOs(os: string | null): CloudOnboardingComputerRow["os"] {
     return os === "macos" ? "mac" : os === "linux" || os === "windows" ? os : "other";
 }
@@ -352,10 +334,8 @@ function useAppCloudOnboardingStep(
     const cardBonus = useStepStore(
         gate?.kind === "paymentMethod" ? input?.store.cardBonus : undefined,
     )?.promotion;
-    // The AI step and the chat's code card import from this computer, as the
-    // computer step left it, each from its own look.
-    const imports = gate?.kind === "inference" || (gate?.kind === "plugins" && input?.chat);
-    const computerStore = gate?.kind === "computer" || imports ? input?.store.computer : undefined;
+    const computerStore =
+        gate?.kind === "computer" || gate?.kind === "inference" ? input?.store.computer : undefined;
     const computer = useStepStore(computerStore);
     const thisComputerStore = computerStore?.thisComputer;
     const thisComputer = useStepStore(thisComputerStore);
@@ -364,11 +344,6 @@ function useAppCloudOnboardingStep(
             ? thisComputerStore?.discovery
             : undefined;
     const discovery = useStepStore(discoveryStore);
-    const cliStore =
-        gate?.kind === "plugins" && readerActs(flow?.stance) && !computer?.remote
-            ? thisComputerStore?.githubCli
-            : undefined;
-    const cli = useStepStore(cliStore);
     if (!input || !flow || !gate) return undefined;
     // The chat's AI card looks at this computer by itself, once it is connected:
     // once, never over a sign-in under way, and never for a card that is done.
@@ -591,7 +566,6 @@ function useAppCloudOnboardingStep(
                     view: {
                         kind: "plugins",
                         ...tools!,
-                        ...(cli && cliStore ? quickStartView(cli, cliStore) : {}),
                         ...((gateError ?? tools?.error)
                             ? { error: gateError ?? tools?.error }
                             : {}),
@@ -869,11 +843,7 @@ function useAppCloudOnboardingStep(
         finishing,
         proceed,
         /** This computer's look, to be started once the chat's card can be seen. */
-        look: looks?.ready
-            ? looks.store.searchOnce
-            : cliStore && cli?.state === "unknown" && thisComputer?.state.kind === "connected"
-              ? cliStore.lookOnce
-              : undefined,
+        look: looks?.ready ? looks.store.searchOnce : undefined,
     };
 }
 
@@ -1027,7 +997,7 @@ export function AppCloudOnboardingChatCard(props: {
         },
         [onboarding, props.gate],
     );
-    // The AI or code card looks at this computer once it can be seen, and only while it
+    // The AI card looks at this computer once it can be seen, and only while it
     // still can: a card that goes first takes the look with it.
     const look = step?.look;
     const looked = useCallback(

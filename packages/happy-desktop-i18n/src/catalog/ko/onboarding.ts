@@ -832,7 +832,7 @@ export default translation<"ko", typeof en>()({
         whyProfile: "팀이 누구와 함께 일하는지 알 수 있도록요.",
         whyComputer: "에이전트가 실제 프로젝트에서 일하고, 자리를 비운 동안에도 계속 작업해요.",
         whyThisComputer:
-            "에이전트가 일하는 곳이에요. 여기서 프로젝트를 열고 코드를 실행해요. 이미 사용 중인 AI 계정과 git 로그인도 Happy가 찾을 수 있어요. 나와 내 에이전트만 사용할 수 있어요.",
+            "에이전트가 일하는 곳이에요. 여기서 프로젝트를 열고 코드를 실행해요. 이미 사용 중인 AI 계정도 Happy가 찾을 수 있어요. 나와 내 에이전트만 사용할 수 있어요.",
         whyMobileApp: "어디서든 승인하고, 답하고, 검토하세요.",
         whyNotifications: "선택 사항",
         whyInference:
@@ -919,11 +919,6 @@ export default translation<"ko", typeof en>()({
         somethingElse: "다른 방법",
         somethingElseDetail: "다른 제공업체 또는 API 키.",
         aiAccounts: "AI 계정",
-        quickStart: "GitHub CLI로 빠르게 시작",
-        quickStartDetail: "{account} 계정으로 임시 접근해요.",
-        quickStartUnnamed: "이 컴퓨터의 로그인으로 임시 접근해요.",
-        quickStartUse: "사용",
-        quickStartAccess: "Happy 창에서 접근을 허용한 다음 다시 시도하세요.",
         githubAppDetail: "GitHub App으로 로그인하세요.",
         githubDetail: "저장소, 풀 리퀘스트, Actions.",
         gitlabDetail: "프로젝트, 머지 리퀘스트, CI.",

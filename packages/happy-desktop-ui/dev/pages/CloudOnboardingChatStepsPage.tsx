@@ -377,7 +377,7 @@ type CodeView = Extract<
     { readonly kind: "plugins" }
 >;
 
-/** The code card, by what its look at this computer and its hosts stand at. */
+/** The code card with its GitHub and GitLab connections. */
 const code = (
     id: string,
     view: Partial<CodeView>,
@@ -414,27 +414,15 @@ const code = (
         ...step,
     });
 
-const QUICK = { state: "offered", account: "octocat", onUse: noop } as const;
 const GITHUB_CONNECTED = { image: null, connected: true, app: true, onConnect: noop } as const;
 
 /** Each state of the code card, in the order a person can meet them. */
 const CODE_STATES: readonly CloudOnboardingChatMessage[] = [
     code("code-plain", {}),
-    code("code-quick", { quickStart: QUICK }),
-    code("code-quick-ask", { quickStart: { state: "offered", onUse: noop } }),
-    code("code-quick-importing", { quickStart: { ...QUICK, state: "importing" } }),
-    code("code-quick-failed", {
-        quickStart: { ...QUICK, error: "GitHub did not accept this token." },
-    }),
-    code(
-        "code-quick-imported",
-        { github: GITHUB_CONNECTED, quickStart: { ...QUICK, state: "imported" } },
-        PROCEED,
-    ),
     code("code-signed-in", { github: GITHUB_CONNECTED }, PROCEED),
     code(
         "code-done",
-        { github: GITHUB_CONNECTED, quickStart: { ...QUICK, state: "imported" } },
+        { github: GITHUB_CONNECTED },
         { result: { outcome: "done", label: "Connected GitHub" } },
     ),
 ];
@@ -469,10 +457,10 @@ const SPECIMENS: readonly {
     ...(["light", "dark"] as const).map((mode) => ({
         screen: `steps-code-${mode}`,
         label: "The code card in each state",
-        detail: "GitHub CLI not signed in; signed in, and where this computer must allow the look first; importing, refused, imported; GitHub App connected; done",
+        detail: "GitHub and GitLab available, GitHub App connected, done",
         mode,
         messages: CODE_STATES,
-        height: 3900,
+        height: 1500,
     })),
     ...(["light", "dark"] as const).map((mode) => ({
         screen: `steps-${mode}`,

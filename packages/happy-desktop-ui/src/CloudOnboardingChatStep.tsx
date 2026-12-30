@@ -737,9 +737,8 @@ function ComputerCard(props: {
     );
 }
 
-/* ---- What a look at this computer found: the AI card and the code card ----- */
+/* ---- What the AI card found on this computer ----- */
 
-/** What both cards' rows need of the card they stand in. */
 interface FindContext {
     /** The step is over: nothing in it is offered any more. */
     readonly complete: boolean;
@@ -1296,20 +1295,8 @@ function codeHosts() {
     >;
 }
 
-/** The GitHub CLI's sign-in on this computer, offered as temporary access. */
-export interface CloudOnboardingQuickStart {
-    readonly state: "offered" | "importing" | "imported";
-    /** Whose it is; absent where this computer must allow the look first. */
-    readonly account?: string;
-    /** Why it could not be used; it can be tried again. */
-    readonly error?: string;
-    onUse(): void;
-}
-
 /**
  * Connecting the code: GitHub and GitLab, one row each with its own sign-in.
- * Where the GitHub CLI is signed in on this computer, a quick start with
- * temporary access stands under GitHub, beside its lasting sign-in.
  * The host the agent put first leads; no way in is highlighted over another.
  * Only code hosts are here: other integrations are not part of this step.
  *
@@ -1330,7 +1317,6 @@ function CodeCard(props: {
     // Skip asks first, as agents can do little with no code to read.
     const [leaving, leavingSet] = useState(false);
     const later = open && !complete ? laterOf(step) : undefined;
-    const quick = view?.quickStart;
     const busy = open && (view.github?.busy === true || view.gitlab?.busy === true);
     const words = t().onboarding.chatStepMore;
     const hosts = codeHosts();
@@ -1344,7 +1330,7 @@ function CodeCard(props: {
     const rowOf = (id: "github" | "gitlab"): Row => {
         const { quiet: _quiet, ...opening } = openingOf(id);
         const live = view?.[id];
-        // The way in beside what was found: the App, where the server has it.
+        // Show the GitHub App where the server offers it.
         const base =
             id === "github" && view?.github?.app
                 ? { ...opening, detail: words.githubAppDetail }
@@ -1367,49 +1353,15 @@ function CodeCard(props: {
             },
         };
     };
-    /** Under GitHub, while GitHub is not connected another way. */
-    const quickRow = (): Row[] => {
-        if (!quick || (view?.github?.connected && quick.state === "offered")) return [];
-        const { account, error, state: stands } = quick;
-        return [
-            {
-                id: "quick",
-                under: "github",
-                nested: true,
-                mark: <Ionicon name="flash-outline" size={20} />,
-                label: words.quickStart,
-                detail:
-                    error ??
-                    (account ? words.quickStartDetail({ account }) : words.quickStartUnnamed),
-                ...(error ? { tone: "problem" as const } : {}),
-                ...(stands === "imported"
-                    ? { end: { kind: "done", label: words.connected } }
-                    : complete
-                      ? { quiet: true }
-                      : {
-                            end: {
-                                kind: "action",
-                                label: error ? t().common.action.tryAgain : words.quickStartUse,
-                                ariaLabel: `${words.quickStartUse}: ${words.quickStart}`,
-                                ...(stands === "importing" ? { busy: true } : {}),
-                                onSelect: quick.onUse,
-                            },
-                        }),
-            },
-        ];
-    };
     const { rows, had, remember } = useRows(
         step,
         settled,
-        view
-            ? [...order.flatMap((id) => [rowOf(id), ...(id === "github" ? quickRow() : [])])]
-            : undefined,
+        view ? order.map(rowOf) : undefined,
         order.map(openingOf),
     );
-    const importing = open && quick?.state === "importing";
     const state: OnboardingStepCardState = view?.error
         ? "failed"
-        : busy || importing || complete
+        : busy || complete
           ? "working"
           : view?.loading
             ? "loading"
@@ -1418,12 +1370,10 @@ function CodeCard(props: {
         <StepCardStatus tone="problem">{view.error}</StepCardStatus>
     ) : busy ? (
         <StepCardStatus tone="working">{t().onboarding.chatStep.browser}</StepCardStatus>
-    ) : importing && !complete ? (
-        <StepCardStatus tone="working">{words.importing}</StepCardStatus>
     ) : (
         <StepCardStatus>{proceed ? words.addMore : standingNote(step)}</StepCardStatus>
     );
-    const passing = Boolean(view?.error) || busy || importing;
+    const passing = Boolean(view?.error) || busy;
     const leavingClose = () => leavingSet(false);
     return (
         <>

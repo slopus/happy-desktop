@@ -855,7 +855,7 @@ export default translation<"ja", typeof en>()({
         whyComputer:
             "エージェントは実際のプロジェクトで作業し、あなたが離れている間も作業を続けます。",
         whyThisComputer:
-            "エージェントはここで作業し、プロジェクトを開いてコードを実行します。すでに使っている AI アカウントと git のサインインを Happy が見つけることもできます。使用できるのはあなたとあなたのエージェントだけです。",
+            "エージェントはここで作業し、プロジェクトを開いてコードを実行します。すでに使っている AI アカウントを Happy が見つけることもできます。使用できるのはあなたとあなたのエージェントだけです。",
         whyMobileApp: "どこからでも承認、回答、レビューができます。",
         whyNotifications: "任意",
         whyInference:
@@ -942,11 +942,6 @@ export default translation<"ja", typeof en>()({
         somethingElse: "その他",
         somethingElseDetail: "別のプロバイダーまたは API キー。",
         aiAccounts: "AI アカウント",
-        quickStart: "GitHub CLI ですぐに始める",
-        quickStartDetail: "{account} として一時的にアクセス。",
-        quickStartUnnamed: "このコンピュータのサインインを一時的に使用。",
-        quickStartUse: "使う",
-        quickStartAccess: "Happy のウインドウでアクセスを許可してから、もう一度お試しください。",
         githubAppDetail: "GitHub App でサインインします。",
         githubDetail: "リポジトリ、プルリクエスト、Actions。",
         gitlabDetail: "プロジェクト、マージリクエスト、CI。",

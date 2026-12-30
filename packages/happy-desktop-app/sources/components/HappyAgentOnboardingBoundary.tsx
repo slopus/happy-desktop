@@ -366,7 +366,7 @@ export function HappyAgentOnboardingBoundary(props: {
 }
 
 /**
- * The agent's message that brings the AI or the code card, while that card's
+ * The agent's message that brings the AI card, while that card's
  * own look at this computer runs: the chat shows the agent typing until it has
  * ended, or taken too long, so the card comes with what was found in it.
  * `look` starts it, drawn where the chat is.
@@ -379,22 +379,15 @@ export function useAppCloudChatHold(
     const computer = local?.works ? local : undefined;
     const live =
         chat && [...happyCloudOnboardingChatCards(chat)].find(([, c]) => c.state === "live");
-    const id = live?.[0];
-    const card = live?.[1].gate;
+    const id = live?.[1].gate === "inference" ? live[0] : undefined;
     const waits = (): string | undefined =>
-        computer &&
-        id !== undefined &&
-        (card === "inference" || card === "plugins") &&
-        computer.cardWaits(id, card)
-            ? id
-            : undefined;
+        id !== undefined && computer?.cardWaits(id) ? id : undefined;
     const held = useSyncExternalStore(computer?.subscribe ?? chatSubscribeNone, waits, waits);
     const start = useCallback(
         (node: HTMLElement | null) => {
-            if (node && held !== undefined && (card === "inference" || card === "plugins"))
-                computer?.cardLook(held, card);
+            if (node && held !== undefined) computer?.cardLook(held);
         },
-        [computer, held, card],
+        [computer, held],
     );
     return { held, look: held === undefined ? null : <span hidden ref={start} /> };
 }

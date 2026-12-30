@@ -977,7 +977,6 @@ export {
     CloudOnboardingChatStep,
     type CloudOnboardingChatStepKind,
     type CloudOnboardingChatStepCopy,
-    type CloudOnboardingQuickStart,
     type CloudOnboardingChatStepProps,
     type CloudOnboardingChatStepResult,
 } from "./CloudOnboardingChatStep";
