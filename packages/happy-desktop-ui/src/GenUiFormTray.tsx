@@ -13,7 +13,7 @@ import { happyAgentFormSecure, HAPPY_AGENT_GEN_UI_FORM_EMPTY } from "happy-deskt
 import { Button } from "./Button";
 import { genUiFormCollect, genUiFormDraftOf, genUiFormInputs } from "./genUi/genUiForm";
 import type { GenUiFormHost } from "./genUi/genUiFormContext";
-import { genUiRenderParse } from "./genUi/genUiRender";
+import { genUiRenderParse, genUiWithoutHandbookApproval } from "./genUi/genUiRender";
 import { GenUiRenderView } from "./genUi/GenUiRenderView";
 import { Icon, type IconName } from "./Icon";
 import { localClockTime } from "./localTime";
@@ -224,7 +224,10 @@ function FormCard(
     const [changesShown, setChangesShown] = useState(props.defaultChangesShown ?? false);
     const writable = form.canAnswer && props.onAnswer !== undefined;
     const remaining = form.expiresAt === null ? undefined : form.expiresAt - props.now;
-    const document = form.document === null ? undefined : genUiRenderParse(form.document);
+    const document =
+        form.document === null
+            ? undefined
+            : genUiWithoutHandbookApproval(genUiRenderParse(form.document));
     const inputs = genUiFormInputs(document?.root);
     const host: GenUiFormHost = {
         state:
@@ -283,7 +286,9 @@ function FormCard(
         }
         return host.submit(action.id, collected.answers);
     };
-    const folds = form.kind === "handbook_apply" && document !== undefined;
+    // Handbook edits take effect on their own: such a form is only read and put away.
+    const handbook = form.kind === "handbook_apply";
+    const folds = handbook && document !== undefined;
     return (
         <section
             aria-label={`${form.topLabel}: ${form.title}`}
@@ -305,6 +310,11 @@ function FormCard(
                         <div className="happy-genui-form__body">
                             {renderMessageMarkdown(form.bodyMarkdown)}
                         </div>
+                    ) : null}
+                    {handbook ? (
+                        <p className="happy-genui-form__body">
+                            {t().conversation.formTray.handbookNothingToApprove}
+                        </p>
                     ) : null}
                     {folds ? (
                         <button
@@ -363,7 +373,10 @@ function FormCard(
     );
 }
 
-/** The form's `actions`, the primary first, held while the answer is on its way. */
+/**
+ * The form's `actions`, the primary first, held while the answer is on its
+ * way. A handbook approval has nothing left to approve, so it is only dismissed.
+ */
 function FormActions(props: {
     form: HappyAgentForm;
     disabled: boolean;
@@ -373,9 +386,13 @@ function FormActions(props: {
 }) {
     const [clicked, setPressed] = useState<string>();
     const pressed = clicked ?? props.sending;
+    const handbook = props.form.kind === "handbook_apply";
+    const actions = handbook
+        ? props.form.actions.filter((action) => action.style !== "primary")
+        : props.form.actions;
     return (
         <span className="happy-genui-form__actions">
-            {props.form.actions.map((action) => (
+            {actions.map((action) => (
                 <Button
                     disabled={props.disabled || pressed !== undefined}
                     key={action.id}
@@ -386,7 +403,7 @@ function FormActions(props: {
                     }}
                     variant={action.style === "primary" ? "primary" : "secondary"}
                 >
-                    {action.label}
+                    {handbook ? t().common.action.dismiss : action.label}
                 </Button>
             ))}
         </span>

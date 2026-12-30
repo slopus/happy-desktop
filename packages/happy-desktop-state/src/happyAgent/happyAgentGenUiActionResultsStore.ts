@@ -40,17 +40,6 @@ export interface HappyAgentGenUiHandbookPreview {
 }
 
 /**
- * What this person may apply in the team's handbook, read once when a review
- * card is first shown: what the handbook's policies let them do, as
- * `GET /v0/handbook` answers it (`access.apply`, and `access.security` for
- * security pages).
- */
-export interface HappyAgentGenUiHandbookRights {
-    get(): { readonly apply: boolean; readonly security: boolean } | undefined;
-    subscribe(listener: () => void): () => void;
-}
-
-/**
  * An element's state, by element key, for one card (an artifact version or a
  * tool call's inline card): the newest by `at` of the actions the loaded
  * messages of its origin conversation tell (pending echoes included) and of
@@ -107,8 +96,6 @@ export interface HappyAgentGenUiActionResultsStore {
         seq: number,
         base: number | null,
     ): HappyAgentGenUiHandbookPreview;
-    handbookApply(source: HappyAgentGenUiSource, element: string, title: string): Promise<void>;
-    readonly handbookRights: HappyAgentGenUiHandbookRights;
     /**
      * Approves or denies, by the element pressed, an agent asking to join the
      * reader's private computer. The server reads which from the recorded
@@ -122,7 +109,7 @@ export interface HappyAgentGenUiActionResultsStore {
 interface Submission {
     readonly source: HappyAgentGenUiSource;
     readonly element: string;
-    readonly kind: Result["kind"];
+    readonly kind: Exclude<Result["kind"], "handbook_apply">;
     title: string;
     readonly id: string;
     readonly messageId: string;
@@ -165,37 +152,6 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
     const idCreate = cuid2Create(now);
     const watches = new Map<string, Watch>();
     const handbookPreviews = new Map<string, HappyAgentGenUiHandbookPreview>();
-    let rights: ReturnType<HappyAgentGenUiHandbookRights["get"]>;
-    let rightsReading = false;
-    const rightsListeners = new Set<() => void>();
-    const handbookRights: HappyAgentGenUiHandbookRights = {
-        get: () => rights,
-        subscribe(listener) {
-            rightsListeners.add(listener);
-            if (!disposed && !rightsReading && rights === undefined) {
-                rightsReading = true;
-                // The handbook's policies decide, as the handbook list answers them.
-                void deps.request("GET", "v0/handbook").then(
-                    (answer) => {
-                        if (disposed) return;
-                        const access = record(record(answer)?.access);
-                        rights = {
-                            apply: access?.apply === true,
-                            security: access?.security === true,
-                        };
-                        for (const notify of rightsListeners) notify();
-                    },
-                    () => {
-                        // Read again by the next card shown; the server decides on a press.
-                        rightsReading = false;
-                    },
-                );
-            }
-            return () => {
-                rightsListeners.delete(listener);
-            };
-        },
-    };
     const pages = new Map<string, number>();
     const unanswered = new Map<string, Submission>();
     let unfollow: (() => void) | undefined;
@@ -235,7 +191,7 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
      * failure or 5xx keeps it for a retry under the same IDs.
      */
     const send = async (sub: Submission, body: object): Promise<unknown> => {
-        if (!sub.shown && sub.kind !== "handbook_apply" && sub.kind !== "compute_approval") {
+        if (!sub.shown && sub.kind !== "compute_approval") {
             sub.shown = true;
             const genUiAction = resultOf(sub, { type: "success" });
             const text = happyAgentGenUiConfirmationText(genUiAction);
@@ -257,12 +213,7 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
             if (result?.messageId !== messageId) unshow(sub);
             sub.echo = undefined;
             // A compute decision's answer is its state, whichever way it went.
-            if (
-                (sub.kind === "handbook_apply" &&
-                    result?.kind === "handbook_apply" &&
-                    result.outcome.type === "success") ||
-                (sub.kind === "compute_approval" && result?.kind === "compute_approval")
-            ) {
+            if (sub.kind === "compute_approval" && result?.kind === "compute_approval") {
                 store.setState(
                     new Map(store.getState()).set(keyOf(sub.source, element), result),
                     true,
@@ -432,37 +383,6 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
             };
             handbookPreviews.set(key, preview);
             return preview;
-        },
-        handbookRights,
-        async handbookApply(source, element, title) {
-            if (disposed || !source.origin)
-                throw new UserError(t().desktop.genUiResult.approvalUnavailable);
-            const key = keyOf(source, element);
-            const sub: Submission = unanswered.get(key) ?? {
-                source,
-                element,
-                kind: "handbook_apply",
-                title,
-                id: idCreate(),
-                messageId: idCreate(),
-                shown: false,
-            };
-            unanswered.set(key, sub);
-            try {
-                await send(sub, {});
-                unanswered.delete(key);
-            } catch (error) {
-                if (!retriable(error)) unanswered.delete(key);
-                else {
-                    const message = error instanceof Error ? error.message : undefined;
-                    localSet(sub, {
-                        type: "failure",
-                        code: "retry",
-                        ...(message ? { message } : {}),
-                    });
-                }
-                throw error;
-            }
         },
         async computeApprovalDecide(source, element) {
             if (disposed || !source.origin || !source.toolCall)

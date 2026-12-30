@@ -27,11 +27,6 @@ import {
     HappyAgentHandbookHistoryPanel,
     type HappyAgentHandbookHistoryPanelProps,
 } from "./HappyAgentHandbookHistoryPanel";
-import {
-    HappyAgentHandbookReviewSheet,
-    type HappyAgentHandbookReviewSheetProps,
-} from "./HappyAgentHandbookReviewSheet";
-
 export type { HappyAgentHandbookFolderView, HappyAgentHandbookListRow } from "./handbookTree";
 
 export interface HappyAgentHandbookPageProps {
@@ -50,14 +45,13 @@ export interface HappyAgentHandbookPageProps {
     readonly items: readonly HappyAgentHandbookListRow[];
     /** The open page; the home shows while none is. */
     readonly selectedId?: string;
+    /** May make and write the team's pages. */
     readonly canEdit: boolean;
-    readonly canApply: boolean;
+    /** May make, rename, move and delete the team's folders. */
+    readonly canOrganize: boolean;
     /** What the home's search box holds. */
     readonly search: string;
     readonly onSearchChange: (value: string) => void;
-    /** The home lists only pages agents have unapplied edits in. */
-    readonly agentDraftsOnly?: boolean;
-    readonly onAgentDraftsOnlyChange?: (value: boolean) => void;
     /** Folders the home shows open when it first draws. */
     readonly defaultExpandedIds?: readonly string[];
     readonly onItemSelect: (itemId: string) => void;
@@ -74,8 +68,6 @@ export interface HappyAgentHandbookPageProps {
     readonly editor?: HappyAgentHandbookEditorProps;
     /** The open page's history, while it is open. */
     readonly history?: HappyAgentHandbookHistoryPanelProps;
-    /** The apply review, while it is open. */
-    readonly review?: HappyAgentHandbookReviewSheetProps;
     /** The dialog naming a folder, while it is open. */
     readonly folderDialog?: HappyAgentHandbookFolderDialogProps;
     /** "Move to…", while it is open; its tree is the page's own. */
@@ -96,13 +88,12 @@ export interface HappyAgentHandbookPageProps {
  * nowhere and one for each category, each a list of its folders and pages. Opening a page shows it with where it is filed, beside
  * its history when that is open.
  *
- * People write in the drafts together and nothing reaches agents until
- * someone applies it.
- * Folders are organization: making, renaming and moving them, and moving
- * pages between them, take effect at once. Without `handbook.edit` the team's
- * pages read only; without `handbook.apply` nothing there can apply or
- * remove. The reader's private folder, first on the home, is theirs alone:
- * every tool works in it whatever their role, and nothing moves in or out.
+ * People write in the pages together, and agents follow what they say without
+ * anyone publishing it. Folders are organization: making, renaming and moving
+ * them, and moving pages between them. Without `canEdit` the team's pages
+ * read only; without `canOrganize` its folders stay as they are. The reader's
+ * private folder, last on the home, is theirs alone: every tool works in it
+ * whatever their role, and nothing moves in or out.
  */
 export function HappyAgentHandbookPage(props: HappyAgentHandbookPageProps) {
     const tree = handbookTreeOf(props.folders, props.items);
@@ -145,6 +136,7 @@ export function HappyAgentHandbookPage(props: HappyAgentHandbookPageProps) {
                         {props.status === "loading" ? null : (
                             <HappyAgentHandbookHome
                                 canEdit={props.canEdit}
+                                canOrganize={props.canOrganize}
                                 {...(props.defaultExpandedIds === undefined
                                     ? {}
                                     : { defaultExpandedIds: props.defaultExpandedIds })}
@@ -155,10 +147,6 @@ export function HappyAgentHandbookPage(props: HappyAgentHandbookPageProps) {
                                 onItemCreate={props.onItemCreate}
                                 onItemSelect={props.onItemSelect}
                                 onSearchChange={props.onSearchChange}
-                                agentDraftsOnly={props.agentDraftsOnly ?? false}
-                                onAgentDraftsOnlyChange={
-                                    props.onAgentDraftsOnlyChange ?? (() => undefined)
-                                }
                                 search={props.search}
                                 tree={tree}
                             />
@@ -169,11 +157,6 @@ export function HappyAgentHandbookPage(props: HappyAgentHandbookPageProps) {
                     <HappyAgentHandbookHistoryPanel {...props.history} />
                 )}
             </div>
-            {props.review === undefined ? null : (
-                <ModalOverlay>
-                    <HappyAgentHandbookReviewSheet {...props.review} />
-                </ModalOverlay>
-            )}
             {props.folderDialog === undefined ? null : (
                 <ModalOverlay>
                     <HappyAgentHandbookFolderDialog {...props.folderDialog} />
@@ -190,6 +173,7 @@ export function HappyAgentHandbookPage(props: HappyAgentHandbookPageProps) {
 
 export interface HappyAgentHandbookHeaderActionsProps {
     readonly canEdit: boolean;
+    readonly canOrganize: boolean;
     /** The open page, whose own controls the header carries instead. */
     readonly editor?: HappyAgentHandbookEditorProps;
     readonly onFolderCreate: (parentId: string | null) => void;
@@ -198,33 +182,35 @@ export interface HappyAgentHandbookHeaderActionsProps {
 
 /**
  * The handbook's controls, for the trailing edge of the header that names it:
- * on the home, New folder and New page for someone who may edit; with a page
- * open, that page's own. Applying every page at once is asked of Your Joy,
- * not offered here.
+ * on the home, New folder for someone who may organize it and New page for
+ * someone who may edit; with a page open, that page's own.
  */
 export function HappyAgentHandbookHeaderActions(props: HappyAgentHandbookHeaderActionsProps) {
     if (props.editor) return <HappyAgentHandbookEditorActions {...props.editor} />;
-    if (!props.canEdit) return null;
     return (
         <>
-            <Button
-                data-testid="happy-handbook-folder-create"
-                icon="folder"
-                onClick={() => props.onFolderCreate(null)}
-                size="small"
-                variant="secondary"
-            >
-                {t().content.handbook.newFolder}
-            </Button>
-            <Button
-                data-testid="happy-handbook-create"
-                icon="plus"
-                onClick={() => props.onItemCreate(null)}
-                size="small"
-                variant="primary"
-            >
-                {t().content.handbook.newPage}
-            </Button>
+            {props.canOrganize ? (
+                <Button
+                    data-testid="happy-handbook-folder-create"
+                    icon="folder"
+                    onClick={() => props.onFolderCreate(null)}
+                    size="small"
+                    variant="secondary"
+                >
+                    {t().content.handbook.newFolder}
+                </Button>
+            ) : null}
+            {props.canEdit ? (
+                <Button
+                    data-testid="happy-handbook-create"
+                    icon="plus"
+                    onClick={() => props.onItemCreate(null)}
+                    size="small"
+                    variant="primary"
+                >
+                    {t().content.handbook.newPage}
+                </Button>
+            ) : null}
         </>
     );
 }

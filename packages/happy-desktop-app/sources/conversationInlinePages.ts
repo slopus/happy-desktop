@@ -125,7 +125,6 @@ export function genUiInlineHostCreate(input: {
     if (messageSend || !writable) submitting.push("message");
     if (input.secrets) submitting.push("secret");
     if (input.clusterSecrets) submitting.push("cluster_secret");
-    if (input.handbook) submitting.push("handbook_apply");
     return {
         actionsSupported: new Set(writable ? [...supported, ...submitting] : supported),
         ...(writable ? {} : { actionsViewOnly: new Set(submitting) }),

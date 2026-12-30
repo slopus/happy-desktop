@@ -311,23 +311,13 @@ export default translation<"ca", typeof en>()({
         folderGone: "Aquesta carpeta ja no existeix.",
         privateSecurity:
             "Una pàgina privada no pot ser un document de seguretat, i un document de seguretat no es pot moure a la carpeta privada.",
-        securityOwner: select("action", {
-            apply: "Només un propietari pot aplicar un document de seguretat.",
-            remove: "Només un propietari pot eliminar un document de seguretat.",
-        }),
-        securityToggleOwner:
-            "Només un propietari pot convertir una pàgina en document de seguretat o deixar que ho sigui.",
+        securityRemoveNeeds:
+            "Per eliminar un document de seguretat cal el permís per canviar documents de seguretat.",
+        securityToggleNeeds:
+            "Per convertir una pàgina en document de seguretat, o deixar que ho sigui, cal el permís per canviar documents de seguretat.",
         crossesPrivacy:
             "Les pàgines privades continuen sent privades: no es mou res entre la carpeta privada i el manual de l'equip.",
         privateRoot: "La carpeta privada no es pot canviar de nom, moure ni eliminar.",
-        staleNamed:
-            "Des que ho has obert s'han aplicat canvis més recents a «{title}». Tanca-ho i revisa-ho de nou.",
-        staleItem:
-            "Des que ho has obert s'han aplicat canvis més recents a un element. Tanca-ho i revisa-ho de nou.",
-        removedNamed: "S'ha eliminat «{title}», així que no es pot aplicar.",
-        removedItem: "s'ha eliminat un element, així que no es pot aplicar.",
-        privateApplySeparately:
-            "Les pàgines privades s'apliquen per separat, a banda del manual de l'equip. Tanca això i aplica-les per separat.",
         kilobytes: "{size} kB",
         alwaysBudget:
             "Els elements sempre en context ocuparien {size}, més que els {limit} que té cada agent. Primer desactiva «Sempre en context» en un element.",
@@ -337,12 +327,10 @@ export default translation<"ca", typeof en>()({
             "Els documents de seguretat ocuparien {size}, més que els {limit} que llegeix el revisor d'Auto. Escurça'n un o, primer, desactiva «Document de seguretat» en un.",
         securityBudgetUnknown:
             "Els documents de seguretat ocuparien més que els {limit} que llegeix el revisor d'Auto. Escurça'n un o, primer, desactiva «Document de seguretat» en un.",
-        revisionUnreadable: "No s'ha pogut llegir la revisió.",
         closed: "El manual està tancat.",
         cantAdd: "No pots afegir res al manual.",
         cantChange: "No pots canviar el manual.",
-        removeNeedsApply: "Només qui pot aplicar canvis al manual pot eliminar una pàgina.",
-        thisItem: "aquest element",
+        cantRemove: "No pots eliminar pàgines del manual.",
     },
     composer: {
         quoteWaitSent: "Espera que s'enviï aquest missatge",

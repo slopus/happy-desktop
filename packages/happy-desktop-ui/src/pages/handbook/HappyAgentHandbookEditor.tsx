@@ -1,7 +1,6 @@
 import type * as Y from "yjs";
 import { t } from "happy-desktop-i18n";
 import { Banner } from "../../Banner";
-import { Button } from "../../Button";
 import {
     DocumentEditor,
     type DocumentEditorPresence,
@@ -11,21 +10,13 @@ import {
 import { EmptyState } from "../../EmptyState";
 import { MenuButton } from "../../MenuButton";
 import { ScrollArea } from "../../Scrollbar";
-import { SegmentedControl } from "../../SegmentedControl";
 import { Switch } from "../../Switch";
-import { HandbookComparison } from "./HandbookComparison";
-import {
-    HandbookFaces,
-    type HappyAgentHandbookComparisonView,
-    type HappyAgentHandbookPerson,
-} from "./handbookPresentation";
 
 /**
- * "Security document": the Auto reviewer follows the page once it is applied.
+ * "Security document": the Auto reviewer follows the page.
  * A private page never is one, and only an owner (`policy.edit`) changes it.
  */
 export interface HappyAgentHandbookSecurityControl {
-    /** The draft's value, which the next apply publishes. */
     readonly value: boolean;
     /** Why the reader can't change it; absent when they can. */
     readonly locked?: "private" | "owner";
@@ -40,7 +31,7 @@ export type HappyAgentHandbookEditorContent =
     | { readonly kind: "loading" }
     /** Gone: removed, or never on this server. */
     | { readonly kind: "missing" }
-    /** The draft everyone writes in at once. */
+    /** The text everyone writes in at once. */
     | {
           readonly kind: "live";
           readonly ydoc: Y.Doc;
@@ -49,7 +40,7 @@ export type HappyAgentHandbookEditorContent =
           readonly onPresence: (payload: DocumentEditorPresencePayload) => void;
           readonly onPointerPress?: (pressed: boolean) => void;
           readonly sync: HappyAgentHandbookDraftSync;
-          /** Why the server refused what was written here, which stays in the draft unsaved. */
+          /** Why the server refused what was written here, which stays in the text unsaved. */
           readonly failure?: string;
       };
 
@@ -59,34 +50,28 @@ export interface HappyAgentHandbookEditorProps {
     readonly title: string;
     readonly description: string;
     readonly alwaysInContext: boolean;
-    /** The revision agents follow; `null` for an item never applied. */
-    readonly revision: number | null;
-    /** The draft or its metadata says something agents have not been given. */
-    readonly pending: boolean;
-    /** Whose edits are not applied yet. */
-    readonly pendingPeople: readonly HappyAgentHandbookPerson[];
-    /** When the draft last changed, as "Edited 2 min ago". */
+    /**
+     * Agents do not follow the latest text yet, and why when that is known.
+     * Absent while they do, or are about to.
+     */
+    readonly notFollowed?: { readonly reason?: string };
+    /** When the text last changed, as "Edited 2 min ago". */
     readonly editedLabel?: string;
     /** Why the last title, description or always-in-context change was refused. */
     readonly metadataError?: string;
-    /** May create items and edit drafts (`handbook.edit`); without it everything reads only. */
+    /** May write in the page, which takes effect on its own; without it everything reads only. */
     readonly canEdit: boolean;
-    /** May apply and remove (`handbook.apply`); without it those controls are absent. */
-    readonly canApply: boolean;
+    /** The page reads only because it is a security document, which the reader may not change. */
+    readonly securityReadOnly?: boolean;
+    /** May remove the page; without it Delete is absent. */
+    readonly canRemove: boolean;
     /** On a server whose Auto reviewer follows security pages; absent elsewhere. */
     readonly security?: HappyAgentHandbookSecurityControl;
-    /**
-     * A security document the reader can't apply or remove, whatever `canApply`
-     * says: only an owner can. Its draft stays theirs to edit.
-     */
-    readonly ownerApplies?: boolean;
     readonly content: HappyAgentHandbookEditorContent;
     readonly historyOpen: boolean;
     readonly onDescriptionChange: (value: string) => void;
     readonly onAlwaysInContextChange: (value: boolean) => void;
     readonly onHistoryToggle: () => void;
-    readonly onApply: () => void;
-    readonly onDiscard: () => void;
     readonly onRemove: () => void;
     /** In the reader's private tree: only they and their agents read it. */
     readonly private?: boolean;
@@ -94,20 +79,9 @@ export interface HappyAgentHandbookEditorProps {
     readonly breadcrumb?: readonly string[];
     /** Back to the handbook's home, from the breadcrumb's first step. */
     readonly onHandbookOpen?: () => void;
-    /** Opens "Move to…"; offered with `canEdit`. */
+    /** Opens "Move to…"; absent for someone who may not organize the page's folders. */
     readonly onMove?: () => void;
-    /**
-     * How the body shows an unapplied draft: `diff`, the change from what
-     * agents follow to the draft, inline; or `plain`, the draft alone, to
-     * write in. Absent, the editor shows; the owner decides when the diff stands in.
-     */
-    readonly view?: HappyAgentHandbookEditorView;
-    readonly onViewChange?: (view: HappyAgentHandbookEditorView) => void;
-    /** What agents follow, and the draft, for the diff. */
-    readonly comparison?: HappyAgentHandbookComparisonView;
 }
-
-export type HappyAgentHandbookEditorView = "diff" | "plain";
 
 function securityDescription(locked: "private" | "owner" | undefined): string {
     const words = t().content.handbook;
@@ -119,27 +93,20 @@ function securityDescription(locked: "private" | "owner" | undefined): string {
 /**
  * HappyAgentHandbookEditor — one handbook item: its title and description,
  * typed in place; whether it is always in agents' context, and whether the
- * Auto reviewer follows it as a security document, above the body in both
- * Diff and Plain; then its draft, written by everyone at once with each
- * person's caret. There is no Save, and saving says nothing: the header says
- * when it last changed, and a pill only when what was written here cannot
- * reach the server.
+ * Auto reviewer follows it as a security document, above the body; then its
+ * text, written by everyone at once with each person's caret. There is no
+ * Save, and saving says nothing: the header says when it last changed, and a
+ * pill only when what was written here cannot reach the server.
  *
- * Nothing here changes what agents follow. The header says whether the draft
- * is applied, and Apply opens the review that publishes it. Without
- * `handbook.edit` every field reads only; without `handbook.apply` Apply and
- * Remove are absent. A security document is an owner's to apply or remove;
- * anyone else who may edit it writes its draft, and the page says an owner
- * applies it.
+ * What is written here takes effect on its own, so nothing says so. Only when
+ * agents do not follow the latest text yet does a quiet note at the foot say
+ * it, and why; it lies over the space every page keeps under its last line,
+ * so the text never moves for it. Someone who may not write in the page reads
+ * it, and the page says why.
  */
 export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
     const words = t().content.handbook;
     const content = props.content;
-    // The draft's diff stands in for the editor while it is asked for.
-    const diff =
-        props.pending && (props.view ?? "plain") === "diff" && props.comparison !== undefined
-            ? props.comparison
-            : undefined;
     return (
         <section
             className="happy-handbook-editor"
@@ -153,16 +120,14 @@ export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
                 <div className="happy-handbook-editor__column">
                     {/* The page's title is its first heading; the header above names it. */}
                     <header className="happy-handbook-editor__header">
-                        {props.canEdit && props.ownerApplies === true ? (
-                            <Banner tone="neutral" icon="shield">
-                                {props.security?.value === false
-                                    ? words.ownerAppliesOrdinary
-                                    : words.ownerAppliesSecurity}
-                            </Banner>
-                        ) : null}
                         {props.canEdit ? null : (
-                            <Banner tone="neutral" icon="lock">
-                                {words.readOnly}
+                            <Banner
+                                tone="neutral"
+                                icon={props.securityReadOnly === true ? "shield" : "lock"}
+                            >
+                                {props.securityReadOnly === true
+                                    ? words.readOnlySecurity
+                                    : words.readOnly}
                             </Banner>
                         )}
                         {props.metadataError === undefined ? null : (
@@ -212,7 +177,12 @@ export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
                                 <Switch
                                     checked={props.security.value}
                                     data-testid="happy-handbook-security"
-                                    description={securityDescription(props.security.locked)}
+                                    description={securityDescription(
+                                        // Read only, the banner above already says why.
+                                        !props.canEdit && props.security.locked === "owner"
+                                            ? undefined
+                                            : props.security.locked,
+                                    )}
                                     disabled={!props.canEdit || props.security.locked !== undefined}
                                     label={words.securityDocument}
                                     onChange={props.security.onChange}
@@ -230,10 +200,6 @@ export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
                         />
                     ) : content.kind === "loading" ? (
                         <div className="happy-handbook-editor__reading" />
-                    ) : diff ? (
-                        <div className="happy-handbook-editor__diff">
-                            <HandbookComparison comparison={diff} />
-                        </div>
                     ) : (
                         <DocumentEditor
                             data-testid="happy-handbook-document"
@@ -251,21 +217,29 @@ export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
                     )}
                 </div>
             </ScrollArea>
+            {props.notFollowed === undefined || content.kind === "missing" ? null : (
+                <p
+                    className="happy-handbook-editor__note"
+                    data-testid="happy-handbook-not-followed"
+                    role="status"
+                >
+                    {props.notFollowed.reason === undefined
+                        ? words.notFollowedUntilEdit
+                        : `${words.notFollowed} ${props.notFollowed.reason}`}
+                </p>
+            )}
         </section>
     );
 }
 
 const HISTORY = "history";
-const DISCARD = "discard";
 const MOVE = "move";
 const REMOVE = "remove";
 
 /**
  * An open page's controls, for the trailing edge of the header that names it:
- * who has unapplied edits and Apply while there are any; Diff or Plain for
- * how the draft is shown; whether the draft has reached the server and when
- * it last changed; and `…` with History, Move to…, Discard unapplied changes,
- * and Delete.
+ * whether the text has reached the server and when it last changed; and `…`
+ * with History, Move to…, and Delete.
  */
 export function HappyAgentHandbookEditorActions(props: HappyAgentHandbookEditorProps) {
     const words = t().content.handbook;
@@ -277,7 +251,7 @@ export function HappyAgentHandbookEditorActions(props: HappyAgentHandbookEditorP
             icon: "history" as const,
             checked: props.historyOpen,
         },
-        ...(props.canEdit && props.onMove !== undefined
+        ...(props.onMove !== undefined
             ? [
                   {
                       kind: "item" as const,
@@ -287,17 +261,7 @@ export function HappyAgentHandbookEditorActions(props: HappyAgentHandbookEditorP
                   },
               ]
             : []),
-        ...(props.canEdit && props.pending && props.revision !== null
-            ? [
-                  {
-                      kind: "item" as const,
-                      id: DISCARD,
-                      label: words.discardPending,
-                      icon: "repeat" as const,
-                  },
-              ]
-            : []),
-        ...(props.canApply && props.ownerApplies !== true
+        ...(props.canRemove
             ? [
                   {
                       kind: "item" as const,
@@ -311,37 +275,6 @@ export function HappyAgentHandbookEditorActions(props: HappyAgentHandbookEditorP
     ];
     return (
         <>
-            {props.pending ? (
-                <span className="happy-handbook-editor__pending">
-                    <HandbookFaces people={props.pendingPeople} />
-                    {props.canApply ? (
-                        <Button
-                            data-testid="happy-handbook-apply"
-                            disabled={props.ownerApplies === true}
-                            {...(props.ownerApplies === true
-                                ? { title: words.ownerOnlyApply }
-                                : {})}
-                            onClick={props.onApply}
-                            size="small"
-                            variant="primary"
-                        >
-                            {words.apply}
-                        </Button>
-                    ) : null}
-                </span>
-            ) : null}
-            {props.pending && props.comparison !== undefined ? (
-                <SegmentedControl
-                    aria-label={words.draftView}
-                    onChange={(value) => props.onViewChange?.(value === "plain" ? "plain" : "diff")}
-                    segments={[
-                        { value: "diff", label: words.diff },
-                        { value: "plain", label: words.plain },
-                    ]}
-                    size="small"
-                    value={props.view ?? "plain"}
-                />
-            ) : null}
             {props.content.kind === "live" && props.content.sync === "offline" ? (
                 <span
                     className="happy-handbook-editor__offline"
@@ -365,7 +298,6 @@ export function HappyAgentHandbookEditorActions(props: HappyAgentHandbookEditorP
                 onSelect={(id) => {
                     if (id === HISTORY) props.onHistoryToggle();
                     else if (id === MOVE) props.onMove?.();
-                    else if (id === DISCARD) props.onDiscard();
                     else if (id === REMOVE) props.onRemove();
                 }}
                 size="small"

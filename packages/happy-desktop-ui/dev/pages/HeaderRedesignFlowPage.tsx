@@ -1,9 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { AppShell } from "../../src/AppShell";
-import type {
-    HappyAgentHandbookEditorProps,
-    HappyAgentHandbookEditorView,
-} from "../../src/pages/handbook/HappyAgentHandbookEditor";
+import type { HappyAgentHandbookEditorProps } from "../../src/pages/handbook/HappyAgentHandbookEditor";
 import {
     HappyAgentHandbookHeaderActions,
     HappyAgentHandbookPage,
@@ -19,13 +16,7 @@ import { Sidebar, type SidebarItem, type SidebarSection } from "../../src/Sideba
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 import { useDocumentAlone } from "./documentFixtures";
 import { base, entries, ready } from "./HappyAgentFeedBlueprintPage";
-import {
-    APPLIED_DEPLOYS,
-    DRAFT_DEPLOYS,
-    editorFor,
-    PAGE,
-    STEVE_WRITING,
-} from "./HappyAgentHandbookBlueprintPage";
+import { DEPLOYS, editorFor, PAGE, STEVE_WRITING } from "./HappyAgentHandbookBlueprintPage";
 import { labels, launchViewer, viewerHandlers } from "./HappyAgentArtifactsBlueprintPage";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
@@ -81,8 +72,8 @@ const HANDBOOK_HOME_GUIDE = {
     header: ".happy-agent-settings__header",
     first: ".happy-agent-settings__header .happy-icon-tile",
     last: ".happy-agent-settings__heading-title",
-    contentStart: ".happy-handbook-home__search-row",
-    contentEnd: ".happy-handbook-home__search-row",
+    contentStart: ".happy-handbook-home__search",
+    contentEnd: ".happy-handbook-home__search",
 } as const;
 
 const HANDBOOK_PAGE_GUIDE = {
@@ -133,6 +124,7 @@ function HandbookInSettings(props: {
             trailing={
                 <HappyAgentHandbookHeaderActions
                     canEdit={page.canEdit}
+                    canOrganize={page.canOrganize}
                     {...(editor ? { editor } : {})}
                     onFolderCreate={noop}
                     onItemCreate={noop}
@@ -149,24 +141,9 @@ function HandbookInSettings(props: {
     );
 }
 
-/** Every page applied: the home offers only what someone who may edit makes. */
-const APPLIED_ITEMS = PAGE.items.map((item) => ({ ...item, pending: false, pendingPeople: [] }));
-
-function HandbookPageOpen(props: {
-    readonly title?: string;
-    readonly menu?: boolean;
-    readonly view?: HappyAgentHandbookEditorView;
-    readonly applied?: boolean;
-}) {
-    const window = useDocumentAlone(DRAFT_DEPLOYS, STEVE_WRITING);
-    const [view, setView] = useState<HappyAgentHandbookEditorView>(props.view ?? "diff");
-    const editor = editorFor(window, {
-        ...(props.title ? { title: props.title } : {}),
-        ...(props.applied ? { pending: false, pendingPeople: [] } : {}),
-        comparison: { kind: "ready", before: APPLIED_DEPLOYS, after: DRAFT_DEPLOYS },
-        view,
-        onViewChange: setView,
-    });
+function HandbookPageOpen(props: { readonly title?: string; readonly menu?: boolean }) {
+    const window = useDocumentAlone(DEPLOYS, STEVE_WRITING);
+    const editor = editorFor(window, props.title ? { title: props.title } : {});
     return (
         <Guide
             {...HANDBOOK_PAGE_GUIDE}
@@ -305,14 +282,14 @@ export function HeaderRedesignFlowPage() {
             width={WINDOW.width + 64}
         >
             <FullScreenSpecimen
-                detail="Handbook home for someone who may edit: the tile, name and description, then New folder, New page, and Close. Apply all is gone; applying everything is asked of Your Joy. The header and the grid share one column, the same one an open page uses."
+                detail="Handbook home for someone who may edit: the tile, name and description, then New folder, New page, and Close. The header and the grid share one column, the same one an open page uses."
                 label="Handbook · home"
                 number="01"
                 screen="01-handbook-home-1280x792"
                 window={WINDOW}
             >
                 <Guide {...HANDBOOK_HOME_GUIDE}>
-                    <HandbookInSettings page={{ items: APPLIED_ITEMS }} />
+                    <HandbookInSettings />
                 </Guide>
             </FullScreenSpecimen>
             <FullScreenSpecimen
@@ -323,46 +300,26 @@ export function HeaderRedesignFlowPage() {
                 window={WINDOW}
             >
                 <Guide {...HANDBOOK_HOME_GUIDE}>
-                    <HandbookInSettings
-                        page={{ items: APPLIED_ITEMS, canEdit: false, canApply: false }}
-                    />
+                    <HandbookInSettings page={{ canEdit: false, canOrganize: false }} />
                 </Guide>
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="A page with unapplied edits opens on its diff: [tile] Handbook › Engineering › Reliability › Deploys, one line; the tile and “Handbook” stand exactly where they do on the home, and “Handbook” underlines under the pointer. Then who edited and Apply, Diff | Plain, …, and Close."
-                label="Handbook · page, diff"
+                detail="A page: [tile] Handbook › Engineering › Reliability › Deploys, one line; the tile and “Handbook” stand exactly where they do on the home, and “Handbook” underlines under the pointer. Then when it last changed, …, and Close."
+                label="Handbook · page"
                 number="03"
-                screen="03-handbook-page-diff-1280x792"
+                screen="03-handbook-page-1280x792"
                 window={WINDOW}
             >
                 <HandbookPageOpen />
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="Plain: the draft alone, to write in."
-                label="Handbook · page, plain"
-                number="04"
-                screen="04-handbook-page-plain-1280x792"
-                window={WINDOW}
-            >
-                <HandbookPageOpen view="plain" />
-            </FullScreenSpecimen>
-            <FullScreenSpecimen
-                detail="…: History, Move to…, Discard pending changes, Delete."
+                detail="…: History, Move to…, Delete."
                 label="Handbook · page, … menu"
                 number="05"
                 screen="05-handbook-page-menu-1280x792"
                 window={WINDOW}
             >
                 <HandbookPageOpen menu />
-            </FullScreenSpecimen>
-            <FullScreenSpecimen
-                detail="Nothing unapplied: no Apply and no Diff | Plain; … and Close keep their places at the end."
-                label="Handbook · page, applied"
-                number="06"
-                screen="06-handbook-page-applied-1280x792"
-                window={WINDOW}
-            >
-                <HandbookPageOpen applied />
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="A long title at Happy's smallest window: the title ends in an ellipsis; the tile, “Handbook ›”, the folders and the controls stay whole."

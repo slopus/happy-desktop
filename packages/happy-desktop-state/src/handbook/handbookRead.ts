@@ -5,6 +5,7 @@ import {
 } from "../happyAgent/happyAgentProviderCredentials.js";
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import { UserError } from "../types.js";
+import { HAPPY_AGENT_HANDBOOK_SECURITY_BYTES_MAX } from "./handbookTypes.js";
 import type {
     HappyAgentHandbookApplied,
     HappyAgentHandbookComparison,
@@ -12,6 +13,7 @@ import type {
     HappyAgentHandbookFolderId,
     HappyAgentHandbookItem,
     HappyAgentHandbookItemId,
+    HappyAgentHandbookPublishError,
     HappyAgentHandbookRevision,
     HappyAgentHandbookSession,
 } from "./handbookTypes.js";
@@ -22,6 +24,9 @@ import { t } from "happy-desktop-i18n";
  * published client names none of them, so each answer is checked here and an
  * entry that is not what the contract says is left out rather than guessed at.
  */
+
+/** The ceiling on the text of every always-in-context item together. */
+const ALWAYS_BYTES_MAX = 262_144;
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -50,13 +55,51 @@ export function handbookStatus(error: unknown): number | undefined {
     return error instanceof HappyCloudRequestRefusal ? error.status : undefined;
 }
 
-/** The `code` a handbook route refused with, such as `stale`, `removed` or `handbook_budget`. */
+/** The `code` a handbook route refused with, such as `removed` or `handbook_budget`. */
 export function handbookRefusalCode(error: unknown): string | undefined {
     if (!(error instanceof HappyCloudRequestRefusal)) return undefined;
     const body = recordOf(error.body);
     const envelope = recordOf(body?.error);
     const code = envelope?.code ?? body?.code;
     return typeof code === "string" ? code : undefined;
+}
+
+/** What passing a budget means, in words the page can show; undefined for any other code. */
+export function handbookBudgetText(error: HappyAgentHandbookPublishError): string | undefined {
+    const words = t().desktop.handbook;
+    const kilobytes = (value: number): string =>
+        words.kilobytes({ size: String(Math.ceil(value / 1024)) });
+    switch (error.code) {
+        case "handbook_budget": {
+            const limit = kilobytes(error.limit ?? ALWAYS_BYTES_MAX);
+            return error.bytes === null
+                ? words.alwaysBudgetUnknown({ limit })
+                : words.alwaysBudget({ size: kilobytes(error.bytes), limit });
+        }
+        case "security_budget": {
+            const limit = kilobytes(error.limit ?? HAPPY_AGENT_HANDBOOK_SECURITY_BYTES_MAX);
+            return error.bytes === null
+                ? words.securityBudgetUnknown({ limit })
+                : words.securityBudget({ size: kilobytes(error.bytes), limit });
+        }
+        default:
+            return undefined;
+    }
+}
+
+/** What a write's refusal means: a passed budget in its own words, else the server's. */
+export function handbookWriteError(error: unknown): UserError {
+    const code = handbookRefusalCode(error);
+    const body = error instanceof HappyCloudRequestRefusal ? recordOf(error.body) : undefined;
+    const text =
+        code === undefined
+            ? undefined
+            : handbookBudgetText({
+                  code,
+                  bytes: numberOf(body?.bytes) ?? null,
+                  limit: numberOf(body?.limit) ?? null,
+              });
+    return text === undefined ? happyAgentUserError(error) : new UserError(text, code, error);
 }
 
 /** A request that settles no later than its signal aborts, though the request itself runs on. */
@@ -104,6 +147,16 @@ function appliedRead(value: unknown): HappyAgentHandbookApplied | null | undefin
         appliedAt,
         // An older server has no security pages.
         security: applied.security === true,
+    };
+}
+
+function publishErrorRead(value: unknown): HappyAgentHandbookPublishError | null {
+    const error = recordOf(value);
+    if (typeof error?.code !== "string") return null;
+    return {
+        code: error.code,
+        bytes: numberOf(error.bytes) ?? null,
+        limit: numberOf(error.limit) ?? null,
     };
 }
 
@@ -191,8 +244,7 @@ export function handbookItemRead(
                 typeof item.lastEditorUserId === "string" ? item.lastEditorUserId : null,
             draftSeq,
             pending: item.pending,
-            pendingUserIds: stringsOf(item.pendingUserIds),
-            pendingAgentIds: stringsOf(item.pendingAgentIds),
+            publishError: publishErrorRead(item.publishError),
             applied,
         },
         removed: numberOf(item.removedAt) !== undefined,
@@ -200,8 +252,8 @@ export function handbookItemRead(
 }
 
 /**
- * An item's text at one point: a draft `seq` or an applied revision. The
- * empty draft, `seq` 0, is read as nothing without asking.
+ * An item's text at one point: a change's `seq` or a revision. The empty
+ * text, `seq` 0, is read as nothing without asking.
  */
 export async function handbookMarkdownRead(
     request: HappyCloudRequest,
@@ -290,7 +342,7 @@ export function handbookSessionRead(value: unknown): HappyAgentHandbookSession |
     };
 }
 
-/** The draft's collaborative routes, which answer exactly what a document Surface's answer. */
+/** The text's collaborative routes, which answer exactly what a document Surface's answer. */
 export function handbookDraftRoutes(
     request: HappyCloudRequest,
     itemId: HappyAgentHandbookItemId,

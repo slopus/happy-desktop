@@ -24,8 +24,8 @@ export const HAPPY_AGENT_HANDBOOK_FOLDER_DEPTH_MAX = 4;
 
 /**
  * One folder of the handbook. Top-level folders are its categories. Folders
- * are organization, not content: creating, renaming and moving them takes
- * effect at once, with no apply, and agents are never told.
+ * are organization, not content: agents are never told when one is made,
+ * renamed or moved.
  */
 export interface HappyAgentHandbookFolder {
     readonly id: HappyAgentHandbookFolderId;
@@ -48,7 +48,7 @@ export interface HappyAgentHandbookFolder {
     readonly updatedAt: number;
 }
 
-/** The revision agents follow now, and the draft change it publishes. */
+/** The revision agents follow now, and the change it was published with. */
 export interface HappyAgentHandbookApplied {
     readonly revision: number;
     readonly seq: number;
@@ -62,20 +62,27 @@ export interface HappyAgentHandbookApplied {
 export const HAPPY_AGENT_HANDBOOK_SECURITY_BYTES_MAX = 32_768;
 
 /**
- * One document of the team's handbook. Its title, description, whether it is
- * always in context and whether it is a security page are draft state like
- * its text: they reach agents, and the Auto reviewer, with the next apply.
+ * Why the server could not publish the latest text, which it keeps: every
+ * always-in-context item together (`handbook_budget`), or every security page
+ * together (`security_budget`), would pass their limit.
+ */
+export interface HappyAgentHandbookPublishError {
+    readonly code: string;
+    readonly bytes: number | null;
+    readonly limit: number | null;
+}
+
+/**
+ * One document of the team's handbook. What is written in it, its title,
+ * description, whether it is always in context and whether it is a security
+ * page reach agents, and the Auto reviewer, on their own.
  */
 export interface HappyAgentHandbookItem {
     readonly id: HappyAgentHandbookItemId;
     readonly title: string;
     readonly description: string;
     readonly alwaysInContext: boolean;
-    /**
-     * The draft makes it a security page, which the Auto reviewer follows once
-     * applied; `applied.security` says whether it follows it now. Never on a
-     * private item; false on an older server.
-     */
+    /** The Auto reviewer follows it. Never on a private item; false on an older server. */
     readonly security: boolean;
     /** Where it sorts in the list; presentation only. */
     readonly order: string;
@@ -92,18 +99,17 @@ export interface HappyAgentHandbookItem {
     readonly createdAt: number;
     readonly updatedAt: number;
     readonly lastEditorUserId: string | null;
-    /** The latest change to its draft. */
+    /** The latest change to its text. */
     readonly draftSeq: number;
-    /** The draft or its metadata says something agents have not been given yet. */
-    readonly pending: boolean;
     /**
-     * Whose edits are not applied yet: people, and the people agents wrote
-     * for. An agent's own edits are also in `pendingAgentIds`.
+     * Agents do not follow the latest text yet: publishing it failed, as
+     * `publishError` says, or it waits for its next edit. False in the moment
+     * between typing and its publishing.
      */
-    readonly pendingUserIds: readonly string[];
-    /** The agents whose edits are not applied yet; empty on an older server. */
-    readonly pendingAgentIds: readonly string[];
-    /** What agents follow now; `null` for an item never applied. */
+    readonly pending: boolean;
+    /** Why the latest text could not be published; `null` when nothing stopped it. */
+    readonly publishError: HappyAgentHandbookPublishError | null;
+    /** What agents follow now; `null` for an item never published. */
     readonly applied: HappyAgentHandbookApplied | null;
 }
 
@@ -116,15 +122,15 @@ export interface HappyAgentHandbookComparison {
     readonly after: string;
 }
 
-/** One applied version of an item: what agents were given, by whom, and why. */
+/** One published version of an item: what agents were given, by whom, and why. */
 export interface HappyAgentHandbookRevision {
     readonly revision: number;
-    /** The draft change it publishes. */
+    /** The change it was published with. */
     readonly seq: number;
     readonly title: string;
     readonly description: string;
     readonly alwaysInContext: boolean;
-    /** The Auto reviewer followed it while it was applied; false on an older server. */
+    /** The Auto reviewer followed it while it was current; false on an older server. */
     readonly security: boolean;
     readonly appliedBy: string;
     readonly appliedAt: number;
@@ -137,8 +143,8 @@ export interface HappyAgentHandbookRevision {
 }
 
 /**
- * A run of draft changes by one author with no pause over five minutes, as
- * the server grouped them. It never spans an apply.
+ * A run of changes by one author with no pause over five minutes, as the
+ * server grouped them. It never spans a revision.
  */
 export interface HappyAgentHandbookSession {
     readonly fromSeq: number;
@@ -147,7 +153,7 @@ export interface HappyAgentHandbookSession {
     readonly startedAt: number;
     readonly endedAt: number;
     readonly changes: number;
-    /** The revision applied exactly at its end, when one was. */
+    /** The revision published exactly at its end, when one was. */
     readonly appliedRevision: number | null;
 }
 
@@ -156,14 +162,13 @@ export interface HappyAgentHandbookSession {
  * their own private tree they may do everything, whatever their role.
  */
 export interface HappyAgentHandbookAccess {
-    /** Create items and edit drafts and metadata (`handbook.edit`). */
+    /** Create items and edit their text and metadata, which publishes them. */
     readonly edit: boolean;
-    /** Apply and remove items (`handbook.apply`). */
+    /** Make, rename, move and delete folders, and move items between them. */
+    readonly organize: boolean;
+    /** Remove items. */
     readonly apply: boolean;
-    /**
-     * Make an item a security page or not, and apply or remove one, on top of
-     * `edit` or `apply` (`policy.edit`, owners only).
-     */
+    /** Change or remove a security page, and make an item one or not, on top of `edit` or `apply`. */
     readonly security: boolean;
 }
 
@@ -180,18 +185,32 @@ export function happyAgentHandbookAccessOf(
 }
 
 // A private item is never a security page, so nothing in the private tree needs `security`.
-const HANDBOOK_ACCESS_ALL: HappyAgentHandbookAccess = { edit: true, apply: true, security: false };
+const HANDBOOK_ACCESS_ALL: HappyAgentHandbookAccess = {
+    edit: true,
+    organize: true,
+    apply: true,
+    security: false,
+};
 
 /**
- * Whether applying or removing the item needs `security` too: its draft or
- * the revision agents follow is a security page.
+ * Whether changing or removing the item needs `security` too: it is a
+ * security page, or the revision agents follow is one.
  */
 export function happyAgentHandbookSecurityHeld(item: HappyAgentHandbookItem): boolean {
     return item.security || item.applied?.security === true;
 }
 
-/** Whether the reader may apply and remove the item: `apply`, and `security` for a security page. */
-export function happyAgentHandbookApplicable(
+/** Whether the reader may write in the item: `edit`, and `security` for a security page. */
+export function happyAgentHandbookEditable(
+    access: HappyAgentHandbookAccess,
+    item: HappyAgentHandbookItem,
+): boolean {
+    const granted = happyAgentHandbookAccessOf(access, item);
+    return granted.edit && (granted.security || !happyAgentHandbookSecurityHeld(item));
+}
+
+/** Whether the reader may remove the item: `apply`, and `security` for a security page. */
+export function happyAgentHandbookRemovable(
     access: HappyAgentHandbookAccess,
     item: HappyAgentHandbookItem,
 ): boolean {
@@ -226,56 +245,6 @@ export interface HappyAgentHandbookMetadataEdit {
     /** A change is on its way. */
     readonly saving: boolean;
     /** Why the server refused the last one; the typed value stays to be tried again. */
-    readonly error?: UserError;
-}
-
-/** One metadata field an apply would publish with a new value. */
-export type HappyAgentHandbookMetadataChange =
-    | { readonly field: "title"; readonly from: string; readonly to: string }
-    | { readonly field: "description"; readonly from: string; readonly to: string }
-    | { readonly field: "alwaysInContext"; readonly from: boolean; readonly to: boolean }
-    | { readonly field: "security"; readonly from: boolean; readonly to: boolean };
-
-/** One item in an apply review, as it stood when the review opened. */
-export interface HappyAgentHandbookReviewItem {
-    readonly itemId: HappyAgentHandbookItemId;
-    readonly title: string;
-    /**
-     * The draft change the reader reviews; the apply publishes the draft as of
-     * it. Read from the server as the review opens, so it is settled once
-     * `comparison` is no longer loading.
-     */
-    readonly baseSeq: number;
-    /** The revision agents follow now; `null` for an item never applied. */
-    readonly applied: HappyAgentHandbookApplied | null;
-    /** Whose edits this apply publishes. */
-    readonly contributorIds: readonly string[];
-    /** The agents whose edits this apply publishes. */
-    readonly contributorAgentIds: readonly string[];
-    /** The applied text, and the draft as of `baseSeq`. */
-    readonly comparison: Loadable<HappyAgentHandbookComparison>;
-    /** Metadata the apply publishes with new values; empty for a new item, which has none before. */
-    readonly metadata: Loadable<readonly HappyAgentHandbookMetadataChange[]>;
-    /**
-     * People still writing in the draft, or who wrote past `baseSeq` after the
-     * review opened. What they write from here stays unapplied.
-     */
-    readonly editingUserIds: readonly string[];
-    /** The draft has moved past `baseSeq` since the review opened. */
-    readonly changedSinceOpened: boolean;
-}
-
-/** The apply review sheet, while it is open. */
-export interface HappyAgentHandbookReview {
-    readonly items: readonly HappyAgentHandbookReviewItem[];
-    /**
-     * Security pages asked for that the reader may apply nothing else stops,
-     * left out because only an owner applies them.
-     */
-    readonly withheld: readonly HappyAgentHandbookItemId[];
-    readonly note: string;
-    readonly applying: boolean;
-    /** Why the apply was refused, or did not reach the server. */
     readonly error?: UserError;
 }
 
@@ -320,8 +289,6 @@ export interface HappyAgentHandbookSnapshot {
     readonly items: readonly HappyAgentHandbookItem[];
     /** What the reader typed in the home's search box; filtering it is the page's. */
     readonly search: string;
-    /** The home lists only pages with agents' unapplied edits, which reviewers look for. */
-    readonly agentDraftsOnly: boolean;
     readonly access: HappyAgentHandbookAccess;
     /**
      * The server keeps its security policy as security pages: items take
@@ -329,17 +296,14 @@ export interface HappyAgentHandbookSnapshot {
      * (`capabilities.handbookSecurity`). An older server has neither.
      */
     readonly securityPages: boolean;
-    /** The reader's own user ID, once known. */
-    readonly viewerId: string | null;
     /** Metadata typed here and not confirmed yet, by item. */
     readonly edits: ReadonlyMap<HappyAgentHandbookItemId, HappyAgentHandbookMetadataEdit>;
     /** The history panel is open beside the editor. */
     readonly historyOpen: boolean;
-    readonly review?: HappyAgentHandbookReview;
     readonly folderEdit?: HappyAgentHandbookFolderEdit;
     readonly move?: HappyAgentHandbookMove;
     /**
-     * Why the last item create, discard or remove, or folder delete, did not
+     * Why the last item create or remove, or folder delete, did not
      * happen. It stands until the reader dismisses it or tries another.
      */
     readonly failure?: UserError;
@@ -360,15 +324,10 @@ export interface HappyAgentHandbookStore {
     descriptionUpdate(itemId: HappyAgentHandbookItemId, value: string): void;
     alwaysInContextUpdate(itemId: HappyAgentHandbookItemId, value: boolean): void;
     /**
-     * Makes the item a security page, or stops it being one, from the next
-     * apply. Only an owner may, and never on a private item.
+     * Makes the item a security page, or stops it being one. It takes the
+     * `security` right, and never happens to a private item.
      */
     securityUpdate(itemId: HappyAgentHandbookItemId, value: boolean): void;
-    /**
-     * Resets the item's draft to what agents follow, written as a new change.
-     * A refusal stands in `failure`.
-     */
-    itemDiscard(itemId: HappyAgentHandbookItemId): void;
     /**
      * Takes the item out of the handbook; its history stays readable. Answers
      * whether it was removed; a refusal stands in `failure`.
@@ -376,7 +335,6 @@ export interface HappyAgentHandbookStore {
     itemRemove(itemId: HappyAgentHandbookItemId): Promise<boolean>;
     failureDismiss(): void;
     searchUpdate(value: string): void;
-    agentDraftsOnlyUpdate(value: boolean): void;
     /** Opens the dialog that names a new folder in `parentId` (`null` for a category). */
     folderCreateOpen(parentId: HappyAgentHandbookFolderId | null): void;
     /** Opens the dialog that renames a folder, and picks a category's icon. */
@@ -393,26 +351,18 @@ export interface HappyAgentHandbookStore {
     moveSubmit(folderId: HappyAgentHandbookFolderId | null): void;
     moveClose(): void;
     historyToggle(): void;
-    /** Opens the review of these items, each at the draft change it holds now. */
-    reviewOpen(itemIds: readonly HappyAgentHandbookItemId[]): void;
-    reviewNoteUpdate(value: string): void;
-    /** Applies every reviewed item as of its `baseSeq`; the sheet closes once it has. */
-    reviewSubmit(): void;
-    reviewClose(): void;
-    /** One item's live draft, kept while this store lives. */
+    /** One item's live text, kept while this store lives. */
     draft(itemId: HappyAgentHandbookItemId): HappyAgentHandbookDraftStore;
     /** One item's history, kept while this store lives. */
     history(itemId: HappyAgentHandbookItemId): HappyAgentHandbookHistoryStore;
     [Symbol.dispose](): void;
 }
 
-export type HappyAgentHandbookDraftView = "diff" | "plain";
-
 export type HappyAgentHandbookDraftSync = CollaborativeDocumentSyncState;
 export type HappyAgentHandbookDraftPresence = CollaborativeDocumentPresence;
 export type HappyAgentHandbookDraftPresencePayload = CollaborativeDocumentPresencePayload;
 
-/** One item's draft, written by everyone at once. */
+/** One item's text, written by everyone at once. */
 export type HappyAgentHandbookDraftSnapshot =
     | {
           readonly itemId: HappyAgentHandbookItemId;
@@ -427,22 +377,11 @@ export type HappyAgentHandbookDraftSnapshot =
           /** The shared document; the editor writes in it and everyone's changes merge in it. */
           readonly ydoc: Y.Doc;
           readonly sync: HappyAgentHandbookDraftSync;
-          /** Everyone else with the draft open, by window. */
+          /** Everyone else with the item open, by window. */
           readonly presence: readonly HappyAgentHandbookDraftPresence[];
-          /** The server refused what was written here, which stays in the draft unsaved. */
+          /** The server refused what was written here, which stays in the document unsaved. */
           readonly failure?: UserError;
-          /**
-           * What agents follow against the draft, while the item has unapplied
-           * edits; absent once nothing is unapplied.
-           */
-          readonly comparison?: Loadable<HappyAgentHandbookComparison>;
-          /**
-           * How the draft shows while it has unapplied edits: `diff`, the change
-           * from what agents follow, or `plain`, the draft alone to write in.
-           * It opens on `diff` only for a page that had them when opened.
-           */
-          readonly view: HappyAgentHandbookDraftView;
-          /** The draft's first level-1 heading as it stands now: the page's title. */
+          /** The text's first level-1 heading as it stands now: the page's title. */
           readonly heading?: string;
       };
 
@@ -450,13 +389,12 @@ export interface HappyAgentHandbookDraftStore {
     get(): HappyAgentHandbookDraftSnapshot;
     subscribe(listener: () => void): () => void;
     presenceUpdate(payload: HappyAgentHandbookDraftPresencePayload): void;
-    /** While the reader's pointer is down in the draft, everyone else's changes wait. */
+    /** While the reader's pointer is down in the text, everyone else's changes wait. */
     pointerPressUpdate(pressed: boolean): void;
-    viewUpdate(view: HappyAgentHandbookDraftView): void;
     [Symbol.dispose](): void;
 }
 
-/** One row of an item's history: an applied revision, or a session of edits before one. */
+/** One row of an item's history: a published revision, or a session of edits before one. */
 export type HappyAgentHandbookHistoryEntry =
     | {
           readonly kind: "revision";
@@ -471,7 +409,7 @@ export type HappyAgentHandbookHistoryEntry =
           readonly session: HappyAgentHandbookSession;
       };
 
-/** One item's history, newest first: what was applied, and the edits between. */
+/** One item's history, newest first: what was published, and the edits between. */
 export interface HappyAgentHandbookHistorySnapshot {
     readonly itemId: HappyAgentHandbookItemId;
     readonly status: "loading" | "ready";
@@ -482,7 +420,7 @@ export interface HappyAgentHandbookHistorySnapshot {
     readonly loadingMore: boolean;
     /** The text before and after each entry the reader opened, by entry key. */
     readonly expanded: ReadonlyMap<string, Loadable<HappyAgentHandbookComparison>>;
-    /** The entry whose version is being written back into the draft. */
+    /** The entry whose version is being restored. */
     readonly restoring?: string;
     readonly restoreError?: UserError;
 }
@@ -493,7 +431,7 @@ export interface HappyAgentHandbookHistoryStore {
     sessionsMore(): void;
     /** Opens an entry to the text before and after it, or closes it. */
     entryToggle(key: string): void;
-    /** Writes an entry's version into the draft as a new change. */
+    /** Makes an entry's version the item's text again, as a new change. */
     entryRestore(key: string): void;
     [Symbol.dispose](): void;
 }

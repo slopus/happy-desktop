@@ -232,13 +232,14 @@ export default translation<"es", typeof en>()({
         securityOpen: "El revisor Auto lo sigue al decidir si se permite la acción de un agente.",
         securityPrivate: "Las páginas privadas no pueden ser documentos de seguridad.",
         securityOwner:
-            "El revisor Auto lo sigue al decidir si se permite la acción de un agente. Solo un propietario puede cambiar esto.",
-        ownerAppliesOrdinary:
-            "El revisor Auto sigue esta página hasta que un propietario la aplique como página normal. Puedes editar su borrador; un propietario lo aplica o lo quita.",
-        ownerAppliesSecurity:
-            "Este es un documento de seguridad. Puedes editar su borrador; un propietario lo aplica o lo quita.",
+            "El revisor Auto lo sigue al decidir si se permite la acción de un agente. Para cambiar esto hace falta el permiso para cambiar documentos de seguridad.",
         readOnly:
             "Puedes leer el manual. Para editarlo hace falta el permiso de edición del manual.",
+        readOnlySecurity:
+            "Este es un documento de seguridad. Para cambiarlo hace falta el permiso para cambiar documentos de seguridad.",
+        notFollowed: "Los agentes aún no siguen el texto más reciente.",
+        notFollowedUntilEdit:
+            "Los agentes aún no siguen el texto más reciente. Lo harán después de la próxima edición.",
         changeUndone: "Se deshizo ese cambio",
         descriptionPlaceholder: "Qué abarca, para que los agentes sepan cuándo leerla",
         noDescription: "Sin descripción",
@@ -250,12 +251,6 @@ export default translation<"es", typeof en>()({
         missingTitle: "Esta página no está aquí",
         history: "Historial",
         moveTo: "Mover a…",
-        discardPending: "Descartar los cambios pendientes",
-        ownerOnlyApply: "Solo un propietario puede aplicar un documento de seguridad",
-        apply: "Aplicar",
-        draftView: "Cómo se muestra el borrador",
-        diff: "Diferencias",
-        plain: "Texto",
         offline: "Sin conexión · se guarda aquí hasta que vuelva",
         moreActions: "Más acciones",
         closeHistory: "Cerrar historial",
@@ -270,7 +265,6 @@ export default translation<"es", typeof en>()({
         editedFor: "Edición: {author} para {person}",
         editedForYou: "Edición: {author} para ti",
         security: "Seguridad",
-        appliedBy: "Aplicado por {name} · {when}",
         changes: plural({
             one: "{count} cambio",
             many: "{count} de cambios",
@@ -279,7 +273,7 @@ export default translation<"es", typeof en>()({
         blocks: "+{added} −{removed} bloques",
         editsBy: "Ediciones de {names}",
         textSame: "El texto no cambió.",
-        restore: "Restaurar en el borrador",
+        restore: "Restaurar",
         hereNow: "Aquí ahora",
         privateStays: "Las páginas privadas siguen siendo privadas",
         insideIt: "Dentro",
@@ -288,37 +282,11 @@ export default translation<"es", typeof en>()({
         notMoved: "No se movió",
         topLevel: "Nivel superior, como categoría",
         noFolder: "Sin carpeta",
-        withheld: plural({
-            one: "{names} es un documento de seguridad, así que se deja fuera: solo un propietario lo aplica.",
-            many: "{names} son documentos de seguridad, así que se dejan fuera: solo un propietario los aplica.",
-            other: "{names} son documentos de seguridad, así que se dejan fuera: solo un propietario los aplica.",
-        }),
-        stillEditing: plural({
-            one: "{names} sigue editando «{title}»; los cambios posteriores a la apertura de esta vista quedan sin aplicar.",
-            many: "{names} siguen editando «{title}»; los cambios posteriores a la apertura de esta vista quedan sin aplicar.",
-            other: "{names} siguen editando «{title}»; los cambios posteriores a la apertura de esta vista quedan sin aplicar.",
-        }),
-        changedSinceOpened:
-            "«{title}» cambió después de abrir esta vista; esos cambios quedan sin aplicar.",
-        applyItems: plural({
-            one: "Aplicar {count} elemento",
-            many: "Aplicar {count} de elementos",
-            other: "Aplicar {count} elementos",
-        }),
-        applyTitle: "Aplicar «{title}»",
-        reviewLead:
-            "Los agentes siguen el manual aplicado. Al aplicar, todos los agentes del equipo reciben lo que ves aquí desde su siguiente mensaje.",
-        note: "Nota",
-        notePlaceholder: "Por qué cambió esto, para el historial y el aviso a los agentes",
-        notApplied: "No se aplicó",
-        new: "Nuevo",
-        revisionStep: "Revisión {from} → {to}",
         outOfDate: "El manual puede estar desactualizado",
         search: "Buscar en el manual",
         searchPlaceholder: "Buscar en el manual…",
-        agentDrafts: "Borradores de agentes ({count})",
         emptyEditable:
-            "Anota cómo se trabaja aquí, en carpetas por equipo: despliegues, estilo de código, quién se encarga de qué. Los agentes siguen lo que apliques.",
+            "Anota cómo se trabaja aquí, en carpetas por equipo: despliegues, estilo de código, quién se encarga de qué. Los agentes siguen lo que escribas.",
         emptyReadOnly: "Todavía nadie ha escrito nada aquí.",
         emptyTitle: "El manual está vacío",
         renameOrIcon: "Cambiar nombre o icono…",
@@ -337,13 +305,7 @@ export default translation<"es", typeof en>()({
         showFewer: "Mostrar menos",
         more: "{count} más",
         empty: "Vacía",
-        unapplied: "Cambios sin aplicar",
-        unappliedBy: "Cambios sin aplicar de {names}",
-        draftsEmpty:
-            "Las ediciones sin aplicar de los agentes se muestran aquí hasta que alguien las aplique o las descarte.",
         searchEmpty: "La búsqueda mira títulos, descripciones y nombres de carpetas.",
-        noDrafts: "No hay borradores de agentes pendientes",
-        noDraftsMatch: "Ningún borrador de agentes coincide con «{query}»",
         nothingMatches: "Nada coincide con «{query}»",
         private: "Privada",
     },

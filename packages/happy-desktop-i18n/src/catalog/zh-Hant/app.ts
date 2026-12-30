@@ -230,10 +230,7 @@ export default translation<"zh-Hant", typeof en>()({
     },
     handbook: {
         handbook: "手冊",
-        title: "標題",
-        alwaysInContext: "一律包含在上下文中",
         security: "安全性文件",
-        empty: "空白",
         edited: "{when}編輯",
     },
     imageCopy: {

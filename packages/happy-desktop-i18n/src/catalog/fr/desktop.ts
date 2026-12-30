@@ -313,24 +313,13 @@ export default translation<"fr", typeof en>()({
         folderGone: "Ce dossier n’existe plus.",
         privateSecurity:
             "Une page privée ne peut pas être un document de sécurité, et un document de sécurité ne peut pas être déplacé dans votre dossier privé.",
-        securityOwner: select("action", {
-            apply: "Seuls les propriétaires peuvent appliquer un document de sécurité.",
-            remove: "Seuls les propriétaires peuvent retirer un document de sécurité.",
-        }),
-        securityToggleOwner:
-            "Seuls les propriétaires peuvent faire d’une page un document de sécurité ou lui retirer ce statut.",
+        securityRemoveNeeds:
+            "Pour retirer un document de sécurité, il faut l’autorisation de modifier les documents de sécurité.",
+        securityToggleNeeds:
+            "Pour faire d’une page un document de sécurité ou lui retirer ce statut, il faut l’autorisation de modifier les documents de sécurité.",
         crossesPrivacy:
             "Les pages privées restent privées\u00a0: rien ne passe entre votre dossier privé et le manuel de l’équipe.",
         privateRoot: "Votre dossier privé ne peut être ni renommé, ni déplacé, ni supprimé.",
-        staleNamed:
-            "Quelqu’un a appliqué des modifications plus récentes à «\u00a0{title}\u00a0» depuis que vous l’avez ouvert. Fermez-le et relancez la relecture.",
-        staleItem:
-            "Quelqu’un a appliqué des modifications plus récentes à un élément depuis que vous l’avez ouvert. Fermez-le et relancez la relecture.",
-        removedNamed:
-            "«\u00a0{title}\u00a0» a été retiré\u00a0: il ne peut donc pas être appliqué.",
-        removedItem: "un élément a été retiré\u00a0: il ne peut donc pas être appliqué.",
-        privateApplySeparately:
-            "Les pages privées s’appliquent à part, séparément du manuel de l’équipe. Fermez ceci et appliquez-les séparément.",
         kilobytes: "{size}\u00a0Ko",
         alwaysBudget:
             "Les éléments toujours en contexte occuperaient {size}, plus que les {limit} accordés à chaque agent. Désactivez d’abord «\u00a0Toujours en contexte\u00a0» pour un élément.",
@@ -340,13 +329,10 @@ export default translation<"fr", typeof en>()({
             "Les documents de sécurité occuperaient {size}, plus que les {limit} que lit le vérificateur Auto. Raccourcissez-en un, ou désactivez d’abord «\u00a0Document de sécurité\u00a0» pour l’un d’eux.",
         securityBudgetUnknown:
             "Les documents de sécurité occuperaient plus que les {limit} que lit le vérificateur Auto. Raccourcissez-en un, ou désactivez d’abord «\u00a0Document de sécurité\u00a0» pour l’un d’eux.",
-        revisionUnreadable: "Impossible de lire la révision.",
         closed: "Le manuel est fermé.",
         cantAdd: "Vous ne pouvez pas ajouter de contenu au manuel.",
         cantChange: "Vous ne pouvez pas modifier le manuel.",
-        removeNeedsApply:
-            "Seules les personnes autorisées à appliquer le manuel peuvent retirer une page.",
-        thisItem: "cet élément",
+        cantRemove: "Vous ne pouvez pas retirer de pages du manuel.",
     },
     composer: {
         quoteWaitSent: "Attendez que ce message soit envoyé",

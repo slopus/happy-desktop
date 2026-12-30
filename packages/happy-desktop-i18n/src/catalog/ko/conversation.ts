@@ -768,6 +768,8 @@ export default translation<"ko", typeof en>()({
         critical: "심각",
         urgent: "긴급",
         hideChanges: "변경 사항 숨기기",
+        handbookNothingToApprove:
+            "이제 핸드북 편집 내용이 자동으로 반영되므로 여기서 승인할 것이 없어요.",
         showChanges: "변경 사항 보기",
         value: "값",
         previous: "이전 요청",
@@ -792,7 +794,6 @@ export default translation<"ko", typeof en>()({
     genUiRender: {
         notSupported: "아직 지원되지 않음",
         approvalRefused: {
-            handbookApply: "변경 사항을 적용하지 못했어요.",
             computeApproval: "답변을 보내지 못했어요.",
         },
         approved: "승인됨",

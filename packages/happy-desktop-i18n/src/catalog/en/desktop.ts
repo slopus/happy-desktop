@@ -292,23 +292,13 @@ export default source({
         folderGone: "That folder no longer exists.",
         privateSecurity:
             "A private page can't be a security document, and a security document can't move into your private folder.",
-        securityOwner: select("action", {
-            apply: "Only an owner can apply a security document.",
-            remove: "Only an owner can remove a security document.",
-        }),
-        securityToggleOwner:
-            "Only an owner can make a page a security document or stop it being one.",
+        securityRemoveNeeds:
+            "Removing a security document needs the permission to change security documents.",
+        securityToggleNeeds:
+            "Making a page a security document, or stopping it being one, needs the permission to change security documents.",
         crossesPrivacy:
             "Private pages stay private: nothing moves between your private folder and the team handbook.",
         privateRoot: "Your private folder can't be renamed, moved or deleted.",
-        staleNamed:
-            "Someone applied newer edits to “{title}” since you opened this. Close it and review again.",
-        staleItem:
-            "Someone applied newer edits to an item since you opened this. Close it and review again.",
-        removedNamed: "“{title}” was removed, so it can't be applied.",
-        removedItem: "an item was removed, so it can't be applied.",
-        privateApplySeparately:
-            "Private pages are applied on their own, apart from the team handbook. Close this and apply them separately.",
         kilobytes: "{size} KB",
         alwaysBudget:
             "Items always in context would take {size}, more than the {limit} every agent is given. Turn “Always in context” off for an item first.",
@@ -318,12 +308,10 @@ export default source({
             "Security documents would take {size}, more than the {limit} the Auto reviewer reads. Shorten one, or turn “Security document” off for one first.",
         securityBudgetUnknown:
             "Security documents would take more than the {limit} the Auto reviewer reads. Shorten one, or turn “Security document” off for one first.",
-        revisionUnreadable: "The revision could not be read.",
         closed: "The handbook is closed.",
         cantAdd: "You can't add to the handbook.",
         cantChange: "You can't change the handbook.",
-        removeNeedsApply: "Only people who can apply the handbook can remove a page.",
-        thisItem: "this item",
+        cantRemove: "You can't remove pages from the handbook.",
     },
     composer: {
         quoteWaitSent: "Wait until this message is sent",

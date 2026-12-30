@@ -315,23 +315,13 @@ export default translation<"de", typeof en>()({
         folderGone: "Dieser Ordner existiert nicht mehr.",
         privateSecurity:
             "Eine private Seite kann kein Sicherheitsdokument sein, und ein Sicherheitsdokument kann nicht in deinen privaten Ordner verschoben werden.",
-        securityOwner: select("action", {
-            apply: "Nur Personen mit Inhaberrechten können ein Sicherheitsdokument anwenden.",
-            remove: "Nur Personen mit Inhaberrechten können ein Sicherheitsdokument entfernen.",
-        }),
-        securityToggleOwner:
-            "Nur Personen mit Inhaberrechten können eine Seite zum Sicherheitsdokument machen oder das wieder aufheben.",
+        securityRemoveNeeds:
+            "Zum Entfernen eines Sicherheitsdokuments brauchst du die Berechtigung, Sicherheitsdokumente zu ändern.",
+        securityToggleNeeds:
+            "Um eine Seite zum Sicherheitsdokument zu machen oder das wieder aufzuheben, brauchst du die Berechtigung, Sicherheitsdokumente zu ändern.",
         crossesPrivacy:
             "Private Seiten bleiben privat: Zwischen deinem privaten Ordner und dem Team-Handbuch wird nichts verschoben.",
         privateRoot: "Dein privater Ordner kann nicht umbenannt, verschoben oder gelöscht werden.",
-        staleNamed:
-            "„{title}“ wurde inzwischen von jemandem geändert. Schließe das hier und prüfe erneut.",
-        staleItem:
-            "Jemand hat neuere Änderungen an einem Eintrag angewendet, seit du das geöffnet hast. Schließe es und prüfe erneut.",
-        removedNamed: "„{title}“ wurde entfernt und kann daher nicht angewendet werden.",
-        removedItem: "Ein Eintrag wurde entfernt und kann daher nicht angewendet werden.",
-        privateApplySeparately:
-            "Private Seiten werden getrennt vom Team-Handbuch angewendet. Schließe das hier und wende sie separat an.",
         kilobytes: "{size} KB",
         alwaysBudget:
             "Einträge, die immer im Kontext sind, würden {size} belegen, mehr als die {limit}, die jeder Agent bekommt. Schalte zuerst bei einem Eintrag „Immer im Kontext“ aus.",
@@ -341,12 +331,10 @@ export default translation<"de", typeof en>()({
             "Sicherheitsdokumente würden {size} belegen, mehr als die {limit}, die der Auto-Prüfer liest. Kürze eines oder schalte zuerst bei einem davon „Sicherheitsdokument“ aus.",
         securityBudgetUnknown:
             "Sicherheitsdokumente würden mehr als die {limit} belegen, die der Auto-Prüfer liest. Kürze eines oder schalte zuerst bei einem davon „Sicherheitsdokument“ aus.",
-        revisionUnreadable: "Die Revision konnte nicht gelesen werden.",
         closed: "Das Handbuch ist geschlossen.",
         cantAdd: "Du kannst dem Handbuch nichts hinzufügen.",
         cantChange: "Du kannst das Handbuch nicht ändern.",
-        removeNeedsApply: "Nur wer das Handbuch anwenden darf, kann eine Seite entfernen.",
-        thisItem: "dieser Eintrag",
+        cantRemove: "Du kannst keine Seiten aus dem Handbuch entfernen.",
     },
     composer: {
         quoteWaitSent: "Warte, bis diese Nachricht gesendet ist",

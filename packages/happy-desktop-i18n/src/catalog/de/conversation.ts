@@ -785,6 +785,8 @@ export default translation<"de", typeof en>()({
         critical: "Kritisch",
         urgent: "Dringend",
         hideChanges: "Änderungen ausblenden",
+        handbookNothingToApprove:
+            "Änderungen am Handbuch gelten jetzt von selbst, hier gibt es also nichts zu genehmigen.",
         showChanges: "Änderungen anzeigen",
         value: "Wert",
         previous: "Vorherige Anfrage",
@@ -809,7 +811,6 @@ export default translation<"de", typeof en>()({
     genUiRender: {
         notSupported: "Noch nicht unterstützt",
         approvalRefused: {
-            handbookApply: "Die Änderung konnte nicht angewendet werden.",
             computeApproval: "Deine Antwort konnte nicht gesendet werden.",
         },
         approved: "Genehmigt",

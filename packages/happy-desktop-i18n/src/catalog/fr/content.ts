@@ -233,13 +233,14 @@ export default translation<"fr", typeof en>()({
             "Le vérificateur Auto s’y réfère pour décider si l’action d’un agent est autorisée.",
         securityPrivate: "Les pages privées ne peuvent pas être des documents de sécurité.",
         securityOwner:
-            "Le vérificateur Auto s’y réfère pour décider si l’action d’un agent est autorisée. Seuls les propriétaires peuvent modifier ce réglage.",
-        ownerAppliesOrdinary:
-            "Le vérificateur Auto suit cette page jusqu’à ce que les propriétaires l’appliquent comme page ordinaire. Vous pouvez modifier son brouillon\u00a0; les propriétaires peuvent l’appliquer ou le retirer.",
-        ownerAppliesSecurity:
-            "Ceci est un document de sécurité. Vous pouvez modifier son brouillon\u00a0; les propriétaires peuvent l’appliquer ou le retirer.",
+            "Le vérificateur Auto s’y réfère pour décider si l’action d’un agent est autorisée. Pour modifier ce réglage, il faut l’autorisation de modifier les documents de sécurité.",
         readOnly:
             "Vous pouvez lire le manuel. Pour le modifier, il faut l’autorisation de modification du manuel.",
+        readOnlySecurity:
+            "Ceci est un document de sécurité. Pour le modifier, il faut l’autorisation de modifier les documents de sécurité.",
+        notFollowed: "Les agents ne suivent pas encore le texte le plus récent.",
+        notFollowedUntilEdit:
+            "Les agents ne suivent pas encore le texte le plus récent. Ils le feront après la prochaine modification.",
         changeUndone: "Cette modification a été annulée",
         descriptionPlaceholder:
             "Ce que couvre cette page, pour que les agents sachent quand la lire",
@@ -252,12 +253,6 @@ export default translation<"fr", typeof en>()({
         missingTitle: "Cette page est introuvable",
         history: "Historique",
         moveTo: "Déplacer vers…",
-        discardPending: "Abandonner les modifications en attente",
-        ownerOnlyApply: "Seuls les propriétaires peuvent appliquer un document de sécurité",
-        apply: "Appliquer",
-        draftView: "Affichage du brouillon",
-        diff: "Diff",
-        plain: "Texte brut",
         offline: "Hors ligne · conservé ici jusqu’au retour de la connexion",
         moreActions: "Plus d’actions",
         closeHistory: "Fermer l’historique",
@@ -272,7 +267,6 @@ export default translation<"fr", typeof en>()({
         editedFor: "Modification de {author} pour {person}",
         editedForYou: "Modification de {author} pour vous",
         security: "Sécurité",
-        appliedBy: "Appliqué par {name} · {when}",
         changes: plural({
             one: "{count} modification",
             many: "{count} de modifications",
@@ -281,7 +275,7 @@ export default translation<"fr", typeof en>()({
         blocks: "+{added} −{removed} blocs",
         editsBy: "Modifications de {names}",
         textSame: "Le texte n’a pas changé.",
-        restore: "Restaurer dans le brouillon",
+        restore: "Restaurer",
         hereNow: "Emplacement actuel",
         privateStays: "Les pages privées restent privées",
         insideIt: "À l’intérieur",
@@ -290,37 +284,11 @@ export default translation<"fr", typeof en>()({
         notMoved: "Non déplacé",
         topLevel: "Niveau supérieur, comme catégorie",
         noFolder: "Aucun dossier",
-        withheld: plural({
-            one: "{names} est un document de sécurité, il est donc exclu\u00a0: seuls les propriétaires peuvent l’appliquer.",
-            many: "{names} sont des documents de sécurité, ils sont donc exclus\u00a0: seuls les propriétaires peuvent les appliquer.",
-            other: "{names} sont des documents de sécurité, ils sont donc exclus\u00a0: seuls les propriétaires peuvent les appliquer.",
-        }),
-        stillEditing: plural({
-            one: "{names} modifie encore «\u00a0{title}\u00a0»\u00a0; les modifications faites entre-temps restent non appliquées.",
-            many: "{names} modifient encore «\u00a0{title}\u00a0»\u00a0; les modifications faites entre-temps restent non appliquées.",
-            other: "{names} modifient encore «\u00a0{title}\u00a0»\u00a0; les modifications faites entre-temps restent non appliquées.",
-        }),
-        changedSinceOpened:
-            "«\u00a0{title}\u00a0» a changé entre-temps\u00a0; ces modifications restent non appliquées.",
-        applyItems: plural({
-            one: "Appliquer {count} élément",
-            many: "Appliquer {count} d’éléments",
-            other: "Appliquer {count} éléments",
-        }),
-        applyTitle: "Appliquer «\u00a0{title}\u00a0»",
-        reviewLead:
-            "Les agents suivent le manuel appliqué. Appliquer transmet à chaque agent de l’équipe ce que vous voyez ici, dès son prochain message.",
-        note: "Note",
-        notePlaceholder: "Pourquoi cela a changé, pour l’historique et la notification aux agents",
-        notApplied: "Non appliqué",
-        new: "Nouveau",
-        revisionStep: "Révision {from} → {to}",
         outOfDate: "Le manuel n’est peut-être pas à jour",
         search: "Rechercher dans le manuel",
         searchPlaceholder: "Rechercher dans le manuel…",
-        agentDrafts: "Brouillons des agents ({count})",
         emptyEditable:
-            "Décrivez comment le travail se fait ici, dans des dossiers par équipe\u00a0: déploiements, style de code, qui est responsable de quoi. Les agents suivent ce que vous appliquez.",
+            "Décrivez comment le travail se fait ici, dans des dossiers par équipe\u00a0: déploiements, style de code, qui est responsable de quoi. Les agents suivent ce que vous écrivez.",
         emptyReadOnly: "Personne n’a encore rien écrit ici.",
         emptyTitle: "Le manuel est vide",
         renameOrIcon: "Renommer ou changer l’icône…",
@@ -335,13 +303,7 @@ export default translation<"fr", typeof en>()({
         showFewer: "Afficher moins",
         more: "{count} de plus",
         empty: "Vide",
-        unapplied: "Modifications non appliquées",
-        unappliedBy: "Modifications non appliquées de {names}",
-        draftsEmpty:
-            "Les modifications non appliquées des agents s’affichent ici jusqu’à ce que quelqu’un les applique ou les abandonne.",
         searchEmpty: "La recherche porte sur les titres, les descriptions et les noms de dossiers.",
-        noDrafts: "Aucun brouillon d’agent en attente",
-        noDraftsMatch: "Aucun brouillon d’agent ne correspond à «\u00a0{query}\u00a0»",
         nothingMatches: "Aucun résultat pour «\u00a0{query}\u00a0»",
         private: "Privé",
     },

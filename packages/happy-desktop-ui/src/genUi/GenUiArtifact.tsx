@@ -3,7 +3,6 @@ import { use, useState, useSyncExternalStore, type ReactNode } from "react";
 import type {
     HappyAgentGenUiActionResult,
     HappyAgentGenUiHandbookPreview,
-    HappyAgentGenUiHandbookRights,
     HappyAgentGenUiSource,
 } from "happy-desktop-state";
 import { WindowOverlay } from "../WindowOverlay";
@@ -14,6 +13,7 @@ import {
     type GenUiAction,
     type GenUiActionType,
     type GenUiHandbookApproval,
+    genUiWithoutHandbookApproval,
     type GenUiRenderDocument,
     type GenUiRenderNode,
 } from "./genUiRender";
@@ -65,14 +65,12 @@ export interface GenUiTeamComputersHost {
     readonly chiefOfStaffName?: string;
 }
 
+/** Reads what a handbook review card from before edits took effect on their own proposed. */
 export interface GenUiHandbookHost {
     preview(page: GenUiHandbookApproval): HappyAgentGenUiHandbookPreview;
-    apply(source: HappyAgentGenUiSource, element: string, title: string): Promise<void>;
-    /** What this person may apply in the team's handbook, once it is read. */
-    readonly rights: HappyAgentGenUiHandbookRights;
 }
 
-/** The pages a card's handbook approval publishes, or none. */
+/** The pages a card's handbook approval names, or none. */
 function handbookApproval(
     node: GenUiRenderNode | undefined,
 ): readonly GenUiHandbookApproval[] | undefined {
@@ -85,42 +83,6 @@ function handbookApproval(
         }
     }
     return undefined;
-}
-
-/**
- * Whether this person may approve every page: the team's need the handbook's
- * policies to let them apply, security pages to let them change those too,
- * and a private page is its owner's, the one person its card is shown to.
- * `undefined` until their rights are read.
- */
-function handbookMayApply(
-    pages: readonly GenUiHandbookApproval[],
-    rights: ReturnType<HappyAgentGenUiHandbookRights["get"]>,
-): boolean | undefined {
-    if (pages.every((page) => page.private)) return true;
-    if (!rights) return undefined;
-    return pages.every(
-        (page) => page.private || (rights.apply && (!page.security || rights.security)),
-    );
-}
-
-/* Rights never read, for a card with no handbook host. */
-const NO_RIGHTS: HappyAgentGenUiHandbookRights = {
-    get: () => undefined,
-    subscribe: () => () => undefined,
-};
-
-/** The document without its handbook approval button, for someone who may not apply it. */
-function withoutHandbookApproval(node: GenUiRenderNode): GenUiRenderNode | undefined {
-    if ("action" in node && node.action?.type === "handbook_apply") return undefined;
-    if (!("children" in node)) return node;
-    const children = node.children.flatMap((child) => {
-        const kept = withoutHandbookApproval(child);
-        return kept ? [kept] : [];
-    });
-    // A row left holding nothing goes too, so no empty footer stays behind.
-    if (children.length === 0 && node.children.length > 0) return undefined;
-    return { ...node, children } as GenUiRenderNode;
 }
 
 /** A page's live diff, read from the handbook; until it is, the card's own preview. */
@@ -151,7 +113,6 @@ const ORIGIN_BOUND: ReadonlySet<GenUiActionType> = new Set([
     "message",
     "secret",
     "cluster_secret",
-    "handbook_apply",
     "compute_approval",
 ]);
 
@@ -206,7 +167,6 @@ export function GenUiArtifact(props: {
                     (source?.origin === true || !ORIGIN_BOUND.has(type)) &&
                     (type !== "secret" || secrets !== undefined) &&
                     (type !== "cluster_secret" || clusterSecrets !== undefined) &&
-                    (type !== "handbook_apply" || handbook !== undefined) &&
                     type !== "compute_approval",
             ),
         );
@@ -226,8 +186,8 @@ export function GenUiArtifact(props: {
 
 /**
  * One card with the actions it was given: an artifact version's, or an inline
- * card in a reply. It runs the secret forms and the handbook approval, marks
- * elements with their results, and sends a plugin tap with its card.
+ * card in a reply. It runs the secret forms, marks elements with their results,
+ * and sends a plugin tap with its card.
  * `actionsSupported` is already what this card may run.
  */
 export function GenUiCard(props: {
@@ -282,22 +242,7 @@ export function GenUiCard(props: {
             }),
         );
     const results = source && props.results?.(source);
-    const rightsStore = pages ? (handbook?.rights ?? NO_RIGHTS) : NO_RIGHTS;
-    const rights = useSyncExternalStore(rightsStore.subscribe, rightsStore.get, rightsStore.get);
-    const may = pages && handbookMayApply(pages, rights);
-    const applied = [...(results?.values() ?? [])].some(
-        (result) => result.kind === "handbook_apply" && result.outcome.type === "success",
-    );
-    /* Everyone sees what a review proposes; only who may apply it is offered the
-       button, held unavailable while their rights are read, and kept once it is done. */
-    const shown =
-        may === false && !applied && document.root
-            ? { ...document, root: withoutHandbookApproval(document.root) }
-            : document;
-    const supported =
-        may === undefined && pages && props.actionsSupported
-            ? new Set([...props.actionsSupported].filter((type) => type !== "handbook_apply"))
-            : props.actionsSupported;
+    const shown = genUiWithoutHandbookApproval(document);
     /* Holds the button pressed while its form is open: saved settles it for good, closed lets it go. */
     const formRun = (
         elementKey: string,
@@ -318,15 +263,6 @@ export function GenUiCard(props: {
             }, report);
         });
     const act = (elementKey: string, action: GenUiAction) => {
-        if (action.type === "handbook_apply") {
-            if (!source?.origin || !handbook)
-                return Promise.reject(new Error("This approval is unavailable."));
-            return handbook.apply(
-                source,
-                elementKey,
-                action.pages.map((page) => page.title).join(", "),
-            );
-        }
         if (action.type === "compute_approval") {
             if (!source?.origin || !computeApprovals)
                 return Promise.reject(new Error("This approval is unavailable."));
@@ -399,7 +335,7 @@ export function GenUiCard(props: {
     return (
         <>
             <GenUiRenderView
-                {...(supported ? { actionsSupported: supported } : {})}
+                {...(props.actionsSupported ? { actionsSupported: props.actionsSupported } : {})}
                 {...(props.actionsViewOnly ? { actionsViewOnly: props.actionsViewOnly } : {})}
                 inlineKey={props.inlineKey}
                 document={shown}

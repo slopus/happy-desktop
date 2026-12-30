@@ -7,8 +7,11 @@ import {
 /*
  * A Happy Cloud server's handbook held in memory, answering `/v0/handbook`
  * as the contract in task_618/handbook-design.md (sections 6 and "Contract
- * changes") says. A draft's text is a Yjs text named `markdown` standing in
+ * changes") says. A page's text is a Yjs text named `markdown` standing in
  * for the editor's blocks, so a seq's Markdown is that text as of the seq.
+ *
+ * Every write publishes itself. The cluster waits for typing to pause first;
+ * here typing publishes at once, so no test waits for a clock.
  */
 
 export interface FakeHandbookCall {
@@ -72,6 +75,8 @@ interface FakeItem {
     readonly createdAt: number;
     updatedAt: number;
     removedAt: number | null;
+    /** Why the latest typing could not be published. */
+    publishError: { readonly code: string; readonly bytes: number; readonly limit: number } | null;
     readonly doc: Y.Doc;
     readonly entries: FakeEntry[];
     readonly revisions: FakeRevision[];
@@ -80,7 +85,7 @@ interface FakeItem {
 export interface FakeHandbookCluster {
     readonly request: HappyCloudRequest;
     readonly calls: FakeHandbookCall[];
-    /** Adds an item as someone else would, with `text` as its first draft change. */
+    /** Adds an item as someone else would, with `text` as its first change, and publishes it. */
     itemAdd(input: {
         readonly id: string;
         readonly title: string;
@@ -107,10 +112,10 @@ export interface FakeHandbookCluster {
     folder(
         folderId: string,
     ): { readonly parentId: string | null; readonly name: string } | undefined;
-    /** Someone writes in a draft: the whole text becomes `text`, as one change. */
+    /** Someone writes in an item: the whole text becomes `text`, as one change, and publishes. */
     draftWrite(itemId: string, text: string, by?: string, agentId?: string): number;
-    /** Applies an item at its current draft, as someone else would. */
-    applyNow(itemId: string, by?: string): void;
+    /** Leaves a draft unpublished, as one from before edits published themselves is. */
+    draftLeave(itemId: string, text: string, by?: string): void;
     draftText(itemId: string): string;
     /** What the reader may do, as the handbook's policies answer it with the list. */
     granted: string[];
@@ -118,12 +123,12 @@ export interface FakeHandbookCluster {
     refuseNext(method: string, pathStart: string, status: number, body: unknown): void;
     failNext(method: string, pathStart: string): void;
     advance(milliseconds: number): void;
-    /** The cluster's clock, which stamps every change and apply. */
+    /** The cluster's clock, which stamps every change and revision. */
     now(): number;
 }
 
 const SESSION_GAP_MS = 5 * 60 * 1_000;
-/** The applied Markdown of every security page together, in UTF-8 bytes. */
+/** The published Markdown of every security page together, in UTF-8 bytes. */
 const SECURITY_BYTES_MAX = 32_768;
 
 export function fakeHandbookClusterCreate(
@@ -172,7 +177,7 @@ export function fakeHandbookClusterCreate(
         if (owner === null && !fake.granted.includes(permission)) refuse(403, "forbidden", "No.");
     };
 
-    /** Setting or clearing the flag, and applying or removing a security page, need `policy.edit`. */
+    /** Writing or removing a security page, and setting or clearing the flag, need `policy.edit`. */
     const securityAllowed = (): void => {
         if (!fake.granted.includes("policy.edit"))
             refuse(403, "forbidden", "This needs the policy.edit permission.");
@@ -226,11 +231,11 @@ export function fakeHandbookClusterCreate(
 
     const appliedOf = (item: FakeItem) => item.revisions.at(-1);
 
-    const pendingOf = (item: FakeItem): boolean => {
+    const changedOf = (item: FakeItem): boolean => {
         const applied = appliedOf(item);
         if (!applied) return true;
         return (
-            markdownAt(item, item.entries.length) !== applied.markdown ||
+            textOf(item.doc) !== applied.markdown ||
             item.title !== applied.title ||
             item.description !== applied.description ||
             item.alwaysInContext !== applied.alwaysInContext ||
@@ -240,7 +245,7 @@ export function fakeHandbookClusterCreate(
 
     const wireItem = (item: FakeItem) => {
         const applied = appliedOf(item);
-        const pending = pendingOf(item);
+        const pending = changedOf(item);
         const after = applied?.seq ?? 0;
         return {
             id: item.id,
@@ -271,6 +276,7 @@ export function fakeHandbookClusterCreate(
                       ),
                   ]
                 : [],
+            publishError: item.publishError,
             applied: applied
                 ? {
                       revision: applied.revision,
@@ -289,13 +295,36 @@ export function fakeHandbookClusterCreate(
         return rest;
     };
 
-    const apply = (
-        item: FakeItem,
-        seq: number,
-        by: string,
-        changesetId: string,
-        note: string | null,
-    ) => {
+    /** What the reviewer would read were `item` a security page or not, with this text. */
+    const securityBytesWith = (item: FakeItem, security: boolean, text: string): number =>
+        [...items.values()].reduce((total, entry) => {
+            if (entry.removedAt !== null) return total;
+            const holds = entry === item ? security : appliedOf(entry)?.security === true;
+            const markdown = entry === item ? text : (appliedOf(entry)?.markdown ?? "");
+            return holds ? total + new TextEncoder().encode(markdown).length : total;
+        }, 0);
+
+    /** A write made at once is refused rather than left unpublished. */
+    const budgetAllowed = (item: FakeItem, security: boolean, text: string): void => {
+        const bytes = securityBytesWith(item, security, text);
+        if (security && bytes > SECURITY_BYTES_MAX)
+            refuse(409, "security_budget", "Security pages are too long.", {
+                bytes,
+                limit: SECURITY_BYTES_MAX,
+            });
+    };
+
+    /** Publishes what the item says now, or keeps why it could not. */
+    const publish = (item: FakeItem, by: string): void => {
+        const bytes = securityBytesWith(item, item.security, textOf(item.doc));
+        if (item.security && bytes > SECURITY_BYTES_MAX) {
+            item.publishError = { code: "security_budget", bytes, limit: SECURITY_BYTES_MAX };
+            return;
+        }
+        item.publishError = null;
+        if (!changedOf(item)) return;
+        const seq = item.entries.length;
+        const changesetId = `cs_${String((changesets += 1))}`;
         const previous = appliedOf(item);
         const after = previous?.seq ?? 0;
         item.revisions.push({
@@ -320,7 +349,7 @@ export function fakeHandbookClusterCreate(
                 ),
             ],
             changesetId,
-            note,
+            note: null,
             markdown: markdownAt(item, seq),
         });
     };
@@ -339,6 +368,7 @@ export function fakeHandbookClusterCreate(
             createdAt: clock,
             updatedAt: clock,
             removedAt: null,
+            publishError: null,
             doc: new Y.Doc(),
             entries: [],
             revisions: [],
@@ -346,6 +376,7 @@ export function fakeHandbookClusterCreate(
         items.set(item.id, item);
         if (input.text !== undefined)
             write(item, input.text, input.by ?? viewerId, input.agentId ?? null);
+        publish(item, input.by ?? viewerId);
     };
 
     const folderAdd: FakeHandbookCluster["folderAdd"] = (input) => {
@@ -502,8 +533,11 @@ export function fakeHandbookClusterCreate(
         return item;
     };
 
+    /** Writing in an item publishes it, so it takes `apply` too, and `policy.edit` for a security page. */
     const writable = (item: FakeItem): void => {
         allowed(ownerIn(item.folderId), "handbook.edit");
+        allowed(ownerIn(item.folderId), "handbook.apply");
+        if (securityHeld(item)) securityAllowed();
         if (item.removedAt !== null) refuse(409, "removed", "This item was removed.");
     };
 
@@ -529,22 +563,23 @@ export function fakeHandbookClusterCreate(
                     cursor: "c0",
                     // The handbook policies' answer, from the rights the reader is granted.
                     access: {
-                        edit: fake.granted.includes("handbook.edit"),
+                        edit:
+                            fake.granted.includes("handbook.edit") &&
+                            fake.granted.includes("handbook.apply"),
                         organize: fake.granted.includes("handbook.edit"),
                         apply: fake.granted.includes("handbook.apply"),
                         security: fake.granted.includes("policy.edit"),
                     },
                 };
             }
-            allowed(
-                ownerIn(typeof body.folderId === "string" ? body.folderId : null),
-                "handbook.edit",
-            );
+            const createIn = ownerIn(typeof body.folderId === "string" ? body.folderId : null);
+            allowed(createIn, "handbook.edit");
+            allowed(createIn, "handbook.apply");
             const id = typeof body.id === "string" ? body.id : `hb_${String(items.size + 1)}`;
             if (typeof body.folderId === "string" && !folders.has(body.folderId))
                 refuse(404, "not_found", "No such folder.");
             if (body.security === true) {
-                if (ownerIn(typeof body.folderId === "string" ? body.folderId : null) !== null)
+                if (createIn !== null)
                     refuse(409, "private_security", "A private item is never a security page.");
                 securityAllowed();
             }
@@ -558,67 +593,6 @@ export function fakeHandbookClusterCreate(
             return remember({ item: wireItem(items.get(id)!) });
         }
         if (parts[2] === "folders") return folderRoute(method, parts[3], body, remember);
-        if (parts[2] === "apply") {
-            const requested = (body.items as { id: string; baseSeq: number }[]).map((entry) => ({
-                item: itemFor(entry.id),
-                baseSeq: entry.baseSeq,
-            }));
-            const owners = new Set(requested.map(({ item }) => ownerIn(item.folderId)));
-            if (owners.size > 1) refuse(409, "crosses_privacy", "One tree per apply.");
-            allowed([...owners][0] ?? null, "handbook.apply");
-            if (requested.some(({ item }) => securityHeld(item))) securityAllowed();
-            for (const { item, baseSeq } of requested) {
-                if (item.removedAt !== null)
-                    refuse(409, "removed", "Removed.", { itemId: item.id });
-                if (baseSeq > item.entries.length) refuse(400, "bad_request", "baseSeq is ahead.");
-                if (baseSeq < (appliedOf(item)?.seq ?? 0))
-                    refuse(409, "stale", "Newer edits were applied.", { itemId: item.id });
-            }
-            // What the reviewer would read once this applies: each security page as of the apply.
-            const securityBytes = [...items.values()].reduce((total, item) => {
-                if (item.removedAt !== null) return total;
-                const requestedAt = requested.find((entry) => entry.item === item)?.baseSeq;
-                const security =
-                    requestedAt === undefined ? appliedOf(item)?.security : item.security;
-                const markdown =
-                    requestedAt === undefined
-                        ? appliedOf(item)?.markdown
-                        : markdownAt(item, requestedAt);
-                return security === true
-                    ? total + new TextEncoder().encode(markdown ?? "").length
-                    : total;
-            }, 0);
-            if (securityBytes > SECURITY_BYTES_MAX)
-                refuse(409, "security_budget", "Security pages are too long.", {
-                    bytes: securityBytes,
-                    limit: SECURITY_BYTES_MAX,
-                });
-            const changesetId = `cs_${String((changesets += 1))}`;
-            const note = typeof body.note === "string" ? body.note : null;
-            const applied: { itemId: string; revision: number; removed: boolean }[] = [];
-            for (const { item, baseSeq } of requested) {
-                const current = appliedOf(item);
-                if (current && current.seq === baseSeq && !pendingOf(item)) continue;
-                apply(item, baseSeq, viewerId, changesetId, note);
-                applied.push({
-                    itemId: item.id,
-                    revision: appliedOf(item)!.revision,
-                    removed: false,
-                });
-            }
-            return remember({
-                changeset:
-                    applied.length === 0
-                        ? null
-                        : {
-                              id: changesetId,
-                              appliedBy: viewerId,
-                              appliedAt: clock,
-                              note,
-                              items: applied,
-                          },
-            });
-        }
         const item = itemFor(parts[2]);
         const rest = parts[3];
         if (rest === undefined) {
@@ -637,6 +611,8 @@ export function fakeHandbookClusterCreate(
                 if (securityChange === true && ownerIn(item.folderId) !== null)
                     refuse(409, "private_security", "A private item is never a security page.");
                 if (securityChange !== undefined) securityAllowed();
+                if (!moveOnly)
+                    budgetAllowed(item, securityChange ?? item.security, textOf(item.doc));
                 if (typeof body.title === "string") item.title = body.title;
                 if (typeof body.description === "string") item.description = body.description;
                 if (typeof body.alwaysInContext === "boolean")
@@ -651,6 +627,7 @@ export function fakeHandbookClusterCreate(
                     item.folderId = folderId;
                 }
                 item.updatedAt = clock;
+                if (!moveOnly) publish(item, viewerId);
                 return remember({ item: wireItem(item) });
             }
             const seqQuery = query.get("seq");
@@ -692,9 +669,9 @@ export function fakeHandbookClusterCreate(
             case "updates": {
                 writable(item);
                 Y.applyUpdate(item.doc, base64Decode(String(body.update)));
-                return remember({
-                    seq: entryAdd(item, base64Decode(String(body.update)), viewerId),
-                });
+                const seq = entryAdd(item, base64Decode(String(body.update)), viewerId);
+                publish(item, viewerId);
+                return remember({ seq });
             }
             case "subscribe":
                 return { seq: item.entries.length };
@@ -742,19 +719,13 @@ export function fakeHandbookClusterCreate(
                         ? (item.revisions.find((entry) => entry.revision === body.revision)
                               ?.markdown ?? "")
                         : markdownAt(item, Number(body.seq));
-                if (text === textOf(item.doc)) return remember({ seq: item.entries.length });
-                return remember({ seq: write(item, text, viewerId) });
-            }
-            case "discard": {
-                writable(item);
-                const text = appliedOf(item)?.markdown ?? "";
-                if (text === textOf(item.doc)) return remember({ seq: item.entries.length });
-                return remember({ seq: write(item, text, viewerId) });
+                budgetAllowed(item, item.security, text);
+                if (text !== textOf(item.doc)) write(item, text, viewerId);
+                publish(item, viewerId);
+                return remember({ seq: item.entries.length });
             }
             case "remove": {
                 writable(item);
-                allowed(ownerIn(item.folderId), "handbook.apply");
-                if (securityHeld(item)) securityAllowed();
                 item.removedAt = clock;
                 return remember({ changeset: { id: `cs_${String((changesets += 1))}` } });
             }
@@ -797,11 +768,13 @@ export function fakeHandbookClusterCreate(
             return folder ? { parentId: folder.parentId, name: folder.name } : undefined;
         },
         draftWrite(itemId, text, by = viewerId, agentId) {
-            return write(itemFor(itemId), text, by, agentId ?? null);
-        },
-        applyNow(itemId, by = viewerId) {
             const item = itemFor(itemId);
-            apply(item, item.entries.length, by, `cs_${String((changesets += 1))}`, null);
+            const seq = write(item, text, by, agentId ?? null);
+            publish(item, by);
+            return seq;
+        },
+        draftLeave(itemId, text, by = viewerId) {
+            write(itemFor(itemId), text, by);
         },
         draftText(itemId) {
             return textOf(itemFor(itemId).doc);

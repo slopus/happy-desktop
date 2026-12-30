@@ -1347,12 +1347,6 @@ export {
     type HappyAgentHandbookSecurityControl,
 } from "./pages/handbook/HappyAgentHandbookEditor";
 export {
-    HappyAgentHandbookReviewSheet,
-    type HappyAgentHandbookMetadataChangeView,
-    type HappyAgentHandbookReviewEntry,
-    type HappyAgentHandbookReviewSheetProps,
-} from "./pages/handbook/HappyAgentHandbookReviewSheet";
-export {
     HappyAgentHandbookHistoryPanel,
     type HappyAgentHandbookHistoryPanelProps,
     type HappyAgentHandbookHistoryRow,
@@ -1362,6 +1356,7 @@ export {
     handbookActorName,
     handbookNames,
     type HappyAgentHandbookComparisonView,
+    type HappyAgentHandbookMetadataChangeView,
     type HappyAgentHandbookPerson,
 } from "./pages/handbook/handbookPresentation";
 export {

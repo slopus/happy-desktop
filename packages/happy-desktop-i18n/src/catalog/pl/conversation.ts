@@ -894,6 +894,8 @@ export default translation<"pl", typeof en>()({
         critical: "Krytyczne",
         urgent: "Pilne",
         hideChanges: "Ukryj zmiany",
+        handbookNothingToApprove:
+            "Zmiany w podręczniku działają teraz od razu, więc nie ma tu nic do zatwierdzenia.",
         showChanges: "Pokaż zmiany",
         value: "Wartość",
         previous: "Poprzednia prośba",
@@ -918,7 +920,6 @@ export default translation<"pl", typeof en>()({
     genUiRender: {
         notSupported: "Jeszcze nieobsługiwane",
         approvalRefused: {
-            handbookApply: "Nie udało się zastosować zmiany.",
             computeApproval: "Nie udało się wysłać odpowiedzi.",
         },
         approved: "Zatwierdzono",

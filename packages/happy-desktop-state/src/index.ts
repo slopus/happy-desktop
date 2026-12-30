@@ -463,7 +463,10 @@ export * from "./features/featureAvailabilityStore.js";
 export * from "./pipelines/pipelineTypes.js";
 export * from "./pipelines/pipelinesStore.js";
 export * from "./handbook/handbookTypes.js";
-export { happyAgentHandbookStoreCreate } from "./handbook/handbookStore.js";
+export {
+    happyAgentHandbookPublishErrorText,
+    happyAgentHandbookStoreCreate,
+} from "./handbook/handbookStore.js";
 export * from "./handbook/handbookLink.js";
 export * from "./pipelines/pipelineStore.js";
 export * from "./pipelines/pipelineRunStore.js";

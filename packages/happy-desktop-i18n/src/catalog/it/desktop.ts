@@ -307,23 +307,13 @@ export default translation<"it", typeof en>()({
         folderGone: "Quella cartella non esiste più.",
         privateSecurity:
             "Una pagina privata non può essere un documento di sicurezza e un documento di sicurezza non può essere spostato nella tua cartella privata.",
-        securityOwner: select("action", {
-            apply: "Solo un proprietario può applicare un documento di sicurezza.",
-            remove: "Solo un proprietario può rimuovere un documento di sicurezza.",
-        }),
-        securityToggleOwner:
-            "Solo un proprietario può rendere una pagina un documento di sicurezza o annullarlo.",
+        securityRemoveNeeds:
+            "Per rimuovere un documento di sicurezza serve il permesso di modificare i documenti di sicurezza.",
+        securityToggleNeeds:
+            "Per rendere una pagina un documento di sicurezza, o annullarlo, serve il permesso di modificare i documenti di sicurezza.",
         crossesPrivacy:
             "Le pagine private restano private: nulla passa tra la tua cartella privata e il manuale del team.",
         privateRoot: "La tua cartella privata non può essere rinominata, spostata o eliminata.",
-        staleNamed:
-            "Qualcuno ha applicato modifiche più recenti a «{title}» da quando l’hai aperto. Chiudilo e rivedilo di nuovo.",
-        staleItem:
-            "Qualcuno ha applicato modifiche più recenti a un elemento da quando l’hai aperto. Chiudilo e rivedilo di nuovo.",
-        removedNamed: "«{title}» è stato rimosso, quindi non può essere applicato.",
-        removedItem: "un elemento è stato rimosso, quindi non può essere applicato.",
-        privateApplySeparately:
-            "Le pagine private si applicano a parte, separatamente dal manuale del team. Chiudi qui e applicale separatamente.",
         kilobytes: "{size} KB",
         alwaysBudget:
             "Gli elementi sempre nel contesto occuperebbero {size}, più dei {limit} assegnati a ogni agente. Disattiva prima «Sempre nel contesto» per un elemento.",
@@ -333,12 +323,10 @@ export default translation<"it", typeof en>()({
             "I documenti di sicurezza occuperebbero {size}, più dei {limit} che legge il revisore Auto. Accorciane uno, oppure disattiva prima «Documento di sicurezza» per uno di essi.",
         securityBudgetUnknown:
             "I documenti di sicurezza occuperebbero più dei {limit} che legge il revisore Auto. Accorciane uno, oppure disattiva prima «Documento di sicurezza» per uno di essi.",
-        revisionUnreadable: "Impossibile leggere la revisione.",
         closed: "Il manuale è chiuso.",
         cantAdd: "Non puoi aggiungere contenuti al manuale.",
         cantChange: "Non puoi modificare il manuale.",
-        removeNeedsApply: "Solo chi può applicare il manuale può rimuovere una pagina.",
-        thisItem: "questo elemento",
+        cantRemove: "Non puoi rimuovere pagine dal manuale.",
     },
     composer: {
         quoteWaitSent: "Attendi l’invio di questo messaggio",

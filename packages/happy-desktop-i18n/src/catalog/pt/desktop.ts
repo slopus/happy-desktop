@@ -304,23 +304,13 @@ export default translation<"pt", typeof en>()({
         folderGone: "Essa pasta não existe mais.",
         privateSecurity:
             "Uma página privada não pode ser um documento de segurança, e um documento de segurança não pode ser movido para sua pasta privada.",
-        securityOwner: select("action", {
-            apply: "Só um proprietário pode aplicar um documento de segurança.",
-            remove: "Só um proprietário pode remover um documento de segurança.",
-        }),
-        securityToggleOwner:
-            "Só um proprietário pode tornar uma página um documento de segurança ou deixar de torná-la.",
+        securityRemoveNeeds:
+            "Para remover um documento de segurança, é preciso a permissão para alterar documentos de segurança.",
+        securityToggleNeeds:
+            "Para tornar uma página um documento de segurança, ou para que deixe de ser, é preciso a permissão para alterar documentos de segurança.",
         crossesPrivacy:
             "Páginas privadas continuam privadas: nada passa entre sua pasta privada e o manual da equipe.",
         privateRoot: "Sua pasta privada não pode ser renomeada, movida nem excluída.",
-        staleNamed:
-            "Alguém aplicou edições mais recentes em “{title}” desde que você abriu isto. Feche e revise novamente.",
-        staleItem:
-            "Alguém aplicou edições mais recentes em um item desde que você abriu isto. Feche e revise novamente.",
-        removedNamed: "“{title}” foi removido, então não pode ser aplicado.",
-        removedItem: "um item foi removido, então não pode ser aplicado.",
-        privateApplySeparately:
-            "Páginas privadas são aplicadas à parte do manual da equipe. Feche isto e aplique-as separadamente.",
         kilobytes: "{size} KB",
         alwaysBudget:
             "Os itens sempre no contexto ocupariam {size}, mais do que os {limit} que cada agente recebe. Desative “Sempre no contexto” em um item primeiro.",
@@ -330,12 +320,10 @@ export default translation<"pt", typeof en>()({
             "Os documentos de segurança ocupariam {size}, mais do que os {limit} que o revisor Auto lê. Encurte um deles ou desative “Documento de segurança” em um deles primeiro.",
         securityBudgetUnknown:
             "Os documentos de segurança ocupariam mais do que os {limit} que o revisor Auto lê. Encurte um deles ou desative “Documento de segurança” em um deles primeiro.",
-        revisionUnreadable: "Não foi possível ler a revisão.",
         closed: "O manual está fechado.",
         cantAdd: "Você não pode adicionar conteúdo ao manual.",
         cantChange: "Você não pode alterar o manual.",
-        removeNeedsApply: "Só quem pode aplicar o manual pode remover uma página.",
-        thisItem: "este item",
+        cantRemove: "Você não pode remover páginas do manual.",
     },
     composer: {
         quoteWaitSent: "Aguarde até esta mensagem ser enviada",
