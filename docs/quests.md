@@ -119,8 +119,10 @@ nothing and drops nothing. It asks:
 No event tells of a task that no quest names yet. This matters for an unsent or
 refused update, a refused link, and the picker. Those are asked about when they
 come on screen, when the reader comes back to the window, and every 5 seconds
-while they stay there. So **such a title can stay on screen for up to about 5
-seconds** after the task went private, longer while the server cannot be reached.
+while they stay there; every 15 seconds in a window that is not in use, which can
+be in sight all the same. So **such a title can stay on screen for up to about 5
+seconds, or 15 in a window in the background,** after the task went private, and
+longer while the server cannot be reached.
 Nothing is asked when nothing of the kind is on screen.
 
 Only IDs of what was dropped are remembered, never titles. An answer that was on

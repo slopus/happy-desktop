@@ -11,6 +11,8 @@ import type { HappyAgentViewersActivity } from "../viewers/viewersStore.js";
 const ASKED_MOST = 100;
 /** How long what is on screen and in no quest may go unasked. */
 const LOOSE_MS = 5_000;
+/** The same while the window is not the one in use, and may be in sight all the same. */
+const AWAY_MS = 15_000;
 /** How long what just came on screen waits for the rest of it. */
 const SETTLE_MS = 250;
 /** The most artifacts remembered as gone, by their IDs alone. */
@@ -225,8 +227,7 @@ export function taskArtifactAccessCreate(deps: {
     };
     const looseAsk = (): void => {
         timer = undefined;
-        // The reader's return starts what is on screen again, and so does the next thing shown.
-        const loose = present() ? union("loose") : new Set<string>();
+        const loose = union("loose");
         const ids = new Set([...loose, ...unasked()]);
         if (ids.size === 0 || unsupported) return;
         if (!connected) {
@@ -249,11 +250,11 @@ export function taskArtifactAccessCreate(deps: {
     };
     const changed = (): void => {
         if (life.signal.aborted || unsupported || asking) return;
-        const loose = present() ? union("loose") : new Set<string>();
+        const loose = union("loose");
         const fresh = unasked().size > 0 || [...loose].some((id) => !asked.has(id));
         if (!fresh && loose.size === 0) return;
         start();
-        looseIn(fresh ? SETTLE_MS : LOOSE_MS);
+        looseIn(fresh ? SETTLE_MS : present() ? LOOSE_MS : AWAY_MS);
     };
     const start = (): void => {
         if (life.signal.aborted) return;
