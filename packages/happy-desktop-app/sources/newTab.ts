@@ -6,7 +6,7 @@ import {
     type HappyAgentNewTabDocument,
     type HappyAgentNewTabSnapshot,
     type HappyAgentNewTabStore,
-    type HappyAgentTaskContentKind,
+    type HappyAgentTaskContentMadeKind,
     type HappyMessagingChannelId,
     type HappyMessagingChannelStore,
     type HappyMessagingSnapshot,
@@ -42,7 +42,7 @@ export const newTabStore: HappyAgentNewTabStore = happyAgentNewTabStoreCreate({
 
 /** One thing a New Tab makes: a task that holds content of a kind. */
 export interface NewTabHostCreate extends Omit<NewTabCreate, "onCreate" | "id"> {
-    readonly id: HappyAgentTaskContentKind;
+    readonly id: HappyAgentTaskContentMadeKind;
 }
 
 /** What a New Tab needs from the window around it to send and to go somewhere. */

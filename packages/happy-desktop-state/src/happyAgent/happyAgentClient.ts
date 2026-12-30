@@ -2242,7 +2242,6 @@ export function happyAgentWorkspaceClientCreate(
                 ...(deps.cloudRequest
                     ? {
                           happyCloud: true,
-                          questsEnabled: () => questsStore?.get().enabled === true,
                           endpoint: deps.client.endpoint,
                       }
                     : {}),

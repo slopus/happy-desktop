@@ -928,10 +928,6 @@ export default translation<"zh-Hans", typeof en>()({
         offDescription: "此服务器已关闭征程功能。",
         unreadable: "无法读取服务器的征程。",
         ownedBy: "所有者：{name}",
-        emptyTitle: "这里还没有内容",
-        emptyDescription: "征程由智能体创建。这个征程暂时是空的。",
-        missingTitle: "此征程不在这里",
-        missingDescription: "它可能已被移除，或此服务器已关闭征程功能。",
     },
     stream: {
         cannotDecode: "此应用无法解码该流的视频。",

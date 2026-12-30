@@ -8,6 +8,7 @@ export default translation<"ko", typeof en>()({
     newTodoListDetail: "함께 완료하기",
     untitledDocument: "제목 없는 문서",
     untitledTodoList: "제목 없는 목록",
+    untitledQuest: "제목 없는 퀘스트",
     titleLabel: "제목",
     changePicture: "사진 변경",
     viewOnly: "보기 전용",
@@ -34,6 +35,12 @@ export default translation<"ko", typeof en>()({
             breakDown: "첫 번째 할 일을 단계로 나눠 줘",
             group: "할 일을 제목별로 묶어 줘",
             left: "남은 일을 요약해 줘",
+        },
+        quest: {
+            emptyWrite: "이 퀘스트에 대해 묻거나 작업을 맡겨 보세요.",
+            emptyRead: "이 퀘스트에 대해 무엇이든 물어보세요.",
+            steps: "이 퀘스트를 단계로 나눠 줘",
+            status: "이 퀘스트의 진행 상황을 요약해 줘",
         },
     },
 });

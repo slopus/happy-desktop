@@ -1,4 +1,5 @@
 import type { HappyAgentTaskAbout } from "../happyAgent/happyAgentTypes.js";
+import { HAPPY_AGENT_QUESTS_FEATURE_FLAG } from "../quests/questRead.js";
 
 /*
  * What a Happy Cloud task can hold besides its conversation. Such a task says
@@ -8,12 +9,16 @@ import type { HappyAgentTaskAbout } from "../happyAgent/happyAgentTypes.js";
  *
  * Only what every kind shares is here: which this app can show, and which the
  * server offers. What is in one, and how it is read and changed, is that
- * kind's own (`taskDocument.ts`, `taskTodoList.ts`).
+ * kind's own (`taskDocument.ts`, `taskTodoList.ts`). A quest has nothing in it
+ * to read: it is its task, opened as a quest.
  */
 
 /** Every kind this app can show, with the content format it reads and writes. */
-const FORMATS = { document: 1, todo_list: 1 } as const;
+const FORMATS = { document: 1, todo_list: 1, quest: 1 } as const;
 export type HappyAgentTaskContentKind = keyof typeof FORMATS;
+
+/** The kinds a person makes on a New Tab. Agents make quests, whatever the server lists. */
+export type HappyAgentTaskContentMadeKind = Exclude<HappyAgentTaskContentKind, "quest">;
 
 /** What an open task holds, once it is known to be something this app can show. */
 export interface HappyAgentTaskContent {
@@ -45,8 +50,15 @@ export function taskContentFormat(kind: HappyAgentTaskContentKind): number {
 /** What a task is called before anyone or anything has named it. */
 export const HAPPY_AGENT_TASK_UNNAMED = "New Task";
 
-/** The feature flag content is behind, among `GET /v0/config`'s `featureFlags`. */
-export const HAPPY_AGENT_TASK_CONTENT_FEATURE_FLAG = "documents";
+/**
+ * The feature flag each kind is behind, among `GET /v0/config`'s
+ * `featureFlags`. They are independent: a server may show quests alone.
+ */
+const FLAGS: Readonly<Record<HappyAgentTaskContentKind, string>> = {
+    document: "documents",
+    todo_list: "documents",
+    quest: HAPPY_AGENT_QUESTS_FEATURE_FLAG,
+};
 
 function recordOf(value: unknown): Record<string, unknown> | undefined {
     return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -54,27 +66,29 @@ function recordOf(value: unknown): Record<string, unknown> | undefined {
         : undefined;
 }
 
-/**
- * The kinds a server offers to make (`taskContentKinds`, each `{ kind, format }`),
- * in its order, of those this app can show;
- * undefined while its flag is off, when content is shown nowhere.
- */
-export function happyAgentTaskContentConfigRead(
-    answer: unknown,
-): readonly HappyAgentTaskContentKind[] | undefined {
+/** What a server's config says of the kinds this app can show. */
+export interface HappyAgentTaskContentConfig {
+    /** The kinds whose flag is on; a task of any other is the plain task it also is. */
+    readonly shown: readonly HappyAgentTaskContentKind[];
+    /** Those a person makes here, of the ones it lists (`taskContentKinds`), in its order. */
+    readonly offered: readonly HappyAgentTaskContentMadeKind[];
+}
+
+export function happyAgentTaskContentConfigRead(answer: unknown): HappyAgentTaskContentConfig {
     const config = recordOf(recordOf(answer)?.config);
-    const flags = config?.featureFlags;
-    if (!Array.isArray(flags) || !flags.includes(HAPPY_AGENT_TASK_CONTENT_FEATURE_FLAG))
-        return undefined;
-    const offered = config?.taskContentKinds;
-    if (!Array.isArray(offered)) return [];
-    return [
-        ...new Set(
-            offered.flatMap((entry) => {
-                const offer = recordOf(entry);
-                const kind = known(offer?.kind, offer?.format);
-                return kind === undefined ? [] : [kind];
-            }),
-        ),
-    ];
+    const flags: readonly unknown[] = Array.isArray(config?.featureFlags)
+        ? config.featureFlags
+        : [];
+    const shown = (Object.keys(FORMATS) as HappyAgentTaskContentKind[]).filter((kind) =>
+        flags.includes(FLAGS[kind]),
+    );
+    const listed: readonly unknown[] = Array.isArray(config?.taskContentKinds)
+        ? config.taskContentKinds
+        : [];
+    const offered = listed.flatMap((entry) => {
+        const offer = recordOf(entry);
+        const kind = known(offer?.kind, offer?.format);
+        return kind === undefined || kind === "quest" || !shown.includes(kind) ? [] : [kind];
+    });
+    return { shown, offered: [...new Set(offered)] };
 }

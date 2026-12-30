@@ -179,6 +179,37 @@ it("keeps tasks and memberships current from the realtime events", async () => {
     expect(taskIn(watch.tasks, "task_b")?.name).toBe("Beta");
 });
 
+it.each(["task.updated", "agent.updated"] as const)(
+    "shows what a task turned into from %s alone, whichever comes first",
+    async (type) => {
+        const daemon = fakeHappyAgentDaemonCreate();
+        const { agent, version } = daemon.taskSeed({ id: "task_a", joinedKey: "5" });
+        const { watch } = harnessOpen(daemon);
+        await vi.waitFor(() => expect(taskIn(watch.tasks, "task_a")).toBeDefined());
+        await vi.waitFor(() => expect(daemon.streamLiveCount()).toBe(1));
+        expect(taskIn(watch.tasks, "task_a")?.about).toBeUndefined();
+
+        const about = { kind: "quest", id: agent.id, format: 1 };
+        if (type === "task.updated")
+            daemon.eventEmit(type, {
+                taskId: "task_a",
+                previousVersion: version,
+                version: daemon.versionNext(),
+                changes: { about },
+            });
+        else
+            daemon.eventEmit(type, {
+                agentId: agent.id,
+                previousVersion: agent.version,
+                version: daemon.versionNext(),
+                changes: { about },
+            });
+        await vi.waitFor(() => expect(taskIn(watch.tasks, "task_a")?.about).toEqual(about));
+        // Nothing was read again for it.
+        expect(daemon.callCount("getTask") + daemon.callCount("getAgent")).toBe(0);
+    },
+);
+
 it("says at once what the viewer may do with a task just created, whatever its event leaves out", async () => {
     const daemon = fakeHappyAgentDaemonCreate();
     daemon.profileSet({ userId: "usrme", name: "Me" });

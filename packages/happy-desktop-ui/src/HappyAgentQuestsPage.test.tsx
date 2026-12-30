@@ -31,7 +31,13 @@ it("draws each quest as one row of one height, its owner known or not, and opens
     const root = await page({
         onQuestOpen,
         quests: [
-            { id: "a", name: "Website relaunch", imageTile: { emoji: "🚀" }, owner: OWNER },
+            {
+                id: "a",
+                taskId: "t1",
+                name: "Website relaunch",
+                imageTile: { emoji: "🚀" },
+                owner: OWNER,
+            },
             { id: "b", name: "A very long name ".repeat(12).trim() },
         ],
     });
@@ -44,8 +50,11 @@ it("draws each quest as one row of one height, its owner known or not, and opens
     expect(rows[1]!.getBoundingClientRect().right).toBeLessThanOrEqual(
         root.getBoundingClientRect().right,
     );
+    // One from a server whose quests have no chat is listed and opens nothing.
     rows[1]!.click();
-    expect(onQuestOpen).toHaveBeenCalledExactlyOnceWith("b");
+    expect(onQuestOpen).not.toHaveBeenCalled();
+    rows[0]!.click();
+    expect(onQuestOpen).toHaveBeenCalledExactlyOnceWith("a");
 });
 
 it("says what an empty list stands for, and offers a retry only after a failed read", async () => {

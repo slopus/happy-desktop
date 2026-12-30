@@ -158,7 +158,7 @@ export type AgentEnforcedCompute = Static<typeof agentEnforcedComputeSchema>;
  * takes any and shows a task of one it does not know as the plain task it is.
  */
 export const taskAboutSchema = Type.Object({
-    /** Such as `document` or `todo_list`. */
+    /** Such as `document`, `todo_list` or `quest`. */
     kind: Type.String(),
     /** The ID of the task's own agent, which its content is read and written by. */
     id: Type.String(),

@@ -142,15 +142,6 @@ export type HappyAgentRoute =
     /** Every quest agents made on a Happy Cloud server. */
     | { readonly kind: "quests"; readonly happyAgentId: string }
     /**
-     * One quest agents made on a Happy Cloud server (`features.quests`).
-     * Unrelated to a Happy Agent daemon's projects, which are groups.
-     */
-    | {
-          readonly kind: "quest";
-          readonly happyAgentId: string;
-          readonly questId: string;
-      }
-    /**
      * A link's page on one of a Happy Cloud server's computers. Being here
      * loads nothing: the page opens only once the reader has clicked the link.
      */
@@ -268,8 +259,6 @@ export function happyAgentRoutePath(route: HappyAgentRoute): string {
             return `/people/${part(route.happyAgentId)}/${part(route.userId)}`;
         case "quests":
             return `/quests/${part(route.happyAgentId)}`;
-        case "quest":
-            return `/quests/${part(route.happyAgentId)}/${part(route.questId)}`;
         case "computerLink":
             return `/computer-links/${part(route.happyAgentId)}/${part(route.computerId)}/${part(route.address)}`;
     }
@@ -426,10 +415,9 @@ export function happyAgentRoutePathParse(pathname: string): HappyAgentRoute | un
                 ? { kind: "userProfile", happyAgentId: first, userId: second }
                 : undefined;
         case "quests":
-            if (first === undefined || segments.length > 3) return undefined;
-            return second === undefined
+            return first !== undefined && segments.length === 2
                 ? { kind: "quests", happyAgentId: first }
-                : { kind: "quest", happyAgentId: first, questId: second };
+                : undefined;
         case "computer-links":
             return first && second && third && segments.length === 4
                 ? { kind: "computerLink", happyAgentId: first, computerId: second, address: third }
@@ -721,11 +709,6 @@ export function happyAgentRouteParse(value: unknown): HappyAgentRoute | undefine
         case "quests": {
             const happyAgentId = fieldOf(record, "happyAgentId");
             return happyAgentId ? { kind: "quests", happyAgentId } : undefined;
-        }
-        case "quest": {
-            const happyAgentId = fieldOf(record, "happyAgentId");
-            const questId = fieldOf(record, "questId");
-            return happyAgentId && questId ? { kind: "quest", happyAgentId, questId } : undefined;
         }
         case "computerLink": {
             const happyAgentId = fieldOf(record, "happyAgentId");

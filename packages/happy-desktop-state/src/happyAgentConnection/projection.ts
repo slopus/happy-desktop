@@ -1299,6 +1299,7 @@ export function projectTasks(
             const cached = rows?.get(task);
             if (cached !== undefined) return cached;
             const membership = membershipByTask.get(task.id);
+            const about = task.about ?? task.agent.about;
             const value: TaskGroup = {
                 id: task.id,
                 workspaceId: task.workspaceId,
@@ -1327,7 +1328,8 @@ export function projectTasks(
                       }),
                 owner: ownerOf(task),
                 ...(task.creatorAgentId == null ? {} : { agentMade: true as const }),
-                ...(task.about == null ? {} : { about: task.about }),
+                // The task and its agent both say it, and either may be told first.
+                ...(about == null ? {} : { about }),
                 // A host that predates owners leaving never says; its owners are all in.
                 ownerLeftAt: task.ownerLeftAt ?? null,
                 ...(task.avatar == null

@@ -8,6 +8,7 @@ export default translation<"ja", typeof en>()({
     newTodoListDetail: "一緒に完了する",
     untitledDocument: "無題のドキュメント",
     untitledTodoList: "無題のリスト",
+    untitledQuest: "無題のクエスト",
     titleLabel: "タイトル",
     changePicture: "画像を変更",
     viewOnly: "閲覧のみ",
@@ -34,6 +35,12 @@ export default translation<"ja", typeof en>()({
             breakDown: "最初の ToDo を手順に分けて",
             group: "ToDo を見出しごとにまとめて",
             left: "残っていることを要約して",
+        },
+        quest: {
+            emptyWrite: "このクエストについて質問したり、作業を頼んだりできます。",
+            emptyRead: "このクエストについて何でも聞いてください。",
+            steps: "このクエストを手順に分けて",
+            status: "このクエストの現状を要約して",
         },
     },
 });

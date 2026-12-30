@@ -85,7 +85,7 @@ export type HappyCloudEventType =
     | "handbook.folder.updated"
     | "handbook.folder.deleted"
     | "spaces.changed"
-    /** A Happy Cloud server's quest was made or changed (`features.quests`). */
+    /** A Happy Cloud server's quests changed, or who may read them (`features.quests`). */
     | "quests.changed"
     /** A todo of a task's todo list was made or changed (`features.documents`). */
     | "todoList.todo.created"

@@ -940,10 +940,6 @@ export default translation<"ko", typeof en>()({
         offDescription: "이 서버에서 퀘스트가 꺼져 있습니다.",
         unreadable: "서버의 퀘스트를 읽을 수 없습니다.",
         ownedBy: "소유자: {name}",
-        emptyTitle: "아직 아무것도 없습니다",
-        emptyDescription: "퀘스트는 에이전트가 만듭니다. 이 퀘스트는 아직 비어 있습니다.",
-        missingTitle: "이 퀘스트가 없습니다",
-        missingDescription: "삭제되었거나 이 서버에서 퀘스트가 꺼져 있습니다.",
     },
     stream: {
         cannotDecode: "이 앱에서 스트림 동영상을 디코딩할 수 없어요.",

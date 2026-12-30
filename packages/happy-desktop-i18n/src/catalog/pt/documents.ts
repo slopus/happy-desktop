@@ -8,6 +8,7 @@ export default translation<"pt", typeof en>()({
     newTodoListDetail: "Concluir em conjunto",
     untitledDocument: "Documento sem título",
     untitledTodoList: "Lista sem título",
+    untitledQuest: "Missão sem título",
     titleLabel: "Título",
     changePicture: "Mudar imagem",
     viewOnly: "Somente leitura",
@@ -34,6 +35,12 @@ export default translation<"pt", typeof en>()({
             breakDown: "Divida a primeira tarefa em etapas",
             group: "Agrupe as tarefas em títulos",
             left: "Resuma o que falta",
+        },
+        quest: {
+            emptyWrite: "Pergunte sobre esta missão ou peça para trabalharem nela por você.",
+            emptyRead: "Pergunte qualquer coisa sobre esta missão.",
+            steps: "Divida esta missão em etapas",
+            status: "Resuma como está esta missão",
         },
     },
 });

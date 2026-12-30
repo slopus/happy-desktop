@@ -8,6 +8,8 @@ import {
 } from "../../src/pages/taskContent/HappyAgentTaskContentPage";
 import { HappyAgentDocumentSurfacePage } from "../../src/pages/surfaces/HappyAgentDocumentSurfacePage";
 import { HappyAgentTodoSurfacePage } from "../../src/pages/surfaces/HappyAgentTodoSurfacePage";
+import { PersonOpenContext } from "../../src/PersonOpen";
+import { HappyAgentQuestCard } from "../../src/pages/quests/HappyAgentQuestCard";
 import { TaskLayout } from "../../src/TaskLayout";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 
@@ -73,6 +75,9 @@ const list = (readOnly: boolean) => (
     />
 );
 
+const LONG_NAME =
+    "Move every customer still on the old billing plan to the new one before the end of the quarter";
+
 const editable: Partial<HappyAgentTaskContentPageProps> = {
     onTitleCommit: noop,
     onPictureEdit: noop,
@@ -80,6 +85,7 @@ const editable: Partial<HappyAgentTaskContentPageProps> = {
 const KINDS = {
     document: { icon: "doc", titlePlaceholder: "Untitled document" },
     todoList: { icon: "tasks", titlePlaceholder: "Untitled list" },
+    quest: { icon: "folder", titlePlaceholder: "Untitled quest" },
 } as const;
 
 export function HappyAgentTaskContentBlueprintPage() {
@@ -88,7 +94,7 @@ export function HappyAgentTaskContentBlueprintPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="What a task holds besides its conversation, a document or a todo list, as the main content of its page: its face and name, changed in place by whoever may edit it, the task's conversation beside it, and the view-only reading of it."
+            summary="What a task holds besides its conversation, a document, a todo list or a quest, as the main content of its page: its face and name, changed in place by whoever may edit it, the task's conversation beside it, and the view-only reading of it."
             title="HappyAgentTaskContentPage"
         >
             <FullScreenSpecimen
@@ -184,6 +190,55 @@ export function HappyAgentTaskContentBlueprintPage() {
                     {document(true)}
                 </HappyAgentTaskContentPage>
             </FullScreenSpecimen>
+            <PersonOpenContext value={noop}>
+                <FullScreenSpecimen
+                    detail="A quest: its picture, name and owner in the centre, and its conversation beside it."
+                    label="Quest"
+                    number="07"
+                    screen="07-quest-1280x720"
+                    window={WIDE}
+                >
+                    <TaskLayout
+                        defaultSize={{ kind: "ratio", main: 2, side: 1 }}
+                        main={
+                            <HappyAgentTaskContentPage
+                                {...editable}
+                                {...KINDS.quest}
+                                imageTile={{ emoji: "🚀" }}
+                                title="Website relaunch"
+                            >
+                                <HappyAgentQuestCard
+                                    quest={{
+                                        name: "Website relaunch",
+                                        imageTile: { emoji: "🚀" },
+                                        owner: { userId: "user-maya", name: "Maya Okafor" },
+                                    }}
+                                />
+                            </HappyAgentTaskContentPage>
+                        }
+                        onSideCollapsedChange={noop}
+                        side={
+                            <HappyAgentTaskContentChatEmpty
+                                onSuggestionChoose={noop}
+                                suggestions={[chat.quest.steps, chat.quest.status]}
+                                suggestionsLabel={chat.suggestions}
+                                text={chat.quest.emptyWrite}
+                            />
+                        }
+                    />
+                </FullScreenSpecimen>
+                <FullScreenSpecimen
+                    detail="Without a picture it wears the folder mark, a long name wraps, and nobody owns it."
+                    label="Quest, no picture"
+                    number="08"
+                    screen="08-quest-plain-1100x640"
+                    window={WINDOW}
+                >
+                    <HappyAgentTaskContentPage {...KINDS.quest} title={LONG_NAME}>
+                        <HappyAgentQuestCard quest={{ name: LONG_NAME }} />
+                    </HappyAgentTaskContentPage>
+                </FullScreenSpecimen>
+            </PersonOpenContext>
         </ComponentPage>
     );
 }

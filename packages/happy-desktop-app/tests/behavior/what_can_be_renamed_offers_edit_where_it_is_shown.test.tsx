@@ -115,12 +115,12 @@ function avatars() {
     return { store, vaultRename };
 }
 
-function workspace(): HappyAgentWorkspaceStore {
+function workspace(taskDirectory: readonly HappyAgentTask[] = []): HappyAgentWorkspaceStore {
     const snapshot = {
         list: {
             bots: [],
             tasks: [],
-            taskDirectory: [],
+            taskDirectory,
             tasksArchived: [],
             archivedSessions: [],
             projects: { type: "ready" as const, value: [] },
@@ -179,7 +179,9 @@ function view(
         readonly local?: boolean;
         /** The server's quests, on their page. */
         readonly quests?: HappyAgentQuestsSnapshot;
-        readonly onQuestOpen?: (happyAgentId: string, questId: string) => void;
+        /** The tasks the reader may read and has not joined. */
+        readonly taskDirectory?: readonly HappyAgentTask[];
+        readonly onHappyLinkOpen?: (url: string) => void;
         readonly onQuestsOpen?: (happyAgentId: string) => void;
     } = {},
 ) {
@@ -212,9 +214,7 @@ function view(
     const space = {
         ...layout.space,
         widgets: [],
-        recents: options.quests
-            ? (["nav:quests", "quest:mine"] as const)
-            : [`vault:${VAULT}` as const],
+        recents: options.quests ? (["nav:quests"] as const) : [`vault:${VAULT}` as const],
     };
     const placed = { ...layout, space, spaces: [space] };
     const vaultSnapshot = {
@@ -277,7 +277,7 @@ function view(
                         subscribe: NONE,
                         ...DISPOSE,
                     } as unknown as HappyAgentModelStore,
-                    workspace: workspace(),
+                    workspace: workspace(options.taskDirectory),
                     surfaces,
                     entityAvatars: () => picker.store,
                     sidebarLayoutOffered: () => true,
@@ -292,7 +292,6 @@ function view(
                                   get: () => options.quests!,
                                   subscribe: NONE,
                                   questsRetry: () => undefined,
-                                  questRename: () => Promise.resolve(),
                                   ...DISPOSE,
                               }),
                               messaging: () => ({
@@ -314,7 +313,7 @@ function view(
             onFileSelect={() => undefined}
             onSettingsOpen={() => undefined}
             onSpaceOpen={() => undefined}
-            onQuestOpen={options.onQuestOpen}
+            onHappyLinkOpen={options.onHappyLinkOpen}
             onQuestsOpen={options.onQuestsOpen}
             {...(options.quests
                 ? { questsOpen: true }
@@ -600,8 +599,14 @@ it("greys Edit out on a bot whose name and picture are both the server's to keep
     expect(edit(bot({ canRename: true }))).not.toHaveProperty("disabled");
 });
 
-const quest = (id: string, name: string, ownerUserId: string | null) => ({
+const quest = (
+    id: string,
+    name: string,
+    ownerUserId: string | null,
+    taskId: string | undefined = `task_${id}`,
+) => ({
     id,
+    ...(taskId === "" ? {} : { taskId: taskId as HappyAgentTask["id"] }),
     name,
     avatar: null,
     ownerUserId,
@@ -611,9 +616,18 @@ const quest = (id: string, name: string, ownerUserId: string | null) => ({
     version: 1,
 });
 
-it("lists every quest on its page alone, where its owner edits it, and opens each", () => {
-    const onQuestOpen = vi.fn();
+it("lists every quest on its page alone, opens each on its task, and edits one as its task is", () => {
+    const onHappyLinkOpen = vi.fn();
     const onQuestsOpen = vi.fn();
+    const task = (id: string, name: string, canEdit: boolean) =>
+        ({
+            id: `task_${id}`,
+            workspaceId: `ws_${id}`,
+            name,
+            conversation: { id, activity: "idle" },
+            subtasks: [],
+            canEdit,
+        }) as unknown as HappyAgentTask;
     view({
         quests: {
             enabled: true,
@@ -621,17 +635,19 @@ it("lists every quest on its page alone, where its owner edits it, and opens eac
             quests: [
                 quest("theirs", "Hiring", "usrtheo"),
                 quest("mine", "Relaunch", "usrme"),
-                quest("nobodys", "Planning", null),
+                // From a server whose quests have no chat yet.
+                quest("early", "Planning", null, ""),
             ],
         },
-        onQuestOpen,
+        // Neither joined; whether they may be edited is not who owns them.
+        taskDirectory: [task("theirs", "Hiring", true), task("mine", "Relaunch", false)],
+        onHappyLinkOpen,
         onQuestsOpen,
     });
-    // The sidebar holds the page as one row, and only the quest kept there as a tab.
     const sidebar = [
         ...document.querySelectorAll<HTMLElement>('[data-happy-desktop-ui="sidebar-item"]'),
     ].map((item) => item.dataset.itemId);
-    expect(sidebar.filter((id) => id?.startsWith("quest"))).toEqual(["quests", "quest:mine"]);
+    expect(sidebar.filter((id) => id?.startsWith("quest"))).toEqual(["quests"]);
     fireEvent.click(document.querySelector('[data-item-id="quests"]')!);
     expect(onQuestsOpen).toHaveBeenCalledExactlyOnceWith("cloud");
 
@@ -647,16 +663,24 @@ it("lists every quest on its page alone, where its owner edits it, and opens eac
         ["Relaunch", "Maya Okafor"],
         ["Planning", ""],
     ]);
+    fireEvent.click(rows[2]!);
+    expect(onHappyLinkOpen).not.toHaveBeenCalled();
     fireEvent.click(rows[0]!);
-    expect(onQuestOpen).toHaveBeenCalledExactlyOnceWith("cloud", "theirs");
-    for (const row of [rows[0]!, rows[2]!]) {
-        fireEvent.contextMenu(row);
-        expect(document.querySelector('[data-testid="entity-edit-menu"]')).toBeNull();
-    }
+    expect(onHappyLinkOpen).toHaveBeenCalledExactlyOnceWith("happy://agents/theirs");
+
+    const menu = () => document.querySelector('[data-testid="entity-edit-menu"]');
+    const editItem = () => menu()!.querySelector<HTMLButtonElement>('[data-item-id="edit"]')!;
+    const disabled = () => editItem().getAttribute("aria-disabled") ?? String(editItem().disabled);
+    fireEvent.contextMenu(rows[2]!);
+    expect(menu()).toBeNull();
     fireEvent.contextMenu(rows[1]!);
+    expect(disabled()).toBe("true");
+    fireEvent.click(document.querySelector('[data-happy-desktop-ui="context-menu-backdrop"]')!);
+    fireEvent.contextMenu(rows[0]!);
+    expect(disabled()).toBe("false");
     editChoose();
     expect(pickers()).toHaveLength(1);
-    expect(pickers()[0]!.querySelector("input")!.value).toBe("Relaunch");
+    expect(pickers()[0]!.querySelector("input")!.value).toBe("Hiring");
 });
 
 it("draws no Quests entry and an address that says so where quests are off", () => {

@@ -9,6 +9,7 @@ import type { UserError } from "../types.js";
 import {
     happyAgentTaskContentConfigRead,
     type HappyAgentTaskContentKind,
+    type HappyAgentTaskContentMadeKind,
 } from "./taskContentRead.js";
 import { taskDocumentStoreCreate } from "./taskDocument.js";
 import { taskTodoListStoreCreate } from "./taskTodoList.js";
@@ -18,14 +19,14 @@ const GONE_SETTLE_MS = 15_000;
 
 export interface HappyAgentTaskContentsSnapshot {
     /**
-     * Whether the server shows content (its `documents` flag). False until it
-     * says so, and whenever it stops: then a task with content is a plain task.
+     * The kinds the server shows, each by its own flag. None until it says so;
+     * a task of a kind that is not among them is a plain task.
      */
-    readonly enabled: boolean;
+    readonly shown: readonly HappyAgentTaskContentKind[];
     /** True until the first answer. */
     readonly loading: boolean;
-    /** What it offers to make, in its order, of the kinds this app can show. */
-    readonly offered: readonly HappyAgentTaskContentKind[];
+    /** What it offers a person to make, in its order, of the kinds this app can. */
+    readonly offered: readonly HappyAgentTaskContentMadeKind[];
     /** By agent ID, what the reader wrote that the server would not take, to be copied. */
     readonly unsaved: ReadonlyMap<string, string>;
     /** By agent ID, why a change with no words of its own was undone. */
@@ -42,7 +43,7 @@ export interface HappyAgentTaskContentsSnapshot {
 }
 
 /**
- * What the tasks of one Happy Cloud server hold. Subscribing follows its flag.
+ * What the tasks of one Happy Cloud server hold. Subscribing follows its flags.
  * Each content store is named by its task's agent, opens nothing until it is
  * subscribed to, and is kept for the life of the connection, so a change is
  * still sent after the reader moved on.
@@ -85,7 +86,7 @@ export function happyAgentTaskContentsCreate(deps: {
     readonly configFollow: (listener: (config: DaemonConfig) => void) => () => void;
 }): { readonly store: HappyAgentTaskContents; readonly writer: HappyAgentTaskContentsWriter } {
     const state = createStore<HappyAgentTaskContentsSnapshot>()(() => ({
-        enabled: false,
+        shown: [],
         loading: true,
         offered: [],
         unsaved: new Map(),
@@ -149,16 +150,15 @@ export function happyAgentTaskContentsCreate(deps: {
 
     let unsubscribeConfig: (() => void) | undefined;
     const configChanged = (config: DaemonConfig) => {
-        const offered = happyAgentTaskContentConfigRead({ config });
+        const { shown, offered } = happyAgentTaskContentConfigRead({ config });
         const current = state.getState();
-        const next = offered ?? [];
         if (
             !current.loading &&
-            current.enabled === (offered !== undefined) &&
-            next.join() === current.offered.join()
+            shown.join() === current.shown.join() &&
+            offered.join() === current.offered.join()
         )
             return;
-        state.setState({ enabled: offered !== undefined, loading: false, offered: next });
+        state.setState({ shown, loading: false, offered });
     };
     const stop = () => {
         unsubscribeConfig?.();

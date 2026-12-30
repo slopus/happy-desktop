@@ -29,7 +29,6 @@ import type {
     MessageReferences,
     MessageReferenceView,
 } from "happy-desktop-ui";
-import type { QuestReferences } from "./questsContext";
 
 const TITLES_EMPTY: HappyAgentArtifactTitlesSnapshot = new Map();
 
@@ -381,6 +380,11 @@ function agentFetchedView(
     return { type: "link", label: agent.title || t().app.references.untitledAgent, busy: false };
 }
 
+/** A quest is its own task's agent, by the same ID, so a link to one is a link to that agent. */
+function questAgent(reference: HappyReference): HappyReference {
+    return reference.kind === "quest" ? { ...reference, kind: "agent" } : reference;
+}
+
 function entityOf(
     reference: HappyReference,
     entities: MessageReferenceEntities,
@@ -447,11 +451,6 @@ export function messageReferencesCreate(input: {
      * It opens through `onMessageLinkOpen`.
      */
     readonly channelNames?: ReadonlyMap<string, string>;
-    /**
-     * The quests of the Happy Cloud server on screen, which a quest
-     * reference names; absent, every one stays inert.
-     */
-    readonly quests?: QuestReferences;
 }): MessageReferences {
     const peopleNames = input.people?.get();
     const agentTitles = input.agentTitles?.get();
@@ -469,7 +468,8 @@ export function messageReferencesCreate(input: {
                           ? artifactPreviewOf(reference, input.titles, input.titlesStore)
                           : undefined,
               }),
-        view(reference) {
+        view(named) {
+            const reference = questAgent(named);
             if (reference.kind === "user") {
                 // A person is named, not opened: a teammate as their tag, in
                 // the name their profile carries now.
@@ -518,15 +518,6 @@ export function messageReferencesCreate(input: {
                         : {}),
                 };
             }
-            if (reference.kind === "quest" && input.quests) {
-                const name = input.quests.names.get(reference.id);
-                if (name === undefined) return inert(reference);
-                return {
-                    type: "link",
-                    label: name.trim() || t().app.quests.quest,
-                    busy: false,
-                };
-            }
             if (reference.kind === "artifact")
                 return input.onArtifactOpen === undefined
                     ? inert(reference)
@@ -548,7 +539,8 @@ export function messageReferencesCreate(input: {
                 busy: entity.busy,
             };
         },
-        open(reference) {
+        open(named) {
+            const reference = questAgent(named);
             if (reference.kind === "user") {
                 input.onUserOpen?.(reference.id);
                 return;
@@ -570,10 +562,6 @@ export function messageReferencesCreate(input: {
             }
             if (reference.kind === "artifact") {
                 input.onArtifactOpen?.(reference.id as HappyAgentArtifactId, reference.version);
-                return;
-            }
-            if (reference.kind === "quest" && input.quests) {
-                if (input.quests.names.has(reference.id)) input.quests.open(reference.id);
                 return;
             }
             const entity = entityOf(reference, input.entities);

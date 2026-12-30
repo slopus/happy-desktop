@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, MouseEvent } from "react";
 import { t } from "happy-desktop-i18n";
 import { Avatar } from "../../Avatar";
 import { Banner } from "../../Banner";
@@ -6,11 +6,13 @@ import { EmptyState } from "../../EmptyState";
 import { EntityEditMenu } from "../../EntityEdit";
 import { PanelHeader } from "../../PanelHeader";
 import { ScrollArea } from "../../Scrollbar";
-import type { HappyAgentQuestView } from "./HappyAgentQuestPage";
+import type { HappyAgentQuestView } from "./HappyAgentQuestCard";
 
 /** One quest in the list. */
 export interface HappyAgentQuestsPageEntry extends HappyAgentQuestView {
     readonly id: string;
+    /** The task it is, which edits it; absent for one from an older server, which opens nothing. */
+    readonly taskId?: string;
 }
 
 export interface HappyAgentQuestsPageProps {
@@ -31,7 +33,8 @@ export interface HappyAgentQuestsPageProps {
 /**
  * HappyAgentQuestsPage — every quest on a Happy Cloud server, a row each: its
  * face, its name, and who owns it. Agents make quests, so nothing here makes
- * one; the reader's own offer Edit in their context menu, as anywhere else.
+ * one; one the reader may change offers Edit in its context menu, as its task
+ * does anywhere else.
  * The rows are the Files page's list, on the same reading column.
  */
 export function HappyAgentQuestsPage(props: HappyAgentQuestsPageProps) {
@@ -113,37 +116,38 @@ export function HappyAgentQuestsPage(props: HappyAgentQuestsPageProps) {
 function QuestRow(props: { quest: HappyAgentQuestsPageEntry; onOpen: () => void }) {
     const { quest } = props;
     const owner = quest.owner?.name;
+    const row = (onContextMenu?: (event: MouseEvent<HTMLElement>) => void) => (
+        <button
+            className="happy-files__vault"
+            data-quest-id={quest.id}
+            {...(quest.taskId === undefined ? {} : { onClick: props.onOpen })}
+            {...(onContextMenu ? { onContextMenu } : {})}
+            title={owner === undefined ? quest.name : `${quest.name}\n${owner}`}
+            type="button"
+        >
+            <Avatar
+                aria-hidden="true"
+                {...(quest.imageUrl ? { imageUrl: quest.imageUrl } : {})}
+                {...(quest.imageTile ? { imageTile: quest.imageTile } : {})}
+                {...(quest.imageUrl || quest.imageTile ? {} : { icon: "folder" as const })}
+                initials=""
+                size="sm"
+                type="agent"
+            />
+            <span className="happy-files__vault-text">
+                <span className="happy-files__vault-name">{quest.name}</span>
+                {/* Held at its height until the owner is known. */}
+                <span className="happy-files__vault-contents">{owner}</span>
+            </span>
+        </button>
+    );
     return (
         <div className="happy-files__item" role="listitem">
-            <EntityEditMenu subject={{ kind: "quest", id: quest.id }}>
-                {(onContextMenu) => (
-                    <button
-                        className="happy-files__vault"
-                        data-quest-id={quest.id}
-                        onClick={props.onOpen}
-                        onContextMenu={onContextMenu}
-                        title={owner === undefined ? quest.name : `${quest.name}\n${owner}`}
-                        type="button"
-                    >
-                        <Avatar
-                            aria-hidden="true"
-                            {...(quest.imageUrl ? { imageUrl: quest.imageUrl } : {})}
-                            {...(quest.imageTile ? { imageTile: quest.imageTile } : {})}
-                            {...(quest.imageUrl || quest.imageTile
-                                ? {}
-                                : { icon: "folder" as const })}
-                            initials=""
-                            size="sm"
-                            type="agent"
-                        />
-                        <span className="happy-files__vault-text">
-                            <span className="happy-files__vault-name">{quest.name}</span>
-                            {/* Held at its height until the owner is known. */}
-                            <span className="happy-files__vault-contents">{owner}</span>
-                        </span>
-                    </button>
-                )}
-            </EntityEditMenu>
+            {quest.taskId === undefined ? (
+                row()
+            ) : (
+                <EntityEditMenu subject={{ kind: "task", id: quest.taskId }}>{row}</EntityEditMenu>
+            )}
         </div>
     );
 }

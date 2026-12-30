@@ -1043,10 +1043,6 @@ export default translation<"pl", typeof en>()({
         offDescription: "Misje są wyłączone na tym serwerze.",
         unreadable: "Nie udało się odczytać misji serwera.",
         ownedBy: "Właściciel: {name}",
-        emptyTitle: "Jeszcze nic tu nie ma",
-        emptyDescription: "Misje tworzą agenci. Ta jest na razie pusta.",
-        missingTitle: "Tej misji tu nie ma",
-        missingDescription: "Mogła zostać usunięta albo misje są wyłączone na tym serwerze.",
     },
     stream: {
         cannotDecode: "Ta aplikacja nie może zdekodować wideo strumienia.",

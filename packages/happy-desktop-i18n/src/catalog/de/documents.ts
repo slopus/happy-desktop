@@ -8,6 +8,7 @@ export default translation<"de", typeof en>()({
     newTodoListDetail: "Gemeinsam abhaken",
     untitledDocument: "Unbenanntes Dokument",
     untitledTodoList: "Unbenannte Liste",
+    untitledQuest: "Unbenannte Quest",
     titleLabel: "Titel",
     changePicture: "Bild ändern",
     viewOnly: "Nur ansehen",
@@ -35,6 +36,12 @@ export default translation<"de", typeof en>()({
             breakDown: "Zerlege das erste To-do in Schritte",
             group: "Ordne die To-dos unter Überschriften",
             left: "Fasse zusammen, was noch offen ist",
+        },
+        quest: {
+            emptyWrite: "Frag etwas zu dieser Quest oder lass daran für dich arbeiten.",
+            emptyRead: "Frag alles zu dieser Quest.",
+            steps: "Zerlege diese Quest in Schritte",
+            status: "Fasse zusammen, wie es um diese Quest steht",
         },
     },
 });

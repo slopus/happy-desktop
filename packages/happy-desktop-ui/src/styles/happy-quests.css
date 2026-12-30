@@ -1,82 +1,55 @@
 /*
- * A quest on a Happy Cloud server: its header band, then an empty body.
- * The band is the shared PanelHeader, so its height, inset and drag contract
- * are a chat header's; these rules only lay out what it carries.
+ * What a quest shows in the centre of its tab: its picture, its name and who
+ * owns it. The header over it and the conversation beside it are those of any
+ * task that holds something (happy-task-content.css).
  */
 
-.happy-quest {
+.happy-quest-card {
     display: flex;
     flex: 1 1 0%;
     flex-direction: column;
     min-width: 0;
     min-height: 0;
-    width: 100%;
-    background: var(--surface);
+    overflow: auto;
     color: var(--text);
     font-family: var(--happy-font-ui);
     font-synthesis: none;
+    text-align: center;
 }
 
-/* Measured so a narrow band can drop who owns the quest. */
-.happy-quest__header {
-    container-type: inline-size;
-}
-
-/* Its face, name and owner share one lane, centred in the band. */
-.happy-quest__lead {
+/* In the middle while it fits, and from its top once it is taller than the room. */
+.happy-quest-card__body {
     display: flex;
-    flex: 0 1 auto;
+    flex: 0 0 auto;
+    flex-direction: column;
     align-items: center;
-    gap: 8px;
-    min-width: 0;
-}
-
-.happy-quest__title {
-    flex: 0 1 auto;
-    min-width: 0;
-    margin: 0;
-    overflow: hidden;
-    color: var(--text);
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 20px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.happy-quest__dot {
-    flex: none;
-    width: 3px;
-    height: 3px;
-    border-radius: var(--happy-radius-pill);
-    background: var(--text-secondary);
-}
-
-/* Secondary to the name, so it gives up its width first. */
-.happy-quest__owner {
-    flex: 0 4 auto;
-    min-width: 0;
-    overflow: hidden;
-    color: var(--text-secondary);
-    font-size: 12px;
-    font-weight: 400;
-    line-height: 16px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.happy-quest__body {
-    display: flex;
-    flex: 1 1 auto;
-    align-items: center;
-    justify-content: center;
-    min-height: 0;
+    gap: 4px;
+    box-sizing: border-box;
+    max-width: 100%;
+    margin: auto;
     padding: 24px;
 }
 
-@container (max-width: 479px) {
-    .happy-quest__dot,
-    .happy-quest__owner {
-        display: none;
-    }
+.happy-quest-card__name {
+    max-width: min(480px, 100%);
+    margin: 12px 0 0;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 28px;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+}
+
+.happy-quest-card__name[data-placeholder] {
+    color: var(--text-secondary);
+}
+
+.happy-quest-card__owner {
+    max-width: 100%;
+    min-height: 20px;
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 20px;
+    overflow-wrap: anywhere;
 }

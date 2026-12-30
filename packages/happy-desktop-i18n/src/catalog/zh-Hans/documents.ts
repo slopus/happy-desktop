@@ -8,6 +8,7 @@ export default translation<"zh-Hans", typeof en>()({
     newTodoListDetail: "一起完成",
     untitledDocument: "未命名文档",
     untitledTodoList: "未命名列表",
+    untitledQuest: "未命名征程",
     titleLabel: "标题",
     changePicture: "更改图片",
     viewOnly: "仅可查看",
@@ -34,6 +35,12 @@ export default translation<"zh-Hans", typeof en>()({
             breakDown: "把第一个待办拆分成步骤",
             group: "把待办按标题分组",
             left: "总结还剩哪些事",
+        },
+        quest: {
+            emptyWrite: "询问有关此征程的问题，或让它替你推进。",
+            emptyRead: "询问有关此征程的任何问题。",
+            steps: "把这个征程拆分成步骤",
+            status: "总结这个征程的进展",
         },
     },
 });

@@ -15,15 +15,22 @@ const MAYA = { userId: "user-maya", name: "Maya Okafor" };
 const THEO = { userId: "user-theo", name: "Theo Lindqvist" };
 
 const QUESTS: readonly HappyAgentQuestsPageEntry[] = [
-    { id: "relaunch", name: "Website relaunch", imageTile: { emoji: "🚀" }, owner: MAYA },
-    { id: "planning", name: "Quarterly planning", owner: THEO },
+    {
+        id: "relaunch",
+        taskId: "relaunch",
+        name: "Website relaunch",
+        imageTile: { emoji: "🚀" },
+        owner: MAYA,
+    },
+    { id: "planning", taskId: "planning", name: "Quarterly planning", owner: THEO },
     {
         id: "long",
+        taskId: "long",
         name: "Move every customer still on the old billing plan to the new one before the end of the quarter, and write to each of them",
         imageTile: { emoji: "🧪" },
         owner: THEO,
     },
-    { id: "unknown", name: "Hiring", imageTile: { emoji: "🌱" } },
+    { id: "unknown", taskId: "unknown", name: "Hiring", imageTile: { emoji: "🌱" } },
 ];
 
 function Page(props: Partial<ComponentProps<typeof HappyAgentQuestsPage>>) {
@@ -43,7 +50,7 @@ export function HappyAgentQuestsBlueprintPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="Every quest on a Happy Cloud server, newest first: a row each with its face, its name and who owns it, opening the quest's own page. Agents make quests, so the page makes, searches and reorders nothing."
+            summary="Every quest on a Happy Cloud server, newest first: a row each with its face, its name and who owns it, opening the quest's own tab. Agents make quests, so the page makes, searches and reorders nothing."
             title="HappyAgentQuestsPage"
         >
             <FullScreenSpecimen
