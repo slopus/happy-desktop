@@ -814,7 +814,7 @@ export default translation<"zh-Hans", typeof en>()({
         whyProfile: "让你的团队知道在和谁合作。",
         whyComputer: "智能体在你的真实项目中工作，你离开时也会继续。",
         whyThisComputer:
-            "智能体会在这里工作：打开你的项目并运行代码。Happy 也能借此找到你已在使用的 AI 账户和 git 登录。只有你和你的智能体可以使用它。",
+            "你的代码会检出到这里并在这里处理：智能体在这台电脑上打开你的项目并运行命令。只有你和你的智能体可以使用它。之后可以随时添加远程电脑。",
         whyMobileApp: "随时随地批准、回复和审阅。",
         whyNotifications: "可选",
         whyInference: "使用你已付费的套餐，Happy 不必成为又一项订阅。",

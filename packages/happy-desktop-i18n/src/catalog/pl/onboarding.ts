@@ -861,7 +861,7 @@ export default translation<"pl", typeof en>()({
         whyComputer:
             "Agenci pracują w Twoich prawdziwych projektach i działają dalej pod Twoją nieobecność.",
         whyThisComputer:
-            "To tutaj pracują Twoi agenci: otwierają Twoje projekty i uruchamiają kod. Dzięki temu Happy znajdzie też konta AI i logowania git, których już używasz. Możecie z niego korzystać tylko Ty i Twoi agenci.",
+            "Twój kod jest pobierany i edytowany tutaj: agenci otwierają projekty i uruchamiają polecenia na tym komputerze. Korzystacie z niego tylko Ty i Twoi agenci. Zdalne komputery dodasz w każdej chwili.",
         whyMobileApp: "Zatwierdzaj, odpowiadaj i przeglądaj z dowolnego miejsca.",
         whyNotifications: "Opcjonalne",
         whyInference: "Użyj planu, za który już płacisz, aby Happy nie było kolejną subskrypcją.",

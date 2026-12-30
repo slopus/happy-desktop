@@ -146,6 +146,11 @@ export type CloudOnboardingView =
           readonly required: boolean;
           /** The team already has a shared computer the reader's agents may use. */
           readonly shared: boolean;
+          /**
+           * The chat's card: this computer is connected, and the look for the
+           * sign-ins on it was asked for, which Happy asks access for first.
+           */
+          readonly asking?: true;
       } & Omit<CloudOnboardingComputerBodyProps, "serverName">)
     | {
           readonly kind: "teammates";
@@ -385,7 +390,7 @@ export function cloudOnboardingStepPage(
                 body: <CloudOnboardingToolsBody {...view} />,
             };
         case "computer": {
-            const { kind: _kind, required, shared, ...body } = view;
+            const { kind: _kind, required, shared, asking: _asking, ...body } = view;
             return {
                 ...cloudOnboardingComputerCopy({
                     reader: view.reader,

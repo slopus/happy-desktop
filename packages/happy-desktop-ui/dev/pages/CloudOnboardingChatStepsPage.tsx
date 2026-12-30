@@ -80,6 +80,7 @@ const computer = (
     hostOs: ComputerView["hostOs"],
     progress: NonNullable<ComputerView["progress"]>,
     step: Partial<CloudOnboardingChatStepProps> = {},
+    view: Partial<ComputerView> = {},
 ): CloudOnboardingChatMessage =>
     agent(id, "", {
         id,
@@ -96,6 +97,7 @@ const computer = (
             progress,
             onUse: noop,
             onRemote: noop,
+            ...view,
         },
         later: { onSelect: noop },
         ...step,
@@ -109,6 +111,8 @@ const COMPUTER_STATES: readonly CloudOnboardingChatMessage[] = [
         kind: "failed",
         reason: "This server isn’t reachable right now.",
     }),
+    // Connected: the look for sign-ins was asked for, and Happy asks for access.
+    computer("mac-asking", "mac", { kind: "connected" }, {}, { asking: true }),
     computer("mac-counting", "mac", { kind: "connected" }),
     computer("mac-moving", "mac", { kind: "connected" }, { complete: true }),
     computer(
@@ -123,6 +127,27 @@ const COMPUTER_STATES: readonly CloudOnboardingChatMessage[] = [
         { kind: "idle" },
         { result: { outcome: "skipped", label: "Skipped" } },
     ),
+    // The agent's own words for the card, and for its button and Skip.
+    computer(
+        "mac-agent-words",
+        "mac",
+        { kind: "idle" },
+        {
+            copy: {
+                title: "Your code stays on this Mac",
+                body: "Happy checks your repositories out here and your agents work on them on this Mac, in the background. Nothing is shared with teammates. You can add remote computers later, in Settings.",
+                primaryLabel: "Got it",
+                skipLabel: "Not now",
+            },
+        },
+    ),
+    // Before the chat's server is connected in this window: nothing to press yet.
+    agent("mac-waiting", "", {
+        id: "mac-waiting",
+        kind: "computer",
+        thisComputer: "mac",
+        later: { onSelect: noop },
+    }),
     computer("linux-idle", "linux", { kind: "idle" }),
     computer("windows-idle", "windows", { kind: "idle" }),
     computer(
@@ -440,7 +465,7 @@ const CODE_STATES: readonly CloudOnboardingChatMessage[] = [
 ];
 
 const COMPUTER_DETAIL =
-    "this Mac: to connect, connecting, failed, connected and not counted yet, counted, done, skipped; this Linux computer; a Windows PC, which is only paired";
+    "this Mac: the explanation with Continue and Skip, connecting, failed, connected and asking for access, connected and not counted yet, counted, done, skipped, in the agent's words, waiting for its server; this Linux computer; a Windows PC, which is only paired · 556 × 208";
 
 const SPECIMENS: readonly {
     readonly screen: string;
@@ -456,7 +481,7 @@ const SPECIMENS: readonly {
         detail: COMPUTER_DETAIL,
         mode,
         messages: COMPUTER_STATES,
-        height: 2900,
+        height: 6500,
     })),
     ...(["light", "dark"] as const).map((mode) => ({
         screen: `steps-ai-${mode}`,

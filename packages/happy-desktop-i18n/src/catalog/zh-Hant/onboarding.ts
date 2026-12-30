@@ -815,7 +815,7 @@ export default translation<"zh-Hant", typeof en>()({
         whyProfile: "讓你的團隊知道在和誰合作。",
         whyComputer: "代理程式在你真正的專案中工作，你離開時也會繼續。",
         whyThisComputer:
-            "代理程式會在這裡工作：開啟你的專案並執行程式碼。Happy 也能藉此找到你已在使用的 AI 帳號和 git 登入。只有你和你的代理程式可以使用它。",
+            "你的程式碼會簽出到這裡並在這裡處理：代理程式會在這台電腦上開啟你的專案並執行指令。只有你和你的代理程式可以使用它。之後可以隨時加入遠端電腦。",
         whyMobileApp: "隨時隨地核准、回覆和審閱。",
         whyNotifications: "可選",
         whyInference: "使用你已付費的方案，Happy 不必成為另一項訂閱。",

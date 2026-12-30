@@ -359,8 +359,13 @@ function useAppCloudOnboardingStep(
     const computer = useStepStore(computerStore);
     const thisComputerStore = computerStore?.thisComputer;
     const thisComputer = useStepStore(thisComputerStore);
+    // The chat's card about this computer asks for the look itself, as soon as
+    // Continue has connected it, so Happy asks for access while the card that
+    // said why is still there.
+    const agrees =
+        gate?.kind === "computer" && input?.chat === true && thisComputerStore?.works === true;
     const discoveryStore =
-        gate?.kind === "inference" && !computer?.remote && readerActs(flow?.stance)
+        (gate?.kind === "inference" || agrees) && !computer?.remote && readerActs(flow?.stance)
             ? thisComputerStore?.discovery
             : undefined;
     const discovery = useStepStore(discoveryStore);
@@ -373,6 +378,8 @@ function useAppCloudOnboardingStep(
     // The chat's AI card looks at this computer by itself, once it is connected:
     // once, never over a sign-in under way, and never for a card that is done.
     // Its message already waited for that look (`cardLook`), where it could run.
+    // The card about this computer asks for that same look first, once its
+    // Continue has connected it; the AI card then finds it asked for.
     const looks =
         input.chat &&
         discoveryStore &&
@@ -626,6 +633,14 @@ function useAppCloudOnboardingStep(
                             computers: [],
                             progress,
                             ...(thisComputerStore.withoutSandbox ? { withoutSandbox: true } : {}),
+                            // The look was asked for, and Happy asks for access before it runs.
+                            ...(thisComputer.state.kind === "connected" &&
+                            discovery &&
+                            (discovery.sending === "search" ||
+                                discovery.status === "waiting" ||
+                                discovery.status === "running")
+                                ? { asking: true as const }
+                                : {}),
                             onUse: store.computer.thisComputerUse,
                             onRemote: () => store.computer.remoteUpdate(true),
                         },
@@ -1028,7 +1043,8 @@ export function AppCloudOnboardingChatCard(props: {
         [onboarding, props.gate],
     );
     // The AI or code card looks at this computer once it can be seen, and only while it
-    // still can: a card that goes first takes the look with it.
+    // still can: a card that goes first takes the look with it. The card about
+    // this computer does the same once its Continue has connected it.
     const look = step?.look;
     const looked = useCallback(
         (node: HTMLElement | null) => {

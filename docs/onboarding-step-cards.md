@@ -29,8 +29,9 @@ uncovers them; the chat's box follows it, and the chat scrolls on just far
 enough to keep the card's foot in sight. Once found, they stay to the end of
 the card's life, so the card grows once.
 
-"Connect this Mac" has no rows: its words say why, in full, in a band of 60px
-that holds three lines (`whyFull`). It is 208px in every state.
+"Connect this Mac" has no rows: its words say that the code is checked out and
+worked on here and that remote computers can be added later, in full, in a
+band of 60px that holds three lines (`whyFull`). It is 208px in every state.
 
 **The status line always says something.** It stands over the buttons, so an
 empty one would be a gap, and one that opened only when it had something to
@@ -136,7 +137,7 @@ and the phone app the server then writes the result into the chat by itself;
 for the other steps the app sends it (`installed`), hidden, as soon as it sees
 the gate done. The agent's next message follows. So a card does not ask for
 Continue: once its gate is done (`complete`) it says "Moving on…" and then
-becomes the done card. The step's own primary (Use this Mac,
+becomes the done card. The step's own primary (Continue on "Connect this Mac", Use this PC,
 Show command, Invite people, Add credit) keeps the 168px box.
 
 **The AI card and the code card end with Continue** (`happyAgentOnboardingGateStands`,
@@ -184,9 +185,29 @@ for next by the time that card is drawn.
 ### Connecting this computer first
 
 On a Mac or Linux, where the app connects the computer itself, the computer
-step comes before the AI step and says what connecting is for: "Connect this
-Mac" ("Connect this computer" on Linux). On Windows, where agents cannot work
-yet, and in a shell without the runner, it is "Pair your computer", as before.
+step comes before the AI step: "Connect this Mac" ("Connect this computer" on
+Linux). On Windows, where agents cannot work yet, and in a shell without the
+runner, it is "Pair your computer", as before.
+
+**The card is an explanation to agree to** (Kirill, 2026-12-30). It says, in
+the agent's words (`title`, `body`) or the app's, that the code is checked out
+and worked on on this computer and that remote computers can be added later.
+It has one way on, Continue (the agent's `primary_label` where it gives one),
+and Skip. It offers no other machine: "Connect Server" and its command are
+gone from this card, and stay on "Pair your computer".
+
+Continue connects this computer. As soon as it is connected, and while the
+card is still open, the card asks for the look for the sign-ins on it
+(`searchOnce`, the AI card's own first look, asked for here first), so the
+computer access sheet comes up over the card that said why. The status line
+then says "Allow access if Happy asks." (`asking` on the card's view). The
+step is done when the server counts the computer linked, which does not wait
+for the sheet: the card says "Moving on…" and the chat goes on behind it. The
+AI card that follows finds the look asked for and shows how it stands.
+
+A shell from 2026.12.7-preview.25 on answers the sheet for that look by itself
+for an hour after it connects the computer (`setupAllow` in the host), so
+there the look runs with no sheet. Only the host can change that.
 
 A server counted the step done as soon as the app read the chat, so nobody was
 asked. One that knows better says `linked` on the gate. The app then tells it,
@@ -212,7 +233,10 @@ The AI card's first row, "Find AI sign-ins on this computer", is the one place
 for the look, in every state; what it found is listed under it, and ChatGPT's
 and Claude's own sign-in come after.
 
-**The first look starts by itself** (`searchOnce`), before the card's message is
+The card about this computer asks for the first look itself, once its Continue
+has connected it ("Connecting this computer first"). Where it did not, because
+the computer was connected another way or the card went first, **the first
+look starts by itself** (`searchOnce`), before the card's message is
 shown ("The message waits for its card's look"), or else when all of these hold: the
 card is live, drawn and in a window that shows (`cloudOnboardingChatCardShown`),
 this computer is connected, the step is not done, and no sign-in is under way.
@@ -220,7 +244,7 @@ Where the computer is not connected the row offers Connect, and the look starts
 once it is, if the card is still there. It starts once for a computer: not on a
 new render or card, not after a denial or a failure, and not where the server
 already has a look to show. After that a look starts only when the person
-presses the row's button. Connecting a computer never starts one by itself, and
+presses the row's button. Connecting a computer from the AI card never starts one by itself, and
 none starts once the card is gone.
 
 A look is what may bring up the computer access sheet, moments after the card
@@ -326,7 +350,7 @@ parsed for it.
 
 | Step                    | Rows                                                                                                                                                                                                                                    | Primary                                 | Secondary                | Over the chat                          |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------ | -------------------------------------- |
-| Connect this Mac        | none: what connecting is for, in full. On a Mac or Linux whose app connects it itself                                                                                                                                                   | Use this Mac / Try again                | Connect Server, bordered | The command for another machine        |
+| Connect this Mac        | none: that the code is checked out and worked on here, and that remote computers can be added later, in full. On a Mac or Linux whose app connects it itself                                                                            | Continue / Try again                    |                          | none                                   |
 | Pair your computer      | 1: this computer, or the machine joined by command                                                                                                                                                                                      | Use this Mac / Try again / Show command | Connect Server, bordered | The command for another machine        |
 | Connect your AI         | 5, and one for each sign-in found: Find AI sign-ins on this computer, and what it found under it; then ChatGPT, Claude (their own sign-in), Something else, Happy credits, the agent's focus (the AI they said) first, none highlighted | none: each row acts                     |                          | Other providers; a provider's own form |
 | Connect your code       | 2, and one more where the GitHub CLI is signed in: GitHub, its quick start under it, GitLab, the agent's focus first, none highlighted                                                                                                  | none: each row acts                     |                          | none                                   |
@@ -339,7 +363,8 @@ then Not now and, at the right, Add a card or Add credit at the same width
 (168px each). Not now is these cards' Skip, in the agent's words where it gives
 some. The card is 440px wide in every state.
 
-Every open card but the computer's and the AI's has Skip, on every step
+Every open card but "Pair your computer" and the AI's has Skip ("Connect this
+Mac" has it), on every step
 whatever it requires, except that the code card's asks first in a dialog, and
 gives its place to Continue once something is connected. It is there from the
 card's first frame: it comes from the chat alone, never from the step's gate,

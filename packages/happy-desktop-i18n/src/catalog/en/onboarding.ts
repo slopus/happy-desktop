@@ -826,7 +826,7 @@ export default source({
         whyProfile: "So your team knows who they are working with.",
         whyComputer: "Agents work in your real projects and keep going while you’re away.",
         whyThisComputer:
-            "This is where your agents work: they open your projects and run code here. It also lets Happy find the AI accounts and git sign-ins you already use. Only you and your agents can use it.",
+            "Your code is checked out and worked on here: agents open your projects and run commands on this computer. Only you and your agents use it. You can add remote computers any time.",
         whyMobileApp: "Approve, answer and review from anywhere.",
         whyNotifications: "Optional",
         whyInference: "Use a plan you already pay for, so Happy isn’t another subscription.",

@@ -135,8 +135,9 @@ export interface CloudOnboardingChatStepProps {
     readonly action?: SetupPageAction;
     /**
      * Skip: leaving the step for later, from the moment the card is drawn,
-     * whether or not the step is required. The computer card has none, the AI
-     * card has Happy credits in its place, and the code card asks first.
+     * whether or not the step is required. The AI card has Happy credits in
+     * its place, the code card asks first, and a computer card that is not
+     * about this computer has "Connect Server" instead.
      */
     readonly later?: Omit<SetupPageSecondaryAction, "label">;
     /** The server needs the step to finish setup, as its gate says once it is read. */
@@ -540,10 +541,12 @@ function machineRow(row: CloudOnboardingComputerRow): Row {
  * card waits for the server's word and then says it, its row as it was.
  *
  * Where the app connects this computer itself and agents can work on it
- * (`thisComputer`), the card is about that alone: what connecting is for, in
- * full, in the row's place, with "Use this Mac" and how it goes under it. The
- * command for another machine is still under "Connect Server", and closing its
- * dialog comes back to this computer.
+ * (`thisComputer`), the card is an explanation to agree to: that the code is
+ * checked out and worked on here, and that more computers can be added later,
+ * in full, in the row's place, with Continue and Skip under it. Continue
+ * connects this computer, and the look for the sign-ins on it follows, which
+ * Happy asks access for (`asking`). It offers no other machine: those are
+ * added later, in Settings.
  */
 function ComputerCard(props: {
     readonly step: CloudOnboardingChatStepProps;
@@ -601,18 +604,22 @@ function ComputerCard(props: {
             : working || moving || counting || joining
               ? "working"
               : "idle";
+    // The card about this computer has Skip, so its note says it may wait.
+    const standing = standingNote(step, here !== undefined && step.later !== undefined);
     const status = !view ? (
         // Its line is there from the first frame, so the card is one height.
-        <StepCardStatus>{standingNote(step, false)}</StepCardStatus>
+        <StepCardStatus>{standing}</StepCardStatus>
     ) : app ? (
         counting ? (
-            <StepCardStatus tone="working">{words.moving}</StepCardStatus>
+            <StepCardStatus tone="working">
+                {view.asking ? t().onboarding.chatStepMore.findLooking : words.moving}
+            </StepCardStatus>
         ) : working ? (
             <StepCardStatus tone="working">{`${progress.label}…`}</StepCardStatus>
         ) : progress.kind === "failed" ? (
             <StepCardStatus tone="problem">{progress.reason}</StepCardStatus>
         ) : (
-            <StepCardStatus>{standingNote(step, false)}</StepCardStatus>
+            <StepCardStatus>{standing}</StepCardStatus>
         )
     ) : commandFailed ? (
         <StepCardStatus tone="problem">{commandFailed}</StepCardStatus>
@@ -626,12 +633,29 @@ function ComputerCard(props: {
         onSelect: () => form.onOpen("main"),
     };
     // Connecting is the one way on: this computer, or a server by its command.
+    // The card about this computer is agreed to, in the agent's words or Continue.
     const label =
         progress.kind === "failed"
             ? t().common.action.tryAgain
-            : (step.copy?.primaryLabel ?? (os ? t().onboarding.computer.use({ os }) : undefined));
+            : (step.copy?.primaryLabel ??
+              (here
+                  ? t().common.action.continue
+                  : os
+                    ? t().onboarding.computer.use({ os })
+                    : undefined));
     const actions =
-        app || (!view && here !== undefined && label !== undefined) ? (
+        here !== undefined && label !== undefined ? (
+            // One way on and Skip, both there from the first frame; the way on
+            // is held until the server behind the card is.
+            <StepCardActions
+                later={laterOf(step)}
+                primary={{
+                    label,
+                    busy: working || counting,
+                    ...(view?.onUse ? { onSelect: view.onUse } : {}),
+                }}
+            />
+        ) : app ? (
             <StepCardActions
                 even
                 primary={{
@@ -660,11 +684,8 @@ function ComputerCard(props: {
         ) : (
             <StepCardActions {...(view ? { primary: commandShow } : {})} />
         );
-    const commandClose = () => {
-        if (!here || !view?.onLocal) return form.onClose("closed");
-        form.onClose("chosen");
-        view.onLocal();
-    };
+    // Only a card that is not about this computer opens the command's dialog.
+    const commandClose = () => form.onClose("closed");
     return (
         <>
             <Card
@@ -706,6 +727,7 @@ function ComputerCard(props: {
                                 kind: _kind,
                                 required: _required,
                                 shared: _shared,
+                                asking: _asking,
                                 onLocal,
                                 ...body
                             } = view;

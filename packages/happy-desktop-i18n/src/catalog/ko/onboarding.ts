@@ -832,7 +832,7 @@ export default translation<"ko", typeof en>()({
         whyProfile: "팀이 누구와 함께 일하는지 알 수 있도록요.",
         whyComputer: "에이전트가 실제 프로젝트에서 일하고, 자리를 비운 동안에도 계속 작업해요.",
         whyThisComputer:
-            "에이전트가 일하는 곳이에요. 여기서 프로젝트를 열고 코드를 실행해요. 이미 사용 중인 AI 계정과 git 로그인도 Happy가 찾을 수 있어요. 나와 내 에이전트만 사용할 수 있어요.",
+            "코드는 여기에 체크아웃되고 여기서 작업돼요. 에이전트가 이 컴퓨터에서 프로젝트를 열고 명령을 실행해요. 나와 내 에이전트만 사용할 수 있어요. 원격 컴퓨터는 언제든 추가할 수 있어요.",
         whyMobileApp: "어디서든 승인하고, 답하고, 검토하세요.",
         whyNotifications: "선택 사항",
         whyInference:

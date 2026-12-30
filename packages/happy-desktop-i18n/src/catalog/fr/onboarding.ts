@@ -876,7 +876,7 @@ export default translation<"fr", typeof en>()({
         whyComputer:
             "Les agents travaillent dans vos vrais projets et continuent pendant votre absence.",
         whyThisComputer:
-            "C’est ici que travaillent vos agents\u00a0: ils ouvrent vos projets et exécutent du code. Happy peut aussi y trouver les comptes d’IA et les connexions git que vous utilisez déjà. Seuls vous et vos agents pouvez l’utiliser.",
+            "Votre code est récupéré et modifié ici\u00a0: les agents ouvrent vos projets et exécutent des commandes sur cet ordinateur. Seuls vous et vos agents l’utilisez. Vous pourrez ajouter des ordinateurs distants à tout moment.",
         whyMobileApp: "Approuvez, répondez et relisez où que vous soyez.",
         whyNotifications: "Facultatif",
         whyInference:
