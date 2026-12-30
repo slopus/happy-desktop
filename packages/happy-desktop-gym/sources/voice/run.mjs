@@ -71,8 +71,7 @@ function observeMedia(fingerprint) {
         (event) => {
             const button = event.target.closest?.("button");
             if (!button || !event.isTrusted) return;
-            if (button.closest('[data-happy-desktop-ui="call-button"]'))
-                mark(button.dataset.action === "confirm" ? "buttonClick" : "quoteRequested");
+            if (button.closest('[data-happy-desktop-ui="call-button"]')) mark("buttonClick");
             if (button.matches(".happy-call-bar-card button.happy-gpt-live-phone")) mark("end");
             if (
                 button.closest('[data-testid="client-tool-prompt"]') &&
@@ -596,34 +595,21 @@ async function run() {
             timing.uncertainty.rendererMinusNodeMs = renderer - (before + after) / 2;
         }
     }
-    stage("Confirm quoted cost");
-    await phone.click();
-    const quote = page.locator(
-        '[data-happy-desktop-ui="call-button"] [data-happy-desktop-ui="confirm-popover"]',
-    );
-    await quote.waitFor();
-    const priceText = new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD",
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 6,
-    }).format(expectedPrice / 1_000_000);
-    const terms = await quote.innerText();
-    check(
-        terms.includes(priceText + "/min") &&
-            terms.includes("by the second") &&
-            terms.includes("server credits") &&
-            terms.includes("next cent"),
-        "displayed rate, billing and rounding",
-    );
     check(
         !observed.some((r) => ["agent", "home"].includes(r.operation)) &&
             (await stats()).captured === 0,
-        "no start or microphone before consent",
+        "no call or microphone before dialing",
     );
-    await shot("consent");
     timing.node.clickRequested = unixMs();
-    await quote.locator('button[data-action="confirm"]').click();
+    await phone.click();
+    check(
+        (await page
+            .locator(
+                '[data-happy-desktop-ui="call-button"] [data-happy-desktop-ui="confirm-popover"]',
+            )
+            .count()) === 0,
+        "direct dial without a confirmation dialog",
+    );
     await bar.waitFor();
     await bar.locator(".happy-call-bar__face").nth(1).waitFor();
     const starts = () =>
@@ -631,7 +617,7 @@ async function run() {
     check(starts().length === 1 && starts()[0].operation === kind, "single " + kind + " start");
     const start = starts()[0].note;
     check(start.mutationId, "one start mutation ID");
-    check(start.quoteMatches, "confirmed plugin and price on the start request");
+    check(start.quoteMatches, "current plugin and price on the start request");
     if (opt["expect-client"] || approveOpen) check(start.windowIdSent, "registered window header");
     check(!(await bar.innerText()).toLowerCase().includes("record"), "unrecorded agent call");
     const callTitle = await bar.locator(".happy-call-bar__title").textContent();

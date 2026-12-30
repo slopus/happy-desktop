@@ -249,7 +249,7 @@ export function AppHappyAgentCallButton(props: {
     return (
         <HappyCallButton
             state="idle"
-            voiceOffer={props.offer}
+            recording={false}
             onLeave={props.store.callLeave}
             onStart={() =>
                 void props.store

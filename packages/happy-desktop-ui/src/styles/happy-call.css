@@ -570,14 +570,6 @@ button.happy-call-bar:hover {
     width: 280px;
 }
 
-/* The private phone is in the sidebar footer, with room above and toward the page. */
-.happy-call-button__anchor[data-private] .happy-call-button__ask {
-    top: auto;
-    bottom: calc(100% + 4px);
-    right: auto;
-    left: -120px;
-}
-
 .happy-button.happy-call-button[data-state="inProgress"] {
     color: var(--status-connected);
 }

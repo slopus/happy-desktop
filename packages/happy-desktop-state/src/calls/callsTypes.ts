@@ -26,7 +26,7 @@ export interface HappyVoicePlugin {
     readonly pricePerMinuteMicros: number;
 }
 
-/** The member who saw these terms must still be the one placing the call. */
+/** Only the member this offer belongs to can place a call with it. */
 export interface HappyVoiceOffer extends HappyVoicePlugin {
     readonly viewerId: string;
 }

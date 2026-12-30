@@ -1,19 +1,8 @@
-import { formatLocale, t } from "happy-desktop-i18n";
+import { t, voiceRateText } from "happy-desktop-i18n";
 import type { HappyVoicePlugin } from "happy-desktop-state";
 import { Button } from "./Button";
 import { FormRow } from "./FormRow";
 import { HappyAgentSettingsSection } from "./pages/settings/HappyAgentSettingsShell";
-
-/** The server quotes USD millionths. Keep any digits beyond cents in the quoted rate. */
-export function voiceRateText(pricePerMinuteMicros: number): string {
-    const price = new Intl.NumberFormat(formatLocale(), {
-        style: "currency",
-        currency: "USD",
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 6,
-    }).format(pricePerMinuteMicros / 1_000_000);
-    return t().conversation.call.voiceRate({ price });
-}
 
 /** Cloud selects its provider and access. The plugin page owns installation and removal. */
 export function HappyVoiceSettings(props: {

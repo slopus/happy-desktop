@@ -7156,13 +7156,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     props.messagingChannelId === undefined &&
                     !gptLiveCallHeld ? (
                         <AppHappyAgentCallButton
-                            key={JSON.stringify([
-                                active.id,
-                                messaging.agentVoice.viewerId,
-                                messaging.agentVoice.pluginId,
-                                messaging.agentVoice.pricePerMinuteMicros,
-                                props.chatId,
-                            ])}
                             offer={messaging.agentVoice}
                             store={callsStore}
                             {...(props.chatId === undefined ? {} : { agentId: props.chatId })}

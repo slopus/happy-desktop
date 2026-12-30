@@ -1,4 +1,4 @@
-import { formatLocale } from "./runtime.js";
+import { formatLocale, t } from "./runtime.js";
 
 /**
  * Every date, time, number and list the app shows, formatted in the window's
@@ -120,4 +120,15 @@ export function formatList(items: readonly string[], options?: Intl.ListFormatOp
 /** Compares two strings as the window's language sorts them. */
 export function compareText(a: string, b: string, options?: Intl.CollatorOptions): number {
     return collator(options).compare(a, b);
+}
+
+/** Show the same per-minute quote in Voice settings and after a rate change. */
+export function voiceRateText(pricePerMinuteMicros: number): string {
+    const price = formatNumber(pricePerMinuteMicros / 1_000_000, {
+        style: "currency",
+        currency: "USD",
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 6,
+    });
+    return t().conversation.call.voiceRate({ price });
 }

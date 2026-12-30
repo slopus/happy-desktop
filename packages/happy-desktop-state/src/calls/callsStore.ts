@@ -28,7 +28,7 @@ import type {
     HappyCallParticipantId,
     HappyCallPeerMedia,
 } from "./callsTypes.js";
-import { t } from "happy-desktop-i18n";
+import { t, voiceRateText } from "happy-desktop-i18n";
 
 /** The events that say a call, or its recording, may have changed, or that it was deleted. */
 export const HAPPY_CALLS_EVENT_TYPES = [
@@ -725,16 +725,27 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
             });
     };
 
+    const rateChanged = (offer: HappyVoiceOffer): UserError =>
+        new UserError(
+            t().conversation.call.voicePriceChanged({
+                rate: voiceRateText(offer.pricePerMinuteMicros),
+            }),
+            "voice_price_changed",
+        );
+
     /** Joins through `send`, which answers `{ call, session }`, then opens the media. */
     const join = async (
         channelId: HappyMessagingChannelId | null,
         callId: HappyCallId | undefined,
         send: () => Promise<unknown>,
         initialFocus?: AgentCallFocus,
-        consent?: HappyVoiceOffer,
+        voiceOffer?: HappyVoiceOffer,
     ): Promise<void> => {
         if (disposed) throw new UserError(t().desktop.calls.closed);
-        if (!available || (channelId === null && (!consent || consent !== deps.voiceOffer?.())))
+        if (
+            !available ||
+            (channelId === null && (!voiceOffer || voiceOffer !== deps.voiceOffer?.()))
+        )
             throw new UserError(t().desktop.calls.turnedOff);
         if (attempt) store.callLeave();
         failureClear();
@@ -769,16 +780,20 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
             if (attempt !== current) return;
         }
         try {
-            if (consent) {
+            if (voiceOffer) {
                 const fresh = await deps.voiceRead?.();
                 if (attempt !== current) return;
-                if (!fresh || fresh !== deps.voiceOffer?.() || fresh.viewerId !== consent.viewerId)
+                if (
+                    !fresh ||
+                    fresh !== deps.voiceOffer?.() ||
+                    fresh.viewerId !== voiceOffer.viewerId
+                )
                     throw new UserError(t().conversation.call.voiceUnavailable);
                 if (
-                    fresh.pluginId !== consent.pluginId ||
-                    fresh.pricePerMinuteMicros !== consent.pricePerMinuteMicros
+                    fresh.pluginId !== voiceOffer.pluginId ||
+                    fresh.pricePerMinuteMicros !== voiceOffer.pricePerMinuteMicros
                 )
-                    throw new UserError(t().conversation.call.voicePriceChanged);
+                    throw rateChanged(fresh);
             }
             current.sent = true;
             const sent = send();
@@ -792,14 +807,16 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
             let refusal = callUserError(error);
             if (channelId === null && error instanceof HappyCloudRequestRefusal) {
                 const words = t().conversation.call;
-                if (error.code === "voice_disabled" || error.code === "voice_price_changed") {
+                if (error.code === "voice_price_changed" && attempt === current) {
+                    // Never replay a paid start. The next dial uses the newly displayed rate.
+                    const next = await deps.voiceRead?.();
+                    refusal =
+                        next && next.viewerId === voiceOffer?.viewerId
+                            ? rateChanged(next)
+                            : new UserError(words.voiceUnavailable);
+                } else if (error.code === "voice_disabled") {
                     deps.voiceInvalidate?.();
-                    refusal = new UserError(
-                        error.code === "voice_disabled"
-                            ? words.voiceUnavailable
-                            : words.voicePriceChanged,
-                        error.code,
-                    );
+                    refusal = new UserError(words.voiceUnavailable, error.code);
                 } else if (error.code === "voice_payment_required") {
                     refusal = new UserError(words.voicePaymentRequired, error.code);
                 } else refusal = new UserError(error.message, error.code);
@@ -877,6 +894,7 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
             );
         },
         agentCallStart(offer, agentId, sidebarSpaceId) {
+            if (attempt?.channelId === null) return Promise.resolve();
             const path =
                 agentId === undefined
                     ? "v0/calls/agent"

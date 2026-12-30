@@ -1,4 +1,3 @@
-import { voiceRateText } from "./HappyVoiceSettings";
 import { useState } from "react";
 import { Button } from "./Button";
 import { ConfirmPopover } from "./ConfirmPopover";
@@ -13,8 +12,8 @@ export interface HappyCallButtonProps {
      * `joined`: this window is in this channel's call.
      */
     readonly state: "idle" | "inProgress" | "joined";
-    /** Private agent calls ask for consent to the current quote instead of a recording. */
-    readonly voiceOffer?: { readonly name: string; readonly pricePerMinuteMicros: number };
+    /** A private, unrecorded call starts directly. */
+    readonly recording?: boolean;
     /** The reader is in a call elsewhere, which starting or joining this one leaves. */
     readonly busy?: boolean;
     /** Why no call can be placed right now, such as being offline. */
@@ -28,7 +27,7 @@ export interface HappyCallButtonProps {
 
 /**
  * HappyCallButton — the call control on a channel's or direct message's
- * strip or the sidebar footer. Each call asks first, in place. In the call
+ * strip or the sidebar footer. Recorded calls ask first, in place. In the call
  * it is the red hang-up.
  */
 export function HappyCallButton(props: HappyCallButtonProps) {
@@ -51,12 +50,11 @@ export function HappyCallButton(props: HappyCallButtonProps) {
             </Tooltip>
         );
     const join = props.state === "inProgress";
-    const offer = props.voiceOffer;
+    const recorded = props.recording !== false;
     const label = props.unavailable ?? (join ? words.joinCall : words.startCall);
     return (
         <span
             className="happy-call-button__anchor"
-            data-private={offer ? "" : undefined}
             data-happy-desktop-ui="call-button"
             onBlur={(event) => {
                 if (!event.currentTarget.contains(event.relatedTarget as Node | null))
@@ -65,14 +63,15 @@ export function HappyCallButton(props: HappyCallButtonProps) {
         >
             <Tooltip label={label}>
                 <Button
-                    aria-expanded={asking}
+                    aria-expanded={recorded ? asking : undefined}
                     aria-label={label}
                     className="happy-call-button"
                     data-state={props.state}
                     disabled={props.unavailable !== undefined}
                     iconOnly
                     onClick={(event) => {
-                        if (!offer || event.isTrusted) setAsking(!asking);
+                        if (recorded) setAsking(!asking);
+                        else if (event.isTrusted && event.detail <= 1) props.onStart();
                     }}
                     size="small"
                     variant="ghost"
@@ -80,33 +79,22 @@ export function HappyCallButton(props: HappyCallButtonProps) {
                     <Icon name="call" size={14} />
                 </Button>
             </Tooltip>
-            {asking && props.unavailable === undefined ? (
+            {recorded && asking && props.unavailable === undefined ? (
                 <ConfirmPopover
                     className="happy-call-button__ask"
                     confirmLabel={join ? words.joinCall : words.startCall}
-                    initialFocus={offer ? "cancel" : "confirm"}
+                    initialFocus="confirm"
                     message={
-                        offer
-                            ? words.voiceConsent({
-                                  rate: voiceRateText(offer.pricePerMinuteMicros),
-                                  terms: words.voiceTerms,
-                              })
-                            : props.busy
-                              ? words.endsCurrent({ notice: happyCallRecordedNotice() })
-                              : happyCallRecordedNotice()
+                        props.busy
+                            ? words.endsCurrent({ notice: happyCallRecordedNotice() })
+                            : happyCallRecordedNotice()
                     }
                     onCancel={() => setAsking(false)}
                     onConfirm={() => {
                         setAsking(false);
                         props.onStart();
                     }}
-                    title={
-                        offer
-                            ? words.voiceStart({ name: offer.name })
-                            : join
-                              ? words.joinTitle
-                              : words.startTitle
-                    }
+                    title={join ? words.joinTitle : words.startTitle}
                 />
             ) : null}
         </span>

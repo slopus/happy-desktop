@@ -228,7 +228,7 @@ const BUTTONS: readonly { id: string; label: string; props: HappyCallButtonProps
         label: "Call an agent",
         props: {
             state: "idle",
-            voiceOffer: { name: "ElevenLabs Voice", pricePerMinuteMicros: 120000 },
+            recording: false,
             onStart: noop,
             onLeave: noop,
         },
