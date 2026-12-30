@@ -97,12 +97,14 @@ import { GenUiFormRecord } from "./GenUiFormTray";
 import { FileAttachment, type FileAttachmentKind } from "./FileAttachment";
 import {
     ConversationFileActionsContext,
-    ConversationMediaForwardContext,
+    ConversationMediaMessageContext,
     conversationAttachmentMenu,
     forwardMenuItem,
+    replyMenuItem,
     useFileMenu,
     type ConversationFileActions,
     type FileMenuActions,
+    type FileMessageActions,
     type MessageForwardAction,
 } from "./FileMenu";
 import { systemNotificationLabel } from "./systemNotification";
@@ -556,18 +558,18 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
             />
         );
         const activity =
-            messageForward === undefined ? (
+            messageForward === undefined && messageReply === undefined ? (
                 row
             ) : (
-                <ConversationMediaForwardContext
-                    value={(index) =>
-                        forwardOf(
-                            run?.type === "end" ? run.members[index]?.messageId : entry.messageId,
-                        )
-                    }
+                <ConversationMediaMessageContext
+                    value={(index) => {
+                        const messageId =
+                            run?.type === "end" ? run.members[index]?.messageId : entry.messageId;
+                        return fileMessageActions(replyOf(messageId), forwardOf(messageId));
+                    }}
                 >
                     {row}
-                </ConversationMediaForwardContext>
+                </ConversationMediaMessageContext>
             );
         const contextMenu =
             forward || reply
@@ -1003,6 +1005,15 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
             ? forwardOf(entry.messageId ?? message.id)
             : undefined;
     const reply = sent && !message.deleted ? replyOf(entry.messageId ?? message.id) : undefined;
+    /* A channel's message says itself that it can be answered, and its own menu
+       lists that among its actions; a file in it asks here. */
+    const fileReply: MessageForwardAction | undefined =
+        !message.deleted && actions?.includes("reply")
+            ? {
+                  offered: () => true,
+                  run: () => props.onMessageAction?.(message.id, "reply"),
+              }
+            : reply;
     const reactionSet = sent && !message.deleted ? props.onReactionSet : undefined;
     /* Answering and passing on lead the menu; what changes the message follows. */
     const passes = (action: ConversationMessageAction) =>
@@ -1033,12 +1044,12 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
         ...(share !== undefined && sent && !message.deleted ? [shareMenuItem("messageShare")] : []),
     ];
     const shared = share !== undefined && sent && !message.deleted;
-    /** A file in a sent message is forwarded and shared as that message, from its own menu too. */
+    /** A file in a sent message is answered, forwarded and shared as that message, from its own menu too. */
     const withMessage = (menu: FileMenuActions | undefined): FileMenuActions | undefined =>
-        shared || forward !== undefined
+        shared || forward !== undefined || fileReply !== undefined
             ? {
                   ...menu,
-                  ...(forward === undefined ? {} : { forward }),
+                  ...fileMessageActions(fileReply, forward),
                   ...(shared
                       ? {
                             share: () => {
@@ -1225,7 +1236,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                           layoutRender: messageLayoutRender(
                               props.messageLayouts,
                               props.onToolMediaOpen,
-                              forward,
+                              fileMessageActions(fileReply, forward),
                           ),
                       }
                     : {})}
@@ -1518,10 +1529,17 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
     );
 }
 
+function fileMessageActions(
+    reply: MessageForwardAction | undefined,
+    forward: MessageForwardAction | undefined,
+): FileMessageActions {
+    return { ...(reply ? { reply } : {}), ...(forward ? { forward } : {}) };
+}
+
 function messageActions() {
     const words = t().conversation.entryView;
     return {
-        reply: { kind: "item", id: "reply", icon: "reply", label: words.reply },
+        reply: replyMenuItem(),
         forward: forwardMenuItem(),
         markUnread: { kind: "item", id: "markUnread", icon: "unread", label: words.markUnread },
         edit: { kind: "item", id: "edit", icon: "edit", label: words.editMessage },
@@ -1739,13 +1757,13 @@ function activityMediaRun(
 function messageLayoutRender(
     layouts: MessageInlineLayouts,
     open: ConversationEntryViewProps["onToolMediaOpen"],
-    forward: MessageForwardAction | undefined,
+    actions: FileMessageActions,
 ) {
     return function messageLayout(key: string): ReactNode {
         const layout = layouts.layouts.get(key);
         if (layout === undefined) return null;
         return (
-            <ConversationMediaForwardContext value={() => forward}>
+            <ConversationMediaMessageContext value={() => actions}>
                 <ConversationMedia
                     items={layout.members.map((member) => member.item)}
                     layout={{ type: "tree", root: layout.root }}
@@ -1758,7 +1776,7 @@ function messageLayoutRender(
                           }
                         : {})}
                 />
-            </ConversationMediaForwardContext>
+            </ConversationMediaMessageContext>
         );
     };
 }

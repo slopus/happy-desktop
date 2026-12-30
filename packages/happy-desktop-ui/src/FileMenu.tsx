@@ -19,27 +19,43 @@ export interface FileMenuActions {
     readonly save?: () => Promise<void>;
     /** Shares the message the file is in, as its Share menu's row says. */
     readonly share?: () => Promise<void>;
+    /** Answers the message the file is in, as that message's own menu does. */
+    readonly reply?: MessageForwardAction;
     /** Forwards the message the file is in, as that message's own menu does. */
     readonly forward?: MessageForwardAction;
 }
 
-/** Forwarding one message, from its own menu or a file's in it. */
+/** Answering or forwarding one message, from its own menu or a file's in it. */
 export interface MessageForwardAction {
-    /** Whether it can be forwarded right now, asked as a menu opens: one still being written can't. */
+    /** Whether it can be done right now, asked as a menu opens: one still being written can't. */
     readonly offered: () => boolean;
     readonly run: () => void;
 }
 
+/** What a file's menu does with the message the file is in. */
+export type FileMessageActions = Pick<FileMenuActions, "reply" | "forward">;
+
 /**
- * Which message each file of a media block is in, by the file's place in the
- * block: a grid may hold the pictures of several. Absent where none can be
- * forwarded.
+ * What can be done with the message each file of a media block is in, by the
+ * file's place in the block: a grid may hold the pictures of several. Absent
+ * where none can be answered or forwarded.
  */
-export const ConversationMediaForwardContext = createContext<
-    ((index: number) => MessageForwardAction | undefined) | undefined
+export const ConversationMediaMessageContext = createContext<
+    ((index: number) => FileMessageActions) | undefined
 >(undefined);
 
+export const REPLY_MENU_ID = "reply";
 export const FORWARD_MENU_ID = "forward";
+
+/** Reply as one row of a message's or a file's menu. */
+export function replyMenuItem() {
+    return {
+        kind: "item",
+        id: REPLY_MENU_ID,
+        icon: "reply",
+        label: t().conversation.entryView.reply,
+    } as const satisfies MenuItem;
+}
 
 /** Forward as one row of a message's or a file's menu. */
 export function forwardMenuItem() {
@@ -188,21 +204,26 @@ export function fileMenuItems(
     }));
 }
 
-/** A file's menu rows, with Forward and Share last where the file's message can be. */
+/** A file's menu rows, with Reply, Forward and Share last where the file's message can be. */
 export function fileMenuRows(
     actions: FileMenuActions,
     copyShortcut?: KeyboardShortcut,
 ): MenuItem[] {
     return [
         ...fileMenuItems(actions, copyShortcut),
+        ...(actions.reply ? [replyMenuItem()] : []),
         ...(actions.forward ? [forwardMenuItem()] : []),
         ...(actions.share ? [shareMenuItem()] : []),
     ];
 }
 
-/** A file's actions as its menu opens: Forward only where the message can be forwarded now. */
-function fileMenuNow({ forward, ...actions }: FileMenuActions): FileMenuActions {
-    return forward?.offered() ? { ...actions, forward } : actions;
+/** A file's actions as its menu opens: Reply and Forward only where the message allows them now. */
+function fileMenuNow({ reply, forward, ...actions }: FileMenuActions): FileMenuActions {
+    return {
+        ...actions,
+        ...(reply?.offered() ? { reply } : {}),
+        ...(forward?.offered() ? { forward } : {}),
+    };
 }
 
 /** The action a menu row chosen from `fileMenuItems` names. */
@@ -371,6 +392,10 @@ export function useFileMenu(): {
                         // asked for it, so it keeps the press's permission.
                         if (id === SHARE_MENU_ID) {
                             void open.actions.share?.().catch(() => undefined);
+                            return;
+                        }
+                        if (id === REPLY_MENU_ID) {
+                            open.actions.reply?.run();
                             return;
                         }
                         if (id === FORWARD_MENU_ID) {

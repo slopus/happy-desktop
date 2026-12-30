@@ -29,7 +29,7 @@ import {
 import { FileTreeFamilyIcon, fileTreeFamily } from "./FileTree";
 import {
     ConversationFileActionsContext,
-    ConversationMediaForwardContext,
+    ConversationMediaMessageContext,
     conversationMediaMenu,
     useFileMenu,
 } from "./FileMenu";
@@ -295,11 +295,13 @@ export function ConversationMedia(props: ConversationMediaProps) {
     // its own right-click, with the bytes the server keeps rather than a still.
     const fileActions = useContext(ConversationFileActionsContext);
     const fileMenu = useFileMenu();
-    const forwardOf = useContext(ConversationMediaForwardContext);
+    const messageOf = useContext(ConversationMediaMessageContext);
     const menuOf = (index: number) => {
         const actions = conversationMediaMenu(fileActions, items[index]!);
-        const forward = forwardOf?.(index);
-        return fileMenu.onContextMenu(forward === undefined ? actions : { ...actions, forward });
+        const message = messageOf?.(index);
+        return fileMenu.onContextMenu(
+            message?.reply || message?.forward ? { ...actions, ...message } : actions,
+        );
     };
     const className = ["happy-conversation-media", props.className].filter(Boolean).join(" ");
     const image = (tile: {
