@@ -15,7 +15,7 @@ import {
 } from "./callsRead.js";
 import { HAPPY_CALLS_EVENT_TYPES, happyCallPath, happyCallsChannelPath } from "./callsStore.js";
 import type {
-    HappyCall,
+    HappyMessagingCall,
     HappyCallId,
     HappyCallRecording,
     HappyCallRecordingPlayer,
@@ -36,7 +36,7 @@ export type HappyCallRecordingState =
  * with its message. A call not in the map is not read yet.
  */
 export type HappyCallState =
-    | { readonly status: "loaded"; readonly call: HappyCall }
+    | { readonly status: "loaded"; readonly call: HappyMessagingCall }
     | { readonly status: "missing" }
     | { readonly status: "deleted" };
 
@@ -205,7 +205,7 @@ export function happyCallsHistoryStoreCreate(
      * `calls.recording.updated` hint lost, or one that came before its call
      * was held, would otherwise leave it saving for good.
      */
-    const recordingFollow = (call: HappyCall): void => {
+    const recordingFollow = (call: HappyMessagingCall): void => {
         if (call.recording && recordingOpen(call.id)) recordingRead(call.id);
     };
 

@@ -3,6 +3,7 @@ import { useSyncExternalStore, type ReactNode } from "react";
 import {
     happyMessagingChannelTitle,
     type HappyCall,
+    type HappyMessagingCall,
     type HappyCallsHistorySnapshot,
     type HappyCallsHistoryStore,
     type HappyCallsSnapshot,
@@ -69,7 +70,7 @@ function personOf(people: ReadonlyMap<string, HappyMessagingPerson>, userId: str
 }
 
 /** Who is in a call now, each once, in the order they joined. */
-function presentOf(people: ReadonlyMap<string, HappyMessagingPerson>, call: HappyCall) {
+function presentOf(people: ReadonlyMap<string, HappyMessagingPerson>, call: HappyMessagingCall) {
     const seen = new Set<string>();
     return call.participants.flatMap((participant) => {
         if (participant.leftAt !== null || seen.has(participant.userId)) return [];
@@ -101,26 +102,39 @@ export function AppHappyCallStatus(props: {
             if (participant.leftAt !== null) continue;
             const self = participant.participantId === active.selfParticipantId;
             const peer = active.peers.get(participant.participantId);
-            const known = peopleById.get(participant.userId);
+            const identity =
+                participant.role === "agent"
+                    ? { id: participant.participantId, name: participant.agentTitle }
+                    : personOf(messaging.people, participant.userId);
+            const known = peopleById.get(identity.id);
             // One person in the call from two windows is shown once, by
             // whichever of their places is heard.
             const person: HappyCallPerson = {
-                ...personOf(messaging.people, participant.userId),
+                ...identity,
                 connected: self ? active.phase === "live" : (peer?.heard ?? false),
                 speaking: self ? active.selfSpeaking && !active.muted : (peer?.speaking ?? false),
                 ...(self || participant.userId === messaging.viewerId ? { self: true } : {}),
             };
             if (known === undefined || (!known.connected && person.connected))
-                peopleById.set(participant.userId, person);
+                peopleById.set(identity.id, person);
         }
         const phase = active.phase;
+        const channelId = active.channelId;
+        const title =
+            channelId !== null
+                ? channelTitleOf(messaging, channelId)
+                : active.call?.kind === "agent"
+                  ? active.call.agentTitle
+                  : t().app.calls.call;
         bar = (
             <HappyCallBar
-                onOpen={() => props.onChannelOpen(active.channelId)}
+                {...(channelId === null
+                    ? { recording: false }
+                    : { onOpen: () => props.onChannelOpen(channelId) })}
                 people={[...peopleById.values()]}
                 {...(active.since === undefined ? {} : { since: active.since })}
                 state={phase === "live" && active.call?.status === "ringing" ? "ringing" : phase}
-                title={channelTitleOf(messaging, active.channelId)}
+                title={title}
                 controls={
                     <HappyCallControls
                         connecting={phase === "starting" || phase === "connecting"}
@@ -194,9 +208,31 @@ export function AppHappyCallVoice(props: { store: HappyCallsStore; children?: Re
     return active === undefined ? props.children : null;
 }
 
+/** The sidebar phone starts an unrecorded call. Its controls then live on the same bar as any call. */
+export function AppHappyAgentCallButton(props: {
+    store: HappyCallsStore;
+    agentId?: string;
+    sidebarSpaceId?: string;
+    unavailable?: string;
+}) {
+    return (
+        <HappyCallButton
+            state="idle"
+            recording={false}
+            onLeave={props.store.callLeave}
+            onStart={() =>
+                void props.store
+                    .agentCallStart(props.agentId, props.sidebarSpaceId)
+                    .catch(() => undefined)
+            }
+            {...(props.unavailable === undefined ? {} : { unavailable: props.unavailable })}
+        />
+    );
+}
+
 /** The newest call in progress in a channel, of those its page has read. */
-function liveOf(history: HappyCallsHistorySnapshot | undefined): HappyCall | undefined {
-    let live: HappyCall | undefined;
+function liveOf(history: HappyCallsHistorySnapshot | undefined): HappyMessagingCall | undefined {
+    let live: HappyMessagingCall | undefined;
     for (const state of history?.calls.values() ?? [])
         if (
             state.status === "loaded" &&

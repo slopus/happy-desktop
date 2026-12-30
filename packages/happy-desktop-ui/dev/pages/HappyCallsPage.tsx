@@ -110,6 +110,22 @@ const BARS: readonly {
     notice?: ReactNode;
 }[] = [
     {
+        id: "00-agent",
+        label: "Call with an agent",
+        detail: "The agent and the caller, with no recording",
+        bar: {
+            state: "live",
+            title: "Trip planning",
+            people: [
+                LIVE_PEOPLE[0]!,
+                { id: "agent", name: "Trip planning", connected: true, speaking: true },
+            ],
+            recording: false,
+            since: 0,
+            clock: () => 31_000,
+        },
+    },
+    {
         id: "01-starting",
         label: "In call: starting",
         detail: "The server has not answered yet: “Joining…”, the badge already on",
@@ -206,6 +222,11 @@ const BARS: readonly {
 ];
 
 const BUTTONS: readonly { id: string; label: string; props: HappyCallButtonProps }[] = [
+    {
+        id: "agent",
+        label: "Call an agent",
+        props: { state: "idle", recording: false, onStart: noop, onLeave: noop },
+    },
     { id: "idle", label: "No call", props: { state: "idle", onStart: noop, onLeave: noop } },
     {
         id: "progress",

@@ -4,7 +4,7 @@ import {
     HAPPY_MESSAGING_CHANNEL_CANDIDATE,
     type ConversationGenUiDocument,
     type HappyAgentArtifactId,
-    type HappyCall,
+    type HappyMessagingCall,
     type HappyCallId,
     type HappyCallParticipantId,
     type HappyCallRecordingState,
@@ -1129,11 +1129,12 @@ function Channel(props: {
 function callOf(
     id: string,
     minutes: number,
-    patch: Partial<HappyCall> & { readonly joined: readonly string[] },
-): HappyCall {
+    patch: Partial<HappyMessagingCall> & { readonly joined: readonly string[] },
+): HappyMessagingCall {
     const startedAt = time + minutes * 60_000;
     const { joined, ...rest } = patch;
     return {
+        kind: "messaging",
         id: id as HappyCallId,
         channelId: channel.id,
         status: "ended",
@@ -1145,6 +1146,7 @@ function callOf(
         declinedBy: [],
         recording: true,
         participants: joined.map((userId) => ({
+            role: "user",
             participantId: `${id}-${userId}` as HappyCallParticipantId,
             userId,
             joinedAt: startedAt,
@@ -1200,7 +1202,7 @@ const groupCallMessages = messagesOf([
 
 /** The fixtures' calls by ID, each read. */
 function callsHeld(
-    calls: readonly HappyCall[],
+    calls: readonly HappyMessagingCall[],
     gone: readonly string[] = [],
 ): ReadonlyMap<HappyCallId, HappyCallState> {
     return new Map<HappyCallId, HappyCallState>([

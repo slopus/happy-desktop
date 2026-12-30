@@ -17,6 +17,7 @@ import {
 } from "./callsRead.js";
 import type {
     HappyCall,
+    HappyMessagingCall,
     HappyCallId,
     HappyCallMedia,
     HappyCallMediaHandlers,
@@ -60,7 +61,8 @@ export function happyCallsChannelPath(channelId: HappyMessagingChannelId): strin
 export type HappyCallActivePhase = "starting" | "connecting" | "live" | "reconnecting";
 
 export interface HappyCallActive {
-    readonly channelId: HappyMessagingChannelId;
+    /** An agent call has no messaging channel. */
+    readonly channelId: HappyMessagingChannelId | null;
     /** Absent while `starting` a new call, whose ID the server has not said. */
     readonly callId?: HappyCallId;
     readonly phase: HappyCallActivePhase;
@@ -83,7 +85,7 @@ export interface HappyCallsSnapshot {
     /** The one call this window is in, or joining. */
     readonly active?: HappyCallActive;
     /** Direct-message calls ringing for the reader, the newest first. */
-    readonly incoming: readonly HappyCall[];
+    readonly incoming: readonly HappyMessagingCall[];
     /** Why the last start, join, leave or decline failed, or why the call dropped. */
     readonly failure?: UserError;
 }
@@ -105,6 +107,8 @@ export interface HappyCallsStore {
      * rejects with why not.
      */
     callStart(channelId: HappyMessagingChannelId): Promise<void>;
+    /** Calls Happy from Home or with a particular conversation in focus. */
+    agentCallStart(agentId?: string, sidebarSpaceId?: string): Promise<void>;
     /** Joins a call by its ID, such as one ringing, leaving any other call first. */
     callJoin(callId: HappyCallId): Promise<void>;
     /** Leaves this window's call at once; the server is told in the background. */
@@ -135,12 +139,13 @@ export interface HappyCallsStoreDeps {
     /** Which one the reader is. */
     readonly team: () => HappyAgentTeamRoster;
     readonly mediaOpen: HappyCallMediaOpen;
+    readonly agentCallsAvailable?: () => boolean;
     /** Whether a call's channel is a named channel or a direct message, where known. */
     readonly channelKind?: (channelId: HappyMessagingChannelId) => "channel" | "dm" | undefined;
     readonly now?: () => number;
 }
 
-const NO_CALLS: readonly HappyCall[] = [];
+const NO_CALLS: readonly HappyMessagingCall[] = [];
 const NO_PEERS: ReadonlyMap<HappyCallParticipantId, HappyCallPeerMedia> = new Map();
 
 /** How long before the relay's credential expires a new one is asked for. */
@@ -180,13 +185,14 @@ function othersOf(
 /** The call this window is in, with everything it holds for it. */
 interface Attempt {
     readonly controller: AbortController;
-    readonly channelId: HappyMessagingChannelId;
+    /** An agent call has no messaging channel. */
+    readonly channelId: HappyMessagingChannelId | null;
     /** Whether its start or join went out to the server. */
     sent: boolean;
     callId?: HappyCallId;
     session?: HappyCallMediaSession;
     media?: HappyCallMedia;
-    /** Repeats the heartbeat while the media is connected. */
+    /** Repeats while connected, including during an agent call’s media reconnect. */
     heartbeat?: ReturnType<typeof setInterval>;
     /** Asks for the relay's next credential ahead of its expiry, or after a refusal. */
     renew?: ReturnType<typeof setTimeout>;
@@ -262,8 +268,9 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
         if (ringTimer !== undefined) clearTimeout(ringTimer);
         ringTimer = undefined;
         let next: number | undefined;
-        const ringing: HappyCall[] = [];
+        const ringing: HappyMessagingCall[] = [];
         for (const call of calls.values()) {
+            if (call.kind !== "messaging") continue;
             const until = ringsUntil(call);
             if (until === undefined) continue;
             ringing.push(call);
@@ -286,14 +293,21 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
         if (current.heartbeat !== undefined) clearInterval(current.heartbeat);
         if (current.renew !== undefined) clearTimeout(current.renew);
         current.media?.close();
+        if (current.channelId === null && current.callId !== undefined)
+            calls.delete(current.callId);
         activeClear(failure);
         incomingUpdate();
         followSync();
     };
 
+    const callFailure = (call: HappyCall): UserError | undefined =>
+        call.kind === "agent" && (call.endReason === "failed" || call.endReason === "timeout")
+            ? new UserError(t().app.voice.callDropped)
+            : undefined;
+
     /** Takes a call as the server answered it. */
     const callTake = (call: HappyCall): void => {
-        if (disposed) return;
+        if (disposed || (call.kind === "agent" && attempt?.callId !== call.id)) return;
         if (call.status === "ended") calls.delete(call.id);
         else calls.set(call.id, call);
         const current = attempt;
@@ -304,13 +318,14 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
             );
             // Ended, or left from somewhere else: the call is over here too.
             if (call.status === "ended" || (self !== undefined && self.leftAt !== null)) {
-                attemptEnd(current);
+                attemptEnd(current, callFailure(call));
                 return;
             }
             // A direct message's call, once answered, is over for the reader
             // when everyone else has hung up; the server keeps it until they do.
             const viewerId = deps.team().viewerId;
             if (
+                call.kind === "messaging" &&
                 call.answeredAt !== null &&
                 deps.channelKind?.(call.channelId) === "dm" &&
                 !call.participants.some(
@@ -340,11 +355,14 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
             .then(
                 (answer) => {
                     const call = callAnswerRead(answer);
-                    if (call) callTake(call);
+                    if (call?.id === callId) callTake(call);
                 },
                 (error: unknown) => {
                     // Deleted while this window was not hearing of it.
-                    if (error instanceof HappyCloudRequestRefusal && error.status === 404)
+                    if (
+                        error instanceof HappyCloudRequestRefusal &&
+                        (error.status === 404 || error.status === 403)
+                    )
                         callGone(callId);
                 },
             )
@@ -370,6 +388,8 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
         const ids = new Set(calls.keys());
         if (attempt?.callId !== undefined) ids.add(attempt.callId);
         for (const id of ids) callRead(id);
+        // Resume with a new relay credential, never a second start or join.
+        if (attempt?.channelId === null && attempt.session) renewAfter(attempt, 0);
     };
 
     /**
@@ -413,7 +433,8 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
                         readonly payload: unknown;
                     };
                     const target = callEventTargetRead(event.payload);
-                    if (target === undefined) continue;
+                    if (target === undefined || (target.agent && target.callId !== attempt?.callId))
+                        continue;
                     if (event.type === "calls.call.updated") callRead(target.callId);
                     else if (event.type === "calls.call.deleted") callGone(target.callId);
                 }
@@ -451,9 +472,13 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
         clearTimeout(timer);
     };
 
-    const leaveSend = (channelId: HappyMessagingChannelId, callId: HappyCallId): void => {
-        const sent = deps.request("POST", `${happyCallPath(callId)}/leave`);
-        placeHold(channelId, sent);
+    const leaveSend = (channelId: HappyMessagingChannelId | null, callId: HappyCallId): void => {
+        const sent = deps.request(
+            "POST",
+            `${happyCallPath(callId)}/leave`,
+            channelId === null ? {} : undefined,
+        );
+        if (channelId !== null) placeHold(channelId, sent);
         void sent.then(
             (answer) => {
                 const call = callAnswerRead(answer);
@@ -465,6 +490,33 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
                     publish({ failure: callUserError(error) });
             },
         );
+    };
+
+    /** Stop the microphone immediately on a terminal answer. A conflict may be the
+     * first sign of a spoken hang-up. Read its reason before showing an error. */
+    const terminalRefusal = (current: Attempt, error: unknown): boolean => {
+        if (
+            current.channelId === null &&
+            error instanceof HappyCloudRequestRefusal &&
+            (error.status === 403 || error.status === 404 || callRefusalMoot(error))
+        ) {
+            const id = current.callId;
+            const turn = asked;
+            attemptEnd(current);
+            if (id !== undefined && error.status === 409)
+                void deps.request("GET", happyCallPath(id)).then(
+                    (answer) => {
+                        const call = callAnswerRead(answer);
+                        const failure = call?.id === id ? callFailure(call) : undefined;
+                        if (failure && !disposed && turn === asked) publish({ failure });
+                    },
+                    () => undefined,
+                );
+            return true;
+        }
+        if (!callRefusalMoot(error)) return false;
+        attemptEnd(current, callUserError(error));
+        return true;
     };
 
     /**
@@ -485,10 +537,7 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
             .catch((error: unknown) => {
                 if (attempt !== current) return;
                 // The server no longer has this window in the call: it is over here.
-                if (callRefusalMoot(error)) {
-                    attemptEnd(current, callUserError(error));
-                    return;
-                }
+                if (terminalRefusal(current, error)) return;
                 // A server without heartbeats stops being told; any other miss waits for the next.
                 if (error instanceof HappyCloudRequestRefusal && error.status === 404)
                     heartbeatStop(current);
@@ -520,6 +569,15 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
                     const renewed = callSessionRead(messagingRecordOf(answer)?.session);
                     if (attempt !== current) return;
                     if (renewed === undefined) throw new UserError(t().desktop.calls.noSession);
+                    if (
+                        current.channelId === null &&
+                        (renewed.participantId !== current.session?.participantId ||
+                            renewed.media.key !== current.session.media.key)
+                    ) {
+                        attemptEnd(current, new UserError(t().app.voice.callDropped));
+                        leaveSend(null, callId);
+                        return;
+                    }
                     current.session = renewed;
                     current.media?.relayUpdate(renewed.relay);
                     renewSchedule(current);
@@ -527,10 +585,7 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
                 .catch((error: unknown) => {
                     if (attempt !== current) return;
                     // No longer in the call, or it ended: it is over here too.
-                    if (callRefusalMoot(error)) {
-                        attemptEnd(current, callUserError(error));
-                        return;
-                    }
+                    if (terminalRefusal(current, error)) return;
                     renewRetry(current);
                 });
         }, delay);
@@ -563,6 +618,7 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
     };
 
     const heartbeatStop = (current: Attempt): void => {
+        if (current.channelId === null) return;
         if (current.heartbeat !== undefined) clearInterval(current.heartbeat);
         current.heartbeat = undefined;
     };
@@ -629,12 +685,13 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
 
     /** Joins through `send`, which answers `{ call, session }`, then opens the media. */
     const join = async (
-        channelId: HappyMessagingChannelId,
+        channelId: HappyMessagingChannelId | null,
         callId: HappyCallId | undefined,
         send: () => Promise<unknown>,
     ): Promise<void> => {
         if (disposed) throw new UserError(t().desktop.calls.closed);
-        if (!available) throw new UserError(t().desktop.calls.turnedOff);
+        if (!available || (channelId === null && !deps.agentCallsAvailable?.()))
+            throw new UserError(t().desktop.calls.turnedOff);
         if (attempt) store.callLeave();
         failureClear();
         asked += 1;
@@ -659,7 +716,7 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
         });
         let call: HappyCall | undefined;
         let session: HappyCallMediaSession | undefined;
-        if (placing.has(channelId)) {
+        if (channelId !== null && placing.has(channelId)) {
             await placeSettled(channelId);
             // Left, or replaced, before anything was sent.
             if (attempt !== current) return;
@@ -667,14 +724,17 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
         try {
             current.sent = true;
             const sent = send();
-            placeHold(channelId, sent);
+            if (channelId !== null) placeHold(channelId, sent);
             const answer = await sent;
             call = callAnswerRead(answer);
             session = callSessionRead(messagingRecordOf(answer)?.session);
-            if (call === undefined || session === undefined)
+            if (call === undefined || call.channelId !== channelId || session === undefined)
                 throw new UserError(t().desktop.calls.noCall);
         } catch (error) {
-            const refusal = callUserError(error);
+            const refusal =
+                channelId === null && error instanceof HappyCloudRequestRefusal
+                    ? new UserError(error.message, error.code)
+                    : callUserError(error);
             attemptEnd(current, refusal);
             if (call !== undefined) leaveSend(channelId, call.id);
             throw refusal;
@@ -682,7 +742,8 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
         if (attempt !== current) {
             // Left, or replaced, while the server answered. A later join already
             // sent in this channel took the place over, and leaving would end it.
-            if (attempt?.channelId !== channelId || !attempt.sent) leaveSend(channelId, call.id);
+            if (channelId === null || attempt?.channelId !== channelId || !attempt.sent)
+                leaveSend(channelId, call.id);
             return;
         }
         current.callId = call.id;
@@ -694,6 +755,12 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
             phase: "connecting",
         });
         callTake(call);
+        if (attempt !== current) return;
+        if (channelId === null) {
+            heartbeatStart(current);
+            // A change could have arrived before the start response identified our call.
+            callRead(call.id);
+        }
         renewSchedule(current);
         let media: HappyCallMedia;
         try {
@@ -739,6 +806,18 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
                 deps.request("POST", `${happyCallsChannelPath(channelId)}/call`),
             );
         },
+        agentCallStart(agentId, sidebarSpaceId) {
+            const path =
+                agentId === undefined
+                    ? "v0/calls/agent"
+                    : `v0/agents/${encodeURIComponent(agentId)}/call`;
+            return join(null, undefined, () =>
+                deps.request("POST", path, {
+                    mutationId: crypto.randomUUID(),
+                    ...(sidebarSpaceId === undefined ? {} : { sidebarSpaceId }),
+                }),
+            );
+        },
         async callJoin(callId) {
             let known = calls.get(callId);
             if (known === undefined && available && !disposed) {
@@ -757,7 +836,8 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
                 if (turn !== asked) return;
                 callTake(known);
             }
-            if (known === undefined) throw new UserError(t().desktop.calls.callGone);
+            if (known === undefined || known.kind === "agent")
+                throw new UserError(t().desktop.calls.callGone);
             return join(known.channelId, callId, () =>
                 deps.request("POST", `${happyCallPath(callId)}/join`),
             );
@@ -780,7 +860,7 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
             if (next && follow) reconcile();
         },
         callDecline(callId) {
-            if (disposed || declined.has(callId)) return;
+            if (disposed || declined.has(callId) || calls.get(callId)?.kind === "agent") return;
             failureClear();
             declined.add(callId);
             incomingUpdate();

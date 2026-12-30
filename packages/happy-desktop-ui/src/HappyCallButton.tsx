@@ -12,6 +12,8 @@ export interface HappyCallButtonProps {
      * `joined`: this window is in this channel's call.
      */
     readonly state: "idle" | "inProgress" | "joined";
+    /** A private, unrecorded call starts directly. */
+    readonly recording?: boolean;
     /** The reader is in a call elsewhere, which starting or joining this one leaves. */
     readonly busy?: boolean;
     /** Why no call can be placed right now, such as being offline. */
@@ -25,8 +27,8 @@ export interface HappyCallButtonProps {
 
 /**
  * HappyCallButton — the call control on a channel's or direct message's
- * strip. Pressing it asks first, in place, with the one line every call says
- * before anyone joins: calls are recorded. In the call it is the red hang-up.
+ * strip or the sidebar footer. Recorded calls ask first, in place. In the call
+ * it is the red hang-up.
  */
 export function HappyCallButton(props: HappyCallButtonProps) {
     const [asking, setAsking] = useState(props.defaultAsking === true);
@@ -48,6 +50,7 @@ export function HappyCallButton(props: HappyCallButtonProps) {
             </Tooltip>
         );
     const join = props.state === "inProgress";
+    const recorded = props.recording !== false;
     const label = props.unavailable ?? (join ? words.joinCall : words.startCall);
     return (
         <span
@@ -60,20 +63,23 @@ export function HappyCallButton(props: HappyCallButtonProps) {
         >
             <Tooltip label={label}>
                 <Button
-                    aria-expanded={asking}
+                    aria-expanded={recorded ? asking : undefined}
                     aria-label={label}
                     className="happy-call-button"
                     data-state={props.state}
                     disabled={props.unavailable !== undefined}
                     iconOnly
-                    onClick={() => setAsking(!asking)}
+                    onClick={(event) => {
+                        if (recorded) setAsking(!asking);
+                        else if (event.isTrusted) props.onStart();
+                    }}
                     size="small"
                     variant="ghost"
                 >
                     <Icon name="call" size={14} />
                 </Button>
             </Tooltip>
-            {asking ? (
+            {recorded && asking ? (
                 <ConfirmPopover
                     className="happy-call-button__ask"
                     confirmLabel={join ? words.joinCall : words.startCall}

@@ -80,7 +80,12 @@ import {
 } from "./views/HappyMessagingView";
 import type { HappyMessagingChatAgent } from "./views/HappyMessagingChatPicker";
 import { HappyMessagingForwardingProvider } from "./views/HappyMessagingForwarding";
-import { AppHappyCallButton, AppHappyCallStatus, AppHappyCallVoice } from "./calls/AppHappyCalls";
+import {
+    AppHappyAgentCallButton,
+    AppHappyCallButton,
+    AppHappyCallStatus,
+    AppHappyCallVoice,
+} from "./calls/AppHappyCalls";
 import { callMediaOpenCreate, type CallMicrophoneAccess } from "./calls/callMedia";
 import { callRecordingPlayerOpen } from "./calls/callRecordingPlayer";
 import {
@@ -7138,7 +7143,22 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             }
             voice={(() => {
                 const phone =
-                    props.gptLive && callHost ? (
+                    active?.happyCloud &&
+                    callsStore &&
+                    messaging.agentCalls &&
+                    props.messagingChannelId === undefined &&
+                    !gptLiveCallHeld ? (
+                        <AppHappyAgentCallButton
+                            store={callsStore}
+                            {...(props.chatId === undefined ? {} : { agentId: props.chatId })}
+                            {...(sidebarLayoutOn && sidebarLayout.status === "ready"
+                                ? { sidebarSpaceId: sidebarLayout.space.id }
+                                : {})}
+                            {...(activeAvailability?.refusal === undefined
+                                ? {}
+                                : { unavailable: activeAvailability.refusal })}
+                        />
+                    ) : props.gptLive && callHost ? (
                         <AppGptLivePhone
                             store={props.gptLive}
                             connectionId={callHost.id}

@@ -1,0 +1,31 @@
+# Cloud agent call gym
+
+Run Chromium against the built Cloud renderer and a disposable cluster. The test exercises the real call bar, microphone capture, media encryption, WebTransport, decoding and playback. Its proxy and certificate pin are restricted to loopback. The gym leaves the app’s trust settings alone.
+
+## Run
+
+Start the fixture and the browser in the same network namespace. Use a short-lived fixture member and put its bearer in `HAPPY_GYM_CLOUD_TOKEN` for the driver process only. From the repository root, after installing the workspace dependencies, run the following commands.
+
+```sh
+pnpm build:cloud-web
+node packages/happy-desktop-gym/sources/voice/run.mjs \
+  --assets packages/happy-desktop-web/dist/cloud-web \
+  --server "http://127.0.0.1:$API_PORT" \
+  --fingerprint "$RELAY_CERT_SHA256_HEX" --wav "$PCM_WAV" \
+  --title 'Ship the cache' --seconds 25 \
+  --chromium "$CHROMIUM" --artifacts .context/voice-task
+```
+
+For Home, replace `--title 'Ship the cache'` with `--home` and use a separate output directory. Pass `--expect-client` to require the registered window header. The Node script is portable. When using it outside the repository, pass `--playwright` with an absolute path to an installed `playwright-core` package directory. If `--assets` is omitted, the script looks for `cloud-web` beside itself.
+
+## Fixture
+
+Use only an isolated test account and public fixture content in the captured UI. The member has finished onboarding and joined a visible task titled **Ship the cache**. Enable `agent_calls` and `voice_calls` in the server config, and `agentCalls` and `calls` in health, including the desktop bootstrap snapshot. The driver serves the page and `/auth/session` on an ephemeral port, then forwards `/v0` requests using the fixture bearer.
+
+Use a P-256 relay certificate valid for up to 14 days. Supply the SHA-256 digest of its DER bytes as 64 hex characters, or pass `--cert` with a public PEM. The driver pins the local WebTransport connection and answers the development relay’s `/certificate.sha256` bootstrap.
+
+Use an 8-second mono 400 Hz PCM WAV sampled at 48 kHz. Have a test provider detect the input over the relay and answer with a 900 Hz tone for 600 ms. Delay or repeat the first reply if needed to allow the browser to subscribe. The driver observes four 20 ms samples at the playback worklet output before checking mute, unmute, End, successful leave and microphone release. Speakers are muted. Check relay disconnect and provider input at the fixture.
+
+For `--approve-open`, also enable client tools and seed **Release notes** as a visible second task with agent ID `notesagent`. Have the server send a confirmed `open_link` request for `happy://agents/notesagent` to the calling window with a 120-second approval timeout when the provider responds. After hearing the tone, the gym clicks **Allow once** only for that exact link. It checks the sidebar selection changed while the original call stayed live, then exercises controls as usual.
+
+Screenshots and a sanitized `report.json` remain in the output directory. The report contains operation names, status codes, checks and aggregate media counters. On failure, inspect `stage`, `failed`, `after` and `interrupted.png`. The gym does not restart a failed call.

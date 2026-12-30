@@ -2,9 +2,9 @@ import type { UserError } from "../types.js";
 import type { HappyMessagingChannelId } from "../messaging/messagingTypes.js";
 
 /**
- * Happy Calls: audio-only voice calls in Happy Messaging channels and direct
- * messages. Every call is recorded. A direct message rings the people in it;
- * a channel shows its call in progress for anyone to join.
+ * Happy Calls carry audio in channels, direct messages and conversations with an agent.
+ * A direct message rings. A channel shows a call others can join. An agent call is
+ * private, starts straight away and has no recording.
  *
  * These are the client's own shapes for the server's `/v0/calls` routes. The
  * wire is read once, at the boundary in `callsRead.ts`.
@@ -20,11 +20,10 @@ export type HappyCallParticipantId = string & { readonly [participantIdBrand]: t
 /** `ringing` only in a direct message, until someone answers or it is missed. */
 export type HappyCallStatus = "ringing" | "active" | "ended";
 
-export type HappyCallEndReason = "hangup" | "missed" | "declined" | "timeout";
+export type HappyCallEndReason = "hangup" | "missed" | "declined" | "timeout" | "failed";
 
-export interface HappyCallParticipant {
+interface HappyCallPlace {
     readonly participantId: HappyCallParticipantId;
-    readonly userId: string;
     readonly joinedAt: number;
     /** When they left; `null` while they are in it. */
     readonly leftAt: number | null;
@@ -32,9 +31,22 @@ export interface HappyCallParticipant {
     readonly connected: boolean;
 }
 
-export interface HappyCall {
+export interface HappyCallUser extends HappyCallPlace {
+    readonly role: "user";
+    readonly userId: string;
+}
+
+export interface HappyCallAgent extends HappyCallPlace {
+    readonly role: "agent";
+    readonly userId: null;
+    readonly agentId: string;
+    readonly agentTitle: string;
+}
+
+export type HappyCallParticipant = HappyCallUser | HappyCallAgent;
+
+interface HappyCallInfo {
     readonly id: HappyCallId;
-    readonly channelId: HappyMessagingChannelId;
     readonly status: HappyCallStatus;
     /** Why it ended; `null` while it has not, or when the server did not say. */
     readonly endReason: HappyCallEndReason | null;
@@ -48,11 +60,26 @@ export interface HappyCall {
     readonly endedAt: number | null;
     /** Who declined a direct message's call, by user ID. */
     readonly declinedBy: readonly string[];
-    /** Whether the call is recorded, which every call is. */
+}
+
+export interface HappyMessagingCall extends HappyCallInfo {
+    readonly kind: "messaging";
+    readonly channelId: HappyMessagingChannelId;
     readonly recording: boolean;
-    /** Everyone who has joined, in the order they joined, including those who left. */
+    readonly participants: readonly HappyCallUser[];
+}
+
+export interface HappyAgentCall extends HappyCallInfo {
+    readonly kind: "agent";
+    readonly channelId: null;
+    readonly agentId: string;
+    readonly agentTitle: string;
+    readonly status: "active" | "ended";
+    readonly recording: false;
     readonly participants: readonly HappyCallParticipant[];
 }
+
+export type HappyCall = HappyMessagingCall | HappyAgentCall;
 
 /** The two codecs a call's media may carry, as WebCodecs names them. */
 export interface HappyCallCodecs {

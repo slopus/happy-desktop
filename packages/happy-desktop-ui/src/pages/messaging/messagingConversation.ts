@@ -13,7 +13,7 @@ import {
     type ConversationCallPerson,
     type ConversationCallRecording,
     type ConversationEntry,
-    type HappyCall,
+    type HappyMessagingCall,
     type HappyCallId,
     type HappyCallRecordingState,
     type HappyCallState,
@@ -489,7 +489,7 @@ function callRecordingOf(state: HappyCallRecordingState | undefined): Conversati
 const CALL_CONNECT_MS = 1_000;
 
 /** How an ended call went, from what the server said of it; `null` while it goes on. */
-function callOutcomeOf(call: HappyCall): ConversationCallOutcome | null {
+function callOutcomeOf(call: HappyMessagingCall): ConversationCallOutcome | null {
     if (call.status !== "ended") return null;
     if (call.endReason === "declined") return "declined";
     // A channel's call is answered as it starts; a direct message's only once someone picks up.
@@ -508,7 +508,7 @@ export interface MessagingCalls {
 
 /** A call as its message's row shows it, with the people in it by their live names. */
 function callOf(
-    call: HappyCall,
+    call: HappyMessagingCall,
     recording: HappyCallRecordingState | undefined,
     personOf: (userId: string) => ConversationCallPerson,
 ): ConversationCall {

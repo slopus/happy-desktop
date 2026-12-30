@@ -48,7 +48,11 @@ function statusOf(value: unknown): HappyCallStatus | undefined {
 }
 
 function endReasonOf(value: unknown): HappyCallEndReason | undefined {
-    return value === "hangup" || value === "missed" || value === "declined" || value === "timeout"
+    return value === "hangup" ||
+        value === "missed" ||
+        value === "declined" ||
+        value === "timeout" ||
+        value === "failed"
         ? value
         : undefined;
 }
@@ -65,17 +69,24 @@ function recordingStatusOf(value: unknown): HappyCallRecordingStatus | undefined
 function participantRead(value: unknown): HappyCallParticipant | undefined {
     const fields = messagingRecordOf(value);
     const participantId = textOf(fields?.participantId);
-    const userId = textOf(fields?.userId);
     const joinedAt = timeOf(fields?.joinedAt);
-    if (participantId === undefined || userId === undefined || joinedAt === undefined)
-        return undefined;
-    return {
+    if (participantId === undefined || joinedAt === undefined) return undefined;
+    const place = {
         participantId: participantId as HappyCallParticipantId,
-        userId,
         joinedAt,
         leftAt: timeOf(fields?.leftAt) ?? null,
         connected: fields?.connected === true,
     };
+    if (fields?.role === "agent") {
+        const agentId = textOf(fields.agentId);
+        const agentTitle = textOf(fields.agentTitle);
+        if (agentId === undefined || agentTitle === undefined || fields.userId !== null)
+            return undefined;
+        return { ...place, role: "agent", agentId, agentTitle, userId: null };
+    }
+    if (fields?.role !== undefined && fields.role !== "user") return undefined;
+    const userId = textOf(fields?.userId);
+    return userId === undefined ? undefined : { ...place, role: "user", userId };
 }
 
 export function callRead(value: unknown): HappyCall | undefined {
@@ -87,16 +98,13 @@ export function callRead(value: unknown): HappyCall | undefined {
     const startedAt = timeOf(fields?.startedAt);
     if (
         id === undefined ||
-        channelId === undefined ||
         status === undefined ||
         startedBy === undefined ||
         startedAt === undefined
     )
         return undefined;
-    return {
+    const common = {
         id: id as HappyCallId,
-        channelId: channelId as HappyMessagingChannelId,
-        status,
         endReason: endReasonOf(fields?.endReason) ?? null,
         startedBy,
         startedAt,
@@ -106,11 +114,42 @@ export function callRead(value: unknown): HappyCall | undefined {
             const userId = textOf(entry);
             return userId === undefined ? [] : [userId];
         }),
+    };
+    const participants = messagingListOf(fields?.participants).flatMap((entry) => {
+        const participant = participantRead(entry);
+        return participant ? [participant] : [];
+    });
+    if (fields?.kind === "agent") {
+        const agentId = textOf(fields.agentId);
+        const agentTitle = textOf(fields.agentTitle);
+        if (
+            fields.channelId !== null ||
+            fields.recording !== false ||
+            status === "ringing" ||
+            agentId === undefined ||
+            agentTitle === undefined
+        )
+            return undefined;
+        return {
+            ...common,
+            kind: "agent",
+            channelId: null,
+            agentId,
+            agentTitle,
+            status,
+            recording: false,
+            participants,
+        };
+    }
+    if (channelId === undefined || (fields?.kind !== undefined && fields.kind !== "messaging"))
+        return undefined;
+    return {
+        ...common,
+        kind: "messaging",
+        channelId: channelId as HappyMessagingChannelId,
+        status,
         recording: fields?.recording === true,
-        participants: messagingListOf(fields?.participants).flatMap((entry) => {
-            const participant = participantRead(entry);
-            return participant ? [participant] : [];
-        }),
+        participants: participants.filter((participant) => participant.role === "user"),
     };
 }
 
@@ -222,9 +261,13 @@ export function callAnswerRead(answer: unknown): HappyCall | undefined {
  * `calls.recording.updated` or `calls.call.deleted` hint names. Only which
  * call it is matters; the call itself is read again from the server.
  */
-export function callEventTargetRead(
-    payload: unknown,
-): { readonly callId: HappyCallId; readonly channelId?: HappyMessagingChannelId } | undefined {
+export function callEventTargetRead(payload: unknown):
+    | {
+          readonly callId: HappyCallId;
+          readonly agent: boolean;
+          readonly channelId?: HappyMessagingChannelId;
+      }
+    | undefined {
     const fields = messagingRecordOf(payload);
     const call = messagingRecordOf(fields?.call);
     const callId = textOf(call?.id) ?? textOf(fields?.callId);
@@ -232,6 +275,7 @@ export function callEventTargetRead(
     const channelId = textOf(call?.channelId) ?? textOf(fields?.channelId);
     return {
         callId: callId as HappyCallId,
+        agent: call?.kind === "agent",
         ...(channelId === undefined ? {} : { channelId: channelId as HappyMessagingChannelId }),
     };
 }
@@ -276,7 +320,10 @@ export function callRefusalMoot(error: unknown): boolean {
 export const HAPPY_CALLS_FEATURE_FLAG = "voice_calls";
 
 /** Whether `GET /v0/config`'s answer turns voice calls on; anything else reads as off. */
-export function callsFeatureFlagRead(answer: unknown): boolean {
+export function callsFeatureFlagRead(
+    answer: unknown,
+    flag: "voice_calls" | "agent_calls" = HAPPY_CALLS_FEATURE_FLAG,
+): boolean {
     const flags = messagingRecordOf(messagingRecordOf(answer)?.config)?.featureFlags;
-    return Array.isArray(flags) && flags.includes(HAPPY_CALLS_FEATURE_FLAG);
+    return Array.isArray(flags) && flags.includes(flag);
 }

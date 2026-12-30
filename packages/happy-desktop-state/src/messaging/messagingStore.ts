@@ -175,6 +175,8 @@ export interface HappyMessagingSnapshot {
      * already going on runs to its end.
      */
     readonly voiceCalls: boolean;
+    /** The server also offers a private call with an agent. */
+    readonly agentCalls: boolean;
 }
 
 /**
@@ -381,6 +383,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
         channelCreate: false,
         owner: false,
         voiceCalls: false,
+        agentCalls: false,
     };
     const listeners = new Set<() => void>();
     /** Every joined channel as last read or answered, by ID. */
@@ -405,8 +408,13 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
     const callsHistoryStores = new Map<HappyMessagingChannelId, HappyCallsHistoryStore>();
     /** Whether the server's flags turn voice calls on, as `GET /v0/config` last said. */
     let voiceCallsFlag = false;
+    let agentCallsFlag = false;
     const callsAvailable = (): boolean =>
         !disposed && voiceCallsFlag && happyAgentHealthCapability(deps.sync.health(), "calls");
+    const agentCallsAvailable = (): boolean =>
+        callsAvailable() &&
+        agentCallsFlag &&
+        happyAgentHealthCapability(deps.sync.health(), "agentCalls");
     /** Publishes whether calls are offered, and tells the calls store when that changes. */
     const voiceCallsPublish = (): void => {
         const available = callsAvailable();
@@ -416,13 +424,16 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
             for (const history of callsHistoryStores.values()) history[Symbol.dispose]();
             callsHistoryStores.clear();
         }
-        if (snapshot.voiceCalls !== available) publish({ voiceCalls: available });
+        const agentCalls = agentCallsAvailable();
+        if (snapshot.voiceCalls !== available || snapshot.agentCalls !== agentCalls)
+            publish({ voiceCalls: available, agentCalls });
     };
     let unsubscribeConfig: (() => void) | undefined;
     const voiceCallsFollow = () => {
         if (disposed || listeners.size === 0 || unsubscribeConfig) return;
         unsubscribeConfig = deps.configFollow((config) => {
             voiceCallsFlag = callsFeatureFlagRead({ config });
+            agentCallsFlag = callsFeatureFlagRead({ config }, "agent_calls");
             voiceCallsPublish();
         });
     };
@@ -1054,6 +1065,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                 sync: deps.sync,
                 team: deps.team,
                 mediaOpen,
+                agentCallsAvailable,
                 channelKind: (channelId) =>
                     [...snapshot.channels, ...snapshot.dms, ...snapshot.hidden].find(
                         ({ channel }) => channel.id === channelId,
@@ -1156,6 +1168,7 @@ const INERT_SNAPSHOT: HappyMessagingSnapshot = {
     channelCreate: false,
     owner: false,
     voiceCalls: false,
+    agentCalls: false,
 };
 
 /** Where there is no messaging: it never reads and never changes. */

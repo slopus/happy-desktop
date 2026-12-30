@@ -28,6 +28,8 @@ export interface HappyCallBarProps {
     /** What the call is in: `#name`, or the other people's names. */
     readonly title: string;
     readonly people: readonly HappyCallPerson[];
+    /** Human calls are recorded. Private calls with an agent are not. */
+    readonly recording?: boolean;
     /** When the call went live here, in epoch milliseconds. */
     readonly since?: number;
     /** The clock its length is counted on; a fixture pins it. */
@@ -48,8 +50,7 @@ const FACES = 3;
  * it, ringed while they speak, then where it is over that it is recorded and
  * how long it has run, then mute and hang-up. The card hangs from the sidebar
  * footer inside `HappyCallDock`, so it moves nothing on the row. Where it is
- * too narrow the faces go first, then the length; the recording badge always
- * stays.
+ * too narrow the faces go first, then the length; a recording badge, when present, stays.
  */
 export function HappyCallBar(props: HappyCallBarProps) {
     const people = props.people;
@@ -101,13 +102,16 @@ export function HappyCallBar(props: HappyCallBarProps) {
             <span className="happy-call-bar__copy">
                 <span className="happy-call-bar__title">{props.title}</span>
                 <span className="happy-call-bar__meta">
-                    <HappyCallRecordingBadge />
+                    {props.recording !== false ? <HappyCallRecordingBadge /> : null}
                     {status}
                 </span>
             </span>
         </>
     );
-    const label = t().conversation.call.callInRecorded({ title: props.title });
+    const label =
+        props.recording === false
+            ? props.title
+            : t().conversation.call.callInRecorded({ title: props.title });
     return (
         <div
             className="happy-call-float happy-call-bar-card"
