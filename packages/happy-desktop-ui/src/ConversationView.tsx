@@ -111,7 +111,6 @@ import {
 import type { HappyAgentUserInputAnswerMap } from "./HappyAgentUserInputPrompt";
 import { ScrollArea } from "./Scrollbar";
 import { toolCallStillGlyph } from "./toolCallStillGlyph";
-import { RetainedViewUnreadyContext } from "./RetainedViews";
 import { MessageListRevealHoldMark } from "./messageListRevealHold";
 import { WindowOverlay } from "./WindowOverlay";
 import { conversationMediaRunRows, conversationMediaRuns } from "./conversationMediaRuns";
@@ -1272,13 +1271,7 @@ export function ConversationView(props: ConversationViewProps) {
                 >
                     <EmptyState
                         animation="snail"
-                        // Shown by a switch with nothing else to show, the snail
-                        // comes in at once; see `RetainedViewUnreadyContext`.
-                        className={
-                            use(RetainedViewUnreadyContext)
-                                ? undefined
-                                : "happy-conversation__loading-delayed"
-                        }
+                        className="happy-conversation__loading-delayed"
                         description={t().conversation.conversationView.loadingDescription}
                         icon="chat"
                         size="panel"

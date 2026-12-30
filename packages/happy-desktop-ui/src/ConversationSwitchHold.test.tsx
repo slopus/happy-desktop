@@ -17,9 +17,9 @@ import { ConversationView } from "./ConversationView";
 import { RetainedViews } from "./RetainedViews";
 import { createRenderer } from "./testing";
 
-/* A switch to a conversation not read yet keeps the one on screen until the
- * next is read, whether or not the workspace keeps the one left: here it keeps
- * none, so the view left is let go as the switch begins. The real workspace
+/* A switch to a conversation not read yet shows it within a few frames, not
+ * once it is read, whether or not the workspace keeps the one left: here it
+ * keeps none, so the view left is let go as the switch begins. The real workspace
  * and chat stores drive the real views, wired as the window wires them. */
 
 const catalog = {
@@ -76,9 +76,11 @@ function inert(): unknown {
     });
 }
 
+/** The frames a switch may hold the view left for, with one to commit the next. */
+const HOLD_FRAMES = 4;
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
-it("holds the conversation left while the next is read, though the workspace keeps none", async () => {
+it("shows the next conversation at once, before it is read, though the workspace keeps none", async () => {
     /* How long each conversation's transcript takes to read, from its open. */
     const readMs: Record<string, number> = { a: 0, b: 1_400, c: 400 };
     const chats = new Map<string, HappyAgentChatStore>();
@@ -234,32 +236,28 @@ it("holds the conversation left while the next is read, though the workspace kee
         await view.ready();
         await sample(() => shown().text.includes("a answer"), 2_000);
 
-        // B takes longer to read than the hold: A stays, then B's snail, then B.
+        // B takes long to read: B is shown at once, then its snail, then its transcript.
         open("b");
         // The workspace keeps nothing, so A has already left the views listed.
         expect(workspace.conversationsRetained.get().conversationIds).toEqual([]);
         const slow = await sample(() => shown().text.includes("b answer"), 3_000);
         const held = slow.filter((entry) => entry.id === "a");
-        expect(held.length).toBeGreaterThan(0);
+        expect(held.length).toBeLessThanOrEqual(HOLD_FRAMES);
         expect(held.every((entry) => entry.text.includes("a answer"))).toBe(true);
-        expect(held.at(-1)!.at).toBeGreaterThanOrEqual(900);
         const reading = slow.slice(held.length);
         expect(reading.every((entry) => entry.id === "b")).toBe(true);
-        expect(reading.every((entry) => entry.snail || entry.text.includes("b answer"))).toBe(true);
-        expect(reading.some((entry) => entry.snail)).toBe(true);
+        expect(reading.find((entry) => entry.snail)!.at).toBeGreaterThanOrEqual(400);
         expect(
             view.container.querySelector(
                 '[data-happy-desktop-ui="retained-view"][data-view-id="a"]',
             ),
         ).toBeNull();
 
-        // C is read within the hold: B stays until C is drawn, never a snail.
+        // C is read quickly: shown at once, then its transcript, never a snail.
         open("c");
         const quick = await sample(() => shown().text.includes("c answer"), 2_000);
         expect(quick.at(-1)!.text).toContain("c answer");
-        expect(quick.every((entry) => entry.id === "b" || entry.text.includes("c answer"))).toBe(
-            true,
-        );
+        expect(quick.filter((entry) => entry.id === "b").length).toBeLessThanOrEqual(HOLD_FRAMES);
         expect(quick.some((entry) => entry.snail)).toBe(false);
     } finally {
         view.destroy();

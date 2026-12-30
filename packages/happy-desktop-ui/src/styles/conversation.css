@@ -201,10 +201,11 @@
     overflow: auto;
 }
 
-/* A conversation that arrives within a moment shows nothing rather than
-   flashing the snail: the same 250ms `RetainedViews` holds a switch for. */
+/* A switch shows the conversation at once, before its transcript is read. A
+   read on Happy Cloud often takes a few hundred milliseconds, so the snail
+   waits longer than that rather than flash between two transcripts. */
 .happy-conversation__loading-delayed {
-    animation: happy-conversation-loading-reveal 0s 250ms both;
+    animation: happy-conversation-loading-reveal 0s 500ms both;
 }
 
 @keyframes happy-conversation-loading-reveal {

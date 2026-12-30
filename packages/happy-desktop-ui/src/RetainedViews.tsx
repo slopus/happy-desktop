@@ -1,12 +1,4 @@
-import {
-    Activity,
-    createContext,
-    memo,
-    useCallback,
-    useState,
-    useSyncExternalStore,
-    type ReactNode,
-} from "react";
+import { Activity, memo, useCallback, useState, useSyncExternalStore, type ReactNode } from "react";
 import { WindowOverlayRetainedContext } from "./WindowOverlay";
 
 export type RetainedView = {
@@ -19,20 +11,11 @@ export type RetainedView = {
     readonly content?: ReactNode;
     /**
      * Whether its content is current enough to be shown. Switched to while
-     * false, the view on screen stays until it is, or until a short wait runs
-     * out. Defaults to true.
+     * false, the view on screen stays for the few frames one already held in
+     * memory takes to become ready, never for a read. Defaults to true.
      */
     readonly ready?: boolean;
 };
-
-/**
- * True inside the view on screen while it is shown before it is ready: the
- * switch to it held the view before until the wait ran out, or there was no
- * view on screen to hold. Either way the reader has nothing else to look at,
- * so whatever it shows while it gets ready appears at once rather than after
- * a quiet moment of its own.
- */
-export const RetainedViewUnreadyContext = createContext(false);
 
 export type RetainedViewsProps = {
     /** The view on screen. Absent keeps every view out of sight, such as while something else covers the pane. */
@@ -78,9 +61,11 @@ export function RetainedViews(props: RetainedViewsProps) {
     /*
      * A view switched to before its content is current would be drawn, and its
      * reader placed, against what it held when it was left, then move to what
-     * arrived since. The view on screen stays, frozen and inert, until the
-     * next one is ready, so the next one appears in the commit that draws it
-     * current: placed where it belongs in its first frame. A view its owner
+     * arrived since. The view on screen stays, frozen and inert, for the few
+     * frames a view held in memory takes to be ready, so that one appears in
+     * the commit that draws it current: placed where it belongs in its first
+     * frame. One that has to be read is shown without waiting for the read: a
+     * switch always answers at once. A view its owner
      * lets go as the switch begins is held all the same, and let go once the
      * switch settles: what is on screen never gives way to an empty pane.
      */
@@ -113,7 +98,6 @@ export function RetainedViews(props: RetainedViewsProps) {
                     id={view.id}
                     key={view.id}
                     onHide={props.onViewHide}
-                    unready={!activeReady && !holding && view.id === displayedId}
                 />
             ))}
         </>
@@ -121,12 +105,13 @@ export function RetainedViews(props: RetainedViewsProps) {
 }
 
 /**
- * The longest a switch waits for a view that is not ready before showing it as it is (ms).
- * Long enough to cover a transcript read over the network, which on Happy Cloud often takes
- * a few hundred milliseconds: a shorter wait put the snail up only for the read to replace
- * it a moment later, a flash between two transcripts.
+ * The most frames a switch waits for a view that is not ready before showing it as it is.
+ * Enough for one already in memory, which is handed over in a task of its own and drawn in the
+ * next frame, and too few to be felt. Never enough for a network read: a click that shows
+ * nothing until the server answers reads as a click that did not work. Counted in frames
+ * rather than time, so a slow render cannot use the wait up before that view has had its turn.
  */
-const RETAINED_VIEW_READY_WAIT_MS = 1_000;
+const RETAINED_VIEW_READY_WAIT_FRAMES = 3;
 
 type RetainedViewWait = { get: () => boolean; subscribe: (notify: () => void) => () => void };
 
@@ -138,11 +123,18 @@ function retainedViewWait(): RetainedViewWait {
     return {
         get: () => waited,
         subscribe(notify) {
-            const timer = setTimeout(() => {
+            let left = RETAINED_VIEW_READY_WAIT_FRAMES;
+            const frameEnd = (): void => {
+                left -= 1;
+                if (left > 0) {
+                    frame = requestAnimationFrame(frameEnd);
+                    return;
+                }
                 waited = true;
                 notify();
-            }, RETAINED_VIEW_READY_WAIT_MS);
-            return () => clearTimeout(timer);
+            };
+            let frame = requestAnimationFrame(frameEnd);
+            return () => cancelAnimationFrame(frame);
         },
     };
 }
@@ -154,8 +146,6 @@ type RetainedViewEntryProps = {
     held: boolean;
     id: string;
     onHide: RetainedViewsProps["onViewHide"];
-    /** On screen before it is ready; see `RetainedViewUnreadyContext`. */
-    unready: boolean;
 };
 
 /*
@@ -174,7 +164,6 @@ const RetainedViewEntry = memo(
                     inert={props.held}
                     id={props.id}
                     onHide={props.onHide}
-                    unready={props.unready}
                 />
             </Activity>
         );
@@ -184,7 +173,6 @@ const RetainedViewEntry = memo(
         previous.held === next.held &&
         previous.id === next.id &&
         previous.onHide === next.onHide &&
-        previous.unready === next.unready &&
         (!next.active || next.held || previous.content === next.content),
 );
 
@@ -196,7 +184,6 @@ type RetainedViewFrameProps = {
     inert: boolean;
     id: string;
     onHide: RetainedViewsProps["onViewHide"];
-    unready: boolean;
 };
 
 /*
@@ -239,9 +226,7 @@ const RetainedViewFrame = memo(
                 ref={frame}
             >
                 <WindowOverlayRetainedContext.Provider value>
-                    <RetainedViewUnreadyContext.Provider value={props.unready}>
-                        {props.hidden ? drawn : props.content}
-                    </RetainedViewUnreadyContext.Provider>
+                    {props.hidden ? drawn : props.content}
                 </WindowOverlayRetainedContext.Provider>
             </div>
         );
@@ -252,6 +237,5 @@ const RetainedViewFrame = memo(
             previous.inert === next.inert &&
             previous.content === next.content &&
             previous.id === next.id &&
-            previous.onHide === next.onHide &&
-            previous.unready === next.unready),
+            previous.onHide === next.onHide),
 );

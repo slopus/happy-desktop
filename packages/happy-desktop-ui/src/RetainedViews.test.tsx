@@ -438,7 +438,10 @@ it("takes what a view hung off the window with it when it hides, and the focus i
     expect(itemOf("b")!.checkVisibility()).toBe(false);
 });
 
-it("holds a cold switch on the view on screen, then shows the snail, never an empty pane", async () => {
+/** The frames a switch may hold the view left for, with one to commit the next. */
+const HOLD_FRAMES = 4;
+
+it("shows a cold switch within a few frames, and the snail only once its read is slow", async () => {
     const { view, shown, frameOf, textareaOf } = harness({ activeId: "a", ids: ["a"] });
     await view.ready();
     await frame();
@@ -477,7 +480,7 @@ it("holds a cold switch on the view on screen, then shows the snail, never an em
         return samples;
     };
 
-    // A cold switch keeps the transcript left on screen while the next one is read,
+    // A cold switch keeps the transcript left on screen for a few frames only,
     // inert, so stray typing goes nowhere rather than into the conversation left.
     (document.activeElement as HTMLElement | null)?.blur();
     shown.set({ activeId: "b", ids: ["a", "b"], loading: new Set(["b"]) });
@@ -487,12 +490,14 @@ it("holds a cold switch on the view on screen, then shows the snail, never an em
     expect(document.activeElement).not.toBe(textareaOf("a"));
     const slow = await sample(1_200);
     const held = slow.filter((entry) => entry.on === "a");
-    expect(held.length).toBeGreaterThan(0);
-    expect(held.at(-1)!.at).toBeGreaterThanOrEqual(900);
-    // Once the hold runs out, the snail is there in the first frame the view is.
+    expect(held.length).toBeLessThanOrEqual(HOLD_FRAMES);
+    // The view switched to is on screen long before its read, and stays quiet
+    // for a moment before the snail comes in.
     const reading = slow.filter((entry) => entry.on === "b");
     expect(reading.length).toBeGreaterThan(0);
-    expect(reading.every((entry) => entry.snail)).toBe(true);
+    const snailAt = reading.findIndex((entry) => entry.snail);
+    expect(reading[snailAt]!.at).toBeGreaterThanOrEqual(400);
+    expect(reading.slice(snailAt).every((entry) => entry.snail)).toBe(true);
     expect(slow.findIndex((entry) => entry.on === "b")).toBe(held.length);
     // The view shown takes the caret, and its transcript replaces the snail.
     expect(document.activeElement).toBe(textareaOf("b"));
@@ -501,7 +506,7 @@ it("holds a cold switch on the view on screen, then shows the snail, never an em
     expect(snailOf("b")).toBeNull();
     expect(frameOf("b")!.querySelector(".happy-message-list__viewport")).not.toBeNull();
 
-    // A transcript read within the hold never shows the snail at all.
+    // A transcript read quickly never shows the snail at all.
     shown.set({ activeId: "c", ids: ["a", "b", "c"], loading: new Set(["c"]) });
     const quick = await sample(80);
     shown.set({ activeId: "c", ids: ["a", "b", "c"] });
@@ -516,18 +521,15 @@ it("holds a cold switch on the view on screen, then shows the snail, never an em
     expect(shownOf("c")).toBe(true);
     const dropped = await sample(1_200);
     const keptOn = dropped.filter((entry) => entry.on === "c");
-    expect(keptOn.length).toBeGreaterThan(0);
-    expect(keptOn.at(-1)!.at).toBeGreaterThanOrEqual(900);
-    expect(dropped.slice(keptOn.length).every((entry) => entry.on === "d" && entry.snail)).toBe(
-        true,
-    );
+    expect(keptOn.length).toBeLessThanOrEqual(HOLD_FRAMES);
+    expect(dropped.slice(keptOn.length).every((entry) => entry.on === "d")).toBe(true);
+    expect(dropped.at(-1)!.snail).toBe(true);
     expect(frameOf("c")).toBeNull();
 
-    // With nothing on screen to hold, the view loading is shown at once, and
-    // so is its snail: there is nothing else to look at.
+    // With nothing on screen to hold, the view loading is shown at once.
     shown.set({ activeId: undefined, ids: ["a", "b", "d"] });
     await frame();
     shown.set({ activeId: "e", ids: ["a", "b", "d", "e"], loading: new Set(["e"]) });
     const uncovered = await sample(120);
-    expect(uncovered.every((entry) => entry.on === "e" && entry.snail)).toBe(true);
+    expect(uncovered.every((entry) => entry.on === "e" && !entry.snail)).toBe(true);
 });
