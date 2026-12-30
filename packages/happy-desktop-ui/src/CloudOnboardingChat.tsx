@@ -570,6 +570,27 @@ function scrollHold(scroll: HTMLElement, place: () => number): void {
 }
 
 /**
+ * A step's card, while it is the open one, keeps its foot in sight as it
+ * grows, as by what a look found.
+ */
+function cardSlotAttach(card: HTMLElement | null): (() => void) | undefined {
+    if (!card) return;
+    const grows = (event: TransitionEvent) => {
+        if (event.propertyName !== "height" || !card.hasAttribute("data-active-step")) return;
+        const scroll = card.closest<HTMLElement>(".happy-cloud-chat__scroll");
+        if (scroll) scrollOn(scroll, () => transcriptCardRest(scroll, card), false);
+    };
+    card.addEventListener("transitionstart", grows);
+    return () => card.removeEventListener("transitionstart", grows);
+}
+
+/** The same for a card that comes with words still being typed out. */
+function cardSlotArrive(card: HTMLElement | null): (() => void) | undefined {
+    typingAfter(card);
+    return cardSlotAttach(card);
+}
+
+/**
  * The transcript's scrollport: the person's own scroll cuts the transcript's
  * short, and every extent it shows is kept as room beneath. A server that
  * leaves the screen while its chat scrolls comes back with it where it was going.
@@ -1016,32 +1037,7 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                                             : undefined
                                                     }
                                                     className="happy-cloud-chat__card-slot"
-                                                    // An open card that grows, as by what a look
-                                                    // found, keeps its foot in sight.
-                                                    onTransitionStart={(event) => {
-                                                        const card = event.currentTarget;
-                                                        const scroll = card.closest<HTMLElement>(
-                                                            ".happy-cloud-chat__scroll",
-                                                        );
-                                                        if (
-                                                            scroll &&
-                                                            // React leaves its own `propertyName` empty here.
-                                                            event.nativeEvent.propertyName ===
-                                                                "height" &&
-                                                            entry === latest &&
-                                                            stepOpen
-                                                        )
-                                                            scrollOn(
-                                                                scroll,
-                                                                () =>
-                                                                    transcriptCardRest(
-                                                                        scroll,
-                                                                        card,
-                                                                    ),
-                                                                false,
-                                                            );
-                                                    }}
-                                                    ref={came ? typingAfter : undefined}
+                                                    ref={came ? cardSlotArrive : cardSlotAttach}
                                                 >
                                                     <CloudOnboardingChatStep {...entry.step} />
                                                 </div>
