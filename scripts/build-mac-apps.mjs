@@ -19,6 +19,12 @@ const workspace = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const desktopDirectory = join(workspace, "packages", "happy-desktop-electron");
 const require = createRequire(join(desktopDirectory, "package.json"));
 const { Arch, Platform, build } = require("electron-builder");
+// The notarization electron-builder itself runs, called here so that it can overlap.
+const { notarize } = createRequire(
+    createRequire(require.resolve("electron-builder/package.json")).resolve(
+        "app-builder-lib/package.json",
+    ),
+)("@electron/notarize");
 const packageJson = JSON.parse(await readFile(join(desktopDirectory, "package.json"), "utf8"));
 const releaseVersion = desktopBuildVersion(process.env.RELEASE_VERSION, packageJson.version);
 packageJson.version = releaseVersion;
@@ -27,6 +33,11 @@ const flavor = argument("--flavor", ["all", ...desktopFlavorNames], "all");
 const architecture = argument("--arch", ["all", "arm64", "x64"], "all");
 const flavors = flavor === "all" ? desktopFlavorNames : [flavor];
 const architectures = architecture === "all" ? ["arm64", "x64"] : [architecture];
+const skipNightlyX64 = process.argv.includes("--skip-nightly-x64");
+const flavorArchitectures = (flavorName) =>
+    skipNightlyX64 && flavorName === "local-web"
+        ? architectures.filter((value) => value !== "x64")
+        : architectures;
 
 if (process.platform !== "darwin")
     throw new Error("Signed Happy macOS releases must be built on macOS.");
@@ -37,7 +48,79 @@ const provisioningProfile = await provisioningProfilePrepare();
 await run("pnpm", ["desktop:assets"]);
 await run("pnpm", ["--dir", "packages/happy-desktop-electron", "typecheck"]);
 
+/*
+ * Apps are built, signed and packaged one at a time: they share `dist`, the
+ * supervisor's build folder and the user's keychain list. Only the wait for Apple's
+ * notarization, most of a build's time, overlaps with the other apps.
+ */
+let lastTurn = Promise.resolve();
+const applicationBuilds = [];
+const failures = [];
+
 for (const selectedFlavorName of flavors) {
+    const turnEnd = await turnTake();
+    try {
+        await flavorBundle(selectedFlavorName);
+    } finally {
+        turnEnd();
+    }
+    for (const selectedArchitecture of flavorArchitectures(selectedFlavorName)) {
+        if (failures.length > 0) break;
+        // The next app starts once this one is signed, or has failed.
+        await new Promise((signed) => {
+            applicationBuilds.push(
+                applicationBuild(selectedFlavorName, selectedArchitecture, signed)
+                    .catch((error) => failures.push(error))
+                    .finally(signed),
+            );
+        });
+    }
+    if (failures.length > 0) break;
+}
+await Promise.all(applicationBuilds);
+if (failures.length > 0) {
+    for (const error of failures.slice(1)) console.error(error);
+    throw failures[0];
+}
+
+for (const selectedFlavorName of flavors) {
+    const selectedFlavor = desktopFlavorRead(selectedFlavorName);
+    const built = flavorArchitectures(selectedFlavorName);
+    await releaseVerify(
+        selectedFlavor,
+        join("release", selectedFlavor.output),
+        universalLinksFor(selectedFlavorName),
+        built,
+    );
+    if (built.length === 2)
+        await run(
+            process.execPath,
+            ["scripts/create-mac-update-manifest.mjs", selectedFlavorName],
+            {
+                RELEASE_VERSION: packageJson.version,
+            },
+        );
+    console.log(
+        `Built, signed, notarized, stapled, and verified ${selectedFlavorName} for ${built.join(", ")}.`,
+    );
+}
+
+/** Waits for every earlier turn to end, and returns what ends this one. */
+async function turnTake() {
+    const earlier = lastTurn;
+    let end;
+    lastTurn = new Promise((resolvePromise) => (end = resolvePromise));
+    await earlier;
+    return end;
+}
+
+/** Only the standard app has a Developer ID profile, so only it opens Universal Links. */
+function universalLinksFor(flavorName) {
+    return flavorName === "standard" ? provisioningProfile : undefined;
+}
+
+/** Builds one flavor's JavaScript into `dist` and empties its output directory. */
+async function flavorBundle(selectedFlavorName) {
     const selectedFlavor = desktopFlavorRead(selectedFlavorName);
     await rm(join(desktopDirectory, "dist"), { force: true, recursive: true });
     const environment =
@@ -75,61 +158,119 @@ for (const selectedFlavorName of flavors) {
         "vite.preload.config.ts",
     ]);
 
-    const staging = join("release", ".staging", selectedFlavorName);
-    await rm(join(desktopDirectory, staging), { force: true, recursive: true });
-    await run("pnpm", [
-        "--config.inject-workspace-packages=true",
-        "--config.node-linker=hoisted",
-        "--os",
-        "darwin",
-        ...architectures.flatMap((value) => ["--cpu", value]),
-        "--filter",
-        "happy-desktop-electron",
-        "deploy",
-        "--prod",
-        join("packages", "happy-desktop-electron", staging),
-    ]);
-    await stagedPackagePrepare(join(desktopDirectory, staging, "package.json"), selectedFlavor);
-    const output = join("release", selectedFlavor.output);
-    await rm(join(desktopDirectory, output), { force: true, recursive: true });
-    await mkdir(join(desktopDirectory, output), { recursive: true });
-    // Only the standard app has a Developer ID profile, so only it opens Universal Links.
-    const universalLinks = selectedFlavorName === "standard" ? provisioningProfile : undefined;
-    const config = builderConfiguration(
-        packageJson.build,
-        output,
-        staging,
-        selectedFlavorName,
-        selectedFlavor,
-        universalLinks,
-    );
+    const output = join(desktopDirectory, "release", selectedFlavor.output);
+    await rm(output, { force: true, recursive: true });
+    await mkdir(output, { recursive: true });
+}
+
+/**
+ * Stages, signs, notarizes and packages one flavor for one architecture, holding
+ * the turn except while Apple notarizes. Each architecture is staged alone, so
+ * neither app carries the other's native modules.
+ */
+async function applicationBuild(flavorName, selectedArchitecture, signed) {
+    const selectedFlavor = desktopFlavorRead(flavorName);
+    const staging = join("release", ".staging", `${flavorName}-${selectedArchitecture}`);
+    let notarized = false;
+    let turnEnd = await turnTake();
     try {
+        await rm(join(desktopDirectory, staging), { force: true, recursive: true });
+        await run("pnpm", [
+            "--config.inject-workspace-packages=true",
+            "--config.node-linker=hoisted",
+            "--os",
+            "darwin",
+            "--cpu",
+            selectedArchitecture,
+            "--filter",
+            "happy-desktop-electron",
+            "deploy",
+            "--prod",
+            join("packages", "happy-desktop-electron", staging),
+        ]);
+        await stagedPackagePrepare(join(desktopDirectory, staging, "package.json"), selectedFlavor);
         await build({
-            config,
+            config: {
+                ...builderConfiguration(
+                    packageJson.build,
+                    join("release", selectedFlavor.output),
+                    staging,
+                    flavorName,
+                    selectedFlavor,
+                    universalLinksFor(flavorName),
+                ),
+                // Runs after signing and before the dmg and zip are made from the app.
+                afterSign: async ({ appOutDir }) => {
+                    turnEnd();
+                    turnEnd = undefined;
+                    signed();
+                    await applicationNotarize(
+                        join(appOutDir, `${selectedFlavor.productName}.app`),
+                        `${selectedFlavor.productName} ${selectedArchitecture}`,
+                    );
+                    notarized = true;
+                    turnEnd = await turnTake();
+                },
+            },
             projectDir: join(desktopDirectory, staging),
             publish: "never",
             targets: Platform.MAC.createTarget(
                 ["dmg", "zip"],
-                ...architectures.map((value) => (value === "arm64" ? Arch.arm64 : Arch.x64)),
+                selectedArchitecture === "arm64" ? Arch.arm64 : Arch.x64,
             ),
         });
+        if (!notarized)
+            throw new Error(
+                `${selectedFlavor.productName} ${selectedArchitecture} was not signed, so it was not notarized.`,
+            );
     } finally {
         await rm(join(desktopDirectory, staging), { force: true, recursive: true });
+        turnEnd?.();
     }
-    await releaseVerify(selectedFlavor, output, universalLinks);
-    if (architectures.length === 2)
-        await run(
-            process.execPath,
-            ["scripts/create-mac-update-manifest.mjs", selectedFlavorName],
-            {
-                RELEASE_VERSION: packageJson.version,
-            },
-        );
 }
 
-console.log(
-    `Built, signed, notarized, stapled, and verified ${flavors.join(", ")} for ${architectures.join(", ")}.`,
-);
+/**
+ * Notarizes and staples one signed app. Apple's CloudKit ticket lookup can drop
+ * while stapling, with exit 68; only that is retried, without notarizing again.
+ */
+async function applicationNotarize(application, label) {
+    console.log(`Notarizing ${label}.`);
+    try {
+        await notarize({
+            appPath: application,
+            ...(apiKeyComplete()
+                ? {
+                      appleApiKey: process.env.APPLE_API_KEY,
+                      appleApiKeyId: process.env.APPLE_API_KEY_ID,
+                      appleApiIssuer: process.env.APPLE_API_ISSUER,
+                  }
+                : {
+                      appleId: process.env.APPLE_ID,
+                      appleIdPassword: process.env.APPLE_APP_SPECIFIC_PASSWORD,
+                      teamId: process.env.APPLE_TEAM_ID,
+                  }),
+        });
+    } catch (error) {
+        if (!String(error).includes("Failed to staple your application with code: 68")) throw error;
+        await stapleRetry(application);
+    }
+    console.log(`Notarized ${label}.`);
+}
+
+async function stapleRetry(application) {
+    const attempts = 3;
+    for (let attempt = 1; ; attempt += 1) {
+        const delaySeconds = 60 * attempt;
+        console.log(
+            `Apple's ticket lookup dropped while stapling; retry ${attempt}/${attempts} in ${delaySeconds}s.`,
+        );
+        await new Promise((resolvePromise) => setTimeout(resolvePromise, delaySeconds * 1000));
+        const result = await runCaptured("xcrun", ["stapler", "staple", application]);
+        if (result.code === 0) return;
+        if (result.code !== 68 || attempt === attempts)
+            throw new Error(`xcrun stapler staple failed with exit code ${result.code}.`);
+    }
+}
 
 function builderConfiguration(base, output, app, flavorName, selectedFlavor, universalLinks) {
     const buildResources = join(desktopDirectory, "build");
@@ -178,6 +319,8 @@ function builderConfiguration(base, output, app, flavorName, selectedFlavor, uni
             entitlementsInherit: entitlements,
             ...(universalLinks ? { provisioningProfile: universalLinks.path } : {}),
             icon,
+            // `applicationNotarize` does it, so that apps can wait for Apple together.
+            notarize: false,
         },
         publish: { ...structuredClone(base.publish), channel: selectedFlavor.channel },
     };
@@ -192,9 +335,9 @@ function builderConfiguration(base, output, app, flavorName, selectedFlavor, uni
  * the release job; that file no longer disagreeing is a property of both sides
  * reading `desktopFlavors.mjs` rather than something checked here.
  */
-async function releaseVerify(selectedFlavor, output, universalLinks) {
+async function releaseVerify(selectedFlavor, output, universalLinks, built) {
     const releaseDirectory = join(desktopDirectory, output);
-    for (const selectedArchitecture of architectures) {
+    for (const selectedArchitecture of built) {
         const applicationDirectory = selectedArchitecture === "arm64" ? "mac-arm64" : "mac";
         const application = join(
             releaseDirectory,
@@ -290,6 +433,12 @@ async function stagedPackagePrepare(path, selectedFlavor) {
     // here even though both are built from the same source package.
     metadata.name = selectedFlavor.updaterCacheDirName.slice(0, -updaterSuffix.length);
     await writeFile(path, `${JSON.stringify(metadata, null, 4)}\n`);
+}
+
+function apiKeyComplete() {
+    return ["APPLE_API_KEY", "APPLE_API_KEY_ID", "APPLE_API_ISSUER"].every((name) =>
+        Boolean(process.env[name]),
+    );
 }
 
 function releaseEnvironmentValidate() {

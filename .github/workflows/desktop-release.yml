@@ -181,19 +181,10 @@ jobs:
               run: pnpm test
 
     build:
-        name: Build macOS ${{ matrix.arch }} ${{ matrix.flavor }}
+        name: Build macOS apps
         needs: verify
-        strategy:
-            fail-fast: false
-            matrix:
-                arch: [arm64, x64]
-                flavor: [standard, local-web]
-                # A Nightly-only preview builds no standard app at all.
-                exclude:
-                    - flavor: ${{ inputs.nightly_only && 'standard' || 'none' }}
-                    - arch: x64
-                      flavor: ${{ inputs.skip_local_web_x64 && 'local-web' || 'none' }}
-        # Both architectures build on the same Apple silicon profile; x64 is cross-built.
+        # One Apple silicon machine builds Happy and Happy Nightly (local-web) for both
+        # architectures one by one, notarizing them in parallel; x64 is cross-built.
         runs-on: namespace-profile-desktop-mac
         timeout-minutes: 60
         env:
@@ -242,7 +233,7 @@ jobs:
             # profile. Without the secret the standard app is signed as before, without
             # them; scripts/release/macUniversalLinks.mjs checks the profile and the result.
             - name: Prepare Developer ID provisioning profile
-              if: matrix.flavor == 'standard'
+              if: ${{ !inputs.nightly_only }}
               env:
                   MACOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.MACOS_PROVISIONING_PROFILE_BASE64 }}
               run: |
@@ -260,7 +251,6 @@ jobs:
               run: pnpm install --frozen-lockfile
 
             - name: Typecheck desktop source
-              if: matrix.arch == 'arm64' && matrix.flavor == (inputs.nightly_only && 'local-web' || 'standard')
               run: |
                   pnpm --dir packages/happy-desktop-electron typecheck
                   pnpm --dir packages/happy-desktop-app typecheck
@@ -268,20 +258,11 @@ jobs:
             - name: Build, sign, notarize, and verify desktop distribution
               env:
                   HAPPY_POSTHOG_API_KEY: ${{ secrets.HAPPY_POSTHOG_API_KEY }}
-                  RELEASE_ARCH: ${{ matrix.arch }}
-                  RELEASE_FLAVOR: ${{ matrix.flavor }}
               run: |
-                  # Apple's CloudKit ticket lookup can drop during electron-builder's
-                  # `stapler staple`, which has no retry of its own.
-                  set -o pipefail
-                  for attempt in 1 2 3; do
-                    log="$RUNNER_TEMP/desktop-mac-release-$attempt.log"
-                    if pnpm desktop:mac:release -- --arch "$RELEASE_ARCH" --flavor "$RELEASE_FLAVOR" 2>&1 | tee "$log"; then exit 0; fi
-                    grep -q 'Failed to staple your application with code: 68' "$log" || exit 1
-                    echo "Apple's ticket lookup dropped while stapling (attempt $attempt/3)." >&2
-                    [[ $attempt == 3 ]] || sleep $((120 * attempt))
-                  done
-                  exit 1
+                  arguments=(--flavor all --arch all)
+                  if [[ "$RELEASE_NIGHTLY_ONLY" == true ]]; then arguments=(--flavor local-web --arch all); fi
+                  if [[ "$RELEASE_SKIP_LOCAL_WEB_X64" == true ]]; then arguments+=(--skip-nightly-x64); fi
+                  pnpm desktop:mac:release -- "${arguments[@]}"
 
             - name: Remove App Store Connect API key and provisioning profile
               if: always()
@@ -290,11 +271,11 @@ jobs:
             - name: Upload signed distribution
               uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
               with:
-                  name: happy-desktop-macos-${{ matrix.arch }}-${{ matrix.flavor }}
+                  name: happy-desktop-macos
                   retention-days: 7
                   compression-level: 0
                   # Keep the flavor directory under the first wildcard so the
-                  # publish job merges all four artifacts into the same layout.
+                  # publish job restores the same layout.
                   path: |
                       packages/happy-desktop-electron/release/*/*.dmg
                       packages/happy-desktop-electron/release/*/*.zip
@@ -304,13 +285,11 @@ jobs:
             # Nothing publishes this copy; local-web-pages.yml deploys the hosted
             # renderer. Only a build users get carries the PostHog key.
             - name: Build hosted local renderer
-              if: matrix.arch == 'arm64' && matrix.flavor == 'local-web'
               env:
                   HAPPY_LOCAL_WEB_BUILD_ID: ${{ needs.verify.outputs.version }}-${{ needs.verify.outputs.source_sha }}
               run: pnpm desktop:local:web
 
             - name: Upload hosted local renderer
-              if: matrix.arch == 'arm64' && matrix.flavor == 'local-web'
               uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
               with:
                   name: happy-desktop-local-web-site
@@ -344,9 +323,8 @@ jobs:
             - name: Download signed artifacts
               uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
               with:
-                  pattern: happy-desktop-macos-*
+                  name: happy-desktop-macos
                   path: packages/happy-desktop-electron/release
-                  merge-multiple: true
 
             - name: Download signed Windows artifacts
               uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
