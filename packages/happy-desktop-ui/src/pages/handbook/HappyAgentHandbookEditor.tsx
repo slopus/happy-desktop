@@ -177,7 +177,12 @@ export function HappyAgentHandbookEditor(props: HappyAgentHandbookEditorProps) {
                                 <Switch
                                     checked={props.security.value}
                                     data-testid="happy-handbook-security"
-                                    description={securityDescription(props.security.locked)}
+                                    description={securityDescription(
+                                        // Read only, the banner above already says why.
+                                        !props.canEdit && props.security.locked === "owner"
+                                            ? undefined
+                                            : props.security.locked,
+                                    )}
                                     disabled={!props.canEdit || props.security.locked !== undefined}
                                     label={words.securityDocument}
                                     onChange={props.security.onChange}

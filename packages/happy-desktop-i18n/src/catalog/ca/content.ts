@@ -232,7 +232,7 @@ export default translation<"ca", typeof en>()({
         securityOpen: "El revisor Auto el segueix quan decideix si es permet l'acció d'un agent.",
         securityPrivate: "Les pàgines privades no poden ser documents de seguretat.",
         securityOwner:
-            "El revisor Auto el segueix quan decideix si es permet l'acció d'un agent. Només un propietari pot canviar això.",
+            "El revisor Auto el segueix quan decideix si es permet l'acció d'un agent. Per canviar això cal el permís per canviar documents de seguretat.",
         readOnly: "Pots llegir el manual. Per editar-lo cal el permís d'edició del manual.",
         readOnlySecurity:
             "Això és un document de seguretat. Per canviar-lo cal el permís per canviar documents de seguretat.",

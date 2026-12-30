@@ -216,7 +216,8 @@ export default translation<"zh-Hans", typeof en>()({
         }),
         securityOpen: "Auto 审查器在判断是否允许智能体的操作时会遵循它。",
         securityPrivate: "私密页面不能作为安全文档。",
-        securityOwner: "Auto 审查器在判断是否允许智能体的操作时会遵循它。只有所有者可以更改此项。",
+        securityOwner:
+            "Auto 审查器在判断是否允许智能体的操作时会遵循它。更改此项需要更改安全文档的权限。",
         readOnly: "你可以阅读手册。编辑手册需要手册编辑权限。",
         readOnlySecurity: "这是安全文档。更改它需要更改安全文档的权限。",
         notFollowed: "智能体尚未遵循最新内容。",

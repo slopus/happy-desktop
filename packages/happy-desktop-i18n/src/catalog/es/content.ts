@@ -232,7 +232,7 @@ export default translation<"es", typeof en>()({
         securityOpen: "El revisor Auto lo sigue al decidir si se permite la acción de un agente.",
         securityPrivate: "Las páginas privadas no pueden ser documentos de seguridad.",
         securityOwner:
-            "El revisor Auto lo sigue al decidir si se permite la acción de un agente. Solo un propietario puede cambiar esto.",
+            "El revisor Auto lo sigue al decidir si se permite la acción de un agente. Para cambiar esto hace falta el permiso para cambiar documentos de seguridad.",
         readOnly:
             "Puedes leer el manual. Para editarlo hace falta el permiso de edición del manual.",
         readOnlySecurity:

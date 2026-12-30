@@ -233,7 +233,7 @@ export default translation<"fr", typeof en>()({
             "Le vérificateur Auto s’y réfère pour décider si l’action d’un agent est autorisée.",
         securityPrivate: "Les pages privées ne peuvent pas être des documents de sécurité.",
         securityOwner:
-            "Le vérificateur Auto s’y réfère pour décider si l’action d’un agent est autorisée. Seuls les propriétaires peuvent modifier ce réglage.",
+            "Le vérificateur Auto s’y réfère pour décider si l’action d’un agent est autorisée. Pour modifier ce réglage, il faut l’autorisation de modifier les documents de sécurité.",
         readOnly:
             "Vous pouvez lire le manuel. Pour le modifier, il faut l’autorisation de modification du manuel.",
         readOnlySecurity:

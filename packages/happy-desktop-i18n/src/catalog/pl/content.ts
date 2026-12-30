@@ -235,7 +235,7 @@ export default translation<"pl", typeof en>()({
             "Recenzent Auto stosuje go, gdy decyduje, czy działanie agenta jest dozwolone.",
         securityPrivate: "Strony prywatne nie mogą być dokumentami zabezpieczeń.",
         securityOwner:
-            "Recenzent Auto stosuje go, gdy decyduje, czy działanie agenta jest dozwolone. Zmienić to może tylko właściciel.",
+            "Recenzent Auto stosuje go, gdy decyduje, czy działanie agenta jest dozwolone. Zmiana tego wymaga uprawnienia do zmieniania dokumentów zabezpieczeń.",
         readOnly:
             "Podręcznik można czytać. Jego edycja wymaga uprawnienia do edytowania podręcznika.",
         readOnlySecurity:

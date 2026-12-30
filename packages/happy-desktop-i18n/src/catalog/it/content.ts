@@ -233,7 +233,7 @@ export default translation<"it", typeof en>()({
             "Il revisore Auto lo segue quando decide se l'azione di un agente è consentita.",
         securityPrivate: "Le pagine private non possono essere documenti di sicurezza.",
         securityOwner:
-            "Il revisore Auto lo segue quando decide se l'azione di un agente è consentita. Solo un proprietario può modificarlo.",
+            "Il revisore Auto lo segue quando decide se l'azione di un agente è consentita. Per modificarlo serve il permesso di modificare i documenti di sicurezza.",
         readOnly:
             "Il manuale si può leggere. Per modificarlo serve il permesso di modifica del manuale.",
         readOnlySecurity:

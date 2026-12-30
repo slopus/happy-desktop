@@ -217,7 +217,7 @@ export default translation<"zh-Hant", typeof en>()({
         securityOpen: "Auto 審查器在判斷是否允許代理程式的操作時會遵循它。",
         securityPrivate: "私人頁面不能作為安全文件。",
         securityOwner:
-            "Auto 審查器在判斷是否允許代理程式的操作時會遵循它。只有擁有者可以變更此項。",
+            "Auto 審查器在判斷是否允許代理程式的操作時會遵循它。變更此項需要變更安全文件的權限。",
         readOnly: "你可以閱讀手冊。編輯手冊需要手冊編輯權限。",
         readOnlySecurity: "這是安全文件。變更它需要變更安全文件的權限。",
         notFollowed: "代理程式尚未遵循最新內容。",
