@@ -120,7 +120,7 @@ export function CloudOnboardingChatChoices(props: CloudOnboardingChatChoicesProp
             ) : null}
             {multiple ? (
                 <Button
-                    className="happy-chat-choices__continue"
+                    className="happy-chat-choices__continue happy-cloud-chat__primary"
                     disabled={picked.length === 0}
                     onClick={() => props.onSubmit?.()}
                     size="large"

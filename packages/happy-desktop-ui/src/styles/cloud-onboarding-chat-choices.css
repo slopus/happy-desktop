@@ -4,7 +4,7 @@
  * choice of several. On the 4px grid:
  *
  *   tile       120 x 148   5 padding + 1 edge, picture 108, 6 gap, label 22
- *   tiles      148 high, 16 apart, wrapping
+ *   tiles      148 high, 8 apart as the pills are, wrapping
  *   gap        12 between tiles, pills and Continue
  *   continue   240 x 44
  *
@@ -17,14 +17,14 @@
     flex: 1 1 auto;
     flex-direction: column;
     align-items: flex-start;
-    gap: 12px;
+    gap: var(--chat-gap-offer);
     min-width: 0;
 }
 
 .happy-chat-choices__tiles {
     display: flex;
     flex-wrap: wrap;
-    gap: 16px;
+    gap: var(--chat-gap-option);
     min-width: 0;
 }
 
@@ -37,29 +37,32 @@
     height: 148px;
     margin: 0;
     padding: 5px;
-    border: 1px solid var(--onboarding-panel-edge);
-    border-radius: 16px;
-    background: var(--onboarding-panel);
-    box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
+    border: 1px solid var(--chat-edge);
+    border-radius: var(--chat-radius);
+    background: var(--chat-surface);
+    box-shadow: var(--chat-shadow);
     color: var(--onboarding-foreground);
     font: inherit;
     cursor: pointer;
-    transition: background-color 120ms ease;
+    transition:
+        background-color var(--chat-fade),
+        border-color var(--chat-fade),
+        box-shadow var(--chat-fade);
 }
 
 .happy-chat-choices__tile:hover:not([data-chosen]) {
-    background: color-mix(in srgb, var(--onboarding-tag) 8%, var(--onboarding-panel));
+    background: var(--chat-surface-hover);
 }
 
 .happy-chat-choices__tile[data-chosen] {
-    border-color: var(--onboarding-tag);
+    border-color: var(--chat-own);
     box-shadow:
-        0 0 0 1px var(--onboarding-tag),
-        0 8px 24px -16px var(--onboarding-panel-shadow);
+        0 0 0 1px var(--chat-own),
+        var(--chat-shadow);
 }
 
 .happy-chat-choices__tile:focus-visible {
-    outline: 2px solid var(--onboarding-tag);
+    outline: 2px solid var(--chat-own);
     outline-offset: 3px;
 }
 
@@ -69,12 +72,12 @@
     display: flex;
     flex: 0 0 108px;
     overflow: hidden;
-    border-radius: 10px;
+    border-radius: 14px;
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--onboarding-foreground) 14%, transparent);
 }
 
 .happy-chat-choices__picture > .happy-media-image-tile {
-    border-radius: 10px;
+    border-radius: 14px;
 }
 
 .happy-chat-choices__missing {
@@ -100,11 +103,11 @@
     border: 2px solid var(--onboarding-panel);
     border-radius: 50%;
     background: color-mix(in srgb, var(--onboarding-panel) 70%, transparent);
-    color: var(--onboarding-tag-label);
+    color: var(--chat-own-label);
 }
 
 .happy-chat-choices__tile[data-chosen] .happy-chat-choices__tick {
-    background: var(--onboarding-tag);
+    background: var(--chat-own);
 }
 
 .happy-chat-choices__label {
@@ -139,21 +142,9 @@
 }
 
 .happy-cloud-chat__option.happy-button[data-chosen] {
-    border-color: var(--onboarding-tag);
+    border-color: var(--chat-own);
 }
 
 .happy-cloud-chat__option.happy-button[data-chosen] .happy-chat-choices__check {
-    color: var(--onboarding-tag);
-}
-
-.happy-chat-choices__continue.happy-button {
-    flex: none;
-    border-color: transparent;
-    background: var(--onboarding-tag);
-    box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
-    color: var(--onboarding-tag-label);
-}
-
-.happy-chat-choices__continue.happy-button:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--onboarding-foreground) 12%, var(--onboarding-tag));
+    color: var(--chat-own);
 }

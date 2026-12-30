@@ -2,16 +2,18 @@
  * C-412 CloudOnboardingChatAttachments — under an agent message of the
  * onboarding chat, in its run: the pictures and recordings as the
  * conversation draws them, then a 64px `ResultCard` row per link or file,
- * 8 apart. As wide as a message's photos are in every chat, 560
- * (`MESSAGE_MEDIA_MAX_WIDTH`), within the lane.
+ * a run's gap apart, each round as the bubble over it and joined to it on the
+ * agent's side. As wide as a card: the agent's side, 560 at most.
  */
 
 .happy-cloud-chat-attachments {
     display: flex;
     flex: 0 1 560px;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--chat-gap-run);
     min-width: 0;
+    /* Pictures and recordings take the chat's corners too. */
+    --happy-radius-window: var(--chat-radius);
 }
 
 .happy-cloud-chat-attachments > .happy-conversation-media {
@@ -61,12 +63,27 @@
 /* A row wears the agent bubble's own surface, joined to its run. */
 .happy-cloud-chat-attachments__row.happy-result-card {
     width: 100%;
-    border: 1px solid var(--onboarding-panel-edge);
-    background: var(--onboarding-panel);
-    box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
+    border: 1px solid var(--chat-edge);
+    border-radius: var(--happy-peer-radius-joined) var(--happy-peer-radius) var(--happy-peer-radius)
+        var(--happy-peer-radius-joined);
+    background: var(--chat-surface);
+    box-shadow: var(--chat-shadow);
     color: var(--onboarding-foreground);
 }
 
+.happy-cloud-chat-attachments__row.happy-result-card:first-child {
+    border-top-left-radius: var(--happy-peer-radius-top);
+}
+
+.happy-cloud-chat-attachments__row.happy-result-card:last-child {
+    border-bottom-left-radius: var(--happy-peer-radius-bottom);
+}
+
+/* 12px in from the row's 20px corner. */
+.happy-cloud-chat-attachments__row .happy-result-card__glyph {
+    border-radius: 8px;
+}
+
 .happy-cloud-chat-attachments__row.happy-result-card:hover {
-    background: color-mix(in srgb, var(--onboarding-tag) 8%, var(--onboarding-panel));
+    background: var(--chat-surface-hover);
 }

@@ -51,7 +51,7 @@ export interface CloudOnboardingChatMessage {
 export type { CloudOnboardingChatOption };
 
 /**
- * What the agent offers to tap, in the dock's lane: options, or the app's
+ * What the agent offers to tap, in the lane under its words: options, or the app's
  * looks to choose from; `none` offers nothing.
  */
 export type CloudOnboardingChatInput =
@@ -103,7 +103,7 @@ export interface CloudOnboardingChatProps {
      */
     readonly loaded?: boolean;
     readonly messages: readonly CloudOnboardingChatMessage[];
-    /** The agent is writing: the typing indicator in the dock's lane. */
+    /** The agent is writing: three dots, in the row its message then takes. */
     readonly working: boolean;
     readonly input: CloudOnboardingChatInput;
     /** The text field, while the chat takes text; its place is kept without it. */
@@ -327,7 +327,12 @@ function AgentText(props: {
     );
 }
 
-/** How long every change of height glides, and how: one curve for all, so glides that start together add up to one. */
+const motionReduced = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/**
+ * How long every change of height glides, and how: one curve for all, so
+ * glides that start together add up to one (`--chat-open` in the CSS).
+ */
 const GLIDE_MS = 280;
 const GLIDE_EASING = "cubic-bezier(0.2, 0, 0, 1)";
 /** The most lines the answer field grows to before it scrolls. */
@@ -381,7 +386,7 @@ function glideAttach(
         const shown = outer.getBoundingClientRect().height;
         for (const running of outer.getAnimations()) if (running.id === "glide") running.cancel();
         outer.style.height = `${String(target)}px`;
-        if (Math.abs(shown - target) < 0.5) {
+        if (Math.abs(shown - target) < 0.5 || motionReduced()) {
             if (leaving) return gone?.();
             delete outer.dataset.gliding;
             return;
@@ -403,8 +408,8 @@ function glideAttach(
     return () => observer.disconnect();
 }
 
-/** Boxes whose first drawing was told. */
-const drawnSeen = new WeakSet<HTMLElement>();
+/** What each box was last told to hold (`Glide`'s `holds`). */
+const drawnSeen = new WeakMap<HTMLElement, string>();
 
 /** A box whose height only ever glides; see `glideAttach`. */
 function Glide(props: {
@@ -412,12 +417,14 @@ function Glide(props: {
     readonly from: "closed" | "open";
     readonly leaving?: boolean;
     readonly gone?: () => void;
-    /** Told once, as the box is first drawn. */
+    /** What the box holds: `drawn` is told once for each. */
+    readonly holds?: string;
+    /** Told as what the box holds is first drawn. */
     readonly drawn?: (outer: HTMLDivElement) => void;
     readonly children: ReactNode;
     readonly [data: `data-${string}`]: string | undefined;
 }) {
-    const { className, from, leaving, gone, drawn, children, ...data } = props;
+    const { className, from, leaving, gone, holds = "", drawn, children, ...data } = props;
     return (
         <div
             className={`happy-cloud-chat__glide ${className}`}
@@ -426,8 +433,8 @@ function Glide(props: {
             ref={(outer) => {
                 if (!outer) return undefined;
                 const detach = glideAttach(outer, from, leaving === true, gone);
-                if (drawn && !drawnSeen.has(outer)) {
-                    drawnSeen.add(outer);
+                if (drawn && drawnSeen.get(outer) !== holds) {
+                    drawnSeen.set(outer, holds);
                     drawn(outer);
                 }
                 return detach;
@@ -438,10 +445,22 @@ function Glide(props: {
     );
 }
 
-/** How long the transcript's own scroll to what came takes. */
+/** How long the transcript's own scroll to what came takes, on the glides' curve. */
 const SCROLL_MS = 420;
-/** An ease-out: fast at first, settling into place; at its start three times its average speed. */
-const scrollEase = (t: number): number => 1 - (1 - t) ** 3;
+
+/** Where the glides' curve, cubic-bezier(0.2, 0, 0, 1), stands at `t` of its time. */
+function scrollEase(t: number): number {
+    if (t <= 0 || t >= 1) return Math.min(1, Math.max(0, t));
+    // Its time grows with the curve's own parameter: halve until it is found.
+    let low = 0;
+    let high = 1;
+    for (let turn = 0; turn < 24; turn += 1) {
+        const at = (low + high) / 2;
+        if (0.6 * (1 - at) ** 2 * at + at ** 3 < t) low = at;
+        else high = at;
+    }
+    return 3 * (1 - low) * low ** 2 + low ** 3;
+}
 
 /** The transcript's scroll under way, and where it goes, by scrollport. */
 const scrolling = new WeakMap<HTMLElement, { frame: number; readonly place: () => number }>();
@@ -449,30 +468,50 @@ const scrolling = new WeakMap<HTMLElement, { frame: number; readonly place: () =
 const scrollLeft = new WeakMap<HTMLElement, () => number>();
 /** Scrollports the person has scrolled since the transcript's own last glide. */
 const personScrolled = new WeakSet<HTMLElement>();
+/** Scrollports that are on screen: what is drawn in them from then on comes while they are watched. */
+const scrollWatched = new WeakSet<HTMLElement>();
 
-function transcriptTop(scroll: HTMLElement, element: Element): number {
-    return (
-        element.getBoundingClientRect().top - scroll.getBoundingClientRect().top + scroll.scrollTop
+/** The window's own band over the transcript (`--chat-bar`), which it goes under. */
+const REST_BAR = 40;
+/** How far down what is left a batch of the agent's rests (`--chat-line`). */
+const REST_LINE = 0.3;
+/** The least over the top of what shows, and the room under its foot. */
+const REST_HEAD = 12;
+const REST_FOOT = 16;
+
+/**
+ * Where the transcript rests: the agent's last batch with its top on the line
+ * 30% down, and on from there just as far as the foot of all that shows needs
+ * to be in sight, but never so far that the turn's own top leaves it. The
+ * person's answer and the dots after it stand in the room already under the
+ * batch, so only their foot is minded.
+ *
+ * Every row is counted as tall as it will be once its glide is done, so a
+ * scroll knows from its first frame where it ends. `foot` minds only the
+ * foot: something grew, and no new batch came.
+ */
+function transcriptRest(scroll: HTMLElement, foot?: "foot"): number {
+    const stage = scroll.firstElementChild as HTMLElement | null;
+    if (!stage) return 0;
+    let end = parseFloat(getComputedStyle(stage).paddingTop);
+    let batch: number | undefined;
+    let turn: number | undefined;
+    for (const box of stage.querySelectorAll<HTMLElement>(".happy-cloud-chat__glide")) {
+        const inner = box.firstElementChild;
+        if (!inner || "leaving" in box.dataset) continue;
+        if ("opens" in box.dataset) {
+            turn = end + parseFloat(getComputedStyle(inner).paddingTop);
+            if (box.dataset.role === "agent" && box.dataset.kind !== "typing") batch = turn;
+        }
+        end += inner.getBoundingClientRect().height;
+    }
+    const height = scroll.clientHeight;
+    const line = REST_BAR + Math.floor(REST_LINE * (height - REST_BAR));
+    return Math.max(
+        0,
+        foot || batch === undefined ? 0 : batch - line,
+        Math.min(end + REST_FOOT - height, turn === undefined ? 0 : turn - REST_BAR - REST_HEAD),
     );
-}
-
-/** Put the first active control halfway down, lifting tall cards just enough to fit. */
-function transcriptRest(scroll: HTMLElement): number {
-    const active = scroll.querySelector(
-        "[data-active-step], .happy-cloud-chat__slot, .happy-cloud-chat__compose",
-    );
-    const dock = scroll.querySelector(".happy-cloud-chat__dock");
-    if (!dock) return 0;
-    const end = transcriptTop(scroll, dock) + dock.getBoundingClientRect().height;
-    const start = active ? transcriptTop(scroll, active) : end;
-    return Math.max(0, start - scroll.clientHeight / 2, end + 40 - scroll.clientHeight);
-}
-
-/** The foot of a card that grew, in sight over the window's foot, but never its head out of it. */
-function transcriptCardRest(scroll: HTMLElement, card: Element): number {
-    const top = transcriptTop(scroll, card);
-    const end = top + card.getBoundingClientRect().height;
-    return Math.max(0, Math.min(top - 24, end + 40 - scroll.clientHeight));
 }
 
 /**
@@ -524,7 +563,7 @@ function scrollOn(scroll: HTMLElement, place: () => number, instant: boolean): v
         floorRaise(scroll, reach + scroll.clientHeight);
         return reach;
     };
-    if (instant || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (instant || motionReduced()) {
         if (place() > from + 0.5) scroll.scrollTop = target();
         return;
     }
@@ -569,26 +608,8 @@ function scrollHold(scroll: HTMLElement, place: () => number): void {
     scrolling.set(scroll, running);
 }
 
-/**
- * A step's card, while it is the open one, keeps its foot in sight as it
- * grows, as by what a look found.
- */
-function cardSlotAttach(card: HTMLElement | null): (() => void) | undefined {
-    if (!card) return;
-    const grows = (event: TransitionEvent) => {
-        if (event.propertyName !== "height" || !card.hasAttribute("data-active-step")) return;
-        const scroll = card.closest<HTMLElement>(".happy-cloud-chat__scroll");
-        if (scroll) scrollOn(scroll, () => transcriptCardRest(scroll, card), false);
-    };
-    card.addEventListener("transitionstart", grows);
-    return () => card.removeEventListener("transitionstart", grows);
-}
-
-/** The same for a card that comes with words still being typed out. */
-function cardSlotArrive(card: HTMLElement | null): (() => void) | undefined {
-    typingAfter(card);
-    return cardSlotAttach(card);
-}
+/** The keys that scroll what has the focus. */
+const SCROLL_KEYS = new Set(["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown", " "]);
 
 /**
  * The transcript's scrollport: the person's own scroll cuts the transcript's
@@ -597,9 +618,18 @@ function cardSlotArrive(card: HTMLElement | null): (() => void) | undefined {
  */
 function scrollAttach(scroll: HTMLElement | null): (() => void) | undefined {
     if (!scroll) return undefined;
+    scrollWatched.add(scroll);
     const stop = () => {
         scrollStop(scroll);
         personScrolled.add(scroll);
+    };
+    // A press on the bar is the scrollport's own; one on what it shows is not a scroll.
+    const pressed = (event: PointerEvent) => {
+        if (event.target === scroll) stop();
+    };
+    const keyed = (event: KeyboardEvent) => {
+        const typing = event.target instanceof Element && event.target.closest("textarea, input");
+        if (!typing && SCROLL_KEYS.has(event.key)) stop();
     };
     // The room only grows while the chat moves on its own, so nothing that
     // goes pulls the transcript back; where the person scrolls, it is what
@@ -610,27 +640,39 @@ function scrollAttach(scroll: HTMLElement | null): (() => void) | undefined {
             : floorRaise(scroll, scroll.scrollTop + scroll.clientHeight);
     scroll.addEventListener("wheel", stop, { passive: true });
     scroll.addEventListener("touchstart", stop, { passive: true });
-    scroll.addEventListener("pointerdown", stop);
-    scroll.addEventListener("keydown", stop);
+    scroll.addEventListener("pointerdown", pressed);
+    scroll.addEventListener("keydown", keyed);
     scroll.addEventListener("scroll", kept, { passive: true });
     const left = scrollLeft.get(scroll);
     scrollLeft.delete(scroll);
     if (left && !scrolling.has(scroll)) scrollOn(scroll, left, true);
+    // Whatever grows under the last batch (a card's rows, the field's lines, a
+    // problem's line) or the window keeps the foot in sight, unless the person
+    // has scrolled: the next batch takes over from them.
+    const grown = new ResizeObserver(() => {
+        if (scrolling.has(scroll) || personScrolled.has(scroll)) return;
+        const rest = () => transcriptRest(scroll, "foot");
+        if (rest() > scroll.scrollTop + 0.5) scrollOn(scroll, rest, false);
+    });
+    grown.observe(scroll);
+    for (const box of scroll.querySelectorAll(".happy-cloud-chat__stage > *")) grown.observe(box);
     return () => {
         const going = scrolling.get(scroll);
         if (going) scrollLeft.set(scroll, going.place);
         scrollStop(scroll);
         scroll.removeEventListener("wheel", stop);
         scroll.removeEventListener("touchstart", stop);
-        scroll.removeEventListener("pointerdown", stop);
-        scroll.removeEventListener("keydown", stop);
+        grown.disconnect();
+        scroll.removeEventListener("pointerdown", pressed);
+        scroll.removeEventListener("keydown", keyed);
         scroll.removeEventListener("scroll", kept);
     };
 }
 
 /**
  * One entry of the transcript: a bubble, the card of the step a message asked
- * for, or the line under them saying what went wrong.
+ * for, the dots while the agent writes, or the line under them saying what
+ * went wrong.
  */
 type Entry =
     | {
@@ -657,6 +699,11 @@ type Entry =
       }
     | {
           readonly key: string;
+          readonly kind: "typing";
+          readonly role: "agent";
+      }
+    | {
+          readonly key: string;
           readonly kind: "error";
           readonly role?: undefined;
           readonly error: NonNullable<CloudOnboardingChatProps["error"]>;
@@ -674,13 +721,18 @@ interface Leaving {
     readonly after: string | null;
 }
 
-const keysOf = (entries: readonly Entry[]): string => entries.map((entry) => entry.key).join("\n");
+const keysOf = (entries: readonly Entry[]): string =>
+    entries.map((entry) => `${entry.kind} ${entry.key}`).join("\n");
 
-/** The agent's face, beside the last of its messages in a row and its typing. */
-function AgentFace(props: { readonly avatar: CloudOnboardingChatAvatar | undefined }) {
-    if (!props.avatar) return null;
+/** The agent's face, beside the first row of its turn; `comes` as the row does while it is watched. */
+function AgentFace(props: { readonly avatar: CloudOnboardingChatAvatar; readonly comes: boolean }) {
     return (
-        <span aria-hidden className="happy-cloud-chat__face" data-avatar={props.avatar}>
+        <span
+            aria-hidden
+            className="happy-cloud-chat__face"
+            data-avatar={props.avatar}
+            data-comes={props.comes ? "" : undefined}
+        >
             {props.avatar === "founder" ? (
                 <Avatar imageUrl={kirillFounder} initials="K" size="sm" />
             ) : (
@@ -696,21 +748,22 @@ function AgentFace(props: { readonly avatar: CloudOnboardingChatAvatar | undefin
  * right, a setup step's card under the message that asked for it, and under
  * them the dock.
  *
- * Under the agent's last message, inline and lined up with its bubbles, the
- * lane holds what the agent offers or does right now: options to tap, the
- * theme picker, Complete (and, once tapped, what is being opened), or three
- * dots while it writes; with a step's card waiting in the transcript,
- * nothing. The dock under the transcript holds the text field, only while
- * the agent's question takes typed words.
+ * While the agent writes, three dots stand in a row of their own at the end
+ * of the transcript, and the message takes that row: its bubble grows out of
+ * theirs, the face beside it staying where it is. Under the agent's last
+ * words, on its own edge, the lane holds what it offers: options to tap, the
+ * theme picker or Complete (and, once tapped, what is being opened); with a
+ * step's card waiting in the transcript, nothing. The text field follows
+ * across the column, only while the agent's question takes typed words.
  *
  * Nothing jumps. Every message, card, hint and the dock is a box whose height
  * only ever glides, and all glide on one curve: a message that comes opens
  * its room, one that goes closes it, and the dock glides to the height of
  * what it holds, so whatever stands above or below moves in one glide or not
- * at all. A step's card is one height in every state of its step, and the
- * lane is one height for everything but options and the theme picker.
+ * at all. A step's card is one height in every state of its step.
  *
- * The active card, choices or text field start near the middle of the window.
+ * Every batch of the agent's rests with its top 30% down the window, or
+ * further up where its foot needs it (`transcriptRest`).
  */
 export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
     const { messages, input, composer } = props;
@@ -725,6 +778,10 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
         loaded ? new Set(messages.map((message) => message.id)) : null,
     );
     if (present === null && loaded) setPresent(new Set(messages.map((message) => message.id)));
+    // The rows that took the dots' place, by what is in them: each keeps the
+    // dots' own box, so the message grows out of them where they stood.
+    const [taken, setTaken] = useState<ReadonlyMap<string, string>>(new Map());
+    const typingKey = `typing:${String(taken.size)}`;
     const said: Entry[] =
         // A message and the card of the step it asks for are rows of one run.
         loaded
@@ -768,8 +825,11 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
     // A hint belongs under what it was said under: one that comes back under
     // a later message is a new line there, while the old one closes in place.
     const under = said.at(-1)?.key ?? "";
+    // Dots only while nothing waits for the person.
+    const typing = props.working && !props.complete && input.kind === "none";
     const entries: Entry[] = [
-        ...said,
+        ...said.map((entry) => ({ ...entry, key: taken.get(entry.key) ?? entry.key })),
+        ...(typing ? [{ key: typingKey, kind: "typing" as const, role: "agent" as const }] : []),
         ...(props.error
             ? [{ key: `error:${under}`, kind: "error" as const, error: props.error }]
             : []),
@@ -780,7 +840,34 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
     // Entries that went stay, closing, until their room is gone.
     const [last, setLast] = useState<readonly Entry[]>(entries);
     const [leaving, setLeaving] = useState<readonly Leaving[]>([]);
-    if (keysOf(last) !== keysOf(entries)) {
+    const batches = (rows: readonly Entry[]): ReadonlySet<string> =>
+        new Set(
+            rows.flatMap((entry, index) => {
+                const before = rows[index - 1];
+                return entry.role === "agent" &&
+                    (before?.role !== "agent" ||
+                        (before.kind === "step" &&
+                            (entry.kind === "message" || entry.kind === "typing")))
+                    ? [entry.key]
+                    : [];
+            }),
+        );
+    // Where each batch of the agent's rows starts: the first after the person's, the
+    // first of all, or the agent's words after a step's card, which come once it is done.
+    const heads = batches(entries);
+    // Only the agent's first words so far: a chat just started, as its first read shows it.
+    const begun = heads.size === 1 && entries.every((entry) => entry.role !== "user");
+    const dots = last.find((entry) => entry.kind === "typing" && entry.key === typingKey);
+    const fresh = said.find(
+        (entry) =>
+            entry.role === "agent" &&
+            !taken.has(entry.key) &&
+            !last.some((was) => was.key === entry.key),
+    );
+    // A transcript read whole opens around the dots; only a message that comes takes their place.
+    if (dots && fresh && (present !== null || begun))
+        setTaken(new Map(taken).set(fresh.key, typingKey));
+    else if (keysOf(last) !== keysOf(entries)) {
         const now = new Set(entries.map((entry) => entry.key));
         const gone = last.flatMap((entry, index): Leaving[] =>
             now.has(entry.key) ? [] : [{ entry, after: last[index - 1]?.key ?? null }],
@@ -803,62 +890,42 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
             went.after === null ? -1 : shown.findIndex(({ entry }) => entry.key === went.after);
         shown.splice(at + 1, 0, { entry: went.entry, leaving: true });
     }
+    const takenKeys = new Set(taken.values());
     const goneAt = (key: string) => () =>
         setLeaving((current) => current.filter(({ entry }) => entry.key !== key));
     const arriving = (id: string) => present !== null && !present.has(id);
-    // Where each batch of the agent's rows starts: the first after the person's, the
-    // first of all, or the agent's words after a step's card, which come once it is done.
-    const heads = new Set(
-        entries.flatMap((entry, index) => {
-            const before = entries[index - 1];
-            return entry.role === "agent" &&
-                (before?.role !== "agent" || (entry.kind === "message" && before.kind === "step"))
-                ? [entry.key]
-                : [];
-        }),
-    );
-    const lastHead = [...heads].at(-1);
-    // Only the agent's first words so far: a chat just started, as its first read shows it.
-    const begun = heads.size === 1 && entries.every((entry) => entry.role !== "user");
     /**
-     * A row as it is first drawn. A new batch of the agent's comes to rest
-     * with the active step halfway down the window. A chat returned to
-     * stands there from the start, whether it opened with its transcript or
-     * reads it later; one just started goes there once its first words have
-     * opened. An answer that comes is scrolled into sight.
+     * What a row holds, as it is first drawn. A new batch of the agent's comes
+     * to rest on the line; more of the same batch, the person's answer and the
+     * dots only keep their foot in sight. A chat returned to stands at rest
+     * from the start, whether it opened with its transcript or reads it later.
      */
     const drawn =
         (entry: Entry, came: boolean) =>
         (outer: HTMLDivElement): void => {
             const scroll = outer.closest<HTMLElement>(".happy-cloud-chat__scroll");
-            const inner = outer.firstElementChild;
-            if (!scroll || !inner) return;
+            if (!scroll) return;
             const chat = scroll.closest(".happy-cloud-chat");
             if (came && chat && entry.kind === "message" && entry.role === "agent")
                 typingStart(chat, entry.message.text);
             const rest = () => transcriptRest(scroll);
-            if (entry.role === "user") {
-                if (came) scrollOn(scroll, rest, false);
-                return;
+            const watched = scrollWatched.has(scroll);
+            if (watched && (came || entry.kind === "typing" || begun)) {
+                const batch = entry.kind !== "typing" && heads.has(entry.key);
+                // The person's own scroll holds until the next batch, or their own answer.
+                if (personScrolled.has(scroll) && !batch && entry.role !== "user") return;
+                scrollOn(scroll, rest, false);
+            } else if (entry === entries.at(-1)) {
+                if (loadedAtMount) scrollOn(scroll, rest, true);
+                else if (watched) scrollHold(scroll, rest);
             }
-            if (!heads.has(entry.key) || (!came && entry.key !== lastHead)) return;
-            const settle = (instant: boolean) => scrollOn(scroll, rest, instant);
-            if (came) settle(false);
-            else if (loadedAtMount) settle(true);
-            else if (begun) setTimeout(() => settle(false), GLIDE_MS);
-            else scrollHold(scroll, rest);
         };
 
-    // What the dock's lane holds: what the agent offers, or that it is
-    // writing. Only the dock's contents change, never its room.
-    const slot: "typing" | "options" | "theme" | "complete" | "none" = props.complete
+    // What the lane holds: what the agent offers now.
+    const slot: "options" | "theme" | "complete" | "none" = props.complete
         ? "complete"
-        : input.kind !== "none"
-          ? input.kind
-          : props.working
-            ? "typing"
-            : "none";
-    const latest = entries.at(-1);
+        : input.kind;
+    const latest = said.at(-1);
     // An open step's card is the last thing in the transcript: typing is the other way on.
     const stepOpen =
         latest?.kind === "step" &&
@@ -932,6 +999,7 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                     from,
                                     leaving: going,
                                     gone: goneAt(entry.key),
+                                    holds: `${entry.kind} ${entry.key}`,
                                 } as const;
                                 if (entry.kind === "error")
                                     return (
@@ -972,18 +1040,31 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                         </Glide>
                                     );
                                 // A run is one sender's rows in a row: they stand close,
-                                // their inner corners joined, the agent's face by its last.
-                                const opens = shown[index - 1]?.entry.role !== entry.role;
-                                const closes = shown[index + 1]?.entry.role !== entry.role;
-                                const came = arriving(
-                                    entry.kind === "message" ? entry.message.id : entry.of,
-                                );
+                                // their inner corners joined, the agent's face by its first.
+                                // What goes keeps out of it: nothing beside it changes.
+                                const at = entries.indexOf(entry);
+                                const next = entries[at + 1];
+                                const opens = going
+                                    ? shown[index - 1]?.entry.role !== entry.role
+                                    : heads.has(entry.key) ||
+                                      (entry.role === "user" && entries[at - 1]?.role !== "user");
+                                const closes = going
+                                    ? shown[index + 1]?.entry.role !== entry.role
+                                    : next?.role !== entry.role || heads.has(next.key);
+                                const came =
+                                    entry.kind !== "typing" &&
+                                    arriving(
+                                        entry.kind === "message" ? entry.message.id : entry.of,
+                                    );
+                                const grown = entry.kind !== "typing" && takenKeys.has(entry.key);
                                 return (
                                     <Glide
                                         className="happy-cloud-chat__entry"
                                         drawn={going ? undefined : drawn(entry, came)}
                                         data-arriving={came ? "" : undefined}
                                         data-closes={closes ? "" : undefined}
+                                        data-grown={grown ? "" : undefined}
+                                        data-kind={entry.kind}
                                         data-opens={opens ? "" : undefined}
                                         data-role={entry.role}
                                         data-sending={
@@ -996,9 +1077,14 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                     >
                                         <div className="happy-cloud-chat__row">
                                             {entry.role === "agent" && avatar ? (
-                                                closes &&
-                                                !(slot === "typing" && entry === latest) ? (
-                                                    <AgentFace avatar={avatar} />
+                                                opens ? (
+                                                    <AgentFace
+                                                        avatar={avatar}
+                                                        comes={
+                                                            came ||
+                                                            (entry.kind === "typing" && loaded)
+                                                        }
+                                                    />
                                                 ) : (
                                                     <span
                                                         aria-hidden
@@ -1006,7 +1092,17 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                                     />
                                                 )
                                             ) : null}
-                                            {entry.kind === "attachments" ? (
+                                            {entry.kind === "typing" ? (
+                                                <div
+                                                    aria-label={words.typing}
+                                                    className="happy-cloud-chat__bubble happy-cloud-chat__typing"
+                                                    role="status"
+                                                >
+                                                    <span />
+                                                    <span />
+                                                    <span />
+                                                </div>
+                                            ) : entry.kind === "attachments" ? (
                                                 <div
                                                     className="happy-cloud-chat__card-slot"
                                                     ref={came ? typingAfter : undefined}
@@ -1032,13 +1128,8 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                                 </div>
                                             ) : entry.kind === "step" ? (
                                                 <div
-                                                    data-active-step={
-                                                        entry === latest && stepOpen
-                                                            ? ""
-                                                            : undefined
-                                                    }
                                                     className="happy-cloud-chat__card-slot"
-                                                    ref={came ? cardSlotArrive : cardSlotAttach}
+                                                    ref={came ? typingAfter : undefined}
                                                 >
                                                     <CloudOnboardingChatStep {...entry.step} />
                                                 </div>
@@ -1065,9 +1156,9 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                 );
                             })}
                         </div>
-                        {/* What the agent offers or does now, inline under what it
-                        said: the dots while it writes, options, the theme picker,
-                        Complete. It lines up with the agent's bubbles. */}
+                        {/* What the agent offers now, inline under what it said:
+                        options, the theme picker, Complete. It lines up with the
+                        agent's bubbles. */}
                         <Glide
                             className="happy-cloud-chat__lane"
                             data-happy-desktop-ui="cloud-chat-lane-room"
@@ -1081,25 +1172,11 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                     data-slot={slot}
                                     // What the agent offers under new words is new: it comes
                                     // again, once they are typed out.
-                                    key={slot === "typing" ? slot : `${slot}:${under}`}
-                                    ref={slot === "typing" ? undefined : typingAfter}
+                                    key={`${slot}:${under}`}
+                                    ref={typingAfter}
                                 >
-                                    {avatar && slot !== "typing" ? (
+                                    {avatar ? (
                                         <span aria-hidden className="happy-cloud-chat__face" />
-                                    ) : null}
-                                    {slot === "typing" ? (
-                                        <>
-                                            <AgentFace avatar={avatar} />
-                                            <div
-                                                aria-label={words.typing}
-                                                className="happy-cloud-chat__typing"
-                                                role="status"
-                                            >
-                                                <span />
-                                                <span />
-                                                <span />
-                                            </div>
-                                        </>
                                     ) : null}
                                     {input.kind === "options" && slot === "options" ? (
                                         <CloudOnboardingChatChoices
@@ -1122,7 +1199,7 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                     {props.complete && slot === "complete" ? (
                                         <Button
                                             autoFocus
-                                            className="happy-cloud-chat__complete"
+                                            className="happy-cloud-chat__complete happy-cloud-chat__primary"
                                             loading={props.complete.busy}
                                             onClick={props.onComplete}
                                             size="large"
@@ -1171,7 +1248,7 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                         disabled={composer.value.trim() === ""}
                                         icon="arrow-up"
                                         iconOnly
-                                        size="large"
+                                        size="medium"
                                         type="submit"
                                         variant="secondary"
                                     />

@@ -1466,7 +1466,7 @@ function PhoneCard(props: {
             state={moving ? "working" : "idle"}
             status={<StepCardStatus>{standingNote(step)}</StepCardStatus>}
         >
-            <StepCardBody height={40} quiet={settled !== undefined}>
+            <StepCardBody height={36} quiet={settled !== undefined}>
                 <p className="happy-step-card__body-text">
                     {step.copy?.body ?? words.phoneLinkBody}
                 </p>
@@ -1518,7 +1518,7 @@ function NotificationsCard(props: {
             state={busy ? "working" : "idle"}
             status={<StepCardStatus>{standingNote(step)}</StepCardStatus>}
         >
-            <StepCardBody height={40} quiet={settled !== undefined}>
+            <StepCardBody height={36} quiet={settled !== undefined}>
                 <p className="happy-step-card__body-text">
                     {step.copy?.body ?? words.notificationsBody}
                 </p>

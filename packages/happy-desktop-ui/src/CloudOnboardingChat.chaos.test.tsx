@@ -41,17 +41,17 @@ import { testDepthCount } from "./testing/testDepth";
  *     the same Complete stands in the same place, spinning, and nothing
  *     comes in its place or under it (no "Opening…" line, no other page).
  *
- * Messages, hints and the lane are read where they stand in the transcript,
- * so its own scroll is judged on its own; the dock is read in the window,
- * where it keeps one place, and the transcript fades out under it.
+ * Messages, the dots, hints, the lane and the dock, which stands inline under
+ * them, are read where they stand in the transcript, so its own scroll is
+ * judged on its own.
  */
 
 const GLIDE_MS = 280;
 /** The glide curve's steepest slope, as a multiple of its average: cubic-bezier(0.2, 0, 0, 1) is 4.05. */
 const GLIDE_STEEPEST = 4.2;
-/** The transcript's own scroll: 420ms on an ease-out cubic, whose steepest slope is 3 times its average. */
+/** The transcript's own scroll: 420ms on the glides' own curve. */
 const SCROLL_MS = 420;
-const SCROLL_STEEPEST = 3.1;
+const SCROLL_STEEPEST = GLIDE_STEEPEST;
 
 const random = (seed: number) => {
     let state = seed >>> 0 || 1;
@@ -118,12 +118,20 @@ interface Frame {
     readonly scroll: { readonly top: number; readonly from?: number; readonly to?: number };
 }
 
-/** What of `content` shows: while its box is clipped for a glide, nothing above the room it keeps at its top. */
+/**
+ * What of `content` shows: while its box is clipped for a glide, nothing above
+ * the room it keeps at its top, nor under its foot, where a message grows out
+ * of the dots downwards.
+ */
 const clip = (content: DOMRect, box: HTMLElement, gliding: boolean) => {
     if (!gliding) return { top: content.top, bottom: content.bottom };
     const room = parseFloat(getComputedStyle(box.firstElementChild!).paddingTop);
-    const top = box.getBoundingClientRect().top + room;
-    return { top: Math.max(content.top, top), bottom: Math.max(top, content.bottom) };
+    const { top: head, bottom: foot } = box.getBoundingClientRect();
+    const top = head + room;
+    return {
+        top: Math.max(content.top, top),
+        bottom: Math.max(top, Math.min(content.bottom, foot)),
+    };
 };
 
 const glideOf = (element: Element) => {
@@ -205,8 +213,8 @@ const read = (chat: HTMLElement): Map<string, Box> => {
         ...(laneGlide ? { glide: laneGlide } : {}),
         entering: false,
     });
-    // The dock, in the window: the text field while it is there, by its lines;
-    // its foot otherwise. The field coming, going or growing is not a move.
+    // The dock: the text field while it is there, by its lines; its foot
+    // otherwise. The field coming, going or growing is not a move.
     const dock = chat.querySelector<HTMLElement>('[data-happy-desktop-ui="cloud-chat-dock"]')!;
     const field = dock.querySelector<HTMLElement>('[data-happy-desktop-ui="cloud-chat-compose"]');
     const foot = dock.getBoundingClientRect().bottom;
@@ -214,9 +222,12 @@ const read = (chat: HTMLElement): Map<string, Box> => {
     boxes.set("dock", {
         key: "dock",
         content: field ? `field ${String(field.querySelector("textarea")?.rows ?? 1)}` : "empty",
-        ...(field
-            ? clip(field.getBoundingClientRect(), dock, dock.dataset.gliding !== undefined)
-            : { top: foot, bottom: foot }),
+        ...inTranscript(
+            field
+                ? clip(field.getBoundingClientRect(), dock, dock.dataset.gliding !== undefined)
+                : { top: foot, bottom: foot },
+            scroll,
+        ),
         height: dock.getBoundingClientRect().height,
         ...(glide ? { glide } : {}),
         entering: false,

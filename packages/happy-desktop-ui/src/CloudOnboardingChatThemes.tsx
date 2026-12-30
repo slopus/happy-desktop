@@ -141,7 +141,7 @@ export function CloudOnboardingChatThemes(props: {
                 })}
             </div>
             <Button
-                className="happy-chat-themes__pick"
+                className="happy-chat-themes__pick happy-cloud-chat__primary"
                 onClick={() => props.onPick(chosen.id)}
                 size="large"
                 variant="primary"
