@@ -112,8 +112,8 @@
 
 .happy-quest-faces__one + .happy-quest-faces__one {
     margin-left: -6px;
-    background: var(--surface);
-    box-shadow: 0 0 0 2px var(--surface);
+    background: var(--happy-quest-ground, var(--surface));
+    box-shadow: 0 0 0 2px var(--happy-quest-ground, var(--surface));
 }
 
 .happy-quest-faces__more {

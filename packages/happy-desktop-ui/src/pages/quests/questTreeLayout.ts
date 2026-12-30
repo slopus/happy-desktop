@@ -2,6 +2,7 @@ import {
     QUEST_PREDICATE_STATUS,
     type QuestFieldView,
     type QuestKindView,
+    type QuestNodeKind,
     type QuestTreeRow,
 } from "happy-desktop-state";
 import { questFieldOfPeople } from "./questFieldValues";
@@ -19,6 +20,8 @@ export const QUEST_ROW_GAP = 2;
 export const QUEST_ROW_PITCH = QUEST_ROW_HEIGHT + QUEST_ROW_GAP;
 /** How far each level stands in from the one it belongs to. */
 export const QUEST_ROW_INDENT = 20;
+/** The names over the lanes, which stay at the top as the rows scroll under them. */
+export const QUEST_HEAD_HEIGHT = 24;
 
 /** Lanes hold these widths whatever is in them, so a value arriving moves nothing. */
 const LANE_GAP = 8;
@@ -26,6 +29,8 @@ const LANE_PROGRESS = 104;
 const LANE_PROGRESS_SHORT = 40;
 const LANE_MARK = 36;
 const LANE_MORE = 28;
+/** The button in it, which the row's own inset follows. */
+const LANE_ACT = 24;
 /** The fold, the mark, and the row's own insets and gaps. */
 const ROW_CHROME = 8 + 20 + 4 + 20 + 8 + 8;
 const STATUS_GLYPH = 28;
@@ -35,13 +40,14 @@ const titleLeast = (width: number): number => (width >= 720 ? 180 : width >= 480
 
 function laneWidth(field: QuestFieldView): number {
     if (field.predicate === QUEST_PREDICATE_STATUS) return 116;
-    if (questFieldOfPeople(field)) return 52;
+    // One face, or as many as stand over each other.
+    if (questFieldOfPeople(field)) return field.many ? 56 : 44;
     if (field.options) return 80;
     switch (field.component) {
         case "badge":
             return 80;
         case "date":
-            return 92;
+            return 84;
         case "number":
             return 56;
         case "progress":
@@ -51,8 +57,12 @@ function laneWidth(field: QuestFieldView): number {
     }
 }
 
+/** What one lane holds in a row of each kind; a kind whose view has nothing for it leaves it empty. */
+export type QuestLaneFields = Readonly<Partial<Record<QuestNodeKind, QuestFieldView>>>;
+
 export interface QuestRowLane {
-    readonly field: QuestFieldView;
+    readonly key: string;
+    readonly fields: QuestLaneFields;
     readonly width: number;
     /** The status without its words, where there is no room for them. */
     readonly glyphOnly: boolean;
@@ -64,6 +74,9 @@ export interface QuestRowLanes {
     readonly progress: "full" | "short" | "none";
     readonly marks: boolean;
 }
+
+/** The view of every kind a tree may list. */
+export type QuestTreeViews = QuestTreeNodeRow["views"];
 
 /** What the rows of one tree share: how deep they go, and whether some have progress. */
 export interface QuestTreeShape {
@@ -80,27 +93,87 @@ export function questTreeShape(rows: readonly QuestTreeRow[]): QuestTreeShape {
         : { depth: kind === "mission" ? 1 : 0, progress: kind === "mission" };
 }
 
+const KINDS: readonly QuestNodeKind[] = ["quest", "mission", "task"];
+
+/** What a row of one kind shows, in its view's order. It always says its status, also in a view that lists it nowhere. */
+function rowFields(view: QuestKindView): readonly QuestFieldView[] {
+    const fields = questFieldsIn(view, "row");
+    const status = view.fields.find((field) => field.predicate === QUEST_PREDICATE_STATUS);
+    return status && !fields.includes(status) ? [status, ...fields] : fields;
+}
+
 /**
- * The lanes a row of this kind has at this width. They are those of the
- * deepest row, so what is in one lane stands under what is in the row above. Its status stays
- * to the end; the other fields give way last one first, each still on the
- * node's own page.
+ * The fields of several kinds in one line of lanes: a field two kinds share
+ * stands in one lane wherever their orders allow it, and each kind still reads
+ * in its own order (the shortest line that holds every kind's own).
+ */
+function lanesMerge(views: QuestTreeViews, kinds: readonly QuestNodeKind[]): QuestLaneFields[] {
+    let lanes: { readonly predicate: string; readonly fields: QuestLaneFields }[] = [];
+    for (const kind of kinds) {
+        const own = rowFields(views[kind]);
+        // How many lanes the rest of both can share, from each pair of places on.
+        const shared = Array.from({ length: lanes.length + 1 }, () =>
+            new Array<number>(own.length + 1).fill(0),
+        );
+        for (let at = lanes.length - 1; at >= 0; at -= 1)
+            for (let to = own.length - 1; to >= 0; to -= 1)
+                shared[at]![to] =
+                    lanes[at]!.predicate === own[to]!.predicate
+                        ? shared[at + 1]![to + 1]! + 1
+                        : Math.max(shared[at + 1]![to]!, shared[at]![to + 1]!);
+        const merged: typeof lanes = [];
+        let at = 0;
+        let to = 0;
+        while (at < lanes.length || to < own.length) {
+            const lane = lanes[at];
+            const field = own[to];
+            if (lane && field && lane.predicate === field.predicate) {
+                merged.push({ ...lane, fields: { ...lane.fields, [kind]: field } });
+                at += 1;
+                to += 1;
+            } else if (lane && (!field || shared[at + 1]![to]! >= shared[at]![to + 1]!)) {
+                merged.push(lane);
+                at += 1;
+            } else if (field) {
+                merged.push({ predicate: field.predicate, fields: { [kind]: field } });
+                to += 1;
+            }
+        }
+        lanes = merged;
+    }
+    return lanes.map((lane) => lane.fields);
+}
+
+/** The last lanes worked out for a view, which every row of a quest asks for in turn. */
+const lanesHeld = new WeakMap<
+    QuestTreeViews,
+    { readonly depth: number; readonly width: number; readonly lanes: QuestRowLanes }
+>();
+
+/**
+ * The lanes of a tree at this width. Every kind in it shares them, and they are
+ * those of the deepest row, so what is in one lane stands under what is in the
+ * row above. The status stays to the end; where all do not fit the bar of the
+ * progress goes first, leaving its count, and then the fields give way last one
+ * first, each still on the node's own page.
  */
 export function questRowLanes(
-    view: QuestKindView,
+    views: QuestTreeViews,
     shape: QuestTreeShape,
     width: number,
 ): QuestRowLanes {
-    const fields = questFieldsIn(view, "row");
-    const status = view.fields.find((field) => field.predicate === QUEST_PREDICATE_STATUS);
-    // A row always says its status, also in a view that lists it nowhere.
-    const wanted =
-        status && !fields.some((field) => field === status) ? [status, ...fields] : fields;
-    let lanes: QuestRowLane[] = wanted.map((field) => ({
-        field,
-        width: laneWidth(field),
-        glyphOnly: false,
-    }));
+    const held = lanesHeld.get(views);
+    if (held && held.depth === shape.depth && held.width === width) return held.lanes;
+    const isStatus = (fields: QuestLaneFields): boolean =>
+        KINDS.some((kind) => fields[kind]?.predicate === QUEST_PREDICATE_STATUS);
+    let lanes: QuestRowLane[] = lanesMerge(views, KINDS.slice(2 - shape.depth)).map(
+        (fields, index) => ({
+            key: `${String(index)}:${KINDS.map((kind) => fields[kind]?.predicate ?? "").join(":")}`,
+            fields,
+            width: Math.max(...KINDS.map((kind) => (fields[kind] ? laneWidth(fields[kind]) : 0))),
+            glyphOnly: false,
+        }),
+    );
     let progress: QuestRowLanes["progress"] = shape.progress ? "full" : "none";
     let marks = true;
     const room =
@@ -117,15 +190,82 @@ export function questRowLanes(
             : (progress === "full" ? LANE_PROGRESS : LANE_PROGRESS_SHORT) + LANE_GAP) +
         (marks ? 2 * (LANE_MARK + LANE_GAP) : 0);
     while (used() > room) {
-        const last = lanes.filter((lane) => lane.field !== status).at(-1);
-        if (last) lanes = lanes.filter((lane) => lane !== last);
-        else if (progress === "full") progress = "short";
+        const last = lanes.filter((lane) => !isStatus(lane.fields)).at(-1);
+        if (progress === "full") progress = "short";
+        else if (last) lanes = lanes.filter((lane) => lane !== last);
         else if (lanes[0] && !lanes[0].glyphOnly)
             lanes = lanes.map((lane) => ({ ...lane, width: STATUS_GLYPH, glyphOnly: true }));
         else if (marks) marks = false;
         else break;
     }
-    return { fields: lanes, progress, marks };
+    const answer: QuestRowLanes = { fields: lanes, progress, marks };
+    lanesHeld.set(views, { depth: shape.depth, width, lanes: answer });
+    return answer;
+}
+
+/** The names over the lanes, and the room to their right. */
+export interface QuestTreeHead {
+    /** The name is empty where the rows in sight have different fields in the lane. */
+    readonly lanes: readonly {
+        readonly key: string;
+        readonly name: string;
+        readonly width: number;
+    }[];
+    readonly after: number;
+}
+
+const laneName = (lane: QuestRowLane): string =>
+    KINDS.map((kind) => lane.fields[kind]?.label).find((label) => label !== undefined) ?? "";
+
+/** How far the lane at `index` ends from the end of the row. */
+const laneAfter = (lanes: QuestRowLanes, index: number): number =>
+    lanes.fields.slice(index + 1).reduce((sum, lane) => sum + lane.width + LANE_GAP, 0) +
+    (lanes.progress === "none"
+        ? 0
+        : (lanes.progress === "full" ? LANE_PROGRESS : LANE_PROGRESS_SHORT) + LANE_GAP) +
+    (lanes.marks ? 2 * (LANE_MARK + LANE_GAP) : 0) +
+    LANE_ACT;
+
+/**
+ * Whether the lanes have names over them, for the whole list: a status alone
+ * needs none, and scrolling to a quest with another view changes no height.
+ */
+export function questTreeHeaded(
+    rows: readonly QuestTreeRow[],
+    shape: QuestTreeShape,
+    width: number,
+): boolean {
+    const first = rows.find((row) => row.type === "node");
+    return first !== undefined && questRowLanes(first.views, shape, width).fields.length > 1;
+}
+
+/**
+ * What stands over the rows in sight. Quests with a view of their own may have
+ * other lanes, so a name is only written where all of them agree.
+ */
+export function questTreeHead(
+    rows: readonly QuestTreeRow[],
+    shape: QuestTreeShape,
+    width: number,
+): QuestTreeHead {
+    const sets = new Set<QuestRowLanes>();
+    for (const row of rows)
+        if (row.type === "node") sets.add(questRowLanes(row.views, shape, width));
+    const [first, ...others] = sets;
+    if (first === undefined) return { lanes: [], after: 0 };
+    return {
+        lanes: first.fields.map((lane, index) => {
+            const name = laneName(lane);
+            const after = laneAfter(first, index);
+            const agreed = others.every((other) =>
+                other.fields.some(
+                    (one, at) => laneName(one) === name && laneAfter(other, at) === after,
+                ),
+            );
+            return { key: lane.key, name: agreed ? name : "", width: lane.width };
+        }),
+        after: laneAfter(first, first.fields.length - 1),
+    };
 }
 
 export { LANE_PROGRESS, LANE_PROGRESS_SHORT, LANE_MARK };

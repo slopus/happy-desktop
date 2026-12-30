@@ -131,33 +131,36 @@ const field = (predicate: string, label: string, order: number, more: Json): Jso
     cardinality: "one",
     ...more,
 });
-const LEVELS = [
-    { value: "high", label: "High", tone: "warning" },
-    { value: "medium", label: "Medium", tone: "info" },
-    { value: "low", label: "Low", tone: "neutral" },
+/** Each level in the tone it has: a high priority asks for less alarm than a high risk. */
+const levels = (high: string, medium: string, low: string): Json[] => [
+    { value: "high", label: "High", tone: high },
+    { value: "medium", label: "Medium", tone: medium },
+    { value: "low", label: "Low", tone: low },
 ];
+const people = { component: "people", valueType: "entity" };
 const fieldsOf = (kind: Kind): Json[] => [
-    field("quest/status", "Status", 10, { component: "badge" }),
-    kind === "quest"
-        ? field("core/owner", "Owner", 20, { component: "people", valueType: "entity" })
-        : field("quest/assignee", "Assignee", 20, {
-              component: "people",
-              valueType: "entity",
-              cardinality: "many",
-          }),
+    field("quest/status", "Status", 0, { component: "badge" }),
+    field("core/owner", "Owner", 10, { ...people, enabled: kind !== "task" }),
+    ...(kind === "quest"
+        ? []
+        : [field("quest/assignee", "Assignee", 20, { ...people, cardinality: "many" })]),
     field("quest/priority", "Priority", 30, {
         component: "badge",
-        options: [{ value: "urgent", label: "Urgent", tone: "danger" }, ...LEVELS],
+        options: [
+            { value: "urgent", label: "Urgent", tone: "danger" },
+            ...levels("warning", "info", "neutral"),
+        ],
     }),
-    field("quest/risk", "Risk", 40, { component: "badge", options: LEVELS, places: ["detail"] }),
+    field("quest/risk", "Risk", 40, {
+        component: "badge",
+        options: levels("danger", "warning", "success"),
+    }),
     field("quest/due", "Due", 50, { component: "date", valueType: "timestamp" }),
-    field("quest/blocked_on", "Blocked on", 60, {
-        component: "people",
-        valueType: "entity",
-        cardinality: "many",
+    field("quest/blocked_on", "Blocked on", 60, { ...people, cardinality: "many" }),
+    field("quest/blocked_reason", "Blocked because", 70, {
+        component: "markdown",
         places: ["detail"],
     }),
-    field("quest/blocked_reason", "Reason", 70, { component: "text", places: ["detail"] }),
 ];
 
 /** The view a server without any settings resolves. */

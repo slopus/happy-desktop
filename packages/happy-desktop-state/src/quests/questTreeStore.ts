@@ -93,6 +93,8 @@ export type QuestTreeRow =
           readonly key: string;
           readonly node: QuestNode;
           readonly view: QuestKindView;
+          /** The view its quest is read with, so every kind's fields can share one set of lanes. */
+          readonly views: Pick<QuestView, QuestNodeKind>;
           readonly depth: number;
           readonly expandable: boolean;
           readonly open: boolean;
@@ -258,7 +260,8 @@ export const QUEST_TREE_FILTER_NONE: QuestTreeFilter = {
 };
 
 const NODES_NONE: readonly QuestNode[] = [];
-const VIEW_NONE: QuestKindView = { fields: [], statuses: [] };
+const VIEW_EMPTY: QuestKindView = { fields: [], statuses: [] };
+const VIEW_NONE = { quest: VIEW_EMPTY, mission: VIEW_EMPTY, task: VIEW_EMPTY };
 /** The most tasks one request makes. */
 const CREATE_MOST = 100;
 /** With more quests changed than this at once, all are read again. */
@@ -502,14 +505,12 @@ export function questTreeStoreCreate(deps: {
         subscribers.notify();
     };
 
-    const viewOf = (node: QuestNode): QuestKindView => {
-        const view =
-            (node.missionId === null ? undefined : nodeViews.get(node.missionId)) ??
-            nodeViews.get(node.id) ??
-            nodeViews.get(node.questId) ??
-            teamView;
-        return view === null ? VIEW_NONE : view[node.kind];
-    };
+    const viewsOf = (node: QuestNode): Pick<QuestView, QuestNodeKind> =>
+        (node.missionId === null ? undefined : nodeViews.get(node.missionId)) ??
+        nodeViews.get(node.id) ??
+        nodeViews.get(node.questId) ??
+        teamView ??
+        VIEW_NONE;
 
     /** The quests with the reader's edits, in order. Unchanged ones stay the same objects. */
     const questsEdited = (): ReadonlyMap<string, QuestTreeQuest> => {
@@ -629,11 +630,13 @@ export function questTreeStoreCreate(deps: {
                     (filtered
                         ? (filterFolds.get(node.id) ?? one.below)
                         : (folds.get(node.id) ?? node.kind === "quest")));
+            const views = viewsOf(node);
             add({
                 type: "node",
                 key: edits.keyOf(node.id),
                 node,
-                view: viewOf(node),
+                view: views[node.kind],
+                views,
                 depth,
                 expandable: one.children.length > 0,
                 open: open && (one.children.length > 0 || adding),
@@ -1273,7 +1276,7 @@ function rowSame(left: QuestTreeRow, right: QuestTreeRow): boolean {
     if (right.type === "create") return false;
     return (
         left.node === right.node &&
-        left.view === right.view &&
+        left.views === right.views &&
         left.depth === right.depth &&
         left.expandable === right.expandable &&
         left.open === right.open &&

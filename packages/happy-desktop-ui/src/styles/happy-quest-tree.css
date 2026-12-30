@@ -5,6 +5,11 @@
  * moves nothing beside it.
  */
 
+/* What quests are drawn on: a page's own tone, a dialog's inside one. */
+.happy-modal__dialog {
+    --happy-quest-ground: var(--surface-high);
+}
+
 .happy-quest-tree {
     flex: 1 1 0%;
     min-width: 0;
@@ -34,6 +39,37 @@
     flex-direction: column;
     gap: 8px;
     padding: 0 8px 8px;
+}
+
+/* The lanes' names, laid over the rows that scroll under them. */
+.happy-quest-tree__head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    box-sizing: border-box;
+    height: 24px;
+    padding-right: 4px;
+    background: var(--happy-quest-ground, var(--surface));
+    color: var(--text-secondary);
+    font-size: 11px;
+    line-height: 16px;
+}
+
+.happy-quest-tree__head > * {
+    flex: none;
+}
+
+.happy-quest-tree__head-name {
+    box-sizing: border-box;
+    padding-left: 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .happy-quest-tree__rows {
@@ -67,7 +103,7 @@
 }
 
 .happy-quest-tree__slot[data-held] > .happy-quest-row {
-    background: var(--surface);
+    background: var(--happy-quest-ground, var(--surface));
     box-shadow:
         0 0 0 1px var(--divider),
         0 2px 8px var(--shadow-color);
@@ -204,6 +240,11 @@
     font-size: 14px;
     line-height: 20px;
     user-select: text;
+}
+
+/* Brought into sight clear of the lanes' names. */
+.happy-quest-row[data-creating] {
+    scroll-margin-top: 28px;
 }
 
 .happy-quest-row__input::placeholder {

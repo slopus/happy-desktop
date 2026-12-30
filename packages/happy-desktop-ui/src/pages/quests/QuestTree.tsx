@@ -45,6 +45,7 @@ import {
     LANE_MARK,
     LANE_PROGRESS,
     LANE_PROGRESS_SHORT,
+    QUEST_HEAD_HEIGHT,
     QUEST_ROW_GAP,
     QUEST_ROW_HEIGHT,
     QUEST_ROW_INDENT,
@@ -53,6 +54,8 @@ import {
     questDragRows,
     questDropNearest,
     questRowLanes,
+    questTreeHead,
+    questTreeHeaded,
     questTreeShape,
     type QuestDrag,
     type QuestDropSlot,
@@ -157,7 +160,7 @@ const QuestTreeRowView = memo(function QuestTreeRowView(props: {
     const title = questNodeTitle(node);
     const child = CHILD_KIND[node.kind];
     const lanes = questRowLanes(
-        view,
+        row.views,
         { depth: props.deepest, progress: props.levels },
         props.width,
     );
@@ -248,25 +251,30 @@ const QuestTreeRowView = memo(function QuestTreeRowView(props: {
                     <Icon name="plus" size={14} />
                 </button>
             )}
-            {lanes.fields.map((lane) => (
-                <span
-                    className="happy-quest-row__lane"
-                    key={lane.field.predicate}
-                    style={{ width: lane.width }}
-                >
-                    <QuestFieldControl
-                        entityPicker={props.entityPicker}
-                        field={lane.field}
-                        glyphOnly={lane.glyphOnly}
-                        host={host}
-                        node={node}
-                        onChange={(change) => handlers.change(node.id, change)}
-                        place="row"
-                        tabIndex={tabIndex}
-                        view={view}
-                    />
-                </span>
-            ))}
+            {lanes.fields.map((lane) => {
+                const field = lane.fields[node.kind];
+                return (
+                    <span
+                        className="happy-quest-row__lane"
+                        key={lane.key}
+                        style={{ width: lane.width }}
+                    >
+                        {field === undefined ? null : (
+                            <QuestFieldControl
+                                entityPicker={props.entityPicker}
+                                field={field}
+                                glyphOnly={lane.glyphOnly}
+                                host={host}
+                                node={node}
+                                onChange={(change) => handlers.change(node.id, change)}
+                                place="row"
+                                tabIndex={tabIndex}
+                                view={view}
+                            />
+                        )}
+                    </span>
+                );
+            })}
             {lanes.progress === "none" ? null : (
                 <span
                     className="happy-quest-row__lane happy-quest-row__progress"
@@ -390,8 +398,8 @@ interface QuestMenuAt {
 
 /**
  * QuestTree — quests, their missions and their tasks as one tree, only the rows
- * on screen drawn. Every row is one height, and each kind's fields stand in
- * lanes of their own, in the order the view gives them.
+ * on screen drawn. Every row is one height, and the fields stand in lanes that
+ * every kind shares, in the order the view gives them.
  *
  * A row opens its node; its controls change it in place. Arrow keys walk the
  * rows and fold them, Alt with Up and Down moves the row, F2 renames it, and
@@ -655,6 +663,8 @@ function QuestTreeList(props: {
     })();
     const activeKey = rows[activeIndex]?.key;
     const shape: QuestTreeShape = questTreeShape(rows);
+    const headHeight = questTreeHeaded(rows, shape, width) ? QUEST_HEAD_HEIGHT : 0;
+    const rowsTop = leadHeight + headHeight;
     const createIndex = props.creating ? rows.findIndex((row) => row.type === "create") : -1;
 
     // TanStack Virtual deliberately owns mutable measurement functions. Keep
@@ -676,7 +686,8 @@ function QuestTreeList(props: {
                 if (index >= 0) drawn.add(index);
             return [...drawn].sort((left, right) => left - right);
         },
-        scrollMargin: leadHeight,
+        scrollMargin: rowsTop,
+        scrollPaddingStart: headHeight,
         useFlushSync: false,
     });
 
@@ -773,7 +784,7 @@ function QuestTreeList(props: {
         if (performance.now() - ownActAt.current < OWN_ACT_MS || port.scrollTop === 0) return;
         // Someone else changed the rows: the one the reader is on, or the first
         // on screen, stays exactly where it is.
-        const top = before.scrollTop - leadHeight;
+        const top = before.scrollTop - rowsTop;
         const from = Math.max(0, Math.floor(top / QUEST_ROW_PITCH));
         const to = Math.ceil((top + port.clientHeight) / QUEST_ROW_PITCH);
         const seen = before.rows.slice(from, to);
@@ -989,6 +1000,12 @@ function QuestTreeList(props: {
     const movedRow =
         moved === "" ? undefined : rows.find((row) => isNode(row) && row.node.id === moved);
     const height = Math.max(0, rows.length * QUEST_ROW_PITCH - QUEST_ROW_GAP);
+    const drawn = virtualizer.getVirtualItems();
+    const head = questTreeHead(
+        drawn.flatMap((item) => rows[item.index] ?? []),
+        shape,
+        width,
+    );
     return (
         <ScrollArea
             className="happy-quest-tree"
@@ -1003,6 +1020,22 @@ function QuestTreeList(props: {
                 {props.leading ? (
                     <div className="happy-quest-tree__leading" ref={leadAttach}>
                         {props.leading}
+                    </div>
+                ) : null}
+                {headHeight > 0 ? (
+                    // Each control names its own field to assistive technology.
+                    <div aria-hidden="true" className="happy-quest-tree__head">
+                        {head.lanes.map((lane) => (
+                            <span
+                                className="happy-quest-tree__head-name"
+                                key={lane.key}
+                                style={{ width: lane.width }}
+                                title={lane.name}
+                            >
+                                {lane.name}
+                            </span>
+                        ))}
+                        <span style={{ width: head.after }} />
                     </div>
                 ) : null}
                 <div
@@ -1078,7 +1111,7 @@ function QuestTreeList(props: {
                     {dragging ? (
                         <span hidden ref={escapeLayerRef("bar", () => dragEnd(false))} />
                     ) : null}
-                    {virtualizer.getVirtualItems().map((item) => {
+                    {drawn.map((item) => {
                         const row = rows[item.index];
                         if (!row) return null;
                         const held = dragging !== undefined && row === dragging.drag.row;
