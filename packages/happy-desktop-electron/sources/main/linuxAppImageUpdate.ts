@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
     accessSync,
     chmodSync,
@@ -6,6 +7,7 @@ import {
     copyFileSync,
     fsyncSync,
     openSync,
+    readFileSync,
     realpathSync,
     renameSync,
     rmSync,
@@ -34,6 +36,13 @@ export interface LinuxAppImage {
     readonly path: string;
     /** The file as it was at launch, to notice when something else replaced it. */
     readonly identity: string;
+}
+
+/** A downloaded AppImage and the checksum its release's manifest gives it. */
+export interface LinuxAppImageDownload {
+    readonly path: string;
+    /** Base64 SHA-512. */
+    readonly sha512: string;
 }
 
 function fileIdentity(file: Stats): string {
@@ -71,27 +80,43 @@ export function linuxAppImageReplaceable(input: {
  * Puts the downloaded AppImage at the running one's path. The old file stays
  * whole until the new one is completely on disk beside it, and the running
  * process keeps reading the old one. When Homebrew or the person already
- * replaced the file since launch, theirs is kept.
+ * replaced the file since launch, theirs is kept, and must be one that starts.
  */
-export function linuxAppImageReplace(image: LinuxAppImage, downloadedFile: string): void {
-    const current = statSync(image.path);
-    if (fileIdentity(current) !== image.identity) return;
+export function linuxAppImageReplace(image: LinuxAppImage, download: LinuxAppImageDownload): void {
+    const superseded = (): boolean => {
+        if (fileIdentity(statSync(image.path)) === image.identity) return false;
+        accessSync(image.path, constants.X_OK);
+        return true;
+    };
+    if (superseded()) return;
     const staged = join(dirname(image.path), `.${basename(image.path)}.${process.pid}.update`);
     try {
-        copyFileSync(downloadedFile, staged, constants.COPYFILE_FICLONE);
-        chmodSync(staged, (current.mode & 0o777) | constants.S_IXUSR);
+        rmSync(staged, { force: true });
+        copyFileSync(download.path, staged, constants.COPYFILE_FICLONE | constants.COPYFILE_EXCL);
+        chmodSync(staged, (statSync(image.path).mode & 0o777) | constants.S_IXUSR);
         const handle = openSync(staged, "r");
         try {
             fsyncSync(handle);
         } finally {
             closeSync(handle);
         }
-        renameSync(staged, image.path);
+        // The download was verified when it arrived, maybe days ago, so the bytes
+        // about to be installed are verified again. A bad download is deleted:
+        // electron-updater would otherwise offer the same file for as long as it exists.
+        if (
+            createHash("sha512").update(readFileSync(staged)).digest("base64") !== download.sha512
+        ) {
+            rmSync(download.path, { force: true });
+            throw new Error("The downloaded update is damaged.");
+        }
+        // Copying took a while; look again right before taking the file's place.
+        if (superseded()) rmSync(staged);
+        else renameSync(staged, image.path);
     } catch (error) {
         rmSync(staged, { force: true });
         throw error;
     }
-    rmSync(downloadedFile, { force: true });
+    rmSync(download.path, { force: true });
 }
 
 /** The variables AppRun prepends the mounted AppImage's own folders to. */

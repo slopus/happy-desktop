@@ -6,6 +6,7 @@ import {
     linuxAppImageRelaunch,
     linuxAppImageReplace,
     type LinuxAppImage,
+    type LinuxAppImageDownload,
 } from "./linuxAppImageUpdate";
 
 const { autoUpdater } = createRequire(import.meta.url)(
@@ -38,7 +39,8 @@ export function desktopUpdaterCreate(input: {
 }): DesktopUpdater {
     let availableVersion: string | undefined;
     let updateReady = false;
-    let downloadedFile: string | undefined;
+    let appImageSha512: string | undefined;
+    let appImageDownload: LinuxAppImageDownload | undefined;
     let preview = input.preview === true;
     let generation = 0;
     let activeGeneration = 0;
@@ -80,7 +82,10 @@ export function desktopUpdaterCreate(input: {
         if (activeGeneration !== generation) return;
         availableVersion = info.version;
         updateReady = true;
-        downloadedFile = info.downloadedFile;
+        appImageDownload =
+            appImageSha512 === undefined
+                ? undefined
+                : { path: info.downloadedFile, sha512: appImageSha512 };
         input.update({ status: "downloaded", availableVersion });
     });
     autoUpdater.on("error", (error) => {
@@ -121,6 +126,15 @@ export function desktopUpdaterCreate(input: {
                     throw new Error(
                         `Release v${feed.version} offers version ${result.updateInfo.version}.`,
                     );
+                if (input.appImage) {
+                    // An AppImage for another processor passes its own manifest's
+                    // checksum, so the file must also be the one for this app.
+                    const name = `Happy-${feed.version}-${process.arch}.AppImage`;
+                    const [file, ...others] = result.updateInfo.files;
+                    if (file?.url !== name || others.length > 0)
+                        throw new Error(`Release v${feed.version} does not offer ${name}.`);
+                    appImageSha512 = file.sha512;
+                }
                 downloadCancel = () => result.cancellationToken?.cancel();
                 await autoUpdater.downloadUpdate(result.cancellationToken);
             } catch (error) {
@@ -146,14 +160,16 @@ export function desktopUpdaterCreate(input: {
      */
     const appImageInstall = (
         appImage: LinuxAppImage,
-        file: string | undefined,
+        download: LinuxAppImageDownload | undefined,
         restart: boolean,
     ): boolean => {
         try {
-            if (file === undefined) throw new Error("The downloaded update is missing.");
-            linuxAppImageReplace(appImage, file);
+            if (download === undefined) throw new Error("The downloaded update is missing.");
+            linuxAppImageReplace(appImage, download);
         } catch (error) {
             console.error("Happy could not replace its AppImage.", error);
+            // Nobody is left to tell while quitting, and telling opens a window.
+            if (!restart) return false;
             input.update({
                 status: "error",
                 message: error instanceof Error ? error.message : "The update failed to install.",
@@ -190,7 +206,7 @@ export function desktopUpdaterCreate(input: {
             if (!updateReady) return false;
             updateReady = false;
             if (input.appImage)
-                return appImageInstall(input.appImage, downloadedFile, runAfterInstall);
+                return appImageInstall(input.appImage, appImageDownload, runAfterInstall);
             if (stalled) {
                 autoUpdater.prependOnceListener("error", stalled);
                 setTimeout(stalled, INSTALL_STALLED_MS);
