@@ -7456,6 +7456,22 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 directoryReaders--;
             };
         },
+        ...(happyCloud
+            ? {
+                  taskArtifacts: {
+                      agents: () =>
+                          groupsStore
+                              .getState()
+                              .tasks.flatMap(({ about, agent }) =>
+                                  about?.kind === "artifact" ? [agent.id] : [],
+                              ),
+                      gone(agentIds) {
+                          for (const { id, agent } of groupsStore.getState().tasks)
+                              if (agentIds.has(agent.id)) taskRefetch(id);
+                      },
+                  },
+              }
+            : {}),
         conversationIdOf: (agent) => agentOwned(agent).workspaceId,
         conversationAt(groupId) {
             // A subtask shares its owner's ID as a group but has a folder of its own, so its

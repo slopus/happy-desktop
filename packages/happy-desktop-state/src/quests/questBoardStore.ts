@@ -4,7 +4,7 @@ import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
 import type { QuestAccess } from "./questAccess.js";
 import { questWrite, type QuestEdits } from "./questEdits.js";
-import { questPartConcerns } from "./questFeedStore.js";
+import { questAccessConcerns, questPartConcerns } from "./questFeedStore.js";
 import { questSubscribers } from "./questFollow.js";
 import { questPostRead, questPostsPageRead, questWireOf } from "./questNodeRead.js";
 import type { QuestNeeds, QuestPost, QuestPostsFilter } from "./questNodeTypes.js";
@@ -106,7 +106,9 @@ export function questBoardStoreCreate(deps: {
                 query: { filter: of },
                 read: questPostsPageRead,
                 keyOf: (post) => post.id,
-                concerns: questPartConcerns("board", deps.questId),
+                concerns: questPartConcerns(["board", "access"], deps.questId),
+                // Who wrote one may be hidden from the reader now.
+                whole: questAccessConcerns,
                 changed: () => {
                     if (of === filter) changed();
                 },
@@ -210,7 +212,7 @@ export function questBoardStoreCreate(deps: {
                     );
                     const post = questPostRead(answer?.post);
                     if (!post) throw new UserError(t().quests.unreadable);
-                    listOf("all").put(post);
+                    listOf("all").put(post, 0);
                     if (filter !== "all") listOf(filter).follow.readSoon();
                 }),
             );

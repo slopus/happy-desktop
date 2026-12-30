@@ -10,6 +10,7 @@ import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHe
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
+import type { TaskArtifactHolder } from "../taskContent/taskArtifactAccess.js";
 import type { UserError } from "../types.js";
 import {
     feedTodoKey,
@@ -230,6 +231,8 @@ export interface HappyAgentFeedDeps {
      * waited on.
      */
     readonly activityReferences?: () => HappyAgentActivityReferencesStore | undefined;
+    /** It holds the title of one more agent. */
+    readonly agentNamed?: () => void;
 }
 
 /** How many entries one read takes. */
@@ -260,10 +263,16 @@ const artifactLatest = (entries: readonly HappyAgentFeedItem[]): readonly HappyA
 const sameEntries = <Entry>(left: readonly Entry[], right: readonly Entry[]): boolean =>
     left.length === right.length && left.every((entry, index) => entry === right[index]);
 
-export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
+export function happyAgentFeedCreate(
+    deps: HappyAgentFeedDeps,
+): HappyAgentFeed & { readonly taskArtifacts: TaskArtifactHolder } {
     const { client, sync } = deps;
     let disposed = false;
-    const references = happyAgentFeedReferencesCreate({ client, sync });
+    const references = happyAgentFeedReferencesCreate({
+        client,
+        sync,
+        ...(deps.agentNamed ? { agentNamed: deps.agentNamed } : {}),
+    });
     /** Asks for everything entries name that is read by id. */
     const referencesRequest = (entries: readonly HappyAgentFeedItem[]): void => {
         const userIds: string[] = [];
@@ -863,6 +872,7 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
         unread: () => unreadOf().store,
         page: () => (pageStore ??= pageCreate()).store,
         references: () => references,
+        taskArtifacts: references.taskArtifacts,
         subjectSeen(subject) {
             if (disposed || availability() !== "available") return;
             client.markFeedSeen({ subjects: [subject], mutationId: mutationIdCreate() }).then(

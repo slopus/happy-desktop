@@ -36,6 +36,11 @@ import type {
 import type { HappyAgentVaultItemId } from "../vaults/vaultTypes.js";
 import type { CommandPaletteScope } from "./commandPaletteStore.js";
 import {
+    taskArtifactLossesCreate,
+    taskArtifactsGone,
+    type TaskArtifactHolder,
+} from "../taskContent/taskArtifactAccess.js";
+import {
     HAPPY_AGENT_SEARCH_PAGE_IDS,
     type HappyAgentSearchHit,
     type HappyAgentSearchPageId,
@@ -549,18 +554,25 @@ function hitProject(
     }
 }
 
+/** The agent whose conversation a hit is, or was found in. */
+const hitAgent = (hit: HappyAgentSearchHit): string | undefined =>
+    hit.type === "task" || hit.type === "agent" || hit.type === "message" ? hit.agentId : undefined;
+
 /**
  * The palette's question to one Happy Agent's search, for the
  * palette's lifetime on screen. Constructing it opens nothing; a query asks,
  * after a short pause, only when the Happy Agent says it has search,
  * and anything else leaves the window's own answer to stand alone.
  */
-export function happyAgentSearchStoreCreate(deps: HappyAgentSearchDeps): HappyAgentSearchStore {
+export function happyAgentSearchStoreCreate(
+    deps: HappyAgentSearchDeps,
+): HappyAgentSearchStore & { readonly taskArtifacts: TaskArtifactHolder } {
     const listeners = new Set<() => void>();
     let snapshot: HappyAgentSearchSnapshot = OFF;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let request: AbortController | undefined;
     let disposed = false;
+    const losses = taskArtifactLossesCreate();
 
     const set = (next: HappyAgentSearchSnapshot): void => {
         if (next === snapshot) return;
@@ -579,6 +591,7 @@ export function happyAgentSearchStoreCreate(deps: HappyAgentSearchDeps): HappyAg
         timer = undefined;
         const own = new AbortController();
         request = own;
+        const mark = losses.mark();
         search(deps, query, scope, own.signal).then(
             (response) => {
                 if (own.signal.aborted) return;
@@ -592,7 +605,11 @@ export function happyAgentSearchStoreCreate(deps: HappyAgentSearchDeps): HappyAg
                     scope,
                     hits: response.results
                         .filter(resultShown)
-                        .map((result) => hitProject(result, photos, deps.endpoint ?? "")),
+                        .map((result) => hitProject(result, photos, deps.endpoint ?? ""))
+                        .filter((hit) => {
+                            const agentId = hitAgent(hit);
+                            return agentId === undefined || !losses.since(mark, agentId);
+                        }),
                     partial: response.partial,
                     openable: response.openable === true,
                 });
@@ -633,6 +650,24 @@ export function happyAgentSearchStoreCreate(deps: HappyAgentSearchDeps): HappyAg
             }
             set({ status: "searching", query, scope });
             timer = setTimeout(() => ask(query, scope), DEBOUNCE_MS);
+        },
+        taskArtifacts: {
+            held: () =>
+                snapshot.status !== "ready"
+                    ? []
+                    : snapshot.hits.flatMap((hit) =>
+                          hit.type === "task" && hit.about?.kind === "artifact"
+                              ? [hit.agentId]
+                              : [],
+                      ),
+            judged(verdicts) {
+                const gone = new Set(taskArtifactsGone(verdicts));
+                if (disposed || gone.size === 0) return;
+                for (const agentId of gone) losses.lost(agentId);
+                if (snapshot.status !== "ready") return;
+                const hits = snapshot.hits.filter((hit) => !gone.has(hitAgent(hit) ?? ""));
+                if (hits.length < snapshot.hits.length) set({ ...snapshot, hits });
+            },
         },
         [Symbol.dispose]() {
             disposed = true;

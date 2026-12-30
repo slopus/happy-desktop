@@ -14,10 +14,22 @@ export interface QuestSending<Draft> {
     readonly error: UserError | null;
 }
 
+type QuestSend<Draft> = (
+    mutationId: string,
+    signal: AbortSignal,
+    current: () => Draft | undefined,
+) => Promise<void>;
+
 export interface QuestOutbox<Draft> {
     get(): readonly QuestSending<Draft>[];
-    /** `send` tries until it is answered, with one mutation ID, which a later retry keeps. */
-    add(draft: Draft, send: (mutationId: string, signal: AbortSignal) => Promise<void>): void;
+    /**
+     * `send` tries until it is answered, with one mutation ID, which a later
+     * retry keeps. `current` is the draft as it stands, or undefined once it
+     * has been dropped.
+     */
+    add(draft: Draft, send: QuestSend<Draft>): void;
+    /** Changes each draft held, and drops those that are left with nothing. */
+    draftsChange(change: (draft: Draft) => Draft | null): void;
     retry(id: string): void;
     /** Takes a refused one out, answering its words. */
     take(id: string): Draft | undefined;
@@ -35,7 +47,7 @@ export function questOutboxCreate<Draft>(deps: {
     readonly done?: (draft: Draft) => void;
 }): QuestOutbox<Draft> {
     let life = new AbortController();
-    const sends = new Map<string, (mutationId: string, signal: AbortSignal) => Promise<void>>();
+    const sends = new Map<string, QuestSend<Draft>>();
     let held: readonly QuestSending<Draft>[] = [];
     const set = (next: readonly QuestSending<Draft>[]): void => {
         held = next;
@@ -45,7 +57,7 @@ export function questOutboxCreate<Draft>(deps: {
         const send = sends.get(id);
         if (!send) return;
         const { signal } = life;
-        void send(id, signal).then(
+        void send(id, signal, () => held.find((one) => one.id === id)?.draft).then(
             () => {
                 if (signal.aborted) return;
                 const sent = held.find((one) => one.id === id);
@@ -55,6 +67,7 @@ export function questOutboxCreate<Draft>(deps: {
             },
             (error: unknown) => {
                 if (signal.aborted) return;
+                if (!held.some((one) => one.id === id)) return;
                 const refusal = questRefusal(error);
                 set(held.map((one) => (one.id === id ? { ...one, error: refusal } : one)));
             },
@@ -79,6 +92,21 @@ export function questOutboxCreate<Draft>(deps: {
             sends.set(id, send);
             set([...held, { id, draft, at: Date.now(), error: null }]);
             run(id);
+        },
+        draftsChange(change) {
+            const dropped: Draft[] = [];
+            const next = held.flatMap((one) => {
+                const draft = change(one.draft);
+                if (draft === one.draft) return [one];
+                if (draft !== null) return [{ ...one, draft }];
+                sends.delete(one.id);
+                dropped.push(one.draft);
+                return [];
+            });
+            if (next.length === held.length && next.every((one, index) => one === held[index]))
+                return;
+            set(next);
+            for (const draft of dropped) deps.done?.(draft);
         },
         retry(id) {
             const one = held.find((sending) => sending.id === id);

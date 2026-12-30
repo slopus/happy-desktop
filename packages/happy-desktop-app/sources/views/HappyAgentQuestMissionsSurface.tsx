@@ -287,6 +287,8 @@ interface ArtifactOffer extends QuestArtifactChoice {
  */
 function ArtifactPicker(props: { window: QuestWindow; pick: QuestArtifactPick }) {
     const { artifacts, search, taskContents, workspace } = props.window.session;
+    // Tasks that went private a moment ago, while this list is open.
+    const goneTasks = useStore(props.window.missions.artifactOffers());
     const catalog = useStore(artifacts?.catalog() ?? happyAgentArtifactCatalogStoreNoop);
     const answer = useSyncExternalStore(
         search?.subscribe ?? SUBSCRIBE_NONE,
@@ -325,7 +327,7 @@ function ArtifactPicker(props: { window: QuestWindow; pick: QuestArtifactPick })
             });
     for (const task of shown ? [...list.tasks, ...list.taskDirectory] : []) {
         const content = shown && happyAgentTaskContentShown(task.about, shown);
-        if (content?.kind === "artifact")
+        if (content?.kind === "artifact" && !goneTasks.has(content.agentId))
             offer({
                 kind: "task",
                 artifactId: content.agentId,

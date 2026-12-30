@@ -1,6 +1,15 @@
 import { t } from "happy-desktop-i18n";
-import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredentials.js";
+import {
+    HappyCloudRequestRefusal,
+    type HappyCloudRequest,
+} from "../happyAgent/happyAgentProviderCredentials.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
+import {
+    taskArtifactAgents,
+    taskArtifactsJudged,
+    type TaskArtifactAccess,
+    type TaskArtifactVerdicts,
+} from "../taskContent/taskArtifactAccess.js";
 import { UserError } from "../types.js";
 import type { QuestAccess } from "./questAccess.js";
 import type { QuestEdits } from "./questEdits.js";
@@ -11,6 +20,7 @@ import {
     type QuestNodeChange,
 } from "./questNodeChanges.js";
 import {
+    AUTHOR_HIDDEN,
     questFeedItemRead,
     questFeedPageRead,
     questNodeRead,
@@ -20,8 +30,10 @@ import {
 import {
     questArtifactKey,
     type QuestArtifactName,
+    type QuestAuthor,
     type QuestFeedItem,
     type QuestNode,
+    type QuestWorker,
 } from "./questNodeTypes.js";
 import { questOutboxCreate, type QuestSending } from "./questOutbox.js";
 import { questPagesCreate, type QuestList } from "./questPages.js";
@@ -82,6 +94,13 @@ const DRAFT_NONE: Omit<QuestUpdateDraft, "files"> = {
     artifacts: [],
 };
 
+/** Nothing is said in it. */
+const updateEmpty = (update: QuestUpdateDraft): boolean =>
+    update.text.trim() === "" &&
+    Object.keys(update.change).length === 0 &&
+    update.artifacts.length === 0 &&
+    update.files.length === 0;
+
 /** Both, each artifact once. */
 const questArtifactsJoin = (
     first: readonly QuestArtifactChoice[],
@@ -103,14 +122,69 @@ function artifactsWire(artifacts: readonly QuestArtifactChoice[]): Record<string
     };
 }
 
-/** Hints about one part of a node: its own, and those that name no part or no node. */
+/** An author as the reader may see them: an agent whose task is not theirs to read is hidden. */
+export const questAuthorJudged = (
+    author: QuestAuthor,
+    verdicts: TaskArtifactVerdicts,
+): QuestAuthor =>
+    author.kind === "agent" && !author.hidden && verdicts.get(author.id) === null
+        ? AUTHOR_HIDDEN
+        : author;
+
+const workerJudged = (worker: QuestWorker, verdicts: TaskArtifactVerdicts): QuestWorker =>
+    worker.kind === "agent" && verdicts.get(worker.agentId) === null
+        ? { kind: "hidden", count: 1 }
+        : worker;
+
+/**
+ * An entry without what the reader may not read any more, or null when it said
+ * nothing else, as the server leaves it out then.
+ */
+function feedItemJudged(item: QuestFeedItem, verdicts: TaskArtifactVerdicts): QuestFeedItem | null {
+    const artifacts = taskArtifactsJudged(item.artifacts, verdicts);
+    if (
+        artifacts.length === 0 &&
+        item.artifacts.length > 0 &&
+        item.text === "" &&
+        item.changes.length === 0 &&
+        item.attachments.length === 0
+    )
+        return null;
+    const by = questAuthorJudged(item.by, verdicts);
+    const work = item.work && workerJudged(item.work.agent, verdicts);
+    const member = item.member && workerJudged(item.member.agent, verdicts);
+    if (
+        artifacts === item.artifacts &&
+        by === item.by &&
+        work === (item.work && item.work.agent) &&
+        member === (item.member && item.member.agent)
+    )
+        return item;
+    return {
+        ...item,
+        artifacts,
+        by,
+        work: item.work && work ? { ...item.work, agent: work } : null,
+        member: item.member && member ? { ...item.member, agent: member } : null,
+    };
+}
+
+/**
+ * Hints about these parts of a node: its own, and those that name no part or
+ * no node. `access` is said when some artifact there may not be the reader's
+ * to read any more, or is again.
+ */
 export const questPartConcerns =
-    (part: string, questId: () => string | null) =>
+    (parts: string | readonly string[], questId: () => string | null) =>
     (hint: QuestHint): boolean => {
         const own = questId();
         if (hint.questId !== null && own !== null && hint.questId !== own) return false;
-        return hint.parts === null || hint.parts.has(part);
+        const { parts: told } = hint;
+        return told === null || [parts].flat().some((part) => told.has(part));
     };
+
+/** Whether a hint may be about anything a list holds, on whichever page. */
+export const questAccessConcerns = (hint: QuestHint): boolean => hint.parts?.has("access") ?? true;
 
 export function questFeedStoreCreate(deps: {
     readonly request: HappyCloudRequest;
@@ -118,6 +192,7 @@ export function questFeedStoreCreate(deps: {
     readonly endpoint: string;
     readonly edits: QuestEdits;
     readonly access: QuestAccess;
+    readonly taskArtifacts: TaskArtifactAccess;
     readonly idCreate: () => string;
     readonly nodeId: string;
     readonly questId: () => string | null;
@@ -148,11 +223,39 @@ export function questFeedStoreCreate(deps: {
         read: questFeedPageRead,
         keyOf: (item) => item.id,
         concerns: questPartConcerns("feed", deps.questId),
+        artifacts: {
+            access: deps.taskArtifacts,
+            of: (item) => taskArtifactAgents(item.artifacts),
+            judged: feedItemJudged,
+        },
         changed,
     });
     const subscribers = questSubscribers(pages.follow, deps.access);
+    /** Named by nothing but what the reader is writing or has sent. */
+    const unsent = (): readonly string[] =>
+        [draft, ...outbox.get().map((one) => one.draft)].flatMap((one) =>
+            taskArtifactAgents(one.artifacts),
+        );
+    const artifactsStop = deps.taskArtifacts.hold({
+        held: () => [...pages.artifacts(), ...unsent()],
+        loose: () => (subscribers.active() ? unsent() : []),
+        judged(verdicts) {
+            pages.judged(verdicts);
+            const artifacts = taskArtifactsJudged(draft.artifacts, verdicts);
+            if (artifacts !== draft.artifacts) draftSet({ artifacts });
+            // What they wrote with it stays; one that only linked it has nothing left to send.
+            outbox.draftsChange((sent) => {
+                const left = taskArtifactsJudged(sent.artifacts, verdicts);
+                if (left === sent.artifacts) return sent;
+                const next = { ...sent, artifacts: left };
+                return updateEmpty(next) ? null : next;
+            });
+        },
+        returned: pages.returned,
+    });
     const holdStop = deps.access.hold({
         questId: deps.questId,
+        judges: true,
         followed: subscribers.active,
         nodeId: () => deps.edits.idOf(deps.nodeId),
         forget(gone) {
@@ -169,11 +272,7 @@ export function questFeedStoreCreate(deps: {
         changed();
     };
     const sendable = (): boolean =>
-        questDraftFilesReady(files.get()) &&
-        (draft.text.trim() !== "" ||
-            Object.keys(draft.change).length > 0 ||
-            draft.artifacts.length > 0 ||
-            files.get().length > 0);
+        questDraftFilesReady(files.get()) && !updateEmpty({ ...draft, files: files.get() });
 
     return {
         get: () =>
@@ -183,13 +282,18 @@ export function questFeedStoreCreate(deps: {
                 sendable: sendable(),
                 sending: outbox.get(),
             }),
-        subscribe: subscribers.subscribe,
+        subscribe(listener) {
+            const stop = subscribers.subscribe(listener);
+            deps.taskArtifacts.changed();
+            return stop;
+        },
         olderLoad: pages.olderLoad,
         feedRetry: pages.retry,
         draftTextUpdate: (text) => draftSet({ text }),
         draftChangeUpdate: (change) => draftSet({ change }),
         draftArtifactAdd(artifact) {
             draftSet({ artifacts: questArtifactsJoin(draft.artifacts, [artifact]) });
+            deps.taskArtifacts.changed();
         },
         draftArtifactRemove: (artifact) =>
             draftSet({
@@ -204,41 +308,63 @@ export function questFeedStoreCreate(deps: {
             if (!sendable()) return;
             const sent: QuestUpdateDraft = { ...draft, files: files.take() };
             draft = DRAFT_NONE;
-            const send = async (mutationId: string): Promise<readonly QuestNode[]> => {
-                const text = sent.text.trim();
-                const answer = questWireOf(
-                    await deps.request("POST", `${path()}/updates`, {
+            const send = async (
+                mutationId: string,
+                current: () => QuestUpdateDraft | undefined,
+            ): Promise<readonly QuestNode[]> => {
+                // Whatever of it is not the reader's to link any more is left out of it.
+                const linked = (): readonly string[] =>
+                    taskArtifactAgents(current()?.artifacts ?? []);
+                await deps.taskArtifacts.check(linked()).catch(() => undefined);
+                const now = current();
+                // It linked that alone, so nothing is left to say.
+                if (!now) return [];
+                const text = now.text.trim();
+                const mark = deps.taskArtifacts.mark();
+                let answered: unknown;
+                try {
+                    answered = await deps.request("POST", `${path()}/updates`, {
                         ...(text === "" ? {} : { text }),
-                        ...(Object.keys(sent.change).length === 0
+                        ...(Object.keys(now.change).length === 0
                             ? {}
-                            : { changes: questNodeChangeWire(sent.change, deps.edits.idOf) }),
-                        ...artifactsWire(sent.artifacts),
-                        ...(sent.files.length === 0
+                            : { changes: questNodeChangeWire(now.change, deps.edits.idOf) }),
+                        ...artifactsWire(now.artifacts),
+                        ...(now.files.length === 0
                             ? {}
                             : {
-                                  attachmentIds: questDraftAttachments(sent.files).map(
+                                  attachmentIds: questDraftAttachments(now.files).map(
                                       (file) => file.id,
                                   ),
                               }),
                         mutationId,
-                    }),
-                );
+                    });
+                } catch (error) {
+                    // Access can go between the two; nothing of a refused update is done.
+                    if (error instanceof HappyCloudRequestRefusal && error.status === 400) {
+                        const gone = await deps.taskArtifacts
+                            .check(linked())
+                            .catch(() => new Set<string>());
+                        if (gone.size > 0) return send(mutationId, current);
+                    }
+                    throw error;
+                }
+                const answer = questWireOf(answered);
                 const item = questFeedItemRead(answer?.item);
                 const after = questNodeRead(deps.endpoint, answer?.node);
                 if (!item || !after) throw new UserError(t().quests.unreadable);
-                pages.put(item);
+                pages.put(item, mark);
                 return [after];
             };
             // Its changes show on the node at once, and go in order with the reader's others.
             outbox.add(
                 sent,
-                (mutationId) =>
+                (mutationId, _signal, current) =>
                     new Promise((resolve, reject) => {
                         deps.edits.nodeChangeThrough(
                             node,
                             sent.change,
                             async () => {
-                                const nodes = await send(mutationId);
+                                const nodes = await send(mutationId, current);
                                 resolve();
                                 return nodes;
                             },
@@ -246,6 +372,7 @@ export function questFeedStoreCreate(deps: {
                         );
                     }),
             );
+            deps.taskArtifacts.changed();
         },
         sendingRetry: outbox.retry,
         sendingRestore(id) {
@@ -262,6 +389,7 @@ export function questFeedStoreCreate(deps: {
         sendingDiscard: outbox.discard,
         [Symbol.dispose]() {
             holdStop();
+            artifactsStop();
             outbox[Symbol.dispose]();
             files[Symbol.dispose]();
             subscribers.dispose();

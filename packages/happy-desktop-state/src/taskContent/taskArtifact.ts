@@ -13,7 +13,6 @@ import {
 import {
     happyAgentArtifactViewerStoreCreate,
     type HappyAgentArtifactReadClient,
-    type HappyAgentArtifactViewerStore,
 } from "../artifacts/artifactViewerStore.js";
 
 /*
@@ -113,6 +112,9 @@ export interface HappyAgentTaskArtifactHost {
     readonly personSeen?: (userId: string) => void;
 }
 
+/** The viewer, with what its owner tells it. */
+export type TaskArtifactViewerStore = ReturnType<typeof happyAgentArtifactViewerStoreCreate>;
+
 /** The artifact the task of `agentId` holds. */
 export function taskArtifactViewerStoreCreate(deps: {
     readonly host: HappyAgentTaskArtifactHost;
@@ -123,7 +125,7 @@ export function taskArtifactViewerStoreCreate(deps: {
     readonly unsupported: () => void;
     /** Someone started looking at it, or the last one stopped. */
     readonly watched: (watched: boolean) => void;
-}): HappyAgentArtifactViewerStore {
+}): TaskArtifactViewerStore {
     const { host } = deps;
     const personSeen = host.personSeen;
     const viewer = happyAgentArtifactViewerStoreCreate({

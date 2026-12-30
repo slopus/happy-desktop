@@ -15,6 +15,11 @@ import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.j
 import { happyAgentSurfacePersonOf } from "../people/namedPeople.js";
 import type { HappyAgentSurfacePerson } from "../people/namedPeople.js";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
+import {
+    taskArtifactLossesCreate,
+    taskArtifactsGone,
+    type TaskArtifactHolder,
+} from "../taskContent/taskArtifactAccess.js";
 
 /**
  * What one thing a feed entry names reads as: read, or nothing this reader
@@ -105,6 +110,8 @@ export interface HappyAgentFeedReferencesDeps {
         | "getProfile"
     >;
     readonly sync: HappyAgentSync;
+    /** It holds the title of one more agent. */
+    readonly agentNamed?: () => void;
 }
 
 /** The map key of one todo. */
@@ -161,7 +168,7 @@ function tileOf(avatar: unknown): { readonly tile?: HappyAgentEntityTile } {
 
 export function happyAgentFeedReferencesCreate(
     deps: HappyAgentFeedReferencesDeps,
-): HappyAgentFeedReferencesStore {
+): HappyAgentFeedReferencesStore & { readonly taskArtifacts: TaskArtifactHolder } {
     const { client, sync } = deps;
     const listeners = new Set<() => void>();
     let snapshot: HappyAgentFeedReferencesSnapshot = {
@@ -179,6 +186,7 @@ export function happyAgentFeedReferencesCreate(
     let following: AbortController | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let disposed = false;
+    const losses = taskArtifactLossesCreate();
 
     const publish = (next: Partial<HappyAgentFeedReferencesSnapshot>): void => {
         snapshot = { ...snapshot, ...next };
@@ -239,12 +247,13 @@ export function happyAgentFeedReferencesCreate(
     };
     const agentRead = (agentId: string, signal: AbortSignal): void =>
         once(`agent:${agentId}`, async () => {
+            const mark = losses.mark();
             const response = await happyAgentSyncRead(
                 signal,
                 () => readOrMissing(() => client.getAgent(agentId, { signal })),
                 noop,
             );
-            if (signal.aborted) return;
+            if (signal.aborted || losses.since(mark, agentId)) return;
             const title = response?.agent.title?.trim();
             publish({
                 agents: mapSet(
@@ -253,6 +262,7 @@ export function happyAgentFeedReferencesCreate(
                     title ? { type: "ready", value: { title } } : MISSING,
                 ),
             });
+            if (title) deps.agentNamed?.();
         });
     const todoRead = (reference: HappyAgentFeedTodoReference, signal: AbortSignal): void => {
         const key = feedTodoKey(reference);
@@ -504,6 +514,27 @@ export function happyAgentFeedReferencesCreate(
                 wantedTodos.set(key, reference);
                 if (signal) todoRead(reference, signal);
             }
+        },
+        taskArtifacts: {
+            named: () =>
+                [...snapshot.agents].flatMap(([id, agent]) => (agent.type === "ready" ? [id] : [])),
+            judged(verdicts) {
+                const gone = taskArtifactsGone(verdicts).filter((id) => wantedAgents.has(id));
+                if (disposed || gone.length === 0) return;
+                for (const id of gone) losses.lost(id);
+                if (gone.every((id) => snapshot.agents.get(id)?.type !== "ready")) return;
+                publish({
+                    agents: new Map([
+                        ...snapshot.agents,
+                        ...gone.map((id): [string, typeof MISSING] => [id, MISSING]),
+                    ]),
+                });
+            },
+            returned(agentIds) {
+                const signal = following?.signal;
+                for (const id of agentIds)
+                    if (signal && wantedAgents.has(id)) agentRead(id, signal);
+            },
         },
         [Symbol.dispose]() {
             if (disposed) return;

@@ -1,10 +1,15 @@
 import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredentials.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
+import {
+    taskArtifactAgents,
+    taskArtifactsJudged,
+    type TaskArtifactAccess,
+} from "../taskContent/taskArtifactAccess.js";
 import type { UserError } from "../types.js";
 import type { QuestAccess } from "./questAccess.js";
 import { questRefusal, questWrite, type QuestEdits } from "./questEdits.js";
 import type { QuestArtifactChoice } from "./questFeedStore.js";
-import { questPartConcerns } from "./questFeedStore.js";
+import { questAccessConcerns, questAuthorJudged, questPartConcerns } from "./questFeedStore.js";
 import { questSubscribers } from "./questFollow.js";
 import { questArtifactsPageRead } from "./questNodeRead.js";
 import { questArtifactKey, type QuestArtifact, type QuestArtifactName } from "./questNodeTypes.js";
@@ -14,6 +19,13 @@ export interface QuestArtifactsSnapshot extends QuestList<QuestArtifact> {
     /** Being linked, shown first until the server answers. */
     readonly linking: readonly QuestArtifactChoice[];
     readonly failure: { readonly title: string; readonly error: UserError } | null;
+}
+
+/** One the reader is linking. */
+interface QuestLinking {
+    readonly artifact: QuestArtifactChoice;
+    /** Once the server took it, how many reads had started: the first after them has its row. */
+    readonly taken: number | null;
 }
 
 /** The artifacts of one node and of everything below it. */
@@ -34,6 +46,7 @@ export function questArtifactsStoreCreate(deps: {
     readonly sync: HappyAgentSync;
     readonly edits: QuestEdits;
     readonly access: QuestAccess;
+    readonly taskArtifacts: TaskArtifactAccess;
     readonly idCreate: () => string;
     readonly nodeId: string;
     readonly questId: () => string | null;
@@ -43,9 +56,10 @@ export function questArtifactsStoreCreate(deps: {
         `v0/quest-nodes/${encodeURIComponent(deps.edits.idOf(nodeId))}`;
     const linkPath = (nodeId: string, { artifactId, kind }: QuestArtifactName): string =>
         `${nodePath(nodeId)}/${kind === "task" ? "task-artifacts" : "artifacts"}/${encodeURIComponent(artifactId)}`;
-    let linking: readonly QuestArtifactChoice[] = [];
+    let linking: readonly QuestLinking[] = [];
     let unlinking: readonly string[] = [];
-    let failure: QuestArtifactsSnapshot["failure"] = null;
+    let failure: { readonly artifact: QuestArtifactChoice; readonly error: UserError } | null =
+        null;
     let snapshot: QuestArtifactsSnapshot | undefined;
     const changed = (): void => {
         snapshot = undefined;
@@ -60,13 +74,64 @@ export function questArtifactsStoreCreate(deps: {
         read: questArtifactsPageRead,
         keyOf: questArtifactKey,
         // Linking one is told as feed news; a title changes with its artifact.
-        concerns: questPartConcerns("feed", deps.questId),
+        concerns: questPartConcerns(["feed", "access"], deps.questId),
+        // One unlinked by somebody else can be on any page.
+        whole: questAccessConcerns,
+        artifacts: {
+            access: deps.taskArtifacts,
+            of: (item) => taskArtifactAgents([item]),
+            judged(item, verdicts) {
+                const [one] = taskArtifactsJudged([item], verdicts);
+                if (one === undefined) return null;
+                const by = one.by && questAuthorJudged(one.by, verdicts);
+                return by === one.by ? one : { ...one, by };
+            },
+        },
+        adopted(started) {
+            const left = linking.filter(({ taken }) => taken === null || started <= taken);
+            if (left.length === linking.length) return;
+            linking = left;
+            changed();
+        },
         changed,
     });
     const subscribers = questSubscribers(pages.follow, deps.access);
+    /** Named by nothing but the reader's own unanswered or refused acts. */
+    const loose = (): readonly string[] =>
+        taskArtifactAgents([
+            ...linking.map(({ artifact }) => artifact),
+            ...(failure ? [failure.artifact] : []),
+        ]);
+    const artifactsStop = deps.taskArtifacts.hold({
+        held: () => [...pages.artifacts(), ...loose()],
+        loose: () => (subscribers.active() ? loose() : []),
+        judged(verdicts) {
+            pages.judged(verdicts);
+            const gone = (artifact: QuestArtifactName): boolean =>
+                artifact.kind === "task" && verdicts.get(artifact.artifactId) === null;
+            const left = linking.filter(({ artifact }) => !gone(artifact));
+            const refused = failure && gone(failure.artifact) ? null : failure;
+            if (left.length === linking.length && refused === failure) return;
+            linking = left;
+            failure = refused;
+            changed();
+        },
+        returned: pages.returned,
+    });
+    /** Says why a write was refused, and nothing of an artifact that is not the reader's to read. */
+    const refused = async (artifact: QuestArtifactChoice, error: unknown): Promise<void> => {
+        const gone = await deps.taskArtifacts
+            .check(taskArtifactAgents([artifact]))
+            .catch(() => new Set<string>());
+        if (gone.size > 0 || life.signal.aborted) return;
+        failure = { artifact, error: questRefusal(error) };
+        changed();
+        deps.taskArtifacts.changed();
+    };
     const holdStop = deps.access.hold({
         questId: deps.questId,
         nodeId: () => deps.edits.idOf(deps.nodeId),
+        judges: true,
         followed: subscribers.active,
         forget(gone) {
             linking = [];
@@ -88,29 +153,43 @@ export function questArtifactsStoreCreate(deps: {
                     unlinking.length === 0
                         ? list.items
                         : list.items.filter((item) => !unlinking.includes(questArtifactKey(item))),
-                linking: linking.filter((one) => !known.has(questArtifactKey(one))),
-                failure,
+                linking: linking.flatMap(({ artifact }) =>
+                    known.has(questArtifactKey(artifact)) ? [] : [artifact],
+                ),
+                failure: failure && { title: failure.artifact.title, error: failure.error },
             };
             return snapshot;
         },
-        subscribe: subscribers.subscribe,
+        subscribe(listener) {
+            const stop = subscribers.subscribe(listener);
+            deps.taskArtifacts.changed();
+            return stop;
+        },
         olderLoad: pages.olderLoad,
         artifactsRetry: pages.retry,
         artifactLink(artifact) {
-            if (linking.some((one) => questArtifactKey(one) === questArtifactKey(artifact))) return;
+            const key = questArtifactKey(artifact);
+            if (linking.some((one) => questArtifactKey(one.artifact) === key)) return;
             const mutationId = deps.idCreate();
-            linking = [artifact, ...linking];
+            const own: QuestLinking = { artifact, taken: null };
+            linking = [own, ...linking];
             failure = null;
             changed();
+            deps.taskArtifacts.changed();
             void questWrite(life.signal, () =>
                 deps.request("PUT", linkPath(deps.nodeId, artifact), { mutationId }),
             ).then(
-                () => pages.follow.readNow(),
+                () => {
+                    // It is the list's to show from the next read on, or not to show.
+                    const taken = pages.started();
+                    linking = linking.map((one) => (one === own ? { ...one, taken } : one));
+                    pages.follow.readNow();
+                },
                 (error: unknown) => {
-                    if (life.signal.aborted || !linking.includes(artifact)) return;
-                    linking = linking.filter((one) => one !== artifact);
-                    failure = { title: artifact.title, error: questRefusal(error) };
+                    if (life.signal.aborted || !linking.includes(own)) return;
+                    linking = linking.filter((one) => one !== own);
                     changed();
+                    void refused(artifact, error);
                 },
             );
         },
@@ -119,7 +198,7 @@ export function questArtifactsStoreCreate(deps: {
             if (unlinking.includes(key)) return;
             const mutationId = deps.idCreate();
             unlinking = [...unlinking, key];
-            linking = linking.filter((one) => questArtifactKey(one) !== key);
+            linking = linking.filter((one) => questArtifactKey(one.artifact) !== key);
             failure = null;
             changed();
             void questWrite(life.signal, () =>
@@ -131,8 +210,7 @@ export function questArtifactsStoreCreate(deps: {
                 .then(
                     () => pages.remove(key),
                     (error: unknown) => {
-                        if (unlinking.includes(key))
-                            failure = { title: artifact.title, error: questRefusal(error) };
+                        if (unlinking.includes(key)) void refused(artifact, error);
                     },
                 )
                 .finally(() => {
@@ -148,6 +226,7 @@ export function questArtifactsStoreCreate(deps: {
         [Symbol.dispose]() {
             life.abort();
             holdStop();
+            artifactsStop();
             subscribers.dispose();
         },
     };

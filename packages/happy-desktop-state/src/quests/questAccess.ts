@@ -12,6 +12,11 @@ export interface QuestHolder {
     questId(): string | null;
     /** Something shows it, so it reads for itself. */
     followed(): boolean;
+    /**
+     * It lets go of what it names of tasks the reader may not read any more by
+     * itself (`taskArtifactAccess.ts`), so it keeps the rest when access to one changes.
+     */
+    readonly judges?: boolean;
     /** The node it is about, for a store of one node. */
     nodeId?(): string | null;
     /**
@@ -119,6 +124,11 @@ export function questAccessCreate(deps: {
         concerns(hint) {
             deps.hinted(hint);
             if (hint.questId === null) doubt();
+            // Who it names may be hidden now. What is on screen reads again by itself.
+            else if (hint.parts?.has("access"))
+                for (const holder of [...holders])
+                    if (!holder.judges && !holder.followed() && holder.questId() === hint.questId)
+                        holder.forget(false);
             return false;
         },
         read: () => Promise.resolve("done"),

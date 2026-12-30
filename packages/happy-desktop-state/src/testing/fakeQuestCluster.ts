@@ -8,6 +8,10 @@ import {
     happyAgentQuestMissionsCreate,
     type HappyAgentQuestMissions,
 } from "../quests/questMissions.js";
+import {
+    taskArtifactAccessCreate,
+    type TaskArtifactAccess,
+} from "../taskContent/taskArtifactAccess.js";
 
 /*
  * A Happy Cloud server's quests held in memory, answering the wire of
@@ -69,6 +73,8 @@ export interface FakeQuestSeed {
     readonly spend?: Json;
     /** Documents by node, for those that have a workflow of their own. */
     readonly workflows?: readonly string[];
+    /** The titles of the artifacts that tasks hold, by their agents. */
+    readonly taskArtifacts?: Readonly<Record<string, string>>;
 }
 
 export interface FakeQuestCluster {
@@ -76,6 +82,8 @@ export interface FakeQuestCluster {
     readonly sync: HappyAgentSync;
     /** Stores over this server, as one connection holds them. */
     readonly missions: HappyAgentQuestMissions;
+    /** The check of tasks' artifacts those stores share, for more that hold names of them. */
+    readonly taskArtifacts: TaskArtifactAccess;
     /** Every request so far, such as `PATCH v0/quest-nodes/q1`. */
     readonly calls: readonly string[];
     readonly node: (id: string) => FakeQuestNode | undefined;
@@ -94,6 +102,13 @@ export interface FakeQuestCluster {
     ) => void;
     /** Makes a quest private to somebody else, or gives it back, and says no more than the server does. */
     readonly readable: (questId: string, on: boolean) => void;
+    /**
+     * Makes the task that holds an artifact private to somebody else, or gives it back. The
+     * quests that name it are told that access changed; with none, nobody is told.
+     */
+    readonly taskReadable: (agentId: string, on: boolean) => void;
+    /** Takes a task's artifact off a node, as somebody else would. */
+    readonly taskArtifactUnlink: (nodeId: string, agentId: string) => void;
     /**
      * Does what the next request that starts with `start` asks and keeps its
      * answer until the function returned is called; with `lost`, the answer
@@ -184,12 +199,32 @@ const refuse = (code: number, error: string, name?: string, body: Json = {}): ne
     throw new HappyCloudRequestRefusal(error, name, code, { error, code: name, ...body });
 };
 const PAGE = 50;
+const PAGE_MOST = 200;
 const QUESTS_PAGE = 100;
 
 export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
     const nodes = new Map<string, FakeQuestNode>();
     const feed: Json[] = [...(seed.feed ?? [])];
     let artifacts: Json[] = [...(seed.artifacts ?? [])];
+    /** Agents whose tasks are another's alone. */
+    const hiddenTasks = new Set<string>();
+    const taskAgentOf = (artifact: Json): string | undefined => {
+        const { agentId } = of(artifact.taskArtifact);
+        return typeof agentId === "string" ? agentId : undefined;
+    };
+    const artifactShown = (artifact: Json): boolean =>
+        !hiddenTasks.has(taskAgentOf(artifact) ?? "");
+    const artifactsShown = (): Json[] => artifacts.filter(artifactShown);
+    /** The entries as the reader may see them, without those that only named what is hidden. */
+    const feedShown = (): Json[] =>
+        feed.flatMap((item) => {
+            const named = (item.artifacts ?? []) as Json[];
+            const left = named.filter(artifactShown);
+            if (left.length === named.length) return [item];
+            const said =
+                item.text || [item.changes, item.attachments].some((one) => (one as [])?.length);
+            return left.length > 0 || said ? [{ ...item, artifacts: left }] : [];
+        });
     const posts = new Map<string, FakeQuestPost>();
     const comments = new Map<string, FakeQuestComment>();
     const layers = new Map<string, { own: Json; version: number }>();
@@ -610,7 +645,8 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
 
     /* ---- Requests ----------------------------------------------------------- */
 
-    const page = (list: readonly Json[], query: URLSearchParams, size = PAGE) => {
+    const page = (list: readonly Json[], query: URLSearchParams) => {
+        const size = Math.min(Number(query.get("limit") ?? PAGE), PAGE_MOST);
         const from = Number(query.get("before") ?? query.get("cursor") ?? 0);
         return {
             list: list.slice(from, from + size),
@@ -661,7 +697,7 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
     const artifactPut = (node: FakeQuestNode, id: string, ofTask: boolean): Json => {
         const one = {
             artifactId: id,
-            title: id,
+            title: (ofTask ? seed.taskArtifacts?.[id] : undefined) ?? id,
             type: ofTask ? "html" : "document",
             by: me,
             at: now(),
@@ -694,8 +730,9 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
                     ownStatusesAdded: statusesAdded(node.id),
                     viewVersion: layerOf(node.id).version,
                     counts: {
-                        feed: feed.filter((item) => ids.has(String(item.nodeId))).length,
-                        artifacts: artifacts.filter((one) => ids.has(String(one.nodeId))).length,
+                        feed: feedShown().filter((item) => ids.has(String(item.nodeId))).length,
+                        artifacts: artifactsShown().filter((one) => ids.has(String(one.nodeId)))
+                            .length,
                         posts: [...posts.values()].filter((post) => ids.has(post.nodeId)).length,
                     },
                 },
@@ -731,12 +768,14 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
         }
         if (rest === "feed") {
             const found = page(
-                feed.filter((item) => ids.has(String(item.nodeId))),
+                feedShown().filter((item) => ids.has(String(item.nodeId))),
                 query,
             );
             return { items: found.list.map(feedWire), next: found.next };
         }
         if (rest === "updates") {
+            if (((body.taskArtifactIds ?? []) as string[]).some((id) => hiddenTasks.has(id)))
+                return refuse(400, "That artifact is not there.", "invalid_request");
             const asked = of(body.changes);
             const changes = changesOf(node, asked);
             nodePatch(node, asked);
@@ -759,7 +798,7 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
         }
         if (rest === "artifacts") {
             const found = page(
-                artifacts.filter((one) => ids.has(String(one.nodeId))),
+                artifactsShown().filter((one) => ids.has(String(one.nodeId))),
                 query,
             );
             return {
@@ -771,6 +810,7 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
         if (link) {
             const id = link[2] ?? "";
             const ofTask = link[1] !== undefined;
+            if (ofTask && hiddenTasks.has(id)) return refuse(404, "Not found.", "not_found");
             artifacts = artifacts.filter(
                 (one) =>
                     one.artifactId !== id ||
@@ -785,7 +825,7 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
                     artifacts: [{ ...one, node: nameOf(node.id) }],
                 });
             }
-            changed(node, ["feed"]);
+            changed(node, method === "PUT" ? ["feed"] : ["feed", "access"]);
             return {};
         }
         if (rest === "posts" && method === "POST") {
@@ -910,6 +950,15 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
         const body = given instanceof Blob ? {} : of(given);
         const parts = path.split("/").map(decodeURIComponent);
         if (path === "v0/quests/tree") return treeRead(query);
+        if (path === "v0/task-artifacts")
+            return {
+                artifacts: (query.get("agentIds") ?? "").split(",").flatMap((agentId) => {
+                    const title = seed.taskArtifacts?.[agentId];
+                    return title === undefined || hiddenTasks.has(agentId)
+                        ? []
+                        : [{ agentId, title }];
+                }),
+            };
         if (path === "v0/quests" && method === "POST") {
             const quest = nodePut(
                 { id: `quest-${String((made += 1))}`, kind: "quest", title: String(body.title) },
@@ -1051,10 +1100,14 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
             }
         },
     };
+    const taskArtifacts = taskArtifactAccessCreate({ request, sync });
     return {
         request,
         sync,
+        taskArtifacts,
         missions: happyAgentQuestMissionsCreate({
+            taskArtifacts,
+            taskArtifactsHeld: () => Object.keys(seed.taskArtifacts ?? {}),
             request,
             sync,
             endpoint: "http://127.0.0.1",
@@ -1093,6 +1146,26 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
             if (on) hidden.delete(questId);
             else hidden.add(questId);
             emit({});
+        },
+        taskReadable(agentId, on) {
+            if (on) hiddenTasks.delete(agentId);
+            else hiddenTasks.add(agentId);
+            const named = new Set(
+                [...artifacts, ...feed]
+                    .filter((one) =>
+                        [one, ...((one.artifacts ?? []) as Json[])].some(
+                            (artifact) => taskAgentOf(artifact) === agentId,
+                        ),
+                    )
+                    .map((one) => String(one.nodeId)),
+            );
+            for (const id of named) changed(nodeGet(id), ["feed", "access"]);
+        },
+        taskArtifactUnlink(nodeId, agentId) {
+            artifacts = artifacts.filter(
+                (one) => one.nodeId !== nodeId || taskAgentOf(one) !== agentId,
+            );
+            changed(nodeGet(nodeId), ["feed", "access"]);
         },
         answerHold(start, lost) {
             let release: () => void = () => undefined;

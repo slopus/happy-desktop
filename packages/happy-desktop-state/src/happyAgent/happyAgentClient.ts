@@ -413,6 +413,11 @@ import {
     type HappyAgentTaskContents,
     type HappyAgentTaskContentsWriter,
 } from "../taskContent/taskContents.js";
+import {
+    taskArtifactAccessCreate,
+    taskArtifactsGone,
+    type TaskArtifactAccess,
+} from "../taskContent/taskArtifactAccess.js";
 import { happyAgentSurfaceChatGroupsCreate } from "../surfaces/surfaceChatGroups.js";
 import { happyAgentVaultUrlShared } from "../vaults/vaultLink.js";
 import { happyAgentSurfacesCreate, type HappyAgentSurfaces } from "../surfaces/surfaces.js";
@@ -1573,6 +1578,43 @@ export function happyAgentWorkspaceClientCreate(
     let sandboxesStore: HappyAgentSandboxesStore | undefined;
     let questsStore: HappyAgentQuestsStore | undefined;
     let questMissions: HappyAgentQuestMissions | undefined;
+    let taskArtifacts: TaskArtifactAccess | undefined;
+    /**
+     * Whether the artifacts of tasks named anywhere on this connection are still the reader's
+     * to read. It is there once quests are: their news is what says access may have changed.
+     */
+    const taskArtifactsOf = (request: HappyCloudRequest): TaskArtifactAccess => {
+        if (taskArtifacts) return taskArtifacts;
+        const access = (taskArtifacts = taskArtifactAccessCreate({
+            request,
+            sync: deps.connection.sync,
+            ...(deps.viewersActivity ? { activity: deps.viewersActivity } : {}),
+        }));
+        const directory = deps.connection.taskArtifacts;
+        if (directory)
+            access.hold({
+                held: directory.agents,
+                judged(verdicts) {
+                    const gone = taskArtifactsGone(verdicts);
+                    if (gone.length > 0) directory.gone(new Set(gone));
+                },
+            });
+        // Each of these is made when first asked for, which may be later than this.
+        for (const holder of [
+            () => taskContents?.taskArtifacts,
+            () => agentTitles?.taskArtifacts,
+            () => feed?.taskArtifacts,
+            () => linkPreviewsStore?.taskArtifacts,
+            () => search?.taskArtifacts,
+        ])
+            access.hold({
+                held: () => holder()?.held?.() ?? [],
+                named: () => holder()?.named?.() ?? [],
+                judged: (verdicts) => holder()?.judged(verdicts),
+                returned: (agentIds) => holder()?.returned?.(agentIds),
+            });
+        return access;
+    };
     let linksStore: HappyAgentLinksStore | undefined;
     // Cloud includes the same effective settings in bootstrap and GET /v0/config.
     const configFollow = (listener: (config: DaemonConfig) => void) => {
@@ -1640,7 +1682,7 @@ export function happyAgentWorkspaceClientCreate(
                 }),
         }));
     const pipelineNodeLogStores = new Map<string, PipelineNodeLogStore>();
-    let linkPreviewsStore: LinkPreviewsStore | undefined;
+    let linkPreviewsStore: ReturnType<typeof linkPreviewsStoreCreate> | undefined;
     let dailyUsageStore: HappyAgentDailyUsageStore | undefined;
     let membersStore: HappyAgentMembersStore | undefined;
     let memberActivityStore: HappyAgentMemberActivityStore | undefined;
@@ -1794,7 +1836,7 @@ export function happyAgentWorkspaceClientCreate(
             subscribe: list.subscribe,
         };
     };
-    let feed: HappyAgentFeed | undefined;
+    let feed: ReturnType<typeof happyAgentFeedCreate> | undefined;
     const feedOf = (): HappyAgentFeed =>
         (feed ??= happyAgentFeedCreate({
             client: deps.client,
@@ -1802,14 +1844,15 @@ export function happyAgentWorkspaceClientCreate(
             ...(deps.cloudRequest ? { happyCloud: true } : {}),
             // Activity entries are named by the activities they are about.
             activityReferences: () => activitiesOf()?.references(),
+            agentNamed: () => taskArtifacts?.changed(),
             // Artifact entries are named by their live titles, which the artifacts own.
             artifactTitles: () => workspace.artifacts().titles(),
         }));
     let surfaces: HappyAgentSurfaces | undefined;
-    let search: HappyAgentSearchStore | undefined;
+    let search: ReturnType<typeof happyAgentSearchStoreCreate> | undefined;
     let viewers: HappyAgentViewers | undefined;
     let toolMediaDocument: HappyAgentToolMediaDocumentStore | undefined;
-    let agentTitles: HappyAgentAgentTitlesStore | undefined;
+    let agentTitles: ReturnType<typeof happyAgentAgentTitlesStoreCreate> | undefined;
     const deviceBridgeStores = new Map<HappyAgentGroupId, HappyAgentDeviceBridgesStore>();
     let deviceBridgeSupport: HappyAgentDeviceBridgeSupportStore | undefined;
     const chats = new Map<HappyAgentSessionId, ChatBinding>();
@@ -2288,7 +2331,10 @@ export function happyAgentWorkspaceClientCreate(
         },
         agentTitles() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
-            agentTitles ??= happyAgentAgentTitlesStoreCreate({ client: deps.client });
+            agentTitles ??= happyAgentAgentTitlesStoreCreate({
+                client: deps.client,
+                named: () => taskArtifacts?.changed(),
+            });
             return agentTitles;
         },
         ...(deps.connection.taskDirectoryHold
@@ -2656,6 +2702,10 @@ export function happyAgentWorkspaceClientCreate(
                 endpoint: deps.client.endpoint,
                 viewerId: () => deps.connection.team().viewerId ?? null,
                 idCreate: () => globalThis.crypto.randomUUID(),
+                taskArtifacts: taskArtifactsOf(request),
+                ...(deps.connection.taskArtifacts
+                    ? { taskArtifactsHeld: deps.connection.taskArtifacts.agents }
+                    : {}),
                 ...(deps.questFolds ? { folds: deps.questFolds } : {}),
             });
             return questMissions;
@@ -2813,6 +2863,7 @@ export function happyAgentWorkspaceClientCreate(
                 happyPreviews: () =>
                     happyAgentHealthCapability(deps.connection.sync.health(), "happyLinkPreviews"),
                 reads: deps.connection.historyLinkPreviews,
+                agentsNamed: () => taskArtifacts?.changed(),
             });
             return linkPreviewsStore;
         },
@@ -3547,6 +3598,7 @@ export function happyAgentWorkspaceClientCreate(
             questsStore = undefined;
             questMissions?.[Symbol.dispose]();
             questMissions = undefined;
+            taskArtifacts?.[Symbol.dispose]();
             linksStore?.[Symbol.dispose]();
             linksStore = undefined;
             taskContents?.store[Symbol.dispose]();

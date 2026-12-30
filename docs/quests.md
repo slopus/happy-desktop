@@ -94,6 +94,43 @@ A node links artifacts of the team's catalog and, where the server has
 opens at its own page, `happy://agents/<agentId>`, and is keyed by its kind and
 ID, as the two number apart. Such a task may also join a quest as any agent does.
 
+### When a task is no longer the reader's to read
+
+The quest stays, and what named the task goes: the artifact on every loaded page
+of the updates and the list, one being linked, one in an unsent or refused
+update, one offered in the picker, an open viewer, link cards, search hits, and
+its place in the sidebar. What the reader wrote stays. An entry or an update that
+only named the artifact goes with it. Nothing says that something went.
+
+One object does this for the whole connection,
+`happy-desktop-state/src/taskContent/taskArtifactAccess.ts`. A store that holds
+names of tasks' artifacts registers with `hold`, and lets go in `judged`. Do not
+add a check of your own to a store.
+
+It asks `GET /v0/task-artifacts?agentIds=`, up to a hundred at a time, for all
+holders together. What the answer leaves out is dropped. A failed request says
+nothing and drops nothing. It asks:
+
+- when `quests.changed` has the part `access`, or names no quest;
+- after a reconnect;
+- before an update with such an artifact is sent, and when the server refuses one;
+- for names in links and in the Activity page, once, to learn which are artifacts.
+
+No event tells of a task that no quest names yet. This matters for an unsent or
+refused update, a refused link, and the picker. Those are asked about when they
+come on screen, when the reader comes back to the window, and every 5 seconds
+while they stay there. So **such a title can stay on screen for up to about 5
+seconds** after the task went private, longer while the server cannot be reached.
+Nothing is asked when nothing of the kind is on screen.
+
+Only IDs of what was dropped are remembered, never titles. An answer that was on
+its way when access went cannot bring a title back. When access is given back,
+the lists read themselves again.
+
+A long list is read again in one request, of up to 200 entries, whatever is
+loaded. All of it is read only when any page may have changed: when an artifact
+was unlinked, or access was given back.
+
 ## Costs
 
 A cost with `costComplete: false` is only the part that was reported, and is

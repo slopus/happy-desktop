@@ -405,7 +405,12 @@ function versionsMerge(
  */
 export function happyAgentArtifactViewerStoreCreate(
     deps: HappyAgentArtifactViewerDeps,
-): HappyAgentArtifactViewerStore {
+): HappyAgentArtifactViewerStore & {
+    /** Private input: the open artifact is not the reader's to read any more. */
+    lost(): void;
+    /** Private input: it may be again. */
+    reread(): void;
+} {
     const listeners = new Set<() => void>();
     let snapshot = snapshotEmpty();
     /** Which artifact is open: what every request, grant and event is about. */
@@ -1104,6 +1109,13 @@ export function happyAgentArtifactViewerStoreCreate(
     };
 
     return {
+        lost() {
+            if (!disposed && openId() !== undefined && snapshot.artifact.type !== "missing")
+                missing();
+        },
+        reread() {
+            if (!disposed) reconcile();
+        },
         get: () => snapshot,
         subscribe(listener) {
             if (disposed) return () => undefined;

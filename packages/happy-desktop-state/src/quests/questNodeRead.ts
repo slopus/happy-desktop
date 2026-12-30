@@ -214,7 +214,7 @@ function actorRead(value: unknown): QuestActorRef | undefined {
 }
 
 /** An agent the reader may not see, which stands wherever an author does. */
-const AUTHOR_HIDDEN: QuestAuthor = {
+export const AUTHOR_HIDDEN: QuestAuthor = {
     kind: "agent",
     id: "",
     hidden: true,

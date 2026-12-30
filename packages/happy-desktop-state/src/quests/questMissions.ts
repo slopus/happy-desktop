@@ -1,6 +1,8 @@
 import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredentials.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
-import { questAccessCreate } from "./questAccess.js";
+import type { TaskArtifactAccess } from "../taskContent/taskArtifactAccess.js";
+import { questAccessCreate, type QuestAccess } from "./questAccess.js";
+import { questArtifactOffersCreate, type QuestArtifactOffers } from "./questArtifactOffers.js";
 import { questArtifactsStoreCreate, type QuestArtifactsStore } from "./questArtifactsStore.js";
 import { questBoardStoreCreate, type QuestBoardStore } from "./questBoardStore.js";
 import { questEditsCreate } from "./questEdits.js";
@@ -41,6 +43,8 @@ export interface HappyAgentQuestMissions {
     node(nodeId: string): QuestNodeStore;
     feed(nodeId: string): QuestFeedStore;
     artifacts(nodeId: string): QuestArtifactsStore;
+    /** Which of the artifacts offered to be linked are not the reader's to read any more. */
+    artifactOffers(): QuestArtifactOffers;
     board(nodeId: string): QuestBoardStore;
     post(postId: string): QuestPostStore;
     spend(questId: string): QuestSpendStore;
@@ -65,14 +69,17 @@ export function happyAgentQuestMissionsCreate(deps: {
     readonly viewerId: () => string | null;
     readonly idCreate: () => string;
     readonly folds?: QuestFoldsPersistence;
+    readonly taskArtifacts: TaskArtifactAccess;
+    /** The agents of the tasks this connection holds that are artifacts. */
+    readonly taskArtifactsHeld?: () => Iterable<string>;
 }): HappyAgentQuestMissions {
-    const { request, sync, endpoint, idCreate, viewerId } = deps;
+    const { request, sync, endpoint, idCreate, taskArtifacts, viewerId } = deps;
     const edits = questEditsCreate({ request, endpoint, idCreate });
     const folds = questFoldsCreate(deps.folds);
     const modal = questSectionsStoreCreate();
     const tabs = questSectionsStoreCreate();
     const media = questMediaStoreCreate();
-    const access = questAccessCreate({
+    const questAccess = questAccessCreate({
         request,
         sync,
         idOf: edits.idOf,
@@ -83,6 +90,13 @@ export function happyAgentQuestMissionsCreate(deps: {
             if (shown?.questId && edits.idOf(shown.questId) === questId) media.mediaClose();
         },
     });
+    const access: QuestAccess = {
+        ...questAccess,
+        start() {
+            questAccess.start();
+            taskArtifacts.start();
+        },
+    };
     const editsStop = edits.listen({
         changed: () => undefined,
         settled(_edit, nodes) {
@@ -153,6 +167,7 @@ export function happyAgentQuestMissionsCreate(deps: {
                     endpoint,
                     edits,
                     access,
+                    taskArtifacts,
                     idCreate,
                     nodeId,
                     questId: questIdOf(nodeId),
@@ -165,9 +180,17 @@ export function happyAgentQuestMissionsCreate(deps: {
                     sync,
                     edits,
                     access,
+                    taskArtifacts,
                     idCreate,
                     nodeId,
                     questId: questIdOf(nodeId),
+                }),
+            ),
+        artifactOffers: () =>
+            storeOf("artifactOffers", () =>
+                questArtifactOffersCreate({
+                    taskArtifacts,
+                    offered: deps.taskArtifactsHeld ?? (() => []),
                 }),
             ),
         board: (nodeId) =>

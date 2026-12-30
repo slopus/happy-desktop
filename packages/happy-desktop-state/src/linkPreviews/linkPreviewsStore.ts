@@ -1,6 +1,11 @@
 import { happyAgentEntityIconRead } from "../happyAgent/happyAgentEntityIcon.js";
 import type { HappyAgentEntityIcon } from "../happyAgent/happyAgentTypes.js";
 import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredentials.js";
+import {
+    taskArtifactLossesCreate,
+    taskArtifactsGone,
+    type TaskArtifactHolder,
+} from "../taskContent/taskArtifactAccess.js";
 
 /** A picture the server keeps for a link preview, named by the digest of its bytes. */
 export type LinkPreviewImageDigest = string & { readonly __brand: "LinkPreviewImageDigest" };
@@ -242,6 +247,32 @@ function stateRead(url: string, value: unknown, origin: string | undefined): Lin
     return preview ? { status: "ready", preview } : { status: "none" };
 }
 
+/** The agent whose conversation, or message in it, a link names. */
+function linkAgent(url: string): string | undefined {
+    return /^happy:\/\/agents\/([^/?#]+)/u.exec(url)?.[1];
+}
+
+/** What the server says of a link to something the reader may not read. */
+const linkLost = (url: string, preview: HappyLinkPreview): LinkPreviewState => ({
+    status: "happy",
+    preview: { url, type: preview.type, access: false },
+});
+
+/** The links among these that say something of an agent in `agentIds`, saying nothing any more. */
+function linksLost(
+    held: Iterable<readonly [string, LinkPreviewState]>,
+    agentIds: ReadonlySet<string>,
+): ReadonlyMap<string, LinkPreviewState> {
+    const lost = new Map<string, LinkPreviewState>();
+    for (const [url, state] of held) {
+        const agentId = linkAgent(url);
+        if (agentId === undefined || !agentIds.has(agentId)) continue;
+        if (state.status === "happy" && state.preview.access)
+            lost.set(url, linkLost(url, state.preview));
+    }
+    return lost;
+}
+
 /** Links held before the ones read longest ago are let go. */
 const READS_LIMIT = 1_000;
 
@@ -265,6 +296,8 @@ export interface LinkPreviewReads {
 export interface LinkPreviewReadsWriter extends LinkPreviewReads {
     /** Connection input: the `linkPreviews` one read carried, as the server wrote them. */
     previewsRead(values: unknown): void;
+    /** Connection input: what these agents' conversations are called is not the reader's any more. */
+    agentsLost(agentIds: ReadonlySet<string>): void;
 }
 
 /** `origin` is the server's own, where a Happy link's picture is read. */
@@ -272,6 +305,12 @@ export function linkPreviewReadsCreate(origin?: string): LinkPreviewReadsWriter 
     const held = new Map<string, LinkPreviewState>();
     const listeners = new Set<(previews: ReadonlyMap<string, LinkPreviewState>) => void>();
     return {
+        agentsLost(agentIds) {
+            const lost = linksLost(held, agentIds);
+            if (lost.size === 0) return;
+            for (const [url, state] of lost) held.set(url, state);
+            for (const listener of listeners) listener(lost);
+        },
         held: () => held.entries(),
         subscribe(listener) {
             listeners.add(listener);
@@ -319,14 +358,17 @@ export function linkPreviewsStoreCreate(input: {
      */
     readonly happyPreviews?: () => boolean;
     /** The previews message reads carried, held as read without asking for them. */
-    readonly reads?: LinkPreviewReads;
-}): LinkPreviewsStore {
+    /** It holds what links into conversations are called that it did not before. */
+    readonly agentsNamed?: () => void;
+    readonly reads?: LinkPreviewReads & Partial<Pick<LinkPreviewReadsWriter, "agentsLost">>;
+}): LinkPreviewsStore & { readonly taskArtifacts: TaskArtifactHolder } {
     let snapshot: LinkPreviewsSnapshot = new Map();
     const observers = new Set<() => void>();
     /* When each link that failed did, and whether its one retry is spent. */
     const failures = new Map<string, { readonly at: number; readonly retried: boolean }>();
     const controller = new AbortController();
     let disposed = false;
+    const losses = taskArtifactLossesCreate();
 
     const publish = (url: string, state: LinkPreviewState) => {
         if (disposed) return;
@@ -342,8 +384,10 @@ export function linkPreviewsStoreCreate(input: {
         }
         snapshot = next;
         for (const observer of observers) observer();
+        if (state.status === "happy") input.agentsNamed?.();
     };
     const load = (url: string, retried: boolean) => {
+        const mark = losses.mark();
         void input
             .request(
                 "GET",
@@ -355,7 +399,14 @@ export function linkPreviewsStoreCreate(input: {
             .then(
                 (value) => {
                     failures.delete(url);
-                    publish(url, stateRead(url, value, input.origin));
+                    const state = stateRead(url, value, input.origin);
+                    const agentId = linkAgent(url);
+                    // Written while its conversation was still the reader's to see.
+                    const late = agentId !== undefined && losses.since(mark, agentId);
+                    publish(
+                        url,
+                        late && state.status === "happy" ? linkLost(url, state.preview) : state,
+                    );
                 },
                 () => {
                     // A message read may have brought it meanwhile; that stands.
@@ -380,6 +431,7 @@ export function linkPreviewsStoreCreate(input: {
         }
         if (next === undefined) return false;
         snapshot = next;
+        input.agentsNamed?.();
         return true;
     };
     if (input.reads) readsTake(input.reads.held());
@@ -417,6 +469,36 @@ export function linkPreviewsStoreCreate(input: {
                 for (const observer of observers) observer();
             });
             load(url, retried);
+        },
+        taskArtifacts: {
+            *named() {
+                for (const [url, state] of snapshot) {
+                    const agentId = linkAgent(url);
+                    if (agentId !== undefined && state.status === "happy" && state.preview.access)
+                        yield agentId;
+                }
+            },
+            judged(verdicts) {
+                const gone = new Set(taskArtifactsGone(verdicts));
+                if (disposed || gone.size === 0) return;
+                for (const agentId of gone) losses.lost(agentId);
+                input.reads?.agentsLost?.(gone);
+                if (!readsTake(linksLost(snapshot, gone))) return;
+                for (const observer of observers) observer();
+            },
+            returned(agentIds) {
+                if (disposed) return;
+                for (const [url, state] of snapshot) {
+                    const agentId = linkAgent(url);
+                    if (
+                        agentId !== undefined &&
+                        agentIds.has(agentId) &&
+                        state.status === "happy" &&
+                        !state.preview.access
+                    )
+                        load(url, true);
+                }
+            },
         },
         [Symbol.dispose]() {
             disposed = true;

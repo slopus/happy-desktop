@@ -1504,6 +1504,12 @@ export interface HappyAgentConnection {
     ): { readonly agentId: string; readonly computerId: string | null } | undefined;
     /** On Happy Cloud, the bot or task whose conversation `agent` is in; else its workspace. */
     conversationIdOf(agent: Agent): string;
+    /** On Happy Cloud, the tasks held that are artifacts, by their agents. */
+    readonly taskArtifacts?: {
+        agents(): readonly string[];
+        /** They are not the reader's to read any more, so each one's task is read again, or let go. */
+        gone(agentIds: ReadonlySet<string>): void;
+    };
     /** While searching or browsing, include tasks outside a cloud sidebar snapshot. */
     taskDirectoryHold?(): () => void;
     /**

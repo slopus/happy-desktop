@@ -40,7 +40,7 @@ export function questSpendStoreCreate(deps: {
     };
     const follow = questFollowCreate({
         sync: deps.sync,
-        concerns: questPartConcerns("spend", deps.questId),
+        concerns: questPartConcerns(["spend", "access"], deps.questId),
         async read(signal) {
             const mark = deps.access.mark();
             try {

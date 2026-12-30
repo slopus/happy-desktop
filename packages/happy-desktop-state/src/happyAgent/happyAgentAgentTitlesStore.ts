@@ -1,5 +1,10 @@
 import { agentArchived } from "../happyAgentConnection/agentArchived.js";
 import { HappyAgentApiError, type HappyAgentClient } from "happy-desktop-client";
+import {
+    taskArtifactLossesCreate,
+    taskArtifactsGone,
+    type TaskArtifactHolder,
+} from "../taskContent/taskArtifactAccess.js";
 
 /** What one agent a message names reads as, once the host has been asked about it. */
 export type HappyAgentAgentTitle =
@@ -72,12 +77,15 @@ const EMPTY: HappyAgentAgentTitlesSnapshot = new Map();
 
 export function happyAgentAgentTitlesStoreCreate(deps: {
     readonly client: Pick<HappyAgentClient, "getAgent">;
-}): HappyAgentAgentTitlesStore {
+    /** It holds the title of one more agent. */
+    readonly named?: () => void;
+}): HappyAgentAgentTitlesStore & { readonly taskArtifacts: TaskArtifactHolder } {
     const listeners = new Set<() => void>();
     let snapshot = EMPTY;
     /** Everything asked for and read or being read. */
     const wanted = new Set<string>();
     const reads = new AbortController();
+    const losses = taskArtifactLossesCreate();
 
     const agentSet = (agentId: string, title: HappyAgentAgentTitle): void => {
         if (reads.signal.aborted) return;
@@ -87,16 +95,21 @@ export function happyAgentAgentTitlesStoreCreate(deps: {
         for (const listener of listeners) listener();
     };
     const agentRead = (agentId: string): void => {
+        const mark = losses.mark();
         void deps.client.getAgent(agentId, { signal: reads.signal }).then(
-            ({ agent, taskId }) =>
+            ({ agent, taskId }) => {
+                if (losses.since(mark, agentId)) return;
                 agentSet(agentId, {
                     type: "ready",
                     title: agent.title?.trim() ?? "",
                     archived: agentArchived(agent),
                     workspaceId: taskId ?? agent.workspaceId,
                     updatedAt: agent.updatedAt,
-                }),
+                });
+                deps.named?.();
+            },
             (error: unknown) => {
+                if (losses.since(mark, agentId)) return;
                 if (noAccess(error)) agentSet(agentId, { type: "private" });
                 else if (notFound(error)) agentSet(agentId, { type: "missing" });
                 else wanted.delete(agentId);
@@ -120,6 +133,24 @@ export function happyAgentAgentTitlesStoreCreate(deps: {
                 wanted.add(agentId);
                 agentRead(agentId);
             }
+        },
+        taskArtifacts: {
+            named: () =>
+                [...snapshot].flatMap(([id, agent]) => (agent.type === "ready" ? [id] : [])),
+            judged(verdicts) {
+                for (const agentId of taskArtifactsGone(verdicts)) {
+                    if (reads.signal.aborted || !wanted.has(agentId)) continue;
+                    const held = snapshot.get(agentId);
+                    // One on its way may have been answered while it was still the reader's.
+                    if (held !== undefined && held.type !== "ready") continue;
+                    losses.lost(agentId);
+                    agentSet(agentId, { type: "private" });
+                }
+            },
+            returned(agentIds) {
+                for (const agentId of agentIds)
+                    if (!reads.signal.aborted && wanted.has(agentId)) agentRead(agentId);
+            },
         },
         [Symbol.dispose]() {
             reads.abort();

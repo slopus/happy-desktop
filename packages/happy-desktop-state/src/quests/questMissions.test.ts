@@ -59,6 +59,7 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
     for (const stop of stops.splice(0)) stop();
     cluster.missions[Symbol.dispose]();
+    cluster.taskArtifacts[Symbol.dispose]();
     vi.useRealTimers();
 });
 
@@ -464,8 +465,284 @@ it("keeps the last entry in place when news pushes it past the page it was read 
     const ids = feed.get().items.map((item) => item.id);
     expect(ids).toContain("h99");
     expect(ids.slice(3, 103)).toEqual(history(100).map((item) => item.id));
-    expect(feed.get().hasMore).toBe(true);
-    feed.olderLoad();
-    await pass(10);
+    while (feed.get().hasMore) {
+        feed.olderLoad();
+        await pass(10);
+    }
     expect(new Set(feed.get().items.map((item) => item.id)).size).toBe(173);
+});
+
+/* ---- Artifacts of tasks ----------------------------------------------------- */
+
+const ROADMAP = { kind: "task", artifactId: "road", title: "Secret roadmap" } as const;
+const BUDGET = { kind: "task", artifactId: "money", title: "Open budget" } as const;
+const TASKS = { road: ROADMAP.title, money: BUDGET.title };
+/** An artifact as an entry of the seed names it. */
+const linked = ({ artifactId, title }: typeof ROADMAP | typeof BUDGET, nodeId = "design") => ({
+    artifactId,
+    title,
+    type: "html",
+    by: ANN,
+    at: 1,
+    nodeId,
+    taskArtifact: { agentId: artifactId, taskId: `task-of-${artifactId}` },
+    node: { id: nodeId, kind: "mission", title: "Design" },
+});
+/** All that is held anywhere, and everything any listener is shown from now on. */
+const watched = () => {
+    const { missions } = cluster;
+    const now = (): string => {
+        const held: unknown[] = [];
+        for (const store of [
+            missions.artifacts("design"),
+            missions.artifacts("launch"),
+            missions.feed("design"),
+            missions.feed("launch"),
+        ])
+            held.push(store.get());
+        return JSON.stringify(held);
+    };
+    const seen: string[] = [];
+    for (const store of [missions.artifacts("design"), missions.feed("design")])
+        stops.push(store.subscribe(() => void seen.push(now())));
+    return { now, seen };
+};
+const asked = (start: string): number =>
+    cluster.calls.filter((call) => call.startsWith(start)).length;
+
+it("shows nothing of a task's artifact it linked once the task is private", async () => {
+    const { missions } = await start({ taskArtifacts: TASKS });
+    const artifacts = missions.artifacts("design");
+    const all = watched();
+    await pass();
+    // Its row takes the place of the one being linked, with no moment without either.
+    const gaps: string[] = [];
+    stops.push(
+        artifacts.subscribe(() => {
+            const { items, linking } = artifacts.get();
+            const names = [...items, ...linking].map((one) => one.title);
+            if (names.filter((name) => name === ROADMAP.title).length !== 1)
+                gaps.push(names.join());
+        }),
+    );
+    const release = cluster.answerHold("PUT v0/quest-nodes/design/task-artifacts/road");
+    artifacts.artifactLink(ROADMAP);
+    artifacts.artifactLink(BUDGET);
+    await pass();
+    release();
+    await pass();
+    expect(artifacts.get().linking).toEqual([]);
+    expect(
+        artifacts
+            .get()
+            .items.map((item) => item.title)
+            .sort(),
+    ).toEqual([BUDGET.title, ROADMAP.title]);
+    expect(gaps).toEqual([]);
+    expect(missions.feed("design").get().items).toHaveLength(3);
+
+    all.seen.length = 0;
+    cluster.taskReadable("road", false);
+    await pass();
+    expect(all.now()).not.toContain(ROADMAP.title);
+    expect(all.now()).toContain(BUDGET.title);
+    expect(artifacts.get()).toMatchObject({ linking: [], failure: null });
+    // It never comes back, whatever is read, closed and opened after that.
+    all.seen.length = 0;
+    cluster.feedAdd({ nodeId: "design", kind: "update", text: "News" });
+    await pass(20_000);
+    for (const stop of stops.splice(0)) stop();
+    watched();
+    await pass(20_000);
+    expect(all.seen.join()).not.toContain(ROADMAP.title);
+    expect(all.now()).not.toContain(ROADMAP.title);
+
+    // One refused because it went is not named either.
+    missions.artifacts("design").artifactLink(ROADMAP);
+    await pass();
+    expect(artifacts.get()).toMatchObject({ linking: [], failure: null });
+});
+
+it("takes a task made private out of what the reader has not sent, and keeps their words", async () => {
+    const { missions } = await start({ taskArtifacts: TASKS });
+    const feed = missions.feed("design");
+    const offers = missions.artifactOffers();
+    const all = watched();
+    shown(missions.node("design"));
+    await pass();
+    const node = missions.node("design").get().detail?.node;
+    if (!node) throw new Error("The mission was not read.");
+    // Nothing on screen that no news tells of: nothing is asked.
+    await pass(30_000);
+    expect(asked("GET v0/task-artifacts")).toBe(0);
+
+    cluster.fail("POST v0/quest-nodes/design/updates", 500, "Not now.", { always: true });
+    feed.draftTextUpdate("Sent words");
+    feed.draftArtifactAdd(ROADMAP);
+    feed.draftSubmit(node);
+    feed.draftArtifactAdd(ROADMAP);
+    feed.draftSubmit(node);
+    feed.draftTextUpdate("Draft words");
+    feed.draftArtifactAdd(ROADMAP);
+    feed.draftArtifactAdd(BUDGET);
+    stops.push(offers.subscribe(() => undefined));
+    await pass(20_000);
+    expect(feed.get().sending).toHaveLength(2);
+    expect(feed.get().draft.artifacts).toEqual([ROADMAP, BUDGET]);
+
+    // No quest names it, so nobody is told. An answer that failed is no answer.
+    cluster.fail("GET v0/task-artifacts", 503, "Not now.", { always: true });
+    cluster.taskReadable("road", false);
+    await pass(12_000);
+    expect(feed.get().draft.artifacts).toEqual([ROADMAP, BUDGET]);
+    cluster.fail("GET v0/task-artifacts", 503, "Not now.");
+    await pass(12_000);
+    expect(all.now()).not.toContain(ROADMAP.title);
+    expect(feed.get().draft).toMatchObject({ text: "Draft words", artifacts: [BUDGET] });
+    expect(feed.get().sending.map(({ draft }) => [draft.text, draft.artifacts])).toEqual([
+        ["Sent words", []],
+    ]);
+    expect([...offers.get()]).toEqual(["road"]);
+
+    // One request for all of them, every few seconds.
+    const before = asked("GET v0/task-artifacts");
+    await pass(20_000);
+    expect(asked("GET v0/task-artifacts") - before).toBe(4);
+
+    // One that went between two of those is found before the update is sent.
+    cluster.fail("POST v0/quest-nodes/design/updates", 500, "Not now.");
+    feed.sendingDiscard(feed.get().sending[0]?.id ?? "");
+    cluster.taskReadable("money", false);
+    feed.draftSubmit(node);
+    await pass();
+    expect(feed.get()).toMatchObject({ sending: [], draft: { text: "", artifacts: [] } });
+    expect(feed.get().items[0]).toMatchObject({ text: "Draft words", artifacts: [] });
+    expect(all.now()).not.toContain(BUDGET.title);
+});
+
+it("shows an artifact somebody else unlinked no more, whatever page it was on", async () => {
+    const many = Array.from({ length: 330 }, (_, index) => ({
+        ...linked(ROADMAP),
+        artifactId: `doc-${String(index)}`,
+        title: `Document ${String(index)}`,
+        taskArtifact: undefined,
+    }));
+    const { missions } = await start({
+        taskArtifacts: TASKS,
+        artifacts: [...many, linked(BUDGET)],
+    });
+    const artifacts = missions.artifacts("design");
+    shown(artifacts);
+    await pass();
+    artifacts.artifactLink(ROADMAP);
+    await pass();
+    while (artifacts.get().hasMore) {
+        artifacts.olderLoad();
+        await pass(10);
+    }
+    expect(artifacts.get().items).toHaveLength(332);
+    const kept = artifacts.get().items.at(-2);
+    const reads = asked("GET v0/quest-nodes/design/artifacts");
+    cluster.taskArtifactUnlink("design", "road");
+    cluster.taskArtifactUnlink("design", "money");
+    await pass();
+    expect(artifacts.get().items).toHaveLength(330);
+    expect(JSON.stringify(artifacts.get())).not.toMatch(/Secret roadmap|Open budget/u);
+    expect(artifacts.get().items.at(-1)).toBe(kept);
+    // The whole list, in as few requests as the server answers it in.
+    expect(asked("GET v0/quest-nodes/design/artifacts") - reads).toBe(2);
+    // It can be linked again.
+    artifacts.artifactLink(ROADMAP);
+    await pass();
+    expect(artifacts.get().items[0]?.title).toBe(ROADMAP.title);
+});
+
+it("takes it out of entries far behind the newest ones, and leaves the rest in place", async () => {
+    const entries = history(700).map((item, index) =>
+        index === 600
+            ? { ...item, kind: "artifact", text: "", artifacts: [linked(ROADMAP)] }
+            : index === 650
+              ? { ...item, artifacts: [linked(ROADMAP), linked(BUDGET)] }
+              : item,
+    );
+    const { missions } = await start({ taskArtifacts: TASKS, feed: entries });
+    const feed = missions.feed("design");
+    shown(feed);
+    await pass();
+    while (feed.get().hasMore) {
+        feed.olderLoad();
+        await pass(10);
+    }
+    const before = feed.get().items;
+    expect(before).toHaveLength(700);
+    const calls = cluster.calls.length;
+    // News of the feed alone asks for its first page and nothing about artifacts.
+    cluster.feedAdd({ nodeId: "design", kind: "update", text: "News" });
+    await pass();
+    expect(cluster.calls.length - calls).toBeLessThanOrEqual(2);
+    expect(asked("GET v0/task-artifacts")).toBe(0);
+
+    const least = { count: Infinity };
+    stops.push(
+        feed.subscribe(() => (least.count = Math.min(least.count, feed.get().items.length))),
+    );
+    const then = cluster.calls.length;
+    cluster.taskReadable("road", false);
+    await pass(20_000);
+    const { items } = feed.get();
+    expect(JSON.stringify(items)).not.toContain(ROADMAP.title);
+    // The entry that only named it is gone; the one with words says them still.
+    expect(items.some((item) => item.id === "h600")).toBe(false);
+    expect(items.find((item) => item.id === "h650")).toMatchObject({
+        text: "Update 650",
+        artifacts: [{ title: BUDGET.title }],
+    });
+    // Every other entry is the very same one, all at once, for a request or two.
+    expect(items).toHaveLength(700);
+    expect(least.count).toBe(700);
+    const same = new Set(before);
+    expect(items.filter((item) => !same.has(item)).map((item) => item.id)).toEqual([
+        items[0]?.id,
+        "h650",
+    ]);
+    expect(cluster.calls.length - then).toBeLessThanOrEqual(3);
+});
+
+it("shows it where it was once the reader may read it again", async () => {
+    const entries = history(230).map((item, index) =>
+        index === 220 ? { ...item, text: "", artifacts: [linked(ROADMAP)] } : item,
+    );
+    const { missions } = await start({
+        taskArtifacts: TASKS,
+        feed: entries,
+        artifacts: [linked(BUDGET), linked(ROADMAP)],
+    });
+    const feed = missions.feed("design");
+    const artifacts = missions.artifacts("design");
+    shown(feed);
+    shown(artifacts);
+    await pass();
+    while (feed.get().hasMore) {
+        feed.olderLoad();
+        await pass(10);
+    }
+    const ids = feed.get().items.map((item) => item.id);
+    const first = feed.get().items[0];
+    // An answer written before it went and here after it does not bring it back.
+    const release = cluster.answerHold("GET v0/quest-nodes/design/artifacts");
+    cluster.emit({ questId: "launch", nodeIds: ["design"], parts: ["feed"] });
+    await pass(500);
+    cluster.taskReadable("road", false);
+    await pass();
+    release();
+    await pass(300);
+    expect(JSON.stringify([feed.get(), artifacts.get()])).not.toContain(ROADMAP.title);
+    expect(feed.get().items).toHaveLength(229);
+
+    cluster.taskReadable("road", true);
+    await pass(3_000);
+    expect(feed.get().items.map((item) => item.id)).toEqual(ids);
+    expect(feed.get().items[0]).toBe(first);
+    expect(feed.get().items[220]?.artifacts[0]?.title).toBe(ROADMAP.title);
+    expect(artifacts.get().items.map((item) => item.title)).toEqual([BUDGET.title, ROADMAP.title]);
 });

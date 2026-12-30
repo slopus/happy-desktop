@@ -15,7 +15,12 @@ import {
     type HappyAgentTaskContentKind,
     type HappyAgentTaskContentMadeKind,
 } from "./taskContentRead.js";
-import { taskArtifactViewerStoreCreate, type HappyAgentTaskArtifactHost } from "./taskArtifact.js";
+import {
+    taskArtifactViewerStoreCreate,
+    type HappyAgentTaskArtifactHost,
+    type TaskArtifactViewerStore,
+} from "./taskArtifact.js";
+import { taskArtifactsGone, type TaskArtifactHolder } from "./taskArtifactAccess.js";
 import { taskDocumentStoreCreate } from "./taskDocument.js";
 import { taskTodoListStoreCreate } from "./taskTodoList.js";
 
@@ -123,7 +128,11 @@ export function happyAgentTaskContentsCreate(deps: {
     readonly sync: HappyAgentSync;
     readonly artifacts: HappyAgentTaskArtifactHost;
     readonly configFollow: (listener: (config: DaemonConfig) => void) => () => void;
-}): { readonly store: HappyAgentTaskContents; readonly writer: HappyAgentTaskContentsWriter } {
+}): {
+    readonly store: HappyAgentTaskContents;
+    readonly writer: HappyAgentTaskContentsWriter;
+    readonly taskArtifacts: TaskArtifactHolder;
+} {
     const state = createStore<HappyAgentTaskContentsSnapshot>()(() => ({
         shown: [],
         loading: true,
@@ -134,6 +143,8 @@ export function happyAgentTaskContentsCreate(deps: {
         revision: 0,
     }));
     const contents = new Map<string, ContentStore>();
+    /** Those of them that are artifacts. */
+    const viewers = new Map<string, TaskArtifactViewerStore>();
     /** Content the server says is not there for this reader, on its way out. */
     const leaving = new Map<string, ReturnType<typeof setTimeout>>();
     /** Artifacts nobody looks at, on their way out too. */
@@ -164,6 +175,7 @@ export function happyAgentTaskContentsCreate(deps: {
         const store = contents.get(agentId);
         if (store === undefined) return;
         contents.delete(agentId);
+        viewers.delete(agentId);
         store[Symbol.dispose]();
         state.setState({ revision: state.getState().revision + 1 });
     };
@@ -264,16 +276,18 @@ export function happyAgentTaskContentsCreate(deps: {
                 }),
             ),
         artifact: (agentId) =>
-            contentOf(agentId, () =>
-                taskArtifactViewerStoreCreate({
+            contentOf(agentId, () => {
+                const viewer = taskArtifactViewerStoreCreate({
                     host: deps.artifacts,
                     sync: deps.sync,
                     agentId,
                     gone: () => gone(agentId),
                     unsupported: () => artifactUnsupported(agentId),
                     watched: (watched) => artifactWatched(agentId, watched),
-                }),
-            ),
+                });
+                if (!disposed) viewers.set(agentId, viewer);
+                return viewer;
+            }),
         titleFocused() {
             if (state.getState().titleFocus !== undefined)
                 state.setState({ titleFocus: undefined });
@@ -298,11 +312,21 @@ export function happyAgentTaskContentsCreate(deps: {
             unwatched.clear();
             for (const content of contents.values()) content[Symbol.dispose]();
             contents.clear();
+            viewers.clear();
             making.clear();
         },
     };
     return {
         store,
+        taskArtifacts: {
+            held: () => viewers.keys(),
+            judged(verdicts) {
+                for (const agentId of taskArtifactsGone(verdicts)) viewers.get(agentId)?.lost();
+            },
+            returned(agentIds) {
+                for (const agentId of agentIds) viewers.get(agentId)?.reread();
+            },
+        },
         writer: {
             making(agentId, created) {
                 if (disposed) return;

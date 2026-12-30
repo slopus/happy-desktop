@@ -231,7 +231,7 @@ export function questPostStoreCreate(deps: {
 
     const follow = questFollowCreate({
         sync: deps.sync,
-        concerns: questPartConcerns("board", questId),
+        concerns: questPartConcerns(["board", "access"], questId),
         connected: (connected) => set({ offline: !connected }),
         async read(signal) {
             const at = clock;
