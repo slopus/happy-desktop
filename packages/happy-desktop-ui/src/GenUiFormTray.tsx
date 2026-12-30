@@ -375,7 +375,7 @@ function FormCard(
 
 /**
  * The form's `actions`, the primary first, held while the answer is on its
- * way. A handbook approval has nothing left to approve, so only the others.
+ * way. A handbook approval has nothing left to approve, so it is only dismissed.
  */
 function FormActions(props: {
     form: HappyAgentForm;
@@ -386,10 +386,10 @@ function FormActions(props: {
 }) {
     const [clicked, setPressed] = useState<string>();
     const pressed = clicked ?? props.sending;
-    const actions =
-        props.form.kind === "handbook_apply"
-            ? props.form.actions.filter((action) => action.style !== "primary")
-            : props.form.actions;
+    const handbook = props.form.kind === "handbook_apply";
+    const actions = handbook
+        ? props.form.actions.filter((action) => action.style !== "primary")
+        : props.form.actions;
     return (
         <span className="happy-genui-form__actions">
             {actions.map((action) => (
@@ -403,7 +403,7 @@ function FormActions(props: {
                     }}
                     variant={action.style === "primary" ? "primary" : "secondary"}
                 >
-                    {action.label}
+                    {handbook ? t().common.action.dismiss : action.label}
                 </Button>
             ))}
         </span>

@@ -227,7 +227,7 @@ export default source({
             "The Auto reviewer follows it when it decides whether an agent's action is allowed.",
         securityPrivate: "Private pages can't be security documents.",
         securityOwner:
-            "The Auto reviewer follows it when it decides whether an agent's action is allowed. Only an owner can change this.",
+            "The Auto reviewer follows it when it decides whether an agent's action is allowed. Changing this needs the permission to change security documents.",
         readOnly: "You can read the handbook. Editing it needs the handbook editing permission.",
         readOnlySecurity:
             "This is a security document. Changing it needs the permission to change security documents.",

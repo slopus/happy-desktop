@@ -226,7 +226,7 @@ export default translation<"de", typeof en>()({
             "Der Auto-Prüfer folgt ihr, wenn er entscheidet, ob die Aktion eines Agenten erlaubt ist.",
         securityPrivate: "Private Seiten können keine Sicherheitsdokumente sein.",
         securityOwner:
-            "Der Auto-Prüfer folgt ihr, wenn er entscheidet, ob die Aktion eines Agenten erlaubt ist. Nur Personen mit Inhaberrechten können das ändern.",
+            "Der Auto-Prüfer folgt ihr, wenn er entscheidet, ob die Aktion eines Agenten erlaubt ist. Zum Ändern brauchst du die Berechtigung, Sicherheitsdokumente zu ändern.",
         readOnly:
             "Du kannst das Handbuch lesen. Zum Bearbeiten brauchst du die Berechtigung zum Bearbeiten des Handbuchs.",
         readOnlySecurity:
