@@ -96,8 +96,9 @@ and a newer Monty.
 ## Where it lives
 
 It is developed here, beside `hc-genui`, and copied into the public client repositories, which build
-it from source. `copy-to.sh` makes the copy, `packages/happy-widget-core`, with `hc-genui` and the spec files it embeds, and nothing else.
-Never edit a copy. Whatever it copies is published, so keep secrets and server-only code out of both
+it from source. `copy-to.sh` makes the copy, `packages/happy-widget-core`, with `hc-genui`, `hc-link` and the
+spec files `hc-genui` embeds, and nothing else.
+Never edit a copy. Whatever it copies is published, so keep secrets and server-only code out of these
 crates.
 
 ## Building and tests

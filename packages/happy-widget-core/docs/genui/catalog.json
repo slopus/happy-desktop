@@ -832,6 +832,42 @@
           "object": {
             "type": {
               "type": {
+                "const": "open_link"
+              },
+              "description": "Opens a page a server on a computer answers on its own localhost, in the host's browser and on that computer's network. The host names the computer and opens it only on the person's tap.",
+              "required": true
+            },
+            "link": {
+              "type": {
+                "object": {
+                  "type": {
+                    "type": {
+                      "const": "computer"
+                    },
+                    "description": "The link names a computer.",
+                    "required": true
+                  },
+                  "computerId": {
+                    "type": "string",
+                    "description": "The computer's UUID.",
+                    "required": true
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "An http or https address on `localhost`, `127.0.0.1` or `[::1]` of that computer.",
+                    "required": true
+                  }
+                }
+              },
+              "description": "The computer and the address there.",
+              "required": true
+            }
+          }
+        },
+        {
+          "object": {
+            "type": {
+              "type": {
                 "const": "compute_approval"
               },
               "description": "Approves or denies the agent's request to join a private computer. Only a computer approval card a tool call recorded carries it; the computer and the agent are the card's, never the document's.",

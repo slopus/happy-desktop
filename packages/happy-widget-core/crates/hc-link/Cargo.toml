@@ -1,0 +1,20 @@
+[package]
+name = "hc-link"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+# Copied with hc-genui into the public client repositories (clients/widget-core/copy-to.sh).
+[dependencies]
+serde = { workspace = true }
+thiserror = { workspace = true }
+url = { workspace = true }
+# Not the workspace's: its `v7` needs a source of randomness, which the web build has none for.
+uuid = { version = "1.29", features = ["serde"] }
+
+[dev-dependencies]
+serde_json = { workspace = true }
