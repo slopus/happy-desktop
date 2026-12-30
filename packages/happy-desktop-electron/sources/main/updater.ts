@@ -1,6 +1,12 @@
 import { createRequire } from "node:module";
+import { app, autoUpdater as electronAutoUpdater } from "electron";
 import type { DesktopUpdateSnapshot } from "../shared/desktopContract";
 import { desktopUpdateFeedResolve, type DesktopUpdatePlatform } from "./desktopUpdateFeed";
+import {
+    linuxAppImageRelaunch,
+    linuxAppImageReplace,
+    type LinuxAppImage,
+} from "./linuxAppImageUpdate";
 
 const { autoUpdater } = createRequire(import.meta.url)(
     "electron-updater",
@@ -22,12 +28,17 @@ export interface DesktopUpdater {
 export function desktopUpdaterCreate(input: {
     preview?: boolean;
     flavor: "standard" | "local-web";
-    /** Absent for a build that has no published update manifests: unpackaged, or Linux. */
+    /** Absent for an app that cannot update itself: unpackaged, or no replaceable AppImage. */
     platform: DesktopUpdatePlatform | undefined;
+    /** Why an installed app without a platform cannot update itself, for Settings. */
+    unsupported: string | undefined;
+    /** The running AppImage, which Happy replaces itself. Present exactly on Linux platforms. */
+    appImage: LinuxAppImage | undefined;
     update: (snapshot: DesktopUpdateSnapshot) => void;
 }): DesktopUpdater {
     let availableVersion: string | undefined;
     let updateReady = false;
+    let downloadedFile: string | undefined;
     let preview = input.preview === true;
     let generation = 0;
     let activeGeneration = 0;
@@ -69,6 +80,7 @@ export function desktopUpdaterCreate(input: {
         if (activeGeneration !== generation) return;
         availableVersion = info.version;
         updateReady = true;
+        downloadedFile = info.downloadedFile;
         input.update({ status: "downloaded", availableVersion });
     });
     autoUpdater.on("error", (error) => {
@@ -77,7 +89,13 @@ export function desktopUpdaterCreate(input: {
     });
     const check = (): Promise<void> => {
         const platform = input.platform;
-        if (!platform || updateReady) return Promise.resolve();
+        if (!platform) {
+            // Never left "idle", which reads as up to date.
+            if (input.unsupported !== undefined)
+                input.update({ status: "unsupported", message: input.unsupported });
+            return Promise.resolve();
+        }
+        if (updateReady) return Promise.resolve();
         if (checking) return checking;
         activeGeneration = generation;
         checking = (async () => {
@@ -121,6 +139,40 @@ export function desktopUpdaterCreate(input: {
         })();
         return checking;
     };
+    /**
+     * Replaces the running AppImage. A restart then quits Happy and opens the new
+     * one; for a plain quit the caller keeps quitting. A failure leaves the old
+     * AppImage in place and, when nothing is quitting, Happy running.
+     */
+    const appImageInstall = (
+        appImage: LinuxAppImage,
+        file: string | undefined,
+        restart: boolean,
+    ): boolean => {
+        try {
+            if (file === undefined) throw new Error("The downloaded update is missing.");
+            linuxAppImageReplace(appImage, file);
+        } catch (error) {
+            console.error("Happy could not replace its AppImage.", error);
+            input.update({
+                status: "error",
+                message: error instanceof Error ? error.message : "The update failed to install.",
+            });
+            return false;
+        }
+        if (!restart) return false;
+        app.once("quit", () =>
+            linuxAppImageRelaunch({
+                path: appImage.path,
+                arguments: process.argv.slice(1),
+                environment: process.env,
+            }),
+        );
+        // As electron-updater does on Windows, so the host knows why it is quitting.
+        electronAutoUpdater.emit("before-quit-for-update");
+        app.quit();
+        return true;
+    };
     return {
         check,
         previewUpdate(enabled) {
@@ -137,6 +189,8 @@ export function desktopUpdaterCreate(input: {
         install(runAfterInstall = true, stalled) {
             if (!updateReady) return false;
             updateReady = false;
+            if (input.appImage)
+                return appImageInstall(input.appImage, downloadedFile, runAfterInstall);
             if (stalled) {
                 autoUpdater.prependOnceListener("error", stalled);
                 setTimeout(stalled, INSTALL_STALLED_MS);

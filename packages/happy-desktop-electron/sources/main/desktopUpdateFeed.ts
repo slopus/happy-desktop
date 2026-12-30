@@ -4,7 +4,7 @@ import { githubReleaseJsonFetch } from "./githubReleaseJsonFetch";
 const releasesUrl = "https://api.github.com/repos/slopus/happy-desktop/releases";
 
 /** A platform whose releases publish electron-updater manifests. */
-export type DesktopUpdatePlatform = "darwin" | "win32";
+export type DesktopUpdatePlatform = "darwin" | "win32" | "linux-x64" | "linux-arm64";
 
 export interface DesktopUpdateFeed {
     /** The release directory electron-updater reads its manifest from. */
@@ -19,7 +19,17 @@ export function desktopUpdateManifestName(
     platform: DesktopUpdatePlatform,
 ): string {
     const channel = flavor === "local-web" ? "nightly" : "latest";
-    return platform === "darwin" ? `${channel}-mac.yml` : `${channel}.yml`;
+    switch (platform) {
+        case "darwin":
+            return `${channel}-mac.yml`;
+        case "win32":
+            return `${channel}.yml`;
+        // x64 is the one Linux architecture whose manifest does not name it.
+        case "linux-x64":
+            return `${channel}-linux.yml`;
+        case "linux-arm64":
+            return `${channel}-linux-arm64.yml`;
+    }
 }
 
 /** Resolve the immutable release directory, independently of electron-updater's

@@ -77,9 +77,13 @@ jobs:
                   pnpm --dir packages/happy-desktop-electron build
                   # AppImage normally rewrites x64 to x86_64. Keep the release
                   # filename contract shared with the cask and publish checks.
+                  # The channel is explicit: a preview's manifest is named "latest" too,
+                  # because the app chooses the release and asks it for that one name.
                   pnpm --dir packages/happy-desktop-electron exec electron-builder --linux AppImage --"$RELEASE_ARCH" --publish never \
+                    --config.publish.channel=latest \
                     --config.extraMetadata.version="$RELEASE_VERSION" \
                     --config.linux.artifactName="Happy-${RELEASE_VERSION}-${RELEASE_ARCH}.AppImage"
+                  node scripts/verify-linux-update-manifest.mjs "$RELEASE_ARCH" "$RELEASE_VERSION"
             - name: Boot the actual AppImage and verify its welcome screen
               env:
                   # Analytics off from the first event; the smoke fails unless the window says so.
@@ -96,11 +100,13 @@ jobs:
                   export HAPPY_DESKTOP_ELECTRON_EXECUTABLE="$GITHUB_WORKSPACE/packages/happy-desktop-electron/release/Happy-${VERSION}-${RELEASE_ARCH}.AppImage"
                   chmod +x "$HAPPY_DESKTOP_ELECTRON_EXECUTABLE"
                   xvfb-run --auto-servernum pnpm --dir packages/happy-desktop-gym gym:electron smoke
-            - name: Upload verified AppImage
+            - name: Upload verified AppImage and its updater manifest
               uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
               with:
                   name: happy-desktop-linux-${{ matrix.arch }}
-                  path: packages/happy-desktop-electron/release/*.AppImage
+                  path: |
+                      packages/happy-desktop-electron/release/*.AppImage
+                      packages/happy-desktop-electron/release/latest-linux*.yml
                   if-no-files-found: error
             - name: Upload boot screenshot
               if: always()

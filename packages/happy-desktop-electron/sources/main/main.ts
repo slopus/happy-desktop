@@ -193,6 +193,8 @@ import {
     happyUniversalLinkUrl,
 } from "./happyLink";
 import { linuxDesktopIntegrationInstall } from "./linuxDesktopIntegration";
+import { linuxAppImageReplaceable } from "./linuxAppImageUpdate";
+import type { DesktopUpdatePlatform } from "./desktopUpdateFeed";
 
 if (process.platform !== "darwin" && process.platform !== "linux" && process.platform !== "win32") {
     console.error("Happy Place desktop is available only on macOS, Linux, and Windows.");
@@ -865,6 +867,22 @@ if (
         homeDirectory: homedir(),
         iconPath: applicationIconPath,
     });
+// Read at launch, when the file is still the one running. A hidden or gym run
+// must never replace the AppImage it tests.
+const updateAppImage =
+    process.platform === "linux" && app.isPackaged && !desktopWindowsHidden
+        ? linuxAppImageReplaceable({ environment: process.env, executablePath: process.execPath })
+        : undefined;
+const updatePlatform = desktopUpdatePlatformRead();
+
+/** The platform whose published updates this app can install, if any. */
+function desktopUpdatePlatformRead(): DesktopUpdatePlatform | undefined {
+    if (!app.isPackaged) return undefined;
+    if (process.platform === "darwin" || process.platform === "win32") return process.platform;
+    if (!updateAppImage) return undefined;
+    if (process.arch === "x64") return "linux-x64";
+    return process.arch === "arm64" ? "linux-arm64" : undefined;
+}
 callbackProtocolRegister(cloudAuthProtocol);
 callbackProtocolRegister(serverOAuthRedirect.protocol.slice(0, -1));
 
@@ -2653,12 +2671,12 @@ void app
         const updater = desktopUpdaterCreate({
             preview: desktopConfigResolved(desktopConfigStore.get()).previewUpdatesEnabled === true,
             flavor: desktopFlavor.kind,
-            // Releases publish macOS and Windows update manifests; a packaged
-            // Linux build has nothing to check against yet.
-            platform:
-                app.isPackaged && (process.platform === "darwin" || process.platform === "win32")
-                    ? process.platform
+            platform: updatePlatform,
+            unsupported:
+                app.isPackaged && process.platform === "linux"
+                    ? "This copy can't update itself. Download updates manually."
                     : undefined,
+            appImage: updateAppImage,
             update: (snapshot) => runtime.updateSet(snapshot),
         });
         desktopUpdater = updater;
@@ -3583,7 +3601,7 @@ app.on("window-all-closed", () => {
     app.quit();
 });
 
-// Emitted for macOS and Windows alike, before the update's own quit.
+// Emitted on every platform, before the update's own quit.
 autoUpdater.on("before-quit-for-update", () => {
     agentKept = true;
 });

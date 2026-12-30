@@ -646,6 +646,11 @@ function nativeVersionStatus(update: DesktopUpdateSnapshot | undefined): HappyAg
                 type: "failed",
                 message: update.message ?? t().desktop.window.updateCheckFailed,
             };
+        case "unsupported":
+            return {
+                type: "unsupported",
+                message: update.message ?? t().desktop.window.updateCheckFailed,
+            };
     }
 }
 
