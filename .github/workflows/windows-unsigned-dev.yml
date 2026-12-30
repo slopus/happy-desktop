@@ -71,7 +71,7 @@ jobs:
                   import { packagedFilesVerify, packagedMainModulesVerify } from './scripts/verify-packaged-main-modules.mjs';
                   const archive = 'packages/happy-desktop-electron/release/unsigned-dev/win-unpacked/resources/app.asar';
                   packagedMainModulesVerify(archive, ['dist/main.js', 'dist/happyAgentRendererUtility.js']);
-                  packagedFilesVerify(archive, ['dist/artifact-code/code.js', 'dist/preload.cjs', 'dist/index.html']);
+                  packagedFilesVerify(archive, ['dist/artifact-code/code.js', 'dist/preload.cjs', 'dist/renderer/index.html']);
                   NODE
             - name: Install unsigned package on disposable runner and record provenance
               shell: pwsh
