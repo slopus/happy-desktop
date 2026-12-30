@@ -1461,6 +1461,13 @@ export interface AppHappyAgentSession {
      * Happy Agent's projects, which are groups.
      */
     readonly quests?: () => import("happy-desktop-state").HappyAgentQuestsStore | undefined;
+    /**
+     * Quests with their missions, tasks, feeds and boards; absent or undefined
+     * where the server's quests are a name, a picture and a chat alone.
+     */
+    readonly questMissions?: () =>
+        | import("happy-desktop-state").HappyAgentQuestMissions
+        | undefined;
     /** Whether a Happy Cloud server has links, and how one opens; absent or undefined elsewhere. */
     readonly links?: () => import("happy-desktop-state").HappyAgentLinksStore | undefined;
     /** What a Happy Cloud server's tasks hold besides their conversations; undefined elsewhere. */

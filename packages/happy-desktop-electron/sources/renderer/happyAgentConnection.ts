@@ -59,6 +59,7 @@ import {
     type HappyAgentWorkspaceMemoryDocument,
     type HappyAgentStickersAvailablePersistence,
     type HappyAgentWorkspaceMemoryPersistence,
+    type QuestFoldsPersistence,
     type HappyAgentWorkspaceOutput,
     type HappyAgentWorkspaceStore,
     type HappyAgentPhonePairingHost,
@@ -129,6 +130,7 @@ function protocolMismatchOf(
 }
 
 const WORKSPACE_MEMORY_PREFIX = "happy.happy-agent.workspace-memory.v1:";
+const QUEST_FOLDS_PREFIX = "happy.happy-agent.quest-folds.v1:";
 const STICKERS_AVAILABLE_PREFIX = "happy.happy-agent.stickers-available.v1:";
 const RETRY_MS = 1_000;
 /**
@@ -157,6 +159,33 @@ export function workspaceMemoryPersistence(
                 localStorage.setItem(key, JSON.stringify(document));
             } catch {
                 // Storage-denied windows retain the in-memory store for this run.
+            }
+        },
+    };
+}
+
+/** Which quests and missions the reader folded, on this computer, for one server. */
+function questFoldsPersistence(happyAgentId: string): QuestFoldsPersistence {
+    const key = `${QUEST_FOLDS_PREFIX}${happyAgentId}`;
+    return {
+        read() {
+            try {
+                const value: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
+                if (typeof value !== "object" || value === null) return undefined;
+                return Object.fromEntries(
+                    Object.entries(value).filter(
+                        (entry): entry is [string, boolean] => typeof entry[1] === "boolean",
+                    ),
+                );
+            } catch {
+                return undefined;
+            }
+        },
+        write(folds) {
+            try {
+                localStorage.setItem(key, JSON.stringify(folds));
+            } catch {
+                // Storage-denied windows keep the folds for this run.
             }
         },
     };
@@ -305,6 +334,8 @@ export interface HappyAgentSession {
     readonly artifacts: HappyAgentArtifacts;
     readonly spaces: () => import("happy-desktop-state").HappyAgentSpaces | undefined;
     readonly quests: () => import("happy-desktop-state").HappyAgentQuestsStore | undefined;
+    /** Quests with their missions, tasks, feeds and boards, where the server has them. */
+    readonly questMissions: () => import("happy-desktop-state").HappyAgentQuestMissions | undefined;
     readonly links: () => import("happy-desktop-state").HappyAgentLinksStore | undefined;
     readonly taskContents: () => import("happy-desktop-state").HappyAgentTaskContents | undefined;
     /** The reader's feed on this Happy Agent, materialized as its surfaces open. */
@@ -1030,6 +1061,7 @@ export function happyAgentConnectionOpen(input: {
         workspaceMemoryPersistence:
             input.workspaceMemory ?? workspaceMemoryPersistence(input.happyAgentId),
         stickersAvailablePersistence: stickersAvailablePersistence(input.happyAgentId),
+        questFolds: questFoldsPersistence(input.happyAgentId),
         widgetCore: happyAgentWidgetCoreLoad,
         widgetPreamblePersistence: happyAgentWidgetPreamblePersistence,
         widgetFilePersistence: happyAgentWidgetFilePersistence,
@@ -1361,6 +1393,7 @@ export function happyAgentConnectionOpen(input: {
                     artifacts: client.artifacts(),
                     spaces: () => client.spaces(),
                     quests: () => client.quests(),
+                    questMissions: () => client.questMissions(),
                     links: () => client.links(),
                     taskContents: () => client.taskContents(),
                     feed: client.feed(),
