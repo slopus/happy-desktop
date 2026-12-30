@@ -1,6 +1,7 @@
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
-import { unified } from "unified";
+import { unified, type PluggableList } from "unified";
+import { REMARK_GFM_OPTIONS, REMARK_GFM_PLUGIN } from "./markdownGfm";
 import { remarkFileReferences, remarkSpaceLinks } from "./messageFileReferences";
 import { messageMathTreeShape, remarkMessageMath } from "./messageMath";
 
@@ -18,14 +19,17 @@ import { messageMathTreeShape, remarkMessageMath } from "./messageMath";
  * the blocks, so the parser applies that same shaping itself.
  */
 export const MESSAGE_MARKDOWN_REMARK_PLUGINS = [
-    remarkGfm,
+    REMARK_GFM_PLUGIN,
     remarkMessageMath,
     remarkSpaceLinks,
     remarkFileReferences,
     remarkEmptyListLines,
-];
+] satisfies PluggableList;
 
-const messageMarkdownParser = unified().use(remarkParse).use(remarkGfm).use(remarkMessageMath);
+const messageMarkdownParser = unified()
+    .use(remarkParse)
+    .use(remarkGfm, REMARK_GFM_OPTIONS)
+    .use(remarkMessageMath);
 
 export type MessageMarkdownAst = ReturnType<typeof messageMarkdownParser.parse>;
 
