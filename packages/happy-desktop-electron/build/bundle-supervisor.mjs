@@ -12,7 +12,7 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 
 // The exact supervisor shipped by this version of the shell. No release feed or boot agent.
-const revision = "a1f13a766362ade2b215ffb1b2857023210e07ad";
+const revision = "e1f76d1720caaadb213d48ff52447b9ee2506586";
 const desktop = resolve(import.meta.dirname, "..");
 const cache = join(desktop, ".context", "supervisor");
 const upstream = "https://github.com/slopus/happy-supervisor.git";
