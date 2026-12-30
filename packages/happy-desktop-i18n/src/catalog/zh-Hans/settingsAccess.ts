@@ -214,6 +214,17 @@ export default translation<"zh-Hans", typeof en>()({
         past: "过往订阅",
         keep: "保留订阅",
     },
+    creditPlan: {
+        title: "每月额度",
+        description: "额度归此服务器所有，由其智能体使用。每月通过 Stripe 付款，直到关闭续订。",
+        subscribe: "订阅",
+        updateMethod: "更新付款方式",
+        turnOff: "关闭自动续订",
+        turnOn: "开启自动续订",
+        turnOffTitle: "要关闭自动续订吗？",
+        turnOnTitle: "要开启自动续订吗？",
+        creditsKept: "已添加到此服务器的额度会保留。",
+    },
     payments: {
         reading: "正在读取账单…",
         testModeTitle: "测试模式",

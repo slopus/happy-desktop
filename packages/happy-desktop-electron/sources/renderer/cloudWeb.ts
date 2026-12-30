@@ -117,7 +117,7 @@ export async function cloudWebSignOut(): Promise<void> {
 
 /**
  * Back from a page Stripe hosts: Stripe returns to the server's address with
- * `?payments=setup|top-up|portal` (and `&result=` for the first two). The
+ * `?payments=setup|top-up|plan|portal` (and `&result=` for all but the last). The
  * marks leave the address, the page opens on Settings › Payments, and the
  * server is asked to read Stripe again; what changed arrives as
  * `payments.updated`.

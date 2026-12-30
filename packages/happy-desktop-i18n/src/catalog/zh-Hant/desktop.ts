@@ -1048,6 +1048,8 @@ export default translation<"zh-Hant", typeof en>()({
         noStripeAddress: "伺服器未提供 Stripe 位址。",
         topUpInvalid: "儲值金額不能為此數值。",
         capInvalid: "上限應為金額，留空表示無上限。",
+        planActive: "此伺服器已訂閱每月額度方案。",
+        planUnavailable: "每月額度方案目前無法使用。已加入的額度會保留。",
     },
     files: {
         taskFiles: "任務檔案",

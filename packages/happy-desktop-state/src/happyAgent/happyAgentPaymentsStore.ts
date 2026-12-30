@@ -10,10 +10,17 @@ import {
     type HappyAgentSubscriptionsSnapshot,
 } from "./happyAgentSubscriptions.js";
 import {
+    creditPlanOffered,
+    creditPlanRead,
+    creditPlanRenewable,
+    creditPlanRenewalSend,
+    type HappyAgentCreditPlan,
+} from "./happyAgentCreditPlan.js";
+import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
-import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
+import { deepEqual, happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
 import { t } from "happy-desktop-i18n";
 
 /** An amount in a currency's smallest unit, as the server counts it. */
@@ -87,7 +94,7 @@ export interface HappyAgentPaymentsEntry {
 }
 
 /** A page Stripe hosts, which the reader is being sent to. */
-export type HappyAgentPaymentsRedirect = "setup" | "topUp" | "portal";
+export type HappyAgentPaymentsRedirect = "setup" | "topUp" | "plan" | "portal";
 
 export interface HappyAgentPaymentsSnapshot {
     /** True until the first answer. */
@@ -97,6 +104,13 @@ export interface HappyAgentPaymentsSnapshot {
     /** Happy credit subscriptions can be managed even without Stripe. */
     readonly subscriptions?: HappyAgentSubscriptionsSnapshot;
     readonly account?: HappyAgentPaymentsAccount;
+    /**
+     * The monthly credit plan; absent where the server has none to show, which
+     * is one that neither sells it nor holds a subscription to it.
+     */
+    readonly plan?: HappyAgentCreditPlan;
+    /** The plan's renewal is being turned off or back on. */
+    readonly planSaving?: boolean;
     readonly ledger: {
         readonly entries: readonly HappyAgentPaymentsEntry[];
         /** Where the next older page starts; null when there is none. */
@@ -149,6 +163,10 @@ export interface HappyAgentPaymentsStore {
     topUpCustomUpdate(text: string): void;
     /** Starts a Stripe Checkout for the picked amount; the page opens in `target`. */
     topUpSubmit(target: HappyAgentPaymentsTarget): void;
+    /** Subscribes this server to the monthly credit plan through Stripe Checkout. */
+    planSubscribe(target: HappyAgentPaymentsTarget): void;
+    /** Turns the plan's renewal off or back on; credits already added stay. */
+    planRenewalUpdate(autoRenew: boolean): void;
     /** Adds or replaces the card through Stripe Checkout. */
     methodSetup(target: HappyAgentPaymentsTarget): void;
     /** Opens Stripe's billing portal: invoices, receipts and the card on file. */
@@ -174,6 +192,8 @@ export const HAPPY_AGENT_TOP_UP_MIN = 500;
 export const HAPPY_AGENT_TOP_UP_MAX = 100_000;
 const TOP_UP_DEFAULT = 2_500;
 const LEDGER_PAGE = 50;
+/** How long the rest of Billing waits for the plan. */
+const PLAN_READ_MS = 5_000;
 const MANAGE_PERMISSION = "payments.manage";
 const SUBSCRIPTIONS_LOADING: HappyAgentSubscriptionsSnapshot = { status: "loading", rows: [] };
 
@@ -357,6 +377,10 @@ export function happyAgentPaymentsStoreCreate(deps: {
     let subscriptionWrite: HappyAgentSubscriptionChange | undefined;
     /** One key for every attempt at the same top-up, until it goes through. */
     let topUpKey: { readonly amount: number; readonly key: string } | undefined;
+    /** One key for every attempt at the same subscription, until its page opens. */
+    let planKey: string | undefined;
+    /** Counts renewal changes sent and answered, so a read that overlapped one is not kept. */
+    let planWrites = 0;
 
     const set = (change: Partial<HappyAgentPaymentsSnapshot>): void => {
         if (!disposed) store.setState(change, false);
@@ -498,12 +522,55 @@ export function happyAgentPaymentsStoreCreate(deps: {
         if (topUp?.id === id && topUp.state === "paid") set({ paidTopUpId: id });
     };
 
+    /**
+     * The plan for one read of Billing. It never holds the rest back for long
+     * and never shows an error of its own: a server without a plan refuses it,
+     * and a read that failed on the way keeps the last plan known.
+     */
+    const planRead = async () => {
+        const writes = planWrites;
+        try {
+            const plan = await creditPlanRead(deps.request, AbortSignal.timeout(PLAN_READ_MS));
+            return { writes, plan };
+        } catch (error) {
+            const none =
+                error instanceof HappyCloudRequestRefusal &&
+                [401, 403, 404, 405, 503].includes(error.status);
+            return none ? { writes, plan: undefined } : undefined;
+        }
+    };
+
+    /** The plan as the page has it: absent when there is nothing to show, the same one when unchanged. */
+    const planShown = (
+        plan: HappyAgentCreditPlan | undefined,
+    ): HappyAgentCreditPlan | undefined => {
+        if (!plan || (!creditPlanOffered(plan) && !creditPlanRenewable(plan))) return undefined;
+        const known = store.getState().plan;
+        return deepEqual(known, plan) ? known : plan;
+    };
+
+    /** Words for a refusal of the plan's own routes; anything else speaks for itself. */
+    const planError = (error: unknown): UserError => {
+        const code = error instanceof HappyCloudRequestRefusal ? error.code : undefined;
+        const words = t().desktop.payments;
+        switch (code) {
+            case "plan_active":
+                return new UserError(words.planActive, code, error);
+            case "plan_unavailable":
+                return new UserError(words.planUnavailable, code, error);
+            case "conflict":
+                return new UserError(words.subscriptionChanged, code, error);
+            default:
+                return happyAgentUserError(error);
+        }
+    };
+
     const read = async (): Promise<void> => {
         const granted = recordOf(await deps.request("GET", "v0/permissions"))?.granted;
         if (disposed) return;
         if (!Array.isArray(granted) || !granted.includes(MANAGE_PERMISSION)) {
             subscriptionsHide();
-            set({ loading: false, available: false });
+            set({ loading: false, available: false, plan: undefined });
             return;
         }
         const health = deps.sync?.health();
@@ -512,7 +579,7 @@ export function happyAgentPaymentsStoreCreate(deps: {
             subscriptionsLoad();
         } else if (store.getState().subscriptions) subscriptionsHide();
         if (health && !happyAgentHealthCapability(health, "payments")) {
-            set({ loading: false, available: false });
+            set({ loading: false, available: false, plan: undefined });
             return;
         }
         const opened = [...checkouts];
@@ -523,7 +590,7 @@ export function happyAgentPaymentsStoreCreate(deps: {
             if (!absent(error)) throw error;
         }
         if (!answer || answer.enabled !== true) {
-            set({ loading: false, available: false });
+            set({ loading: false, available: false, plan: undefined });
             return;
         }
         const account = accountOf(answer);
@@ -534,7 +601,11 @@ export function happyAgentPaymentsStoreCreate(deps: {
             // An unavailable confirmation leaves the purchase unconfirmed.
             void confirm(id, lookup).catch(() => undefined);
         }
-        const head = await ledgerRead(null, account.currency);
+        // Read together, so the plan does not come in later and move the page.
+        const [head, planAnswer] = await Promise.all([
+            ledgerRead(null, account.currency),
+            planRead(),
+        ]);
         await namesRead(head.entries);
         if (disposed) return;
         const current = store.getState();
@@ -549,6 +620,11 @@ export function happyAgentPaymentsStoreCreate(deps: {
                 loading: false,
                 available: true,
                 account,
+                // A read that overlapped a renewal change may predate it.
+                plan:
+                    planAnswer && planAnswer.writes === planWrites
+                        ? planShown(planAnswer.plan)
+                        : current.plan,
                 ledger: {
                     entries: referencesPreserve(
                         current.ledger.entries,
@@ -577,7 +653,7 @@ export function happyAgentPaymentsStoreCreate(deps: {
                     (error.status === 401 || error.status === 403)
                 ) {
                     subscriptionsHide();
-                    set({ loading: false, available: false });
+                    set({ loading: false, available: false, plan: undefined });
                     return;
                 }
                 if (store.getState().loading)
@@ -718,6 +794,62 @@ export function happyAgentPaymentsStoreCreate(deps: {
                 set({ openedTopUpId: id });
             });
         },
+        planSubscribe(target) {
+            const plan = store.getState().plan;
+            if (!plan || !creditPlanOffered(plan)) return;
+            planKey ??= crypto.randomUUID();
+            const idempotencyKey = planKey;
+            redirect(
+                "plan",
+                target,
+                async (returnTo) => {
+                    try {
+                        return await deps.request("POST", "v0/payments/plan/checkout", {
+                            idempotencyKey,
+                            returnTo,
+                        });
+                    } catch (error) {
+                        // The server's answer is final for this attempt, and the plan
+                        // on show was out of date.
+                        if (
+                            error instanceof HappyCloudRequestRefusal &&
+                            (error.code === "plan_active" || error.code === "plan_unavailable")
+                        ) {
+                            planKey = undefined;
+                            load();
+                        }
+                        throw planError(error);
+                    }
+                },
+                () => {
+                    planKey = undefined;
+                },
+            );
+        },
+        planRenewalUpdate(autoRenew) {
+            const snapshot = store.getState();
+            const plan = snapshot.plan;
+            if (disposed || !snapshot.available || snapshot.planSaving || !plan) return;
+            if (!creditPlanRenewable(plan) || plan.subscription?.autoRenew === autoRenew) return;
+            const { actionError: _cleared, ...rest } = snapshot;
+            store.setState({ ...rest, planSaving: true }, true);
+            planWrites++;
+            void creditPlanRenewalSend(deps.request, autoRenew)
+                .then(
+                    (saved) => {
+                        planWrites++;
+                        set({ plan: planShown(saved) });
+                    },
+                    (error: unknown) => {
+                        planWrites++;
+                        set({ actionError: planError(error) });
+                    },
+                )
+                .finally(() => {
+                    set({ planSaving: false });
+                    load();
+                });
+        },
         methodSetup(target) {
             redirect("setup", target, (returnTo) =>
                 deps.request("POST", "v0/payments/setup", { returnTo }),
@@ -834,6 +966,8 @@ export const happyAgentPaymentsStoreNoop: HappyAgentPaymentsStore = {
     topUpCustomSelect: () => undefined,
     topUpCustomUpdate: () => undefined,
     topUpSubmit: () => undefined,
+    planSubscribe: () => undefined,
+    planRenewalUpdate: () => undefined,
     methodSetup: () => undefined,
     portalOpen: () => undefined,
     capDraftUpdate: () => undefined,

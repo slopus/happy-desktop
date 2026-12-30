@@ -220,6 +220,18 @@ export default translation<"ja", typeof en>()({
         past: "過去のサブスクリプション",
         keep: "サブスクリプションを継続",
     },
+    creditPlan: {
+        title: "毎月のクレジット",
+        description:
+            "クレジットはこのサーバーに追加され、サーバーのエージェントが使います。自動更新をオフにするまで、毎月 Stripe で支払います。",
+        subscribe: "登録する",
+        updateMethod: "支払い方法を更新",
+        turnOff: "自動更新をオフにする",
+        turnOn: "自動更新をオンにする",
+        turnOffTitle: "自動更新をオフにしますか？",
+        turnOnTitle: "自動更新をオンにしますか？",
+        creditsKept: "このサーバーに追加済みのクレジットはそのまま残ります。",
+    },
     payments: {
         reading: "請求情報を読み込んでいます…",
         testModeTitle: "テストモード",

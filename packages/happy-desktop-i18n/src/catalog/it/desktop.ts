@@ -1163,6 +1163,9 @@ export default translation<"it", typeof en>()({
         noStripeAddress: "Il server non ha fornito un indirizzo Stripe.",
         topUpInvalid: "Una ricarica non può avere quell’importo.",
         capInvalid: "Un tetto è un importo, oppure vuoto per nessun tetto.",
+        planActive: "Questo server ha già il piano mensile di crediti.",
+        planUnavailable:
+            "Il piano mensile di crediti non è disponibile al momento. I crediti già aggiunti restano disponibili.",
     },
     files: {
         taskFiles: "File dell’attività",

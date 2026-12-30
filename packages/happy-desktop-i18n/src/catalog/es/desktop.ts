@@ -1152,6 +1152,9 @@ export default translation<"es", typeof en>()({
         noStripeAddress: "El servidor no dio ninguna dirección de Stripe.",
         topUpInvalid: "Una recarga no puede ser de ese importe.",
         capInvalid: "Un límite es un importe, o vacío para no tener ninguno.",
+        planActive: "Este servidor ya tiene el plan mensual de créditos.",
+        planUnavailable:
+            "El plan mensual de créditos no está disponible en este momento. Los créditos ya añadidos se conservan.",
     },
     files: {
         taskFiles: "Archivos de la tarea",

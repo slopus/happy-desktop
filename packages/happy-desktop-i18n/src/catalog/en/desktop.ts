@@ -1097,6 +1097,9 @@ export default source({
         noStripeAddress: "The server gave no Stripe address.",
         topUpInvalid: "A top-up can't be that amount.",
         capInvalid: "A cap is an amount, or empty for none.",
+        planActive: "This server already has the monthly credit plan.",
+        planUnavailable:
+            "The monthly credit plan isn't available right now. Credits already added are kept.",
     },
     files: {
         taskFiles: "Task files",

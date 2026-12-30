@@ -581,6 +581,20 @@ export default translation<"ko", typeof en>()({
         spentOf: "이번 달 {limit} 중 {spent} 사용",
         spent: "이번 달 {spent} 사용",
         pending: "Stripe에서 {amount} 처리 중",
+        planCredits: "매월 {amount} 크레딧",
+        planNextPayment: "다음 결제일 {date}",
+        planEnds: "{date} 종료",
+        planPastDue:
+            "마지막 결제가 완료되지 않았어요. 플랜을 유지하려면 결제 수단을 업데이트하세요.",
+        planExpiry: plural({ other: "매월 받은 크레딧은 {count}개월 동안 쓸 수 있어요." }),
+        planOffMessage:
+            "Stripe가 이 플랜 요금을 더 이상 청구하지 않아요. 플랜은 {date}에 종료돼요.",
+        planOffMessagePastDue:
+            "플랜이 더 이상 갱신되지 않아요. 이미 기한이 된 결제는 청구될 수 있어요.",
+        planOnMessage:
+            "여기에서 자동 갱신을 끌 때까지 Stripe가 {date}에 {price}, 이후 매월 같은 금액을 청구해요.",
+        planOnMessageNoPrice:
+            "여기에서 자동 갱신을 끌 때까지 플랜이 {date}에 갱신되고 이후 매월 갱신돼요.",
     },
     policies: {
         changedBy: "{who}이(가) 변경함",

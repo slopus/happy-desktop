@@ -1166,6 +1166,9 @@ export default translation<"ca", typeof en>()({
         noStripeAddress: "El servidor no ha donat cap adreça de Stripe.",
         topUpInvalid: "Una recàrrega no pot ser d'aquest import.",
         capInvalid: "Un límit és un import, o buit si no n'hi ha cap.",
+        planActive: "Aquest servidor ja té el pla mensual de crèdits.",
+        planUnavailable:
+            "El pla mensual de crèdits no està disponible ara mateix. Els crèdits ja afegits es conserven.",
     },
     files: {
         taskFiles: "Fitxers de la tasca",

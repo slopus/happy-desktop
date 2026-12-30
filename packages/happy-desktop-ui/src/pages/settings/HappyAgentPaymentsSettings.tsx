@@ -7,6 +7,7 @@ import { FormRow } from "../../FormRow";
 import { SegmentedControl } from "../../SegmentedControl";
 import { Spinner } from "../../Spinner";
 import { TextField } from "../../TextField";
+import { HappyAgentPaymentPlan, type HappyAgentPaymentPlanProps } from "./HappyAgentPaymentPlan";
 import {
     HappyAgentPaymentSubscriptions,
     type HappyAgentPaymentSubscriptionsProps,
@@ -29,6 +30,8 @@ export interface HappyAgentPaymentsLedgerRow {
 
 export interface HappyAgentPaymentsSettingsProps {
     readonly loading: boolean;
+    /** The monthly credit plan; absent where the server has none to show. */
+    readonly plan?: HappyAgentPaymentPlanProps;
     readonly subscriptions?: HappyAgentPaymentSubscriptionsProps;
     readonly subscriptionsOnly?: boolean;
     readonly error?: string;
@@ -72,7 +75,7 @@ export interface HappyAgentPaymentsSettingsProps {
     readonly ledger: readonly HappyAgentPaymentsLedgerRow[];
     readonly ledgerMore: "none" | "available" | "loading";
     /** Which Stripe page the reader is being sent to. */
-    readonly redirecting?: "setup" | "topUp" | "portal";
+    readonly redirecting?: "setup" | "topUp" | "plan" | "portal";
     onTopUpSelect(value: string): void;
     onTopUpCustomChange(value: string): void;
     onTopUp(): void;
@@ -85,7 +88,7 @@ export interface HappyAgentPaymentsSettingsProps {
 
 /**
  * C-348 HappyAgentPaymentsSettings — Billing, a Happy Cloud team's credit and
- * adding to it, the optional card it pays with, a monthly spending cap, what
+ * adding to it, once or with a monthly plan, the optional card it pays with, a monthly spending cap, what
  * was spent and added, and Stripe's billing portal. Stripe hosts payments and card entry. Happy manages
  * subscription renewals directly from the credit balance.
  */
@@ -190,6 +193,7 @@ export function HappyAgentPaymentsSettings(props: HappyAgentPaymentsSettingsProp
                     setting="add-credit"
                 />
             </HappyAgentSettingsSection>
+            {props.plan ? <HappyAgentPaymentPlan {...props.plan} /> : null}
             {subscriptions}
             <HappyAgentSettingsSection title={words.paymentMethod}>
                 <FormRow

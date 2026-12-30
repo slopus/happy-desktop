@@ -630,6 +630,23 @@ export default translation<"ca", typeof en>()({
         spentOf: "{spent} de {limit} gastat aquest mes",
         spent: "{spent} gastat aquest mes",
         pending: "{amount} en camí des de Stripe",
+        planCredits: "{amount} en crèdits cada mes",
+        planNextPayment: "Proper pagament: {date}",
+        planEnds: "Finalitza el {date}",
+        planPastDue:
+            "L'últim pagament no s'ha pogut fer. Actualitza el mètode de pagament per mantenir el pla.",
+        planExpiry: plural({
+            one: "Els crèdits de cada mes duren {count} mes.",
+            many: "Els crèdits de cada mes duren {count} de mesos.",
+            other: "Els crèdits de cada mes duren {count} mesos.",
+        }),
+        planOffMessage: "Stripe no tornarà a cobrar aquest pla. Finalitza el {date}.",
+        planOffMessagePastDue:
+            "El pla no es tornarà a renovar. Encara es pot cobrar un pagament ja vençut.",
+        planOnMessage:
+            "Stripe cobrarà {price} el {date} i cada mes a partir d'aleshores, fins que es desactivi la renovació aquí.",
+        planOnMessageNoPrice:
+            "El pla es renova el {date} i cada mes a partir d'aleshores, fins que es desactivi la renovació aquí.",
     },
     policies: {
         changedBy: "Canviada per {who}",

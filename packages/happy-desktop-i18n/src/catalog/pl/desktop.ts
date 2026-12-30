@@ -1138,6 +1138,9 @@ export default translation<"pl", typeof en>()({
         noStripeAddress: "Serwer nie podał adresu Stripe.",
         topUpInvalid: "Doładowanie nie może mieć takiej kwoty.",
         capInvalid: "Limit to kwota albo puste pole, jeśli bez limitu.",
+        planActive: "Ten serwer ma już miesięczny plan kredytowy.",
+        planUnavailable:
+            "Miesięczny plan kredytowy jest teraz niedostępny. Dodany już kredyt pozostaje.",
     },
     files: {
         taskFiles: "Pliki zadania",

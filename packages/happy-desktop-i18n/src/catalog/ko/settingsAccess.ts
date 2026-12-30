@@ -216,6 +216,18 @@ export default translation<"ko", typeof en>()({
         past: "지난 구독",
         keep: "구독 유지",
     },
+    creditPlan: {
+        title: "월간 크레딧",
+        description:
+            "크레딧은 이 서버에 추가되고 서버의 에이전트가 사용해요. 자동 갱신을 끌 때까지 매월 Stripe로 결제돼요.",
+        subscribe: "구독하기",
+        updateMethod: "결제 수단 업데이트",
+        turnOff: "자동 갱신 끄기",
+        turnOn: "자동 갱신 켜기",
+        turnOffTitle: "자동 갱신을 끌까요?",
+        turnOnTitle: "자동 갱신을 켤까요?",
+        creditsKept: "이 서버에 이미 추가된 크레딧은 그대로 유지돼요.",
+    },
     payments: {
         reading: "결제 정보 읽는 중…",
         testModeTitle: "테스트 모드",

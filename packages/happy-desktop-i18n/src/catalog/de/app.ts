@@ -605,6 +605,22 @@ export default translation<"de", typeof en>()({
         spentOf: "{spent} von {limit} diesen Monat ausgegeben",
         spent: "{spent} diesen Monat ausgegeben",
         pending: "{amount} von Stripe unterwegs",
+        planCredits: "{amount} Guthaben jeden Monat",
+        planNextPayment: "Nächste Zahlung am {date}",
+        planEnds: "Endet am {date}",
+        planPastDue:
+            "Die letzte Zahlung ist fehlgeschlagen. Aktualisiere die Zahlungsmethode, um das Abo zu behalten.",
+        planExpiry: plural({
+            one: "Das Guthaben jedes Monats ist {count} Monat gültig.",
+            other: "Das Guthaben jedes Monats ist {count} Monate gültig.",
+        }),
+        planOffMessage: "Stripe bucht für dieses Abo nichts mehr ab. Es endet am {date}.",
+        planOffMessagePastDue:
+            "Das Abo verlängert sich nicht mehr. Eine bereits fällige Zahlung kann noch abgebucht werden.",
+        planOnMessage:
+            "Stripe bucht {price} am {date} und danach jeden Monat ab, bis die Verlängerung hier deaktiviert wird.",
+        planOnMessageNoPrice:
+            "Das Abo verlängert sich am {date} und danach jeden Monat, bis die Verlängerung hier deaktiviert wird.",
     },
     policies: {
         changedBy: "Geändert durch {who}",

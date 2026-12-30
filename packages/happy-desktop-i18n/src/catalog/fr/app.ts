@@ -636,6 +636,23 @@ export default translation<"fr", typeof en>()({
         spentOf: "Dépensé ce mois-ci\u00a0: {spent} sur {limit}",
         spent: "Dépensé ce mois-ci\u00a0: {spent}",
         pending: "{amount} en cours de versement par Stripe",
+        planCredits: "{amount} de crédits chaque mois",
+        planNextPayment: "Prochain paiement le {date}",
+        planEnds: "Se termine le {date}",
+        planPastDue:
+            "Le dernier paiement a échoué. Mettez à jour le moyen de paiement pour conserver le forfait.",
+        planExpiry: plural({
+            one: "Les crédits de chaque mois sont valables {count} mois.",
+            many: "Les crédits de chaque mois sont valables {count} de mois.",
+            other: "Les crédits de chaque mois sont valables {count} mois.",
+        }),
+        planOffMessage: "Stripe ne débitera plus ce forfait. Il se termine le {date}.",
+        planOffMessagePastDue:
+            "Le forfait ne sera plus renouvelé. Un paiement déjà dû peut encore être débité.",
+        planOnMessage:
+            "Stripe débitera {price} le {date}, puis chaque mois, jusqu’à la désactivation du renouvellement ici.",
+        planOnMessageNoPrice:
+            "Le forfait est renouvelé le {date}, puis chaque mois, jusqu’à la désactivation du renouvellement ici.",
     },
     policies: {
         changedBy: "Modifiée par {who}",

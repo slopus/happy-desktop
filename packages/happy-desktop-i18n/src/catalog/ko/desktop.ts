@@ -1107,6 +1107,9 @@ export default translation<"ko", typeof en>()({
         noStripeAddress: "서버가 Stripe 주소를 제공하지 않았어요.",
         topUpInvalid: "충전할 수 없는 금액이에요.",
         capInvalid: "한도는 금액을 입력하거나, 한도가 없으면 비워 두세요.",
+        planActive: "이 서버는 이미 월간 크레딧 플랜을 구독하고 있어요.",
+        planUnavailable:
+            "지금은 월간 크레딧 플랜을 이용할 수 없어요. 이미 추가된 크레딧은 그대로 유지돼요.",
     },
     files: {
         taskFiles: "작업 파일",

@@ -365,6 +365,11 @@ export * from "./happyAgent/happyAgentHomeCardsStore.js";
 export * from "./happyAgent/happyAgentNewTabStore.js";
 export * from "./happyAgent/happyAgentPaymentsStore.js";
 export {
+    creditPlanOffered,
+    creditPlanRenewable,
+    type HappyAgentCreditPlan,
+} from "./happyAgent/happyAgentCreditPlan.js";
+export {
     subscriptionChangeAllowed,
     type HappyAgentSubscription,
     type HappyAgentSubscriptionAction,

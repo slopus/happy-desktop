@@ -1141,6 +1141,9 @@ export default translation<"ja", typeof en>()({
         noStripeAddress: "サーバーから Stripe のアドレスが返されませんでした。",
         topUpInvalid: "チャージにその金額は指定できません。",
         capInvalid: "上限には金額を指定するか、上限なしの場合は空欄にしてください。",
+        planActive: "このサーバーはすでに毎月のクレジットプランに登録されています。",
+        planUnavailable:
+            "毎月のクレジットプランは現在利用できません。追加済みのクレジットはそのまま残ります。",
     },
     files: {
         taskFiles: "タスクのファイル",

@@ -240,6 +240,18 @@ export default translation<"pt", typeof en>()({
         past: "Assinaturas anteriores",
         keep: "Manter assinatura",
     },
+    creditPlan: {
+        title: "Créditos mensais",
+        description:
+            "Os créditos vão para este servidor, para os agentes dele gastarem. Pago pelo Stripe todo mês até a renovação ser desativada.",
+        subscribe: "Assinar",
+        updateMethod: "Atualizar forma de pagamento",
+        turnOff: "Desativar renovação automática",
+        turnOn: "Ativar renovação automática",
+        turnOffTitle: "Desativar a renovação automática?",
+        turnOnTitle: "Ativar a renovação automática?",
+        creditsKept: "Os créditos já adicionados a este servidor são mantidos.",
+    },
     payments: {
         reading: "Lendo o faturamento…",
         testModeTitle: "Modo de teste",

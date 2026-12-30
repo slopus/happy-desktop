@@ -239,6 +239,18 @@ export default translation<"it", typeof en>()({
         past: "Abbonamenti passati",
         keep: "Mantieni abbonamento",
     },
+    creditPlan: {
+        title: "Crediti mensili",
+        description:
+            "I crediti vanno a questo server e li spendono i suoi agenti. Pagamento mensile tramite Stripe finché il rinnovo non viene disattivato.",
+        subscribe: "Abbonati",
+        updateMethod: "Aggiorna metodo di pagamento",
+        turnOff: "Disattiva rinnovo automatico",
+        turnOn: "Attiva rinnovo automatico",
+        turnOffTitle: "Disattivare il rinnovo automatico?",
+        turnOnTitle: "Attivare il rinnovo automatico?",
+        creditsKept: "I crediti già aggiunti a questo server restano disponibili.",
+    },
     payments: {
         reading: "Lettura della fatturazione…",
         testModeTitle: "Modalità di test",

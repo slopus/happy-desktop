@@ -278,6 +278,18 @@ export default translation<"pl", typeof en>()({
         past: "Poprzednie subskrypcje",
         keep: "Zachowaj subskrypcję",
     },
+    creditPlan: {
+        title: "Miesięczny kredyt",
+        description:
+            "Kredyt trafia na ten serwer i wydają go jego agenci. Płatność przez Stripe co miesiąc, do wyłączenia odnawiania.",
+        subscribe: "Subskrybuj",
+        updateMethod: "Zaktualizuj metodę płatności",
+        turnOff: "Wyłącz automatyczne odnawianie",
+        turnOn: "Włącz automatyczne odnawianie",
+        turnOffTitle: "Wyłączyć automatyczne odnawianie?",
+        turnOnTitle: "Włączyć automatyczne odnawianie?",
+        creditsKept: "Kredyt dodany już do tego serwera pozostaje.",
+    },
     payments: {
         reading: "Odczytywanie płatności…",
         testModeTitle: "Tryb testowy",

@@ -581,6 +581,22 @@ export default source({
         spentOf: "{spent} of {limit} spent this month",
         spent: "{spent} spent this month",
         pending: "{amount} on its way from Stripe",
+        planCredits: "{amount} of credits every month",
+        planNextPayment: "Next payment {date}",
+        planEnds: "Ends {date}",
+        planPastDue:
+            "The last payment didn’t go through. Update the payment method to keep the plan.",
+        planExpiry: plural({
+            one: "Each month’s credits last {count} month.",
+            other: "Each month’s credits last {count} months.",
+        }),
+        planOffMessage: "Stripe won’t charge for this plan again. It ends {date}.",
+        planOffMessagePastDue:
+            "The plan won’t renew again. A payment already due may still be charged.",
+        planOnMessage:
+            "Stripe will charge {price} on {date} and every month after, until renewal is turned off here.",
+        planOnMessageNoPrice:
+            "The plan renews on {date} and every month after, until renewal is turned off here.",
     },
     policies: {
         changedBy: "Changed by {who}",

@@ -225,6 +225,18 @@ export default translation<"de", typeof en>()({
         past: "Frühere Abos",
         keep: "Abo behalten",
     },
+    creditPlan: {
+        title: "Monatliches Guthaben",
+        description:
+            "Das Guthaben geht an diesen Server und wird von seinen Agenten verbraucht. Monatliche Zahlung über Stripe, bis die Verlängerung deaktiviert wird.",
+        subscribe: "Abonnieren",
+        updateMethod: "Zahlungsmethode aktualisieren",
+        turnOff: "Automatische Verlängerung deaktivieren",
+        turnOn: "Automatische Verlängerung aktivieren",
+        turnOffTitle: "Automatische Verlängerung deaktivieren?",
+        turnOnTitle: "Automatische Verlängerung aktivieren?",
+        creditsKept: "Bereits gutgeschriebenes Guthaben bleibt auf diesem Server erhalten.",
+    },
     payments: {
         reading: "Abrechnung wird geladen…",
         testModeTitle: "Testmodus",

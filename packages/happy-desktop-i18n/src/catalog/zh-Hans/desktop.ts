@@ -1045,6 +1045,8 @@ export default translation<"zh-Hans", typeof en>()({
         noStripeAddress: "服务器未提供 Stripe 地址。",
         topUpInvalid: "充值金额不能为此数值。",
         capInvalid: "上限应为金额，留空表示无上限。",
+        planActive: "此服务器已订阅每月额度方案。",
+        planUnavailable: "每月额度方案目前不可用。已添加的额度会保留。",
     },
     files: {
         taskFiles: "任务文件",

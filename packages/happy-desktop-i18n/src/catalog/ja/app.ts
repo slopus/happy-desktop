@@ -590,6 +590,20 @@ export default translation<"ja", typeof en>()({
         spentOf: "今月の支出：{spent}／上限 {limit}",
         spent: "今月の支出：{spent}",
         pending: "{amount} を Stripe から入金中",
+        planCredits: "毎月 {amount} 分のクレジット",
+        planNextPayment: "次回のお支払い: {date}",
+        planEnds: "{date} に終了",
+        planPastDue:
+            "前回の支払いが完了しませんでした。プランを継続するには、支払い方法を更新してください。",
+        planExpiry: plural({ other: "各月のクレジットの有効期間は {count} か月です。" }),
+        planOffMessage:
+            "Stripe がこのプランの料金を今後請求することはありません。プランは {date} に終了します。",
+        planOffMessagePastDue:
+            "プランは今後更新されません。すでに期限が来ている支払いは請求される場合があります。",
+        planOnMessage:
+            "ここで自動更新をオフにするまで、Stripe が {date} に {price} を請求し、その後も毎月請求します。",
+        planOnMessageNoPrice:
+            "ここで自動更新をオフにするまで、プランは {date} に更新され、その後も毎月更新されます。",
     },
     policies: {
         changedBy: "変更者：{who}",

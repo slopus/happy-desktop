@@ -1190,6 +1190,9 @@ export default translation<"de", typeof en>()({
         noStripeAddress: "Der Server hat keine Stripe-Adresse angegeben.",
         topUpInvalid: "Dieser Betrag ist für eine Aufladung nicht möglich.",
         capInvalid: "Gib als Limit einen Betrag ein oder lass das Feld leer für kein Limit.",
+        planActive: "Dieser Server hat das monatliche Guthaben-Abo bereits.",
+        planUnavailable:
+            "Das monatliche Guthaben-Abo ist gerade nicht verfügbar. Bereits gutgeschriebenes Guthaben bleibt erhalten.",
     },
     files: {
         taskFiles: "Aufgabendateien",

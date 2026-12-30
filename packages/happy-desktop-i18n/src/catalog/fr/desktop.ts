@@ -1193,6 +1193,9 @@ export default translation<"fr", typeof en>()({
         noStripeAddress: "Le serveur n’a fourni aucune adresse Stripe.",
         topUpInvalid: "Une recharge ne peut pas avoir ce montant.",
         capInvalid: "Un plafond est un montant, ou vide pour aucun.",
+        planActive: "Ce serveur a déjà le forfait mensuel de crédits.",
+        planUnavailable:
+            "Le forfait mensuel de crédits n’est pas disponible pour le moment. Les crédits déjà ajoutés sont conservés.",
     },
     files: {
         taskFiles: "Fichiers de la tâche",

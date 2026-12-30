@@ -1,12 +1,15 @@
 import { formatDate, numberFormat, t } from "happy-desktop-i18n";
 import { useCallback, useSyncExternalStore } from "react";
 import {
+    creditPlanOffered,
+    creditPlanRenewable,
     HAPPY_AGENT_TOP_UP_MAX,
     HAPPY_AGENT_TOP_UP_MIN,
     happyAgentMoneyExponent,
     happyAgentMoneyParse,
     happyAgentTopUpAmount,
     subscriptionChangeAllowed,
+    type HappyAgentCreditPlan,
     type HappyAgentSubscription,
     type HappyAgentSubscriptionAction,
     type HappyAgentSubscriptionsSnapshot,
@@ -20,6 +23,7 @@ import {
 import {
     HappyAgentPaymentsSettings,
     type HappyAgentPaymentsLedgerRow,
+    type HappyAgentPaymentPlanProps,
     type HappyAgentPaymentSubscriptionRow,
     type HappyAgentPaymentSubscriptionsProps,
 } from "happy-desktop-ui";
@@ -283,6 +287,94 @@ function subscriptionsProject(
     };
 }
 
+/** An amount of the plan, without its cents when it has none: "$20", but "$19.99". */
+function planMoneyText(money: HappyAgentMoney): string {
+    return moneyText(money, money.minor % 10 ** happyAgentMoneyExponent(money.currency) === 0);
+}
+
+function planProject(
+    plan: HappyAgentCreditPlan,
+    snapshot: HappyAgentPaymentsSnapshot,
+    store: HappyAgentPaymentsStore,
+    target: HappyAgentPaymentsTarget,
+): HappyAgentPaymentPlanProps {
+    const words = t().app.payments;
+    const subscription = plan.subscription;
+    const price = plan.price ? planMoneyText(plan.price) : undefined;
+    const pastDue = subscription?.status === "past_due";
+    const date = subscription
+        ? formatDate(subscription.currentPeriodEnd, {
+              month: "short",
+              day: "numeric",
+              year: "numeric",
+              // The date stays together where the words around it wrap.
+          }).replaceAll(" ", "\u00a0")
+        : "";
+    const renews = subscription?.autoRenew === true;
+    return {
+        credits: words.planCredits({ amount: planMoneyText(plan.credits) }),
+        ...(price ? { price: words.perMonth({ price }) } : {}),
+        ...(subscription
+            ? {
+                  status:
+                      subscription.status === "ended"
+                          ? words.ended
+                          : pastDue
+                            ? words.paymentOverdue
+                            : renews
+                              ? words.autoRenewalOn
+                              : words.autoRenewalOff,
+                  detail:
+                      subscription.status === "ended"
+                          ? words.endedOn({ date })
+                          : !renews
+                            ? words.planEnds({ date })
+                            : // The date of a payment that already failed is no next payment.
+                              pastDue
+                              ? words.planPastDue
+                              : words.planNextPayment({ date }),
+              }
+            : {}),
+        ...(plan.creditsExpireAfterMonths === null
+            ? {}
+            : { expiry: words.planExpiry({ count: plan.creditsExpireAfterMonths }) }),
+        attention: pastDue,
+        disabled: snapshot.redirecting !== undefined || snapshot.planSaving === true,
+        ...(creditPlanOffered(plan)
+            ? {
+                  subscribe: {
+                      loading: snapshot.redirecting === "plan",
+                      onSelect: () => store.planSubscribe(target),
+                  },
+              }
+            : {}),
+        ...(pastDue
+            ? {
+                  method: {
+                      loading: snapshot.redirecting === "setup",
+                      onSelect: () => store.methodSetup(target),
+                  },
+              }
+            : {}),
+        ...(creditPlanRenewable(plan)
+            ? {
+                  renewal: {
+                      kind: renews ? "off" : "on",
+                      message: renews
+                          ? pastDue
+                              ? words.planOffMessagePastDue
+                              : words.planOffMessage({ date })
+                          : price
+                            ? words.planOnMessage({ price, date })
+                            : words.planOnMessageNoPrice({ date }),
+                      loading: snapshot.planSaving === true,
+                      onConfirm: () => store.planRenewalUpdate(!renews),
+                  },
+              }
+            : {}),
+    };
+}
+
 /** Keep one store subscription as focus and the rows change. A Stripe return
  * also synchronizes the card, but subscriptions can exist without Stripe. */
 export function useBillingSnapshot(store: HappyAgentPaymentsStore, open: boolean) {
@@ -348,6 +440,9 @@ export function AppPaymentsSettings(props: {
                     ? subscriptionsProject(snapshot.subscriptions, store, props.offline)
                     : undefined
             }
+            {...(snapshot.plan
+                ? { plan: planProject(snapshot.plan, snapshot, store, target) }
+                : {})}
             {...(snapshot.error ? { error: snapshot.error.message } : {})}
             {...(snapshot.actionError ? { actionError: snapshot.actionError.message } : {})}
             balance={account ? moneyText(account.balance) : ""}

@@ -244,6 +244,18 @@ export default translation<"es", typeof en>()({
         past: "Suscripciones anteriores",
         keep: "Mantener suscripción",
     },
+    creditPlan: {
+        title: "Créditos mensuales",
+        description:
+            "Los créditos van a este servidor, para que los gasten sus agentes. Se paga a través de Stripe cada mes hasta que se desactive la renovación.",
+        subscribe: "Suscribirse",
+        updateMethod: "Actualizar método de pago",
+        turnOff: "Desactivar renovación automática",
+        turnOn: "Activar renovación automática",
+        turnOffTitle: "¿Desactivar la renovación automática?",
+        turnOnTitle: "¿Activar la renovación automática?",
+        creditsKept: "Los créditos ya añadidos a este servidor se conservan.",
+    },
     payments: {
         reading: "Leyendo la facturación…",
         testModeTitle: "Modo de prueba",

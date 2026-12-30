@@ -214,6 +214,17 @@ export default translation<"zh-Hant", typeof en>()({
         past: "過往訂閱",
         keep: "保留訂閱",
     },
+    creditPlan: {
+        title: "每月額度",
+        description: "額度歸此伺服器所有，由其代理程式使用。每月透過 Stripe 付款，直到關閉續訂。",
+        subscribe: "訂閱",
+        updateMethod: "更新付款方式",
+        turnOff: "關閉自動續訂",
+        turnOn: "開啟自動續訂",
+        turnOffTitle: "要關閉自動續訂嗎？",
+        turnOnTitle: "要開啟自動續訂嗎？",
+        creditsKept: "已加入此伺服器的額度會保留。",
+    },
     payments: {
         reading: "正在讀取帳單…",
         testModeTitle: "測試模式",

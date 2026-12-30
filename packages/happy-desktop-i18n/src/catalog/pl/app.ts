@@ -646,6 +646,24 @@ export default translation<"pl", typeof en>()({
         spentOf: "Wydano {spent} z {limit} w tym miesiącu",
         spent: "Wydano {spent} w tym miesiącu",
         pending: "{amount} w drodze ze Stripe",
+        planCredits: "{amount} kredytu co miesiąc",
+        planNextPayment: "Następna płatność: {date}",
+        planEnds: "Koniec: {date}",
+        planPastDue:
+            "Ostatnia płatność się nie powiodła. Zaktualizuj metodę płatności, aby zachować plan.",
+        planExpiry: plural({
+            one: "Kredyt z każdego miesiąca jest ważny {count} miesiąc.",
+            few: "Kredyt z każdego miesiąca jest ważny {count} miesiące.",
+            many: "Kredyt z każdego miesiąca jest ważny {count} miesięcy.",
+            other: "Kredyt z każdego miesiąca jest ważny {count} miesiąca.",
+        }),
+        planOffMessage: "Stripe nie pobierze już opłaty za ten plan. Koniec planu: {date}.",
+        planOffMessagePastDue:
+            "Plan nie odnowi się ponownie. Zaległa płatność może jeszcze zostać pobrana.",
+        planOnMessage:
+            "Stripe pobierze {price} w dniu {date}, a potem co miesiąc, do wyłączenia odnawiania w tym miejscu.",
+        planOnMessageNoPrice:
+            "Plan odnowi się w dniu {date}, a potem co miesiąc, do wyłączenia odnawiania w tym miejscu.",
     },
     policies: {
         changedBy: "Ostatnia zmiana: {who}",

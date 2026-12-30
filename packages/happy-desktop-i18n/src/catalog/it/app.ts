@@ -630,6 +630,23 @@ export default translation<"it", typeof en>()({
         spentOf: "{spent} su {limit} spesi questo mese",
         spent: "{spent} spesi questo mese",
         pending: "{amount} in arrivo da Stripe",
+        planCredits: "{amount} di crediti ogni mese",
+        planNextPayment: "Prossimo pagamento il {date}",
+        planEnds: "Termina il {date}",
+        planPastDue:
+            "L’ultimo pagamento non è andato a buon fine. Aggiorna il metodo di pagamento per mantenere il piano.",
+        planExpiry: plural({
+            one: "I crediti di ogni mese durano {count} mese.",
+            many: "I crediti di ogni mese durano {count} di mesi.",
+            other: "I crediti di ogni mese durano {count} mesi.",
+        }),
+        planOffMessage: "Stripe non addebiterà più questo piano. Termina il {date}.",
+        planOffMessagePastDue:
+            "Il piano non si rinnoverà più. Un pagamento già dovuto potrebbe ancora essere addebitato.",
+        planOnMessage:
+            "Stripe addebiterà {price} il {date} e poi ogni mese, finché il rinnovo non viene disattivato qui.",
+        planOnMessageNoPrice:
+            "Il piano si rinnova il {date} e poi ogni mese, finché il rinnovo non viene disattivato qui.",
     },
     policies: {
         changedBy: "Modifica di {who}",

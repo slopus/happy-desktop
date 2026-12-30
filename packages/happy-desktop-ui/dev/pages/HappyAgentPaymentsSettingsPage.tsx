@@ -1,3 +1,4 @@
+import type { HappyAgentPaymentPlanProps } from "../../src/pages/settings/HappyAgentPaymentPlan";
 import type {
     HappyAgentPaymentSubscriptionsProps,
     HappyAgentPaymentSubscriptionRow,
@@ -143,6 +144,31 @@ const subscriptions = {
     ],
 } satisfies HappyAgentPaymentSubscriptionsProps;
 
+const planOffer = {
+    credits: "$20 of credits every month",
+    price: "$20/month",
+    expiry: "Each month’s credits last 2 months.",
+    attention: false,
+    disabled: false,
+    subscribe: { loading: false, onSelect: noop },
+} satisfies HappyAgentPaymentPlanProps;
+
+const planActive = {
+    credits: planOffer.credits,
+    price: planOffer.price,
+    expiry: planOffer.expiry,
+    status: "Auto-renewal on",
+    detail: "Next payment Jan\u00a030,\u00a02027",
+    attention: false,
+    disabled: false,
+    renewal: {
+        kind: "off",
+        message: "Stripe won’t charge for this plan again. It ends Jan\u00a030,\u00a02027.",
+        loading: false,
+        onConfirm: noop,
+    },
+} satisfies HappyAgentPaymentPlanProps;
+
 const funded: HappyAgentPaymentsSettingsProps = {
     ...handlers,
     loading: false,
@@ -282,6 +308,53 @@ const cases: readonly {
         },
     },
     {
+        id: "plan-offer",
+        label: "Monthly credits on offer",
+        props: { ...funded, testMode: false, pending: undefined, plan: planOffer },
+    },
+    {
+        id: "plan-active",
+        label: "Monthly credits, renewing",
+        props: { ...funded, testMode: false, pending: undefined, plan: planActive },
+    },
+    {
+        id: "plan-canceling",
+        label: "Monthly credits, renewal off",
+        props: {
+            ...funded,
+            testMode: false,
+            pending: undefined,
+            plan: {
+                ...planActive,
+                status: "Auto-renewal off",
+                detail: "Ends Jan\u00a030,\u00a02027",
+                renewal: {
+                    kind: "on",
+                    message:
+                        "Stripe will charge $20 on Jan\u00a030,\u00a02027 and every month after, until renewal is turned off here.",
+                    loading: false,
+                    onConfirm: noop,
+                },
+            },
+        },
+    },
+    {
+        id: "plan-past-due",
+        label: "Monthly credits, payment overdue",
+        props: {
+            ...funded,
+            testMode: false,
+            pending: undefined,
+            plan: {
+                ...planActive,
+                status: "Payment overdue",
+                detail: "The last payment didn’t go through. Update the payment method to keep the plan.",
+                attention: true,
+                method: { loading: false, onSelect: noop },
+            },
+        },
+    },
+    {
         id: "loading",
         label: "Reading",
         props: { ...funded, loading: true },
@@ -294,7 +367,7 @@ export function HappyAgentPaymentsSettingsPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="Settings › Billing on Happy Cloud: the team's credit, Phone and Mail subscriptions, the optional card on file, a monthly spending cap, the ledger, and Stripe's billing portal."
+            summary="Settings › Billing on Happy Cloud: the team's credit, the monthly credit plan, Phone and Mail subscriptions, the optional card on file, a monthly spending cap, the ledger, and Stripe's billing portal."
             title="Billing settings"
         >
             {modes.flatMap((mode) =>

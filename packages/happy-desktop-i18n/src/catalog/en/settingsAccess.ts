@@ -216,6 +216,18 @@ export default source({
         past: "Past subscriptions",
         keep: "Keep subscription",
     },
+    creditPlan: {
+        title: "Monthly credits",
+        description:
+            "The credits go to this server, for its agents to spend. Paid through Stripe every month until renewal is turned off.",
+        subscribe: "Subscribe",
+        updateMethod: "Update payment method",
+        turnOff: "Turn off auto-renewal",
+        turnOn: "Turn on auto-renewal",
+        turnOffTitle: "Turn off auto-renewal?",
+        turnOnTitle: "Turn on auto-renewal?",
+        creditsKept: "Credits already added to this server are kept.",
+    },
     payments: {
         reading: "Reading billing…",
         testModeTitle: "Test mode",
