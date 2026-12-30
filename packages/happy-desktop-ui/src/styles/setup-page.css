@@ -263,6 +263,27 @@
     --happy-setup-fade-to: 20px;
 }
 
+/* A list's last row comes to rest 16px above the button, and whatever goes on
+   past it is gone by the button's own top. */
+.happy-setup-page[data-template="list"] .happy-setup-page__core-viewport {
+    --happy-setup-fade-from: 16px;
+    --happy-setup-fade-to: 0px;
+}
+
+/* The footnote's slot takes the core 4px under the button's top; a footnote
+   that says something stands between, and the list rests 16px above it. */
+.happy-setup-page[data-template="list"]:has(.happy-setup-page__footnote:first-child)
+    .happy-setup-page__core-viewport {
+    --happy-setup-fade-from: 20px;
+    --happy-setup-fade-to: 4px;
+}
+
+.happy-setup-page[data-template="list"]:has(.happy-setup-page__footnote:first-child:not(:empty))
+    .happy-setup-page__core-viewport {
+    --happy-setup-fade-from: 40px;
+    --happy-setup-fade-to: 24px;
+}
+
 /* 32px beside the 8px lanes makes the page's 40px inset. */
 .happy-setup-page__core-content {
     position: relative;
@@ -273,6 +294,20 @@
     gap: 16px;
     min-height: 100%;
     padding: 16px 32px var(--step-form-action);
+}
+
+.happy-setup-page[data-template="list"] .happy-setup-page__core-content {
+    padding-bottom: 16px;
+}
+
+.happy-setup-page[data-template="list"]:has(.happy-setup-page__footnote:first-child)
+    .happy-setup-page__core-content {
+    padding-bottom: 20px;
+}
+
+.happy-setup-page[data-template="list"]:has(.happy-setup-page__footnote:first-child:not(:empty))
+    .happy-setup-page__core-content {
+    padding-bottom: 40px;
 }
 
 /* The body's box is all of its area, so a body can give what is left under

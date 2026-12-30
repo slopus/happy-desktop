@@ -40,7 +40,8 @@ share of the window's height between two limits.
 
 Form and Status are measured to the title rather than the art, because the art
 of a step that asks for a picture carries its button under it. The art stands on
-the title and reaches up. A Form's 264 is what a profile photo with its button
+the title and reaches up; with a caption or button under it, the 24 is from the
+foot of those words. A Form's 264 is what a profile photo with its button
 needs under the step bar.
 
 In a Form the actions follow the last field. On every other template they stand
@@ -49,19 +50,20 @@ slot under it whether or not the step has a quiet way out.
 
 ## Gaps
 
-| Gap                                  | Value               |
-| ------------------------------------ | ------------------- |
-| Side padding                         | 40                  |
-| Art to title                         | 24                  |
-| Title to words                       | 12                  |
-| Words' room                          | 48, two lines, kept |
-| Words to field / to list             | 32 / 24             |
-| Field to field                       | 12                  |
-| Field to status line                 | 8                   |
-| Status line                          | 20, kept            |
-| Status line or last field to primary | 24                  |
-| Primary to another filled button     | 12                  |
-| Primary to a text action's slot      | 4                   |
+| Gap                                     | Value               |
+| --------------------------------------- | ------------------- |
+| Side padding                            | 40                  |
+| Art to title                            | 24                  |
+| Title to words                          | 12                  |
+| Words' room                             | 48, two lines, kept |
+| Words to field / to list                | 32 / 24             |
+| Field to field                          | 12                  |
+| Field to status line                    | 8                   |
+| Status line                             | 20, kept            |
+| Status line or last field to primary    | 24                  |
+| List's last row, at its end, to primary | 16                  |
+| Primary to another filled button        | 12                  |
+| Primary to a text action's slot         | 4                   |
 
 ## Controls and measures
 
@@ -84,9 +86,10 @@ for a window and a pointer, and is one value on every step.
 ## A window too short for a step
 
 The lines stay. What stands between the words and the actions scrolls in its
-own scrollport and fades through 16px at each end. A Form's core keeps at least
-96, a whole field; under that the page scrolls. At 760×670 this is the case for
-the joined waitlist (20px) and for signing in to a test account.
+own scrollport and fades through 16px at each end. A List's is gone by the top of
+the button, or of the note over it. A Form's core keeps at least 96, a whole
+field; under that the page scrolls. At 760×670 this is the case for the joined
+waitlist (20px) and for signing in to a test account.
 
 ## Between two steps
 

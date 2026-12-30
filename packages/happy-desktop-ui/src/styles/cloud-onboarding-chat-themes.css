@@ -41,10 +41,10 @@
     height: 104px;
     margin: 0;
     padding: 5px;
-    border: 1px solid var(--chat-edge);
+    border: 1px solid var(--onboarding-panel-edge);
     border-radius: var(--chat-radius);
-    background: var(--chat-surface);
-    box-shadow: var(--chat-shadow);
+    background: var(--onboarding-panel);
+    box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
     color: var(--onboarding-foreground);
     font: inherit;
     cursor: pointer;
@@ -55,19 +55,19 @@
 }
 
 .happy-chat-themes__tile:hover:not([data-chosen]) {
-    background: var(--chat-surface-hover);
+    background: color-mix(in srgb, var(--onboarding-tag) 8%, var(--onboarding-panel));
 }
 
 /* The ring: drawn outside the tile's box, so choosing changes no size. */
 .happy-chat-themes__tile[data-chosen] {
-    border-color: var(--chat-own);
+    border-color: var(--onboarding-tag);
     box-shadow:
-        0 0 0 1px var(--chat-own),
-        var(--chat-shadow);
+        0 0 0 1px var(--onboarding-tag),
+        0 8px 24px -16px var(--onboarding-panel-shadow);
 }
 
 .happy-chat-themes__tile:focus-visible {
-    outline: 2px solid var(--chat-own);
+    outline: 2px solid var(--onboarding-tag);
     outline-offset: 3px;
 }
 
@@ -184,14 +184,14 @@
 }
 
 .happy-chat-themes__tile[data-chosen] .happy-chat-themes__dot {
-    border-color: var(--chat-own);
+    border-color: var(--onboarding-tag);
 }
 
 .happy-chat-themes__tile[data-chosen] .happy-chat-themes__dot::after {
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: var(--chat-own);
+    background: var(--onboarding-tag);
     content: "";
 }
 

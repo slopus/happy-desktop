@@ -33,15 +33,8 @@
     --chat-dots: 64px;
     --chat-action: 44px;
     --chat-field: 48px;
-    /* The one surface of what the agent says and offers and the field. */
-    --chat-surface: var(--onboarding-panel);
-    --chat-surface-hover: color-mix(in srgb, var(--onboarding-tag) 8%, var(--onboarding-panel));
-    --chat-edge: var(--onboarding-panel-edge);
-    --chat-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
-    /* The one surface of what the person says and does. */
-    --chat-own: var(--onboarding-tag);
-    --chat-own-hover: color-mix(in srgb, var(--onboarding-foreground) 12%, var(--onboarding-tag));
-    --chat-own-label: var(--onboarding-tag-label);
+    /* What the agent says and offers, and the field, share the onboarding panel's
+       surface, edge and shadow; what the person says and does, the tag's. */
     /* Rooms opening, rows arriving and the scroll share one curve; what only
        fades or changes colour eases out. */
     --chat-curve: cubic-bezier(0.2, 0, 0, 1);
@@ -222,11 +215,11 @@
 .happy-cloud-chat__entry[data-role="agent"] .happy-cloud-chat__bubble {
     /* The edge is part of the inset. */
     padding: 9px 15px;
-    border: 1px solid var(--chat-edge);
+    border: 1px solid var(--onboarding-panel-edge);
     border-radius: var(--happy-peer-radius-top) var(--happy-peer-radius) var(--happy-peer-radius)
         var(--happy-peer-radius-bottom);
-    background: var(--chat-surface);
-    box-shadow: var(--chat-shadow);
+    background: var(--onboarding-panel);
+    box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
     color: var(--onboarding-foreground);
 }
 
@@ -235,8 +228,8 @@
     white-space: pre-wrap;
     border-radius: var(--happy-peer-radius) var(--happy-peer-radius-top)
         var(--happy-peer-radius-bottom) var(--happy-peer-radius);
-    background: var(--chat-own);
-    color: var(--chat-own-label);
+    background: var(--onboarding-tag);
+    color: var(--onboarding-tag-label);
 }
 
 /* On its way: the same bubble in the same place, only quieter. */
@@ -300,8 +293,8 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--onboarding-foreground);
-    opacity: 0.3;
+    background: var(--onboarding-muted);
+    opacity: 0.4;
     animation: happy-cloud-chat-typing 1200ms ease-in-out infinite;
 }
 
@@ -317,12 +310,12 @@
     0%,
     60%,
     100% {
-        opacity: 0.3;
+        opacity: 0.4;
         transform: none;
     }
 
     30% {
-        opacity: 0.85;
+        opacity: 1;
         transform: translateY(-4px);
     }
 }
@@ -392,12 +385,8 @@
     left: 13px;
     width: 36px;
     height: 8px;
-    background: radial-gradient(
-            circle at 4px 4px,
-            var(--onboarding-foreground) 3.5px,
-            transparent 4px
-        )
-        0 0 / 14px 8px;
+    background: radial-gradient(circle at 4px 4px, var(--onboarding-muted) 3.5px, transparent 4px) 0
+        0 / 14px 8px;
     content: "";
     opacity: 0;
     pointer-events: none;
@@ -406,7 +395,7 @@
 
 @keyframes happy-cloud-chat-dots-go {
     from {
-        opacity: 0.3;
+        opacity: 0.4;
     }
 }
 
@@ -442,7 +431,7 @@
 
 @keyframes happy-cloud-chat-typing-still {
     30% {
-        opacity: 0.85;
+        opacity: 1;
     }
 }
 
@@ -546,9 +535,9 @@
  */
 .happy-cloud-chat__compose .happy-text-field__control,
 .happy-cloud-chat__option.happy-button {
-    border: 1px solid var(--chat-edge);
-    background: var(--chat-surface);
-    box-shadow: var(--chat-shadow);
+    border: 1px solid var(--onboarding-panel-edge);
+    background: var(--onboarding-panel);
+    box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
     color: var(--onboarding-foreground);
 }
 
@@ -599,7 +588,7 @@
 }
 
 .happy-cloud-chat__option.happy-button:hover:not(:disabled) {
-    background: var(--chat-surface-hover);
+    background: color-mix(in srgb, var(--onboarding-tag) 8%, var(--onboarding-panel));
 }
 
 /* Send: one 36px circle, 6px inside the field's trailing end and foot,
@@ -618,26 +607,26 @@
     border-color: transparent;
     background: transparent;
     opacity: 1;
-    color: color-mix(in srgb, var(--chat-own) 55%, transparent);
+    color: color-mix(in srgb, var(--onboarding-tag) 55%, transparent);
 }
 
 /* What the person does wears their bubble's surface. */
 .happy-cloud-chat__send.happy-button:not(:disabled),
 .happy-cloud-chat__primary.happy-button {
     border-color: transparent;
-    background: var(--chat-own);
-    color: var(--chat-own-label);
+    background: var(--onboarding-tag);
+    color: var(--onboarding-tag-label);
 }
 
 .happy-cloud-chat__primary.happy-button {
     flex: none;
-    box-shadow: var(--chat-shadow);
+    box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
     transition: background-color var(--chat-fade);
 }
 
 .happy-cloud-chat__send.happy-button:hover:not(:disabled),
 .happy-cloud-chat__primary.happy-button:hover:not(:disabled) {
-    background: var(--chat-own-hover);
+    background: color-mix(in srgb, var(--onboarding-foreground) 12%, var(--onboarding-tag));
 }
 
 .happy-cloud-chat__primary.happy-button .happy-spinner {

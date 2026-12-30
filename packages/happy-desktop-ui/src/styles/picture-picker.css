@@ -113,6 +113,13 @@
     color: color-mix(in srgb, var(--onboarding-foreground) 78%, transparent);
 }
 
+/* With no line under it the button ends the zone, and what follows is measured
+   from its words: the 28px box draws nothing round their 16px line. */
+.happy-picture-picker[data-layout="column"]:not(:has(.happy-picture-picker__hint))
+    .happy-picture-picker__action {
+    margin-bottom: -6px;
+}
+
 /* Read with the button above it as one instruction, so it sits closer to it
    than the zone's gap. */
 .happy-picture-picker__hint {
