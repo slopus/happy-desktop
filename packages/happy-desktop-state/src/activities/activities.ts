@@ -21,7 +21,10 @@ export function happyAgentActivitiesCreate(deps: {
     readonly sync: HappyAgentSync;
     /** The server's public address, which activities' pictures are read from. */
     readonly endpoint: string;
-}): HappyAgentActivities {
+}): HappyAgentActivities & {
+    /** Private input: this conversation is not the reader's any more, or, for `null`, some may not be. */
+    accessChanged(rootAgentId: string | null): void;
+} {
     const api = happyAgentActivitiesApiCreate(deps.request, deps.endpoint);
     let live: ReturnType<typeof activityLiveStoreCreate> | undefined;
     let references: ReturnType<typeof activityReferencesStoreCreate> | undefined;
@@ -38,6 +41,13 @@ export function happyAgentActivitiesCreate(deps: {
             return store;
         },
         references: () => (references ??= activityReferencesStoreCreate({ api, sync: deps.sync })),
+        accessChanged(rootAgentId) {
+            live?.accessChanged(rootAgentId);
+            references?.accessChanged(rootAgentId);
+            if (rootAgentId === null) return;
+            agents.get(rootAgentId)?.[Symbol.dispose]();
+            agents.delete(rootAgentId);
+        },
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;

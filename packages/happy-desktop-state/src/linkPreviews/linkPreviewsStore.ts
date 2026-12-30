@@ -247,9 +247,9 @@ function stateRead(url: string, value: unknown, origin: string | undefined): Lin
     return preview ? { status: "ready", preview } : { status: "none" };
 }
 
-/** The agent whose conversation, or message in it, a link names. */
+/** The agent whose conversation, message in it, or quest a link names. */
 function linkAgent(url: string): string | undefined {
-    return /^happy:\/\/agents\/([^/?#]+)/u.exec(url)?.[1];
+    return /^happy:\/\/(?:agents|quests)\/([^/?#]+)/u.exec(url)?.[1];
 }
 
 /** What the server says of a link to something the reader may not read. */
@@ -361,7 +361,11 @@ export function linkPreviewsStoreCreate(input: {
     /** It holds what links into conversations are called that it did not before. */
     readonly agentsNamed?: () => void;
     readonly reads?: LinkPreviewReads & Partial<Pick<LinkPreviewReadsWriter, "agentsLost">>;
-}): LinkPreviewsStore & { readonly taskArtifacts: TaskArtifactHolder } {
+}): LinkPreviewsStore & {
+    readonly taskArtifacts: TaskArtifactHolder;
+    /** Some conversations may be another's alone now: asks about the links into them again. */
+    agentsReread(): void;
+} {
     let snapshot: LinkPreviewsSnapshot = new Map();
     const observers = new Set<() => void>();
     /* When each link that failed did, and whether its one retry is spent. */
@@ -369,9 +373,13 @@ export function linkPreviewsStoreCreate(input: {
     const controller = new AbortController();
     let disposed = false;
     const losses = taskArtifactLossesCreate();
+    let rereading = false;
+    let rereadAgain = false;
 
     const publish = (url: string, state: LinkPreviewState) => {
         if (disposed) return;
+        const known = snapshot.get(url);
+        if (known !== undefined && JSON.stringify(known) === JSON.stringify(state)) return;
         const next = new Map(snapshot);
         next.delete(url);
         next.set(url, state);
@@ -386,9 +394,9 @@ export function linkPreviewsStoreCreate(input: {
         for (const observer of observers) observer();
         if (state.status === "happy") input.agentsNamed?.();
     };
-    const load = (url: string, retried: boolean) => {
+    const load = (url: string, retried: boolean): Promise<void> => {
         const mark = losses.mark();
-        void input
+        return input
             .request(
                 "GET",
                 `v0/link-previews?url=${encodeURIComponent(url)}`,
@@ -468,7 +476,26 @@ export function linkPreviewsStoreCreate(input: {
                 if (disposed) return;
                 for (const observer of observers) observer();
             });
-            load(url, retried);
+            void load(url, retried);
+        },
+        agentsReread() {
+            if (disposed || rereading) {
+                rereadAgain = true;
+                return;
+            }
+            rereading = true;
+            void (async () => {
+                do {
+                    rereadAgain = false;
+                    for (const [url, state] of snapshot) {
+                        if (disposed) return;
+                        if (state.status === "happy" && linkAgent(url) !== undefined)
+                            await load(url, true);
+                    }
+                } while (rereadAgain);
+            })().finally(() => {
+                rereading = false;
+            });
         },
         taskArtifacts: {
             *named() {
@@ -496,7 +523,7 @@ export function linkPreviewsStoreCreate(input: {
                         state.status === "happy" &&
                         !state.preview.access
                     )
-                        load(url, true);
+                        void load(url, true);
                 }
             },
         },

@@ -1590,10 +1590,10 @@ export function happyAgentWorkspaceClientCreate(
             sync: deps.connection.sync,
             ...(deps.viewersActivity ? { activity: deps.viewersActivity } : {}),
         }));
-        const directory = deps.connection.taskArtifacts;
+        const directory = deps.connection.taskAccess;
         if (directory)
             access.hold({
-                held: directory.agents,
+                held: directory.artifacts,
                 judged(verdicts) {
                     const gone = taskArtifactsGone(verdicts);
                     if (gone.length > 0) directory.gone(new Set(gone));
@@ -1615,6 +1615,42 @@ export function happyAgentWorkspaceClientCreate(
             });
         return access;
     };
+    /** A task went, or some may have: whatever names it lets go in the same moment, or asks again. */
+    const taskAccessStop = deps.connection.taskAccess?.subscribe((lost) => {
+        if (disposed || !deps.cloudRequest) return;
+        activityInboxStore?.taskAccessChanged(lost);
+        if (lost === null) {
+            feed?.taskAccessChanged(null);
+            activities?.accessChanged(null);
+            agentTitles?.reread();
+            linkPreviewsStore?.agentsReread();
+            search?.reread();
+            return;
+        }
+        // Its own agent, and those of it that anything here has read about.
+        const agentIds = new Set([
+            ...(lost.agentId === undefined ? [] : [lost.agentId]),
+            ...(agentTitles?.ofTask(lost.taskId) ?? []),
+            ...(feed?.agentsOfTask(lost.taskId) ?? []),
+        ]);
+        taskArtifactsOf(deps.cloudRequest).lost([...agentIds]);
+        feed?.taskAccessChanged(lost);
+        for (const agentId of agentIds) activities?.accessChanged(agentId);
+        if (lost.agentId !== undefined) return;
+        // Whatever else names it, its agent alone would tell.
+        if (agentIds.size === 0) activities?.accessChanged(null);
+        linkPreviewsStore?.agentsReread();
+        search?.reread();
+    });
+    // An older server says nothing to someone who only had an entry about a task,
+    // such as a mention in it: coming back to the window asks again.
+    const activityReturnStop = deps.connection.taskAccess
+        ? deps.viewersActivity?.subscribe(() => {
+              if (disposed || !deps.viewersActivity?.active()) return;
+              activityInboxStore?.taskAccessChanged(null);
+              feed?.listedCheck();
+          })
+        : undefined;
     let linksStore: HappyAgentLinksStore | undefined;
     // Cloud includes the same effective settings in bootstrap and GET /v0/config.
     const configFollow = (listener: (config: DaemonConfig) => void) => {
@@ -1725,7 +1761,7 @@ export function happyAgentWorkspaceClientCreate(
     /** Each conversation's pins, by kind and ID; each opens nothing until shown. */
     const messagePinsStores = new Map<string, HappyMessagePinsStore>();
     const messagePinsId = cuid2Create(Date.now);
-    let activityInboxStore: HappyInboxStore | undefined;
+    let activityInboxStore: ReturnType<typeof happyInboxStoreCreate> | undefined;
     const receiptsStores = new Map<string, HappyReceiptsStore>();
     const typingStores = new Map<string, HappyTypingStore>();
     const userPresenceStores = new Map<string, HappyUserPresenceStore>();
@@ -1748,7 +1784,7 @@ export function happyAgentWorkspaceClientCreate(
     let globalSkillsStore: HappyAgentGlobalSkillsStore | undefined;
     let skillsStore: HappyAgentSkillsStore | undefined;
     let artifacts: HappyAgentArtifacts | undefined;
-    let activities: HappyAgentActivities | undefined;
+    let activities: ReturnType<typeof happyAgentActivitiesCreate> | undefined;
     const activitiesOf = (): HappyAgentActivities | undefined => {
         const request = deps.cloudRequest;
         if (!request) return undefined;
@@ -2703,8 +2739,13 @@ export function happyAgentWorkspaceClientCreate(
                 viewerId: () => deps.connection.team().viewerId ?? null,
                 idCreate: () => globalThis.crypto.randomUUID(),
                 taskArtifacts: taskArtifactsOf(request),
-                ...(deps.connection.taskArtifacts
-                    ? { taskArtifactsHeld: deps.connection.taskArtifacts.agents }
+                ...(deps.connection.taskAccess
+                    ? {
+                          taskArtifactsHeld: deps.connection.taskAccess.artifacts,
+                          // A quest is its task: what names that goes with it.
+                          questLost: (questId: string) =>
+                              deps.connection.taskAccess?.gone(new Set([questId])),
+                      }
                     : {}),
                 ...(deps.questFolds ? { folds: deps.questFolds } : {}),
             });
@@ -3598,6 +3639,8 @@ export function happyAgentWorkspaceClientCreate(
             questsStore = undefined;
             questMissions?.[Symbol.dispose]();
             questMissions = undefined;
+            taskAccessStop?.();
+            activityReturnStop?.();
             taskArtifacts?.[Symbol.dispose]();
             linksStore?.[Symbol.dispose]();
             linksStore = undefined;

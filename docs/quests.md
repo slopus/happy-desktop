@@ -131,6 +131,22 @@ A long list is read again in one request, of up to 200 entries, whatever is
 loaded. All of it is read only when any page may have changed: when an artifact
 was unlinked, or access was given back.
 
+The task itself, artifact or not, goes from Activity too, with or without
+quests. `connection.taskAccess` tells of each task the reader lost, and
+`happyAgentClient.ts` passes that on to every store that names tasks: "For you"
+and its count, "Everything", live activities, agent names, link cards and search.
+They drop what is about it in the same moment. The connection learns of it from
+the task's own events: `task.left`, which the server also sends to the members a
+private task was taken from, and `task.updated`, answered by a read that finds
+nothing. When the server says only that some task may have gone
+(`policies.changed`, `quests.changed` that names no quest, missed events), the
+subscribers get `null` and read again what they hold.
+
+No event reaches someone who was only mentioned in a task and never joined it,
+except `inbox.updated` and `feed.item.removed` from a server that sends them. For
+an older one, Activity is asked again when it is opened, when the reader comes
+back to the window and after a reconnect.
+
 ## Costs
 
 A cost with `costComplete: false` is only the part that was reported, and is

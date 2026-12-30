@@ -33,7 +33,11 @@ const noop = () => undefined;
 export function activityLiveStoreCreate(deps: {
     readonly api: HappyAgentActivitiesApi;
     readonly sync: HappyAgentSync;
-}): HappyAgentActivitiesLiveStore & { [Symbol.dispose](): void } {
+}): HappyAgentActivitiesLiveStore & {
+    /** This conversation is not the reader's any more, or, for `null`, some may not be. */
+    accessChanged(rootAgentId: string | null): void;
+    [Symbol.dispose](): void;
+} {
     const { api, sync } = deps;
     const listeners = new Set<() => void>();
     let snapshot: HappyAgentActivitiesLiveSnapshot = {
@@ -186,6 +190,17 @@ export function activityLiveStoreCreate(deps: {
                 following = undefined;
                 touched = new Set();
             };
+        },
+        accessChanged(rootAgentId) {
+            if (rootAgentId !== null) {
+                const items = new Map(
+                    [...snapshot.items].filter(([, one]) => one.rootAgentId !== rootAgentId),
+                );
+                if (items.size < snapshot.items.size) publish({ items });
+            } else if (following === undefined)
+                snapshot = { ...snapshot, items: ITEMS_NONE, loading: true };
+            else if (snapshot.availability === "available")
+                void listRead(following.signal).catch(noop);
         },
         [Symbol.dispose]() {
             disposed = true;

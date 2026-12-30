@@ -72,6 +72,8 @@ export function happyAgentQuestMissionsCreate(deps: {
     readonly taskArtifacts: TaskArtifactAccess;
     /** The agents of the tasks this connection holds that are artifacts. */
     readonly taskArtifactsHeld?: () => Iterable<string>;
+    /** Told of a quest that is not the reader's any more, as the server answered. */
+    readonly questLost?: (questId: string) => void;
 }): HappyAgentQuestMissions {
     const { request, sync, endpoint, idCreate, taskArtifacts, viewerId } = deps;
     const edits = questEditsCreate({ request, endpoint, idCreate });
@@ -86,6 +88,7 @@ export function happyAgentQuestMissionsCreate(deps: {
         hinted: edits.heard,
         questLost(questId) {
             edits.questForget(questId);
+            deps.questLost?.(questId);
             const { shown } = media.get();
             if (shown?.questId && edits.idOf(shown.questId) === questId) media.mediaClose();
         },

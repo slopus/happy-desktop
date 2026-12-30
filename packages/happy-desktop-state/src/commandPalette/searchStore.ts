@@ -564,9 +564,11 @@ const hitAgent = (hit: HappyAgentSearchHit): string | undefined =>
  * after a short pause, only when the Happy Agent says it has search,
  * and anything else leaves the window's own answer to stand alone.
  */
-export function happyAgentSearchStoreCreate(
-    deps: HappyAgentSearchDeps,
-): HappyAgentSearchStore & { readonly taskArtifacts: TaskArtifactHolder } {
+export function happyAgentSearchStoreCreate(deps: HappyAgentSearchDeps): HappyAgentSearchStore & {
+    readonly taskArtifacts: TaskArtifactHolder;
+    /** Some tasks may be another's alone now: asks for the words on screen again. */
+    reread(): void;
+} {
     const listeners = new Set<() => void>();
     let snapshot: HappyAgentSearchSnapshot = OFF;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -650,6 +652,10 @@ export function happyAgentSearchStoreCreate(
             }
             set({ status: "searching", query, scope });
             timer = setTimeout(() => ask(query, scope), DEBOUNCE_MS);
+        },
+        reread() {
+            if (disposed || snapshot.status !== "ready" || request !== undefined) return;
+            ask(snapshot.query, snapshot.scope);
         },
         taskArtifacts: {
             held: () =>

@@ -1,4 +1,10 @@
-import type { FeedActor, FeedItem, FeedSubject, HappyAgentClient } from "happy-desktop-client";
+import type {
+    FeedActor,
+    FeedItem,
+    FeedResponse,
+    FeedSubject,
+    HappyAgentClient,
+} from "happy-desktop-client";
 import type { HappyAgentArtifactTitlesStore } from "../artifacts/artifactTitlesStore.js";
 import type {
     HappyAgentActivityId,
@@ -10,6 +16,7 @@ import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHe
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
+import type { TaskLost } from "../happyAgentConnection/types.js";
 import type { TaskArtifactHolder } from "../taskContent/taskArtifactAccess.js";
 import type { UserError } from "../types.js";
 import {
@@ -237,6 +244,8 @@ export interface HappyAgentFeedDeps {
 
 /** How many entries one read takes. */
 const PAGE = 50;
+/** The most the server lists at once, for reading again what is held. */
+const CHECK_PAGE = 200;
 const NEW_NONE: ReadonlySet<string> = new Set();
 const noop = () => undefined;
 const mutationIdCreate = (): string => globalThis.crypto.randomUUID();
@@ -263,9 +272,15 @@ const artifactLatest = (entries: readonly HappyAgentFeedItem[]): readonly HappyA
 const sameEntries = <Entry>(left: readonly Entry[], right: readonly Entry[]): boolean =>
     left.length === right.length && left.every((entry, index) => entry === right[index]);
 
-export function happyAgentFeedCreate(
-    deps: HappyAgentFeedDeps,
-): HappyAgentFeed & { readonly taskArtifacts: TaskArtifactHolder } {
+export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed & {
+    readonly taskArtifacts: TaskArtifactHolder;
+    /** The agents its entries name that belong to this task. */
+    agentsOfTask(taskId: string): readonly string[];
+    /** Private input: this task is not the reader's any more, or, for `null`, some may not be. */
+    taskAccessChanged(lost: TaskLost | null): void;
+    /** Asks which of the entries held the server still lists. */
+    listedCheck(): void;
+} {
     const { client, sync } = deps;
     let disposed = false;
     const references = happyAgentFeedReferencesCreate({
@@ -497,6 +512,7 @@ export function happyAgentFeedCreate(
         let readingAll = false;
         let readAllAgain = false;
         let following: AbortController | undefined;
+        const life = new AbortController();
         /**
          * The last event taken in; the cursor never moves back. Only events
          * move it, so no read skips one, a read-all's echo included.
@@ -512,6 +528,11 @@ export function happyAgentFeedCreate(
          */
         let reading = 0;
         let since: FeedEntryEvent[] = [];
+        /** Tasks lost while a read was on its way, whose answer may still name them. */
+        let lostSince: readonly string[] = [];
+        /** Something held may not be the reader's any more, and no check has answered yet. */
+        let doubted = false;
+        let checking = false;
         const publish = (next: Partial<HappyAgentFeedPageSnapshot>): void => {
             const merged = { ...snapshot, ...next };
             const shown = artifactLatest(entriesShowable(held));
@@ -592,14 +613,67 @@ export function happyAgentFeedCreate(
         };
         const readEnd = (): void => {
             reading -= 1;
-            if (reading === 0) since = [];
+            if (reading > 0) return;
+            since = [];
+            lostSince = [];
+            if (doubted) heldCheck();
         };
         /** A read's entries as of `at`, less those removed after it. */
         const removedLeave = (
             items: readonly HappyAgentFeedItem[],
             at: string,
         ): readonly HappyAgentFeedItem[] =>
-            items.filter((item) => (removedAt.get(item.id)?.localeCompare(at) ?? 0) <= 0);
+            items.filter(
+                (item) =>
+                    (removedAt.get(item.id)?.localeCompare(at) ?? 0) <= 0 &&
+                    (item.subject.type !== "task" || !lostSince.includes(item.subject.id)),
+            );
+        /**
+         * Reads as far as entries are held and lets go of those the server does
+         * not list any more. It only takes away: what is new comes by itself.
+         */
+        const heldCheck = (): void => {
+            doubted = true;
+            // A read on its way may bring back what this takes: it runs after.
+            if (checking || reading > 0) return;
+            checking = true;
+            void (async () => {
+                let failed = false;
+                while (doubted && !failed && !life.signal.aborted) {
+                    doubted = false;
+                    const asked = held;
+                    const listed = new Set<string>();
+                    let floor: string | undefined;
+                    try {
+                        while (asked.some((item) => floor === undefined || item.cursor < floor)) {
+                            const page: FeedResponse = await client.getFeed(
+                                {
+                                    limit: CHECK_PAGE,
+                                    ...(floor === undefined ? {} : { before: floor }),
+                                },
+                                { signal: life.signal },
+                            );
+                            for (const item of page.items) listed.add(item.id);
+                            floor = page.items.at(-1)?.cursor;
+                            if (!page.hasMore || floor === undefined) break;
+                        }
+                    } catch {
+                        // Nothing goes on an answer that did not come; the next read asks again.
+                        failed = true;
+                        doubted = true;
+                        break;
+                    }
+                    // One that changed meanwhile was listed elsewhere by then.
+                    const gone = new Set(asked.filter((item) => !listed.has(item.id)));
+                    const next = held.filter((item) => !gone.has(item));
+                    if (next.length === held.length) continue;
+                    heldSet(next);
+                    publish({});
+                }
+            })().finally(() => {
+                checking = false;
+            });
+        };
         const throughTake = (items: readonly HappyAgentFeedItem[]): void => {
             for (const item of items)
                 if (through === undefined || item.cursor > through) through = item.cursor;
@@ -853,8 +927,23 @@ export function happyAgentFeedCreate(
                 },
             } satisfies HappyAgentFeedPageStore,
             itemsReceived,
+            /** Lets go of the entries about a task, or asks which are still the reader's. */
+            taskAccessChanged(lost: TaskLost | null): void {
+                if (lost === null) {
+                    if (held.length > 0) heldCheck();
+                    return;
+                }
+                if (reading > 0) lostSince = [...lostSince, lost.taskId];
+                const next = held.filter(
+                    ({ subject }) => subject.type !== "task" || subject.id !== lost.taskId,
+                );
+                if (next.length === held.length) return;
+                heldSet(next);
+                publish({});
+            },
             [Symbol.dispose](): void {
                 following?.abort();
+                life.abort();
                 listeners.clear();
             },
         };
@@ -873,6 +962,16 @@ export function happyAgentFeedCreate(
         page: () => (pageStore ??= pageCreate()).store,
         references: () => references,
         taskArtifacts: references.taskArtifacts,
+        taskAccessChanged(lost) {
+            if (disposed) return;
+            pageStore?.taskAccessChanged(lost);
+            unreadStore?.unreadReconcile();
+            if (lost === null) references.agentsReread();
+        },
+        agentsOfTask: references.agentsOfTask,
+        listedCheck() {
+            if (!disposed) pageStore?.taskAccessChanged(null);
+        },
         subjectSeen(subject) {
             if (disposed || availability() !== "available") return;
             client.markFeedSeen({ subjects: [subject], mutationId: mutationIdCreate() }).then(

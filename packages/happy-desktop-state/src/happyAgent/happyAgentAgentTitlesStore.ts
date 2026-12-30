@@ -1,4 +1,5 @@
 import { agentArchived } from "../happyAgentConnection/agentArchived.js";
+import { deepEqual } from "./happyAgentSupport.js";
 import { HappyAgentApiError, type HappyAgentClient } from "happy-desktop-client";
 import {
     taskArtifactLossesCreate,
@@ -79,24 +80,34 @@ export function happyAgentAgentTitlesStoreCreate(deps: {
     readonly client: Pick<HappyAgentClient, "getAgent">;
     /** It holds the title of one more agent. */
     readonly named?: () => void;
-}): HappyAgentAgentTitlesStore & { readonly taskArtifacts: TaskArtifactHolder } {
+}): HappyAgentAgentTitlesStore & {
+    readonly taskArtifacts: TaskArtifactHolder;
+    /** The agents it holds that belong to this task. */
+    ofTask(taskId: string): readonly string[];
+    /** Some may be another's alone now: reads all it holds again. */
+    reread(): void;
+} {
     const listeners = new Set<() => void>();
     let snapshot = EMPTY;
     /** Everything asked for and read or being read. */
     const wanted = new Set<string>();
     const reads = new AbortController();
     const losses = taskArtifactLossesCreate();
+    let rereading = false;
+    let rereadAgain = false;
 
     const agentSet = (agentId: string, title: HappyAgentAgentTitle): void => {
         if (reads.signal.aborted) return;
+        const held = snapshot.get(agentId);
+        if (held !== undefined && deepEqual(held, title)) return;
         const next = new Map(snapshot);
         next.set(agentId, title);
         snapshot = next;
         for (const listener of listeners) listener();
     };
-    const agentRead = (agentId: string): void => {
+    const agentRead = (agentId: string): Promise<void> => {
         const mark = losses.mark();
-        void deps.client.getAgent(agentId, { signal: reads.signal }).then(
+        return deps.client.getAgent(agentId, { signal: reads.signal }).then(
             ({ agent, taskId }) => {
                 if (losses.since(mark, agentId)) return;
                 agentSet(agentId, {
@@ -131,8 +142,31 @@ export function happyAgentAgentTitlesStoreCreate(deps: {
             for (const agentId of agentIds) {
                 if (wanted.has(agentId)) continue;
                 wanted.add(agentId);
-                agentRead(agentId);
+                void agentRead(agentId);
             }
+        },
+        ofTask: (taskId) =>
+            [...snapshot].flatMap(([id, agent]) =>
+                agent.type === "ready" && agent.workspaceId === taskId ? [id] : [],
+            ),
+        reread() {
+            if (rereading) {
+                rereadAgain = true;
+                return;
+            }
+            rereading = true;
+            void (async () => {
+                do {
+                    rereadAgain = false;
+                    // One at a time: nobody waits for these.
+                    for (const agentId of snapshot.keys()) {
+                        if (reads.signal.aborted) return;
+                        await agentRead(agentId);
+                    }
+                } while (rereadAgain);
+            })().finally(() => {
+                rereading = false;
+            });
         },
         taskArtifacts: {
             named: () =>
@@ -149,7 +183,7 @@ export function happyAgentAgentTitlesStoreCreate(deps: {
             },
             returned(agentIds) {
                 for (const agentId of agentIds)
-                    if (!reads.signal.aborted && wanted.has(agentId)) agentRead(agentId);
+                    if (!reads.signal.aborted && wanted.has(agentId)) void agentRead(agentId);
             },
         },
         [Symbol.dispose]() {

@@ -3,6 +3,7 @@ import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredenti
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
+import type { TaskLost } from "../happyAgentConnection/types.js";
 import type { UserError } from "../types.js";
 
 /*
@@ -205,6 +206,13 @@ function pause(milliseconds: number, signal: AbortSignal): Promise<void> {
     });
 }
 
+/** Whether an entry is about this task, or about the quest it is. */
+const entryOf = ({ conversation, quest }: HappyInboxEntry, task: TaskLost): boolean =>
+    (conversation?.kind === "agent" && conversation.taskId === task.taskId) ||
+    (task.agentId !== undefined &&
+        (quest?.questId === task.agentId ||
+            (conversation?.kind === "agent" && conversation.agentId === task.agentId)));
+
 const newestFirst = (left: HappyInboxEntry, right: HappyInboxEntry): number =>
     right.createdAt - left.createdAt || (right.id < left.id ? -1 : right.id > left.id ? 1 : 0);
 
@@ -216,7 +224,8 @@ const newestFirst = (left: HappyInboxEntry, right: HappyInboxEntry): number =>
  * on a reconcile after a gap, on every `inbox.updated` (which says only a
  * count) and after each of this store's own reads settles; a reread covers as
  * many pages as are held, so an entry read or taken back further down goes
- * too. A created entry joins the list and its count as it arrives, and stays
+ * too. It is read again as well when a task may not be the reader's any more,
+ * and what is about one that went goes at once. A created entry joins the list and its count as it arrives, and stays
  * across a reread that started before it. Marking read shows at once; the
  * reads are sent one at a time, each with one mutation id across its retries
  * (a "read all" is never retried, since a retry would read what arrived
@@ -226,7 +235,10 @@ export function happyInboxStoreCreate(deps: {
     readonly request: HappyCloudRequest;
     readonly sync: HappyAgentSync;
     readonly idCreate: () => string;
-}): HappyInboxStore {
+}): HappyInboxStore & {
+    /** Private input: this task is not the reader's any more, or, for `null`, some may not be. */
+    taskAccessChanged(lost: TaskLost | null): void;
+} {
     const { request, sync } = deps;
     const listeners = new Set<() => void>();
     /** The entries as the server holds them, newest first. */
@@ -244,6 +256,8 @@ export function happyInboxStoreCreate(deps: {
     /** Entries heard created, and read for certain, while a reread was under way. */
     const heardSince = new Map<string, HappyInboxEntry>();
     const readSince = new Set<string>();
+    /** Tasks lost while a reread was under way, whose answer may still name them. */
+    let lostSince: readonly TaskLost[] = [];
     let snapshot: HappyInboxSnapshot = {
         status,
         entries: ENTRIES_NONE,
@@ -308,6 +322,7 @@ export function happyInboxStoreCreate(deps: {
         const want = Math.max(held.length, 1);
         heardSince.clear();
         readSince.clear();
+        lostSince = [];
         const entries: HappyInboxEntry[] = [];
         let count = 0;
         let before: string | null = null;
@@ -326,7 +341,9 @@ export function happyInboxStoreCreate(deps: {
         if (signal.aborted) return;
         const known = new Set(entries.map((entry) => entry.id));
         const heard = [...heardSince.values()].filter((entry) => !known.has(entry.id));
+        const lost = lostSince;
         held = [...heard, ...entries]
+            .filter((entry) => !lost.some((task) => entryOf(entry, task)))
             .map((entry) =>
                 !entry.read && readSince.has(entry.id) ? { ...entry, read: true } : entry,
             )
@@ -524,6 +541,10 @@ export function happyInboxStoreCreate(deps: {
                 // which reads the list.
                 // One signal throughout, so a hint joins the reread already going.
                 void followLoop(following.signal).catch(noop);
+            } else {
+                // The badge keeps it followed; opening the page asks once more,
+                // for what left it without an event.
+                hint();
             }
             return () => {
                 listeners.delete(listener);
@@ -535,6 +556,27 @@ export function happyInboxStoreCreate(deps: {
         olderLoad,
         entriesRead,
         allRead,
+        taskAccessChanged(lost) {
+            if (life.signal.aborted) return;
+            if (lost !== null) {
+                const gone = held.filter((entry) => entryOf(entry, lost));
+                held = held.filter((entry) => !entryOf(entry, lost));
+                lostSince = [...lostSince, lost];
+                // An older page on its way may still name it.
+                generation += 1;
+                unread = Math.max(0, unread - gone.filter((entry) => !entry.read).length);
+            }
+            if (following === undefined) {
+                // Nobody looks: it is read before it is shown again.
+                held = ENTRIES_NONE;
+                unread = 0;
+                nextBefore = null;
+                status = "loading";
+            }
+            publish();
+            // The rest, and the count, is the server's to say.
+            hint();
+        },
         failureDismiss() {
             if (failure === undefined) return;
             failure = undefined;

@@ -178,7 +178,9 @@ import type {
     ServerCompatibility,
     TaskOwner,
     TaskGroup,
+    TaskLost,
 } from "./types.js";
+import { questHintRead } from "../quests/questNodeRead.js";
 import { sidebarReadAheadOrder, type SidebarReadAheadRows } from "./types.js";
 import type { HappyAgentGenUiConversationActions } from "../happyAgent/happyAgentGenUiActionResult.js";
 import { happyAgentArtifactHistoryReadsCreate } from "../artifacts/artifactHistoryRead.js";
@@ -187,6 +189,8 @@ import { t } from "happy-desktop-i18n";
 
 const INITIAL_RECONNECT_MS = 250;
 const MAXIMUM_RECONNECT_MS = 5_000;
+/** How long news that some task may have gone waits for the rest of its burst. */
+const TASK_ACCESS_SETTLE_MS = 250;
 const STABLE_RECONNECT_MS = 10_000;
 /**
  * How long after a daemon announces it is draining a replacement is expected. Reconnection still
@@ -1648,6 +1652,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         heldWritesFlush();
         environmentReport();
         cloudConnectedOnce = true;
+        if (taskAccessGapped) {
+            taskAccessGapped = false;
+            taskAccessDoubt();
+        }
         if (cloudLostAt !== undefined) {
             options.cloudNetworkEvent?.({
                 type: "recoveryCompleted",
@@ -3869,6 +3877,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     const taskDrop = (taskId: string): void => {
         taskMembershipChanged(taskId);
         const state = groupsStore.getState();
+        const agentId = state.tasks.find((entry) => entry.id === taskId)?.agent.id;
+        // One this connection never held may be named elsewhere all the same.
+        taskAccessTell({ taskId, ...(agentId === undefined ? {} : { agentId }) });
         if (
             !state.tasks.some((entry) => entry.id === taskId) &&
             !state.taskMemberships.some((entry) => entry.taskId === taskId)
@@ -3879,6 +3890,45 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             taskMemberships: current.taskMemberships.filter((entry) => entry.taskId !== taskId),
         }));
         publishGroups();
+    };
+    /** Whether the reader may still read a task this connection does not hold. */
+    const taskCheck = (taskId: string): void =>
+        refetchCoalesced(`task-check:${taskId}`, async () => {
+            try {
+                await client.getTask(taskId, {
+                    signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS),
+                });
+            } catch (error) {
+                if (!readLost(error)) throw error;
+                taskAccessTell({ taskId });
+            }
+        });
+
+    /** What names tasks elsewhere, told of those that go. */
+    const taskAccessListeners = new Set<(lost: TaskLost | null) => void>();
+    const taskAccessTell = (lost: TaskLost | null): void => {
+        for (const listener of [...taskAccessListeners]) listener(lost);
+    };
+    let taskAccessDoubted: ReturnType<typeof setTimeout> | undefined;
+    /** Events were missed, any of which may have said that a task went. */
+    let taskAccessGapped = false;
+    /** Some task may have gone, without the server naming it. */
+    const taskAccessDoubt = (): void => {
+        if (taskAccessListeners.size === 0) return;
+        taskAccessDoubted ??= setTimeout(() => {
+            taskAccessDoubted = undefined;
+            if (!closed) taskAccessTell(null);
+        }, TASK_ACCESS_SETTLE_MS);
+    };
+    /** Any task may have gone or come: those held are read again. */
+    const taskAccessChanged = (): void => {
+        taskAccessDoubt();
+        if (sidebarTasks) {
+            taskCatalogRevision++;
+            taskAccessPending = true;
+            directoryComplete = false;
+            taskDirectoryRead();
+        } else taskAccessRefetch();
     };
 
     /**
@@ -4008,12 +4058,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             return;
         }
         if (happyCloud && cloudEvent.type === "policies.changed") {
-            if (sidebarTasks) {
-                taskCatalogRevision++;
-                taskAccessPending = true;
-                directoryComplete = false;
-                taskDirectoryRead();
-            } else taskAccessRefetch();
+            taskAccessChanged();
+            return;
+        }
+        // One that names no quest says that some became private, or came back.
+        if (happyCloud && cloudEvent.type === "quests.changed") {
+            if (questHintRead(event).questId === null) taskAccessChanged();
             return;
         }
         // The agent policies took the reader's conversation with a bot from
@@ -4263,6 +4313,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             }
             case "task.left":
                 taskMembershipRemove(event.payload.membership.taskId);
+                // The same is said to those a private task was taken from.
+                if (happyCloud) {
+                    const { taskId } = event.payload.membership;
+                    if (taskOf(taskId) === undefined) taskCheck(taskId);
+                    else taskRefetch(taskId);
+                }
                 return;
             case "task.deleted":
                 taskDeletedSince.add(event.payload.taskId);
@@ -5840,6 +5896,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         daemonVerify = true;
                         reopen = true;
                         gapped = true;
+                        taskAccessGapped = true;
                         gapStreak += 1;
                         break;
                     } else if (update.kind === "daemon_started") {
@@ -7458,8 +7515,13 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         },
         ...(happyCloud
             ? {
-                  taskArtifacts: {
-                      agents: () =>
+                  taskAccess: {
+                      subscribe(listener) {
+                          const own = (lost: TaskLost | null): void => listener(lost);
+                          taskAccessListeners.add(own);
+                          return () => taskAccessListeners.delete(own);
+                      },
+                      artifacts: () =>
                           groupsStore
                               .getState()
                               .tasks.flatMap(({ about, agent }) =>
@@ -9136,6 +9198,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         close() {
             if (closed) return;
             closed = true;
+            clearTimeout(taskAccessDoubted);
+            taskAccessListeners.clear();
             reportDebug({
                 level: "info",
                 message: "Happy Agent connection closed",

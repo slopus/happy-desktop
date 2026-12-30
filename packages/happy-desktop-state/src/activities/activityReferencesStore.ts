@@ -21,7 +21,11 @@ const noop = () => undefined;
 export function activityReferencesStoreCreate(deps: {
     readonly api: HappyAgentActivitiesApi;
     readonly sync: HappyAgentSync;
-}): HappyAgentActivityReferencesStore & { [Symbol.dispose](): void } {
+}): HappyAgentActivityReferencesStore & {
+    /** This conversation is not the reader's any more, or, for `null`, some may not be. */
+    accessChanged(rootAgentId: string | null): void;
+    [Symbol.dispose](): void;
+} {
     const { api, sync } = deps;
     const listeners = new Set<() => void>();
     let held: ReadonlyMap<HappyAgentActivityId, HappyAgentActivityReference> = new Map();
@@ -101,6 +105,15 @@ export function activityReferencesStoreCreate(deps: {
             };
         },
         request,
+        accessChanged(rootAgentId) {
+            if (rootAgentId !== null) {
+                for (const [id, one] of held)
+                    if (one.type === "ready" && one.value.rootAgentId === rootAgentId)
+                        set(id, MISSING);
+            } else if (following === undefined) held = new Map();
+            else if (activitiesAvailability(sync) === "available")
+                for (const id of wanted) byId.read(id, following.signal);
+        },
         [Symbol.dispose]() {
             lifetime.abort();
             following?.abort();

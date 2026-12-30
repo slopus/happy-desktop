@@ -1472,6 +1472,27 @@ export interface CreateTaskContent {
     readonly private: boolean;
 }
 
+/** A task that is not the reader's to read any more: deleted, or another's alone now. */
+export interface TaskLost {
+    readonly taskId: string;
+    /** Its own agent, which names a quest too; absent for a task this connection never held. */
+    readonly agentId?: string;
+}
+
+export interface TaskAccess {
+    /** The agents of the tasks held that are artifacts. */
+    artifacts(): readonly string[];
+    /** The server says these are not the reader's any more: each task held is read again, or let go. */
+    gone(agentIds: ReadonlySet<string>): void;
+    /**
+     * Told of each task the reader lost, at once, for whatever names it to go
+     * in the same moment. Told `null` when some may have gone and
+     * nobody says which: what names tasks the connection does not hold is then
+     * the server's to say again.
+     */
+    subscribe(listener: (lost: TaskLost | null) => void): () => void;
+}
+
 export interface HappyAgentConnection {
     /** Shared authoritative transport input for this connection's feature stores. */
     readonly sync: HappyAgentSync;
@@ -1504,12 +1525,8 @@ export interface HappyAgentConnection {
     ): { readonly agentId: string; readonly computerId: string | null } | undefined;
     /** On Happy Cloud, the bot or task whose conversation `agent` is in; else its workspace. */
     conversationIdOf(agent: Agent): string;
-    /** On Happy Cloud, the tasks held that are artifacts, by their agents. */
-    readonly taskArtifacts?: {
-        agents(): readonly string[];
-        /** They are not the reader's to read any more, so each one's task is read again, or let go. */
-        gone(agentIds: ReadonlySet<string>): void;
-    };
+    /** On Happy Cloud, which tasks the reader may read, as far as it changes. */
+    readonly taskAccess?: TaskAccess;
     /** While searching or browsing, include tasks outside a cloud sidebar snapshot. */
     taskDirectoryHold?(): () => void;
     /**

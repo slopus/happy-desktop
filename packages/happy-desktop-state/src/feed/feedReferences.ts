@@ -168,7 +168,13 @@ function tileOf(avatar: unknown): { readonly tile?: HappyAgentEntityTile } {
 
 export function happyAgentFeedReferencesCreate(
     deps: HappyAgentFeedReferencesDeps,
-): HappyAgentFeedReferencesStore & { readonly taskArtifacts: TaskArtifactHolder } {
+): HappyAgentFeedReferencesStore & {
+    readonly taskArtifacts: TaskArtifactHolder;
+    /** The agents it names that belong to this task. */
+    agentsOfTask(taskId: string): readonly string[];
+    /** Some agents may be another's alone now: what they are called is read again. */
+    agentsReread(): void;
+} {
     const { client, sync } = deps;
     const listeners = new Set<() => void>();
     let snapshot: HappyAgentFeedReferencesSnapshot = {
@@ -187,6 +193,8 @@ export function happyAgentFeedReferencesCreate(
     let retry: ReturnType<typeof setTimeout> | undefined;
     let disposed = false;
     const losses = taskArtifactLossesCreate();
+    /** The task each agent read belongs to. */
+    const agentTasks = new Map<string, string>();
 
     const publish = (next: Partial<HappyAgentFeedReferencesSnapshot>): void => {
         snapshot = { ...snapshot, ...next };
@@ -246,24 +254,26 @@ export function happyAgentFeedReferencesCreate(
         }
     };
     const agentRead = (agentId: string, signal: AbortSignal): void =>
-        once(`agent:${agentId}`, async () => {
-            const mark = losses.mark();
-            const response = await happyAgentSyncRead(
-                signal,
-                () => readOrMissing(() => client.getAgent(agentId, { signal })),
-                noop,
-            );
-            if (signal.aborted || losses.since(mark, agentId)) return;
-            const title = response?.agent.title?.trim();
-            publish({
-                agents: mapSet(
-                    snapshot.agents,
-                    agentId,
-                    title ? { type: "ready", value: { title } } : MISSING,
-                ),
-            });
-            if (title) deps.agentNamed?.();
+        once(`agent:${agentId}`, () => agentReadNow(agentId, signal));
+    const agentReadNow = async (agentId: string, signal: AbortSignal): Promise<void> => {
+        const mark = losses.mark();
+        const response = await happyAgentSyncRead(
+            signal,
+            () => readOrMissing(() => client.getAgent(agentId, { signal })),
+            noop,
+        );
+        if (signal.aborted || losses.since(mark, agentId)) return;
+        if (response?.taskId) agentTasks.set(agentId, response.taskId);
+        const title = response?.agent.title?.trim();
+        publish({
+            agents: mapSet(
+                snapshot.agents,
+                agentId,
+                title ? { type: "ready", value: { title } } : MISSING,
+            ),
         });
+        if (title) deps.agentNamed?.();
+    };
     const todoRead = (reference: HappyAgentFeedTodoReference, signal: AbortSignal): void => {
         const key = feedTodoKey(reference);
         once(`todo:${key}`, async () => {
@@ -514,6 +524,21 @@ export function happyAgentFeedReferencesCreate(
                 wantedTodos.set(key, reference);
                 if (signal) todoRead(reference, signal);
             }
+        },
+        agentsOfTask: (taskId) =>
+            [...agentTasks].flatMap(([agentId, of]) => (of === taskId ? [agentId] : [])),
+        agentsReread() {
+            if (disposed) return;
+            const signal = following?.signal;
+            // Nobody looks: they are read again when somebody does.
+            if (signal === undefined) snapshot = { ...snapshot, agents: new Map() };
+            else
+                once("agents", async () => {
+                    for (const agentId of wantedAgents) {
+                        if (signal.aborted) return;
+                        await agentReadNow(agentId, signal);
+                    }
+                });
         },
         taskArtifacts: {
             named: () =>
