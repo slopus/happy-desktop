@@ -43,6 +43,7 @@ export * from "./happyLinks/happyShareLink.js";
 export * from "./happyLinks/happyCloudWebLink.js";
 export * from "./happyLinks/happyDirectPairingLink.js";
 export * from "./happyLinks/happyLinkInboxStore.js";
+export * from "./happyLinks/phoneNotificationLinkStore.js";
 export * from "./spaces/spaceLink.js";
 export * from "./happyLinks/happyMessageLink.js";
 export * from "./servers/serverAccess.js";

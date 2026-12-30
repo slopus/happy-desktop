@@ -72,6 +72,8 @@ export const HAPPY_SETTINGS_PAGES = [
     "general",
     "account",
     "sharing",
+    // Happy’s system notification settings on a phone, independent of sharing.
+    "notifications",
     "mobile-access",
     "devices",
     "voice",
@@ -413,7 +415,10 @@ export function formatHappySettingsUrl(page: HappySettingsPage, setting?: string
 
 /** Whether a link to `page` may name `setting`: a well-formed ID, and never on a page inside another. */
 function isValidSetting(page: HappySettingsPage, setting: string | undefined): boolean {
-    return setting === undefined || (!page.includes("/") && SETTING_ID.test(setting));
+    return (
+        setting === undefined ||
+        (page !== "notifications" && !page.includes("/") && SETTING_ID.test(setting))
+    );
 }
 
 /** The canonical URL for an entity, such as `happy://artifacts/<id>?version=2`. */

@@ -914,6 +914,8 @@ export default translation<"zh-Hans", typeof en>()({
         computerChanged: "与这台电脑的连接已断开。请再试一次。",
         desktopOnly: "指向电脑的链接只能在 Happy 桌面应用中打开。",
         openTitle: "打开这个链接？",
+        phoneNotifications:
+            "此链接会打开手机系统中 Happy 的通知设置。请在 iPhone 或安卓手机上打开此对话，然后点按链接。",
         blockedTitle: "无法打开这个链接",
         noComputer: "页面没有说明链接在哪台电脑上。",
         deleteLink: "删除链接",

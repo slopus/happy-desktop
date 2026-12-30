@@ -247,7 +247,11 @@ export function appClientToolsWindowCreate(host: AppClientToolsHost): HappyAgent
                 throw new Error(
                     "This window shows one conversation, and that link leads out of it. Use the app's main window.",
                 );
-            if (parseHappyUrl(url)?.type === "file" && !happyAgentRouterWorkspaceVisible(router()))
+            const link = parseHappyUrl(url);
+            // Only a reader following the link can ask for the phone instructions.
+            if (link?.type === "settings" && link.page === "notifications")
+                throw new Error(REFUSALS.unsupported);
+            if (link?.type === "file" && !happyAgentRouterWorkspaceVisible(router()))
                 throw new Error("A file opens beside a conversation. Open a conversation first.");
             activate();
             const target = happyAgentRouterFocused(router());

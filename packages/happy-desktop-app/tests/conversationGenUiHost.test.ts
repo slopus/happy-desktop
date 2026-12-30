@@ -85,3 +85,29 @@ it("copies locally without sending a message", async () => {
         vi.unstubAllGlobals();
     }
 });
+
+it("opens phone notification settings only on explicit, valid Gen UI actions", async () => {
+    const url = "happy://settings/notifications";
+    const messageSend = vi.fn(async () => {});
+    const linkOpen = vi.fn();
+    const happyLinkOpen = vi.fn();
+    const settingsLinks = { has: () => true, open: vi.fn() };
+    const host = conversationGenUiHostCreate({
+        workspace: { messageSend },
+        conversationId: "origin" as HappyAgentSessionId,
+        writable: false,
+        online: () => false,
+        linkOpen,
+        happyLinkOpen,
+        settingsLinks,
+    });
+    for (const suffix of ["/", "?setting=theme", "?open=1", "#here", "/add", " "]) {
+        await host.onAction("button", { type: "open", url: url + suffix });
+    }
+    expect(settingsLinks.open).not.toHaveBeenCalled();
+    await host.onAction("button", { type: "open", url });
+    expect(settingsLinks.open).toHaveBeenCalledExactlyOnceWith("notifications");
+    expect(linkOpen).not.toHaveBeenCalled();
+    expect(happyLinkOpen).not.toHaveBeenCalled();
+    expect(messageSend).not.toHaveBeenCalled();
+});

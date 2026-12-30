@@ -917,6 +917,8 @@ export default translation<"zh-Hant", typeof en>()({
         computerChanged: "與這台電腦的連線已中斷。請再試一次。",
         desktopOnly: "指向電腦的連結只能在 Happy 桌面應用程式中開啟。",
         openTitle: "要開啟這個連結嗎？",
+        phoneNotifications:
+            "此連結會開啟手機系統中 Happy 的通知設定。請在 iPhone 或 Android 手機上開啟這段對話，然後點選連結。",
         blockedTitle: "無法開啟這個連結",
         noComputer: "頁面沒有說明連結在哪台電腦上。",
         deleteLink: "刪除連結",

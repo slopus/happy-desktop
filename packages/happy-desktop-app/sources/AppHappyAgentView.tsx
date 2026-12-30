@@ -6039,8 +6039,15 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     const onSettingsSectionOpen = props.onSettingsSectionOpen;
     const settingsLinks: MessageSettingsLinks | undefined = onSettingsSectionOpen
         ? {
-              has: (page) => happyAgentSettingsSectionOf(page) !== undefined,
+              has: (page) =>
+                  page === "notifications"
+                      ? props.onHappyLinkOpen !== undefined
+                      : happyAgentSettingsSectionOf(page) !== undefined,
               open: (page) => {
+                  if (page === "notifications") {
+                      props.onHappyLinkOpen?.(`happy://settings/${page}`);
+                      return;
+                  }
                   const section = happyAgentSettingsSectionOf(page);
                   if (section === undefined) return;
                   // Settings are the main window's, the part of a page a link names included.

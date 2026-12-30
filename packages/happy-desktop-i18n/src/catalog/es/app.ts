@@ -997,6 +997,8 @@ export default translation<"es", typeof en>()({
         computerChanged: "Se perdió la conexión con este ordenador. Vuelve a intentarlo.",
         desktopOnly: "Los enlaces a un ordenador solo se abren en la app de escritorio de Happy.",
         openTitle: "¿Abrir este enlace?",
+        phoneNotifications:
+            "Este enlace abre los ajustes de notificaciones del sistema para Happy en el móvil. Ábrelo desde esta conversación en tu iPhone o teléfono Android.",
         blockedTitle: "Este enlace no se puede abrir",
         noComputer: "La página no indicó en qué ordenador está el enlace.",
         deleteLink: "Eliminar enlace",

@@ -941,6 +941,8 @@ export default translation<"ja", typeof en>()({
         computerChanged: "このコンピュータとの接続が切れました。もう一度試してください。",
         desktopOnly: "コンピュータへのリンクは Happy のデスクトップアプリでのみ開けます。",
         openTitle: "このリンクを開きますか？",
+        phoneNotifications:
+            "このリンクを開くと、スマートフォンのシステム設定でHappyの通知を設定できます。iPhoneまたはAndroidスマートフォンでこの会話を表示し、リンクを開いてください。",
         blockedTitle: "このリンクは開けません",
         noComputer: "ページがどのコンピュータのリンクかを示していません。",
         deleteLink: "リンクを削除",

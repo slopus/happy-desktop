@@ -1000,6 +1000,8 @@ export default translation<"ca", typeof en>()({
         computerChanged: "S'ha perdut la connexió amb aquest ordinador. Torna-ho a provar.",
         desktopOnly: "Els enllaços a un ordinador només s'obren a l'app d'escriptori de Happy.",
         openTitle: "Vols obrir aquest enllaç?",
+        phoneNotifications:
+            "Aquest enllaç obre la configuració de notificacions del sistema per a Happy al telèfon. Obre’l des d’aquesta conversa a l’iPhone o al telèfon Android.",
         blockedTitle: "Aquest enllaç no es pot obrir",
         noComputer: "La pàgina no ha indicat en quin ordinador hi ha l'enllaç.",
         deleteLink: "Elimina l'enllaç",

@@ -961,6 +961,8 @@ export default translation<"de", typeof en>()({
         computerChanged: "Die Verbindung zu diesem Computer ist abgebrochen. Versuche es erneut.",
         desktopOnly: "Links zu einem Computer öffnen sich nur in der Happy-Desktop-App.",
         openTitle: "Diesen Link öffnen?",
+        phoneNotifications:
+            "Dieser Link öffnet die Systemeinstellungen für Happy-Benachrichtigungen auf deinem Smartphone. Öffne ihn in diesem Chat auf deinem iPhone oder Android-Smartphone.",
         blockedTitle: "Dieser Link lässt sich nicht öffnen",
         noComputer: "Die Seite hat nicht angegeben, auf welchem Computer der Link liegt.",
         deleteLink: "Link löschen",
