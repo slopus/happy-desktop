@@ -145,7 +145,7 @@ const BANDS = [
     "header · 44 · tile 44×44 radius 12, glyph 20 · title 17/24 650 · why 13/20 muted, one line",
     "rows · n × 56 + 1 · mark in the 44px column, glyph ≤ 24 · label 14/20 600 · detail 12/16 · end box 96×28",
     "body, for a step that is not rows · its own height (the phone's code: 176), no rules",
-    "status · 20 · 13/20 muted, over the actions · its room is kept while it says nothing",
+    "status · 20 · 13/20 muted, over the actions · always says something",
     "actions or summary · 36 · the quiet ways at the left, the first one’s ink on the words’ edge · primary 168 wide at the right edge · the summary's mark and a waiting spinner stand in the marks column, their words on the buttons' centre line",
     "between bands · 16, and 12 from the status to the actions · words column starts 76 from the frame (20 + 44 + 12)",
 ];
