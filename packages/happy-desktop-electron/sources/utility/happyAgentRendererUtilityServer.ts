@@ -40,6 +40,7 @@ const LOCAL_ROUTES = new Set([
     "/workspace-file-media",
     "/html-preview",
     "/artifact-site",
+    "/task-artifact-site",
     "/vault-app",
     "/bridge-events",
     "/bridge-usb-attach",
@@ -84,11 +85,18 @@ function localForward(
     request.pipe(outgoing);
 }
 
-const CLOUD_SITE_PATH = /^\/connections\/([a-z][a-z0-9_-]{0,63})\/(artifact-site|vault-app)$/u;
+const CLOUD_SITE_PATH =
+    /^\/connections\/([a-z][a-z0-9_-]{0,63})\/(artifact-site|task-artifact-site|vault-app)$/u;
+/** What each site's route must name. */
+const CLOUD_SITE_NAMES: Readonly<Record<string, readonly string[]>> = {
+    "artifact-site": ["artifactId", "version"],
+    "task-artifact-site": ["agentId", "version"],
+    "vault-app": ["surfaceId", "fileId", "version"],
+};
 
 /**
- * The site a window asks a Happy Cloud connection's artifact or vault app to
- * be opened as, or why it named none; `undefined` for every other request.
+ * The site a window asks a Happy Cloud connection's artifact, task's artifact
+ * or vault app to be opened as, or why it named none; `undefined` for every other request.
  * Main opens these itself, so they need no Happy Agent on this computer.
  */
 function cloudSiteOf(
@@ -105,11 +113,7 @@ function cloudSiteOf(
         const found = url.searchParams.get(name);
         return found === null || found.trim().length === 0 ? undefined : found;
     };
-    const names =
-        match[2] === "artifact-site"
-            ? ["artifactId", "version"]
-            : ["surfaceId", "fileId", "version"];
-    const missing = names.find((name) => value(name) === undefined);
+    const missing = CLOUD_SITE_NAMES[match[2]!]!.find((name) => value(name) === undefined);
     if (missing !== undefined) return { error: `${missing} is required.` };
     const version = Number(value("version"));
     return {
@@ -117,12 +121,14 @@ function cloudSiteOf(
         site:
             match[2] === "artifact-site"
                 ? { kind: "artifact", artifactId: value("artifactId")!, version }
-                : {
-                      kind: "vault",
-                      surfaceId: value("surfaceId")!,
-                      fileId: value("fileId")!,
-                      version,
-                  },
+                : match[2] === "task-artifact-site"
+                  ? { kind: "task-artifact", agentId: value("agentId")!, version }
+                  : {
+                        kind: "vault",
+                        surfaceId: value("surfaceId")!,
+                        fileId: value("fileId")!,
+                        version,
+                    },
     };
 }
 
