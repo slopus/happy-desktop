@@ -74,6 +74,7 @@
 .happy-phone-app {
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 32px;
     color: var(--onboarding-foreground);
     font-family: var(--happy-font-ui);

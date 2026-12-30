@@ -274,19 +274,13 @@
     gap: 8px;
 }
 
-/* Under the answers, with room above: one line per screen, the block centred
-   and its lines left-aligned so the marks stack. */
+/* Under the answers, with room above: one line per screen, each centred. */
 .happy-mobile-direct-pairing__verify > .happy-mobile-direct-pairing__progress {
     flex-direction: column;
     flex-wrap: nowrap;
-    align-items: flex-start;
+    align-items: center;
     gap: 6px;
     margin-top: 12px;
-}
-
-/* Only the phone answers: one centred column, the note, the countdown, then Cancel. */
-.happy-mobile-direct-pairing__verify[data-phone-alone] > .happy-mobile-direct-pairing__progress {
-    align-items: center;
 }
 
 .happy-mobile-direct-pairing__mark {
@@ -540,6 +534,8 @@
     flex-direction: column;
     height: 320px;
     overflow-y: auto;
+    /* The bar's lane on both sides, so the code stays on the dialog's axis. */
+    scrollbar-gutter: stable both-edges;
 }
 
 .happy-mobile-pairing-options[data-layout="dialog"][data-method]

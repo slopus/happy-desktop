@@ -588,5 +588,7 @@ computer 186), AI 413 and 56 more for each sign-in found or account connected,
 code 245, phone and notifications 198, card and credit 150. The theme picker is
 160 tall.
 
-`gym:electron:onboarding-chat` holds the card nodes to this on
-every recording, and `CloudOnboardingChat.chaos.test.tsx` holds the glides.
+The dock stands inline under the last message and scrolls with the transcript,
+so it has no fixed place in the window. `gym:electron:onboarding-chat` holds the
+card nodes, the field's left edge, the glides and the scroll on every recording,
+as `CloudOnboardingChat.chaos.test.tsx` holds the last two in the browser.

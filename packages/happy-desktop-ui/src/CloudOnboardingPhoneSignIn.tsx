@@ -159,7 +159,7 @@ function PhoneEmoji(props: Extract<CloudOnboardingPhoneSignIn, { readonly kind: 
                         data-testid="cloud-onboarding-phone-mismatch"
                         disabled={props.approving}
                         onClick={props.onMismatch}
-                        size="medium"
+                        size="large"
                         variant="secondary"
                     >
                         {words.noMatch}
@@ -170,7 +170,7 @@ function PhoneEmoji(props: Extract<CloudOnboardingPhoneSignIn, { readonly kind: 
                         disabled={props.approving}
                         loading={props.approving}
                         onClick={props.onMatch}
-                        size="medium"
+                        size="large"
                         variant="secondary"
                     >
                         {words.match}

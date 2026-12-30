@@ -109,9 +109,15 @@
     display: flex;
     flex-direction: column;
     align-items: stretch;
+    align-self: center;
     gap: var(--step-field-field);
     width: 100%;
     max-width: var(--step-form);
+}
+
+/* A list of servers takes the list's own measure. */
+.happy-setup-page[data-template="list"] .happy-cloud-connect__column {
+    max-width: var(--step-list);
 }
 
 /* Who is signed in, with the way to another account right under it. */

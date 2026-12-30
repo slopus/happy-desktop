@@ -126,6 +126,19 @@
     box-shadow: none;
 }
 
+/* Each line under the code is centred on it. */
+.happy-mobile-link-codes__step-body > .happy-mobile-pairing__code .happy-mobile-pairing__code-side {
+    align-items: center;
+    text-align: center;
+}
+
+.happy-mobile-link-codes__step-body
+    > .happy-mobile-pairing__code
+    .happy-mobile-pairing__code-side
+    > .happy-copy-button[data-captioned] {
+    margin-inline-start: 0;
+}
+
 .happy-mobile-link-codes__step-body .happy-mobile-pairing__code-footer {
     text-align: center;
 }
@@ -194,7 +207,9 @@
 /*
  * The emoji step stands where the code stood: the phone's claim, the
  * question, the emoji and the answers in the code's square, and each
- * screen's answer and the countdown under it, where the copy link stood.
+ * screen's answer and the countdown under it, where the copy link stood. A
+ * short window's smaller square grows into the room under it rather than
+ * press the 44px answers against the emoji.
  */
 .happy-mobile-link-codes .happy-mobile-direct-pairing__verify {
     align-items: stretch;
@@ -205,14 +220,18 @@
 
 .happy-mobile-link-codes .happy-mobile-direct-pairing__verify-top {
     display: flex;
-    flex: 0 0 var(--happy-mobile-link-code);
+    flex: none;
     flex-direction: column;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
+    min-height: var(--happy-mobile-link-code);
 }
 
+/* The question on one line, a little past the code's column. */
 .happy-mobile-link-codes .happy-mobile-direct-pairing__instruction {
-    height: 36px;
+    width: max-content;
+    max-width: 360px;
 }
 
 /*
@@ -262,6 +281,8 @@
     .happy-mobile-direct-pairing__verify[data-phone-alone]
     > .happy-mobile-direct-pairing__progress {
     gap: 4px;
+    width: max-content;
+    max-width: 400px;
     margin-top: 0;
 }
 

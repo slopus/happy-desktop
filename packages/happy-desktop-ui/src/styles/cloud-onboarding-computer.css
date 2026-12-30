@@ -40,9 +40,9 @@
     gap: 6px;
 }
 
-/* The two systems' switch sits on the command's left edge. */
+/* The two systems' switch stands centred over the command. */
 .happy-computer-step__system {
-    align-self: flex-start;
+    align-self: center;
 }
 
 /* The command's field runs the column's full width, so every state is one box. */
@@ -51,6 +51,7 @@
 }
 
 .happy-computer-step__command-note {
+    text-align: center;
     color: color-mix(in srgb, currentColor 64%, transparent);
     font-size: 12px;
     line-height: 16px;
