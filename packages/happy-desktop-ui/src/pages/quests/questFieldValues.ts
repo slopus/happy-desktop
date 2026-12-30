@@ -13,7 +13,7 @@ import {
     type QuestNodeChange,
 } from "happy-desktop-state";
 import { formatList, formatNumber, formatPercent, t } from "happy-desktop-i18n";
-import { localDayStart, localShortDate } from "../../localTime";
+import { localDayStart, localLaneDate, localShortDate } from "../../localTime";
 import { questPeopleNames, questPersonName, type QuestHost } from "./questPresentation";
 
 /*
@@ -136,18 +136,19 @@ export const questFieldValueChange = (
               },
           };
 
-/** One value in words, as its component reads it. */
+/** One value in words, as its component reads it; `row` for a list's narrow lane. */
 export function questFieldScalarText(
     host: QuestHost,
     field: Pick<QuestFieldView, "component" | "options" | "valueType">,
     value: QuestFieldScalar,
+    place: "row" | "detail" = "detail",
 ): string {
     const option = field.options?.find((choice) => choice.value === String(value));
     if (option) return option.label;
     if (typeof value === "boolean") return value ? t().quests.field.yes : t().quests.field.no;
     if (typeof value === "number") {
         if (field.component === "date" || field.valueType === "timestamp")
-            return localShortDate(value, host.now, host.zone);
+            return (place === "row" ? localLaneDate : localShortDate)(value, host.now, host.zone);
         return field.component === "progress" ? formatPercent(value) : formatNumber(value);
     }
     if (typeof value === "string") return value;
@@ -159,7 +160,12 @@ export function questFieldScalarText(
 }
 
 /** A field's whole value in words; empty when it has none. */
-export function questFieldText(host: QuestHost, node: QuestNode, field: QuestFieldView): string {
+export function questFieldText(
+    host: QuestHost,
+    node: QuestNode,
+    field: QuestFieldView,
+    place: "row" | "detail" = "detail",
+): string {
     if (questFieldOfPeople(field)) {
         const actors = questFieldActors(node, field);
         return actors.every((actor) => actor.kind === "user")
@@ -171,7 +177,7 @@ export function questFieldText(host: QuestHost, node: QuestNode, field: QuestFie
     }
     return formatList(
         questFieldList(questFieldValueOf(node, field)).map((value) =>
-            questFieldScalarText(host, field, value),
+            questFieldScalarText(host, field, value, place),
         ),
         { type: "unit" },
     );

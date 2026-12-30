@@ -631,6 +631,7 @@ button.happy-quest-worker:focus-visible {
 }
 
 .happy-quest-spend__total > dd {
+    flex: none;
     margin: 0;
     color: var(--text);
     font-variant-numeric: tabular-nums;

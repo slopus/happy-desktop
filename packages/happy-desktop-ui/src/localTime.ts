@@ -76,6 +76,19 @@ export function localShortDate(at: number, now: number, zone: LocalTimeZone = {}
     ).format(at);
 }
 
+/** How near a day is for its month alone to name it, either way. */
+const YEARLESS_MS = 180 * 86_400_000;
+
+/** As short in a list's lane: "Jan 14" within half a year, "1/14/28" beyond, where the year is needed. */
+export function localLaneDate(at: number, now: number, zone: LocalTimeZone = {}): string {
+    return format(
+        zone,
+        Math.abs(at - now) < YEARLESS_MS
+            ? { month: "short", day: "numeric" }
+            : { dateStyle: "short" },
+    ).format(at);
+}
+
 /**
  * How long ago something happened, as a chat list tells it beside a name:
  * "now" within the minute, minutes and then hours for the past day, the short

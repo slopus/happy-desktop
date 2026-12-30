@@ -179,7 +179,9 @@ export function QuestFieldValueView(props: {
                     <Icon name="alert" size={12} />
                 </span>
             ) : null}
-            <span className="happy-quest-text__words">{questFieldText(host, node, field)}</span>
+            <span className="happy-quest-text__words">
+                {questFieldText(host, node, field, place)}
+            </span>
         </span>
     );
 }
