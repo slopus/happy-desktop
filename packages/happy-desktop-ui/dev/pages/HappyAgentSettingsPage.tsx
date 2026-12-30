@@ -1530,6 +1530,7 @@ export function HappyAgentSettingsBlueprintPage() {
                             providers={customProviders}
                         />
                         <HappyAgentCustomProviderDialog
+                            scope="team"
                             endpointImages
                             loading={false}
                             onClose={noop}
@@ -1565,7 +1566,7 @@ export function HappyAgentSettingsBlueprintPage() {
                             providers={[riverProviderRow, ...customProviders]}
                         />
                         <HappyAgentCustomProviderDialog
-                            endpointImages
+                            scope="private"
                             endpointModels={{ status: "loading" }}
                             prefill={{ baseUrl: riverBaseUrl, apiKey: "sk-river-demo" }}
                             loading={false}
@@ -1602,6 +1603,7 @@ export function HappyAgentSettingsBlueprintPage() {
                             providers={[riverProviderRow, ...customProviders]}
                         />
                         <HappyAgentCustomProviderDialog
+                            scope="team"
                             endpointImages
                             endpointModels={riverModels}
                             prefill={{ baseUrl: riverBaseUrl, apiKey: "sk-river-demo" }}
@@ -1639,6 +1641,7 @@ export function HappyAgentSettingsBlueprintPage() {
                             providers={[riverProviderRow, ...customProviders]}
                         />
                         <HappyAgentCustomProviderDialog
+                            scope="team"
                             endpointImages
                             endpointModels={riverModels}
                             onRemove={noop}
@@ -1678,6 +1681,7 @@ export function HappyAgentSettingsBlueprintPage() {
                             providers={[riverProviderRow, ...customProviders]}
                         />
                         <HappyAgentCustomProviderDialog
+                            scope="team"
                             endpointImages
                             endpointModels={riverModelsNotFound}
                             prefill={{ baseUrl: riverBaseUrl, apiKey: "sk-river-demo" }}
@@ -1742,6 +1746,7 @@ export function HappyAgentSettingsBlueprintPage() {
                             providers={customProviders}
                         />
                         <HappyAgentCustomProviderDialog
+                            scope="team"
                             endpointImages
                             error="`baseUrl` must be a public https URL such as https://llm.example.com/v1."
                             loading={false}

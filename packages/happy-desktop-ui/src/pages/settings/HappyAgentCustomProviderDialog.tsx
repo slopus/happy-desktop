@@ -92,7 +92,14 @@ export type HappyAgentCustomProviderEndpointModels =
 /** The most models one provider holds. */
 export const HAPPY_AGENT_CUSTOM_PROVIDER_MODEL_LIMIT = 64;
 
+function scopedTitle(scope: "private" | "team" | undefined, title: string): string {
+    if (!scope) return title;
+    const words = t().app.inference;
+    return `${scope === "private" ? words.personal : words.team} · ${title}`;
+}
+
 export interface HappyAgentCustomProviderDialogProps {
+    readonly scope?: "private" | "team";
     /** The provider being edited; absent while a new one is added. */
     readonly providerId?: string;
     /** What the server stores for the provider being edited, once read. */
@@ -152,7 +159,7 @@ export function HappyAgentCustomProviderDialog(props: HappyAgentCustomProviderDi
                     icon="globe"
                     onClose={close}
                     size="large"
-                    title={words.editProvider}
+                    title={scopedTitle(props.scope, words.editProvider)}
                 >
                     <Box
                         className="happy-agent-custom-provider__form"
@@ -281,11 +288,15 @@ function draftOf(
 }
 
 /** The values to send, or the first reason they can't be sent. */
-function valuesOf(draft: Draft, endpointImages: boolean): HappyAgentCustomProviderValues | string {
+function valuesOf(
+    draft: Draft,
+    endpointImages: boolean,
+    personal: boolean,
+): HappyAgentCustomProviderValues | string {
     const words = t().settingsGeneral.customProvider;
     const name = draft.name.trim();
     if (!name) return words.nameMissing;
-    if (!PROVIDER_ID.test(draft.providerId)) return words.idInvalid;
+    if (!personal && !PROVIDER_ID.test(draft.providerId)) return words.idInvalid;
     const baseUrl = draft.baseUrl.trim();
     if (!/^https:\/\/\S+$/u.test(baseUrl)) return words.urlInvalid;
     if (draft.models.length === 0) return words.modelsMissing;
@@ -328,6 +339,7 @@ function valuesOf(draft: Draft, endpointImages: boolean): HappyAgentCustomProvid
 function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps) {
     const [draft, setDraft] = useState<Draft>(() => draftOf(props.values, props.prefill));
     const editing = props.providerId !== undefined;
+    const personal = props.scope === "private";
     const busy = props.saving || props.removing;
     const words = t().settingsGeneral.customProvider;
     /* A custom Anthropic provider: a name, a URL and a key, and no models to list. */
@@ -354,7 +366,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                 props.onAnthropicAdd?.(name, baseUrl, draft.apiKey.trim(), draft.headers);
             return;
         }
-        const values = valuesOf(draft, props.endpointImages === true);
+        const values = valuesOf(draft, props.endpointImages === true, personal);
         if (typeof values === "string") setDraft({ ...draft, invalid: values });
         else props.onSave(values);
     };
@@ -412,13 +424,17 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
         Object.keys(
             HAPPY_AGENT_CUSTOM_PROVIDER_PROTOCOL_LABELS,
         ) as HappyAgentCustomProviderProtocolId[]
-    ).map((protocol) => ({
-        value: protocol,
-        label: protocolOffered(protocol)
-            ? HAPPY_AGENT_CUSTOM_PROVIDER_PROTOCOL_LABELS[protocol]
-            : words.notServed({ protocol: HAPPY_AGENT_CUSTOM_PROVIDER_PROTOCOL_LABELS[protocol] }),
-        disabled: !protocolOffered(protocol) && protocol !== props.values?.protocol,
-    }));
+    )
+        .filter((protocol) => !personal || protocolOffered(protocol))
+        .map((protocol) => ({
+            value: protocol,
+            label: protocolOffered(protocol)
+                ? HAPPY_AGENT_CUSTOM_PROVIDER_PROTOCOL_LABELS[protocol]
+                : words.notServed({
+                      protocol: HAPPY_AGENT_CUSTOM_PROVIDER_PROTOCOL_LABELS[protocol],
+                  }),
+            disabled: !protocolOffered(protocol) && protocol !== props.values?.protocol,
+        }));
     const footer = draft.confirmingRemove ? (
         <>
             <span className="happy-agent-custom-provider__confirm">
@@ -470,11 +486,12 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
             icon="globe"
             onClose={busy ? undefined : props.onClose}
             size="large"
-            title={
+            title={scopedTitle(
+                props.scope,
                 editing
                     ? words.editNamed({ name: props.values?.name ?? words.providerFallback })
-                    : words.addTitle
-            }
+                    : words.addTitle,
+            )}
         >
             <Box
                 className="happy-agent-custom-provider__form"
@@ -496,7 +513,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                         label={t().common.word.name}
                         onValueChange={(name) =>
                             update(
-                                draft.providerIdFollows
+                                !personal && draft.providerIdFollows
                                     ? { name, providerId: providerIdFrom(name) }
                                     : { name },
                             )
@@ -504,7 +521,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                         placeholder={words.namePlaceholder}
                         value={draft.name}
                     />
-                    {anthropic ? null : (
+                    {anthropic || personal ? null : (
                         <TextField
                             disabled={busy || editing}
                             fullWidth

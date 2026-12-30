@@ -109,6 +109,8 @@ export interface HappyAgentCloudSection {
     readonly columns: readonly HappyAgentCloudWindowId[];
     /** Why no accounts are listed, such as only managers seeing the team's. */
     readonly accountsHidden?: string;
+    /** A custom endpoint opens its model and account details. */
+    readonly endpoint?: { readonly description: string; onOpen(): void };
     /** A plugin-backed provider has team models in place of credentials. */
     readonly plugin?: {
         readonly models: readonly string[];
@@ -236,6 +238,7 @@ export function HappyAgentCloudAccounts(props: HappyAgentCloudAccountsProps) {
         (section) =>
             section.accounts.length > 0 ||
             section.accountsHidden !== undefined ||
+            section.endpoint !== undefined ||
             section.plugin !== undefined,
     );
     return (
@@ -384,7 +387,14 @@ function Section(props: {
                 )}
                 <span className="happy-agent-cloud-section__name">{section.name}</span>
             </span>
-            {section.plugin ? (
+            {section.endpoint ? (
+                <div className="happy-agent-cloud-accounts__empty">
+                    <span>{section.endpoint.description}</span>
+                    <Button size="small" variant="secondary" onClick={section.endpoint.onOpen}>
+                        {t().common.action.open}
+                    </Button>
+                </div>
+            ) : section.plugin ? (
                 <div className="happy-agent-cloud-accounts__empty">
                     <span>
                         {t().settingsAccess.cloudAccounts.pluginModels({

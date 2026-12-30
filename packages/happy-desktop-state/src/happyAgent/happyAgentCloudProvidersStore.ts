@@ -125,7 +125,11 @@ export interface HappyAgentCloudProviderAddError {
      * endpoint and key typed, held in memory only, to add it as a provider
      * of the team's own instead.
      */
-    readonly customProvider?: { readonly baseUrl: string; readonly apiKey: string };
+    readonly customProvider?: {
+        readonly scope: HappyAgentCloudScope;
+        readonly baseUrl: string;
+        readonly apiKey: string;
+    };
 }
 
 /**
@@ -479,7 +483,8 @@ export function happyAgentCloudProviderAddFlows(
         if (flow.kind === "chatgpt" && !signIns.has("codex")) return false;
         if (flow.kind === "claude" && !(flow.setupToken ? setupToken : signIns.has("claude")))
             return false;
-        if (happyAgentCloudProviderAddTeamOnly(flow) && !teamAllowed) return false;
+        if (happyAgentCloudProviderAddTeamOnly(flow) && (!teamAllowed || add?.to === "private"))
+            return false;
         return !anchor || happyAgentCloudProviderAddFlowTaken(anchor, flow);
     });
 }
@@ -537,7 +542,7 @@ export function happyAgentCloudProvidersStoreCreate(
         pluginProviders: [],
         pluginEditor: undefined,
         connections: [],
-        privateAllowed: true,
+        privateAllowed: false,
         teamAllowed: false,
         signIns: NO_SIGN_INS,
         browserSignIns: NO_SIGN_INS,
@@ -814,16 +819,15 @@ export function happyAgentCloudProvidersStoreCreate(
         );
     };
 
-    /** The scope asked for, where the reader may add to it and the flow may be kept. */
-    const scopeOf = (
-        to: HappyAgentCloudScope | undefined,
-        flow: HappyAgentCloudProviderAddFlow | undefined,
-    ): HappyAgentCloudScope => {
+    /** Never retarget a credential to a different audience if a permission changes. */
+    const scopeAllowed = (
+        scope: HappyAgentCloudScope,
+        flow: HappyAgentCloudProviderAddFlow,
+    ): boolean => {
         const { privateAllowed, teamAllowed } = store.getState();
-        if (flow && happyAgentCloudProviderAddTeamOnly(flow)) return "team";
-        if (to === "team" && teamAllowed) return "team";
-        if (!privateAllowed && teamAllowed) return "team";
-        return "private";
+        return scope === "team"
+            ? teamAllowed
+            : privateAllowed && !happyAgentCloudProviderAddTeamOnly(flow);
     };
 
     /** What the add dialog opens on: ChatGPT, by sign-in where the server offers it. */
@@ -878,7 +882,7 @@ export function happyAgentCloudProvidersStoreCreate(
             if (flow !== add.flow) addSet({ ...add, flow });
             return;
         }
-        const to = scopeOf(asked, flow);
+        const to = asked;
         const destination = destinationOf(wanted, flow, to);
         if (flow === add.flow && to === add.to && destination === add.destination) return;
         if (add.to !== to || flow !== add.flow) {
@@ -1202,6 +1206,7 @@ export function happyAgentCloudProvidersStoreCreate(
     ): void => {
         const add = store.getState().add;
         if (disposed || !add || add.phase !== "idle") return;
+        if (!scopeAllowed(add.to, add.flow)) return;
         // How it signs and what it adds matter only to an endpoint of its own.
         const endpoint =
             store.getState().endpoints && endpointTaken(add.flow) ? add.endpoint.trim() : "";
@@ -1247,6 +1252,7 @@ export function happyAgentCloudProvidersStoreCreate(
                         error,
                         endpoint !== "" && happyCloudCredentialCheckOf(error) === "endpoint_models"
                             ? {
+                                  scope: add.to,
                                   baseUrl: endpoint,
                                   apiKey: auth === "none" ? "" : secret.trim(),
                               }
@@ -1504,6 +1510,18 @@ export function happyAgentCloudProvidersStoreCreate(
         connectionsSubscribe: (listener) => subscribe(listener, false),
         addOpen(options) {
             if (disposed) return;
+            if (
+                options?.to === "private" &&
+                options.flow &&
+                happyAgentCloudProviderAddTeamOnly(options.flow)
+            )
+                return;
+            if (
+                options?.to &&
+                permissionsLanded &&
+                !scopeAllowed(options.to, options.flow ?? flowDefault())
+            )
+                return;
             signInAbandon();
             createdAbandon();
             addAsked =
@@ -1511,7 +1529,12 @@ export function happyAgentCloudProvidersStoreCreate(
                     ? options
                     : undefined;
             const flow = flowOffered(options?.flow ?? flowDefault());
-            const to = scopeOf(options?.to, flow);
+            const to =
+                options?.to ??
+                (happyAgentCloudProviderAddTeamOnly(flow) ||
+                (!store.getState().privateAllowed && store.getState().teamAllowed)
+                    ? "team"
+                    : "private");
             addSet({
                 flow,
                 to,
@@ -1597,6 +1620,7 @@ export function happyAgentCloudProvidersStoreCreate(
         addFlowSelect(flow) {
             const add = store.getState().add;
             if (disposed || !add || add.phase === "busy") return;
+            if (!scopeAllowed(add.to, flow)) return;
             addAsked = undefined;
             signInAbandon();
             const offered = flowOffered(flow);
@@ -1604,7 +1628,7 @@ export function happyAgentCloudProvidersStoreCreate(
                 addSet({ ...addFresh(add), flow: offered });
                 return;
             }
-            const to = scopeOf(add.to, offered);
+            const to = add.to;
             addSet({
                 ...addFresh(add),
                 flow: offered,
@@ -1621,7 +1645,8 @@ export function happyAgentCloudProvidersStoreCreate(
         addScopeUpdate(to) {
             const add = store.getState().add;
             if (disposed || !add || add.anchor || add.phase !== "idle") return;
-            const scope = scopeOf(to, add.flow);
+            if (!scopeAllowed(to, add.flow)) return;
+            const scope = to;
             addAsked = undefined;
             if (scope === add.to) return;
             addSet({
@@ -1728,7 +1753,8 @@ export function happyAgentCloudProvidersStoreCreate(
         signInStart(options) {
             const add = store.getState().add;
             const cli = add ? signInCliOf(add.flow) : undefined;
-            if (disposed || !add || !cli || add.phase !== "idle") return;
+            if (disposed || !add || !cli || add.phase !== "idle" || !scopeAllowed(add.to, add.flow))
+                return;
             if (add.destination.kind === "new" && add.destination.name.trim() === "") return;
             signInTimerCancel();
             listenerClose();

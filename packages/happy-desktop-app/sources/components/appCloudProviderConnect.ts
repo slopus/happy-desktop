@@ -5,6 +5,7 @@ import {
 } from "happy-desktop-state";
 import type {
     HappyAgentCloudCredential,
+    HappyAgentCloudScope,
     HappyAgentInferenceDiscoveryItem,
     HappyAgentInferenceDiscoveryOrigin,
     HappyAgentInferenceDiscoveryStore,
@@ -503,7 +504,7 @@ export function appCloudProviderRows(
     providers: HappyAgentCloudProvidersSnapshot | undefined,
     store: HappyAgentCloudProvidersStore | undefined,
     custom: HappyAgentProvidersSnapshot | undefined,
-    customCreate: (() => void) | undefined,
+    create: ((scope: HappyAgentCloudScope) => void) | undefined,
     to: "team" | "private" = providers?.teamAllowed ? "team" : "private",
     /**
      * Onboarding's AI gate: the providers whose credential has passed a real
@@ -527,6 +528,9 @@ export function appCloudProviderRows(
     },
 ): readonly CloudOnboardingProviderRow[] {
     const connections = providers?.connections ?? [];
+    const allowed = to === "private" ? providers?.privateAllowed : providers?.teamAllowed;
+    const customCreate =
+        allowed && custom?.customScopes[to] && create ? () => create(to) : undefined;
     const row = (provider: CloudOnboardingProviderDialogProvider): CloudOnboardingProviderRow => {
         const vendors = ROW_VENDORS[provider];
         const accounts: CloudOnboardingProviderAccount[] = [];
@@ -534,6 +538,7 @@ export function appCloudProviderRows(
         let unverified = false;
         const works = (vendor: string) => verified?.signedIn?.includes(vendor) ?? true;
         for (const connection of connections) {
+            if (!verified && connection.scope !== to) continue;
             const label = happyAgentCloudConnectionName(connection);
             const detail =
                 connection.scope === "private" ? t().app.providers.private : t().app.providers.team;
@@ -583,7 +588,7 @@ export function appCloudProviderRows(
                     ? { offer: t().app.providers.checking, checking: true as const }
                     : { offer: t().app.providers.accountBroken }
                 : {}),
-            ...(store && providers && (provider !== "bedrock" || providers.teamAllowed)
+            ...(store && providers && allowed && (provider !== "bedrock" || to === "team")
                 ? {
                       onOpen: () => {
                           const apart = provider === "chatgpt" ? verified?.chatGpt : undefined;
@@ -622,20 +627,24 @@ export function appCloudProviderRows(
                   )
             : []),
         row("xai"),
-        ...(providers?.teamAllowed || bedrock.accounts.length > 0 ? [bedrock] : []),
+        ...((to === "team" && providers?.teamAllowed) || (verified && bedrock.accounts.length > 0)
+            ? [bedrock]
+            : []),
         ...(verified
-            ? providers?.teamAllowed
+            ? customCreate || custom?.providers.some((entry) => entry.custom)
                 ? [customRowVerified(custom, customCreate, verified)]
                 : []
-            : [
-                  {
-                      id: "custom" as const,
-                      accounts: (custom?.providers ?? [])
-                          .filter((provider) => provider.custom)
-                          .map(({ id, name }) => ({ id, label: name ?? id })),
-                      ...(customCreate ? { onOpen: customCreate } : {}),
-                  },
-              ]),
+            : customCreate
+              ? [
+                    {
+                        id: "custom" as const,
+                        accounts: (custom?.providers ?? [])
+                            .filter((provider) => provider.custom?.scope === to)
+                            .map(({ id, name }) => ({ id, label: name ?? id })),
+                        onOpen: customCreate,
+                    },
+                ]
+              : []),
     ];
 }
 
@@ -658,11 +667,20 @@ function customRowVerified(
     if (working.length > 0)
         return {
             id: "custom",
-            accounts: working.map(({ id, name }) => ({ id, label: name ?? id })),
+            accounts: working.map(({ id, name, custom }) => ({
+                id,
+                label: name ?? id,
+                detail:
+                    custom?.scope === "private"
+                        ? t().app.inference.personal
+                        : t().app.inference.team,
+            })),
             ...(customCreate ? { onOpen: customCreate } : {}),
         };
     const checking = own.some((provider) => checks?.get(provider.id) === "checking");
-    const broken = own[0];
+    const broken = own.find(
+        (provider) => provider.custom && custom?.customScopes[provider.custom.scope],
+    );
     const edit = verified.customEdit;
     return {
         id: "custom",
@@ -779,25 +797,36 @@ export function appCloudProviderDialogProps(
 
 /**
  * Adds an endpoint that speaks Anthropic's API as an Anthropic provider of its
- * own name, from the dialog of the team's own providers: that dialog closes,
- * and the key form takes over with what was typed. Absent where the server
- * takes no endpoints or the reader may not add for the team.
+ * own name. It keeps the custom editor's destination through the handoff.
  */
 export function appAnthropicEndpointAdd(
     providers: HappyAgentCloudProvidersSnapshot | undefined,
     store: HappyAgentCloudProvidersStore | undefined,
+    scope: HappyAgentCloudScope | undefined,
     close: () => void,
 ): HappyAgentCustomProviderDialogProps["onAnthropicAdd"] {
-    if (!store || !providers?.endpoints || !providers.teamAllowed) return undefined;
+    if (!store || !scope) return undefined;
+    const allowed = (snapshot: HappyAgentCloudProvidersSnapshot) =>
+        snapshot.endpoints &&
+        (scope === "private" ? snapshot.privateAllowed : snapshot.teamAllowed);
+    if (!providers || !allowed(providers)) return undefined;
     return (name, baseUrl, apiKey, headers) => {
+        if (!allowed(store.get())) return;
         close();
-        store.addOpen({ flow: { kind: "apiKey", vendor: "anthropic" }, to: "team" });
+        store.addOpen({ flow: { kind: "apiKey", vendor: "anthropic" }, to: scope });
         store.addDestinationNewSelect();
         store.addDestinationNameUpdate(name);
         store.addEndpointUpdate(baseUrl);
         store.addHeadersUpdate(headers);
         // The key is the endpoint's: without its address it would go to Anthropic.
-        if (store.get().add?.endpoint === baseUrl) store.apiKeySubmit(apiKey);
+        const add = store.get().add;
+        if (
+            add?.to === scope &&
+            add.destination.kind === "new" &&
+            add.destination.name === name &&
+            add.endpoint === baseUrl
+        )
+            store.apiKeySubmit(apiKey);
     };
 }
 
