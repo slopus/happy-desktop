@@ -7,7 +7,6 @@ import type {
 } from "happy-desktop-state";
 import { t } from "happy-desktop-i18n";
 import type { ReactNode } from "react";
-import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import { EmptyState } from "../../EmptyState";
 import { Icon, type IconName } from "../../Icon";
@@ -16,6 +15,7 @@ import { Spinner } from "../../Spinner";
 import { QuestAuthorLine, QuestNodeLink, QuestTime } from "./QuestContent";
 import { QuestOlder, type QuestArtifactPick } from "./QuestFeed";
 import { QuestPane } from "./QuestNodeView";
+import { QuestNotice } from "./QuestNoticeStack";
 import { questNodeTitle, type QuestHost } from "./questPresentation";
 
 /** What the list does to its store; the store itself fits. */
@@ -72,15 +72,17 @@ export function QuestArtifacts(props: {
                     </PopoverButton>
                 ) : undefined
             }
+            notice={
+                failure ? (
+                    <QuestNotice onDismiss={actions.failureDismiss} tone="danger">
+                        {words.changeUndone({
+                            title: failure.title,
+                            reason: failure.error.message,
+                        })}
+                    </QuestNotice>
+                ) : null
+            }
         >
-            {failure ? (
-                <Banner icon="alert" onDismiss={actions.failureDismiss} tone="danger">
-                    {words.changeUndone({
-                        title: failure.title,
-                        reason: failure.error.message,
-                    })}
-                </Banner>
-            ) : null}
             {none ? (
                 artifacts.error ? (
                     <EmptyState

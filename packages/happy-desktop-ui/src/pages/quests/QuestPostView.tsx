@@ -10,7 +10,6 @@ import type {
 } from "happy-desktop-state";
 import { t } from "happy-desktop-i18n";
 import { useState, type ReactNode } from "react";
-import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import { EmptyState } from "../../EmptyState";
 import { Icon } from "../../Icon";
@@ -26,6 +25,7 @@ import {
     QuestNodeLink,
     QuestTime,
 } from "./QuestContent";
+import { QuestNotice } from "./QuestNoticeStack";
 import { QuestPane } from "./QuestNodeView";
 import type { QuestHost } from "./questPresentation";
 import { QuestSendingNotice } from "./QuestSendingNotice";
@@ -112,13 +112,17 @@ export function QuestPostView(props: {
     };
     const editing = snapshot.editing?.commentId === null ? snapshot.editing : null;
     return (
-        <QuestPane data-testid="quest-post">
-            <article className="happy-quest-post">
-                {snapshot.failure ? (
-                    <Banner icon="alert" onDismiss={actions.failureDismiss} tone="danger">
+        <QuestPane
+            data-testid="quest-post"
+            notice={
+                snapshot.failure ? (
+                    <QuestNotice onDismiss={actions.failureDismiss} tone="danger">
                         {words.changeUndone({ reason: snapshot.failure.message })}
-                    </Banner>
-                ) : null}
+                    </QuestNotice>
+                ) : null
+            }
+        >
+            <article className="happy-quest-post">
                 <header className="happy-quest-post__head">
                     <div className="happy-quest-post__line">
                         <QuestAuthorFace author={post.by} host={host} />

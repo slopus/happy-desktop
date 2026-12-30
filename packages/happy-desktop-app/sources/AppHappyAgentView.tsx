@@ -668,6 +668,7 @@ import {
     type CommandPaletteSettingRow,
     type CommandPaletteTab,
 } from "./commandPaletteResults";
+import { documentPersonTone } from "./documentPersonTone";
 import { openExternalLink } from "./externalLink";
 import { happyNetworkPortalSignInOpen } from "./happyNetworkBrowser";
 import {
@@ -4336,9 +4337,6 @@ function happyAgentTaskCreateSupported(happyAgent: AppHappyAgentEntry): boolean 
     return happyAgentVersionAtLeast(happyAgent.version, HAPPY_AGENT_TASK_CREATE_VERSION);
 }
 
-/** The tones a person's caret can wear in a shared document. */
-const PERSON_TONES = ["violet", "ember", "mint", "ocean", "rose", "amber"] as const;
-
 /**
  * The reader as everyone else in a shared document sees their caret: their
  * name, and a tone fixed by who they are, so it is the same in every document
@@ -4347,11 +4345,9 @@ const PERSON_TONES = ["violet", "ember", "mint", "ocean", "rose", "amber"] as co
 export function documentUserOf(catalog: HappyAgentSurfaceCatalogSnapshot): DocumentEditorUser {
     const userId = catalog.viewer?.userId ?? null;
     const person = userId === null ? catalog.profile : catalog.users.get(userId);
-    let hash = 0;
-    for (const character of userId ?? "") hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
     return {
         name: person?.name ?? t().app.who.someone,
-        tone: PERSON_TONES[hash % PERSON_TONES.length]!,
+        tone: documentPersonTone(userId),
     };
 }
 

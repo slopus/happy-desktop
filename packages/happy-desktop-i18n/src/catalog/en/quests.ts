@@ -314,6 +314,7 @@ export default source({
         }),
         toneOf: "Color of {label}: {tone}",
         category: "Counts as",
+        onlyStatus: "The only status that counts as “{category}”, and one is needed.",
         options: "Choices",
         addOption: "Add choice",
         addField: "Add field",

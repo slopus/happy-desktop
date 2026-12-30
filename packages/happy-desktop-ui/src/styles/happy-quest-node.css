@@ -7,6 +7,7 @@
 
 .happy-quest-node {
     --happy-quest-inset: 28px;
+    position: relative;
     display: flex;
     flex: 1 1 0%;
     flex-direction: column;
@@ -89,14 +90,6 @@
     line-height: 18px;
 }
 
-.happy-quest-node__notices {
-    display: flex;
-    flex: none;
-    flex-direction: column;
-    gap: 8px;
-    padding: 0 var(--happy-quest-inset) 12px;
-}
-
 .happy-quest-node__panel {
     container: happy-quest-panel / inline-size;
     display: flex;
@@ -126,6 +119,15 @@
 
 .happy-quest-pane__add {
     margin-left: auto;
+}
+
+.happy-quest-pane__body {
+    position: relative;
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
 }
 
 .happy-quest-pane__content {
@@ -776,10 +778,16 @@ button.happy-quest-worker:focus-visible {
 
 /* ---- View settings ------------------------------------------------------- */
 
-.happy-quest-settings__about {
+.happy-quest-settings__about,
+.happy-quest-settings__kept {
     max-width: 560px;
     margin: 0;
     color: var(--text-secondary);
+}
+
+.happy-quest-settings__kept {
+    font-size: 12px;
+    line-height: 16px;
 }
 
 .happy-quest-settings__section {
@@ -950,6 +958,7 @@ button.happy-quest-worker:focus-visible {
 /* ---- What is in it ------------------------------------------------------- */
 
 .happy-quest-children {
+    position: relative;
     display: flex;
     flex: 1 1 0%;
     flex-direction: column;

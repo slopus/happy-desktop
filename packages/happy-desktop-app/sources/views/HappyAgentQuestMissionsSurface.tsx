@@ -60,6 +60,7 @@ import {
 } from "../messageReferences";
 import type { HappyAgentQuestPlace } from "../navigation/happyAgentRoute";
 import { AppChannelNamesContext } from "../sharesContext";
+import { documentPersonTone } from "../documentPersonTone";
 import { HappyAgentDocumentSurface } from "./HappyAgentCollaborativeEditors";
 
 /*
@@ -464,9 +465,10 @@ interface PartProps {
     readonly onSectionChange: (section: QuestSection) => void;
 }
 
-function NodeDocument(props: { window: QuestWindow; documentId: string }) {
-    const { documentId, window } = props;
+function NodeDocument(props: { window: QuestWindow; host: QuestHost; documentId: string }) {
+    const { documentId, host, window } = props;
     const contents = window.session.taskContents?.();
+    const viewer = host.viewerId === null ? undefined : host.person(host.viewerId);
     if (!contents) return null;
     return (
         <HappyAgentDocumentSurface
@@ -477,13 +479,18 @@ function NodeDocument(props: { window: QuestWindow; documentId: string }) {
                 parseHappyUrl(url) ? questLinkOpen(window, url) : window.onWebOpen(url, "browser")
             }
             store={contents.document(documentId)}
-            user={window.user}
+            // Whoever is in quests is known by name before a Surface has said who reads.
+            user={
+                viewer === undefined
+                    ? window.user
+                    : { name: viewer.name, tone: documentPersonTone(host.viewerId) }
+            }
         />
     );
 }
 
 function Overview(props: PartProps) {
-    const { detail, window } = props;
+    const { detail, host, window } = props;
     const { missions } = window;
     const { node } = detail;
     const spend = missions.spend(node.questId);
@@ -499,7 +506,7 @@ function Overview(props: PartProps) {
             detail={detail}
             document={
                 detail.documentId === null ? null : (
-                    <NodeDocument documentId={detail.documentId} window={window} />
+                    <NodeDocument documentId={detail.documentId} host={host} window={window} />
                 )
             }
             {...(entityPicker ? { entityPicker } : {})}
@@ -622,7 +629,7 @@ function useHandbookTitle(window: QuestWindow, itemId: string | null): string | 
 }
 
 function Workflow(props: PartProps) {
-    const { detail, window } = props;
+    const { detail, host, window } = props;
     const store = window.missions.node(detail.node.id);
     const node = useStore(store);
     const { workflowItemId } = useStore(window.missions.view(null));
@@ -635,7 +642,11 @@ function Workflow(props: PartProps) {
                 ? {}
                 : {
                       document: (
-                          <NodeDocument documentId={detail.workflowDocumentId} window={window} />
+                          <NodeDocument
+                              documentId={detail.workflowDocumentId}
+                              host={host}
+                              window={window}
+                          />
                       ),
                   })}
             failure={node.workflowFailure}

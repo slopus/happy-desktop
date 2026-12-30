@@ -32,20 +32,20 @@ const LANE_MORE = 28;
 /** The button in it, which the row's own inset follows. */
 const LANE_ACT = 24;
 /** The fold, the mark, and the row's own insets and gaps. */
-const ROW_CHROME = 8 + 20 + 4 + 20 + 8 + 8;
+const ROW_CHROME = 8 + 20 + 4 + 20 + 8;
 const STATUS_GLYPH = 28;
 
 /** The least room a title keeps before a lane gives way to it. */
-const titleLeast = (width: number): number => (width >= 720 ? 180 : width >= 480 ? 140 : 96);
+const titleLeast = (width: number): number => (width >= 720 ? 160 : width >= 480 ? 140 : 96);
 
 function laneWidth(field: QuestFieldView): number {
-    if (field.predicate === QUEST_PREDICATE_STATUS) return 116;
+    if (field.predicate === QUEST_PREDICATE_STATUS) return 108;
     // One face, or as many as stand over each other.
     if (questFieldOfPeople(field)) return field.many ? 56 : 44;
-    if (field.options) return 80;
+    if (field.options) return 76;
     switch (field.component) {
         case "badge":
-            return 80;
+            return 76;
         case "date":
             return 84;
         case "number":
@@ -179,10 +179,15 @@ export function questRowLanes(
     const room =
         width -
         ROW_CHROME -
-        shape.depth * QUEST_ROW_INDENT -
+        // The deepest stands in the most; one with a level under it has a second act, that adds to it.
+        (shape.progress
+            ? Math.max(
+                  shape.depth * QUEST_ROW_INDENT,
+                  (shape.depth - 1) * QUEST_ROW_INDENT + LANE_MORE + LANE_GAP,
+              )
+            : 0) -
         titleLeast(width) -
-        // One with a level under it has a second act, that adds to it.
-        (LANE_MORE + LANE_GAP) * (shape.progress ? 2 : 1);
+        (LANE_MORE + LANE_GAP);
     const used = (): number =>
         lanes.reduce((sum, lane) => sum + lane.width + LANE_GAP, 0) +
         (progress === "none"
@@ -214,8 +219,9 @@ export interface QuestTreeHead {
     readonly after: number;
 }
 
+/** One name for all kinds, or each of theirs where a view calls them differently. */
 const laneName = (lane: QuestRowLane): string =>
-    KINDS.map((kind) => lane.fields[kind]?.label).find((label) => label !== undefined) ?? "";
+    [...new Set(KINDS.flatMap((kind) => lane.fields[kind]?.label ?? []))].join(" / ");
 
 /** How far the lane at `index` ends from the end of the row. */
 const laneAfter = (lanes: QuestRowLanes, index: number): number =>

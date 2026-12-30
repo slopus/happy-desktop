@@ -4,6 +4,7 @@
  */
 
 .happy-quests-page {
+    position: relative;
     display: flex;
     flex: 1 1 0%;
     flex-direction: column;
@@ -114,4 +115,48 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+/* ---- Notices -------------------------------------------------------------- */
+
+/* Over the foot of what they are about, which keeps its place under them. */
+.happy-quest-notices {
+    position: absolute;
+    right: 0;
+    bottom: 12px;
+    left: 0;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 0 16px;
+    pointer-events: none;
+}
+
+/* The tint of a banner lets what is behind it through, so it stands on a ground of its own. */
+.happy-quest-notices__one {
+    display: flex;
+    flex-direction: column;
+    max-width: min(100%, 640px);
+    border-radius: var(--happy-radius-md);
+    background: var(--surface-high);
+    box-shadow: 0 2px 12px var(--shadow-color);
+    pointer-events: auto;
+}
+
+/* What is said of the whole node stands under what is said of its part. */
+.happy-quest-node:has(> .happy-quest-notices)
+    :is(.happy-quest-pane__body, .happy-quest-children)
+    > .happy-quest-notices {
+    bottom: 76px;
+}
+
+/* The last row and the last line can be read clear of them. */
+.happy-quests-page:has(> .happy-quest-notices) .happy-quest-tree__content,
+.happy-quest-children:has(> .happy-quest-notices) .happy-quest-tree__content,
+.happy-quest-node:has(> .happy-quest-notices) .happy-quest-tree__content,
+.happy-quest-node:has(> .happy-quest-notices) .happy-quest-pane__content,
+.happy-quest-pane__body:has(> .happy-quest-notices) .happy-quest-pane__content {
+    padding-bottom: 96px;
 }

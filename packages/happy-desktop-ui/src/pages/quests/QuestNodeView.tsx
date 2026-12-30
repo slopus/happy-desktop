@@ -2,6 +2,7 @@ import type { QuestNodeDetail, QuestSection } from "happy-desktop-state";
 import { formatNumber, t } from "happy-desktop-i18n";
 import { useId, type KeyboardEvent, type ReactNode } from "react";
 import { ScrollArea } from "../../Scrollbar";
+import { QuestNoticeStack } from "./QuestNoticeStack";
 import { questSectionLabel, questSectionOf, questSectionsOf } from "./questSections";
 
 /** How many things a part holds, where a number says something. */
@@ -121,9 +122,6 @@ export function QuestNodeView(props: QuestNodeViewProps) {
                     );
                 })}
             </div>
-            {props.notices ? (
-                <div className="happy-quest-node__notices">{props.notices}</div>
-            ) : null}
             <div
                 aria-labelledby={`${id}-${shown}`}
                 className="happy-quest-node__panel"
@@ -132,6 +130,7 @@ export function QuestNodeView(props: QuestNodeViewProps) {
             >
                 {props.children}
             </div>
+            {props.notices}
         </div>
     );
 }
@@ -141,19 +140,24 @@ export function QuestPane(props: {
     children: ReactNode;
     /** Drawn over the content and held while it scrolls. */
     header?: ReactNode;
+    /** Laid over the foot of the content. */
+    notice?: ReactNode;
     className?: string;
     "data-testid"?: string;
 }) {
     return (
         <>
             {props.header ? <div className="happy-quest-pane__header">{props.header}</div> : null}
-            <ScrollArea
-                className={["happy-quest-pane", props.className].filter(Boolean).join(" ")}
-                data-happy-desktop-ui="quest-pane"
-                data-testid={props["data-testid"]}
-            >
-                <div className="happy-quest-pane__content">{props.children}</div>
-            </ScrollArea>
+            <div className="happy-quest-pane__body">
+                <ScrollArea
+                    className={["happy-quest-pane", props.className].filter(Boolean).join(" ")}
+                    data-happy-desktop-ui="quest-pane"
+                    data-testid={props["data-testid"]}
+                >
+                    <div className="happy-quest-pane__content">{props.children}</div>
+                </ScrollArea>
+                {props.notice ? <QuestNoticeStack>{props.notice}</QuestNoticeStack> : null}
+            </div>
         </>
     );
 }

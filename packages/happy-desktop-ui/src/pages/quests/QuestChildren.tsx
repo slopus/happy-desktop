@@ -86,21 +86,20 @@ export function QuestChildren(props: {
                     entityPicker={props.entityPicker}
                     host={host}
                     label={words.kinds({ kind })}
-                    leading={
-                        <QuestNotices
-                            error={tree.error?.message}
-                            failures={tree.failures}
-                            offline={tree.offline}
-                            onDismiss={actions.failureDismiss}
-                            onRetry={actions.treeRetry}
-                        />
-                    }
                     onLinkCopy={props.onLinkCopy}
                     onOpen={props.onOpen}
                     openId={props.openId ?? null}
                     tree={tree}
                 />
             )}
+            <QuestNotices
+                error={none ? undefined : tree.error?.message}
+                failures={tree.failures}
+                // Its page says so, for this and all else on it.
+                offline={false}
+                onDismiss={actions.failureDismiss}
+                onRetry={actions.treeRetry}
+            />
         </div>
     );
 }

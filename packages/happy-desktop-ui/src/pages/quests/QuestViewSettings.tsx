@@ -13,7 +13,6 @@ import {
 } from "happy-desktop-state";
 import { t } from "happy-desktop-i18n";
 import { useState, type ReactNode } from "react";
-import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import { Checkbox } from "../../Checkbox";
 import { EmptyState } from "../../EmptyState";
@@ -23,6 +22,7 @@ import { SegmentedControl } from "../../SegmentedControl";
 import { Select } from "../../Select";
 import { Switch } from "../../Switch";
 import { TextField } from "../../TextField";
+import { QuestNotice } from "./QuestNoticeStack";
 import { QuestPane } from "./QuestNodeView";
 import { QuestStatusGlyph } from "./questPresentation";
 
@@ -53,6 +53,8 @@ const KINDS: Record<QuestViewLayer, readonly QuestNodeKind[]> = {
     mission: ["mission", "task"],
 };
 const TONES: readonly QuestTone[] = ["neutral", "info", "success", "warning", "danger"];
+/** Work needs a place to start, one to be in and one to end: each kind keeps a status of these. */
+const KEPT: readonly QuestStatusCategory[] = ["todo", "active", "done"];
 const CATEGORIES: readonly QuestStatusCategory[] = [
     "todo",
     "active",
@@ -74,11 +76,10 @@ export function QuestViewSettings(props: {
     predicatePicker?: (pick: QuestPredicatePick) => ReactNode;
     /** The team's workflow page; its layer alone has one. */
     workflowPage?: QuestWorkflowPage;
-    defaultKind?: QuestNodeKind;
 }) {
     const { actions, layer, settings } = props;
     const kinds = KINDS[layer];
-    const [chosen, setChosen] = useState<QuestNodeKind>(props.defaultKind ?? "task");
+    const [chosen, setChosen] = useState<QuestNodeKind>(layer === "mission" ? "mission" : "quest");
     const [confirming, setConfirming] = useState(false);
     const kind = kinds.includes(chosen) ? chosen : "task";
     const words = t().quests.view;
@@ -126,12 +127,14 @@ export function QuestViewSettings(props: {
                     value={kind}
                 />
             }
+            notice={
+                settings.failure ? (
+                    <QuestNotice onDismiss={actions.failureDismiss} tone="danger">
+                        {words.changeUndone({ reason: settings.failure.message })}
+                    </QuestNotice>
+                ) : null
+            }
         >
-            {settings.failure ? (
-                <Banner icon="alert" onDismiss={actions.failureDismiss} tone="danger">
-                    {words.changeUndone({ reason: settings.failure.message })}
-                </Banner>
-            ) : null}
             <p className="happy-quest-settings__about">
                 {layer === "team"
                     ? words.teamDescription
@@ -220,6 +223,16 @@ export function QuestViewSettings(props: {
                             }
                             onPatch={(patch) => actions.statusPatch(kind, status.id, patch)}
                             own={own.statuses.has(status.id)}
+                            only={
+                                status.enabled &&
+                                KEPT.includes(status.category) &&
+                                !statuses.some(
+                                    (other) =>
+                                        other !== status &&
+                                        other.enabled &&
+                                        other.category === status.category,
+                                )
+                            }
                             place={placeOf(index, statuses.length)}
                             status={status}
                         />
@@ -283,6 +296,8 @@ function SettingRow(props: {
     label: string;
     enabled: boolean;
     onEnabledChange?: (enabled: boolean) => void;
+    /** Why it stays on. */
+    kept?: string;
     own: boolean;
     place: Place;
     onMove: (by: -1 | 1) => void;
@@ -308,7 +323,11 @@ function SettingRow(props: {
         );
     };
     return (
-        <li className="happy-quest-setting" data-off={props.enabled ? undefined : ""}>
+        <li
+            className="happy-quest-setting"
+            data-off={props.enabled ? undefined : ""}
+            title={props.kept}
+        >
             <Switch
                 aria-label={words.show({ label })}
                 checked={props.enabled}
@@ -599,6 +618,8 @@ const categoryOf = (value: string): QuestStatusCategory | undefined =>
 
 function QuestStatusSetting(props: {
     status: QuestStatusView;
+    /** The only one that counts as what every kind of node needs. */
+    only: boolean;
     own: boolean;
     place: Place;
     onMove: (by: -1 | 1) => void;
@@ -606,9 +627,11 @@ function QuestStatusSetting(props: {
 }) {
     const { onPatch, status } = props;
     const words = t().quests.view;
+    const category = t().quests.category({ category: status.category });
+    const kept = props.only ? words.onlyStatus({ category }) : undefined;
     return (
         <SettingRow
-            detail={t().quests.category({ category: status.category })}
+            detail={category}
             editor={
                 <SettingEditor>
                     <NameField
@@ -617,16 +640,18 @@ function QuestStatusSetting(props: {
                         value={status.label}
                     />
                     <Select
+                        disabled={props.only}
                         fullWidth
                         label={words.category}
                         onValueChange={(value) => {
-                            const category = categoryOf(value);
-                            if (category) onPatch({ category });
+                            const chosen = categoryOf(value);
+                            if (chosen) onPatch({ category: chosen });
                         }}
                         options={categoryOptions()}
                         size="small"
                         value={status.category}
                     />
+                    {kept ? <p className="happy-quest-settings__kept">{kept}</p> : null}
                     <ToneChoice
                         label={words.tone}
                         onChange={(tone) => onPatch({ tone })}
@@ -638,7 +663,8 @@ function QuestStatusSetting(props: {
             enabled={status.enabled}
             label={status.label}
             mark={<QuestStatusGlyph category={status.category} tone={status.tone} />}
-            onEnabledChange={(enabled) => onPatch({ enabled })}
+            kept={kept}
+            onEnabledChange={props.only ? undefined : (enabled) => onPatch({ enabled })}
             onMove={props.onMove}
             own={props.own}
             place={props.place}

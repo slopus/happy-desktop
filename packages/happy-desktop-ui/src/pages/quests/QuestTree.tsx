@@ -93,8 +93,6 @@ export interface QuestTreeProps {
     readonly onOpen: (node: QuestNode) => void;
     readonly onLinkCopy: (node: QuestNode) => void;
     readonly entityPicker?: (pick: QuestEntityPick) => ReactNode;
-    /** Above the rows, in the same scrolled column. */
-    readonly leading?: ReactNode;
     /** On the page's reading column, or as wide as what holds it. */
     readonly column?: "page" | "fill";
     readonly "data-testid"?: string;
@@ -437,7 +435,6 @@ export function QuestTree(props: QuestTreeProps) {
                 handlers={handlers}
                 host={host}
                 label={props.label}
-                leading={props.leading}
                 onOpen={props.onOpen}
                 openId={props.openId ?? null}
                 renaming={tree.renaming}
@@ -619,14 +616,12 @@ function QuestTreeList(props: {
     openId: string | null;
     onOpen: (node: QuestNode) => void;
     entityPicker: ((pick: QuestEntityPick) => ReactNode) | undefined;
-    leading: ReactNode;
     "data-testid": string | undefined;
 }) {
     const { actions, handlers } = props;
     const scroller = useRef<HTMLDivElement>(null);
     const list = useRef<HTMLDivElement | null>(null);
     const [width, setWidth] = useState(0);
-    const [leadHeight, setLeadHeight] = useState(0);
     /** The row the keyboard was last on, and where, for when it leaves the tree. */
     const [focused, setFocused] = useState<{ readonly key: string; readonly index: number }>();
     const [dragging, setDragging] = useState<QuestDragging>();
@@ -664,7 +659,6 @@ function QuestTreeList(props: {
     const activeKey = rows[activeIndex]?.key;
     const shape: QuestTreeShape = questTreeShape(rows);
     const headHeight = questTreeHeaded(rows, shape, width) ? QUEST_HEAD_HEIGHT : 0;
-    const rowsTop = leadHeight + headHeight;
     const createIndex = props.creating ? rows.findIndex((row) => row.type === "create") : -1;
 
     // TanStack Virtual deliberately owns mutable measurement functions. Keep
@@ -686,7 +680,7 @@ function QuestTreeList(props: {
                 if (index >= 0) drawn.add(index);
             return [...drawn].sort((left, right) => left - right);
         },
-        scrollMargin: rowsTop,
+        scrollMargin: headHeight,
         scrollPaddingStart: headHeight,
         useFlushSync: false,
     });
@@ -733,18 +727,6 @@ function QuestTreeList(props: {
         observer.observe(element);
         return () => observer.disconnect();
     }, []);
-    const leadAttach = useCallback((element: HTMLDivElement | null) => {
-        if (!element) return undefined;
-        const read = (): void => setLeadHeight(element.offsetHeight);
-        read();
-        const observer = new ResizeObserver(read);
-        observer.observe(element);
-        return () => {
-            observer.disconnect();
-            setLeadHeight(0);
-        };
-    }, []);
-
     // eslint-disable-next-line happy-react/no-layout-effect -- rows placed by offset are outside the browser's own scroll anchoring: what the reader is on is held by correcting the live scroll position in the commit that moves it, and focus a removed row held passes to its neighbour
     useLayoutEffect(() => {
         const port = scroller.current;
@@ -784,7 +766,7 @@ function QuestTreeList(props: {
         if (performance.now() - ownActAt.current < OWN_ACT_MS || port.scrollTop === 0) return;
         // Someone else changed the rows: the one the reader is on, or the first
         // on screen, stays exactly where it is.
-        const top = before.scrollTop - rowsTop;
+        const top = before.scrollTop - headHeight;
         const from = Math.max(0, Math.floor(top / QUEST_ROW_PITCH));
         const to = Math.ceil((top + port.clientHeight) / QUEST_ROW_PITCH);
         const seen = before.rows.slice(from, to);
@@ -1017,11 +999,6 @@ function QuestTreeList(props: {
             viewportRef={scroller}
         >
             <div className="happy-quest-tree__content">
-                {props.leading ? (
-                    <div className="happy-quest-tree__leading" ref={leadAttach}>
-                        {props.leading}
-                    </div>
-                ) : null}
                 {headHeight > 0 ? (
                     // Each control names its own field to assistive technology.
                     <div aria-hidden="true" className="happy-quest-tree__head">

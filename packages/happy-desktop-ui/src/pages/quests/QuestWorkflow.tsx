@@ -1,10 +1,10 @@
 import type { QuestNodeKind, UserError } from "happy-desktop-state";
 import { t } from "happy-desktop-i18n";
 import { useState, type ReactNode } from "react";
-import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import { EmptyState } from "../../EmptyState";
 import { Icon } from "../../Icon";
+import { QuestNotice } from "./QuestNoticeStack";
 import { QuestPane } from "./QuestNodeView";
 
 /**
@@ -28,12 +28,16 @@ export function QuestWorkflow(props: {
     const words = t().quests.workflow;
     const { document, teamPage } = props;
     return (
-        <QuestPane data-testid="quest-workflow">
-            {props.failure ? (
-                <Banner icon="alert" onDismiss={props.onFailureDismiss} tone="danger">
-                    {props.failure.message}
-                </Banner>
-            ) : null}
+        <QuestPane
+            data-testid="quest-workflow"
+            notice={
+                props.failure ? (
+                    <QuestNotice onDismiss={props.onFailureDismiss} tone="danger">
+                        {props.failure.message}
+                    </QuestNotice>
+                ) : null
+            }
+        >
             {teamPage ? (
                 <button
                     className="happy-quest-workflow__team"

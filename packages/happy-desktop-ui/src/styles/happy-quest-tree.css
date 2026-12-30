@@ -33,14 +33,6 @@
     margin: 0 auto;
 }
 
-.happy-quest-tree__leading {
-    display: flex;
-    flex: none;
-    flex-direction: column;
-    gap: 8px;
-    padding: 0 8px 8px;
-}
-
 /* The lanes' names, laid over the rows that scroll under them. */
 .happy-quest-tree__head {
     position: sticky;

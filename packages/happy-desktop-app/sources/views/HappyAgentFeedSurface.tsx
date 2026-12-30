@@ -146,6 +146,8 @@ function inboxFeedEntryOf(
             : entry.kind === "reaction"
               ? words.reactedIn({ name, emoji, place })
               : words.pinnedIn({ name, place });
+    // A question's own words are its title already: which quest it is in says more.
+    const excerpt = entry.excerpt === entry.quest?.title ? (place ?? null) : entry.excerpt;
     return {
         id: entry.id,
         subject: "unknown",
@@ -156,7 +158,7 @@ function inboxFeedEntryOf(
         created: false,
         updates: 0,
         // The excerpt is the message's own text: its links read as their words.
-        detail: entry.excerpt === null ? "" : messageReferencesPlainText(entry.excerpt, undefined),
+        detail: excerpt === null ? "" : messageReferencesPlainText(excerpt, undefined),
         lastAt: entry.createdAt,
         unread: !entry.read,
     };

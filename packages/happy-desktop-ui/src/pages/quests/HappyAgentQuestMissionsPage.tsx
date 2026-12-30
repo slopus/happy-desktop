@@ -7,7 +7,6 @@ import type {
 import { t } from "happy-desktop-i18n";
 import type { CSSProperties, ReactNode } from "react";
 import { Avatar } from "../../Avatar";
-import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import { EmptyState } from "../../EmptyState";
 import { Icon } from "../../Icon";
@@ -17,6 +16,7 @@ import { SearchField } from "../../TitleBar";
 import { initialsOf } from "../surfaces/surfacePresentation";
 import { QuestChoice, QuestChoices, type QuestEntityPick } from "./QuestFields";
 import { questPersonName, QuestStatusGlyph, type QuestHost } from "./questPresentation";
+import { QuestNotice, QuestNoticeStack } from "./QuestNoticeStack";
 import { QuestTree } from "./QuestTree";
 
 /** What the page does to its store; the store itself fits. */
@@ -89,6 +89,14 @@ export function HappyAgentQuestMissionsPage(props: HappyAgentQuestMissionsPagePr
                 <QuestTreeFilterBar actions={actions} host={host} tree={tree} />
             )}
             <QuestTreeBody {...props} none={none} />
+            <QuestNotices
+                // Said in place of the tree where there is none.
+                error={none ? undefined : tree.error?.message}
+                failures={tree.failures}
+                offline={!none && tree.offline}
+                onDismiss={actions.failureDismiss}
+                onRetry={actions.treeRetry}
+            />
         </div>
     );
 }
@@ -96,15 +104,6 @@ export function HappyAgentQuestMissionsPage(props: HappyAgentQuestMissionsPagePr
 function QuestTreeBody(props: HappyAgentQuestMissionsPageProps & { none: boolean }) {
     const { actions, host, tree } = props;
     const words = t().quests;
-    const leading = (
-        <QuestNotices
-            error={tree.error?.message}
-            failures={tree.failures}
-            offline={tree.offline}
-            onDismiss={actions.failureDismiss}
-            onRetry={actions.treeRetry}
-        />
-    );
     if (props.none)
         return tree.error ? (
             <EmptyState
@@ -146,7 +145,6 @@ function QuestTreeBody(props: HappyAgentQuestMissionsPageProps & { none: boolean
             entityPicker={props.entityPicker}
             host={host}
             label={words.tree.label}
-            leading={leading}
             onLinkCopy={props.onLinkCopy}
             onOpen={props.onOpen}
             openId={props.openId}
@@ -155,7 +153,10 @@ function QuestTreeBody(props: HappyAgentQuestMissionsPageProps & { none: boolean
     );
 }
 
-/** What stands over a list that may be out of date, and every change of the reader's that was undone. */
+/** The most undone changes said at once; the rest follow as these are dismissed. */
+const FAILURES_SHOWN = 3;
+
+/** Says that what is shown may be out of date, and which of the reader's changes were undone. */
 export function QuestNotices(props: {
     error: string | undefined;
     offline: boolean;
@@ -166,23 +167,19 @@ export function QuestNotices(props: {
     const words = t().quests.tree;
     if (props.error === undefined && !props.offline && props.failures.length === 0) return null;
     return (
-        <>
+        <QuestNoticeStack>
             {props.offline ? (
-                <Banner icon="alert" tone="warning">
-                    {words.offline}
-                </Banner>
+                <QuestNotice tone="warning">{words.offline}</QuestNotice>
             ) : props.error === undefined ? null : (
-                <Banner
+                <QuestNotice
                     action={{ label: t().common.action.tryAgain, onClick: props.onRetry }}
-                    icon="alert"
                     tone="warning"
                 >
                     {props.error}
-                </Banner>
+                </QuestNotice>
             )}
-            {props.failures.map((failure) => (
-                <Banner
-                    icon="alert"
+            {props.failures.slice(0, FAILURES_SHOWN).map((failure) => (
+                <QuestNotice
                     key={failure.id}
                     onDismiss={() => props.onDismiss(failure.id)}
                     tone="danger"
@@ -191,9 +188,9 @@ export function QuestNotices(props: {
                         title: failure.title,
                         reason: failure.error.message,
                     })}
-                </Banner>
+                </QuestNotice>
             ))}
-        </>
+        </QuestNoticeStack>
     );
 }
 
