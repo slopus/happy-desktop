@@ -629,19 +629,32 @@ export function questPostPageRead(
         : undefined;
 }
 
-/** Every number below `value`: a model's token counts, whatever the provider calls them. */
-function tokensSum(value: unknown): number {
-    if (typeof value === "number") return Number.isFinite(value) && value > 0 ? value : 0;
-    const wire = questWireOf(value);
-    if (!wire) return 0;
-    // A provider's own total already holds the rest.
-    const total = numberOf(wire.total) ?? numberOf(wire.totalTokens);
-    if (total !== null) return total;
-    return Object.values(wire).reduce<number>((sum, part) => sum + tokensSum(part), 0);
+/**
+ * What one model used, as the server meters it. `cacheRead` and `cacheWrite`
+ * are parts of `input` and `reasoning` is a part of `output`, so none of them
+ * adds to the two; `images` counts pictures, not tokens.
+ */
+function modelTokensRead(value: unknown): number {
+    const counts = questWireOf(value);
+    return countOf(counts?.input) + countOf(counts?.output);
+}
+
+/** `tokens` is `{ [provider]: { [model]: counts } }`. */
+function spendByModelRead(tokens: unknown): QuestSpend["byModel"] {
+    return Object.entries(questWireOf(tokens) ?? {}).flatMap(([provider, models]) =>
+        Object.entries(questWireOf(models) ?? {}).map(([model, counts]) => ({
+            provider,
+            model,
+            tokens: modelTokensRead(counts),
+        })),
+    );
 }
 
 function spendAmountsRead(value: Wire): QuestSpendAmounts {
-    return { ...amountsRead(value), tokens: tokensSum(value.tokens) };
+    return {
+        ...amountsRead(value),
+        tokens: spendByModelRead(value.tokens).reduce((sum, { tokens }) => sum + tokens, 0),
+    };
 }
 
 export function questSpendRead(answer: unknown): QuestSpend | undefined {
@@ -654,13 +667,7 @@ export function questSpendRead(answer: unknown): QuestSpend | undefined {
         });
     return {
         ...spendAmountsRead(wire),
-        byModel: Object.entries(questWireOf(wire.tokens) ?? {}).flatMap(([provider, models]) =>
-            Object.entries(questWireOf(models) ?? {}).map(([model, counts]) => ({
-                provider,
-                model,
-                tokens: tokensSum(counts),
-            })),
-        ),
+        byModel: spendByModelRead(wire.tokens),
         byMission: rows(wire.byMission, (row) => ({
             nodeId: textOf(row.nodeId),
             title: textOf(row.title),
