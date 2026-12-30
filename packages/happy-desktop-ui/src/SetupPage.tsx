@@ -188,9 +188,13 @@ export interface SetupPageProps {
     readonly actionLead?: ReactNode;
     /** Under the primary action, in a slot every page reserves whether or not it is used. */
     readonly secondary?: SetupPageSecondaryAction;
+    /** Quiet controls of the page's own in that same slot, in place of one secondary action. */
+    readonly secondaryControls?: ReactNode;
     /**
-     * One quiet line in that same slot when it holds no secondary action, such
-     * as why the primary action is not available yet.
+     * One quiet line directly above the primary action, under any
+     * `actionLead`, such as why the action is not available yet: the buttons
+     * always come last. Its room is held whenever this is passed, `null`
+     * included, so the line going once the action opens moves nothing.
      */
     readonly footnote?: ReactNode;
     /** Pinned to the bottom-right corner, outside the page's own bands. */
@@ -218,8 +222,8 @@ export interface SetupPageProps {
  *   header   scene and title; the title sits on the window's centre line
  *   core     subtitle and status line right under it, then what the page is
  *            for, hanging from that line
- *   footer   the primary action and a reserved slot under it for a way out,
- *            pinned to the bottom
+ *   footer   any line about the action, the primary action, and a reserved
+ *            slot under it for a way out, pinned to the bottom
  *
  * So the words, the content, and the button stay where they are as the
  * sequence moves; only what is written in them changes.
@@ -265,6 +269,7 @@ export function SetupPage(props: SetupPageProps) {
         "action",
         "actionLead",
         "secondary",
+        "secondaryControls",
         "footnote",
         "help",
         "back",
@@ -468,6 +473,14 @@ export function SetupPage(props: SetupPageProps) {
                                 {local.actionLead}
                             </p>
                         )}
+                        {local.footnote === undefined ? null : (
+                            <p
+                                className="happy-setup-page__footnote"
+                                data-happy-desktop-ui="setup-page-footnote"
+                            >
+                                {local.footnote}
+                            </p>
+                        )}
                         <div className="happy-setup-page__footer-primary">
                             {local.action
                                 ? ((action) =>
@@ -502,14 +515,9 @@ export function SetupPage(props: SetupPageProps) {
                                 >
                                     {local.secondary.label}
                                 </Button>
-                            ) : local.footnote ? (
-                                <p
-                                    className="happy-setup-page__footnote"
-                                    data-happy-desktop-ui="setup-page-footnote"
-                                >
-                                    {local.footnote}
-                                </p>
-                            ) : null}
+                            ) : (
+                                local.secondaryControls
+                            )}
                         </div>
                     </div>
                 </div>

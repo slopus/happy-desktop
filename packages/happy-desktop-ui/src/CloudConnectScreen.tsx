@@ -436,7 +436,7 @@ function CloudConnectAccounts(
                   }
                 : {})}
             className="happy-cloud-connect happy-cloud-connect--accounts"
-            footnote={
+            secondaryControls={
                 <span className="happy-cloud-connect__accounts-more">
                     <Button
                         disabled={busy}
@@ -908,14 +908,7 @@ function CloudConnectWindow(props: CloudConnectScreenProps) {
                                 <WelcomeScreen
                                     actions={
                                         <>
-                                            <CloudSignInWays
-                                                autoFocus={!test}
-                                                disabled={test?.busy}
-                                                email={view.emailSignIn && !test ? true : undefined}
-                                                onEmailOpen={props.onEmailOpen}
-                                                onSignIn={props.onSignIn}
-                                                remembered={view.remembered}
-                                            />
+                                            {/* Read after the welcome is up, so it takes no room. */}
                                             {view.storageUnavailable ? (
                                                 <p
                                                     className="happy-cloud-connect__account-note"
@@ -924,6 +917,14 @@ function CloudConnectWindow(props: CloudConnectScreenProps) {
                                                     {words.storageUnavailable}
                                                 </p>
                                             ) : null}
+                                            <CloudSignInWays
+                                                autoFocus={!test}
+                                                disabled={test?.busy}
+                                                email={view.emailSignIn && !test ? true : undefined}
+                                                onEmailOpen={props.onEmailOpen}
+                                                onSignIn={props.onSignIn}
+                                                remembered={view.remembered}
+                                            />
                                         </>
                                     }
                                     appearance={props.appearance}

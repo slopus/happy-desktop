@@ -580,8 +580,8 @@ function useAppCloudOnboardingStep(
                         disabled: proceed.disabled || !!providers?.credentialsSaving.size,
                     },
 
-                    ...(!done && gate.requirement === "required"
-                        ? { footnote: words.connectOne }
+                    ...(gate.requirement === "required"
+                        ? { footnote: done ? null : words.connectOne }
                         : {}),
                 };
             }
