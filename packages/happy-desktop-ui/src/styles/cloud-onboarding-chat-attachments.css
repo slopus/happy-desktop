@@ -85,9 +85,9 @@
 /* A row wears the agent bubble's own surface, joined to its run. */
 .happy-cloud-chat-attachments__row.happy-result-card {
     width: 100%;
-    border: 1px solid var(--chat-edge);
-    background: var(--chat-surface);
-    box-shadow: var(--chat-shadow);
+    border: 1px solid var(--onboarding-panel-edge);
+    background: var(--onboarding-panel);
+    box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
     color: var(--onboarding-foreground);
 }
 
@@ -97,5 +97,5 @@
 }
 
 .happy-cloud-chat-attachments__row.happy-result-card:hover {
-    background: var(--chat-surface-hover);
+    background: color-mix(in srgb, var(--onboarding-tag) 8%, var(--onboarding-panel));
 }

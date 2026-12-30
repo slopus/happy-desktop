@@ -37,10 +37,10 @@
     height: 148px;
     margin: 0;
     padding: 5px;
-    border: 1px solid var(--chat-edge);
+    border: 1px solid var(--onboarding-panel-edge);
     border-radius: var(--chat-radius);
-    background: var(--chat-surface);
-    box-shadow: var(--chat-shadow);
+    background: var(--onboarding-panel);
+    box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
     color: var(--onboarding-foreground);
     font: inherit;
     cursor: pointer;
@@ -51,18 +51,18 @@
 }
 
 .happy-chat-choices__tile:hover:not([data-chosen]) {
-    background: var(--chat-surface-hover);
+    background: color-mix(in srgb, var(--onboarding-tag) 8%, var(--onboarding-panel));
 }
 
 .happy-chat-choices__tile[data-chosen] {
-    border-color: var(--chat-own);
+    border-color: var(--onboarding-tag);
     box-shadow:
-        0 0 0 1px var(--chat-own),
-        var(--chat-shadow);
+        0 0 0 1px var(--onboarding-tag),
+        0 8px 24px -16px var(--onboarding-panel-shadow);
 }
 
 .happy-chat-choices__tile:focus-visible {
-    outline: 2px solid var(--chat-own);
+    outline: 2px solid var(--onboarding-tag);
     outline-offset: 3px;
 }
 
@@ -103,11 +103,11 @@
     border: 2px solid var(--onboarding-panel);
     border-radius: 50%;
     background: color-mix(in srgb, var(--onboarding-panel) 70%, transparent);
-    color: var(--chat-own-label);
+    color: var(--onboarding-tag-label);
 }
 
 .happy-chat-choices__tile[data-chosen] .happy-chat-choices__tick {
-    background: var(--chat-own);
+    background: var(--onboarding-tag);
 }
 
 .happy-chat-choices__label {
@@ -142,9 +142,9 @@
 }
 
 .happy-cloud-chat__option.happy-button[data-chosen] {
-    border-color: var(--chat-own);
+    border-color: var(--onboarding-tag);
 }
 
 .happy-cloud-chat__option.happy-button[data-chosen] .happy-chat-choices__check {
-    color: var(--chat-own);
+    color: var(--onboarding-tag);
 }

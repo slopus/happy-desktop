@@ -418,6 +418,7 @@
    each take their own height. Four half-tile tracks let an odd last one stand
    in the middle. */
 .happy-cloud-onboarding__perks {
+    /* eslint-disable-next-line happy-layout/use-flex-layout -- every row takes the tallest tile's height, which flex rows cannot share */
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     grid-auto-rows: 1fr;
