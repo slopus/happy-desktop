@@ -98,6 +98,8 @@ export interface CloudOnboardingComputerBodyProps {
     readonly command?: CloudOnboardingComputerCommand;
     /** Every computer of the reader's that joined or is joining, newest last. */
     readonly computers: readonly CloudOnboardingComputerRow[];
+    /** `false` where the page already says it under its title. */
+    readonly introShown?: false;
     /** The command was copied. */
     onCommandCopy?(): void;
 }
@@ -122,6 +124,16 @@ export function cloudOnboardingComputerCopy(props: {
     if (props.reader === "member" && props.required)
         return { title, copy: words.requiredCopy({ server: props.serverName }) };
     return { title, copy: "" };
+}
+
+/** What connecting a machine is, in a few plain lines. */
+export function cloudOnboardingComputerIntro(
+    props: Pick<CloudOnboardingComputerBodyProps, "access" | "serverName">,
+): string {
+    const words = t().onboarding.computer;
+    return props.access === "shared"
+        ? words.introShared({ server: props.serverName })
+        : words.introPrivate({ server: props.serverName });
 }
 
 function Tag(props: { readonly label: string }) {
@@ -274,14 +286,8 @@ function ConnectMachine(props: CloudOnboardingComputerBodyProps) {
             data-happy-desktop-ui="cloud-onboarding-computer-step"
             data-setup={setup}
         >
-            {props.access === "shared" ? (
-                <p className="happy-computer-step__intro">
-                    {words.introShared({ server: props.serverName })}
-                </p>
-            ) : (
-                <p className="happy-computer-step__intro">
-                    {words.introPrivate({ server: props.serverName })}
-                </p>
+            {props.introShown === false ? null : (
+                <p className="happy-computer-step__intro">{cloudOnboardingComputerIntro(props)}</p>
             )}
             <div className="happy-computer-step__command">
                 <SegmentedControl
@@ -329,11 +335,11 @@ function ConnectMachine(props: CloudOnboardingComputerBodyProps) {
 }
 
 /**
- * The app runs this computer itself: "Use this Mac" right under the title,
- * its spinner the only sign of setting up, and "Advanced" under it. Why it
- * stopped opens in a dialog over the page, whatever the window's size, so the
- * step never grows for it. Closed, the button under the title says "Try
- * again"; the next failure opens it again.
+ * The app runs this computer itself: "Use this Mac" and "Advanced" are the
+ * page's own actions (CloudOnboardingScreen.tsx), so all the body holds is a
+ * warning. Why setting up stopped opens in a dialog over the page, whatever
+ * the window's size, so the step never grows for it. Closed, the page's
+ * action says "Try again"; the next failure opens it again.
  */
 function ThisComputerAsk(props: CloudOnboardingComputerBodyProps) {
     const progress = props.progress ?? { kind: "idle" };
@@ -353,22 +359,6 @@ function ThisComputerAsk(props: CloudOnboardingComputerBodyProps) {
                     {t().onboarding.chatStep.noSandboxText}
                 </p>
             ) : null}
-            <Button
-                disabled={progress.kind === "connected"}
-                loading={progress.kind === "working"}
-                onClick={props.onUse}
-                size="medium"
-                width={232}
-            >
-                {progress.kind === "failed"
-                    ? t().common.action.tryAgain
-                    : progress.kind === "connected"
-                      ? words.connected
-                      : words.use({ os: props.hostOs })}
-            </Button>
-            <Button onClick={props.onRemote} size="small" variant="ghost">
-                {words.advanced}
-            </Button>
             {progress.kind === "failed" && !failureClosed ? (
                 <ModalOverlay onEscape={failureClose}>
                     <Modal

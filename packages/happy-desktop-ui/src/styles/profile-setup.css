@@ -1,47 +1,25 @@
-/* A new team member's profile: the avatar that picks their photo, the one
-   field it is about, and a line under it kept whether or not it says anything. */
+/* A person's profile: the one field it is about, and the line under it kept
+   whether or not it says anything. The picture is the page's art. */
 .happy-profile-setup__form {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 8px;
+    gap: var(--step-field-field);
     width: 100%;
-    max-width: 420px;
-    align-self: center;
 }
 
 .happy-profile-setup__name {
     align-self: stretch;
-    margin-top: 12px;
-}
-
-.happy-profile-setup__name .happy-text-field__control[data-size="large"] {
-    height: 56px;
-    border-radius: 12px;
-    padding: 0 18px;
-}
-
-.happy-profile-setup__name
-    .happy-text-field__control[data-size="large"]
-    input.happy-text-field__input {
-    font-size: 20px;
 }
 
 .happy-profile-setup__hint {
     align-self: stretch;
-    min-height: 32px;
-    margin: 4px 0 0;
+    min-height: var(--step-status-room);
+    margin: calc(var(--step-field-status) - var(--step-field-field)) 0 0;
     color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
     font-family: var(--happy-font-ui);
     font-size: 13px;
-    line-height: 16px;
+    line-height: 20px;
     text-align: center;
-}
-
-/* Nothing sits under the hint, so it takes no room until it says something:
-   held empty, it overflowed the body's scrollport in a short window. */
-.happy-profile-setup__hint:empty {
-    min-height: 0;
 }
 
 .happy-profile-setup__hint[data-tone="attention"] {

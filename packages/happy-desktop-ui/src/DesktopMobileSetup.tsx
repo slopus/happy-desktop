@@ -198,7 +198,7 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
                 children: <PhoneAppChoices onChoose={phoneApp.onChoose} />,
                 copy: words.haveAppCopy,
                 decoration: <SetupDrift scenes={DOWNLOAD_DRIFT} />,
-                placement: "centered",
+                template: "list",
                 title: words.getHappyTitle,
                 transitionKey: "desktop-mobile-choose",
             };
@@ -213,7 +213,7 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
                 children: <PhoneAppDownload note={words.afterDownload} />,
                 copy: words.downloadCopy,
                 decoration: <SetupDrift scenes={DOWNLOAD_DRIFT} />,
-                placement: "centered",
+                template: "list",
                 title: words.downloadTitle,
                 transitionKey: "desktop-mobile-download",
             };
@@ -258,7 +258,7 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
                 <MobileEncryptionCopy onExternalOpen={props.onExternalOpen} />
             ),
             decoration: <SetupDrift scenes={DOWNLOAD_DRIFT} />,
-            placement: "centered",
+            template: "list",
             title: completed
                 ? words.linkedTitle
                 : legacy

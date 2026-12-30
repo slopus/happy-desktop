@@ -14,7 +14,6 @@ import "./styles/button.css";
 import "./styles/icon.css";
 import "./styles/lottie-scene.css";
 import "./styles/vector-icon.css";
-import "./styles/windows-sandbox-setup.css";
 import { SetupPage } from "./SetupPage";
 import { windowsSandboxSetupPage, type WindowsSandboxSetupState } from "./WindowsSandboxSetup";
 import { createRenderer } from "./testing";

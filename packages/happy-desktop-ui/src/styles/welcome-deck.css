@@ -33,7 +33,7 @@
     flex: none;
     flex-direction: column;
     align-items: center;
-    gap: 32px;
+    gap: 24px;
     width: 100%;
 }
 
@@ -104,7 +104,7 @@
     opacity: 0;
     visibility: hidden;
     transition:
-        opacity 200ms ease,
+        opacity 200ms ease-out,
         visibility 0s linear 200ms;
 }
 
@@ -112,7 +112,7 @@
     opacity: 1;
     visibility: visible;
     transition:
-        opacity 200ms ease,
+        opacity 200ms ease-out,
         visibility 0s;
 }
 
@@ -274,7 +274,7 @@
     height: 8px;
     border-radius: var(--happy-radius-pill);
     background: var(--radio-inactive);
-    transition: background-color 200ms ease;
+    transition: background-color 200ms ease-out;
 }
 
 .happy-welcome-deck__dot[data-active] .happy-welcome-deck__dot-mark {
@@ -297,8 +297,8 @@
     height: 6px;
     background: color-mix(in srgb, var(--onboarding-foreground) 44%, transparent);
     transition:
-        width 200ms ease,
-        background-color 200ms ease;
+        width 200ms ease-out,
+        background-color 200ms ease-out;
 }
 
 .happy-welcome-deck[data-tint="sky"] .happy-welcome-deck__dot:hover .happy-welcome-deck__dot-mark {

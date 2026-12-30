@@ -67,7 +67,7 @@ function CloudInviteServerArt(props: { readonly server: HappyCloudInvitePreview[
             // Without a picture, the placeholder the server wears in the rail.
             placeholderSeed={server.name}
             size="lg"
-            style={{ width: 72, height: 72, borderRadius: 18 }}
+            style={{ width: 96, height: 96, borderRadius: 24 }}
             type="agent"
         />
     );

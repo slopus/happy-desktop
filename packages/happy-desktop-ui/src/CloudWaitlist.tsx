@@ -82,7 +82,7 @@ function availabilityLine(
  * draw it: an account on no server reserves its server's handle and joins the
  * waitlist. It is a Cloud step like Create your server, in the same
  * `SetupPage` frame with the same picture slot, words, handle field, line
- * under it, pinned action and corners. Joining changes the words where they
+ * under it, action and corners. Joining changes the words where they
  * stand: the field locks, faded, with "Secured" and a check in it; under
  * it, "Just message me" with Email me, X and Discord in one centred group;
  * and the action turns to Happy on this computer, so nothing moves.
@@ -92,6 +92,45 @@ export function CloudWaitlist(props: CloudWaitlistProps) {
     const line = availabilityLine(props);
     const local = joined ? props.local : undefined;
     const words = t().onboarding.cloudWaitlist;
+    // Joined, a way past the wait: write to Kirill.
+    const message = joined ? (
+        <div className="happy-cloud-waitlist__message">
+            <p className="happy-cloud-waitlist__message-line">{words.message}</p>
+            <div className="happy-cloud-waitlist__message-actions">
+                <CopyButton
+                    caption={words.emailMe}
+                    className="happy-cloud-waitlist__email"
+                    copiedCaption={words.emailCopied}
+                    copiedDurationMs={3_000}
+                    glyph={(copied) => (
+                        <Ionicon name={copied ? "checkmark" : "mail-outline"} size={18} />
+                    )}
+                    label={words.copyEmailLabel}
+                    text={FOUNDER_EMAIL}
+                />
+                <Button
+                    aria-label={words.onX}
+                    className="happy-cloud-waitlist__social"
+                    iconOnly
+                    onClick={() => props.onExternalOpen?.(FOUNDER_X)}
+                    size="large"
+                    variant="secondary"
+                >
+                    <Ionicon name="logo-x" size={16} />
+                </Button>
+                <Button
+                    aria-label={words.onDiscord}
+                    className="happy-cloud-waitlist__social"
+                    iconOnly
+                    onClick={() => props.onExternalOpen?.(DISCORD)}
+                    size="large"
+                    variant="secondary"
+                >
+                    <Ionicon name="logo-discord" size={18} />
+                </Button>
+            </div>
+        </div>
+    ) : null;
     return (
         <SetupPage
             {...(local
@@ -114,30 +153,36 @@ export function CloudWaitlist(props: CloudWaitlistProps) {
             art={<LottieScene name="tickets" replayLabel={words.title} size={96} />}
             backdrop={{ appearance: props.appearance, kind: "sky" }}
             className={["happy-cloud-waitlist", props.className].filter(Boolean).join(" ")}
+            // The letter and, under it, who signs it.
             copy={
-                props.email
-                    ? messageParts(words.copyEmail, {
-                          email: (
-                              <strong className="happy-cloud-connect__email">{props.email}</strong>
-                          ),
-                      })
-                    : words.copy
+                <>
+                    {props.email
+                        ? messageParts(words.copyEmail, {
+                              email: (
+                                  <strong className="happy-cloud-connect__email">
+                                      {props.email}
+                                  </strong>
+                              ),
+                          })
+                        : words.copy}
+                    <span className="happy-cloud-waitlist__founder">
+                        <img
+                            alt=""
+                            className="happy-cloud-waitlist__founder-face"
+                            draggable={false}
+                            src={kirillFounder}
+                        />
+                        <span className="happy-cloud-waitlist__founder-name">{words.founder}</span>
+                    </span>
+                </>
             }
             {...(props["data-testid"] ? { "data-testid": props["data-testid"] } : {})}
-            placement="top"
+            {...(local ? { secondaryControls: message } : {})}
+            template="form"
             title={joined ? words.joinedTitle : words.title}
             {...(props.transitionKey === undefined ? {} : { transitionKey: props.transitionKey })}
         >
             <div className="happy-cloud-connect__column">
-                <div className="happy-cloud-waitlist__founder">
-                    <img
-                        alt=""
-                        className="happy-cloud-waitlist__founder-face"
-                        draggable={false}
-                        src={kirillFounder}
-                    />
-                    <span className="happy-cloud-waitlist__founder-name">{words.founder}</span>
-                </div>
                 {/* Reserving, the handle is out of reach; reserved, it is
                     settled: read-only, with the check that says so. */}
                 <CloudHandleField
@@ -151,49 +196,7 @@ export function CloudWaitlist(props: CloudWaitlistProps) {
                     secured={joined}
                     value={props.handle}
                 />
-                {/* Joined, a way past the wait: write to Kirill. Its room is
-                    the field's empty line and below, so nothing moves. */}
-                {joined ? (
-                    <div className="happy-cloud-waitlist__message">
-                        <p className="happy-cloud-waitlist__message-line">{words.message}</p>
-                        <div className="happy-cloud-waitlist__message-actions">
-                            <CopyButton
-                                caption={words.emailMe}
-                                className="happy-cloud-waitlist__email"
-                                copiedCaption={words.emailCopied}
-                                copiedDurationMs={3_000}
-                                glyph={(copied) => (
-                                    <Ionicon
-                                        name={copied ? "checkmark" : "mail-outline"}
-                                        size={18}
-                                    />
-                                )}
-                                label={words.copyEmailLabel}
-                                text={FOUNDER_EMAIL}
-                            />
-                            <Button
-                                aria-label={words.onX}
-                                className="happy-cloud-waitlist__social"
-                                iconOnly
-                                onClick={() => props.onExternalOpen?.(FOUNDER_X)}
-                                size="large"
-                                variant="secondary"
-                            >
-                                <Ionicon name="logo-x" size={16} />
-                            </Button>
-                            <Button
-                                aria-label={words.onDiscord}
-                                className="happy-cloud-waitlist__social"
-                                iconOnly
-                                onClick={() => props.onExternalOpen?.(DISCORD)}
-                                size="large"
-                                variant="secondary"
-                            >
-                                <Ionicon name="logo-discord" size={18} />
-                            </Button>
-                        </div>
-                    </div>
-                ) : null}
+                {local ? null : message}
             </div>
         </SetupPage>
     );

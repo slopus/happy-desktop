@@ -1,6 +1,8 @@
 /*
- * C-250 WelcomeScreen — the first-run deck: art, title, slogan, dots, button,
- * centred on the workspace surface.
+ * C-250 WelcomeScreen — the first-run deck: art, title, slogan, dots, button.
+ * It is the Hero template of the full-screen steps: the art's top on the hero
+ * line and the actions on the bottom line, whatever stands between them. Its
+ * numbers are the `--step-*` properties of `setup-page.css`.
  *
  * The whole screen is one centred column with three overlays that are not part
  * of it — the generated backdrop, the window-drag lane along the top, and the
@@ -56,6 +58,8 @@
     height: 100%;
     margin: 0;
     overflow: hidden;
+    /* The hero line is measured on the window. */
+    container-type: size;
     background: var(--surface);
     color: var(--text);
     font-family: var(--happy-font-ui);
@@ -64,10 +68,7 @@
 
 /*
  * Full-bleed scrollport: it owns scrolling for the whole screen, edge to edge,
- * with no spacing of its own. `safe center` keeps the column optically centred
- * while it fits and lets it scroll from the top at the 720 × 480 minimum
- * window, where a 160px hero plus two lines of copy plus the action is taller
- * than the glass.
+ * with no spacing of its own.
  */
 .happy-welcome-screen__view {
     position: relative;
@@ -81,12 +82,13 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: safe center;
     min-height: 0;
     width: 100%;
     margin: 0;
     padding: 0;
     overflow-y: auto;
+    /* A lane on both edges, as on every step, so the column stays on the window's centre line. */
+    scrollbar-gutter: stable both-edges;
 }
 
 /*
@@ -97,12 +99,12 @@
  */
 .happy-welcome-screen__body {
     display: flex;
-    flex: none;
+    flex: 1 0 auto;
     flex-direction: column;
     align-items: center;
-    gap: 40px;
+    gap: 24px;
     width: 100%;
-    padding: 32px 40px;
+    padding: var(--step-hero-line) var(--step-inset) var(--step-bottom);
 }
 
 /* ---- Action ----------------------------------------------------------- */
@@ -116,16 +118,19 @@
     flex: none;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
+    gap: var(--step-action-action);
+    margin-top: auto;
 }
 
 .happy-welcome-screen__action {
     flex: none;
-    min-width: 240px;
+    min-width: var(--step-action-width);
 }
 
+/* Words under a filled button stand closer to it than another button does. */
 .happy-welcome-screen__secondary {
     flex: none;
+    margin-top: calc(var(--step-action-text) - var(--step-action-action));
 }
 
 /*
@@ -139,10 +144,6 @@
     flex-direction: column;
     align-items: center;
     gap: 16px;
-}
-
-.happy-welcome-screen__way > .happy-welcome-screen__action {
-    width: 280px;
 }
 
 /* What the chosen way says of itself, such as that it is already set up
@@ -167,7 +168,7 @@
    held whether or not it says anything. */
 .happy-welcome-screen__way-status {
     flex: none;
-    width: 280px;
+    width: var(--step-action-width);
     min-height: 32px;
     margin: -8px 0 0;
     color: var(--text-secondary);
@@ -190,7 +191,7 @@
 /* The second way forward, as wide as the first. */
 .happy-welcome-screen__alternate {
     flex: none;
-    min-width: 240px;
+    min-width: var(--step-action-width);
 }
 
 .happy-welcome-screen[data-backdrop="sky"] .happy-welcome-screen__secondary {
@@ -268,16 +269,16 @@
 .happy-welcome-screen__back {
     position: absolute;
     z-index: 2;
-    bottom: 24px;
-    left: 24px;
+    bottom: var(--step-bottom);
+    left: var(--step-bottom);
     display: flex;
 }
 
 .happy-welcome-screen__appearance {
     position: absolute;
     z-index: 2;
-    right: 24px;
-    bottom: 24px;
+    right: var(--step-bottom);
+    bottom: var(--step-bottom);
 }
 
 /*
@@ -297,7 +298,7 @@
     position: fixed;
     z-index: 1000;
     inset: 0;
-    animation: happy-welcome-screen-sheet-in 180ms ease backwards;
+    animation: happy-welcome-screen-sheet-in var(--step-in) backwards;
 }
 
 @keyframes happy-welcome-screen-sheet-in {

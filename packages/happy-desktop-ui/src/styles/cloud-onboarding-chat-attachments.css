@@ -16,6 +16,28 @@
     --happy-radius-window: var(--chat-radius);
 }
 
+/* What each attachment's corners on the agent's side are: joined, but for the
+   run's own first and last. */
+.happy-cloud-chat-attachments > * {
+    --chat-corner-top: var(--happy-peer-radius-joined);
+    --chat-corner-bottom: var(--happy-peer-radius-joined);
+}
+
+.happy-cloud-chat-attachments > :first-child {
+    --chat-corner-top: var(--happy-peer-radius-top);
+}
+
+.happy-cloud-chat-attachments > :last-child {
+    --chat-corner-bottom: var(--happy-peer-radius-bottom);
+}
+
+.happy-cloud-chat-attachments__row.happy-result-card,
+.happy-cloud-chat-attachments > .happy-cloud-chat-youtube,
+.happy-cloud-chat-attachments > .happy-conversation-media > :only-child {
+    border-radius: var(--chat-corner-top) var(--chat-radius) var(--chat-radius)
+        var(--chat-corner-bottom);
+}
+
 .happy-cloud-chat-attachments > .happy-conversation-media {
     width: 100%;
 }
@@ -64,19 +86,9 @@
 .happy-cloud-chat-attachments__row.happy-result-card {
     width: 100%;
     border: 1px solid var(--chat-edge);
-    border-radius: var(--happy-peer-radius-joined) var(--happy-peer-radius) var(--happy-peer-radius)
-        var(--happy-peer-radius-joined);
     background: var(--chat-surface);
     box-shadow: var(--chat-shadow);
     color: var(--onboarding-foreground);
-}
-
-.happy-cloud-chat-attachments__row.happy-result-card:first-child {
-    border-top-left-radius: var(--happy-peer-radius-top);
-}
-
-.happy-cloud-chat-attachments__row.happy-result-card:last-child {
-    border-bottom-left-radius: var(--happy-peer-radius-bottom);
 }
 
 /* 12px in from the row's 20px corner. */

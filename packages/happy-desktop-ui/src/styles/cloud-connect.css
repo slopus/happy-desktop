@@ -26,7 +26,7 @@
 
 /* The welcome dissolves in like every setup page beside it. */
 .happy-cloud-connect--welcome .happy-welcome-screen__body {
-    animation: happy-cloud-connect-dissolve 180ms ease both;
+    animation: happy-cloud-connect-dissolve 200ms ease-out both;
 }
 
 @keyframes happy-cloud-connect-dissolve {
@@ -46,12 +46,12 @@
  * page's sky (OnboardingSky) and dissolves in as well, so only the words change.
  */
 .happy-cloud-connect__window[data-start] {
-    animation: happy-cloud-connect-dissolve 180ms ease backwards;
+    animation: happy-cloud-connect-dissolve 200ms ease-out backwards;
 }
 
 /* Last, so it outranks the start page's dissolve in. */
 .happy-cloud-connect__window[data-closing] {
-    animation: happy-cloud-connect-dissolve-out 180ms ease both;
+    animation: happy-cloud-connect-dissolve-out 140ms ease-out both;
     pointer-events: none;
 }
 
@@ -114,19 +114,13 @@
     color: var(--onboarding-foreground);
 }
 
-/* Steps change quickly here; the dissolve stays under 200ms. */
-.happy-cloud-connect.happy-setup-page[data-transition] .happy-setup-page__body {
-    animation-duration: 180ms;
-}
-
 .happy-cloud-connect__column {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 12px;
+    gap: var(--step-field-field);
     width: 100%;
-    max-width: 400px;
-    align-self: center;
+    max-width: var(--step-form);
 }
 
 /* Who is signed in, with the way to another account right under it. */
@@ -136,48 +130,11 @@
     gap: 4px;
 }
 
-/*
- * Your servers is one column, its words included, centred in the window as a
- * block: no step bar above it, so its own layout rather than the centred
- * page's, which centres the words in a band of their own above the content.
- * Equal free room above the words and under the column (auto margins), with
- * the footer's 68px (Continue's reserved slot and its 24px foot; the page
- * offers no second way out, so that slot is dropped) matched by as much at
- * the top, so the block sits in the middle of the window.
- */
-.happy-setup-page.happy-cloud-connect--servers[data-placement="centered"] .happy-setup-page__body {
-    padding-top: 68px;
-}
-
-.happy-setup-page.happy-cloud-connect--servers[data-placement="centered"]
-    .happy-setup-page__header {
-    flex: none;
-    margin-top: auto;
-    padding: 0 0 24px;
-}
-
-.happy-setup-page.happy-cloud-connect--servers[data-placement="centered"]
-    .happy-setup-page__balance {
-    flex: none;
-    min-height: 0;
-    margin-top: auto;
-}
-
-.happy-setup-page.happy-cloud-connect--servers .happy-setup-page__footer-secondary {
-    display: none;
-}
-
-/* Many servers scroll here, in the bar every scrollport keeps, while
-   everything else in the column stays where it is. The room is the page's
-   own height (the setup page is the size container), less the top and footer
-   bands (136px), the rest of the column with its account row (316px), and
-   30px more so a row cut at the edge shows there is more to scroll. */
+/* The page's own body scrolls where the servers outgrow it. */
 .happy-cloud-connect__servers {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    max-height: max(144px, calc(100cqh - 482px));
-    overflow-y: auto;
 }
 
 .happy-cloud-connect__server {
@@ -187,16 +144,10 @@
     min-height: 68px;
     padding: 12px 16px;
     border: 1px solid color-mix(in srgb, var(--onboarding-foreground) 22%, transparent);
-    border-radius: 14px;
+    border-radius: var(--step-radius);
     background: color-mix(in srgb, var(--onboarding-foreground) 8%, transparent);
     color: var(--onboarding-foreground);
     text-align: left;
-}
-
-/* Every Happy Cloud page is as wide as first-run setup's machine pages
-   (960px), so its words keep the same measure and the subtitle one line. */
-.happy-cloud-connect .happy-setup-page__body {
-    max-width: 960px;
 }
 
 .happy-cloud-connect__server-text {
@@ -267,22 +218,6 @@
     justify-content: center;
 }
 
-/* The one field a create or join step is about: larger than a form field. */
-.happy-cloud-connect__handle .happy-text-field__control[data-size="large"] {
-    height: 56px;
-    border-radius: 12px;
-    padding: 0 18px;
-}
-
-.happy-cloud-connect__handle
-    .happy-text-field__control[data-size="large"]
-    input.happy-text-field__input,
-.happy-cloud-connect__handle
-    .happy-text-field__control[data-size="large"]
-    .happy-text-field__leading-text {
-    font-size: 20px;
-}
-
 /* A settled handle, such as one reserved, says so inside the field: "Secured" and a green check. */
 .happy-cloud-connect__handle .happy-cloud-connect__handle-secured {
     display: flex;
@@ -295,12 +230,12 @@
 }
 
 .happy-cloud-connect__hint {
-    min-height: 32px;
-    margin: -4px 0 0;
+    min-height: var(--step-status-room);
+    margin: calc(var(--step-field-status) - var(--step-field-field)) 0 0;
     color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
     font-family: var(--happy-font-ui);
     font-size: 13px;
-    line-height: 16px;
+    line-height: 20px;
     text-align: center;
 }
 
@@ -373,22 +308,6 @@
     pointer-events: none;
 }
 
-/*
- * Every saved account's servers: a `top` page, so the title and the foot hold
- * still while the accounts between them load, fail and scroll. Its title sits
- * higher than setup's, 132px down the window Happy opens at (792px) and 53px
- * down the smallest (670px), so two accounts of two servers fit in either.
- */
-.happy-setup-page.happy-cloud-connect--accounts {
-    --happy-setup-title-top: clamp(52px, round(65cqh - 383px, 1px), 200px);
-}
-
-/* The page has no subtitle, so its reserved line is the space between the
-   title and the accounts rather than an addition to it. */
-.happy-cloud-connect--accounts .happy-setup-page__header.happy-setup-page__header {
-    padding-bottom: 0;
-}
-
 /* The page has no action of its own: the first server's stands with its
    account. The foot is one quiet line, so the other slot goes to the list. */
 .happy-cloud-connect--accounts .happy-setup-page__footer-primary {
@@ -429,7 +348,6 @@
     align-self: center;
     gap: 24px;
     width: 100%;
-    max-width: 560px;
     color: var(--onboarding-foreground);
     font-family: var(--happy-font-ui);
 }
@@ -519,7 +437,7 @@
     display: flex;
     flex-direction: column;
     border: 1px solid color-mix(in srgb, var(--onboarding-foreground) 14%, transparent);
-    border-radius: 14px;
+    border-radius: var(--step-radius);
     background: color-mix(in srgb, var(--onboarding-action-label) 56%, transparent);
 }
 
@@ -548,13 +466,13 @@
 
 /* The card's corners less its border, so a row's fill and focus ring follow them. */
 .happy-cloud-connect__profile-row:first-child {
-    border-top-left-radius: 13px;
-    border-top-right-radius: 13px;
+    border-top-left-radius: calc(var(--step-radius) - 1px);
+    border-top-right-radius: calc(var(--step-radius) - 1px);
 }
 
 .happy-cloud-connect__profile-row:last-child {
-    border-bottom-right-radius: 13px;
-    border-bottom-left-radius: 13px;
+    border-bottom-right-radius: calc(var(--step-radius) - 1px);
+    border-bottom-left-radius: calc(var(--step-radius) - 1px);
 }
 
 /* The rule between two rows starts under their names and takes no room. */
@@ -586,7 +504,7 @@
 /* An account's first server stands where its picture will. */
 .happy-cloud-connect__profile-row:not([data-quiet]) > .happy-cloud-connect__profile-mark {
     height: 36px;
-    border-radius: 10px;
+    border-radius: 8px;
     background: color-mix(in srgb, var(--onboarding-foreground) 10%, transparent);
 }
 
@@ -674,7 +592,7 @@
 .happy-cloud-connect__account-note {
     position: absolute;
     right: -180px;
-    bottom: calc(100% + 16px);
+    bottom: calc(100% + 12px);
     left: -180px;
     margin: 0;
     color: var(--onboarding-foreground);

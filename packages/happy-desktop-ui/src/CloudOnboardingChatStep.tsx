@@ -1740,11 +1740,11 @@ function OtherCard(props: {
                     >
                         <div
                             className="happy-step-card-sheet"
-                            data-stack={page.stack ? "" : undefined}
+                            data-stack={page.template === "form" ? "" : undefined}
                         >
                             {page.art}
                             {/* A step that sells something says what under its picture. */}
-                            {page.stack ? (
+                            {page.template === "form" ? (
                                 <p className="happy-step-card-sheet__copy">{page.copy}</p>
                             ) : null}
                             {page.body}

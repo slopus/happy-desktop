@@ -565,14 +565,13 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                         onSelect: props.onAssistantsContinue,
                     },
                     // The same centred provider list as Happy Cloud’s AI step.
-                    className:
-                        "happy-local-onboarding__ai happy-cloud-onboarding happy-cloud-onboarding--wide",
+                    className: "happy-local-onboarding__ai happy-cloud-onboarding",
                     copy:
                         view.kind === "provider-authentication" && view.accountsAddable === true
                             ? t().onboarding.cloudOnboarding.aiCopy
                             : words.aiCopyPlans,
                     "data-testid": "local-onboarding-screen",
-                    placement: "stack",
+                    template: "list",
                     title: t().onboarding.cloudOnboarding.aiTitle,
                 }}
                 {...(view.kind === "provider-authentication"
@@ -722,7 +721,7 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                 className="happy-local-onboarding__mobile happy-local-onboarding__mobile-options"
                 copy={desktopMobilePairingOptionsCopy(props.happyMobilePairingOptions)}
                 data-testid="local-onboarding-screen"
-                placement="centered"
+                template="list"
                 {...(props.happyMobilePairingOptions.completed
                     ? {
                           action: {
@@ -773,7 +772,6 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                                   ? words.updateTo({ version: view.update.version })
                                   : words.updateAgent,
                               onSelect: props.onAgentUpdate,
-                              width: 280,
                           },
                           ...(view.updateError ? { status: { label: view.updateError } } : {}),
                       }

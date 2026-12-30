@@ -70,7 +70,6 @@ export function ChiefOfStaffIntroScreen(props: ChiefOfStaffIntroScreenProps) {
             copy={words.copy}
             data-testid="chief-intro-screen"
             help={<OnboardingHelp onExternalOpen={props.onExternalOpen} />}
-            placement="top"
             title={words.title({
                 chief: props.chiefOfStaffName ?? t().common.chiefOfStaff,
             })}
