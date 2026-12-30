@@ -91,7 +91,7 @@ it("renders a live title with math delimiters in it as its literal words, never 
     expect(rendered.querySelector('[data-happy-desktop-ui^="math-formula"]')).toBeNull();
 });
 
-it("renders a Happy link as an underlined link titled with its live label whatever its own, opening a pinned version", async () => {
+it("renders a Happy link as a mention's tag and a share link as an underlined link, each titled with its live label whatever its own, opening a pinned version", async () => {
     const opened: HappyReference[] = [];
     const references = referencesOf({ "artifact:q3": REPORT }, opened);
     const view = createRenderer();
@@ -144,20 +144,43 @@ it("renders a Happy link as an underlined link titled with its live label whatev
     expect(elsewhere!.getAttribute("href")).toBe(
         `https://link.happy.page/#1/${ELSEWHERE}/artifacts/plan`,
     );
-    const linkStyle = getComputedStyle(links[0]!);
+    /* A link by its own `happy://` address wears the tag a person's mention
+       does, in the body's own type, and opens under the pointer. */
     const webStyle = getComputedStyle(web!);
-    for (const property of [
-        "color",
-        "text-decoration-line",
-        "font-family",
-        "font-size",
-        "font-weight",
-        "cursor",
-    ] as const)
-        expect(linkStyle.getPropertyValue(property), property).toBe(
-            webStyle.getPropertyValue(property),
-        );
-    expect(linkStyle.textDecorationLine).toBe("underline");
+    const probe = document.createElement("span");
+    probe.style.color = "var(--happy-mention-text)";
+    probe.style.backgroundColor = "var(--happy-mention-tint)";
+    body.append(probe);
+    const mention = getComputedStyle(probe);
+    const mentionColor = mention.color;
+    const mentionTint = mention.backgroundColor;
+    probe.remove();
+    for (const link of links.slice(0, 2)) {
+        const chipStyle = getComputedStyle(link);
+        expect(chipStyle.textDecorationLine).toBe("none");
+        expect(chipStyle.color).toBe(mentionColor);
+        expect(chipStyle.backgroundColor).toBe(mentionTint);
+        for (const property of ["font-family", "font-size", "font-weight", "cursor"] as const)
+            expect(chipStyle.getPropertyValue(property), property).toBe(
+                webStyle.getPropertyValue(property),
+            );
+    }
+    /* A share link is a web address someone pasted: it looks like any other link. */
+    for (const link of links.slice(2)) {
+        const linkStyle = getComputedStyle(link);
+        for (const property of [
+            "color",
+            "text-decoration-line",
+            "font-family",
+            "font-size",
+            "font-weight",
+            "cursor",
+        ] as const)
+            expect(linkStyle.getPropertyValue(property), property).toBe(
+                webStyle.getPropertyValue(property),
+            );
+        expect(linkStyle.textDecorationLine).toBe("underline");
+    }
     expect(links[0]!.querySelector(".happy-shimmer-text")).toBeNull();
     for (const link of links) link.click();
     expect(opened).toEqual([
@@ -403,7 +426,13 @@ it("shimmers a busy reference inline without moving its words", async () => {
     expect(shimmer!.dataset.sweep).toBe("sheen");
     expect(shimmer!.dataset.tone).toBe("inherit");
     expect(getComputedStyle(shimmer!).display).toBe("inline");
-    expect(getComputedStyle(link("busy")).textDecorationLine).toBe("underline");
+    /* Busy or not, it is the same tag: the words keep the mention's look. */
+    for (const testid of ["idle", "busy"]) {
+        const style = getComputedStyle(link(testid));
+        expect(style.textDecorationLine).toBe("none");
+        expect(style.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+    }
+    expect(getComputedStyle(link("busy")).color).toBe(getComputedStyle(link("idle")).color);
     const idleRects = [...link("idle").getClientRects()];
     const busyRects = [...link("busy").getClientRects()];
     expect(idleRects.length, "the link wraps at this width").toBeGreaterThan(1);
