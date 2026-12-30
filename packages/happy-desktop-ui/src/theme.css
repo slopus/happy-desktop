@@ -249,6 +249,10 @@
     --happy-calendar-selection: color-mix(in srgb, var(--text-link) 12%, transparent);
     --happy-calendar-today: var(--text-link);
 
+    /* The grey a drop option's face and name are blocked in with, mixed
+       from each theme's own ink. */
+    --happy-drop-option-ink: color-mix(in srgb, var(--text) 22%, transparent);
+
     /* A proposed sidebar change washes its row far down in the change's
        colour: green for a row added or brought by a move, red for an
        archive. Its mark takes the same hue into the secondary ink.
@@ -784,6 +788,10 @@
         --happy-calendar-selection: color-mix(in srgb, var(--text-link) 12%, transparent);
         --happy-calendar-today: var(--text-link);
 
+        /* The grey a drop option's face and name are blocked in with, mixed
+           from each theme's own ink. */
+        --happy-drop-option-ink: color-mix(in srgb, var(--text) 22%, transparent);
+
         /* A proposed sidebar change washes its row far down in the change's
            colour: green for a row added or brought by a move, red for an
            archive. Its mark takes the same hue into the secondary ink.
@@ -1070,6 +1078,10 @@
     --happy-calendar-event-chosen: var(--text-link);
     --happy-calendar-selection: color-mix(in srgb, var(--text-link) 12%, transparent);
     --happy-calendar-today: var(--text-link);
+
+    /* The grey a drop option's face and name are blocked in with, mixed
+       from each theme's own ink. */
+    --happy-drop-option-ink: color-mix(in srgb, var(--text) 22%, transparent);
 
     /* A proposed sidebar change washes its row far down in the change's
        colour: green for a row added or brought by a move, red for an

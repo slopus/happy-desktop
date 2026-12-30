@@ -516,8 +516,6 @@
 }
 
 .happy-sidebar__drop-option {
-    /* The grey its face and name are blocked in with. */
-    --happy-drop-option-ink: color-mix(in srgb, var(--text) 22%, transparent);
     display: flex;
     flex: none;
     flex-direction: column;
