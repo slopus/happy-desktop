@@ -1,4 +1,4 @@
-import { type ReactNode, use, useSyncExternalStore } from "react";
+import { type ComponentProps, type ReactNode, use, useSyncExternalStore } from "react";
 import {
     HAPPY_AGENT_TASK_UNNAMED,
     happyAgentEntityTile,
@@ -14,7 +14,7 @@ import { t } from "happy-desktop-i18n";
 import {
     type DocumentEditorUser,
     EntityEditContext,
-    HappyAgentQuestCard,
+    HappyAgentQuestCard as QuestCard,
     HappyAgentTaskContentPage,
     type IconName,
     type NewTabCreate,
@@ -155,12 +155,13 @@ export const TASK_CONTENT_KINDS: Readonly<
                 ? { text: words.emptyWrite, suggestions: [words.steps, words.status] }
                 : { text: words.emptyRead, suggestions: [words.status] };
         },
-        view: ({ agentId, task }) => {
+        view: ({ task }) => {
             const { label, labelPlaceholder } = taskNameShown(task);
             const tile = task.avatar?.icon ? happyAgentEntityTile(task.avatar.icon) : undefined;
             const { owner } = task;
-            const card = (
+            return (
                 <HappyAgentQuestCard
+                    questId={task.conversation.id}
                     namePlaceholder={labelPlaceholder === true}
                     quest={{
                         name: label,
@@ -172,15 +173,21 @@ export const TASK_CONTENT_KINDS: Readonly<
                     }}
                 />
             );
-            return <QuestTabSlot card={card} questId={agentId} />;
         },
     },
 };
 
-/** A quest with all there is to it, or its card alone on a server without missions. */
-function QuestTabSlot(props: { readonly questId: string; readonly card: ReactNode }) {
+/** A quest with all there is to it, or its name, picture and owner alone on a server without missions. */
+function HappyAgentQuestCard(
+    props: { readonly questId: string } & ComponentProps<typeof QuestCard>,
+) {
+    const { questId, ...card } = props;
     const window = use(QuestWindowContext);
-    return window ? <HappyAgentQuestTab questId={props.questId} window={window} /> : props.card;
+    return window ? (
+        <HappyAgentQuestTab questId={questId} window={window} />
+    ) : (
+        <QuestCard {...card} />
+    );
 }
 
 /** What a task holds, or undefined for a plain task and for one to be shown as one. */
