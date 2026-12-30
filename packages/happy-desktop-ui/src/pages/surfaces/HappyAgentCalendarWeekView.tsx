@@ -116,6 +116,17 @@ function clamp(value: number, low: number, high: number): number {
     return Math.min(high, Math.max(low, value));
 }
 
+/** Whether two timings of one occurrence say the same. */
+function timingSame(left: HappyAgentCalendarTiming, right: HappyAgentCalendarTiming): boolean {
+    if (left.kind === "timed")
+        return right.kind === "timed" && left.start === right.start && left.end === right.end;
+    return (
+        right.kind === "allDay" &&
+        left.startDate === right.startDate &&
+        left.endDate === right.endDate
+    );
+}
+
 /**
  * HappyAgentCalendarWeekView — one week, Monday first: a row of all-day
  * bars over a scrolling grid of hours. Events that overlap share their day's
@@ -307,6 +318,7 @@ export function HappyAgentCalendarWeekView(props: HappyAgentCalendarWeekViewProp
                 return;
             }
             const moved = gesture.moved || Math.abs(event.clientX - gesture.x) > DRAG_SLOP;
+            if (to === gesture.to && moved === gesture.moved) return;
             setGesture({
                 ...gesture,
                 to,
@@ -324,6 +336,7 @@ export function HappyAgentCalendarWeekView(props: HappyAgentCalendarWeekViewProp
             const moved =
                 gesture.moved ||
                 Math.abs(to.minutes - gesture.from.minutes) * MINUTE_HEIGHT > DRAG_SLOP;
+            if (moved === gesture.moved && snap(to.minutes) === snap(gesture.to.minutes)) return;
             setGesture({ ...gesture, to, moved });
             return;
         }
@@ -331,7 +344,12 @@ export function HappyAgentCalendarWeekView(props: HappyAgentCalendarWeekViewProp
         const moved =
             gesture.moved ||
             Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) > DRAG_SLOP;
-        setGesture({ ...gesture, to, moved, pointerX: event.clientX, pointerY: event.clientY });
+        const next = { ...gesture, to, moved, pointerX: event.clientX, pointerY: event.clientY };
+        // The note follows the pointer itself; the week is drawn again only when
+        // the event snaps to another time.
+        if (moved === gesture.moved && timingSame(gestureTiming(next), gestureTiming(gesture)))
+            return;
+        setGesture(next);
     };
     const pointerUp = (event: ReactPointerEvent<HTMLElement>) => {
         if (gesture === undefined || event.pointerId !== gesture.pointerId) return;

@@ -243,10 +243,21 @@ export function calendarTimedSegments(
     return placed;
 }
 
+const labelFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** A label's format, made once: making one costs far more than using it. */
+function labelFormat(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+    const key = JSON.stringify([locale, options]);
+    let format = labelFormats.get(key);
+    if (format === undefined)
+        labelFormats.set(key, (format = new Intl.DateTimeFormat(locale, options)));
+    return format;
+}
+
 /** A time of day as the reader's clock writes it: "9:00", "13:30", or "9 AM" by locale. */
 export function calendarMinutesLabel(minutes: number, locale?: string): string {
     const date = new Date(Date.UTC(2000, 0, 1, Math.floor(minutes / 60), minutes % 60));
-    return new Intl.DateTimeFormat(locale ?? formatLocale(), {
+    return labelFormat(locale ?? formatLocale(), {
         hour: "numeric",
         minute: "2-digit",
         timeZone: "UTC",
@@ -256,7 +267,7 @@ export function calendarMinutesLabel(minutes: number, locale?: string): string {
 /** An hour mark in the time grid's gutter: "09:00" or "9 AM" by locale. */
 export function calendarHourLabel(hour: number, locale?: string): string {
     const date = new Date(Date.UTC(2000, 0, 1, hour));
-    return new Intl.DateTimeFormat(locale ?? formatLocale(), {
+    return labelFormat(locale ?? formatLocale(), {
         hour: "numeric",
         timeZone: "UTC",
     }).format(date);
@@ -269,7 +280,7 @@ export function calendarDateLabel(
     locale?: string,
 ): string {
     const [year, month, day] = date.split("-").map(Number);
-    return new Intl.DateTimeFormat(locale ?? formatLocale(), {
+    return labelFormat(locale ?? formatLocale(), {
         ...options,
         timeZone: "UTC",
     }).format(new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1)));

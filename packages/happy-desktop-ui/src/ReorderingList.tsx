@@ -1,4 +1,5 @@
 import {
+    useLayoutEffect,
     useRef,
     useState,
     type AnimationEvent,
@@ -65,7 +66,10 @@ interface ExitingRow<Item> {
 
 interface Drag {
     readonly key: string;
-    /** Where the held row's top edge is, in px from the top of the rows. */
+    /**
+     * Where the held row's top edge was, in px from the top of the rows, when
+     * it last crossed into a slot. Between slots it is moved without a render.
+     */
     readonly offset: number;
 }
 
@@ -79,7 +83,13 @@ interface Press {
     active: boolean;
     lastIndex: number;
     clientY: number;
+    /** The held row's element, and where the hand has it now. */
+    readonly node: HTMLElement;
+    offset: number;
 }
+
+/** Puts a row at `top`, in px from the top of the rows. */
+const rowTranslate = (top: number): string => `0 ${String(top)}px`;
 
 /** The nearest ancestor that scrolls vertically, which a drag near its edge scrolls. */
 function scrollParentOf(element: HTMLElement): HTMLElement | undefined {
@@ -126,6 +136,8 @@ export function ReorderingList<Item>(props: ReorderingListProps<Item>) {
     const rows = useRef<HTMLDivElement | null>(null);
     const suppressClick = useRef(false);
     const frame = useRef<number | undefined>(undefined);
+    /** The row just let go of, until the render that puts it down. */
+    const released = useRef<Press | undefined>(undefined);
 
     // The items changed: keep every row that is still here in the order it was
     // drawn, give it its new slot, append the new ones, and let the removed
@@ -155,6 +167,17 @@ export function ReorderingList<Item>(props: ReorderingListProps<Item>) {
         if (drag && !slots.has(drag.key)) setDrag(undefined);
     }
 
+    // eslint-disable-next-line happy-react/no-layout-effect -- the held row's place is written past React, so each commit must put back the hand's newest place, and the one that ends the drag its slot, before paint; it holds no resources.
+    useLayoutEffect(() => {
+        const current = press.current;
+        if (current?.active) current.node.style.translate = rowTranslate(current.offset);
+        const down = released.current;
+        if (!down || drag) return;
+        released.current = undefined;
+        const slot = rendering.find((entry) => entry.key === down.key);
+        if (slot) down.node.style.translate = rowTranslate(slot.index * pitch);
+    });
+
     const keys = processed.map(props.itemKey);
     const count = keys.length;
     const height = count === 0 ? 0 : count * props.itemHeight + (count - 1) * props.gap;
@@ -167,8 +190,13 @@ export function ReorderingList<Item>(props: ReorderingListProps<Item>) {
     /** Follows the pointer, and reports the slot the held row's top edge is nearest. */
     const follow = (current: Press): void => {
         const offset = offsetAt(current.clientY, current);
-        setDrag({ key: current.key, offset });
+        const taken = !current.node.hasAttribute("data-held");
+        // Moved by its own style: rendering every row for each pointer event is
+        // what makes a long list drag slowly.
+        current.offset = offset;
+        current.node.style.translate = rowTranslate(offset);
         const index = Math.max(0, Math.min(count - 1, Math.round(offset / pitch)));
+        if (taken || index !== current.lastIndex) setDrag({ key: current.key, offset });
         if (index === current.lastIndex) return;
         current.lastIndex = index;
         haptic("selection");
@@ -210,6 +238,7 @@ export function ReorderingList<Item>(props: ReorderingListProps<Item>) {
         if (rows.current?.hasPointerCapture(current.pointerId))
             rows.current.releasePointerCapture(current.pointerId);
         haptic("impact");
+        released.current = current;
         setDrag(undefined);
         props.onMoveEnd?.(current.key);
     };
@@ -225,6 +254,14 @@ export function ReorderingList<Item>(props: ReorderingListProps<Item>) {
         const index = Math.floor(y / pitch);
         // A press in the gap between two rows belongs to neither.
         if (index < 0 || index >= count || y - index * pitch > props.itemHeight) return;
+        const node = [
+            ...event.currentTarget.querySelectorAll<HTMLElement>("[data-reordering-list-row]"),
+        ].find(
+            (entry) =>
+                entry.dataset["reorderingListKey"] === keys[index] &&
+                entry.dataset["exiting"] === undefined,
+        );
+        if (!node) return;
         suppressClick.current = false;
         press.current = {
             pointerId: event.pointerId,
@@ -235,6 +272,8 @@ export function ReorderingList<Item>(props: ReorderingListProps<Item>) {
             active: false,
             lastIndex: index,
             clientY: event.clientY,
+            node,
+            offset: index * pitch,
         };
     };
 
@@ -313,7 +352,7 @@ export function ReorderingList<Item>(props: ReorderingListProps<Item>) {
                 key={entry.key}
                 onAnimationEnd={leaving ? (event) => onExitEnd(event, entry.key) : undefined}
                 role="listitem"
-                style={{ height: props.itemHeight, translate: `0 ${String(top)}px` }}
+                style={{ height: props.itemHeight, translate: rowTranslate(top) }}
             >
                 {props.renderItem(entry.item)}
             </div>

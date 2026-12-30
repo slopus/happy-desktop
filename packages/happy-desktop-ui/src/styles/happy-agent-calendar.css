@@ -360,8 +360,11 @@
 
 /* Beside the pointer while an occurrence of a series is dragged. */
 .happy-calendar-series-note {
-    /* Absolute: the note follows the pointer, at its coordinates within the view. */
+    /* Absolute: the note follows the pointer, translated to its place within the view. */
     position: absolute;
+    top: 0;
+    left: 0;
+    will-change: translate;
     z-index: 4;
     display: flex;
     align-items: center;

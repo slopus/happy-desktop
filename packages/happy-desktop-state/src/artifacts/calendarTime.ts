@@ -75,7 +75,27 @@ interface WallClock {
     readonly second: number;
 }
 
+/** The most instants remembered in each time zone; past it they are read again. */
+const WALL_CLOCKS_KEPT = 4_096;
+const wallClocks = new Map<string, Map<number, WallClock>>();
+
+/**
+ * An instant's wall clock. `Intl` is slow to read one, and a calendar asks for
+ * the same few hundred each time it is drawn, so they are remembered.
+ */
 function wallClockOf(instant: number, timeZone: string): WallClock {
+    let known = wallClocks.get(timeZone);
+    if (known === undefined) wallClocks.set(timeZone, (known = new Map()));
+    let wall = known.get(instant);
+    if (wall === undefined) {
+        wall = wallClockRead(instant, timeZone);
+        if (known.size >= WALL_CLOCKS_KEPT) known.clear();
+        known.set(instant, wall);
+    }
+    return wall;
+}
+
+function wallClockRead(instant: number, timeZone: string): WallClock {
     const fields: Record<string, number> = {};
     for (const part of partsFormat(timeZone).formatToParts(instant))
         if (part.type !== "literal") fields[part.type] = Number(part.value);

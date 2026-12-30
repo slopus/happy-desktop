@@ -1,9 +1,10 @@
-import type { CSSProperties } from "react";
+import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import {
     happyAgentTodoHeading,
     type HappyAgentSurfaceActiveTodo,
     type HappyAgentSurfaceCompletedTodo,
     type HappyAgentSurfaceTodoId,
+    type HappyAgentSurfacePerson,
     type HappyAgentTodoListSnapshot,
 } from "happy-desktop-state";
 import { Icon } from "../../Icon";
@@ -20,10 +21,9 @@ import { t } from "happy-desktop-i18n";
  * changes from a placeholder to the person.
  */
 function authorOf(
-    list: HappyAgentTodoListSnapshot,
+    person: HappyAgentSurfacePerson | undefined,
     todo: HappyAgentSurfaceActiveTodo | HappyAgentSurfaceCompletedTodo,
 ): { author?: HappyAgentSurfacePersonView } {
-    const person = todo.authorUserId === null ? undefined : list.authors.get(todo.authorUserId);
     if (person === undefined) return {};
     return {
         author: {
@@ -75,6 +75,47 @@ export interface HappyAgentTodoSurfacePageProps {
     style?: CSSProperties;
 }
 
+/** What a row reports. One object for the page's life, so it never draws a row again. */
+type TodoActions = Pick<
+    HappyAgentTodoSurfacePageProps,
+    | "onTodoCompletedChange"
+    | "onTodoDelete"
+    | "onTodoEditCancel"
+    | "onTodoEditCommit"
+    | "onTodoEditStart"
+    | "onTodoEditTextChange"
+>;
+
+/**
+ * One todo's row, drawn again only when its own props change: a drag renders
+ * the list for each slot it crosses, and a long list may not draw every row then.
+ */
+const TodoEntry = memo(function TodoEntry(props: {
+    readonly todo: HappyAgentSurfaceActiveTodo | HappyAgentSurfaceCompletedTodo;
+    readonly person: HappyAgentSurfacePerson | undefined;
+    readonly editing: string | undefined;
+    readonly readOnly: boolean;
+    readonly actions: TodoActions;
+}) {
+    const { actions, todo } = props;
+    return (
+        <HappyAgentTodoRow
+            {...authorOf(props.person, todo)}
+            {...headingOf(todo.text)}
+            completed={todo.status === "completed"}
+            editing={props.editing}
+            onCompletedChange={(completed) => actions.onTodoCompletedChange(todo.id, completed)}
+            onDelete={() => actions.onTodoDelete(todo.id)}
+            onEditCancel={actions.onTodoEditCancel}
+            onEditCommit={actions.onTodoEditCommit}
+            onEditStart={() => actions.onTodoEditStart(todo.id)}
+            onEditTextChange={actions.onTodoEditTextChange}
+            {...(props.readOnly ? { readOnly: true } : {})}
+            text={todo.text}
+        />
+    );
+});
+
 /**
  * HappyAgentTodoSurfacePage — one shared todo list, as a todo list artifact's
  * content under the artifact viewer's header: a field that
@@ -96,20 +137,29 @@ export function HappyAgentTodoSurfacePage(props: HappyAgentTodoSurfacePageProps)
     const list = props.list;
     const readOnly = props.readOnly === true;
     const editing = list.editing;
+    const latest = useRef<TodoActions>(props);
+    // eslint-disable-next-line happy-react/no-layout-effect -- the rows' stable actions must reach this render's callbacks before any input does
+    useLayoutEffect(() => {
+        latest.current = props;
+    });
+    const [actions] = useState(
+        (): TodoActions => ({
+            onTodoCompletedChange: (id, completed) =>
+                latest.current.onTodoCompletedChange(id, completed),
+            onTodoDelete: (id) => latest.current.onTodoDelete(id),
+            onTodoEditCancel: () => latest.current.onTodoEditCancel(),
+            onTodoEditCommit: () => latest.current.onTodoEditCommit(),
+            onTodoEditStart: (id) => latest.current.onTodoEditStart(id),
+            onTodoEditTextChange: (text) => latest.current.onTodoEditTextChange(text),
+        }),
+    );
     const row = (todo: HappyAgentSurfaceActiveTodo | HappyAgentSurfaceCompletedTodo) => (
-        <HappyAgentTodoRow
-            {...authorOf(list, todo)}
-            {...headingOf(todo.text)}
-            completed={todo.status === "completed"}
+        <TodoEntry
+            actions={actions}
             editing={!readOnly && editing?.todoId === todo.id ? editing.text : undefined}
-            onCompletedChange={(completed) => props.onTodoCompletedChange(todo.id, completed)}
-            onDelete={() => props.onTodoDelete(todo.id)}
-            onEditCancel={props.onTodoEditCancel}
-            onEditCommit={props.onTodoEditCommit}
-            onEditStart={() => props.onTodoEditStart(todo.id)}
-            onEditTextChange={props.onTodoEditTextChange}
-            {...(readOnly ? { readOnly: true } : {})}
-            text={todo.text}
+            person={todo.authorUserId === null ? undefined : list.authors.get(todo.authorUserId)}
+            readOnly={readOnly}
+            todo={todo}
         />
     );
     const wallpaper = props.backdrop === "wallpaper";

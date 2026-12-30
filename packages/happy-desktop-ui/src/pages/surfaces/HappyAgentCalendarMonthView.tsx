@@ -172,6 +172,9 @@ export function HappyAgentCalendarMonthView(props: HappyAgentCalendarMonthViewPr
         const moved =
             gesture.moved ||
             Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) > DRAG_SLOP;
+        // The note follows the pointer itself; the month is drawn again only
+        // when the event lands on another day.
+        if (to === gesture.to && moved === gesture.moved) return;
         setGesture({
             ...gesture,
             to,
