@@ -230,8 +230,12 @@ export interface CloudOnboardingScreenProps {
      * words in the same place; a required step has none.
      */
     readonly skip?: Omit<SetupPageSecondaryAction, "label">;
-    /** Why the action is not available yet, said quietly under it when there is no skip. */
-    readonly footnote?: string;
+    /**
+     * Why the action is not available yet, said quietly above it while it is
+     * not, when there is no skip. Passed for as long as the step may say it,
+     * `null` included, so its room is held once the action opens.
+     */
+    readonly footnote?: string | null;
     /** Another way through the step, in skip's place, such as "Set up manually". */
     readonly alternative?: SetupPageSecondaryAction;
     /** A message shown throughout the final handoff, independent of the gate's action. */
@@ -943,7 +947,9 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
                             },
                         }
                       : {})}
-                {...(props.footnote && action?.disabled ? { footnote: props.footnote } : {})}
+                {...(props.footnote === undefined || props.alternative || props.skip
+                    ? {}
+                    : { footnote: action?.disabled ? props.footnote : null })}
                 {...(props.completionStatus ? { status: { label: props.completionStatus } } : {})}
                 backdrop={{ appearance: props.appearance, kind: "sky" }}
                 className={

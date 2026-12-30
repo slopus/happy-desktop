@@ -119,7 +119,8 @@
  *
  *   header   scene and title — the title's bottom edge sits on the anchor line
  *   core     subtitle, status, then what the page is for, hanging from it
- *   footer   primary action and a reserved slot for a way out, at the bottom
+ *   footer   any line about the action, the primary action and a reserved slot
+ *            for a way out, at the bottom
  *
  * The header grows upward from the line and the core grows downward from it,
  * so neither moves the other, and the footer is pinned to the foot.
@@ -320,23 +321,32 @@
 .happy-setup-page__core-viewport {
     /* The bar stops just shy of both fades, so it is never faded with the content. */
     --happy-scrollbar-start-inset: 18px;
-    --happy-scrollbar-end-inset: 26px;
+    --happy-scrollbar-end-inset: calc(var(--happy-setup-fade-from) + 2px);
+    --happy-setup-fade-from: 24px;
+    --happy-setup-fade-to: 8px;
     overflow: auto;
     scrollbar-gutter: stable both-edges;
     -webkit-mask-image: linear-gradient(
         to bottom,
         transparent,
         black 16px,
-        black calc(100% - 24px),
-        transparent calc(100% - 8px)
+        black calc(100% - var(--happy-setup-fade-from)),
+        transparent calc(100% - var(--happy-setup-fade-to))
     );
     mask-image: linear-gradient(
         to bottom,
         transparent,
         black 16px,
-        black calc(100% - 24px),
-        transparent calc(100% - 8px)
+        black calc(100% - var(--happy-setup-fade-from)),
+        transparent calc(100% - var(--happy-setup-fade-to))
     );
+}
+
+/* A footnote stands in the band content fades out through, so that content is
+   gone by the time the line's ink starts. */
+.happy-setup-page:has(.happy-setup-page__footnote:first-child) .happy-setup-page__core-viewport {
+    --happy-setup-fade-from: 28px;
+    --happy-setup-fade-to: 20px;
 }
 
 /* 32px beside the 8px lanes makes the page's 40px inset, so the body is the
@@ -705,15 +715,27 @@
     color: color-mix(in srgb, var(--onboarding-foreground) 78%, transparent);
 }
 
-/* The way out under the primary action hovers in the primary's own pill, so
-   the two read as one pair of buttons rather than a pill over a tile. */
+/* The quiet line over the primary action: one line, held whether or not it
+   says anything. The footer is pinned to the foot, so a line that wraps grows
+   upward and the action stays where it is on every page. */
 .happy-setup-page__footnote {
+    flex: none;
+    width: min(640px, 100cqw - 80px);
+    min-height: 16px;
     margin: 0;
     color: var(--text-secondary);
     font-family: var(--happy-font-ui);
     font-size: 13px;
     line-height: 16px;
     text-align: center;
+}
+
+/* On a top page the line and its gap fit the 24px a body at rest leaves clear
+   at the end of its scrollport, so a page with one has as much room for its
+   body as a page without, and its words and body stand at the same heights. */
+.happy-setup-page[data-placement="top"] .happy-setup-page__footnote:first-child {
+    margin-top: -24px;
+    pointer-events: none;
 }
 
 .happy-setup-page[data-backdrop="sky"] .happy-setup-page__footnote {
@@ -731,6 +753,8 @@
     color: var(--onboarding-foreground);
 }
 
+/* The way out under the primary action hovers in the primary's own pill, so
+   the two read as one pair of buttons rather than a pill over a tile. */
 .happy-setup-page__footer-secondary > .happy-button[data-variant="ghost"] {
     border-radius: var(--happy-radius-pill);
 }

@@ -496,10 +496,12 @@ Every first-run setup screen is the same four bands, in this order, and
    has art and whatever size that art is drawn at, so the title sits at one
    coordinate across the whole sequence.
 2. **Spacer** — flexible.
-3. **Core** — what the page is for, and its primary action. Nothing else.
+3. **Core** — what the page is for, and its primary action. Nothing else. A
+   line about the action, such as why it is not available yet, goes directly
+   above it, never under it: buttons come last.
 4. **Spacer** — flexible.
 5. **Auxiliary** — everything that is not the point of the page: how a
-   background operation is going, a way to skip an optional step, a footnote.
+   background operation is going, a way to skip an optional step.
 
 Pass core content as `children` and everything in band five as `auxiliary`. A
 skip control, a progress bar, or a status note in `children` is a defect: it

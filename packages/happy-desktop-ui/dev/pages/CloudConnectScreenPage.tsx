@@ -291,6 +291,16 @@ const SPECIMENS: readonly {
         view: { kind: "welcome", emailSignIn: true },
     },
     {
+        label: "Welcome without protected storage",
+        detail: "this computer cannot keep a sign-in · said over the ways to sign in, moving nothing",
+        view: {
+            kind: "welcome",
+            emailSignIn: true,
+            remembered: { email: "steve@example.com", method: "apple" },
+            storageUnavailable: true,
+        },
+    },
+    {
         label: "Replace saved sign-in",
         detail: "the selected account would replace a sign-in on this computer",
         view: {

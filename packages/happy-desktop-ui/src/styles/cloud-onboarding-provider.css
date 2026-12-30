@@ -343,6 +343,14 @@
         .happy-setup-page__header {
         padding-bottom: 4px;
     }
+    /* With both the discovery control and a line over the action, the words
+       start closer to the step bar so the last provider stays clear of them. */
+    .happy-cloud-onboarding[data-stack]:has(.happy-cloud-provider-rows):has(
+            .happy-setup-page__footnote
+        )
+        .happy-setup-page__body {
+        padding-top: calc(var(--happy-window-controls-height) + 60px);
+    }
 }
 
 /* As a list in a dialog's card: one divider between rows, the card's own ink,

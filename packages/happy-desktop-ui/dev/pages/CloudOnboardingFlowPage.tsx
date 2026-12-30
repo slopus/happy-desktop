@@ -194,6 +194,25 @@ const screens: readonly Screen[] = [
         },
     },
     {
+        id: "inference-required",
+        label: "AI · required, none connected and nothing else to do first",
+        props: {
+            currentStep: "inference",
+            serverLabel: "Acme",
+            action: { label: "Continue", disabled: true, onSelect: noop },
+            footnote: "Connect one to continue.",
+            view: {
+                kind: "inference",
+                discover: { kind: "ask", none: false, onSearch: noop },
+                rows: (["chatgpt", "claude", "xai", "bedrock", "custom"] as const).map((id) => ({
+                    id,
+                    accounts: [],
+                    onOpen: noop,
+                })),
+            },
+        },
+    },
+    {
         id: "plugins",
         label: "Plugins",
         props: {

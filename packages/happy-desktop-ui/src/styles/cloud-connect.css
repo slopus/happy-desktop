@@ -663,9 +663,20 @@
     gap: 12px;
     overflow-wrap: anywhere;
 }
+.happy-cloud-connect--welcome .happy-welcome-screen__actions {
+    position: relative;
+}
+
+/* Over the ways to sign in, in the 40px between them and the dots, clear of
+   Last used's capsule. It is known only after the welcome is up, so it is out
+   of flow: arriving, it moves nothing. The 280px ways and 180px either side
+   give it 640px, the smallest window less its gutters. */
 .happy-cloud-connect__account-note {
+    position: absolute;
+    right: -180px;
+    bottom: calc(100% + 16px);
+    left: -180px;
     margin: 0;
-    max-width: 320px;
     color: var(--onboarding-foreground);
     font-family: var(--happy-font-ui);
     font-size: 13px;
