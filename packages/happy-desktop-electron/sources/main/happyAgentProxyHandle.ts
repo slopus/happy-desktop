@@ -48,6 +48,12 @@ export interface HappyAgentProxyHandleOptions {
         version: number,
         connectionId?: string,
     ) => Promise<string>;
+    /** The same for one numbered version of the artifact the task of `agentId` holds. */
+    readonly taskArtifactSiteUrl?: (
+        agentId: string,
+        version: number,
+        connectionId?: string,
+    ) => Promise<string>;
     /** The same for one numbered version of a vault's `.artifact` file, run as an app. */
     readonly vaultAppUrl?: (
         surfaceId: string,
@@ -236,6 +242,20 @@ export async function happyAgentProxyHandle(
             const version = Number(requiredQuery(query, "version"));
             writeJson(response, 200, {
                 url: await options.artifactSiteUrl(artifactId, version, connectionId),
+            });
+            return true;
+        }
+        if (method === "GET" && path === "/task-artifact-site") {
+            if (!options.taskArtifactSiteUrl) {
+                writeJson(response, 501, {
+                    error: "This desktop cannot serve an artifact as a page.",
+                });
+                return true;
+            }
+            const agentId = requiredQuery(query, "agentId");
+            const version = Number(requiredQuery(query, "version"));
+            writeJson(response, 200, {
+                url: await options.taskArtifactSiteUrl(agentId, version, connectionId),
             });
             return true;
         }

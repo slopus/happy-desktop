@@ -300,6 +300,19 @@ export function artifactFilePath(artifactId: string, version: number, path: stri
     return `${artifactVersionPath(artifactId, version)}/files/${filePathEncode(path)}`;
 }
 
+/** The artifact the task of `agentId` holds: a route apart from the catalog's, which may have the same ID. */
+export function taskArtifactPath(agentId: string): string {
+    return `v0/task-artifacts/${encodeURIComponent(agentId)}`;
+}
+
+export function taskArtifactVersionPath(agentId: string, version: number): string {
+    return `${taskArtifactPath(agentId)}/versions/${String(version)}`;
+}
+
+export function taskArtifactFilePath(agentId: string, version: number, path: string): string {
+    return `${taskArtifactVersionPath(agentId, version)}/files/${filePathEncode(path)}`;
+}
+
 export function vaultVersionPath(surfaceId: string, fileId: string, version: number): string {
     return `v0/surfaces/vault/${encodeURIComponent(surfaceId)}/files/${encodeURIComponent(fileId)}/versions/${String(version)}`;
 }

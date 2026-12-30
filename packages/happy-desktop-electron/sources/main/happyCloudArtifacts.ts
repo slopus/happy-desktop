@@ -6,6 +6,9 @@ import {
     artifactFilePath,
     artifactVersionPath,
     HappyAgentApi,
+    taskArtifactFilePath,
+    taskArtifactPath,
+    taskArtifactVersionPath,
     vaultArtifactFilePath,
     vaultVersionPath,
 } from "./happyAgentApi";
@@ -107,6 +110,21 @@ export function happyCloudArtifactClient(
             headers: { accept: "*/*", ...(range === undefined ? {} : { range }) },
             ...(signal ? { signal } : {}),
         });
+    /** Forwards a page's request to the API under `route`, the only part of the server it may reach. */
+    const apiOpen = async (
+        route: string,
+        rest: string,
+        search: string,
+        options: Parameters<typeof open>[1],
+    ): Promise<HappyAgentDaemonRawResponse> => {
+        const endpoint = new URL(credentialRequire().serverUrl);
+        const prefix = `${endpoint.pathname.replace(/\/$/u, "")}/${route}/api/`;
+        const url = new URL(`${prefix}${rest}${search}`, endpoint);
+        // Dot segments resolved here would carry the token to a route
+        // outside the artifact's API.
+        if (!url.pathname.startsWith(prefix)) throw new Error("The artifact API path is invalid.");
+        return await open(url.href, options);
+    };
     return {
         getArtifactVersion: async (artifactId, version, signal) =>
             server().json({
@@ -128,16 +146,18 @@ export function happyCloudArtifactClient(
                 range,
                 signal,
             ),
-        openArtifactApi: async (artifactId, rest, search, options) => {
-            const endpoint = new URL(credentialRequire().serverUrl);
-            const prefix = `${endpoint.pathname.replace(/\/$/u, "")}/v0/artifacts/${encodeURIComponent(artifactId)}/api/`;
-            const url = new URL(`${prefix}${rest}${search}`, endpoint);
-            // Dot segments resolved here would carry the token to a route
-            // outside the artifact's API.
-            if (!url.pathname.startsWith(prefix))
-                throw new Error("The artifact API path is invalid.");
-            return await open(url.href, options);
-        },
+        openArtifactApi: (artifactId, rest, search, options) =>
+            apiOpen(`v0/artifacts/${encodeURIComponent(artifactId)}`, rest, search, options),
+        getTaskArtifactVersion: async (agentId, version, signal) =>
+            server().json({
+                method: "GET",
+                path: taskArtifactVersionPath(agentId, version),
+                signal,
+            }),
+        openTaskArtifactFile: async (agentId, version, filePath, range, signal) =>
+            fileOpen(server().url(taskArtifactFilePath(agentId, version, filePath)), range, signal),
+        openTaskArtifactApi: (agentId, rest, search, options) =>
+            apiOpen(taskArtifactPath(agentId), rest, search, options),
     };
 }
 

@@ -222,6 +222,7 @@ export function happyAgentHttpProxyCreate(
                         ...(artifactSite
                             ? {
                                   artifactSiteUrl: artifactSite.open,
+                                  taskArtifactSiteUrl: artifactSite.openTaskArtifact,
                                   vaultAppUrl: artifactSite.openVaultApp,
                               }
                             : {}),

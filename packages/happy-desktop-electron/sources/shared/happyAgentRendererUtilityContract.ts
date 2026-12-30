@@ -24,11 +24,14 @@ export type RendererNetworkFailure =
     | "Cloud connection failed";
 
 /**
- * One artifact version, or one version of a vault's `.artifact` file, that a
- * Happy Cloud connection's window asks to open as a site of its own.
+ * One artifact version, one version of the artifact a task holds, or one
+ * version of a vault's `.artifact` file, that a Happy Cloud connection's
+ * window asks to open as a site of its own. A task's artifact goes by its
+ * agent's ID, which a catalog artifact may have too: the kind tells them apart.
  */
 export type RendererCloudSite =
     | { readonly kind: "artifact"; readonly artifactId: string; readonly version: number }
+    | { readonly kind: "task-artifact"; readonly agentId: string; readonly version: number }
     | {
           readonly kind: "vault";
           readonly surfaceId: string;

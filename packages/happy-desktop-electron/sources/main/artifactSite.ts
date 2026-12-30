@@ -11,7 +11,16 @@ export type ArtifactSiteClient = Pick<
     HappyAgentDaemonClient,
     "getArtifactVersion" | "openArtifactFile" | "openArtifactApi"
 > &
-    Partial<Pick<HappyAgentDaemonClient, "getVaultVersion" | "openVaultArtifactFile">> & {
+    Partial<
+        Pick<
+            HappyAgentDaemonClient,
+            | "getTaskArtifactVersion"
+            | "openTaskArtifactFile"
+            | "openTaskArtifactApi"
+            | "getVaultVersion"
+            | "openVaultArtifactFile"
+        >
+    > & {
         readonly connection?: (id: string) => ArtifactSiteClient;
     };
 
@@ -40,6 +49,12 @@ export interface ArtifactSiteHandle {
             version: number,
             connectionId?: string,
         ) => Promise<string>;
+        /** The same for one numbered version of the artifact the task of `agentId` holds. */
+        readonly openTaskArtifact: (
+            agentId: string,
+            version: number,
+            connectionId?: string,
+        ) => Promise<string>;
         /** The same for one numbered version of a vault's `.artifact` file, run as an app. */
         readonly openVaultApp: (
             surfaceId: string,
@@ -56,12 +71,15 @@ export interface ArtifactSiteHandle {
 }
 
 /**
- * Where a site's files come from: a daemon artifact, or a vault's `.artifact`
- * file run as an app. A vault app has no data store, so it has no API and its
- * `api/` files are files like any other.
+ * Where a site's files come from: a daemon artifact, the artifact a task
+ * holds, by the task's agent, or a vault's `.artifact` file run as an app. A
+ * task's artifact and a catalog artifact may have the same ID, so nothing is
+ * read for one through the other's routes. A vault app has no data store, so it
+ * has no API and its `api/` files are files like any other.
  */
 type ArtifactSiteSource =
     | { readonly kind: "artifact"; readonly artifactId: string }
+    | { readonly kind: "task-artifact"; readonly agentId: string }
     | { readonly kind: "vault"; readonly surfaceId: string; readonly fileId: string };
 
 /** One numbered version published as an origin of its own. */
@@ -130,6 +148,23 @@ export function vaultAppHost(
         return undefined;
     const file = createHash("sha256").update(`${surfaceId}/${fileId}`).digest("hex").slice(0, 32);
     return siteHostConnected(`vault-${file}-v${String(version)}`, connectionId);
+}
+
+/**
+ * The host a numbered version of the artifact a task holds is served as:
+ * `task-<digest>-v<number>`, the digest naming the task's agent. Agents' and
+ * artifacts' IDs share one alphabet and an artifact's can be chosen, but it
+ * never holds a `-`, so no artifact, nor any vault app, lands here.
+ */
+export function taskArtifactSiteHost(
+    agentId: string,
+    version: number,
+    connectionId?: string,
+): string | undefined {
+    if (!ARTIFACT_ID.test(agentId) || !Number.isSafeInteger(version) || version < 1)
+        return undefined;
+    const agent = createHash("sha256").update(agentId).digest("hex").slice(0, 32);
+    return siteHostConnected(`task-${agent}-v${String(version)}`, connectionId);
 }
 
 /** A site's host, with a label of the remote connection it was reached through. */
@@ -331,6 +366,31 @@ export function artifactSitesCreate(
                 });
                 return artifactSiteUrl(host, read.entry.path);
             },
+            openTaskArtifact: async (agentId, version, connectionId) => {
+                const host = taskArtifactSiteHost(agentId, version, connectionId);
+                if (host === undefined)
+                    throw new ArtifactSiteError(400, "This artifact version cannot be served.");
+                const reader = readerOf(client, connectionId);
+                if (!reader?.getTaskArtifactVersion)
+                    throw new ArtifactSiteError(501, "This task's artifact is unavailable here.");
+                const { version: read } = await reader.getTaskArtifactVersion(
+                    agentId,
+                    version,
+                    AbortSignal.timeout(ARTIFACT_SITE_OPEN_MS),
+                );
+                // The agent's ID is what a task's version has as `artifactId`.
+                if (read.artifactId !== agentId || read.number !== version)
+                    throw new ArtifactSiteError(502, "Happy Agent answered for another version.");
+                const files = siteFiles(read.files, true, read.entry.path);
+                remember(host, {
+                    client,
+                    ...(connectionId === undefined ? {} : { connectionId }),
+                    source: { kind: "task-artifact", agentId },
+                    version,
+                    files,
+                });
+                return artifactSiteUrl(host, read.entry.path);
+            },
             openVaultApp: async (surfaceId, fileId, version, connectionId) => {
                 const host = vaultAppHost(surfaceId, fileId, version, connectionId);
                 if (host === undefined)
@@ -374,11 +434,10 @@ export function artifactSitesCreate(
             const apiSite = api ? sites.get(api.host) : undefined;
             if (api && !apiSite) return refuse(404);
             // A vault app has no API, so its `/api/` paths name its own files.
-            if (api && apiSite?.source.kind === "artifact") {
+            if (api && apiSite && apiSite.source.kind !== "vault") {
                 if (api.rest === "v1/code.js") return codeAnswer(request);
                 return forward(
-                    readerOf(apiSite.client, apiSite.connectionId),
-                    apiSite.source.artifactId,
+                    apiOpenerOf(readerOf(apiSite.client, apiSite.connectionId), apiSite.source),
                     api.rest,
                     api.search,
                     request,
@@ -405,7 +464,15 @@ export function artifactSitesCreate(
                         address.path,
                         asked,
                     );
-                else if (reader.openVaultArtifactFile)
+                else if (source.kind === "task-artifact") {
+                    if (!reader.openTaskArtifactFile) return refuse(502);
+                    upstream = await reader.openTaskArtifactFile(
+                        source.agentId,
+                        site.version,
+                        address.path,
+                        asked,
+                    );
+                } else if (reader.openVaultArtifactFile)
                     upstream = await reader.openVaultArtifactFile(
                         source.surfaceId,
                         source.fileId,
@@ -520,6 +587,24 @@ const apiResponseHeaders = [
     "retry-after",
 ];
 
+/** Sends one request to the API of the one artifact a site serves. */
+type ArtifactSiteApiOpener = (
+    rest: string,
+    search: string,
+    options: Parameters<ArtifactSiteClient["openArtifactApi"]>[3],
+) => ReturnType<ArtifactSiteClient["openArtifactApi"]>;
+
+/** What reaches a site's API: a task's artifact by its task's routes, never the catalog's. */
+function apiOpenerOf(
+    reader: ArtifactSiteClient | undefined,
+    source: Exclude<ArtifactSiteSource, { readonly kind: "vault" }>,
+): ArtifactSiteApiOpener | undefined {
+    if (source.kind === "artifact")
+        return reader && ((...request) => reader.openArtifactApi(source.artifactId, ...request));
+    const open = reader?.openTaskArtifactApi?.bind(reader);
+    return open && ((...request) => open(source.agentId, ...request));
+}
+
 /**
  * Forwards one request to the API of the artifact a site serves, through the
  * connection it was opened on, and streams the answer back as it arrives: a
@@ -527,14 +612,13 @@ const apiResponseHeaders = [
  * and nothing else, so its answers, errors included, reach the page untouched.
  */
 async function forward(
-    reader: ArtifactSiteClient | undefined,
-    artifactId: string,
+    open: ArtifactSiteApiOpener | undefined,
     rest: string | null,
     search: string,
     request: Request,
 ): Promise<Response> {
     if (rest === null) return refuse(404);
-    if (!reader) return refuse(502);
+    if (!open) return refuse(502);
     const headers: Record<string, string> = {};
     for (const name of apiRequestHeaders) {
         const value = request.headers.get(name);
@@ -547,7 +631,7 @@ async function forward(
     }
     let upstream: Awaited<ReturnType<ArtifactSiteClient["openArtifactApi"]>>;
     try {
-        upstream = await reader.openArtifactApi(artifactId, rest, search, {
+        upstream = await open(rest, search, {
             method: request.method,
             headers,
             ...(body === undefined ? {} : { body }),

@@ -2473,6 +2473,8 @@ void app
                 const sites = artifactSites?.register();
                 if (!sites)
                     throw new ArtifactSiteError(501, "This desktop cannot run a vault app.");
+                if (site.kind === "task-artifact")
+                    return await sites.openTaskArtifact(site.agentId, site.version, connectionId);
                 return site.kind === "artifact"
                     ? await sites.open(site.artifactId, site.version, connectionId)
                     : await sites.openVaultApp(

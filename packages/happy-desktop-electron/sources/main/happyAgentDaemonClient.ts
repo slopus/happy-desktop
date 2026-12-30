@@ -12,6 +12,9 @@ import {
     HappyAgentApi,
     HappyAgentApiError,
     networkIdSchema,
+    taskArtifactFilePath,
+    taskArtifactPath,
+    taskArtifactVersionPath,
     vaultArtifactFilePath,
     vaultVersionPath,
     WORKSPACE_BRIDGE_MAX_BINARY_MESSAGE_BYTES,
@@ -491,6 +494,36 @@ export class HappyAgentDaemonClient {
         });
     }
 
+    /** As `getArtifactVersion`, of the artifact the task of `agentId` holds. */
+    getTaskArtifactVersion(
+        agentId: string,
+        version: number,
+        signal?: AbortSignal,
+    ): Promise<ArtifactVersionResponse> {
+        return this.#client.json({
+            method: "GET",
+            path: taskArtifactVersionPath(agentId, version),
+            signal,
+        });
+    }
+
+    /** As `openArtifactFile`, of the artifact the task of `agentId` holds. */
+    openTaskArtifactFile(
+        agentId: string,
+        version: number,
+        filePath: string,
+        range?: string,
+        signal?: AbortSignal,
+    ): Promise<HappyAgentDaemonRawResponse> {
+        const url = new URL(this.#client.url(taskArtifactFilePath(agentId, version, filePath)));
+        return this.rawRequest({
+            method: "GET",
+            path: `${url.pathname}${url.search}`,
+            headers: { accept: "*/*", ...(range === undefined ? {} : { range }) },
+            ...(signal ? { signal } : {}),
+        });
+    }
+
     /** One numbered version of a vault file; an artifact's carries its whole file list. */
     getVaultVersion(
         surfaceId: string,
@@ -546,8 +579,42 @@ export class HappyAgentDaemonClient {
             readonly signal?: AbortSignal;
         },
     ): Promise<HappyAgentDaemonRawResponse> {
+        return this.#apiOpen(
+            `v0/artifacts/${encodeURIComponent(artifactId)}`,
+            rest,
+            search,
+            options,
+        );
+    }
+
+    /** As `openArtifactApi`, of the artifact the task of `agentId` holds. */
+    openTaskArtifactApi(
+        agentId: string,
+        rest: string,
+        search: string,
+        options: {
+            readonly method: string;
+            readonly headers: Readonly<Record<string, string>>;
+            readonly body?: Buffer;
+            readonly signal?: AbortSignal;
+        },
+    ): Promise<HappyAgentDaemonRawResponse> {
+        return this.#apiOpen(taskArtifactPath(agentId), rest, search, options);
+    }
+
+    #apiOpen(
+        route: string,
+        rest: string,
+        search: string,
+        options: {
+            readonly method: string;
+            readonly headers: Readonly<Record<string, string>>;
+            readonly body?: Buffer;
+            readonly signal?: AbortSignal;
+        },
+    ): Promise<HappyAgentDaemonRawResponse> {
         const connection = new URL(this.#client.endpoint).pathname.replace(/\/$/u, "");
-        const prefix = `${connection}/v0/artifacts/${encodeURIComponent(artifactId)}/api/`;
+        const prefix = `${connection}/${route}/api/`;
         const path = `${prefix}${rest}${search}`;
         // Dot segments resolved here would carry the daemon credential to a
         // route outside the artifact's API.
