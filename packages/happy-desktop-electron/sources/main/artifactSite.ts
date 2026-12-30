@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 import type { HappyAgentDaemonClient } from "./happyAgentDaemonClient";
+import { HappyAgentApiError } from "./happyAgentApi";
 import { happyCloudServerNameOf } from "../shared/happyCloud";
 
 /** The scheme every artifact site is served under, and only inside its own partition. */
@@ -14,6 +15,7 @@ export type ArtifactSiteClient = Pick<
     Partial<
         Pick<
             HappyAgentDaemonClient,
+            | "getTaskArtifact"
             | "getTaskArtifactVersion"
             | "openTaskArtifactFile"
             | "openTaskArtifactApi"
@@ -65,6 +67,8 @@ export interface ArtifactSiteHandle {
     };
     /** Whether an address is the entry or a file of a site opened by `open`. */
     owns(url: string): boolean;
+    /** Says a guest that showed the site at `host` is gone, which can be because its task was lost. */
+    left(host: string): void;
     /** The `protocol.handle` handler for the artifact partition's session. */
     handle(request: Request): Promise<Response>;
     close(): void;
@@ -93,6 +97,27 @@ interface ArtifactSite {
 }
 
 /**
+ * A task whose pages were opened since the app started. It outlives the pages'
+ * sites, since what a page stored stays until the app quits.
+ */
+interface TaskPages {
+    readonly client: ArtifactSiteClient | undefined;
+    readonly connectionId?: string;
+    readonly agentId: string;
+    /** Every version by its host, and so every origin that may hold something of it. */
+    readonly hosts: Map<string, number>;
+    /** Raised by each opening, so an older answer never drops a page opened after it. */
+    openings: number;
+    checking?: Promise<void>;
+    checkedAt: number;
+    /** It may have been lost since the check under way asked. */
+    again: boolean;
+    /** The server said the reader has it no more, and not all of it is cleared yet. */
+    lost: boolean;
+    dropping?: Promise<void>;
+}
+
+/**
  * How many versions keep a site at once. A reader looks at a handful of
  * artifacts, so this only keeps a window left open for a week from
  * remembering every version it ever showed.
@@ -102,6 +127,10 @@ const ARTIFACT_SITE_LIMIT = 64;
 const ARTIFACT_SITE_OPEN_MS = 18_000;
 /** A manifest larger than this is not a page anyone wrote by hand. */
 const ARTIFACT_SITE_MAX_FILES = 10_000;
+/** How often, at most, one task's page can have its server asked whether the task is still there. */
+const TASK_CHECK_GAP_MS = 2_000;
+/** How often tasks whose pages were opened are asked for again, for a loss no page was open to meet. */
+const TASK_CHECK_EVERY_MS = 5 * 60_000;
 const ARTIFACT_ID = /^[a-z0-9]{1,48}$/u;
 const SURFACE_ID = /^[a-z][a-z0-9]{23}$/u;
 const BYTE_RANGE = /^bytes=\d*-\d*$/u;
@@ -281,6 +310,11 @@ export function artifactSitesCreate(
          * one is not served at all.
          */
         readonly happyCloud?: (connectionId: string) => ArtifactSiteClient;
+        /**
+         * Closes every page at these hosts and clears all they stored: their
+         * task is not the reader's to see any more. Fails if anything is left.
+         */
+        readonly taskLost?: (hosts: readonly string[]) => Promise<void>;
     } = {},
 ): ArtifactSiteHandle {
     /** Who a site's files are read through: Happy Agent, one of its connections, or Happy Cloud. */
@@ -333,6 +367,151 @@ export function artifactSitesCreate(
             sites.delete(stale);
         }
     };
+    const tasks = new Map<string, TaskPages>();
+    /**
+     * Which version of which task a dropped address was, and nothing of what it
+     * held. The window can show that address again once the task is given back,
+     * so loading it asks the server anew, as opening it did.
+     */
+    const tasksLost = new Map<
+        string,
+        Pick<TaskPages, "client" | "connectionId" | "agentId"> & { readonly version: number }
+    >();
+    let tasksTimer: ReturnType<typeof setInterval> | undefined;
+    const taskKey = (agentId: string, connectionId: string | undefined): string =>
+        `${connectionId ?? ""}/${agentId}`;
+    /** Forgets a lost task's sites, then has its pages closed and what they stored cleared. */
+    const taskDrop = (key: string, task: TaskPages): Promise<void> =>
+        (task.dropping ??= (async () => {
+            for (const [host, version] of task.hosts) {
+                sites.delete(host);
+                tasksLost.set(host, {
+                    client: task.client,
+                    ...(task.connectionId === undefined ? {} : { connectionId: task.connectionId }),
+                    agentId: task.agentId,
+                    version,
+                });
+            }
+            await options.taskLost?.([...task.hosts.keys()]);
+            if (tasks.get(key) === task) tasks.delete(key);
+        })().finally(() => (task.dropping = undefined)));
+    /**
+     * Asks the server for the task's artifact itself, and drops all of it here
+     * once that is not found. A missing file, key or version says nothing about
+     * the task, and neither does a server that is away or refuses otherwise.
+     */
+    const taskCheck = (key: string): Promise<void> => {
+        const task = tasks.get(key);
+        if (!task) return Promise.resolve();
+        task.again = true;
+        return (task.checking ??= (async () => {
+            while (task.again && tasks.get(key) === task) {
+                const wait = task.checkedAt + TASK_CHECK_GAP_MS - Date.now();
+                if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait).unref());
+                task.again = false;
+                const openings = task.openings;
+                try {
+                    await readerOf(task.client, task.connectionId)?.getTaskArtifact?.(
+                        task.agentId,
+                        AbortSignal.timeout(ARTIFACT_SITE_OPEN_MS),
+                    );
+                } catch (error) {
+                    if (!taskNotFound(error)) continue;
+                    if (task.openings !== openings) {
+                        task.again = true;
+                        continue;
+                    }
+                    task.lost = true;
+                    // What could not be cleared is tried again before it can open.
+                    await taskDrop(key, task).catch(() => undefined);
+                } finally {
+                    task.checkedAt = Date.now();
+                }
+            }
+        })().finally(() => (task.checking = undefined)));
+    };
+    const taskRemember = (
+        key: string,
+        host: string,
+        version: number,
+        pages: Pick<TaskPages, "client" | "connectionId" | "agentId">,
+    ): void => {
+        let task = tasks.get(key);
+        if (!task) {
+            task = {
+                ...pages,
+                hosts: new Map(),
+                openings: 0,
+                checkedAt: 0,
+                again: false,
+                lost: false,
+            };
+            tasks.set(key, task);
+        }
+        task.hosts.set(host, version);
+        tasksLost.delete(host);
+        task.openings += 1;
+        if (tasksTimer) return;
+        tasksTimer = setInterval(() => {
+            for (const held of tasks.keys()) void taskCheck(held);
+        }, TASK_CHECK_EVERY_MS);
+        tasksTimer.unref();
+    };
+    const taskOpen = async (
+        client: ArtifactSiteClient | undefined,
+        agentId: string,
+        version: number,
+        connectionId?: string,
+    ): Promise<string> => {
+        const host = taskArtifactSiteHost(agentId, version, connectionId);
+        if (host === undefined)
+            throw new ArtifactSiteError(400, "This artifact version cannot be served.");
+        const reader = readerOf(client, connectionId);
+        if (!reader?.getTaskArtifactVersion)
+            throw new ArtifactSiteError(501, "This task's artifact is unavailable here.");
+        const key = taskKey(agentId, connectionId);
+        let answer: Awaited<ReturnType<typeof reader.getTaskArtifactVersion>>;
+        try {
+            answer = await reader.getTaskArtifactVersion(
+                agentId,
+                version,
+                AbortSignal.timeout(ARTIFACT_SITE_OPEN_MS),
+            );
+        } catch (error) {
+            if (taskNotFound(error)) void taskCheck(key);
+            throw error;
+        }
+        const { version: read } = answer;
+        // The agent's ID is what a task's version has as `artifactId`.
+        if (read.artifactId !== agentId || read.number !== version)
+            throw new ArtifactSiteError(502, "Happy Agent answered for another version.");
+        const files = siteFiles(read.files, true, read.entry.path);
+        // Given back after it was lost, it opens with nothing left from before.
+        const held = tasks.get(key);
+        if (held?.lost) await taskDrop(key, held);
+        taskRemember(key, host, version, {
+            client,
+            ...(connectionId === undefined ? {} : { connectionId }),
+            agentId,
+        });
+        remember(host, {
+            client,
+            ...(connectionId === undefined ? {} : { connectionId }),
+            source: { kind: "task-artifact", agentId },
+            version,
+            files,
+        });
+        return artifactSiteUrl(host, read.entry.path);
+    };
+    /** The site at `host`, opened again first if its task was lost and has been given back. */
+    const siteAt = async (host: string): Promise<ArtifactSite | undefined> => {
+        const lost = sites.has(host) ? undefined : tasksLost.get(host);
+        if (lost)
+            await taskOpen(lost.client, lost.agentId, lost.version, lost.connectionId).catch(
+                () => undefined,
+            );
+        return sites.get(host);
+    };
     return {
         register: (client) => ({
             open: async (artifactId, version, connectionId) => {
@@ -366,31 +545,8 @@ export function artifactSitesCreate(
                 });
                 return artifactSiteUrl(host, read.entry.path);
             },
-            openTaskArtifact: async (agentId, version, connectionId) => {
-                const host = taskArtifactSiteHost(agentId, version, connectionId);
-                if (host === undefined)
-                    throw new ArtifactSiteError(400, "This artifact version cannot be served.");
-                const reader = readerOf(client, connectionId);
-                if (!reader?.getTaskArtifactVersion)
-                    throw new ArtifactSiteError(501, "This task's artifact is unavailable here.");
-                const { version: read } = await reader.getTaskArtifactVersion(
-                    agentId,
-                    version,
-                    AbortSignal.timeout(ARTIFACT_SITE_OPEN_MS),
-                );
-                // The agent's ID is what a task's version has as `artifactId`.
-                if (read.artifactId !== agentId || read.number !== version)
-                    throw new ArtifactSiteError(502, "Happy Agent answered for another version.");
-                const files = siteFiles(read.files, true, read.entry.path);
-                remember(host, {
-                    client,
-                    ...(connectionId === undefined ? {} : { connectionId }),
-                    source: { kind: "task-artifact", agentId },
-                    version,
-                    files,
-                });
-                return artifactSiteUrl(host, read.entry.path);
-            },
+            openTaskArtifact: (agentId, version, connectionId) =>
+                taskOpen(client, agentId, version, connectionId),
             openVaultApp: async (surfaceId, fileId, version, connectionId) => {
                 const host = vaultAppHost(surfaceId, fileId, version, connectionId);
                 if (host === undefined)
@@ -426,28 +582,40 @@ export function artifactSitesCreate(
         owns: (url) => {
             const address = artifactSiteAddress(url);
             return (
-                address !== undefined && sites.get(address.host)?.files.has(address.path) === true
+                address !== undefined &&
+                (sites.get(address.host)?.files.has(address.path) ?? tasksLost.has(address.host))
             );
+        },
+        left: (host) => {
+            for (const [key, task] of tasks) if (task.hosts.has(host)) void taskCheck(key);
         },
         handle: async (request) => {
             const api = artifactSiteApi(request.url);
-            const apiSite = api ? sites.get(api.host) : undefined;
+            const apiSite = api ? await siteAt(api.host) : undefined;
             if (api && !apiSite) return refuse(404);
             // A vault app has no API, so its `/api/` paths name its own files.
             if (api && apiSite && apiSite.source.kind !== "vault") {
                 if (api.rest === "v1/code.js") return codeAnswer(request);
-                return forward(
+                const answer = await forward(
                     apiOpenerOf(readerOf(apiSite.client, apiSite.connectionId), apiSite.source),
                     api.rest,
                     api.search,
                     request,
                 );
+                if (apiSite.source.kind !== "task-artifact") return answer;
+                if (answer.status === 404)
+                    void taskCheck(taskKey(apiSite.source.agentId, apiSite.connectionId));
+                // No answer sends a task's page elsewhere, whatever it is read through.
+                if (answer.status < 300 || answer.status > 399 || answer.status === 304)
+                    return answer;
+                void answer.body?.cancel().catch(() => undefined);
+                return refuse(502);
             }
             // A version is something to read. There is nothing on a site to
             // submit to, and a page asking to is answered as such.
             if (request.method !== "GET") return refuse(405, { allow: "GET" });
             const address = artifactSiteAddress(request.url);
-            const site = address ? sites.get(address.host) : undefined;
+            const site = address ? await siteAt(address.host) : undefined;
             const mimeType = address && site ? site.files.get(address.path) : undefined;
             if (!address || !site || mimeType === undefined) return refuse(404);
             const reader = readerOf(site.client, site.connectionId);
@@ -490,10 +658,14 @@ export function artifactSitesCreate(
                 upstream.statusCode !== 416
             ) {
                 bodyDiscard(upstream.body);
+                if (upstream.statusCode === 404 && source.kind === "task-artifact")
+                    void taskCheck(taskKey(source.agentId, site.connectionId));
                 return refuse(upstream.statusCode === 404 ? 404 : 502);
             }
             const headers = new Headers(siteHeaders);
             headers.set("content-type", mimeType);
+            // Who may read a task can change, so its server lets nobody keep its files.
+            if (source.kind === "task-artifact") headers.set("cache-control", "private, no-store");
             for (const name of ["accept-ranges", "content-length", "content-range", "etag"]) {
                 const value = upstream.headers[name];
                 if (typeof value === "string") headers.set(name, value);
@@ -506,8 +678,20 @@ export function artifactSitesCreate(
                 { status: upstream.statusCode, headers },
             );
         },
-        close: () => sites.clear(),
+        close: () => {
+            sites.clear();
+            tasks.clear();
+            tasksLost.clear();
+            clearInterval(tasksTimer);
+        },
     };
+}
+
+/** Whether a server answered, in its own words, that what it was asked for is not there. */
+function taskNotFound(error: unknown): boolean {
+    return (
+        error instanceof HappyAgentApiError && error.status === 404 && error.code === "not_found"
+    );
 }
 
 /**

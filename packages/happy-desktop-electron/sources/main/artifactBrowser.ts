@@ -13,6 +13,10 @@ import { happyLinkUrl } from "./happyLink";
 const unavailableProxy = "http://127.0.0.1:9";
 /** How long after the reader's own input a page may still open a link outside. */
 const ACTIVATION_MS = 5_000;
+/** How long a page told to close has to be gone. */
+const GUEST_CLOSE_MS = 5_000;
+/** How long of that it has to go blank. */
+const GUEST_BLANK_MS = 1_000;
 const ACTIVATING_INPUT = new Set([
     "mouseDown",
     "mouseUp",
@@ -124,8 +128,45 @@ export class ArtifactActivation {
  */
 export class ArtifactGuests {
     readonly #sites = new Map<number, string>();
+    readonly #contents = new Map<number, WebContents>();
 
-    constructor(private readonly sites: Pick<ArtifactSiteHandle, "owns">) {}
+    constructor(private readonly sites: Pick<ArtifactSiteHandle, "owns" | "left">) {}
+
+    attach(guest: WebContents): void {
+        this.#contents.set(guest.id, guest);
+    }
+
+    /** Closes every guest that shows one of these sites; fails if one stays. */
+    async close(hosts: readonly string[]): Promise<void> {
+        const open = [...this.#contents].filter(([id]) =>
+            hosts.includes(this.#sites.get(id) ?? ""),
+        );
+        await Promise.all(
+            open.map(
+                ([, guest]) =>
+                    new Promise<void>((resolve, reject) => {
+                        const late = setTimeout(
+                            () => reject(new Error("An artifact page did not close.")),
+                            GUEST_CLOSE_MS,
+                        );
+                        guest.once("destroyed", () => {
+                            clearTimeout(late);
+                            resolve();
+                        });
+                        // Blank first: a closed page's last picture stays on
+                        // screen for as long as the window keeps its frame.
+                        void Promise.race([
+                            guest.loadURL("about:blank"),
+                            new Promise((late) => setTimeout(late, GUEST_BLANK_MS)),
+                        ])
+                            .catch(() => undefined)
+                            .then(() => {
+                                if (!guest.isDestroyed()) guest.close();
+                            });
+                    }),
+            ),
+        );
+    }
 
     siteOf(guestId: number | undefined): string | undefined {
         return guestId === undefined ? undefined : this.#sites.get(guestId);
@@ -152,7 +193,10 @@ export class ArtifactGuests {
     }
 
     forget(guestId: number): void {
+        const host = this.#sites.get(guestId);
         this.#sites.delete(guestId);
+        this.#contents.delete(guestId);
+        if (host !== undefined) this.sites.left(host);
     }
 }
 
@@ -230,6 +274,20 @@ export async function artifactSessionConfigure(
 }
 
 /**
+ * Closes every page at these hosts and clears all that they stored, and nothing
+ * another site did. The pages go first: one still open could store more.
+ */
+export async function artifactSitesForget(
+    session: Session,
+    guests: ArtifactGuests | undefined,
+    hosts: readonly string[],
+): Promise<void> {
+    await guests?.close(hosts);
+    for (const host of hosts)
+        await session.clearStorageData({ origin: `${artifactSiteScheme}://${host}` });
+}
+
+/**
  * Holds one attached artifact guest to its site.
  *
  * The page stays where it was opened: navigating its own frame anywhere but
@@ -248,6 +306,7 @@ export function artifactGuestAttach(
     happyLinkOpen: (url: string) => void,
 ): void {
     const guestId = guest.id;
+    guests.attach(guest);
     const activation = new ArtifactActivation();
     const outside = (candidate: string): void => {
         const happy = happyLinkUrl(candidate);

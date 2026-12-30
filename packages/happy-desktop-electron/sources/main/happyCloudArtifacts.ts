@@ -148,6 +148,8 @@ export function happyCloudArtifactClient(
             ),
         openArtifactApi: (artifactId, rest, search, options) =>
             apiOpen(`v0/artifacts/${encodeURIComponent(artifactId)}`, rest, search, options),
+        getTaskArtifact: async (agentId, signal) =>
+            server().json({ method: "GET", path: taskArtifactPath(agentId), signal }),
         getTaskArtifactVersion: async (agentId, version, signal) =>
             server().json({
                 method: "GET",

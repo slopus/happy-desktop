@@ -26,6 +26,7 @@ const sites: ArtifactSiteHandle = {
         openVaultApp: async () => ENTRY,
     }),
     owns: (url) => url === ENTRY || url === `happy-artifact://${SITE}/page.html` || url === OTHER,
+    left: () => undefined,
     handle: async () => new Response("served"),
     close: () => undefined,
 };
