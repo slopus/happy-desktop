@@ -21,6 +21,7 @@ export default translation<"zh-Hans", typeof en>()({
         clearFilter: "清除筛选",
         matches: plural({ other: "{count} 个匹配项" }),
         viewSettings: "显示设置",
+        noRoom: "此处空间不足，未显示：{fields}。打开一行可查看其所有字段。",
         noneDescription: "征程包含使命，使命包含任务。你可以创建一个，或请智能体创建。",
         noMatchTitle: "没有匹配项",
         noMatchDescription: "没有符合这些筛选条件的征程、使命或任务。",

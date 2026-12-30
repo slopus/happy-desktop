@@ -24,6 +24,7 @@ export default source({
         clearFilter: "Clear filters",
         matches: plural({ one: "{count} match", other: "{count} matches" }),
         viewSettings: "View settings",
+        noRoom: "No room here for {fields}. Open a row to see all of its fields.",
         noneDescription:
             "A quest holds missions, and missions hold tasks. Make one, or ask an agent to.",
         noMatchTitle: "Nothing matches",

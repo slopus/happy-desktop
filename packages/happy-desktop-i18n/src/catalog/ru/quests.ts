@@ -31,6 +31,7 @@ export default translation<"ru", typeof en>()({
             other: "{count} совпадения",
         }),
         viewSettings: "Настройки вида",
+        noRoom: "Здесь не хватило места: {fields}. Откройте строку, чтобы увидеть все поля.",
         noneDescription:
             "В квесте есть миссии, а в миссиях — задачи. Создайте квест или попросите агента.",
         noMatchTitle: "Ничего не подходит",

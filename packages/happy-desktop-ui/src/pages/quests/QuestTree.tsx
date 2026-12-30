@@ -10,7 +10,7 @@ import {
     type QuestTreeSnapshot,
     type QuestTreeStore,
 } from "happy-desktop-state";
-import { formatNumber, t } from "happy-desktop-i18n";
+import { formatList, formatNumber, t } from "happy-desktop-i18n";
 import {
     memo,
     useCallback,
@@ -1074,12 +1074,22 @@ function QuestTreeList(props: {
                             </span>
                         )}
                         <span
+                            className="happy-quest-tree__head-left"
                             style={{
                                 width:
                                     head.after -
                                     (head.progress === 0 ? 0 : head.progress + HEAD_GAP),
                             }}
-                        />
+                            {...(head.left.length === 0
+                                ? {}
+                                : {
+                                      title: t().quests.tree.noRoom({
+                                          fields: formatList(head.left),
+                                      }),
+                                  })}
+                        >
+                            {head.left.length === 0 ? null : `+${formatNumber(head.left.length)}`}
+                        </span>
                     </div>
                 ) : null}
                 <div

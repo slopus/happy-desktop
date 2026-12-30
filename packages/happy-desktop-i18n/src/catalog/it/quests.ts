@@ -29,6 +29,7 @@ export default translation<"it", typeof en>()({
             other: "{count} risultati",
         }),
         viewSettings: "Impostazioni della vista",
+        noRoom: "Qui non c’è spazio per: {fields}. Apri una riga per vedere tutti i suoi campi.",
         noneDescription:
             "Una missione contiene tappe e le tappe contengono task. Creane una o chiedi a un agente.",
         noMatchTitle: "Nessun risultato",

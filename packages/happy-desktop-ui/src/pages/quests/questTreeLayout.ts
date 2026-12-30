@@ -40,8 +40,10 @@ const LANE_ACT = 24;
 const ROW_CHROME = 8 + 20 + 4 + 20 + 8;
 const STATUS_GLYPH = 28;
 
-/** The least room a title keeps before a lane gives way to it. */
+/** The least room a title keeps before a lane gets narrower, or goes, for it. */
 const titleLeast = (width: number): number => (width >= 720 ? 240 : width >= 480 ? 140 : 96);
+/** The least it keeps before a lane that holds something goes. */
+const titleTight = (width: number): number => (width >= 720 ? 180 : titleLeast(width));
 /** The room a title has before a lane with nothing in it is drawn, to be filled in place. */
 const TITLE_AMPLE = 360;
 
@@ -80,6 +82,8 @@ export interface QuestRowLanes {
     /** `short` is the bar without its count. */
     readonly progress: "full" | "short" | "none";
     readonly marks: boolean;
+    /** Fields that hold something and have no lane here, for the head to name. */
+    readonly left: readonly QuestLaneFields[];
 }
 
 /** The view of every kind a tree may list. */
@@ -204,10 +208,12 @@ const laneIs = (fields: QuestLaneFields, predicate: string): boolean =>
  * those of the deepest row, so what is in one lane stands under what is in the
  * row above.
  *
- * Where all do not fit, those with nothing in them go first, and then the rest,
- * last one first, as the view puts what matters most before what matters less;
- * each is still on the node's own page. How a node stands stays to the end: its
- * status, the parts of its progress, and whom it waits for.
+ * Where all do not fit, those with nothing in them go first. Then the progress
+ * leaves out its count and the title gives a little, before a field that holds
+ * something goes. Those go last one first, as the view puts what matters most
+ * before what matters less; the head names them, and each is still on the
+ * node's own page. How a node stands stays to the end: its status, the parts of
+ * its progress, and whom it waits for.
  */
 export function questRowLanes(
     views: QuestTreeViews,
@@ -256,15 +262,20 @@ export function questRowLanes(
     };
     for (const lane of mayGo.filter((one) => !isHeld(one)).reverse())
         if (used() > room - TITLE_AMPLE) go(lane);
-    for (const lane of mayGo.reverse()) if (used() > room - titleLeast(width)) go(lane);
     if (progress === "full" && used() > room - titleLeast(width)) progress = "short";
-    if (used() > room - titleLeast(width))
+    const wanted = lanes;
+    for (const lane of mayGo.reverse()) if (used() > room - titleTight(width)) go(lane);
+    if (used() > room - titleTight(width))
         lanes = lanes.map((lane) =>
             isStatus(lane) ? { ...lane, width: STATUS_GLYPH, glyphOnly: true } : lane,
         );
-    if (used() > room - titleLeast(width)) marks = false;
-    if (used() > room - titleLeast(width)) lanes = lanes.filter(isStatus);
-    const answer: QuestRowLanes = { fields: lanes, progress, marks };
+    if (used() > room - titleTight(width)) marks = false;
+    if (used() > room - titleTight(width)) lanes = lanes.filter(isStatus);
+    const shown = new Set(lanes.map((lane) => lane.key));
+    const left = wanted
+        .filter((lane) => !shown.has(lane.key) && isHeld(lane))
+        .map((lane) => lane.fields);
+    const answer: QuestRowLanes = { fields: lanes, progress, marks, left };
     lanesHeld.set(views, { depth: shape.depth, width, held, lanes: answer });
     return answer;
 }
@@ -280,11 +291,14 @@ export interface QuestTreeHead {
     /** Over the progress, where all of them agree and its lane has room for a name; else none. */
     readonly progress: number;
     readonly after: number;
+    /** The names of the fields that hold something in these rows and had no room. */
+    readonly left: readonly string[];
 }
 
 /** One name for all kinds, or each of theirs where a view calls them differently. */
-const laneName = (lane: QuestRowLane): string =>
-    [...new Set(KINDS.flatMap((kind) => lane.fields[kind]?.label ?? []))].join(" / ");
+const fieldsName = (fields: QuestLaneFields): string =>
+    [...new Set(KINDS.flatMap((kind) => fields[kind]?.label ?? []))].join(" / ");
+const laneName = (lane: QuestRowLane): string => fieldsName(lane.fields);
 
 const progressWidth = (lanes: QuestRowLanes): number =>
     lanes.progress === "none" ? 0 : lanes.progress === "full" ? LANE_PROGRESS : LANE_PROGRESS_SHORT;
@@ -307,7 +321,9 @@ export function questTreeHeaded(
     held: QuestFieldsHeld,
 ): boolean {
     const first = rows.find((row) => row.type === "node");
-    return first !== undefined && questRowLanes(first.views, shape, width, held).fields.length > 1;
+    if (first === undefined) return false;
+    const { fields, left } = questRowLanes(first.views, shape, width, held);
+    return fields.length > 1 || left.length > 0;
 }
 
 /**
@@ -324,7 +340,7 @@ export function questTreeHead(
     for (const row of rows)
         if (row.type === "node") sets.add(questRowLanes(row.views, shape, width, held));
     const [first, ...others] = sets;
-    if (first === undefined) return { lanes: [], progress: 0, after: 0 };
+    if (first === undefined) return { lanes: [], progress: 0, after: 0, left: [] };
     return {
         lanes: first.fields.map((lane, index) => {
             const name = laneName(lane);
@@ -345,6 +361,7 @@ export function questTreeHead(
             ? LANE_PROGRESS
             : 0,
         after: laneAfter(first, first.fields.length - 1),
+        left: [...new Set([...sets].flatMap((one) => one.left.map(fieldsName)))],
     };
 }
 

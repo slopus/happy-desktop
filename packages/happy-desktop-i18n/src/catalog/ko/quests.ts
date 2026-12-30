@@ -21,6 +21,7 @@ export default translation<"ko", typeof en>()({
         clearFilter: "필터 지우기",
         matches: plural({ other: "{count}개 일치" }),
         viewSettings: "보기 설정",
+        noRoom: "공간이 부족해 표시하지 못한 필드: {fields}. 행을 열면 모든 필드를 볼 수 있습니다.",
         noneDescription:
             "퀘스트에는 미션이, 미션에는 작업이 들어갑니다. 직접 만들거나 에이전트에게 부탁하세요.",
         noMatchTitle: "일치하는 항목이 없습니다",

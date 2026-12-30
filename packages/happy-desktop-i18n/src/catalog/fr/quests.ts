@@ -29,6 +29,7 @@ export default translation<"fr", typeof en>()({
             other: "{count} résultats",
         }),
         viewSettings: "Réglages d’affichage",
+        noRoom: "Pas assez de place ici pour : {fields}. Ouvrez une ligne pour voir tous ses champs.",
         noneDescription:
             "Une quête contient des missions, et les missions contiennent des tâches. Créez-en une ou demandez à un agent.",
         noMatchTitle: "Aucun résultat",

@@ -64,6 +64,13 @@
     white-space: nowrap;
 }
 
+/* How many fields had no room, at the end of the names of those that did. */
+.happy-quest-tree__head-left {
+    padding-right: 4px;
+    box-sizing: border-box;
+    text-align: right;
+}
+
 .happy-quest-tree__rows {
     position: relative;
     flex: none;

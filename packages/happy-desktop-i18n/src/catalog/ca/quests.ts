@@ -29,6 +29,7 @@ export default translation<"ca", typeof en>()({
             other: "{count} resultats",
         }),
         viewSettings: "Configuració de la vista",
+        noRoom: "Aquí no hi cap: {fields}. Obre una fila per veure’n tots els camps.",
         noneDescription:
             "Una missió conté etapes, i les etapes contenen tasques. Crea'n una o demana-ho a un agent.",
         noMatchTitle: "Cap resultat",

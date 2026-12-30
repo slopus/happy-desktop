@@ -21,6 +21,7 @@ export default translation<"ja", typeof en>()({
         clearFilter: "絞り込みを解除",
         matches: plural({ other: "{count} 件一致" }),
         viewSettings: "表示設定",
+        noRoom: "ここに表示しきれない項目: {fields}。行を開くとすべてのフィールドを確認できます。",
         noneDescription:
             "クエストにはミッションが、ミッションにはタスクが入ります。作成するか、エージェントに頼んでください。",
         noMatchTitle: "一致するものがありません",

@@ -31,6 +31,7 @@ export default translation<"pl", typeof en>()({
             other: "{count} wyniku",
         }),
         viewSettings: "Ustawienia widoku",
+        noRoom: "Nie mieszczą się tu: {fields}. Otwórz wiersz, aby zobaczyć wszystkie pola.",
         noneDescription:
             "Misja składa się z etapów, a etapy z zadań. Utwórz misję albo poproś o to agenta.",
         noMatchTitle: "Brak wyników",

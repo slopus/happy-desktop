@@ -21,6 +21,7 @@ export default translation<"de", typeof en>()({
         clearFilter: "Filter aufheben",
         matches: plural({ one: "{count} Treffer", other: "{count} Treffer" }),
         viewSettings: "Ansicht einstellen",
+        noRoom: "Hier ist kein Platz für: {fields}. Öffne eine Zeile, um alle Felder zu sehen.",
         noneDescription:
             "Eine Quest enthält Missionen, und Missionen enthalten Aufgaben. Leg eine an oder bitte einen Agenten darum.",
         noMatchTitle: "Nichts passt",

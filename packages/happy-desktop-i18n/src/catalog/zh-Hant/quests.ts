@@ -21,6 +21,7 @@ export default translation<"zh-Hant", typeof en>()({
         clearFilter: "清除篩選",
         matches: plural({ other: "{count} 個相符項目" }),
         viewSettings: "顯示設定",
+        noRoom: "此處空間不足，未顯示：{fields}。開啟一列可查看其所有欄位。",
         noneDescription: "征程包含使命，使命包含任務。你可以建立一個，或請代理建立。",
         noMatchTitle: "沒有相符項目",
         noMatchDescription: "沒有符合這些篩選條件的征程、使命或任務。",
