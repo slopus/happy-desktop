@@ -151,6 +151,7 @@ import {
     ArtifactGuests,
     artifactGuestAttach,
     artifactSessionConfigure,
+    artifactSitesForget,
     artifactWebPreferencesEnforce,
     artifactWebviewAdmitted,
 } from "./artifactBrowser";
@@ -1417,6 +1418,7 @@ async function artifactSessionStart(): Promise<void> {
         codeModuleRead: () => readFile(join(dirname, "artifact-code", "code.js")),
         happyCloud: (connectionId) =>
             happyCloudArtifactClient(connectionId, serverSessions, artifactNetwork.pageFetch),
+        taskLost: (hosts) => artifactSitesForget(artifactSessionGet(), artifactGuests, hosts),
     });
     artifactNetworkProxy = await artifactNetworkProxyCreate().catch(() => undefined);
     artifactGuests = new ArtifactGuests(sites);

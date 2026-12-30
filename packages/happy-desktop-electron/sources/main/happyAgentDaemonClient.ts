@@ -494,6 +494,11 @@ export class HappyAgentDaemonClient {
         });
     }
 
+    /** The artifact the task of `agentId` holds; only whether it is there is read. */
+    getTaskArtifact(agentId: string, signal?: AbortSignal): Promise<unknown> {
+        return this.#client.json({ method: "GET", path: taskArtifactPath(agentId), signal });
+    }
+
     /** As `getArtifactVersion`, of the artifact the task of `agentId` holds. */
     getTaskArtifactVersion(
         agentId: string,
