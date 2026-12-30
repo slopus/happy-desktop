@@ -278,6 +278,11 @@ import {
     type HappyAgentTunnelsStore,
 } from "./happyAgentTunnelsStore.js";
 import { happyAgentQuestsStoreCreate, type HappyAgentQuestsStore } from "../quests/questsStore.js";
+import {
+    happyAgentQuestMissionsCreate,
+    type HappyAgentQuestMissions,
+} from "../quests/questMissions.js";
+import type { QuestFoldsPersistence } from "../quests/questTreeStore.js";
 import { happyAgentLinksStoreCreate, type HappyAgentLinksStore } from "../links/linksStore.js";
 import {
     happyAgentSandboxesStoreCreate,
@@ -637,6 +642,12 @@ export interface HappyAgentWorkspaceClient {
      * a Happy Agent daemon's projects, its folders and repositories.
      */
     quests(): HappyAgentQuestsStore | undefined;
+    /**
+     * Quests with their missions, tasks, feeds and boards; undefined on a
+     * server whose health does not say `capabilities.questMissions`, where a
+     * quest is its name, its picture and its chat alone.
+     */
+    questMissions(): HappyAgentQuestMissions | undefined;
     /** Whether links are drawn here, and how one opens. Undefined on a Happy Agent daemon. */
     links(): HappyAgentLinksStore | undefined;
     /**
@@ -1130,6 +1141,8 @@ export interface HappyAgentWorkspaceClientDeps {
     readonly cloudProvidersRead?: () => void;
     /** Happy Cloud's own routes, on every Happy Cloud connection, in the desktop and on the web. */
     readonly cloudRequest?: HappyCloudRequest;
+    /** Which quests and missions were folded on this computer. */
+    readonly questFolds?: QuestFoldsPersistence;
     /** Streaming app reads and authenticated management requests on the connection. */
     readonly spaceTransport?: SpaceTransport;
     readonly messagingFileSave?: (data: Blob, name: string) => void;
@@ -1559,6 +1572,7 @@ export function happyAgentWorkspaceClientCreate(
     let tunnelsStore: HappyAgentTunnelsStore | undefined;
     let sandboxesStore: HappyAgentSandboxesStore | undefined;
     let questsStore: HappyAgentQuestsStore | undefined;
+    let questMissions: HappyAgentQuestMissions | undefined;
     let linksStore: HappyAgentLinksStore | undefined;
     // Cloud includes the same effective settings in bootstrap and GET /v0/config.
     const configFollow = (listener: (config: DaemonConfig) => void) => {
@@ -2615,6 +2629,22 @@ export function happyAgentWorkspaceClientCreate(
             });
             return questsStore;
         },
+        questMissions() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            if (!happyAgentHealthCapability(deps.connection.sync.health(), "questMissions"))
+                return undefined;
+            questMissions ??= happyAgentQuestMissionsCreate({
+                request,
+                sync: deps.connection.sync,
+                endpoint: deps.client.endpoint,
+                viewerId: () => deps.connection.team().viewerId ?? null,
+                idCreate: () => globalThis.crypto.randomUUID(),
+                ...(deps.questFolds ? { folds: deps.questFolds } : {}),
+            });
+            return questMissions;
+        },
         links() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
@@ -3504,6 +3534,8 @@ export function happyAgentWorkspaceClientCreate(
             sandboxesStore = undefined;
             questsStore?.[Symbol.dispose]();
             questsStore = undefined;
+            questMissions?.[Symbol.dispose]();
+            questMissions = undefined;
             linksStore?.[Symbol.dispose]();
             linksStore = undefined;
             taskContents?.store[Symbol.dispose]();

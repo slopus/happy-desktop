@@ -158,6 +158,8 @@ export function happyCloudWebLinkKind(target: HappyCloudWebLinkTarget): HappyClo
             return "folder";
         case "message":
             return "message";
+        case "questNode":
+            return "quest";
     }
 }
 

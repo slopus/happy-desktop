@@ -18,3 +18,9 @@ export {
     type FakeCallsCluster,
     type FakeCallsClusterOptions,
 } from "./fakeCallsCluster.js";
+export {
+    fakeQuestClusterCreate,
+    fakeQuestSeedLarge,
+    type FakeQuestCluster,
+    type FakeQuestSeed,
+} from "./fakeQuestCluster.js";

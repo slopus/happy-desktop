@@ -1,0 +1,179 @@
+import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredentials.js";
+import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
+import { questArtifactsStoreCreate, type QuestArtifactsStore } from "./questArtifactsStore.js";
+import { questBoardStoreCreate, type QuestBoardStore } from "./questBoardStore.js";
+import { questEditsCreate } from "./questEdits.js";
+import { questFeedStoreCreate, type QuestFeedStore } from "./questFeedStore.js";
+import { questModalStoreCreate, type QuestModalStore } from "./questModalStore.js";
+import { questNodeStoreCreate, type QuestNodeStore } from "./questNodeStore.js";
+import { questPostStoreCreate, type QuestPostStore } from "./questPostStore.js";
+import { questSpendStoreCreate, type QuestSpendStore } from "./questSpendStore.js";
+import {
+    questFoldsCreate,
+    questTreeStoreCreate,
+    type QuestFoldsPersistence,
+    type QuestTreeScope,
+    type QuestTreeStore,
+} from "./questTreeStore.js";
+import { questViewStoreCreate, type QuestViewStore } from "./questViewStore.js";
+
+/**
+ * Quests, missions and mission tasks of one Happy Cloud server. Each store is
+ * made when first asked for, opens nothing until it is subscribed to, and is
+ * kept for the life of the connection, so what the reader was writing is still
+ * there when they come back. The reader's edits are shared by them all.
+ */
+export interface HappyAgentQuestMissions {
+    /** Every quest with what is in it. */
+    tree(): QuestTreeStore;
+    /** One quest's missions with their tasks, or one mission's tasks. */
+    children(scope: QuestTreeScope): QuestTreeStore;
+    node(nodeId: string): QuestNodeStore;
+    feed(nodeId: string): QuestFeedStore;
+    artifacts(nodeId: string): QuestArtifactsStore;
+    board(nodeId: string): QuestBoardStore;
+    post(postId: string): QuestPostStore;
+    spend(questId: string): QuestSpendStore;
+    /** One layer of how quests are shown; the team's for `null`. */
+    view(nodeId: string | null): QuestViewStore;
+    /** Where the reader is in the quest window. */
+    modal(): QuestModalStore;
+    /** The address an attachment's bytes are read from. */
+    attachmentUrl(attachmentId: string): string;
+    attachmentRead(attachmentId: string): Promise<Blob>;
+    [Symbol.dispose](): void;
+}
+
+export function happyAgentQuestMissionsCreate(deps: {
+    readonly request: HappyCloudRequest;
+    readonly sync: HappyAgentSync;
+    readonly endpoint: string;
+    readonly viewerId: () => string | null;
+    readonly idCreate: () => string;
+    readonly folds?: QuestFoldsPersistence;
+}): HappyAgentQuestMissions {
+    const { request, sync, endpoint, idCreate, viewerId } = deps;
+    const edits = questEditsCreate({ request, endpoint, idCreate });
+    const folds = questFoldsCreate(deps.folds);
+    const modal = questModalStoreCreate();
+    const stores = new Map<string, { [Symbol.dispose](): void }>();
+    let disposed = false;
+    const storeOf = <Store extends { [Symbol.dispose](): void }>(
+        key: string,
+        create: () => Store,
+    ): Store => {
+        // Each key is made by one `create` alone, so what it holds is of its kind.
+        let store = stores.get(key) as Store | undefined;
+        if (!store) {
+            store = create();
+            // A window can render one last time from a connection just let go.
+            if (disposed) store[Symbol.dispose]();
+            else stores.set(key, store);
+        }
+        return store;
+    };
+    const node = (nodeId: string): QuestNodeStore =>
+        storeOf(`node:${nodeId}`, () =>
+            questNodeStoreCreate({ request, sync, endpoint, edits, idCreate, nodeId }),
+        );
+    /** The quest a node is in, once its page was read: its hints name the quest. */
+    const questIdOf = (nodeId: string) => (): string | null =>
+        node(nodeId).get().detail?.node.questId ?? null;
+    const attachmentPath = (attachmentId: string): string =>
+        `v0/quest-attachments/${encodeURIComponent(attachmentId)}`;
+
+    return {
+        tree: () =>
+            storeOf("tree", () =>
+                questTreeStoreCreate({ request, sync, endpoint, edits, folds, idCreate, viewerId }),
+            ),
+        children: (scope) =>
+            storeOf(`children:${scope.questId}:${scope.missionId ?? ""}`, () =>
+                questTreeStoreCreate({
+                    request,
+                    sync,
+                    endpoint,
+                    edits,
+                    folds,
+                    idCreate,
+                    viewerId,
+                    scope,
+                }),
+            ),
+        node,
+        feed: (nodeId) =>
+            storeOf(`feed:${nodeId}`, () =>
+                questFeedStoreCreate({
+                    request,
+                    sync,
+                    endpoint,
+                    edits,
+                    idCreate,
+                    nodeId,
+                    questId: questIdOf(nodeId),
+                }),
+            ),
+        artifacts: (nodeId) =>
+            storeOf(`artifacts:${nodeId}`, () =>
+                questArtifactsStoreCreate({
+                    request,
+                    sync,
+                    edits,
+                    idCreate,
+                    nodeId,
+                    questId: questIdOf(nodeId),
+                }),
+            ),
+        board: (nodeId) =>
+            storeOf(`board:${nodeId}`, () =>
+                questBoardStoreCreate({
+                    request,
+                    sync,
+                    edits,
+                    idCreate,
+                    nodeId,
+                    questId: questIdOf(nodeId),
+                }),
+            ),
+        post: (postId) =>
+            storeOf(`post:${postId}`, () =>
+                questPostStoreCreate({ request, sync, idCreate, postId }),
+            ),
+        spend: (questId) =>
+            storeOf(`spend:${questId}`, () =>
+                questSpendStoreCreate({
+                    request,
+                    sync,
+                    questId: () => edits.idOf(questId),
+                    timeZone: () => new Intl.DateTimeFormat().resolvedOptions().timeZone,
+                }),
+            ),
+        view: (nodeId) =>
+            storeOf(`view:${nodeId ?? ""}`, () =>
+                questViewStoreCreate({
+                    request,
+                    sync,
+                    edits,
+                    idCreate,
+                    ...(nodeId === null ? {} : { nodeId }),
+                }),
+            ),
+        modal: () => modal,
+        attachmentUrl: (attachmentId) =>
+            `${endpoint.replace(/\/$/u, "")}/${attachmentPath(attachmentId)}`,
+        async attachmentRead(attachmentId) {
+            const bytes = await request("GET", attachmentPath(attachmentId), undefined, {
+                accept: "*/*",
+            });
+            if (!(bytes instanceof Blob)) throw new Error("The attachment answered no bytes.");
+            return bytes;
+        },
+        [Symbol.dispose]() {
+            if (disposed) return;
+            disposed = true;
+            for (const store of stores.values()) store[Symbol.dispose]();
+            stores.clear();
+            edits[Symbol.dispose]();
+        },
+    };
+}

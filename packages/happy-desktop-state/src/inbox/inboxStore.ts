@@ -21,6 +21,16 @@ export type HappyInboxConversation =
       }
     | { readonly kind: "channel"; readonly channelId: string };
 
+/** A question on a quest's board that asks the reader, with its post's title. */
+export interface HappyInboxQuestion {
+    readonly questId: string;
+    readonly nodeId: string;
+    readonly postId: string;
+    /** The comment that asks; null when the post does. */
+    readonly commentId: string | null;
+    readonly title: string;
+}
+
 export interface HappyInboxEntry {
     readonly id: string;
     readonly kind: "mention" | "reaction" | "pin" | "folder_shared";
@@ -34,6 +44,11 @@ export interface HappyInboxEntry {
     readonly emoji: string | null;
     /** A shared folder. */
     readonly folderId: string | null;
+    /**
+     * A question in a quest. Its kind is `mention`, of the quest's conversation,
+     * as older apps read it; one with this opens the post instead.
+     */
+    readonly quest?: HappyInboxQuestion;
     /** The message's first 200 characters, taken when the entry was written. */
     readonly excerpt: string | null;
     readonly createdAt: number;
@@ -104,6 +119,23 @@ function conversationRead(value: unknown): HappyInboxConversation | null | undef
     return undefined;
 }
 
+function questionRead(value: unknown): HappyInboxQuestion | undefined {
+    const quest = recordOf(value);
+    if (
+        typeof quest?.questId !== "string" ||
+        typeof quest.nodeId !== "string" ||
+        typeof quest.postId !== "string"
+    )
+        return undefined;
+    return {
+        questId: quest.questId,
+        nodeId: quest.nodeId,
+        postId: quest.postId,
+        commentId: stringOrNull(quest.commentId),
+        title: stringOrNull(quest.title) ?? "",
+    };
+}
+
 /** One entry as the server sends it, or `undefined` for anything this build does not know. */
 function entryRead(value: unknown): HappyInboxEntry | undefined {
     const entry = recordOf(value);
@@ -120,6 +152,7 @@ function entryRead(value: unknown): HappyInboxEntry | undefined {
         return undefined;
     const conversation = conversationRead(entry.conversation);
     if (conversation === undefined) return undefined;
+    const quest = questionRead(entry.quest);
     return {
         id: entry.id,
         kind: entry.kind as HappyInboxEntry["kind"],
@@ -128,6 +161,7 @@ function entryRead(value: unknown): HappyInboxEntry | undefined {
         messageId: stringOrNull(entry.messageId),
         emoji: stringOrNull(entry.emoji),
         folderId: stringOrNull(entry.folderId),
+        ...(quest === undefined ? {} : { quest }),
         excerpt: stringOrNull(entry.excerpt),
         createdAt: entry.createdAt,
         read: typeof entry.readAt === "number",

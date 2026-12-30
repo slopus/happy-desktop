@@ -38,7 +38,8 @@ interface UploadedAttachment {
 }
 
 type UploadAnswer =
-    | { readonly attachment: UploadedAttachment }
+    /** `wire` is the attachment as the server wrote it, for a route that says more of it. */
+    | { readonly attachment: UploadedAttachment; readonly wire: unknown }
     | { readonly received: readonly ByteRange[] };
 
 function uploadAnswerRead(value: unknown): UploadAnswer {
@@ -59,6 +60,7 @@ function uploadAnswerRead(value: unknown): UploadAnswer {
         const name = attachment?.name;
         const { kind, width, height, thumbhash } = attachment ?? {};
         return {
+            wire: attachment,
             attachment: {
                 id,
                 ...(typeof name === "string" ? { name } : {}),
@@ -204,9 +206,8 @@ export async function happyCloudAttachmentUpload(
     // A file of one chunk goes whole. A larger one is named by its
     // digest up front and goes in chunks the server records as they
     // land; one the conversation holds already is answered at once.
-    let answer: UploadAnswer;
     if (attachment.size <= CHUNK) {
-        answer = uploadAnswerRead(
+        const answer = uploadAnswerRead(
             await cloudRequest(
                 "PUT",
                 `v0/agents/${encodeURIComponent(agentId)}/attachments?name=${encodeURIComponent(attachment.name)}`,
@@ -218,9 +219,40 @@ export async function happyCloudAttachmentUpload(
             throw new UserError(t().desktop.attachments.notAccepted, "attachment_failed");
         return attachmentBlock(answer.attachment, attachment.name);
     }
-    const digest = await fileDigest(attachment.file, signal);
+    const uploaded = await attachmentChunksPut(
+        cloudRequest,
+        (digest) =>
+            `v0/agents/${encodeURIComponent(agentId)}/attachments/${digest}?name=${encodeURIComponent(attachment.name)}`,
+        attachment,
+        signal,
+    );
+    return attachmentBlock(uploaded.attachment, attachment.name);
+}
+
+/**
+ * Uploads one file to a route that names it by its digest, answering the
+ * attachment as the server wrote it. Bytes the server holds are not sent
+ * again; `progress` is told how many it has.
+ */
+export async function happyCloudAttachmentByDigest(
+    cloudRequest: HappyCloudRequest,
+    pathOf: (digest: string) => string,
+    attachment: HappyCloudAttachmentFile,
+    signal?: AbortSignal,
+    progress?: (sent: number) => void,
+): Promise<unknown> {
+    return (await attachmentChunksPut(cloudRequest, pathOf, attachment, signal, progress)).wire;
+}
+
+async function attachmentChunksPut(
+    cloudRequest: HappyCloudRequest,
+    pathOf: (digest: string) => string,
+    attachment: HappyCloudAttachmentFile,
+    signal?: AbortSignal,
+    progress?: (sent: number) => void,
+): Promise<Extract<UploadAnswer, { readonly attachment: UploadedAttachment }>> {
+    const path = pathOf(await fileDigest(attachment.file, signal));
     const total = attachment.size;
-    const path = `v0/agents/${encodeURIComponent(agentId)}/attachments/${digest}?name=${encodeURIComponent(attachment.name)}`;
     const put = async (body: Blob, range: string) =>
         uploadAnswerRead(
             await cloudRequest("PUT", path, body, {
@@ -228,8 +260,10 @@ export async function happyCloudAttachmentUpload(
                 "content-range": range,
             }),
         );
-    answer = await put(new Blob(), `bytes */${String(total)}`);
+    let answer = await put(new Blob(), `bytes */${String(total)}`);
     while (!("attachment" in answer)) {
+        signal?.throwIfAborted();
+        progress?.(answer.received.reduce((sum, [from, to]) => sum + to - from + 1, 0));
         const range = chunkNext(answer.received, total);
         if (range === undefined)
             throw new UserError(t().desktop.attachments.notAccepted, "attachment_failed");
@@ -239,5 +273,5 @@ export async function happyCloudAttachmentUpload(
             `bytes ${String(from)}-${String(to)}/${String(total)}`,
         );
     }
-    return attachmentBlock(answer.attachment, attachment.name);
+    return answer;
 }

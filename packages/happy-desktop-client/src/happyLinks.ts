@@ -38,6 +38,9 @@
  *
  * A quest, `happy://quests/<id>`, is a Happy Cloud server's own, which agents make there. A project,
  * `happy://projects/<id>`, is a Happy Agent's: a folder or repository on its computer.
+ * `happy://quests/<questId>/nodes/<nodeId>` names one of a quest's missions or mission tasks, or the
+ * quest itself by its own ID, opened over whatever is shown rather than as a tab. `?post=<postId>`
+ * after it, or straight after `happy://quests/<questId>`, names one post of that node's board.
  *
  * A sidebar folder, `happy://folders/<folderId>`, names a group of tabs that everyone who has the
  * link may add to their sidebar; its ID is unguessable, so the link is the only way to it. It has
@@ -191,8 +194,18 @@ export interface HappyVaultFileLink {
 }
 
 /**
+ * One node of a quest: the quest itself, a mission, or a mission task, and with `postId` one post
+ * of its board. A quest's own node has the quest's ID.
+ */
+export interface HappyQuestNodeLink {
+    questId: string;
+    nodeId: string;
+    postId?: string;
+}
+
+/**
  * What a `happy://` URL names: an entity, a file, a settings page, a Space, a sidebar folder, one
- * message, or a file in a vault. `instanceId` is present only for an instance
+ * message, a file in a vault, or a node of a quest. `instanceId` is present only for an instance
  * link, `happy://<instanceId>/…`, which names that installation and no other.
  */
 export type HappyLink =
@@ -202,7 +215,8 @@ export type HappyLink =
     | { type: "space"; spaceId: string; instanceId?: string }
     | { type: "folder"; folderId: string; instanceId?: string }
     | { type: "message"; message: HappyMessageLinkTarget; instanceId?: string }
-    | { type: "vaultFile"; vaultFile: HappyVaultFileLink; instanceId?: string };
+    | { type: "vaultFile"; vaultFile: HappyVaultFileLink; instanceId?: string }
+    | { type: "questNode"; questNode: HappyQuestNodeLink; instanceId?: string };
 
 const HOSTS: Record<HappyReferenceKind, string> = {
     artifact: "artifacts",
@@ -240,6 +254,11 @@ const MESSAGE_URL = new RegExp(
 const VAULT_FILE_URL = new RegExp(
     `^happy://(vaults|surfaces)/(${ID_PATTERN})/files/(${ENCODED_PATH_PATTERN})$`,
 );
+/** A quest's node, with or without a post; and a post of the quest's own board. */
+const QUEST_NODE_URL = new RegExp(
+    `^happy://quests/(${ID_PATTERN})/nodes/(${ID_PATTERN})(?:\\?post=(${ID_PATTERN}))?$`,
+);
+const QUEST_POST_URL = new RegExp(`^happy://quests/(${ID_PATTERN})\\?post=(${ID_PATTERN})$`);
 const HAPPY_URL = /^happy(?:-file)?:/i;
 /** An instance link: an installation's health `instanceId` in front of a `happy://` URL. */
 const INSTANCE_URL = /^happy:\/\/([a-z][a-z0-9]{23})\/(.*)$/su;
@@ -299,6 +318,19 @@ function parseInstanceFreeUrl(url: string): HappyLink | undefined {
         return path !== undefined && isValidVaultFileLink(link)
             ? { type: "vaultFile", vaultFile: link }
             : undefined;
+    }
+    const questNode = QUEST_NODE_URL.exec(url);
+    if (questNode !== null) {
+        const [, questId = "", nodeId = "", postId] = questNode;
+        return {
+            type: "questNode",
+            questNode: { questId, nodeId, ...(postId === undefined ? {} : { postId }) },
+        };
+    }
+    const questPost = QUEST_POST_URL.exec(url);
+    if (questPost !== null) {
+        const [, questId = "", postId = ""] = questPost;
+        return { type: "questNode", questNode: { questId, nodeId: questId, postId } };
     }
     const entity = ENTITY_URL.exec(url);
     if (entity !== null) {
@@ -369,7 +401,22 @@ function formatInstanceFreeUrl(link: HappyLink): string {
             return formatHappyMessageUrl(link.message);
         case "vaultFile":
             return formatHappyVaultFileUrl(link.vaultFile);
+        case "questNode":
+            return formatHappyQuestNodeUrl(link.questNode);
     }
+}
+
+/** The URL for a quest's node, such as `happy://quests/<questId>/nodes/<nodeId>?post=<postId>`. */
+export function formatHappyQuestNodeUrl(node: HappyQuestNodeLink): string {
+    if (
+        !Value.Check(idSchema, node.questId) ||
+        !Value.Check(idSchema, node.nodeId) ||
+        (node.postId !== undefined && !Value.Check(idSchema, node.postId))
+    ) {
+        throw new TypeError("The Happy quest link is invalid.");
+    }
+    const post = node.postId === undefined ? "" : `?post=${node.postId}`;
+    return `happy://quests/${node.questId}/nodes/${node.nodeId}${post}`;
 }
 
 /** The URL for one message, such as `happy://channels/<channelId>/messages/<messageId>`. */
