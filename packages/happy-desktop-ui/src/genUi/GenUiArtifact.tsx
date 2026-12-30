@@ -178,6 +178,7 @@ export function GenUiArtifact(props: {
     readonly source?: HappyAgentGenUiSource;
     readonly onAction?: GenUiActionHandler;
     readonly actionsSupported?: GenUiRenderViewProps["actionsSupported"];
+    readonly actionsViewOnly?: GenUiRenderViewProps["actionsViewOnly"];
     /** Opens and saves a Happy Agent's `secret` forms; without it they are not served. */
     readonly secrets?: GenUiSecretHost;
     /** Opens and saves `cluster_secret` forms; without it they are not served. */
@@ -241,6 +242,7 @@ export function GenUiCard(props: {
     readonly source?: HappyAgentGenUiSource;
     readonly onAction?: GenUiActionHandler;
     readonly actionsSupported?: GenUiRenderViewProps["actionsSupported"];
+    readonly actionsViewOnly?: GenUiRenderViewProps["actionsViewOnly"];
     readonly secrets?: GenUiSecretHost;
     readonly clusterSecrets?: GenUiClusterSecretHost;
     readonly plugins?: GenUiPluginHost;
@@ -398,6 +400,7 @@ export function GenUiCard(props: {
         <>
             <GenUiRenderView
                 {...(supported ? { actionsSupported: supported } : {})}
+                {...(props.actionsViewOnly ? { actionsViewOnly: props.actionsViewOnly } : {})}
                 inlineKey={props.inlineKey}
                 document={shown}
                 fileUrl={props.fileUrl}

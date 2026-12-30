@@ -80,6 +80,8 @@ export type GenUiRenderViewProps = {
     readonly onAction?: GenUiActionHandler;
     /** Which kinds of action the host can run; the others are drawn unavailable. */
     readonly actionsSupported?: ReadonlySet<GenUiActionType>;
+    /** Which of the others are unavailable only because the reader may not write here. */
+    readonly actionsViewOnly?: ReadonlySet<GenUiActionType>;
     /**
      * Taps a handler of the widget script that made this document. Given only
      * while that script runs, it alone makes the `widget.tap` tool action
@@ -163,6 +165,8 @@ type Host = {
     };
     readonly act: (elementKey: string, action: GenUiAction) => Promise<void>;
     readonly supported: (action: GenUiAction) => boolean;
+    /** Whether an action that is not supported would be, for who may write here. */
+    readonly viewOnly: (action: GenUiAction) => boolean;
     /** Runs a widget script's own action; undefined for every other one. */
     readonly widgetTap: (action: GenUiAction) => (() => void) | undefined;
     readonly fileUrl: (path: string) => string;
@@ -189,6 +193,7 @@ type Host = {
 const HostContext = createContext<Host>({
     act: async () => {},
     supported: () => true,
+    viewOnly: () => false,
     widgetTap: () => undefined,
     fileUrl: (path) => path,
     still: false,
@@ -351,6 +356,12 @@ function useActivation(
         decided ||
         (action?.type === "handbook_apply" && result?.type === "success");
     const failure = result?.type === "failure" ? result : undefined;
+    /* Why the host does not run the element's action, when it does not. */
+    const unsupported = supported
+        ? undefined
+        : action && host.viewOnly(action)
+          ? t().documents.viewOnly
+          : t().conversation.genUiRender.notSupported;
     const made = chosen && action?.type !== "plugin" && result === undefined;
     const setup = host.setup;
     const option = setup?.options.get(elementKey);
@@ -392,6 +403,7 @@ function useActivation(
         disabled,
         chosen,
         supported,
+        unsupported,
         result,
         failure,
         refusal,
@@ -850,6 +862,7 @@ function ButtonView(props: { node: GenUiButton }) {
         disabled,
         chosen,
         supported,
+        unsupported,
         result,
         failure,
         refusal,
@@ -914,13 +927,7 @@ function ButtonView(props: { node: GenUiButton }) {
                         } as CSSProperties)
                       : { color: genUiText(node.tone) }
             }
-            title={
-                !supported
-                    ? t().conversation.genUiRender.notSupported
-                    : !approval && failed
-                      ? failure?.message
-                      : linkWhere?.address
-            }
+            title={unsupported ?? (!approval && failed ? failure?.message : linkWhere?.address)}
             variant={buttonVariants[node.variant]}
             working={press === "pending"}
         >
@@ -1008,7 +1015,7 @@ function PressView(props: { node: GenUiPress }) {
 
 function ActivePress(props: { node: GenUiPress; action: GenUiAction }) {
     const { node } = props;
-    const { setupRef, press, run, disabled, chosen, supported, result, failure } = useActivation(
+    const { setupRef, press, run, disabled, chosen, unsupported, result, failure } = useActivation(
         node.key,
         props.action,
         node.group,
@@ -1028,11 +1035,7 @@ function ActivePress(props: { node: GenUiPress; action: GenUiAction }) {
             data-press={press}
             disabled={disabled}
             onClick={run}
-            title={
-                supported
-                    ? (failure?.message ?? linkWhere?.address)
-                    : t().conversation.genUiRender.notSupported
-            }
+            title={unsupported ?? failure?.message ?? linkWhere?.address}
             type="button"
         >
             <PressMarkContext value={marked}>
@@ -1355,6 +1358,7 @@ export function GenUiRenderView(props: GenUiRenderViewProps) {
             await onAction?.(elementKey, action);
         },
         supported: (action) => supported.has(action.type),
+        viewOnly: (action) => props.actionsViewOnly?.has(action.type) === true,
         widgetTap: (action) => {
             const handler = genUiWidgetTapHandler(action);
             return onWidgetTap && handler !== undefined ? () => onWidgetTap(handler) : undefined;
