@@ -1,0 +1,134 @@
+name: Windows unsigned development build
+
+# Explicitly requested development build on the fork, not a release pipeline.
+# The narrow push trigger bootstraps a workflow absent from the default branch.
+on:
+    workflow_dispatch:
+    push:
+        branches: [feature/ssh-project-cloning]
+        paths: [.github/workflows/windows-unsigned-dev.yml]
+
+permissions:
+    contents: read
+
+jobs:
+    windows-dev:
+        if: github.repository == 'yanlong-li/happy-desktop'
+        runs-on: windows-2025
+        timeout-minutes: 60
+        defaults:
+            run:
+                shell: bash
+        env:
+            CSC_IDENTITY_AUTO_DISCOVERY: "false"
+            CSC_LINK: ""
+            WIN_CSC_LINK: ""
+            DO_NOT_TRACK: "1"
+            HAPPY_POSTHOG_API_KEY: ""
+        steps:
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+              with:
+                  persist-credentials: false
+            - name: Verify source and prepare isolated scratch
+              shell: pwsh
+              run: |
+                  if ((git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Unexpected source SHA' }
+                  $scratch = Join-Path $env:GITHUB_WORKSPACE '.context/windows-unsigned-dev'
+                  New-Item -ItemType Directory -Path $scratch -Force | Out-Null
+                  "TMPDIR=$scratch" >> $env:GITHUB_ENV
+                  "TEMP=$scratch" >> $env:GITHUB_ENV
+                  "TMP=$scratch" >> $env:GITHUB_ENV
+                  Add-Content -Path "$env:SystemRoot\System32\drivers\etc\hosts" -Value "`r`n0.0.0.0 us.i.posthog.com`r`n:: us.i.posthog.com"
+            - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+            - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+              with:
+                  node-version: "24"
+                  cache: pnpm
+            - name: Check native toolchain and install locked dependencies
+              run: |
+                  git --version
+                  tar --version
+                  rustc --version
+                  cargo --version
+                  pnpm config set script-shell 'C:\Program Files\Git\bin\bash.exe'
+                  pnpm install --frozen-lockfile
+            - name: Typecheck desktop and gym
+              run: |
+                  pnpm --dir packages/happy-desktop-electron typecheck
+                  pnpm --dir packages/happy-desktop-app typecheck
+                  pnpm --dir packages/happy-desktop-gym typecheck
+            - name: Build complete unsigned x64 development installer
+              # Keep the existing release builder, Azure policy and production workflows untouched.
+              # dist:win includes renderer, main, preload, native dependencies and pinned supervisor.
+              run: >-
+                  pnpm --dir packages/happy-desktop-electron dist:win --x64
+                  -c.directories.output=release/unsigned-dev
+                  -c.artifactName="Happy-unsigned-dev-${GITHUB_SHA}-x64.exe"
+                  -c.forceCodeSigning=false
+            - name: Verify packaged JavaScript and resources
+              run: |
+                  node --input-type=module <<'NODE'
+                  import { packagedFilesVerify, packagedMainModulesVerify } from './scripts/verify-packaged-main-modules.mjs';
+                  const archive = 'packages/happy-desktop-electron/release/unsigned-dev/win-unpacked/resources/app.asar';
+                  packagedMainModulesVerify(archive, ['dist/main.js', 'dist/happyAgentRendererUtility.js']);
+                  packagedFilesVerify(archive, ['dist/artifact-code/code.js', 'dist/preload.cjs', 'dist/index.html']);
+                  NODE
+            - name: Install unsigned package on disposable runner and record provenance
+              shell: pwsh
+              run: |
+                  if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
+                      throw 'Installation is restricted to a disposable GitHub-hosted runner.'
+                  }
+                  $release = Join-Path $env:GITHUB_WORKSPACE 'packages/happy-desktop-electron/release/unsigned-dev'
+                  $installer = Join-Path $release "Happy-unsigned-dev-$env:GITHUB_SHA-x64.exe"
+                  if ((Get-AuthenticodeSignature -LiteralPath $installer).Status -ne 'NotSigned') {
+                      throw 'Expected an explicitly unsigned development installer.'
+                  }
+                  $installation = Join-Path $env:RUNNER_TEMP 'happy-unsigned-dev-install'
+                  if (Test-Path -LiteralPath $installation) { throw 'Installation destination must start empty.' }
+                  $process = Start-Process -FilePath $installer -ArgumentList "/S /D=$installation" -WindowStyle Hidden -PassThru
+                  if (-not $process.WaitForExit(180000)) { throw 'Installer timed out.' }
+                  if ($process.ExitCode -ne 0) { throw "Installer exit code: $($process.ExitCode)" }
+                  $executable = Join-Path $installation 'Happy.exe'
+                  $supervisor = Join-Path $installation 'resources/supervisor/happy-supervisor.exe'
+                  foreach ($binary in @($executable, $supervisor)) {
+                      $bytes = [IO.File]::ReadAllBytes($binary)
+                      if ($bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw "Missing PE header: $binary" }
+                      $offset = [BitConverter]::ToInt32($bytes, 0x3C)
+                      if ([BitConverter]::ToUInt32($bytes, $offset) -ne 0x4550 -or [BitConverter]::ToUInt16($bytes, $offset + 4) -ne 0x8664) {
+                          throw "Not a Windows x64 PE executable: $binary"
+                      }
+                  }
+                  "HAPPY_DESKTOP_ELECTRON_EXECUTABLE=$executable" >> $env:GITHUB_ENV
+                  $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+                  "$hash  $([IO.Path]::GetFileName($installer))" | Set-Content -LiteralPath (Join-Path $release 'SHA256SUMS.txt') -Encoding utf8
+                  @{
+                      source_sha = $env:GITHUB_SHA
+                      repository = $env:GITHUB_REPOSITORY
+                      workflow_run = "https://github.com/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+                      architecture = 'x64'
+                      signing = 'unsigned-development-only'
+                      version = '0.0.0'
+                      installer = [IO.Path]::GetFileName($installer)
+                      bytes = (Get-Item -LiteralPath $installer).Length
+                      sha256 = $hash
+                  } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $release 'provenance.json') -Encoding utf8
+                  Copy-Item docs/windows-unsigned-dev.md (Join-Path $release 'README.md')
+            - name: Launch installed application through existing hidden gym
+              env:
+                  HAPPY_DESKTOP_GYM_PACKAGED: "1"
+                  HAPPY_DESKTOP_GYM_SCREENSHOT: ${{ github.workspace }}/packages/happy-desktop-electron/release/unsigned-dev/welcome.png
+                  HAPPY_TEST_DEPTH: cheap
+              run: pnpm --dir packages/happy-desktop-gym gym:electron smoke
+            - name: Upload verified unsigned development installer
+              uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+              with:
+                  name: happy-windows-unsigned-dev-x64-${{ github.sha }}
+                  retention-days: 14
+                  if-no-files-found: error
+                  path: |
+                      packages/happy-desktop-electron/release/unsigned-dev/Happy-unsigned-dev-*.exe
+                      packages/happy-desktop-electron/release/unsigned-dev/SHA256SUMS.txt
+                      packages/happy-desktop-electron/release/unsigned-dev/provenance.json
+                      packages/happy-desktop-electron/release/unsigned-dev/README.md
+                      packages/happy-desktop-electron/release/unsigned-dev/welcome.png
