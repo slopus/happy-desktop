@@ -42,6 +42,7 @@ export function conversationGenUi(
                         ))(host.formRequests.formOf(presentation.formRef.formId))
                     ) : (
                         <GenUiMessage
+                            inlineKey={rowKey}
                             document={presentation.document}
                             {...(presentation.images ? { images: presentation.images } : {})}
                             {...(presentation.card ? { card: presentation.card } : {})}

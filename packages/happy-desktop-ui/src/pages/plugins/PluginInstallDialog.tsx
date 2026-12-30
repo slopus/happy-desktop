@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from "react";
+import { use, useRef, useState, type ReactNode } from "react";
 import type { HappyAgentPlugin, HappyAgentPluginOwner } from "happy-desktop-state";
 import { t } from "happy-desktop-i18n";
 import { Button } from "../../Button";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
+import { SetupActivityContext } from "../../SetupActivity";
 import {
     PluginMark,
     pluginInstallAsks,
@@ -40,16 +41,22 @@ export function PluginInstallDialog(props: {
     readonly onInstall: (owner: HappyAgentPluginOwner) => void;
 }) {
     const [owner, setOwner] = useState(() => pluginInstallOwner(props.plugin, props.manage));
+    const activity = use(SetupActivityContext);
+    const opened = useRef(false);
+    const close = () => {
+        activity?.plugin("closed");
+        props.onClose();
+    };
     const words = t().content.plugins;
     return (
-        <ModalOverlay onDismiss={props.onClose}>
+        <ModalOverlay onDismiss={close}>
             <Modal
                 busy={props.pending}
                 className="happy-plugin-install"
                 data-testid="plugin-install-dialog"
                 footer={
                     <>
-                        <Button onClick={props.onClose} variant="ghost">
+                        <Button onClick={close} variant="ghost">
                             {t().common.action.cancel}
                         </Button>
                         <Button
@@ -62,7 +69,7 @@ export function PluginInstallDialog(props: {
                     </>
                 }
                 leading={<PluginMark image={props.plugin.image} size="dialog" />}
-                onClose={props.onClose}
+                onClose={close}
                 size="medium"
                 title={words.installTitle({ name: props.plugin.name })}
             >
@@ -70,6 +77,11 @@ export function PluginInstallDialog(props: {
                     aria-label={words.whoFor}
                     className="happy-plugin-configure__methods"
                     data-stacked=""
+                    ref={(node) => {
+                        if (!node || opened.current) return;
+                        opened.current = true;
+                        activity?.plugin("install_opened");
+                    }}
                     role="radiogroup"
                 >
                     {owners().map((entry) => {

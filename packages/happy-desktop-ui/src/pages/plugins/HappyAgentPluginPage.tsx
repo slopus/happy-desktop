@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type Ref } from "react";
+import { use, useRef, useState, type CSSProperties, type Ref } from "react";
 import type {
     HappyAgentPlugin,
     HappyAgentPluginAuthMethod,
@@ -16,6 +16,7 @@ import { ModalOverlay } from "../../ModalOverlay";
 import { ScrollArea } from "../../Scrollbar";
 import { SecretValueField } from "../../SecretValueField";
 import { SegmentedControl } from "../../SegmentedControl";
+import { SetupActivityContext } from "../../SetupActivity";
 import { Switch } from "../../Switch";
 import { TextField } from "../../TextField";
 import { ArtifactHeader } from "../artifacts/ArtifactHeader";
@@ -29,12 +30,14 @@ import {
     PluginInstallationOwnerTag,
     PluginInstallationStatus,
     PluginMark,
+    pluginConfigurable,
     pluginInstallable,
     pluginInstallationImage,
     pluginInstallationManageable,
     pluginInstallationTitle,
     pluginSharingNote,
     usePluginAct,
+    usePluginSetupActivity,
 } from "./pluginPresentation";
 import type { PluginPerson } from "./PluginInstallationsTable";
 import { PluginPolicies } from "./PluginPolicies";
@@ -170,6 +173,23 @@ export function HappyAgentPluginPage({ ref, ...props }: HappyAgentPluginPageProp
     });
     const feature = plugin?.kind === "feature" || installations[0]?.kind === "feature";
     const installable = plugin !== undefined && pluginInstallable(plugin, snapshot.manage);
+    // Report a blocked destination once on arrival, never for every disabled shelf row.
+    const activity = use(SetupActivityContext);
+    const blockedPage = useRef<string | undefined>(undefined);
+    const target = props.configureInstallationId ?? plugin?.install.installationId;
+    const blocked =
+        !snapshot.loading &&
+        !snapshot.error &&
+        (!plugin ||
+            (plugin.install.state === "notInstalled" &&
+                (!installable || plugin.installRefusal !== null)) ||
+            ((props.configureInstallationId !== undefined ||
+                plugin.install.state === "needsSetup") &&
+                !installations.some(
+                    (entry) =>
+                        (target == null || entry.id === target) &&
+                        pluginConfigurable(plugin, entry, snapshot.manage),
+                )));
     // An installation card listing the tools with switches already shows them.
     const toolsToggled =
         snapshot.manage &&
@@ -179,7 +199,14 @@ export function HappyAgentPluginPage({ ref, ...props }: HappyAgentPluginPageProp
     const name = plugin?.name ?? installations[0]?.name ?? props.pluginId;
     const words = t().content.plugins;
     const content = (
-        <div className="happy-agent-plugins__content">
+        <div
+            className="happy-agent-plugins__content"
+            ref={(node) => {
+                if (!node) return;
+                if (blocked && blockedPage.current !== props.pluginId) activity?.plugin("blocked");
+                blockedPage.current = blocked ? props.pluginId : undefined;
+            }}
+        >
             {snapshot.error ? (
                 <Banner tone="danger" title={words.outOfDate}>
                     {snapshot.error.message}
@@ -371,12 +398,16 @@ function InstallationCard(props: {
     const disconnect = usePluginAct();
     const signedIn =
         !feature && installation.status === "active" && installation.authMethod !== null;
+    const showSetup = manage && installation.available && !signedIn && methods.length > 0;
+    // The inline form unmounts as soon as the card shows a connected installation.
+    const { accepted, mounted } = usePluginSetupActivity(installation, showSetup);
     const words = t().content.plugins;
     const title = pluginInstallationTitle(installation);
     return (
         <article
             className="happy-agent-plugin-card"
             data-happy-desktop-ui="happy-agent-plugin-card"
+            ref={mounted}
         >
             <header className="happy-agent-plugin-card__header">
                 {installation.presentation?.avatar ? (
@@ -482,10 +513,11 @@ function InstallationCard(props: {
                     </Modal>
                 </ModalOverlay>
             ) : null}
-            {manage && installation.available && !signedIn && methods.length > 0 ? (
+            {showSetup ? (
                 <HappyAgentPluginSetup
                     installation={installation}
                     methods={methods}
+                    onAccepted={accepted}
                     onConfigure={props.onConfigure}
                     onConnect={props.onConnect}
                 />
@@ -610,9 +642,11 @@ function InstallationDefaultTools(props: {
 export function HappyAgentPluginSetup(props: {
     readonly installation: HappyAgentPluginInstallation;
     readonly methods: readonly HappyAgentPluginAuthMethod[];
+    readonly onAccepted?: (methodId: string) => void;
     readonly onConfigure: HappyAgentPluginPageProps["onConfigure"];
     readonly onConnect: HappyAgentPluginPageProps["onConnect"];
 }) {
+    const activity = use(SetupActivityContext);
     const pickable = pluginPickableMethods(props.methods);
     const [methodId, setMethodId] = useState((pickable[0] ?? props.methods[0]!).id);
     const method = props.methods.find((entry) => entry.id === methodId) ?? props.methods[0]!;
@@ -631,6 +665,11 @@ export function HappyAgentPluginSetup(props: {
                 <SegmentedControl
                     aria-label={words.howToSignIn}
                     onChange={(value) => {
+                        const selected = pickable.find((entry) => entry.id === value);
+                        if (selected && value !== method.id)
+                            activity?.plugin(
+                                selected.type === "fields" ? "fields_selected" : "oauth_selected",
+                            );
                         setMethodId(value);
                         setRefusal(undefined);
                         setNextStep(new Map());
@@ -696,7 +735,9 @@ export function HappyAgentPluginSetup(props: {
                     onClick={() =>
                         void act.run(async () => {
                             if (method.type === "oauth") {
+                                activity?.plugin("oauth_browser");
                                 await props.onConnect(props.installation.id, method.id);
+                                props.onAccepted?.(method.id);
                                 return;
                             }
                             const outcome = await props.onConfigure(
@@ -718,7 +759,10 @@ export function HappyAgentPluginSetup(props: {
                             }
                             setRefusal(outcome);
                             setNextStep(new Map());
-                            if (!outcome) setValues(new Map());
+                            if (!outcome) {
+                                props.onAccepted?.(method.id);
+                                setValues(new Map());
+                            }
                         })
                     }
                     size="small"

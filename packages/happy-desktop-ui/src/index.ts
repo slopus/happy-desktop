@@ -2203,3 +2203,4 @@ export {
 } from "./EntityEdit";
 export { ShareOpenContext } from "./ShareOpenContext";
 export { SHARE_MENU_ID, ShareButton, shareMenuItem } from "./shareMenu";
+export { SetupActivityContext, type SetupActivity, type SetupOption } from "./SetupActivity";

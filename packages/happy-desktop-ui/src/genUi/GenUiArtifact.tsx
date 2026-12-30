@@ -1,4 +1,5 @@
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { SetupActivityContext } from "../SetupActivity";
+import { use, useState, useSyncExternalStore, type ReactNode } from "react";
 import type {
     HappyAgentGenUiActionResult,
     HappyAgentGenUiHandbookPreview,
@@ -229,6 +230,7 @@ export function GenUiArtifact(props: {
  * `actionsSupported` is already what this card may run.
  */
 export function GenUiCard(props: {
+    readonly inlineKey?: string | undefined;
     readonly document: GenUiRenderDocument;
     readonly fileUrl: (path: string) => string;
     /** Draws the document in one card's frame, as a reply's inline card is. */
@@ -251,6 +253,7 @@ export function GenUiCard(props: {
     ) => ReadonlyMap<string, HappyAgentGenUiActionResult>;
 }) {
     const document = props.document;
+    const activity = use(SetupActivityContext);
     const [form, setForm] = useState<GenUiSecretFormOpen | null>(null);
     const [explaining, setExplaining] = useState(false);
     const [settled, setSettled] = useState<ReadonlySet<string>>(new Set());
@@ -296,10 +299,12 @@ export function GenUiCard(props: {
     /* Holds the button pressed while its form is open: saved settles it for good, closed lets it go. */
     const formRun = (
         elementKey: string,
-        show: (finish: (saved: boolean) => void) => void,
+        show: (finish: (saved: boolean) => void, report: GenUiSecretFormOpen["report"]) => void,
     ): Promise<void> =>
         new Promise<void>((resolve, reject) => {
+            const report = props.inlineKey ? activity?.secretStarted() : undefined;
             show((saved) => {
+                report?.(saved ? "saved" : "closed");
                 setForm(null);
                 if (!saved) {
                     reject(new Error("The secret form was closed."));
@@ -308,7 +313,7 @@ export function GenUiCard(props: {
                 // Where the server answers with results, its message is the mark.
                 if (!results) setSettled((current) => new Set([...current, elementKey]));
                 resolve();
-            });
+            }, report);
         });
     const act = (elementKey: string, action: GenUiAction) => {
         if (action.type === "handbook_apply") {
@@ -332,15 +337,22 @@ export function GenUiCard(props: {
         if (action.type === "secret") {
             if (!secrets || !source) return;
             const prefill = action.secret;
-            return formRun(elementKey, (finish) => {
+            return formRun(elementKey, (finish, report) => {
                 secrets.formOpen(source, elementKey, prefill.id).then(
                     (opened) =>
-                        setForm({ type: "secret", prefill, opened: { form: opened }, finish }),
+                        setForm({
+                            type: "secret",
+                            prefill,
+                            opened: { form: opened },
+                            report,
+                            finish,
+                        }),
                     (reason: unknown) =>
                         setForm({
                             type: "secret",
                             prefill,
                             opened: { error: messageOf(reason) },
+                            report,
                             finish,
                         }),
                 );
@@ -351,13 +363,14 @@ export function GenUiCard(props: {
             const prefill = action.secret;
             const saved = results?.get(elementKey)?.outcome;
             const secretId = (saved?.type === "success" && saved.secret?.id) || prefill.id;
-            return formRun(elementKey, (finish) => {
+            return formRun(elementKey, (finish, report) => {
                 clusterSecrets.formOpen(source, elementKey, secretId).then(
                     (opened) =>
                         setForm({
                             type: "cluster_secret",
                             prefill,
                             opened: { form: opened },
+                            report,
                             finish,
                         }),
                     (reason: unknown) =>
@@ -365,6 +378,7 @@ export function GenUiCard(props: {
                             type: "cluster_secret",
                             prefill,
                             opened: { error: messageOf(reason) },
+                            report,
                             finish,
                         }),
                 );
@@ -384,6 +398,7 @@ export function GenUiCard(props: {
         <>
             <GenUiRenderView
                 {...(supported ? { actionsSupported: supported } : {})}
+                inlineKey={props.inlineKey}
                 document={shown}
                 fileUrl={props.fileUrl}
                 {...(props.framed ? { framed: true } : {})}

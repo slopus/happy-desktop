@@ -67,6 +67,8 @@ import {
     HappyAgentApiError,
     HappyCloudRequestRefusal,
     UserError,
+    HappyAgentPluginNextStepError,
+    HappyAgentPluginSignInRequiredError,
     happyAgentOnboardingCovers,
     happyAgentOnboardingGateStance,
     usageAnalyticsStoreCreate,
@@ -144,6 +146,8 @@ import {
 } from "happy-desktop-state";
 import {
     localOnboardingStage,
+    type SetupActivity,
+    type SetupOption,
     type LocalOnboardingAssistant,
     type LocalOnboardingView,
     type OnboardingStage,
@@ -204,6 +208,7 @@ const APP_OPENED_VERSION_WAIT_MS = 10_000;
 export interface DesktopAnalytics {
     /** The Settings switch, shared with the settings screen. */
     readonly preference: UsageAnalyticsStore;
+    readonly setup?: SetupActivity;
     /** PostHog's feature flags for this installation; all off while analytics is. */
     readonly flags: DesktopFlags;
     /**
@@ -1349,6 +1354,7 @@ const CONFIG_USER_ERROR_CODES: Readonly<Record<string, AnalyticsConfigErrorCode>
     conflict: "conflict",
     unsupported: "unsupported",
     invalid: "invalid_input",
+    invalid_fields: "invalid_input",
     invalid_credential: "invalid_credential",
     invalid_credentials: "invalid_credential",
     name_taken: "already_exists",
@@ -2234,7 +2240,9 @@ export function desktopAnalyticsCreate(options: {
     const configBegin = (
         action: AnalyticsConfigAction,
         providerKind?: AnalyticsProviderKind,
-    ): ((ending: ConfigEnding) => void) | undefined => {
+    ):
+        | ((ending: ConfigEnding, continuation?: "sign_in_required" | "next_step") => void)
+        | undefined => {
         const rail = action === "account_switch";
         const screen = rail ? "account_switcher" : placeTop.place;
         if (!reporting() || (screen !== "account_switcher" && !analyticsPlaceTracked(screen)))
@@ -2258,9 +2266,11 @@ export function desktopAnalyticsCreate(options: {
         const generation = consentGeneration;
         track(subject, "config_started", change);
         let ended = false;
-        return (ending) => {
+        return (ending: ConfigEnding, continuation?: "sign_in_required" | "next_step") => {
             if (ended || generation !== consentGeneration) return;
             ended = true;
+            if (continuation)
+                track(subject, "setup_step", { setup_kind: "plugin", step: continuation });
             track(subject, "config_ended", {
                 ...change,
                 ...ending,
@@ -2367,7 +2377,15 @@ export function desktopAnalyticsCreate(options: {
                     if (result instanceof Promise)
                         result.then(
                             () => end({ result: "ok" }),
-                            (error: unknown) =>
+                            (error: unknown) => {
+                                // These typed replies advance the form. The request succeeded,
+                                // but the installation has not become active yet.
+                                if (use?.config === "plugin_configure") {
+                                    if (error instanceof HappyAgentPluginNextStepError)
+                                        return end(CONFIG_OK, "next_step");
+                                    if (error instanceof HappyAgentPluginSignInRequiredError)
+                                        return end(CONFIG_OK, "sign_in_required");
+                                }
                                 end(
                                     desktopCancelled(error)
                                         ? { result: "cancelled" }
@@ -2375,7 +2393,8 @@ export function desktopAnalyticsCreate(options: {
                                               result: "failed",
                                               error_code: configErrorCodeOf(error),
                                           },
-                                ),
+                                );
+                            },
                         );
                     else if (use?.ended)
                         configFollow(
@@ -4102,6 +4121,96 @@ export function desktopAnalyticsCreate(options: {
     window.addEventListener("focus", windowChanged);
     directoryChanged();
 
+    // Only the window knows the card key. Count impressions across virtualized
+    // remounts, without persisting keys or handing them to the event client.
+    const cards = new Map<string, Set<number>>();
+    const optionProperties = (option: SetupOption): AnalyticsEvents["setup_option_shown"] => ({
+        setup_kind: option.kind,
+        option_kind: option.action,
+        position: (["first", "second", "third", "fourth"] as const)[option.index] ?? "later",
+    });
+    const shown = (key: string, option: SetupOption) => {
+        let seen = cards.get(key);
+        if (!seen) {
+            if (cards.size >= 512) cards.delete(cards.keys().next().value!);
+            seen = new Set();
+            cards.set(key, seen);
+            track(onScreenId(), "setup_card_shown", { setup_kind: option.kind });
+        }
+        if (seen.has(option.index)) return;
+        seen.add(option.index);
+        track(onScreenId(), "setup_option_shown", optionProperties(option));
+    };
+    const observing = new Set<() => void>();
+    const setupStop = () => {
+        for (const stop of observing) stop();
+        cards.clear();
+    };
+    offResets.add(setupStop);
+    const setup: SetupActivity = {
+        optionObserve(key, option, button) {
+            if (
+                !reporting() ||
+                cards.get(key)?.has(option.index) ||
+                typeof IntersectionObserver === "undefined"
+            )
+                return () => undefined;
+            let visible = false;
+            const check = () => {
+                if (
+                    !visible ||
+                    !windowFocused() ||
+                    !button.isConnected ||
+                    button.disabled ||
+                    !reporting()
+                )
+                    return;
+                stop();
+                shown(key, option);
+            };
+            const observer = new IntersectionObserver(
+                (entries) => {
+                    if (!observing.has(stop)) return;
+                    const entry = entries.at(-1);
+                    visible = !!entry?.isIntersecting && entry.intersectionRatio > 0;
+                    check();
+                },
+                { threshold: 0.01 },
+            );
+            const stop = () => {
+                observer.disconnect();
+                foregroundChecks.delete(check);
+                observing.delete(stop);
+            };
+            observing.add(stop);
+            foregroundChecks.add(check);
+            observer.observe(button);
+            return stop;
+        },
+        optionClicked(key, option) {
+            if (!reporting() || !windowFocused()) return;
+            // A quick press can beat the first intersection callback.
+            shown(key, option);
+            track(onScreenId(), "setup_option_clicked", optionProperties(option));
+        },
+        plugin(step) {
+            if (reporting()) track(onScreenId(), "setup_step", { setup_kind: "plugin", step });
+        },
+        secretStarted() {
+            const generation = consentGeneration;
+            const subject = onScreenId();
+            let opened = false;
+            return (step) => {
+                if (!reporting() || generation !== consentGeneration) return;
+                if (step === "form_opened" || step === "open_failed") {
+                    if (opened) return;
+                    opened = true;
+                }
+                track(subject, "setup_step", { setup_kind: "secret", step });
+            };
+        },
+    };
+
     let appOpenedCancel = (): void => undefined;
     /** Whether the local Happy Agent's protocol is one this window cannot use. */
     const localProtocolMismatch = (): boolean =>
@@ -4138,6 +4247,7 @@ export function desktopAnalyticsCreate(options: {
 
     return {
         preference: preferenceObserved,
+        setup,
         flags: flags.flags,
         configObserve: { store: configStoreObserve },
         windowObserve: (kind, store) => {
@@ -5099,6 +5209,7 @@ export function desktopAnalyticsCreate(options: {
             check();
         },
         dispose() {
+            setupStop();
             switchFinish();
             changesStop();
             signInLossesStop();

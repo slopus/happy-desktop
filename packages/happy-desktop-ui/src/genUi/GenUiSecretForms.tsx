@@ -1,4 +1,5 @@
-import { useState } from "react";
+import type { SetupActivity } from "../SetupActivity";
+import { useLayoutEffect, useState } from "react";
 import type { HappyAgentGenUiSource } from "happy-desktop-state";
 import { Button } from "../Button";
 import { Modal } from "../Modal";
@@ -89,7 +90,8 @@ export interface GenUiSecretForm {
 }
 
 /** A secret form being shown: what the agent suggested and how opening it went. */
-export type GenUiSecretFormOpen =
+type SecretReport = ReturnType<SetupActivity["secretStarted"]> | undefined;
+export type GenUiSecretFormOpen = { readonly report: SecretReport } & (
     | {
           readonly type: "cluster_secret";
           readonly prefill: GenUiClusterSecretPrefill;
@@ -101,7 +103,18 @@ export type GenUiSecretFormOpen =
           readonly prefill: GenUiSecretPrefill;
           readonly opened: { readonly form: GenUiSecretForm } | { readonly error: string };
           readonly finish: (saved: boolean) => void;
-      };
+      }
+);
+
+async function save(report: SecretReport, submit: () => Promise<void>) {
+    report?.("save_started");
+    try {
+        await submit();
+    } catch (error) {
+        report?.("save_failed");
+        throw error;
+    }
+}
 
 /** The form a secret action opened, or why it could not open. */
 export function GenUiSecretFormView(props: { readonly open: GenUiSecretFormOpen }) {
@@ -119,6 +132,10 @@ export function GenUiSecretFormView(props: { readonly open: GenUiSecretFormOpen 
                     : open.opened.form.owners.length === 0)
               ? t().conversation.genUiSecretForms.roleCannotAdd
               : undefined;
+    // This is the same decision as the dialog below, including role refusals.
+    useLayoutEffect(() => {
+        open.report?.(error === undefined ? "form_opened" : "open_failed");
+    }, [open, error]);
     if (error !== undefined)
         return (
             <ModalOverlay onDismiss={() => finish(false)}>
@@ -136,9 +153,23 @@ export function GenUiSecretFormView(props: { readonly open: GenUiSecretFormOpen 
             </ModalOverlay>
         );
     if (open.type === "secret" && "form" in open.opened)
-        return <SecretForm finish={finish} form={open.opened.form} prefill={open.prefill} />;
+        return (
+            <SecretForm
+                report={open.report}
+                finish={finish}
+                form={open.opened.form}
+                prefill={open.prefill}
+            />
+        );
     if (open.type === "cluster_secret" && "form" in open.opened)
-        return <ClusterSecretForm finish={finish} form={open.opened.form} prefill={open.prefill} />;
+        return (
+            <ClusterSecretForm
+                report={open.report}
+                finish={finish}
+                form={open.opened.form}
+                prefill={open.prefill}
+            />
+        );
     return null;
 }
 
@@ -146,6 +177,7 @@ function ClusterSecretForm(props: {
     readonly prefill: GenUiClusterSecretPrefill;
     readonly form: GenUiClusterSecretForm;
     readonly finish: (saved: boolean) => void;
+    readonly report: SecretReport;
 }) {
     const { prefill, form, finish } = props;
     const secret = form.secret;
@@ -183,7 +215,7 @@ function ClusterSecretForm(props: {
                 name={secret.name}
                 onClose={() => finish(false)}
                 onMove={async () => {
-                    await form.ownerUpdate(secret.version, owner);
+                    await save(props.report, () => form.ownerUpdate(secret.version, owner));
                     finish(true);
                 }}
                 owner={owner}
@@ -200,7 +232,7 @@ function ClusterSecretForm(props: {
                 proposal={happyAgentClusterSecretProposalOf(secret, prefill)}
                 onClose={() => finish(false)}
                 onSave={async (version, input) => {
-                    await form.update(version, input);
+                    await save(props.report, () => form.update(version, input));
                     finish(true);
                 }}
                 secret={secret}
@@ -213,7 +245,7 @@ function ClusterSecretForm(props: {
             initialDraft={{ ...draft, owner }}
             onClose={() => finish(false)}
             onSubmit={async (input) => {
-                await form.create(input);
+                await save(props.report, () => form.create(input));
                 finish(true);
             }}
             owners={form.owners}
@@ -271,6 +303,7 @@ function SecretForm(props: {
     readonly prefill: GenUiSecretPrefill;
     readonly form: GenUiSecretForm;
     readonly finish: (saved: boolean) => void;
+    readonly report: SecretReport;
 }) {
     const { form, finish } = props;
     const secret = form.secret;
@@ -299,25 +332,29 @@ function SecretForm(props: {
         setSubmitting(true);
         setError(undefined);
         const description = draft.description.trim();
-        const saving = secret
-            ? form.update({
-                  description,
-                  environment: new Map<string, string | null>([
-                      ...[...removed].map((gone) => [gone, null] as const),
-                      ...draft.variables.flatMap((variable) =>
-                          variable.stored && variable.value === ""
-                              ? []
-                              : [[variable.name, variable.value] as const],
+        const saving = save(props.report, () =>
+            secret
+                ? form.update({
+                      description,
+                      environment: new Map<string, string | null>([
+                          ...[...removed].map((gone) => [gone, null] as const),
+                          ...draft.variables.flatMap((variable) =>
+                              variable.stored && variable.value === ""
+                                  ? []
+                                  : [[variable.name, variable.value] as const],
+                          ),
+                      ]),
+                  })
+                : form.create({
+                      id: name,
+                      description,
+                      environment: new Map(
+                          draft.variables.map(
+                              (variable) => [variable.name, variable.value] as const,
+                          ),
                       ),
-                  ]),
-              })
-            : form.create({
-                  id: name,
-                  description,
-                  environment: new Map(
-                      draft.variables.map((variable) => [variable.name, variable.value] as const),
-                  ),
-              });
+                  }),
+        );
         void saving.then(
             () => finish(true),
             (reason: unknown) => {

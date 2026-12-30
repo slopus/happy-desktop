@@ -132,6 +132,7 @@ const MISSING_FILE = "data:,";
  * Its pictures are the call's own media.
  */
 export function GenUiMessage(props: {
+    readonly inlineKey?: string;
     readonly document: ConversationGenUiDocument;
     readonly images?: readonly ConversationGenUiImage[];
     /** Set when the server recorded the card with its call, whose route saves its forms. */
@@ -169,6 +170,7 @@ export function GenUiMessage(props: {
         <div className="gen-ui-message" data-happy-desktop-ui="gen-ui-message">
             <div className="gen-ui-message__measure" ref={measure}>
                 <GenUiCard
+                    inlineKey={props.inlineKey}
                     actionsSupported={supported}
                     document={document}
                     fileUrl={(path) => files.get(path) ?? MISSING_FILE}

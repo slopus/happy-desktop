@@ -387,6 +387,7 @@ export function PluginStoreDetail(props: {
             {configuringInstallation ? (
                 <PluginConfigureDialog
                     installation={configuringInstallation}
+                    key={configuringInstallation.id}
                     manage={pluginInstallationManageable(configuringInstallation, props.manage)}
                     onClose={() => setConfiguring(undefined)}
                     onConfigure={page.onConfigure}

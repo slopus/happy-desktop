@@ -281,6 +281,7 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
             pluginConfigurable(configuringPlugin, configuringInstallation, snapshot.manage) ? (
                 <PluginConfigureDialog
                     installation={configuringInstallation}
+                    key={configuringInstallation.id}
                     manage={pluginInstallationManageable(configuringInstallation, snapshot.manage)}
                     onClose={() => setConfiguring(undefined)}
                     onConfigure={setup.onConfigure}

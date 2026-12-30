@@ -21,6 +21,8 @@ import { GenUiIcon } from "./GenUiIcon";
 import { genUiFill, genUiInk, genUiInkLabel, genUiMarkerTones, genUiText } from "./genUiTheme";
 import { GenUiPlot } from "./GenUiPlot";
 import { GenUiInputView } from "./GenUiInputView";
+import { SetupActivityContext, type SetupActivity, type SetupOption } from "../SetupActivity";
+import { genUiSetupOptions } from "./genUiSetupOptions";
 import { GenUiFormContext, type GenUiFormHost, type GenUiFormView } from "./genUiFormContext";
 import {
     genUiFormCollect,
@@ -48,7 +50,6 @@ import {
     type GenUiScroll,
     type GenUiSpark,
     type GenUiText,
-    type GenUiTone,
     type GenUiViewerItem,
     type GenUiShape,
 } from "./genUiRender";
@@ -69,6 +70,7 @@ import { t } from "happy-desktop-i18n";
 export type GenUiActionHandler = (elementKey: string, action: GenUiAction) => void | Promise<void>;
 
 export type GenUiRenderViewProps = {
+    readonly inlineKey?: string | undefined;
     readonly document: GenUiRenderDocument;
     /**
      * Told when the person activates an interactive element. A returned
@@ -154,6 +156,11 @@ function genUiWidgetTapHandler(action: GenUiAction): number | undefined {
 }
 
 type Host = {
+    readonly setup?: {
+        activity: SetupActivity;
+        card: string;
+        options: ReadonlyMap<string, SetupOption>;
+    };
     readonly act: (elementKey: string, action: GenUiAction) => Promise<void>;
     readonly supported: (action: GenUiAction) => boolean;
     /** Runs a widget script's own action; undefined for every other one. */
@@ -344,10 +351,18 @@ function useActivation(
         decided ||
         (action?.type === "handbook_apply" && result?.type === "success");
     const failure = result?.type === "failure" ? result : undefined;
+    const made = chosen && action?.type !== "plugin" && result === undefined;
+    const setup = host.setup;
+    const option = setup?.options.get(elementKey);
+    const setupRef =
+        setup && option && !disabled && !made && press === "idle"
+            ? (button: HTMLButtonElement | null) =>
+                  button ? setup.activity.optionObserve(setup.card, option, button) : undefined
+            : undefined;
     const run = () => {
         // A plugin element or one with a result still acts; every other choice is made once.
-        const made = chosen && action?.type !== "plugin" && result === undefined;
         if (!action || disabled || press !== "idle" || made) return;
+        if (setup && option) setup.activity.optionClicked(setup.card, option);
         // The script answers by drawing: no pending or done mark holds the next tap back.
         if (tap) {
             tap();
@@ -372,6 +387,7 @@ function useActivation(
     };
     return {
         press,
+        setupRef,
         run,
         disabled,
         chosen,
@@ -827,8 +843,18 @@ const buttonVariants = {
 
 function ButtonView(props: { node: GenUiButton }) {
     const { node } = props;
-    const { press, run, disabled, chosen, supported, result, failure, refusal, refusalClear } =
-        useActivation(node.key, node.action, node.group);
+    const {
+        setupRef,
+        press,
+        run,
+        disabled,
+        chosen,
+        supported,
+        result,
+        failure,
+        refusal,
+        refusalClear,
+    } = useActivation(node.key, node.action, node.group);
     const linkWhere = useLinkWhere(node.action);
     const chip = node.variant === "chip";
     const refused = node.action && approvalRefused(node.action.type);
@@ -866,6 +892,7 @@ function ButtonView(props: { node: GenUiButton }) {
         <Button
             aria-describedby={error ? errorId : undefined}
             aria-pressed={chosen || press !== "idle" ? true : undefined}
+            ref={setupRef}
             className="gen-ui-button"
             data-button-tone={node.tone}
             data-chip={chip ? "" : undefined}
@@ -981,7 +1008,7 @@ function PressView(props: { node: GenUiPress }) {
 
 function ActivePress(props: { node: GenUiPress; action: GenUiAction }) {
     const { node } = props;
-    const { press, run, disabled, chosen, supported, result, failure } = useActivation(
+    const { setupRef, press, run, disabled, chosen, supported, result, failure } = useActivation(
         node.key,
         props.action,
         node.group,
@@ -992,6 +1019,7 @@ function ActivePress(props: { node: GenUiPress; action: GenUiAction }) {
     return (
         <button
             aria-pressed={node.group === undefined ? undefined : chosen}
+            ref={setupRef}
             className="gen-ui-press"
             data-gen-ui-key={node.key}
             data-picked={chosen || result?.type === "success" ? "" : undefined}
@@ -1310,7 +1338,14 @@ export function GenUiRenderView(props: GenUiRenderViewProps) {
         ),
         send: formSend,
     };
+    const activity = useContext(SetupActivityContext);
+    const card = props.inlineKey;
+    const options =
+        activity && card && document.root
+            ? genUiSetupOptions(document.root, compact, supported)
+            : undefined;
     const host: Host = {
+        ...(activity && card && options ? { setup: { activity, card, options } } : {}),
         act: async (elementKey, action) => {
             // A form's answers are this renderer's to collect; the host only sends them.
             if (action.type === "submit") {

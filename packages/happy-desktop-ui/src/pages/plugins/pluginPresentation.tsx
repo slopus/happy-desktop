@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { use, useRef, useState } from "react";
 import type {
     HappyAgentPlugin,
     HappyAgentPluginPricingKind,
@@ -11,6 +11,7 @@ import type {
 import { t } from "happy-desktop-i18n";
 import { Button } from "../../Button";
 import { Icon } from "../../Icon";
+import { SetupActivityContext } from "../../SetupActivity";
 import { Ionicon } from "../../vectorIcons/VectorIcon";
 import { thumbhashDataUrl } from "../../thumbhashDataUrl";
 
@@ -274,6 +275,36 @@ export function pluginConfigurable(
         (plugin.authMethods.length > 0 ||
             ((plugin.store?.toolGroups.length ?? 0) > 0 && installation.defaultTools !== null))
     );
+}
+
+/** The setup dialog and the plain card are both keyed by installation. A sign-in
+ * request can finish before or after the store shows the confirmed connection. */
+export function usePluginSetupActivity(installation: HappyAgentPluginInstallation, shown = true) {
+    const activity = use(SetupActivityContext);
+    const phase = useRef<"unseen" | "waiting" | "done">("unseen");
+    const [acceptedMethod, accepted] = useState<string>();
+    return {
+        accepted,
+        mounted(node: HTMLElement | null) {
+            if (!node) return;
+            if (phase.current === "unseen" && shown) {
+                phase.current =
+                    installation.status === "notConfigured" ||
+                    installation.status === "methodUnavailable"
+                        ? "waiting"
+                        : "done";
+                activity?.plugin("configure_opened");
+            }
+            if (
+                phase.current === "waiting" &&
+                installation.status === "active" &&
+                installation.authMethod === acceptedMethod
+            ) {
+                phase.current = "done";
+                activity?.plugin("active");
+            }
+        },
+    };
 }
 
 /**

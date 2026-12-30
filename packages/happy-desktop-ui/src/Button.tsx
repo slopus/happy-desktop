@@ -1,5 +1,5 @@
 import { partitionComponentProps } from "./componentProps";
-import { type ButtonHTMLAttributes, type CSSProperties } from "react";
+import { type Ref, type ButtonHTMLAttributes, type CSSProperties } from "react";
 import { KeyCap } from "./Badge";
 import type { Dimension } from "./dimensions";
 import { toCssDimension } from "./dimensions";
@@ -9,6 +9,7 @@ import { Spinner } from "./Spinner";
 export type ButtonSize = "small" | "medium" | "large";
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "success";
 export type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "style"> & {
+    ref?: Ref<HTMLButtonElement>;
     fullWidth?: boolean;
     icon?: IconName;
     iconOnly?: boolean;

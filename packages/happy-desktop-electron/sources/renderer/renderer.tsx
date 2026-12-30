@@ -146,6 +146,7 @@ import {
     LocalOnboardingScreen,
     SetupHandoff,
     SetupPage,
+    SetupActivityContext,
     ThemeScope,
     CloudWebServerPage,
     CloudWebSignInScreen,
@@ -1113,7 +1114,7 @@ interface DesktopRendererProps {
     /** Each connection's unread channels and direct messages, which light its rail button. */
     messagingUnread: MessagingUnreadStore;
     /** Told which way the person took on the welcome, and which account they opened on the rail. */
-    analytics: Pick<DesktopAnalytics, "wayChosen" | "accountSelected">;
+    analytics: Pick<DesktopAnalytics, "wayChosen" | "accountSelected" | "setup">;
     connectionUis: ReadonlyMap<string, DesktopConnectionUi>;
     appearance: AppearanceStore;
     /** Keeps a theme picked in a server's onboarding chat on that server. */
@@ -1182,6 +1183,12 @@ interface DesktopRendererProps {
  * itself is always reachable.
  */
 function DesktopRenderer(props: DesktopRendererProps) {
+    const preference = props.usageAnalytics;
+    const enabled = useSyncExternalStore(
+        preference.subscribe,
+        preference.get,
+        preference.get,
+    ).usageAnalyticsEnabled;
     const welcome = useSyncExternalStore(
         props.welcome.subscribe,
         props.welcome.get,
@@ -1294,7 +1301,9 @@ function DesktopRenderer(props: DesktopRendererProps) {
             happyAgents={props.happyAgents}
             runtime={props.store}
         >
-            <DesktopScreens {...props} />
+            <SetupActivityContext value={enabled ? props.analytics.setup : undefined}>
+                <DesktopScreens {...props} />
+            </SetupActivityContext>
         </DesktopBootGate>
     );
 }

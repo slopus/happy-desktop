@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { use, useState, type ReactNode } from "react";
 import type {
     HappyAgentPlugin,
     HappyAgentPluginAuthMethod,
@@ -13,6 +13,7 @@ import { MarkdownDocument } from "../../MarkdownDocument";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
 import { SecretValueField } from "../../SecretValueField";
+import { SetupActivityContext } from "../../SetupActivity";
 import { Switch } from "../../Switch";
 import { TextField } from "../../TextField";
 import {
@@ -20,7 +21,12 @@ import {
     type HappyAgentPluginSetupOutcome,
     type HappyAgentPluginSetupRefusal,
 } from "./HappyAgentPluginPage";
-import { PluginMark, pluginInstallationTitle, usePluginAct } from "./pluginPresentation";
+import {
+    PluginMark,
+    pluginInstallationTitle,
+    usePluginAct,
+    usePluginSetupActivity,
+} from "./pluginPresentation";
 import { PluginToolGroupGlyph } from "./PluginToolGroupGlyph";
 
 export interface PluginConfigureDialogProps {
@@ -61,6 +67,12 @@ const ANCHOR_HEIGHT = 680;
  */
 export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
     const { plugin, installation } = props;
+    const activity = use(SetupActivityContext);
+    const { accepted, mounted } = usePluginSetupActivity(installation);
+    const close = () => {
+        activity?.plugin("closed");
+        props.onClose();
+    };
     const store = plugin.store;
     const methods = plugin.authMethods;
     const pickable = pluginPickableMethods(methods);
@@ -121,7 +133,17 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
             }
             setRefusal(outcome);
             setNextStep(new Map());
-            if (!outcome) setValues(new Map());
+            if (!outcome) {
+                accepted(method.id);
+                setValues(new Map());
+            }
+        });
+    const connect = () =>
+        void act.run(async () => {
+            if (method?.type !== "oauth") return;
+            activity?.plugin("oauth_browser");
+            await props.onConnect(installation.id, method.id);
+            accepted(method.id);
         });
     const words = t().content.plugins;
     const { onConnectLink } = props;
@@ -131,8 +153,10 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                 disabled={act.pending}
                 onClick={() =>
                     void act.run(async () => {
+                        activity?.plugin("oauth_link");
                         setLink(undefined);
                         const url = await onConnectLink(installation.id, method.id);
+                        accepted(method.id);
                         setLink({ methodId: method.id, url });
                     })
                 }
@@ -150,7 +174,7 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
     );
     const groupsOn = installation.defaultToolGroups.filter((group) => group.state !== "off");
     const form = (
-        <div className="happy-plugin-configure__form">
+        <div className="happy-plugin-configure__form" ref={mounted}>
             {pickable.length > 1 && continues === undefined ? (
                 <section className="happy-plugin-configure__step">
                     {heading(words.howItSignsIn)}
@@ -168,6 +192,12 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                                     className="happy-plugin-configure__method"
                                     key={entry.id}
                                     onClick={() => {
+                                        if (entry.id !== methodId)
+                                            activity?.plugin(
+                                                entry.type === "fields"
+                                                    ? "fields_selected"
+                                                    : "oauth_selected",
+                                            );
                                         setMethodId(entry.id);
                                         setRefusal(undefined);
                                         setNextStep(new Map());
@@ -254,11 +284,7 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                                     {anotherBrowser}
                                     <Button
                                         loading={act.pending}
-                                        onClick={() =>
-                                            void act.run(() =>
-                                                props.onConnect(installation.id, method.id),
-                                            )
-                                        }
+                                        onClick={connect}
                                         size="small"
                                         trailingIcon="open-external"
                                         variant="primary"
@@ -278,11 +304,7 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                                     {anotherBrowser}
                                     <Button
                                         loading={act.pending}
-                                        onClick={() =>
-                                            void act.run(() =>
-                                                props.onConnect(installation.id, method.id),
-                                            )
-                                        }
+                                        onClick={connect}
                                         size="small"
                                         trailingIcon="open-external"
                                         variant="primary"
@@ -347,7 +369,7 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
         </div>
     );
     return (
-        <ModalOverlay onDismiss={props.onClose}>
+        <ModalOverlay onDismiss={close}>
             <Modal
                 anchorHeight={ANCHOR_HEIGHT}
                 busy={act.pending}
@@ -383,7 +405,7 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                                 {t().common.action.save}
                             </Button>
                         ) : (
-                            <Button onClick={props.onClose} variant="primary">
+                            <Button onClick={close} variant="primary">
                                 {t().common.action.done}
                             </Button>
                         )}
@@ -391,7 +413,7 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                 }
                 frame="anchored"
                 leading={<PluginMark image={plugin.image} size="dialog" />}
-                onClose={props.onClose}
+                onClose={close}
                 size="large"
                 description={
                     installation.kind === "feature"
@@ -563,6 +585,7 @@ function SetupGuide(props: {
     readonly guide: HappyAgentPluginGuide;
     readonly onLinkOpen: ((url: string) => void) | undefined;
 }) {
+    const activity = use(SetupActivityContext);
     const asset = (name: string) => props.guide.assets.find((entry) => entry.name === name);
     const link = props.guide.link;
     return (
@@ -573,7 +596,10 @@ function SetupGuide(props: {
                 </span>
                 {link && props.onLinkOpen ? (
                     <Button
-                        onClick={() => props.onLinkOpen?.(link.url)}
+                        onClick={() => {
+                            activity?.plugin("guide_opened");
+                            props.onLinkOpen?.(link.url);
+                        }}
                         size="small"
                         trailingIcon="open-external"
                         variant="ghost"
