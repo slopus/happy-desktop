@@ -27,16 +27,30 @@ import type {
     QuestView,
 } from "./questNodeTypes.js";
 
-/** Whether the server has missions, as its health last said; `unknown` until it has. */
+/** Whether this server has quests with missions; `unknown` until it said both that it knows them and that they are on. */
 export type QuestMissionsAvailability = "unknown" | "available" | "unsupported";
 
-export function questMissionsAvailability(sync: HappyAgentSync): QuestMissionsAvailability {
-    const health = sync.health();
-    if (health === undefined) return "unknown";
-    return happyAgentHealthCapability(health, "questMissions") ? "available" : "unsupported";
+/** Whether quests are on, which a server that knows missions says in its config alone. */
+export interface QuestsOffered {
+    /** Undefined until the config is in. */
+    get(): boolean | undefined;
+    subscribe(listener: () => void): () => void;
+    /** A quest was not there, as none is once quests are off: the config is read again. */
+    check(): void;
 }
 
-/** Whether the server has missions, followed: one can start to when it is updated. */
+function questMissionsAvailability(
+    sync: HappyAgentSync,
+    offered: QuestsOffered,
+): QuestMissionsAvailability {
+    const health = sync.health();
+    if (health === undefined) return "unknown";
+    if (!happyAgentHealthCapability(health, "questMissions")) return "unsupported";
+    const on = offered.get();
+    return on === undefined ? "unknown" : on ? "available" : "unsupported";
+}
+
+/** Whether the server has missions, followed: they can be turned on and off, and come with an update. */
 export interface QuestSupportStore {
     get(): QuestMissionsAvailability;
     subscribe(listener: () => void): () => void;
@@ -44,8 +58,9 @@ export interface QuestSupportStore {
 
 export function questSupportStoreCreate(
     sync: HappyAgentSync,
+    offered: QuestsOffered,
 ): QuestSupportStore & { [Symbol.dispose](): void } {
-    const get = () => questMissionsAvailability(sync);
+    const get = () => questMissionsAvailability(sync, offered);
     const subscribers = questSubscribers(
         questFollowCreate({
             sync,
@@ -56,7 +71,15 @@ export function questSupportStoreCreate(
             },
         }),
     );
-    return { get, subscribe: subscribers.subscribe, [Symbol.dispose]: subscribers.dispose };
+    const offeredStop = offered.subscribe(subscribers.notify);
+    return {
+        get,
+        subscribe: subscribers.subscribe,
+        [Symbol.dispose]() {
+            offeredStop();
+            subscribers.dispose();
+        },
+    };
 }
 
 /** What a tree shows: every quest, what is in one quest, or one mission's tasks. */
@@ -459,6 +482,7 @@ function questEdited(
 export function questTreeStoreCreate(deps: {
     readonly request: HappyCloudRequest;
     readonly sync: HappyAgentSync;
+    readonly offered: QuestsOffered;
     readonly endpoint: string;
     readonly edits: QuestEdits;
     readonly access: QuestAccess;
@@ -496,7 +520,7 @@ export function questTreeStoreCreate(deps: {
     let disposed = false;
 
     let snapshot: QuestTreeSnapshot = {
-        availability: questMissionsAvailability(deps.sync),
+        availability: questMissionsAvailability(deps.sync, deps.offered),
         loading: true,
         complete: false,
         error: null,
@@ -998,11 +1022,11 @@ export function questTreeStoreCreate(deps: {
         connected(connected) {
             publish({
                 offline: !connected,
-                availability: questMissionsAvailability(deps.sync),
+                availability: questMissionsAvailability(deps.sync, deps.offered),
             });
         },
         async read(signal) {
-            const availability = questMissionsAvailability(deps.sync);
+            const availability = questMissionsAvailability(deps.sync, deps.offered);
             if (availability !== "available") {
                 publish({
                     availability,
@@ -1024,6 +1048,7 @@ export function questTreeStoreCreate(deps: {
                 if (error instanceof HappyCloudRequestRefusal && error.status === 404) {
                     // The quest is gone, or quests were turned off here.
                     if (scope) access.check(edits.idOf(scope.questId));
+                    else deps.offered.check();
                     forget();
                     dirtyAll = false;
                     publish({ loading: false, complete: true });

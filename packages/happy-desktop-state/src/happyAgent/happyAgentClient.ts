@@ -13,6 +13,7 @@ import {
     type HappyAgentEntityAvatarsStore,
 } from "./happyAgentEntityAvatarsStore.js";
 import { UserError } from "../types.js";
+import { taskContentKindsRead } from "../taskContent/taskContentRead.js";
 import type { HappyAgentProviderCredentialsApi } from "./happyAgentProviderCredentials.js";
 import type {
     TerminalColorScheme,
@@ -2744,6 +2745,16 @@ export function happyAgentWorkspaceClientCreate(
                 viewerId: () => deps.connection.team().viewerId ?? null,
                 idCreate: () => globalThis.crypto.randomUUID(),
                 taskArtifacts: taskArtifactsOf(request),
+                offered: {
+                    get() {
+                        const config = deps.connection.config();
+                        return config === undefined
+                            ? undefined
+                            : taskContentKindsRead({ config }).includes("quest");
+                    },
+                    subscribe: deps.connection.configSubscribe,
+                    check: () => deps.connection.configCheck?.(),
+                },
                 ...(deps.connection.taskAccess
                     ? {
                           taskArtifactsHeld: deps.connection.taskAccess.artifacts,

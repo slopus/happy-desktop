@@ -1537,6 +1537,8 @@ export interface HappyAgentConnection {
     config: () => DaemonConfig | undefined;
     /** Join the current configuration request or start one. */
     configRead(): Promise<DaemonConfig>;
+    /** An answer went against the configuration held: it is read again, and adopted. */
+    configCheck?(): void;
     /** Confirmed changes from the bootstrap and subsequent refreshes. */
     configSubscribe(listener: (config: DaemonConfig) => void): () => void;
     /** Interrupts the managed update feed or startup wait so reconnection starts immediately. */

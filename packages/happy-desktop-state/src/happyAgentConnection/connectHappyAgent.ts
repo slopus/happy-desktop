@@ -7569,6 +7569,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         config: () => (configReload === undefined ? config : undefined),
         configRead: () =>
             configReload?.read ?? configFetch(deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS)),
+        configCheck: () => background(reloadConfig()),
         configSubscribe(listener) {
             configListeners.add(listener);
             return () => configListeners.delete(listener);

@@ -1115,6 +1115,7 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
         taskArtifacts,
         missions: happyAgentQuestMissionsCreate({
             taskArtifacts,
+            offered: { get: () => true, subscribe: () => () => undefined, check: () => undefined },
             taskArtifactsHeld: () => Object.keys(seed.taskArtifacts ?? {}),
             request,
             sync,

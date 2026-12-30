@@ -13,6 +13,7 @@ import { questSpendStoreCreate, type QuestSpendStore } from "./questSpendStore.j
 import {
     questFoldsCreate,
     questSupportStoreCreate,
+    type QuestsOffered,
     questTreeStoreCreate,
     type QuestFoldsPersistence,
     type QuestSupportStore,
@@ -72,10 +73,11 @@ export function happyAgentQuestMissionsCreate(deps: {
     readonly taskArtifacts: TaskArtifactAccess;
     /** The agents of the tasks this connection holds that are artifacts. */
     readonly taskArtifactsHeld?: () => Iterable<string>;
+    readonly offered: QuestsOffered;
     /** Told of a quest that is not the reader's any more, as the server answered. */
     readonly questLost?: (questId: string) => void;
 }): HappyAgentQuestMissions {
-    const { request, sync, endpoint, idCreate, taskArtifacts, viewerId } = deps;
+    const { request, sync, offered, endpoint, idCreate, taskArtifacts, viewerId } = deps;
     const edits = questEditsCreate({ request, endpoint, idCreate });
     const folds = questFoldsCreate(deps.folds);
     const modal = questSectionsStoreCreate();
@@ -89,6 +91,7 @@ export function happyAgentQuestMissionsCreate(deps: {
         questLost(questId) {
             edits.questForget(questId);
             deps.questLost?.(questId);
+            offered.check();
             const { shown } = media.get();
             if (shown?.questId && edits.idOf(shown.questId) === questId) media.mediaClose();
         },
@@ -133,12 +136,13 @@ export function happyAgentQuestMissionsCreate(deps: {
         `v0/quest-attachments/${encodeURIComponent(attachmentId)}`;
 
     return {
-        support: () => storeOf("support", () => questSupportStoreCreate(sync)),
+        support: () => storeOf("support", () => questSupportStoreCreate(sync, offered)),
         tree: () =>
             storeOf("tree", () =>
                 questTreeStoreCreate({
                     request,
                     sync,
+                    offered,
                     endpoint,
                     edits,
                     access,
@@ -152,6 +156,7 @@ export function happyAgentQuestMissionsCreate(deps: {
                 questTreeStoreCreate({
                     request,
                     sync,
+                    offered,
                     endpoint,
                     edits,
                     access,

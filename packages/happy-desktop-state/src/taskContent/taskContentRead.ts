@@ -85,6 +85,17 @@ export interface HappyAgentTaskContentConfig {
     readonly offered: readonly HappyAgentTaskContentMadeKind[];
 }
 
+/** The kinds a task can be on this server now (`taskContentKinds`), those only agents make included, in its order. */
+export function taskContentKindsRead(answer: unknown): readonly HappyAgentTaskContentKind[] {
+    const listed = recordOf(recordOf(answer)?.config)?.taskContentKinds;
+    if (!Array.isArray(listed)) return [];
+    return listed.flatMap((entry: unknown) => {
+        const offer = recordOf(entry);
+        const kind = known(offer?.kind, offer?.format);
+        return kind === undefined ? [] : [kind];
+    });
+}
+
 export function happyAgentTaskContentConfigRead(answer: unknown): HappyAgentTaskContentConfig {
     const config = recordOf(recordOf(answer)?.config);
     const flags: readonly unknown[] = Array.isArray(config?.featureFlags)
@@ -93,13 +104,8 @@ export function happyAgentTaskContentConfigRead(answer: unknown): HappyAgentTask
     const shown = (Object.keys(FORMATS) as HappyAgentTaskContentKind[]).filter((kind) =>
         flags.includes(FLAGS[kind]),
     );
-    const listed: readonly unknown[] = Array.isArray(config?.taskContentKinds)
-        ? config.taskContentKinds
-        : [];
-    const offered = listed.flatMap((entry) => {
-        const offer = recordOf(entry);
-        const kind = known(offer?.kind, offer?.format);
-        return kind === undefined || !made(kind) || !shown.includes(kind) ? [] : [kind];
-    });
+    const offered = taskContentKindsRead(answer)
+        .filter(made)
+        .filter((kind) => shown.includes(kind));
     return { shown, offered: [...new Set(offered)] };
 }
