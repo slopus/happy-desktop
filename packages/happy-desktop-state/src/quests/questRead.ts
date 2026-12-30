@@ -30,8 +30,8 @@ export interface HappyAgentQuest {
         readonly thumbhash: string;
         readonly icon?: HappyAgentEntityIcon;
     } | null;
-    /** The member who owns it: the person the agent that made it acts for. */
-    readonly ownerUserId: string;
+    /** The member who owns it: the person the agent that made it acts for; null when nobody does. */
+    readonly ownerUserId: string | null;
     /** The agent that made it, when one did. */
     readonly creatorAgentId: string | null;
     readonly createdAt: number;
@@ -43,7 +43,7 @@ const quest = Type.Object({
     id: Type.String({ minLength: 1, maxLength: 64, pattern: "^[a-z0-9]+$" }),
     name: Type.String(),
     avatar: Type.Optional(Type.Unknown()),
-    ownerUserId: Type.String({ minLength: 1 }),
+    ownerUserId: Type.Optional(Type.Union([Type.String({ minLength: 1 }), Type.Null()])),
     creatorAgentId: Type.Optional(Type.Union([Type.String(), Type.Null()])),
     createdAt: Type.Integer(),
     updatedAt: Type.Integer(),
@@ -76,7 +76,7 @@ function questRead(endpoint: string, value: Static<typeof quest>): HappyAgentQue
             `/${questPath(value.id)}/avatar`,
             value.avatar,
         ),
-        ownerUserId: value.ownerUserId,
+        ownerUserId: value.ownerUserId ?? null,
         creatorAgentId: value.creatorAgentId ?? null,
         createdAt: value.createdAt,
         updatedAt: value.updatedAt,

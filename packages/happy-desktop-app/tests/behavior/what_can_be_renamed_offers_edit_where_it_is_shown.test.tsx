@@ -600,7 +600,7 @@ it("greys Edit out on a bot whose name and picture are both the server's to keep
     expect(edit(bot({ canRename: true }))).not.toHaveProperty("disabled");
 });
 
-const quest = (id: string, name: string, ownerUserId: string) => ({
+const quest = (id: string, name: string, ownerUserId: string | null) => ({
     id,
     name,
     avatar: null,
@@ -618,7 +618,11 @@ it("lists every quest on its page alone, where its owner edits it, and opens eac
         quests: {
             enabled: true,
             loading: false,
-            quests: [quest("theirs", "Hiring", "usrtheo"), quest("mine", "Relaunch", "usrme")],
+            quests: [
+                quest("theirs", "Hiring", "usrtheo"),
+                quest("mine", "Relaunch", "usrme"),
+                quest("nobodys", "Planning", null),
+            ],
         },
         onQuestOpen,
         onQuestsOpen,
@@ -641,11 +645,14 @@ it("lists every quest on its page alone, where its owner edits it, and opens eac
     ).toEqual([
         ["Hiring", ""],
         ["Relaunch", "Maya Okafor"],
+        ["Planning", ""],
     ]);
     fireEvent.click(rows[0]!);
     expect(onQuestOpen).toHaveBeenCalledExactlyOnceWith("cloud", "theirs");
-    fireEvent.contextMenu(rows[0]!);
-    expect(document.querySelector('[data-testid="entity-edit-menu"]')).toBeNull();
+    for (const row of [rows[0]!, rows[2]!]) {
+        fireEvent.contextMenu(row);
+        expect(document.querySelector('[data-testid="entity-edit-menu"]')).toBeNull();
+    }
     fireEvent.contextMenu(rows[1]!);
     editChoose();
     expect(pickers()).toHaveLength(1);
