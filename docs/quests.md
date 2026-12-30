@@ -30,8 +30,8 @@ view settings do not offer to switch off the last one.
 - `questAccess.ts` makes them all let go of a quest in the same moment, whichever
   hears first that it was deleted or is no longer the reader's. All the server
   said of it goes, and so does what the reader was writing in it. Only "This is
-  gone" is left, with no name and no way to it. An answer that was on its way is
-  ignored.
+  gone" is left, with no name and no way to it; a quest's own tab loses the side
+  pane with its conversation too. An answer that was on its way is ignored.
 - `happy-desktop-ui/src/pages/quests/` draws them from props alone.
 - `happy-desktop-app/sources/views/HappyAgentQuestMissionsSurface.tsx` joins the
   two, and `taskContentKinds.tsx` puts the quest in its own tab.

@@ -125,6 +125,18 @@ export function useQuestSupport(
     );
 }
 
+const GONE_NOT = (): boolean => false;
+
+/** Whether the reader has lost this quest, so that nothing of it, its conversation included, may stay in sight. */
+export function useQuestGone(questId: string | undefined): boolean {
+    const missions = use(QuestWindowContext)?.missions;
+    const store = questId === undefined ? undefined : missions?.node(questId);
+    return useSyncExternalStore(
+        store?.subscribe ?? SUBSCRIBE_NONE,
+        store ? () => store.get().phase === "gone" : GONE_NOT,
+    );
+}
+
 function useStore<Snapshot>(store: {
     get(): Snapshot;
     subscribe(listener: () => void): () => void;

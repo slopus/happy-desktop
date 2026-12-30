@@ -647,6 +647,7 @@ import {
     HappyAgentQuestMissionsSurface,
     HappyAgentQuestOverlays,
     QuestWindowContext,
+    useQuestGone,
     useQuestSupport,
     type QuestWindow,
 } from "./views/HappyAgentQuestMissionsSurface";
@@ -14348,6 +14349,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         taskContentTask !== undefined &&
         taskContentTask.canEdit !== false &&
         !taskContentTask.archived;
+    const questGone = useQuestGone(taskContent?.kind === "quest" ? taskContent.agentId : undefined);
     const taskContentTitleFocus = useSyncExternalStore(
         props.taskContents?.subscribe ?? SUBSCRIBE_NONE,
         () =>
@@ -14684,8 +14686,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // prepared. Every control that reads the checkout keys off this one fact.
     const checkoutClosed = openGroupPreparing;
     // The empty workspace has no checkout to show a panel of: the side pane
-    // there is the page's own.
-    const panelOffered = !checkoutClosed && props.groupId !== undefined;
+    // there is the page's own. A quest the reader has lost takes its
+    // conversation and all beside it along.
+    const panelOffered = !checkoutClosed && props.groupId !== undefined && !questGone;
     const panelCloseTarget = checkoutClosed ? undefined : panelCloseTargetFind(panel);
     // The address the reader was sent to when a creation was accepted locally
     // and then refused. There is no row at it any more — happy-agent-connect withdrew
