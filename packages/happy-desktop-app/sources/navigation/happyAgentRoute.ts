@@ -140,13 +140,13 @@ export type HappyAgentRoute =
     /** One person's profile on a Happy Cloud server. */
     | { readonly kind: "userProfile"; readonly happyAgentId: string; readonly userId: string }
     /**
-     * One project agents made on a Happy Cloud server (`features.projects`).
+     * One quest agents made on a Happy Cloud server (`features.quests`).
      * Unrelated to a Happy Agent daemon's projects, which are groups.
      */
     | {
-          readonly kind: "serverProject";
+          readonly kind: "quest";
           readonly happyAgentId: string;
-          readonly projectId: string;
+          readonly questId: string;
       }
     /**
      * A link's page on one of a Happy Cloud server's computers. Being here
@@ -264,8 +264,8 @@ export function happyAgentRoutePath(route: HappyAgentRoute): string {
             return `/tasks/new/${part(route.happyAgentId)}`;
         case "userProfile":
             return `/people/${part(route.happyAgentId)}/${part(route.userId)}`;
-        case "serverProject":
-            return `/server-projects/${part(route.happyAgentId)}/${part(route.projectId)}`;
+        case "quest":
+            return `/quests/${part(route.happyAgentId)}/${part(route.questId)}`;
         case "computerLink":
             return `/computer-links/${part(route.happyAgentId)}/${part(route.computerId)}/${part(route.address)}`;
     }
@@ -421,9 +421,9 @@ export function happyAgentRoutePathParse(pathname: string): HappyAgentRoute | un
             return first !== undefined && second !== undefined && segments.length === 3
                 ? { kind: "userProfile", happyAgentId: first, userId: second }
                 : undefined;
-        case "server-projects":
+        case "quests":
             return first !== undefined && second !== undefined && segments.length === 3
-                ? { kind: "serverProject", happyAgentId: first, projectId: second }
+                ? { kind: "quest", happyAgentId: first, questId: second }
                 : undefined;
         case "computer-links":
             return first && second && third && segments.length === 4
@@ -713,12 +713,10 @@ export function happyAgentRouteParse(value: unknown): HappyAgentRoute | undefine
                 ? { kind: "userProfile", happyAgentId, userId }
                 : undefined;
         }
-        case "serverProject": {
+        case "quest": {
             const happyAgentId = fieldOf(record, "happyAgentId");
-            const projectId = fieldOf(record, "projectId");
-            return happyAgentId && projectId
-                ? { kind: "serverProject", happyAgentId, projectId }
-                : undefined;
+            const questId = fieldOf(record, "questId");
+            return happyAgentId && questId ? { kind: "quest", happyAgentId, questId } : undefined;
         }
         case "computerLink": {
             const happyAgentId = fieldOf(record, "happyAgentId");

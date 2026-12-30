@@ -4,7 +4,7 @@ import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import type { HappyAgentConnection } from "../happyAgentConnection/types.js";
 import type { HappyMessagingChannelId } from "../messaging/messagingTypes.js";
 import { spacePath } from "../spaces/spaceRead.js";
-import { serverProjectPath } from "../serverProjects/serverProjectRead.js";
+import { questPath } from "../quests/questRead.js";
 import { happyAgentSurfaceNameOf } from "../surfaces/surfaceCatalogStore.js";
 import type { HappyAgentSurfaceId } from "../surfaces/surfaceTypes.js";
 import type { UserError } from "../types.js";
@@ -38,8 +38,8 @@ import type {
 export type HappyAgentEntityAvatarTarget =
     | { readonly kind: "task"; readonly taskId: HappyAgentTaskId; readonly name: string }
     | { readonly kind: "space"; readonly spaceId: string; readonly name: string }
-    /** A Happy Cloud server's project (`features.projects`), which only its owner changes. */
-    | { readonly kind: "project"; readonly projectId: string; readonly name: string }
+    /** A Happy Cloud server's quest (`features.quests`), which only its owner changes. */
+    | { readonly kind: "quest"; readonly questId: string; readonly name: string }
     /** A folder of the sidebar, which anyone who has it changes, as they rename it. */
     | { readonly kind: "folder"; readonly folderId: string; readonly name: string }
     | {
@@ -303,8 +303,8 @@ function targetKey(
             return `task:${target.taskId}`;
         case "space":
             return `space:${target.spaceId}`;
-        case "project":
-            return `project:${target.projectId}`;
+        case "quest":
+            return `quest:${target.questId}`;
         case "folder":
             return `folder:${target.folderId}`;
         case "channel":
@@ -521,14 +521,14 @@ export function happyAgentEntityAvatarsStoreCreate(
                           : deps.connectActions.setTaskAvatar(target.taskId, image),
                 );
             case "space":
-            case "project":
+            case "quest":
             case "folder":
             case "channel": {
                 const path =
                     target.kind === "space"
                         ? `${spacePath(target.spaceId)}/avatar`
-                        : target.kind === "project"
-                          ? `${serverProjectPath(target.projectId)}/avatar`
+                        : target.kind === "quest"
+                          ? `${questPath(target.questId)}/avatar`
                           : target.kind === "folder"
                             ? `${happyAgentSidebarFolderPath(target.folderId)}/avatar`
                             : `v0/messaging/channels/${encodeURIComponent(target.channelId)}/avatar`;

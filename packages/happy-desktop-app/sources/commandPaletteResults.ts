@@ -137,11 +137,11 @@ export type CommandPaletteCommand =
      * it opens at and marks.
      */
     | { readonly kind: "happyLinkOpen"; readonly happyAgentId: string; readonly url: string }
-    /** A Happy Cloud server's project (`features.projects`), opened in its tab. */
+    /** A Happy Cloud server's quest (`features.quests`), opened in its tab. */
     | {
-          readonly kind: "serverProjectOpen";
+          readonly kind: "questOpen";
           readonly happyAgentId: string;
-          readonly projectId: string;
+          readonly questId: string;
       }
     | {
           readonly kind: "automatonOpen";
@@ -2348,15 +2348,15 @@ function remoteRow(
                 },
             };
         }
-        // A Happy Cloud server's project, found only while its `projects` flag
+        // A Happy Cloud server's quest, found only while its `quests` flag
         // is on; it opens its tab.
-        case "server_project":
+        case "quest":
             return {
                 row: {
                     kind: "command",
                     id: hit.key,
                     title: hit.name,
-                    meta: t().app.serverProjects.project,
+                    meta: t().app.quests.quest,
                     glyph: {
                         kind: "avatar",
                         initials: initialsOf(hit.name),
@@ -2369,7 +2369,7 @@ function remoteRow(
                                       : {}),
                               }),
                     },
-                    command: { kind: "serverProjectOpen", happyAgentId, projectId: hit.projectId },
+                    command: { kind: "questOpen", happyAgentId, questId: hit.questId },
                 },
             };
     }

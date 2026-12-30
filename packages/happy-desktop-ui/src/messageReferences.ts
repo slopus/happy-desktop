@@ -1016,7 +1016,8 @@ export function messageCardLink(
                 link.reference.kind !== "user" &&
                 link.reference.kind !== "channel" &&
                 link.reference.kind !== "workspace" &&
-                link.reference.kind !== "project") ||
+                link.reference.kind !== "project" &&
+                link.reference.kind !== "quest") ||
             link.type === "space" ||
             link.type === "message" ||
             link.type === "vaultFile" ||

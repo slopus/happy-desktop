@@ -317,8 +317,8 @@ export {
 export type { HappyAgentSpace, HappyAgentSpaceSharing } from "./spaces/spaceRead.js";
 export * from "./links/linkRead.js";
 export * from "./links/linksStore.js";
-export * from "./serverProjects/serverProjectRead.js";
-export * from "./serverProjects/serverProjectsStore.js";
+export * from "./quests/questRead.js";
+export * from "./quests/questsStore.js";
 export {
     HAPPY_AGENT_TASK_CONTENT_FEATURE_FLAG,
     HAPPY_AGENT_TASK_UNNAMED,

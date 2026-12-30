@@ -29,7 +29,7 @@ import type {
     MessageReferences,
     MessageReferenceView,
 } from "happy-desktop-ui";
-import type { ServerProjectReferences } from "./serverProjectsContext";
+import type { QuestReferences } from "./questsContext";
 
 const TITLES_EMPTY: HappyAgentArtifactTitlesSnapshot = new Map();
 
@@ -448,10 +448,10 @@ export function messageReferencesCreate(input: {
      */
     readonly channelNames?: ReadonlyMap<string, string>;
     /**
-     * The projects of the Happy Cloud server on screen. Present, a project
-     * reference names one of them rather than a Happy Agent's own project.
+     * The quests of the Happy Cloud server on screen, which a quest
+     * reference names; absent, every one stays inert.
      */
-    readonly serverProjects?: ServerProjectReferences;
+    readonly quests?: QuestReferences;
 }): MessageReferences {
     const peopleNames = input.people?.get();
     const agentTitles = input.agentTitles?.get();
@@ -518,12 +518,12 @@ export function messageReferencesCreate(input: {
                         : {}),
                 };
             }
-            if (reference.kind === "project" && input.serverProjects) {
-                const name = input.serverProjects.names.get(reference.id);
+            if (reference.kind === "quest" && input.quests) {
+                const name = input.quests.names.get(reference.id);
                 if (name === undefined) return inert(reference);
                 return {
                     type: "link",
-                    label: name.trim() || t().app.serverProjects.project,
+                    label: name.trim() || t().app.quests.quest,
                     busy: false,
                 };
             }
@@ -572,9 +572,8 @@ export function messageReferencesCreate(input: {
                 input.onArtifactOpen?.(reference.id as HappyAgentArtifactId, reference.version);
                 return;
             }
-            if (reference.kind === "project" && input.serverProjects) {
-                if (input.serverProjects.names.has(reference.id))
-                    input.serverProjects.open(reference.id);
+            if (reference.kind === "quest" && input.quests) {
+                if (input.quests.names.has(reference.id)) input.quests.open(reference.id);
                 return;
             }
             const entity = entityOf(reference, input.entities);

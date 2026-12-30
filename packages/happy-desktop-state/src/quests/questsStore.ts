@@ -9,62 +9,62 @@ import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { entitiesSettle } from "../happyAgentConnection/projection.js";
 import { UserError } from "../types.js";
 import {
-    happyAgentServerProjectsFlagRead,
-    serverProjectDetailRead,
-    serverProjectPath,
-    serverProjectsPageRead,
-    type HappyAgentServerProject,
-} from "./serverProjectRead.js";
+    happyAgentQuestsFlagRead,
+    questDetailRead,
+    questPath,
+    questsPageRead,
+    type HappyAgentQuest,
+} from "./questRead.js";
 import { t } from "happy-desktop-i18n";
 
-export interface HappyAgentServerProjectsSnapshot {
+export interface HappyAgentQuestsSnapshot {
     /**
-     * Whether the server has projects turned on (`projects` among its config's
+     * Whether the server has quests turned on (`quests` among its config's
      * feature flags). False until it says so, and whenever it stops: then
-     * nothing about projects is shown.
+     * nothing about quests is shown.
      */
     readonly enabled: boolean;
     /** True until the first answer. */
     readonly loading: boolean;
     /** Newest first, as the server lists them; what the sidebar's tabs draw. */
-    readonly projects: readonly HappyAgentServerProject[];
+    readonly quests: readonly HappyAgentQuest[];
     /**
-     * The same projects in the order the person arranged the Projects section
+     * The same quests in the order the person arranged the Quests section
      * on this device: one not arranged yet on top, newest first.
      */
-    readonly ordered: readonly HappyAgentServerProject[];
+    readonly ordered: readonly HappyAgentQuest[];
     /** Why the last read failed, until one succeeds. */
     readonly error?: UserError;
 }
 
 /**
- * A Happy Cloud server's projects, which agents make. Subscribing follows
- * them. Follow the list only while the connection says projects are enabled.
+ * A Happy Cloud server's quests, which agents make. Subscribing follows
+ * them. Follow the list only while the connection says quests are enabled.
  */
-export interface HappyAgentServerProjectsStore {
-    get(): HappyAgentServerProjectsSnapshot;
+export interface HappyAgentQuestsStore {
+    get(): HappyAgentQuestsSnapshot;
     subscribe(listener: () => void): () => void;
     /**
-     * Moves a project in the Projects section to just after `afterId`, or to
+     * Moves a quest in the Quests section to just after `afterId`, or to
      * the top for `null`, and keeps the order on this device.
      */
-    projectMove(projectId: string, afterId: string | null): void;
+    questMove(questId: string, afterId: string | null): void;
     /**
-     * Renames a project (`PATCH /v0/projects/:id`), which only its owner may.
+     * Renames a quest (`PATCH /v0/quests/:id`), which only its owner may.
      * Its row and page take the server's answer; rejects with the refusal.
      */
-    projectRename(projectId: string, name: string): Promise<void>;
+    questRename(questId: string, name: string): Promise<void>;
     [Symbol.dispose](): void;
 }
 
-const PROJECTS_NONE: readonly HappyAgentServerProject[] = [];
+const QUESTS_NONE: readonly HappyAgentQuest[] = [];
 
 /**
- * Where the Projects section's order is kept on this device, as project IDs
+ * Where the Quests section's order is kept on this device, as quest IDs
  * top first. The state package never names a storage medium; omitting it
  * keeps the order for this window's lifetime only.
  */
-export interface HappyAgentServerProjectsOrderPersistence {
+export interface HappyAgentQuestsOrderPersistence {
     read(): readonly string[] | undefined;
     write(order: readonly string[]): void;
 }
@@ -75,31 +75,31 @@ function orderParse(value: unknown): readonly string[] {
     return [...new Set(value.filter((id): id is string => typeof id === "string" && id !== ""))];
 }
 
-/** `order` with every project it lacks on top, newest first, and every one gone dropped. */
+/** `order` with every quest it lacks on top, newest first, and every one gone dropped. */
 function orderReconcile(
     order: readonly string[],
-    projects: readonly HappyAgentServerProject[],
+    quests: readonly HappyAgentQuest[],
 ): readonly string[] {
-    const ids = new Set(projects.map((project) => project.id));
+    const ids = new Set(quests.map((quest) => quest.id));
     const arranged = new Set(order);
     return [
-        ...projects.filter((project) => !arranged.has(project.id)).map((project) => project.id),
+        ...quests.filter((quest) => !arranged.has(quest.id)).map((quest) => quest.id),
         ...order.filter((id) => ids.has(id)),
     ];
 }
 
-/** The projects in `order`, keeping `previous` when nothing moved. */
+/** The quests in `order`, keeping `previous` when nothing moved. */
 function orderedOf(
     order: readonly string[],
-    projects: readonly HappyAgentServerProject[],
-    previous: readonly HappyAgentServerProject[],
-): readonly HappyAgentServerProject[] {
-    const byId = new Map(projects.map((project) => [project.id, project]));
+    quests: readonly HappyAgentQuest[],
+    previous: readonly HappyAgentQuest[],
+): readonly HappyAgentQuest[] {
+    const byId = new Map(quests.map((quest) => [quest.id, quest]));
     const next = order.flatMap((id) => {
-        const project = byId.get(id);
-        return project ? [project] : [];
+        const quest = byId.get(id);
+        return quest ? [quest] : [];
     });
-    return next.length === previous.length && next.every((project, at) => project === previous[at])
+    return next.length === previous.length && next.every((quest, at) => quest === previous[at])
         ? previous
         : next;
 }
@@ -108,19 +108,19 @@ function sameOrder(left: readonly string[], right: readonly string[]): boolean {
     return left.length === right.length && left.every((id, at) => id === right[at]);
 }
 
-export function happyAgentServerProjectsStoreCreate(deps: {
+export function happyAgentQuestsStoreCreate(deps: {
     readonly request: HappyCloudRequest;
     readonly sync: HappyAgentSync;
     readonly configFollow: (listener: (config: DaemonConfig) => void) => () => void;
-    /** Where the server serves project avatars from. */
+    /** Where the server serves quest avatars from. */
     readonly endpoint: string;
-    readonly orderPersistence?: HappyAgentServerProjectsOrderPersistence;
-}): HappyAgentServerProjectsStore {
-    const state = createStore<HappyAgentServerProjectsSnapshot>()(() => ({
+    readonly orderPersistence?: HappyAgentQuestsOrderPersistence;
+}): HappyAgentQuestsStore {
+    const state = createStore<HappyAgentQuestsSnapshot>()(() => ({
         enabled: false,
         loading: true,
-        projects: PROJECTS_NONE,
-        ordered: PROJECTS_NONE,
+        quests: QUESTS_NONE,
+        ordered: QUESTS_NONE,
     }));
     let order: readonly string[] = orderParse(deps.orderPersistence?.read());
     /** Keeps `order` as the section draws it, written down when it changed. */
@@ -139,35 +139,35 @@ export function happyAgentServerProjectsStoreCreate(deps: {
 
     const off = (): void => {
         const current = state.getState();
-        if (!current.enabled && !current.loading && current.projects.length === 0 && !current.error)
+        if (!current.enabled && !current.loading && current.quests.length === 0 && !current.error)
             return;
         state.setState({
             enabled: false,
             loading: false,
-            projects: PROJECTS_NONE,
-            ordered: PROJECTS_NONE,
+            quests: QUESTS_NONE,
+            ordered: QUESTS_NONE,
             error: undefined,
         });
     };
     const read = async (signal: AbortSignal): Promise<void> => {
         let answer: unknown;
         try {
-            answer = await deps.request("GET", "v0/projects", undefined, undefined, signal);
+            answer = await deps.request("GET", "v0/quests", undefined, undefined, signal);
         } catch (error) {
             // Turned off since the config said otherwise.
             if (error instanceof HappyCloudRequestRefusal && error.status === 404) return off();
             throw error;
         }
         if (signal.aborted) return;
-        const projects = serverProjectsPageRead(deps.endpoint, answer);
-        if (projects === undefined) throw new UserError(t().app.serverProjects.unreadable);
-        const settled = entitiesSettle(state.getState().projects, projects);
+        const quests = questsPageRead(deps.endpoint, answer);
+        if (quests === undefined) throw new UserError(t().app.quests.unreadable);
+        const settled = entitiesSettle(state.getState().quests, quests);
         // Only a whole answer prunes the order: one gone from it is gone.
         orderAdopt(orderReconcile(order, settled));
         state.setState({
             enabled: true,
             loading: false,
-            projects: settled,
+            quests: settled,
             ordered: orderedOf(order, settled, state.getState().ordered),
             error: undefined,
         });
@@ -199,7 +199,7 @@ export function happyAgentServerProjectsStoreCreate(deps: {
         void (async () => {
             for await (const input of deps.sync.follow({
                 signal: active.signal,
-                events: ["projects.changed"],
+                events: ["quests.changed"],
             })) {
                 if (active.signal.aborted) return;
                 if (input.kind === "error") continue;
@@ -237,7 +237,7 @@ export function happyAgentServerProjectsStoreCreate(deps: {
             const unsubscribe = state.subscribe(listener);
             if (++count === 1 && !disposed) {
                 unsubscribeConfig = deps.configFollow((config) => {
-                    if (happyAgentServerProjectsFlagRead({ config })) start();
+                    if (happyAgentQuestsFlagRead({ config })) start();
                     else {
                         stop();
                         off();
@@ -255,28 +255,28 @@ export function happyAgentServerProjectsStoreCreate(deps: {
                 }
             };
         },
-        projectMove(projectId, afterId) {
-            if (disposed || !order.includes(projectId) || afterId === projectId) return;
-            const rest = order.filter((id) => id !== projectId);
+        questMove(questId, afterId) {
+            if (disposed || !order.includes(questId) || afterId === questId) return;
+            const rest = order.filter((id) => id !== questId);
             const at = afterId === null ? 0 : rest.indexOf(afterId) + 1;
             if (afterId !== null && at === 0) return;
-            orderAdopt([...rest.slice(0, at), projectId, ...rest.slice(at)]);
+            orderAdopt([...rest.slice(0, at), questId, ...rest.slice(at)]);
             const current = state.getState();
-            state.setState({ ordered: orderedOf(order, current.projects, current.ordered) });
+            state.setState({ ordered: orderedOf(order, current.quests, current.ordered) });
         },
-        async projectRename(projectId, name) {
-            const answer = await deps.request("PATCH", serverProjectPath(projectId), {
+        async questRename(questId, name) {
+            const answer = await deps.request("PATCH", questPath(questId), {
                 name: name.trim(),
             });
-            const renamed = serverProjectDetailRead(deps.endpoint, answer, projectId);
-            if (renamed === undefined) throw new UserError(t().app.serverProjects.unreadable);
+            const renamed = questDetailRead(deps.endpoint, answer, questId);
+            if (renamed === undefined) throw new UserError(t().app.quests.unreadable);
             const current = state.getState();
             if (disposed || !current.enabled) return;
-            const projects = entitiesSettle(
-                current.projects,
-                current.projects.map((project) => (project.id === projectId ? renamed : project)),
+            const quests = entitiesSettle(
+                current.quests,
+                current.quests.map((quest) => (quest.id === questId ? renamed : quest)),
             );
-            state.setState({ projects, ordered: orderedOf(order, projects, current.ordered) });
+            state.setState({ quests, ordered: orderedOf(order, quests, current.ordered) });
         },
         [Symbol.dispose]() {
             disposed = true;

@@ -1014,16 +1014,16 @@ export default translation<"fr", typeof en>()({
         noComputer: "La page n’a pas indiqué sur quel ordinateur se trouve le lien.",
         deleteLink: "Supprimer le lien",
     },
-    serverProjects: {
-        projects: "Projets",
-        project: "Projet",
-        unreadable: "Impossible de lire les projets du serveur.",
+    quests: {
+        quests: "Quêtes",
+        quest: "Quête",
+        unreadable: "Impossible de lire les quêtes du serveur.",
         ownedBy: "Appartient à {name}",
         emptyTitle: "Rien pour l’instant",
-        emptyDescription: "Les agents créent les projets. Celui-ci est vide pour l’instant.",
-        missingTitle: "Ce projet n’est pas là",
+        emptyDescription: "Les agents créent les quêtes. Celle-ci est vide pour l’instant.",
+        missingTitle: "Cette quête n’est pas là",
         missingDescription:
-            "Il a peut-être été supprimé, ou les projets sont désactivés sur ce serveur.",
+            "Elle a peut-être été supprimée, ou les quêtes sont désactivées sur ce serveur.",
     },
     stream: {
         cannotDecode: "Cette app ne peut pas décoder la vidéo du flux.",

@@ -130,6 +130,7 @@ export type HappyCloudWebLinkKind =
     | "artifact"
     | "workspace"
     | "project"
+    | "quest"
     | "service"
     | "surface"
     | "vault"

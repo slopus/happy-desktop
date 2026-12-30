@@ -1028,15 +1028,15 @@ export default translation<"pl", typeof en>()({
         noComputer: "Strona nie podała, na którym komputerze jest ten link.",
         deleteLink: "Usuń link",
     },
-    serverProjects: {
-        projects: "Projekty",
-        project: "Projekt",
-        unreadable: "Nie udało się odczytać projektów serwera.",
+    quests: {
+        quests: "Misje",
+        quest: "Misja",
+        unreadable: "Nie udało się odczytać misji serwera.",
         ownedBy: "Właściciel: {name}",
         emptyTitle: "Jeszcze nic tu nie ma",
-        emptyDescription: "Projekty tworzą agenci. Ten jest na razie pusty.",
-        missingTitle: "Tego projektu tu nie ma",
-        missingDescription: "Mógł zostać usunięty albo projekty są wyłączone na tym serwerze.",
+        emptyDescription: "Misje tworzą agenci. Ta jest na razie pusta.",
+        missingTitle: "Tej misji tu nie ma",
+        missingDescription: "Mogła zostać usunięta albo misje są wyłączone na tym serwerze.",
     },
     stream: {
         cannotDecode: "Ta aplikacja nie może zdekodować wideo strumienia.",

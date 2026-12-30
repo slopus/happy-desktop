@@ -24,14 +24,14 @@ export type HappyAgentSidebarNavItem =
     | "memory"
     | "pipelines"
     | "plugins"
-    | "projects"
+    | "quests"
     | "spaces"
     | "widgets";
 
 /**
  * What one sidebar entry stands for, by the server's own ID for it: a bot, a
  * task, a channel or direct message, an automaton, a Happy Space, a widget
- * (drawn as its live card), a project, an artifact, a vault, a subtask's
+ * (drawn as its live card), a quest, an artifact, a vault, a subtask's
  * conversation, one of the app's own pages, a link the reader keeps, a split
  * of two of them, or a folder of several.
  */
@@ -43,8 +43,8 @@ export type HappyAgentSidebarItemKey =
     | `automaton:${string}`
     | `space:${string}`
     | `widget:${string}`
-    /** A Happy Cloud server's project (`features.projects`), not a Happy Agent's own. */
-    | `project:${string}`
+    /** A Happy Cloud server's quest (`features.quests`). */
+    | `quest:${string}`
     /** An artifact: a document, todo list, calendar, page, image, … */
     | `artifact:${string}`
     /** A vault. A server may still list one by its older key, `surface:<id>`. */
@@ -83,7 +83,7 @@ const ITEM_KEY_KINDS = [
     "automaton",
     "space",
     "widget",
-    "project",
+    "quest",
     "artifact",
     "vault",
     "agent",
@@ -101,7 +101,7 @@ const NAV_ITEMS: readonly HappyAgentSidebarNavItem[] = [
     "memory",
     "pipelines",
     "plugins",
-    "projects",
+    "quests",
     "spaces",
     "widgets",
 ];

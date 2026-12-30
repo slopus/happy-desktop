@@ -1,10 +1,10 @@
 /*
- * A project on a Happy Cloud server: its header band, then an empty body.
+ * A quest on a Happy Cloud server: its header band, then an empty body.
  * The band is the shared PanelHeader, so its height, inset and drag contract
  * are a chat header's; these rules only lay out what it carries.
  */
 
-.happy-server-project {
+.happy-quest {
     display: flex;
     flex: 1 1 0%;
     flex-direction: column;
@@ -17,13 +17,13 @@
     font-synthesis: none;
 }
 
-/* Measured so a narrow band can drop who owns the project. */
-.happy-server-project__header {
+/* Measured so a narrow band can drop who owns the quest. */
+.happy-quest__header {
     container-type: inline-size;
 }
 
 /* Its face, name and owner share one lane, centred in the band. */
-.happy-server-project__lead {
+.happy-quest__lead {
     display: flex;
     flex: 0 1 auto;
     align-items: center;
@@ -31,7 +31,7 @@
     min-width: 0;
 }
 
-.happy-server-project__title {
+.happy-quest__title {
     flex: 0 1 auto;
     min-width: 0;
     margin: 0;
@@ -44,7 +44,7 @@
     white-space: nowrap;
 }
 
-.happy-server-project__dot {
+.happy-quest__dot {
     flex: none;
     width: 3px;
     height: 3px;
@@ -53,7 +53,7 @@
 }
 
 /* Secondary to the name, so it gives up its width first. */
-.happy-server-project__owner {
+.happy-quest__owner {
     flex: 0 4 auto;
     min-width: 0;
     overflow: hidden;
@@ -65,7 +65,7 @@
     white-space: nowrap;
 }
 
-.happy-server-project__body {
+.happy-quest__body {
     display: flex;
     flex: 1 1 auto;
     align-items: center;
@@ -75,8 +75,8 @@
 }
 
 @container (max-width: 479px) {
-    .happy-server-project__dot,
-    .happy-server-project__owner {
+    .happy-quest__dot,
+    .happy-quest__owner {
         display: none;
     }
 }

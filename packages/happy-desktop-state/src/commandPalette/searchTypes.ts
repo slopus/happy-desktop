@@ -197,12 +197,12 @@ export type HappyAgentSearchHit =
           readonly archived: boolean;
       })
     /**
-     * A project agents made on a Happy Cloud server (`features.projects`),
-     * unrelated to a Happy Agent's own `project`; found only while the flag is on.
+     * A quest agents made on a Happy Cloud server (`features.quests`),
+     * unrelated to a Happy Agent's `project`; found only while the flag is on.
      */
     | (HappyAgentSearchHitFields & {
-          readonly type: "server_project";
-          readonly projectId: string;
+          readonly type: "quest";
+          readonly questId: string;
           readonly name: string;
           /** Its picture's address, and which icon it is when it is one; null without one. */
           readonly avatar: {

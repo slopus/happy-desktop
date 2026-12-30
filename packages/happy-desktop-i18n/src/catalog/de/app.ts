@@ -965,16 +965,16 @@ export default translation<"de", typeof en>()({
         noComputer: "Die Seite hat nicht angegeben, auf welchem Computer der Link liegt.",
         deleteLink: "Link löschen",
     },
-    serverProjects: {
-        projects: "Projekte",
-        project: "Projekt",
-        unreadable: "Die Projekte des Servers konnten nicht gelesen werden.",
+    quests: {
+        quests: "Quests",
+        quest: "Quest",
+        unreadable: "Die Quests des Servers konnten nicht gelesen werden.",
         ownedBy: "Gehört {name}",
         emptyTitle: "Noch nichts hier",
-        emptyDescription: "Projekte werden von Agenten angelegt. Dieses ist vorerst leer.",
-        missingTitle: "Dieses Projekt ist nicht da",
+        emptyDescription: "Quests werden von Agenten angelegt. Diese ist vorerst leer.",
+        missingTitle: "Diese Quest ist nicht da",
         missingDescription:
-            "Vielleicht wurde es entfernt, oder Projekte sind auf diesem Server ausgeschaltet.",
+            "Vielleicht wurde sie entfernt, oder Quests sind auf diesem Server ausgeschaltet.",
     },
     stream: {
         cannotDecode: "Diese App kann das Video des Streams nicht decodieren.",

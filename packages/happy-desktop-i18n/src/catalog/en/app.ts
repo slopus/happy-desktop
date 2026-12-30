@@ -932,15 +932,15 @@ export default source({
         noComputer: "The page didn't say which computer the link is on.",
         deleteLink: "Delete link",
     },
-    serverProjects: {
-        projects: "Projects",
-        project: "Project",
-        unreadable: "The server's projects could not be read.",
+    quests: {
+        quests: "Quests",
+        quest: "Quest",
+        unreadable: "The server's quests could not be read.",
         ownedBy: "Owned by {name}",
         emptyTitle: "Nothing here yet",
-        emptyDescription: "Agents make projects. This one is empty for now.",
-        missingTitle: "This project isn't here",
-        missingDescription: "It may have been removed, or projects are off on this server.",
+        emptyDescription: "Agents make quests. This one is empty for now.",
+        missingTitle: "This quest isn't here",
+        missingDescription: "It may have been removed, or quests are off on this server.",
     },
     stream: {
         cannotDecode: "This app cannot decode the stream's video.",

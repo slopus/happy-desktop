@@ -7,8 +7,8 @@ import { PanelHeader } from "../../PanelHeader";
 import { PersonOpenButton } from "../../PersonOpen";
 import { t } from "happy-desktop-i18n";
 
-/** A project on a Happy Cloud server, as its page draws it. */
-export interface HappyAgentServerProjectView {
+/** A quest on a Happy Cloud server, as its page draws it. */
+export interface HappyAgentQuestView {
     readonly name: string;
     /** Its picture, or its icon's rendition with `imageTile`; absent without one. */
     readonly imageUrl?: string;
@@ -18,9 +18,9 @@ export interface HappyAgentServerProjectView {
     readonly owner?: { readonly userId: string; readonly name: string };
 }
 
-export interface HappyAgentServerProjectPageProps {
-    /** The project, or absent when the server has none by this address. */
-    project?: HappyAgentServerProjectView;
+export interface HappyAgentQuestPageProps {
+    /** The quest, or absent when the server has none by this address. */
+    quest?: HappyAgentQuestView;
     /** True before the first answer, so nothing is claimed early. */
     loading?: boolean;
     /**
@@ -34,54 +34,51 @@ export interface HappyAgentServerProjectPageProps {
 }
 
 /**
- * HappyAgentServerProjectPage — one project on a Happy Cloud server, which
+ * HappyAgentQuestPage — one quest on a Happy Cloud server, which
  * agents make. Its header band carries its face, its name and who owns it;
  * the body is empty for now and says so.
  */
-export function HappyAgentServerProjectPage(props: HappyAgentServerProjectPageProps) {
-    const words = t().app.serverProjects;
-    const project = props.project;
+export function HappyAgentQuestPage(props: HappyAgentQuestPageProps) {
+    const words = t().app.quests;
+    const quest = props.quest;
     // The owner's name reads around the button, wherever the language puts it.
     const [ownerBefore, ownerAfter = ""] = words.ownedBy({ name: "\u0000" }).split("\u0000");
     return (
         <div
-            className={["happy-server-project", props.className].filter(Boolean).join(" ")}
-            data-happy-desktop-ui="happy-server-project"
+            className={["happy-quest", props.className].filter(Boolean).join(" ")}
+            data-happy-desktop-ui="happy-quest"
             data-testid={props["data-testid"]}
             style={props.style}
         >
             <PanelHeader
-                className="happy-server-project__header"
+                className="happy-quest__header"
                 title={
-                    project ? (
-                        <div className="happy-server-project__lead">
+                    quest ? (
+                        <div className="happy-quest__lead">
                             <Avatar
                                 aria-hidden="true"
-                                className="happy-server-project__avatar"
-                                {...(project.imageUrl ? { imageUrl: project.imageUrl } : {})}
-                                {...(project.imageTile ? { imageTile: project.imageTile } : {})}
-                                {...(project.imageUrl || project.imageTile
+                                className="happy-quest__avatar"
+                                {...(quest.imageUrl ? { imageUrl: quest.imageUrl } : {})}
+                                {...(quest.imageTile ? { imageTile: quest.imageTile } : {})}
+                                {...(quest.imageUrl || quest.imageTile
                                     ? {}
                                     : { icon: "folder" as const })}
                                 initials=""
                                 size="xs"
                                 type="agent"
                             />
-                            <h1 className="happy-server-project__title">{project.name}</h1>
-                            {project.owner ? (
+                            <h1 className="happy-quest__title">{quest.name}</h1>
+                            {quest.owner ? (
                                 <>
-                                    <span
-                                        aria-hidden="true"
-                                        className="happy-server-project__dot"
-                                    />
-                                    <span className="happy-server-project__owner">
+                                    <span aria-hidden="true" className="happy-quest__dot" />
+                                    <span className="happy-quest__owner">
                                         {ownerBefore}
                                         <PersonOpenButton
-                                            name={project.owner.name}
-                                            userId={project.owner.userId}
+                                            name={quest.owner.name}
+                                            userId={quest.owner.userId}
                                             variant="text"
                                         >
-                                            {project.owner.name}
+                                            {quest.owner.name}
                                         </PersonOpenButton>
                                         {ownerAfter}
                                     </span>
@@ -89,14 +86,14 @@ export function HappyAgentServerProjectPage(props: HappyAgentServerProjectPagePr
                             ) : null}
                         </div>
                     ) : (
-                        <div className="happy-server-project__lead" />
+                        <div className="happy-quest__lead" />
                     )
                 }
                 trailing={
-                    project && props.onEdit ? (
+                    quest && props.onEdit ? (
                         <Button
                             aria-label={t().app.menu.edit}
-                            data-testid="happy-server-project-edit"
+                            data-testid="happy-quest-edit"
                             icon="edit"
                             iconOnly
                             onClick={(event) => {
@@ -110,8 +107,8 @@ export function HappyAgentServerProjectPage(props: HappyAgentServerProjectPagePr
                     ) : undefined
                 }
             />
-            <div className="happy-server-project__body">
-                {props.loading ? null : project ? (
+            <div className="happy-quest__body">
+                {props.loading ? null : quest ? (
                     <EmptyState
                         description={words.emptyDescription}
                         icon="folder-open"
