@@ -359,9 +359,9 @@ function useAppCloudOnboardingStep(
     const computer = useStepStore(computerStore);
     const thisComputerStore = computerStore?.thisComputer;
     const thisComputer = useStepStore(thisComputerStore);
-    // The chat's card about this computer asks for the look itself, as soon as
-    // Continue has connected it, so Happy asks for access while the card that
-    // said why is still there.
+    // The chat's card about this computer asks for the look itself, on its
+    // Continue, so the host asks for access in its own sheet while the card
+    // that said why is still there. The card grants nothing.
     const agrees =
         gate?.kind === "computer" && input?.chat === true && thisComputerStore?.works === true;
     const discoveryStore =
@@ -378,10 +378,11 @@ function useAppCloudOnboardingStep(
     // The chat's AI card looks at this computer by itself, once it is connected:
     // once, never over a sign-in under way, and never for a card that is done.
     // Its message already waited for that look (`cardLook`), where it could run.
-    // The card about this computer asks for that same look first, once its
-    // Continue has connected it; the AI card then finds it asked for.
+    // The card about this computer asks for that same look first, on its
+    // Continue alone, never by itself; the AI card then finds it asked for.
     const looks =
         input.chat &&
+        gate.kind === "inference" &&
         discoveryStore &&
         discovery &&
         thisComputerStore?.works === true &&
@@ -617,11 +618,25 @@ function useAppCloudOnboardingStep(
                 // it and moves on by itself once it is connected; "Advanced"
                 // is the remote setup.
                 if (thisComputerStore && thisComputer && !local.remote) {
+                    const linked = thisComputer.state.kind;
+                    // The chat's card: the look was asked for, and the host
+                    // asks for access in its own sheet before it runs.
+                    const asking =
+                        agrees &&
+                        discovery !== undefined &&
+                        (discovery.sending === "search" ||
+                            discovery.status === "waiting" ||
+                            discovery.status === "running");
                     // Connected and moving on: the button keeps its spinner until the next step.
                     const progress =
-                        thisComputer.state.kind === "connected" && pending
+                        linked === "connected" && pending
                             ? ({ kind: "working", label: words.continuing } as const)
-                            : thisComputerProgress(thisComputer);
+                            : // The shell connects this computer by itself and tries again
+                              // by itself, so the chat's card waits for no connection it
+                              // did not ask for: its Continue stays open meanwhile.
+                              agrees && linked === "connecting" && !asking
+                              ? ({ kind: "idle" } as const)
+                              : thisComputerProgress(thisComputer);
                     return {
                         view: {
                             kind: "computer",
@@ -633,15 +648,22 @@ function useAppCloudOnboardingStep(
                             computers: [],
                             progress,
                             ...(thisComputerStore.withoutSandbox ? { withoutSandbox: true } : {}),
-                            // The look was asked for, and Happy asks for access before it runs.
-                            ...(thisComputer.state.kind === "connected" &&
-                            discovery &&
-                            (discovery.sending === "search" ||
-                                discovery.status === "waiting" ||
-                                discovery.status === "running")
-                                ? { asking: true as const }
-                                : {}),
-                            onUse: store.computer.thisComputerUse,
+                            ...(asking ? { asking: true as const } : {}),
+                            onUse:
+                                agrees && discoveryStore
+                                    ? () => {
+                                          // Usually connected already. One the server removed,
+                                          // or that failed, is connected again first; the look
+                                          // is kept until it has joined.
+                                          if (
+                                              linked === "none" ||
+                                              linked === "revoked" ||
+                                              linked === "failed"
+                                          )
+                                              store.computer.thisComputerUse();
+                                          discoveryStore.searchStart("onboarding");
+                                      }
+                                    : store.computer.thisComputerUse,
                             onRemote: () => store.computer.remoteUpdate(true),
                         },
                         // On a step already done, Continue; otherwise the
@@ -1043,8 +1065,7 @@ export function AppCloudOnboardingChatCard(props: {
         [onboarding, props.gate],
     );
     // The AI or code card looks at this computer once it can be seen, and only while it
-    // still can: a card that goes first takes the look with it. The card about
-    // this computer does the same once its Continue has connected it.
+    // still can: a card that goes first takes the look with it.
     const look = step?.look;
     const looked = useCallback(
         (node: HTMLElement | null) => {

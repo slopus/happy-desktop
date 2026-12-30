@@ -147,8 +147,8 @@ export type CloudOnboardingView =
           /** The team already has a shared computer the reader's agents may use. */
           readonly shared: boolean;
           /**
-           * The chat's card: this computer is connected, and the look for the
-           * sign-ins on it was asked for, which Happy asks access for first.
+           * The chat's card: the look for the sign-ins on this computer was
+           * asked for, which the shell asks access for first, in its own sheet.
            */
           readonly asking?: true;
       } & Omit<CloudOnboardingComputerBodyProps, "serverName">)

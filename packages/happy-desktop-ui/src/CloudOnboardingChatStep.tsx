@@ -543,9 +543,10 @@ function machineRow(row: CloudOnboardingComputerRow): Row {
  * Where the app connects this computer itself and agents can work on it
  * (`thisComputer`), the card is an explanation to agree to: that the code is
  * checked out and worked on here, and that more computers can be added later,
- * in full, in the row's place, with Continue and Skip under it. Continue
- * connects this computer, and the look for the sign-ins on it follows, which
- * Happy asks access for (`asking`). It offers no other machine: those are
+ * in full, in the row's place, with Continue and Skip under it. The shell
+ * connects this computer by itself, so Continue only asks for the look for
+ * the sign-ins on it, which the shell asks access for in its own sheet
+ * (`asking`); the card grants nothing. It offers no other machine: those are
  * added later, in Settings.
  */
 function ComputerCard(props: {
@@ -595,9 +596,10 @@ function ComputerCard(props: {
     const { rows, had, remember } = useRows(step, settled, live ? [live] : undefined, [opening]);
     const commandFailed = view?.command?.kind === "failed" ? view.command.error : undefined;
     const joining = newest?.state.kind === "joining";
-    // Connected and not counted yet, the card about this computer says it is moving on.
-    const counting = here !== undefined && paired && !stepComplete(step);
-    const moving = (paired && !counting) || stepComplete(step);
+    // The card about this computer is usually connected before it is agreed to:
+    // Continue is open until it is pressed, and busy while the look is asked for.
+    const counting = here !== undefined && paired && view?.asking === true && !stepComplete(step);
+    const moving = (here === undefined && paired) || stepComplete(step);
     const state: OnboardingStepCardState =
         progress.kind === "failed" || commandFailed || newest?.state.kind === "failed"
             ? "failed"
@@ -612,7 +614,7 @@ function ComputerCard(props: {
     ) : app ? (
         counting ? (
             <StepCardStatus tone="working">
-                {view.asking ? t().onboarding.chatStepMore.findLooking : words.moving}
+                {t().onboarding.chatStepMore.findLooking}
             </StepCardStatus>
         ) : working ? (
             <StepCardStatus tone="working">{`${progress.label}…`}</StepCardStatus>

@@ -196,36 +196,21 @@ It has one way on, Continue (the agent's `primary_label` where it gives one),
 and Skip. It offers no other machine: "Connect Server" and its command are
 gone from this card, and stay on "Pair your computer".
 
-Continue connects this computer. As soon as it is connected, and while the
-card is still open, the card asks for the look for the sign-ins on it
-(`searchOnce`, the AI card's own first look, asked for here first), so the
-computer access sheet comes up over the card that said why. The status line
-then says "Allow access if Happy asks." (`asking` on the card's view). The
-step is done when the server counts the computer linked, which does not wait
-for the sheet: the card says "Moving on…" and the chat goes on behind it. The
-AI card that follows finds the look asked for and shows how it stands.
+The shell connects this computer by itself, for every server the person is
+signed in to, so it is usually connected when the card comes. Continue then
+only asks for the look for the sign-ins on it (`searchStart`, the look the AI
+card would otherwise ask for), and the shell asks for access in its own sheet,
+over the card that said why. The card grants nothing: only the shell's sheet
+does. The status line says "Allow access if Happy asks." (`asking` on the
+card's view) and Continue spins until the look settles. Where this computer is
+not connected (the person removed it on the server, or connecting failed),
+Continue connects it first and the look follows once it has joined; while the
+shell is still connecting it by itself, Continue stays open. The AI card that
+follows finds the look asked for and shows how it stands.
 
-A shell from 2026.12.7-preview.25 on answers the sheet for that look by itself
-for an hour after it connects the computer (`setupAllow` in the host), so
-there the look runs with no sheet. Only the host can change that.
-
-A server counted the step done as soon as the app read the chat, so nobody was
-asked. One that knows better says `linked` on the gate. The app then tells it,
-once per connection, that it connects its computer (`PUT
-/v0/onboarding/desktop`, `linksComputer` on the onboarding store), and the step
-waits for a computer that connected. Until that call is answered a step done
-only by reading the chat stands open here (`linkAwaited`), or the card would
-answer itself. The server refuses it to someone with no profile, which reading
-the chat makes: the app then calls again. Where the call is refused otherwise,
-or fails three times, the step ends as it did before. A server that sends no
-`linked` is told nothing: its computer step ends by itself, and the AI card
-offers Connect.
-
-The chat's reads wait for that call, on the server's own API and on the
-account's alike (`onboardingChatRead`, `desktopCloudChatHold`), for 10 seconds
-after the first of them at most. They wait for nothing where the app connects
-no computer, and no longer once the server cannot be told: its sign-in failed,
-it is waitlisted, or it sends no `linked`.
+A server that counts the step done as soon as the computer is linked never
+lets the agent offer this card, since the shell links it at sign-in: see
+`docs/onboarding-chat.md` in happy-cluster.
 
 ### Looking at this computer for AI
 

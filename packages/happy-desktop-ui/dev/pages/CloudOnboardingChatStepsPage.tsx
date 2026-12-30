@@ -105,15 +105,17 @@ const computer = (
 
 /** Each state of the computer card, on a Mac, then on Linux and on Windows. */
 const COMPUTER_STATES: readonly CloudOnboardingChatMessage[] = [
+    // As it usually comes: connected by the shell already, Continue to be pressed.
+    computer("mac-connected", "mac", { kind: "connected" }),
+    // Continue pressed: the look was asked for, and the shell asks for access.
+    computer("mac-asking", "mac", { kind: "connected" }, {}, { asking: true }),
+    // Not connected (removed on the server), then connecting again on Continue.
     computer("mac-idle", "mac", { kind: "idle" }),
     computer("mac-working", "mac", { kind: "working", label: "Joining the server" }),
     computer("mac-failed", "mac", {
         kind: "failed",
         reason: "This server isn’t reachable right now.",
     }),
-    // Connected: the look for sign-ins was asked for, and Happy asks for access.
-    computer("mac-asking", "mac", { kind: "connected" }, {}, { asking: true }),
-    computer("mac-counting", "mac", { kind: "connected" }),
     computer("mac-moving", "mac", { kind: "connected" }, { complete: true }),
     computer(
         "mac-done",
@@ -465,7 +467,7 @@ const CODE_STATES: readonly CloudOnboardingChatMessage[] = [
 ];
 
 const COMPUTER_DETAIL =
-    "this Mac: the explanation with Continue and Skip, connecting, failed, connected and asking for access, connected and not counted yet, counted, done, skipped, in the agent's words, waiting for its server; this Linux computer; a Windows PC, which is only paired · 556 × 208";
+    "this Mac: connected already with Continue and Skip, the look asked for and access being asked, not connected, connecting, failed, counted, done, skipped, in the agent's words, waiting for its server; this Linux computer; a Windows PC, which is only paired · 556 × 208";
 
 const SPECIMENS: readonly {
     readonly screen: string;
