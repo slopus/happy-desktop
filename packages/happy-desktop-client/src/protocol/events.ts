@@ -637,8 +637,12 @@ export interface GitUpdatedPayload {
 
 /** File state is computed, so clients refetch the affected visible paths. */
 export interface FilesUpdatedPayload {
+    /** On Happy Cloud, the task whose shared files changed. */
     workspaceId: Cuid2;
-    /** Relative paths, or `null` when the safe scope is every visible path in the workspace. */
+    /**
+     * Relative paths, or on Happy Cloud absolute ones under `/context`. `null` when the safe
+     * scope is every visible path in the workspace.
+     */
     paths: string[] | null;
 }
 

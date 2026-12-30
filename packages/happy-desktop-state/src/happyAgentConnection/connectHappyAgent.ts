@@ -3258,7 +3258,20 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             publishGroups([
                 { type: "projects_changed", projects: projectedProjects },
                 ...(reconcileSessions
-                    ? activeGitWorkspaceIds(bootstrap.projects, bootstrap.workspaces).map(
+                    ? // The lost events may have said files changed. Happy Cloud has no
+                      // workspaces: its files are its bots' and tasks'.
+                      (happyCloud
+                          ? [
+                                ...new Set([
+                                    ...(bootstrap.bots ?? []).map((bot) => bot.id),
+                                    ...(bootstrap.tasks ?? []).map((task) => task.id),
+                                    ...[...sessions.values()].flatMap((entry) =>
+                                        entry.agent === undefined ? [] : [entry.agent.workspaceId],
+                                    ),
+                                ]),
+                            ]
+                          : activeGitWorkspaceIds(bootstrap.projects, bootstrap.workspaces)
+                      ).map(
                           (workspaceId): GroupDelta => ({
                               type: "files_changed",
                               workspaceId,
