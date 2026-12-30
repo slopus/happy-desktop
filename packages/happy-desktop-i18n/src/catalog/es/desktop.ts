@@ -307,9 +307,10 @@ export default translation<"es", typeof en>()({
         folderGone: "Esa carpeta ya no existe.",
         privateSecurity:
             "Una página privada no puede ser un documento de seguridad, y un documento de seguridad no puede moverse a tu carpeta privada.",
-        securityRemoveOwner: "Solo un propietario puede quitar un documento de seguridad.",
-        securityToggleOwner:
-            "Solo un propietario puede convertir una página en documento de seguridad o dejar de hacerlo.",
+        securityRemoveNeeds:
+            "Para quitar un documento de seguridad hace falta el permiso para cambiar documentos de seguridad.",
+        securityToggleNeeds:
+            "Para convertir una página en documento de seguridad, o para que deje de serlo, hace falta el permiso para cambiar documentos de seguridad.",
         crossesPrivacy:
             "Las páginas privadas siguen siendo privadas: nada se mueve entre tu carpeta privada y el manual del equipo.",
         privateRoot: "Tu carpeta privada no se puede renombrar, mover ni eliminar.",

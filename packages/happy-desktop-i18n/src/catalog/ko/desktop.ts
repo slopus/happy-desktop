@@ -296,8 +296,9 @@ export default translation<"ko", typeof en>()({
         folderGone: "해당 폴더가 더 이상 없어요.",
         privateSecurity:
             "비공개 페이지는 보안 문서가 될 수 없고, 보안 문서는 비공개 폴더로 옮길 수 없어요.",
-        securityRemoveOwner: "보안 문서는 소유자만 삭제할 수 있어요.",
-        securityToggleOwner: "페이지를 보안 문서로 지정하거나 해제하는 것은 소유자만 할 수 있어요.",
+        securityRemoveNeeds: "보안 문서를 삭제하려면 보안 문서 변경 권한이 필요해요.",
+        securityToggleNeeds:
+            "페이지를 보안 문서로 지정하거나 해제하려면 보안 문서 변경 권한이 필요해요.",
         crossesPrivacy:
             "비공개 페이지는 비공개로 유지돼요. 비공개 폴더와 팀 핸드북 사이에서는 아무것도 옮길 수 없어요.",
         privateRoot: "비공개 폴더는 이름을 바꾸거나 옮기거나 삭제할 수 없어요.",

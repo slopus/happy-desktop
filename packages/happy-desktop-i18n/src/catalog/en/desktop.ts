@@ -292,9 +292,10 @@ export default source({
         folderGone: "That folder no longer exists.",
         privateSecurity:
             "A private page can't be a security document, and a security document can't move into your private folder.",
-        securityRemoveOwner: "Only an owner can remove a security document.",
-        securityToggleOwner:
-            "Only an owner can make a page a security document or stop it being one.",
+        securityRemoveNeeds:
+            "Removing a security document needs the permission to change security documents.",
+        securityToggleNeeds:
+            "Making a page a security document, or stopping it being one, needs the permission to change security documents.",
         crossesPrivacy:
             "Private pages stay private: nothing moves between your private folder and the team handbook.",
         privateRoot: "Your private folder can't be renamed, moved or deleted.",

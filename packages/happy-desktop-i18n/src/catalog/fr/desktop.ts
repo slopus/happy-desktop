@@ -313,9 +313,10 @@ export default translation<"fr", typeof en>()({
         folderGone: "Ce dossier n’existe plus.",
         privateSecurity:
             "Une page privée ne peut pas être un document de sécurité, et un document de sécurité ne peut pas être déplacé dans votre dossier privé.",
-        securityRemoveOwner: "Seuls les propriétaires peuvent retirer un document de sécurité.",
-        securityToggleOwner:
-            "Seuls les propriétaires peuvent faire d’une page un document de sécurité ou lui retirer ce statut.",
+        securityRemoveNeeds:
+            "Pour retirer un document de sécurité, il faut l’autorisation de modifier les documents de sécurité.",
+        securityToggleNeeds:
+            "Pour faire d’une page un document de sécurité ou lui retirer ce statut, il faut l’autorisation de modifier les documents de sécurité.",
         crossesPrivacy:
             "Les pages privées restent privées\u00a0: rien ne passe entre votre dossier privé et le manuel de l’équipe.",
         privateRoot: "Votre dossier privé ne peut être ni renommé, ni déplacé, ni supprimé.",

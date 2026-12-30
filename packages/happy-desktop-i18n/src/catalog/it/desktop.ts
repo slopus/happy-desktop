@@ -307,9 +307,10 @@ export default translation<"it", typeof en>()({
         folderGone: "Quella cartella non esiste più.",
         privateSecurity:
             "Una pagina privata non può essere un documento di sicurezza e un documento di sicurezza non può essere spostato nella tua cartella privata.",
-        securityRemoveOwner: "Solo un proprietario può rimuovere un documento di sicurezza.",
-        securityToggleOwner:
-            "Solo un proprietario può rendere una pagina un documento di sicurezza o annullarlo.",
+        securityRemoveNeeds:
+            "Per rimuovere un documento di sicurezza serve il permesso di modificare i documenti di sicurezza.",
+        securityToggleNeeds:
+            "Per rendere una pagina un documento di sicurezza, o annullarlo, serve il permesso di modificare i documenti di sicurezza.",
         crossesPrivacy:
             "Le pagine private restano private: nulla passa tra la tua cartella privata e il manuale del team.",
         privateRoot: "La tua cartella privata non può essere rinominata, spostata o eliminata.",

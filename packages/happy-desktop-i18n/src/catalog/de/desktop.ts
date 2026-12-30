@@ -315,10 +315,10 @@ export default translation<"de", typeof en>()({
         folderGone: "Dieser Ordner existiert nicht mehr.",
         privateSecurity:
             "Eine private Seite kann kein Sicherheitsdokument sein, und ein Sicherheitsdokument kann nicht in deinen privaten Ordner verschoben werden.",
-        securityRemoveOwner:
-            "Nur Personen mit Inhaberrechten können ein Sicherheitsdokument entfernen.",
-        securityToggleOwner:
-            "Nur Personen mit Inhaberrechten können eine Seite zum Sicherheitsdokument machen oder das wieder aufheben.",
+        securityRemoveNeeds:
+            "Zum Entfernen eines Sicherheitsdokuments brauchst du die Berechtigung, Sicherheitsdokumente zu ändern.",
+        securityToggleNeeds:
+            "Um eine Seite zum Sicherheitsdokument zu machen oder das wieder aufzuheben, brauchst du die Berechtigung, Sicherheitsdokumente zu ändern.",
         crossesPrivacy:
             "Private Seiten bleiben privat: Zwischen deinem privaten Ordner und dem Team-Handbuch wird nichts verschoben.",
         privateRoot: "Dein privater Ordner kann nicht umbenannt, verschoben oder gelöscht werden.",

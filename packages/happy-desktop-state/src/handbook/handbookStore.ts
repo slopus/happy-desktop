@@ -132,14 +132,14 @@ function folderRefusal(error: unknown, name?: string): UserError {
 const PRIVATE_SECURITY = (error?: unknown): UserError =>
     new UserError(t().desktop.handbook.privateSecurity, "private_security", error);
 
-const SECURITY_REMOVE_OWNER = (error?: unknown): UserError =>
-    new UserError(t().desktop.handbook.securityRemoveOwner, "forbidden", error);
+const SECURITY_REMOVE_NEEDS = (error?: unknown): UserError =>
+    new UserError(t().desktop.handbook.securityRemoveNeeds, "forbidden", error);
 
 /** What a metadata change's refusal means, in words the editor can show. */
 function metadataRefusal(error: unknown, fields: MetadataFields): UserError {
     if (handbookRefusalCode(error) === "private_security") return PRIVATE_SECURITY(error);
     if (handbookStatus(error) === 403 && fields.security !== undefined)
-        return new UserError(t().desktop.handbook.securityToggleOwner, "forbidden", error);
+        return new UserError(t().desktop.handbook.securityToggleNeeds, "forbidden", error);
     return handbookWriteError(error);
 }
 
@@ -624,7 +624,7 @@ export function happyAgentHandbookStoreCreate(
             }
             const security = item !== undefined && happyAgentHandbookSecurityHeld(item);
             if (item && !happyAgentHandbookRemovable(store.getState().access, item)) {
-                failureSet(SECURITY_REMOVE_OWNER());
+                failureSet(SECURITY_REMOVE_NEEDS());
                 return false;
             }
             failureSet(undefined);
@@ -635,7 +635,7 @@ export function happyAgentHandbookStoreCreate(
             } catch (error) {
                 failureSet(
                     security && handbookStatus(error) === 403
-                        ? SECURITY_REMOVE_OWNER(error)
+                        ? SECURITY_REMOVE_NEEDS(error)
                         : happyAgentUserError(error),
                 );
                 return false;
