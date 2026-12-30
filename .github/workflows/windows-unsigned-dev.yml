@@ -57,14 +57,12 @@ jobs:
                   pnpm --dir packages/happy-desktop-electron typecheck
                   pnpm --dir packages/happy-desktop-app typecheck
                   pnpm --dir packages/happy-desktop-gym typecheck
-            - name: Build complete unsigned x64 development installer
+            - name: Build complete unsigned x64 desktop directory
               # Keep the existing release builder, Azure policy and production workflows untouched.
-              # dist:win includes renderer, main, preload, native dependencies and pinned supervisor.
-              run: >-
-                  pnpm --dir packages/happy-desktop-electron dist:win --x64
-                  -c.directories.output=release/unsigned-dev
-                  -c.artifactName="Happy-unsigned-dev-${GITHUB_SHA}-x64.exe"
-                  -c.forceCodeSigning=false
+              # --dir includes renderer, main, preload, native dependencies and pinned supervisor.
+              run: |
+                  pnpm --dir packages/happy-desktop-electron build
+                  pnpm --dir packages/happy-desktop-electron exec electron-builder --win --x64 --dir --publish never -c.directories.output=release/unsigned-dev -c.forceCodeSigning=false
             - name: Verify packaged JavaScript and resources
               run: |
                   node --input-type=module <<'NODE'
@@ -73,24 +71,12 @@ jobs:
                   packagedMainModulesVerify(archive, ['dist/main.js', 'dist/happyAgentRendererUtility.js']);
                   packagedFilesVerify(archive, ['dist/artifact-code/code.js', 'dist/preload.cjs', 'dist/renderer/index.html']);
                   NODE
-            - name: Install unsigned package on disposable runner and record provenance
+            - name: Verify unpacked executables and record provenance
               shell: pwsh
               run: |
-                  if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
-                      throw 'Installation is restricted to a disposable GitHub-hosted runner.'
-                  }
-                  $release = Join-Path $env:GITHUB_WORKSPACE 'packages/happy-desktop-electron/release/unsigned-dev'
-                  $installer = Join-Path $release "Happy-unsigned-dev-$env:GITHUB_SHA-x64.exe"
-                  if ((Get-AuthenticodeSignature -LiteralPath $installer).Status -ne 'NotSigned') {
-                      throw 'Expected an explicitly unsigned development installer.'
-                  }
-                  $installation = Join-Path $env:RUNNER_TEMP 'happy-unsigned-dev-install'
-                  if (Test-Path -LiteralPath $installation) { throw 'Installation destination must start empty.' }
-                  $process = Start-Process -FilePath $installer -ArgumentList "/S /D=$installation" -WindowStyle Hidden -PassThru
-                  if (-not $process.WaitForExit(180000)) { throw 'Installer timed out.' }
-                  if ($process.ExitCode -ne 0) { throw "Installer exit code: $($process.ExitCode)" }
-                  $executable = Join-Path $installation 'Happy.exe'
-                  $supervisor = Join-Path $installation 'resources/supervisor/happy-supervisor.exe'
+                  $directory = Join-Path $env:GITHUB_WORKSPACE 'packages/happy-desktop-electron/release/unsigned-dev/win-unpacked'
+                  $executable = Join-Path $directory 'Happy.exe'
+                  $supervisor = Join-Path $directory 'resources/supervisor/happy-supervisor.exe'
                   foreach ($binary in @($executable, $supervisor)) {
                       $bytes = [IO.File]::ReadAllBytes($binary)
                       if ($bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw "Missing PE header: $binary" }
@@ -100,8 +86,6 @@ jobs:
                       }
                   }
                   "HAPPY_DESKTOP_ELECTRON_EXECUTABLE=$executable" >> $env:GITHUB_ENV
-                  $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
-                  "$hash  $([IO.Path]::GetFileName($installer))" | Set-Content -LiteralPath (Join-Path $release 'SHA256SUMS.txt') -Encoding utf8
                   @{
                       source_sha = $env:GITHUB_SHA
                       repository = $env:GITHUB_REPOSITORY
@@ -109,26 +93,33 @@ jobs:
                       architecture = 'x64'
                       signing = 'unsigned-development-only'
                       version = '0.0.0'
-                      installer = [IO.Path]::GetFileName($installer)
-                      bytes = (Get-Item -LiteralPath $installer).Length
-                      sha256 = $hash
-                  } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $release 'provenance.json') -Encoding utf8
-                  Copy-Item docs/windows-unsigned-dev.md (Join-Path $release 'README.md')
-            - name: Launch installed application through existing hidden gym
+                      entrypoint = 'Happy.exe'
+                      authenticode_status = (Get-AuthenticodeSignature -LiteralPath $executable).Status.ToString()
+                      executable_bytes = (Get-Item -LiteralPath $executable).Length
+                      executable_sha256 = (Get-FileHash -LiteralPath $executable -Algorithm SHA256).Hash.ToLowerInvariant()
+                      supervisor_sha256 = (Get-FileHash -LiteralPath $supervisor -Algorithm SHA256).Hash.ToLowerInvariant()
+                  } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $directory 'provenance.json') -Encoding utf8
+                  Copy-Item docs/windows-unsigned-dev.md (Join-Path $directory 'README.md')
+            - name: Launch unpacked application through existing hidden gym
               env:
                   HAPPY_DESKTOP_GYM_PACKAGED: "1"
-                  HAPPY_DESKTOP_GYM_SCREENSHOT: ${{ github.workspace }}/packages/happy-desktop-electron/release/unsigned-dev/welcome.png
+                  HAPPY_DESKTOP_GYM_SCREENSHOT: ${{ github.workspace }}/packages/happy-desktop-electron/release/unsigned-dev/win-unpacked/welcome.png
                   HAPPY_TEST_DEPTH: cheap
               run: pnpm --dir packages/happy-desktop-gym gym:electron smoke
-            - name: Upload verified unsigned development installer
+            - name: Hash the complete application directory
+              shell: pwsh
+              run: |
+                  $directory = Join-Path $env:GITHUB_WORKSPACE 'packages/happy-desktop-electron/release/unsigned-dev/win-unpacked'
+                  $checksums = foreach ($file in Get-ChildItem -LiteralPath $directory -Recurse -File | Sort-Object FullName) {
+                      $relative = [IO.Path]::GetRelativePath($directory, $file.FullName).Replace('\', '/')
+                      $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+                      "$hash  $relative"
+                  }
+                  $checksums | Set-Content -LiteralPath (Join-Path $directory 'SHA256SUMS.txt') -Encoding utf8
+            - name: Upload verified unsigned desktop directory as ZIP artifact
               uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
               with:
-                  name: happy-windows-unsigned-dev-x64-${{ github.sha }}
+                  name: happy-windows-unsigned-dev-app-x64-${{ github.sha }}
                   retention-days: 14
                   if-no-files-found: error
-                  path: |
-                      packages/happy-desktop-electron/release/unsigned-dev/Happy-unsigned-dev-*.exe
-                      packages/happy-desktop-electron/release/unsigned-dev/SHA256SUMS.txt
-                      packages/happy-desktop-electron/release/unsigned-dev/provenance.json
-                      packages/happy-desktop-electron/release/unsigned-dev/README.md
-                      packages/happy-desktop-electron/release/unsigned-dev/welcome.png
+                  path: packages/happy-desktop-electron/release/unsigned-dev/win-unpacked/
