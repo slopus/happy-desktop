@@ -70,7 +70,7 @@
         "@types/ws": "^8.18.1",
         "@vitejs/plugin-react": "^6.0.3",
         "concurrently": "^10.0.3",
-        "electron": "^45.0.0",
+        "electron": "^45.8.2",
         "electron-builder": "^26.18.1",
         "happy-desktop-analytics": "workspace:*",
         "happy-desktop-app": "workspace:*",

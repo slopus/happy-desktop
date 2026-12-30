@@ -131,6 +131,16 @@ export class ArtifactGuests {
         return guestId === undefined ? undefined : this.#sites.get(guestId);
     }
 
+    /**
+     * The site of a request that names no guest, as a worker's script does since
+     * Electron 45.5: the origin the browser says made it, while a guest holds it.
+     */
+    siteOfWorker(initiatorOrigin: string | undefined): string | undefined {
+        return [...this.#sites.values()].find(
+            (host) => initiatorOrigin === `${artifactSiteScheme}://${host}`,
+        );
+    }
+
     /** Learns a guest's site from a page it is loading, if it has none yet. */
     learn(guestId: number | undefined, candidate: string): string | undefined {
         if (guestId === undefined) return undefined;
@@ -195,7 +205,9 @@ export async function artifactSessionConfigure(
         const site =
             details.resourceType === "mainFrame"
                 ? guests.learn(details.webContentsId, details.url)
-                : guests.siteOf(details.webContentsId);
+                : details.webContentsId === undefined
+                  ? guests.siteOfWorker(details.initiatorOrigin)
+                  : guests.siteOf(details.webContentsId);
         callback({
             cancel: !artifactRequestAllowed({
                 url: details.url,
