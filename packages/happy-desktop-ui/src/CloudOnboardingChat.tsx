@@ -443,8 +443,10 @@ const SCROLL_MS = 420;
 /** An ease-out: fast at first, settling into place; at its start three times its average speed. */
 const scrollEase = (t: number): number => 1 - (1 - t) ** 3;
 
-/** The transcript's scroll under way, by scrollport. */
-const scrolling = new WeakMap<HTMLElement, { frame: number }>();
+/** The transcript's scroll under way, and where it goes, by scrollport. */
+const scrolling = new WeakMap<HTMLElement, { frame: number; readonly place: () => number }>();
+/** Where a scroll was going as its window's server left the screen, by scrollport. */
+const scrollLeft = new WeakMap<HTMLElement, () => number>();
 /** Scrollports the person has scrolled since the transcript's own last glide. */
 const personScrolled = new WeakSet<HTMLElement>();
 
@@ -527,7 +529,7 @@ function scrollOn(scroll: HTMLElement, place: () => number, instant: boolean): v
         return;
     }
     const start = performance.now();
-    const running = { frame: 0 };
+    const running = { frame: 0, place };
     const step = (now: number): void => {
         const t = Math.min(1, Math.max(0, (now - start) / SCROLL_MS));
         const to = target();
@@ -542,8 +544,35 @@ function scrollOn(scroll: HTMLElement, place: () => number, instant: boolean): v
 }
 
 /**
+ * Holds the transcript where `place` says while its rows open, so a transcript
+ * read whole opens around the active step, which stands at rest from the first
+ * frame: the rows above it only ever open upwards. The person's own scroll
+ * ends it, as it does `scrollOn`.
+ */
+function scrollHold(scroll: HTMLElement, place: () => number): void {
+    scrollStop(scroll);
+    personScrolled.delete(scroll);
+    const start = performance.now();
+    let reach = scroll.scrollTop;
+    const running = { frame: 0, place };
+    const step = (now: number): void => {
+        reach = Math.max(reach, place());
+        floorRaise(scroll, reach + scroll.clientHeight);
+        scroll.scrollTop = reach;
+        const opening =
+            now - start < GLIDE_MS ||
+            scroll.getAnimations({ subtree: true }).some((glide) => glide.id === "glide");
+        if (opening) running.frame = requestAnimationFrame(step);
+        else scrollStop(scroll);
+    };
+    running.frame = requestAnimationFrame(step);
+    scrolling.set(scroll, running);
+}
+
+/**
  * The transcript's scrollport: the person's own scroll cuts the transcript's
- * short, and every extent it shows is kept as room beneath.
+ * short, and every extent it shows is kept as room beneath. A server that
+ * leaves the screen while its chat scrolls comes back with it where it was going.
  */
 function scrollAttach(scroll: HTMLElement | null): (() => void) | undefined {
     if (!scroll) return undefined;
@@ -563,8 +592,13 @@ function scrollAttach(scroll: HTMLElement | null): (() => void) | undefined {
     scroll.addEventListener("pointerdown", stop);
     scroll.addEventListener("keydown", stop);
     scroll.addEventListener("scroll", kept, { passive: true });
+    const left = scrollLeft.get(scroll);
+    scrollLeft.delete(scroll);
+    if (left && !scrolling.has(scroll)) scrollOn(scroll, left, true);
     return () => {
-        stop();
+        const going = scrolling.get(scroll);
+        if (going) scrollLeft.set(scroll, going.place);
+        scrollStop(scroll);
         scroll.removeEventListener("wheel", stop);
         scroll.removeEventListener("touchstart", stop);
         scroll.removeEventListener("pointerdown", stop);
@@ -763,12 +797,14 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
         }),
     );
     const lastHead = [...heads].at(-1);
+    // Only the agent's first words so far: a chat just started, as its first read shows it.
+    const begun = heads.size === 1 && entries.every((entry) => entry.role !== "user");
     /**
      * A row as it is first drawn. A new batch of the agent's comes to rest
-     * with the active step halfway down the window; the latest batch
-     * of a chat opened with its transcript stands there from the start, and
-     * of one read later, once that read has opened. An answer that comes is
-     * scrolled into sight.
+     * with the active step halfway down the window. A chat returned to
+     * stands there from the start, whether it opened with its transcript or
+     * reads it later; one just started goes there once its first words have
+     * opened. An answer that comes is scrolled into sight.
      */
     const drawn =
         (entry: Entry, came: boolean) =>
@@ -788,7 +824,8 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
             const settle = (instant: boolean) => scrollOn(scroll, rest, instant);
             if (came) settle(false);
             else if (loadedAtMount) settle(true);
-            else setTimeout(() => settle(false), GLIDE_MS);
+            else if (begun) setTimeout(() => settle(false), GLIDE_MS);
+            else scrollHold(scroll, rest);
         };
 
     // What the dock's lane holds: what the agent offers, or that it is
