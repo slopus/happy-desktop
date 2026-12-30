@@ -10,7 +10,14 @@ export interface DesktopStartupValues {
 export interface DesktopStartupUpdate {
     availableVersion?: string;
     message?: string;
-    status: "idle" | "checking" | "available" | "downloading" | "downloaded" | "error";
+    status:
+        | "idle"
+        | "checking"
+        | "available"
+        | "downloading"
+        | "downloaded"
+        | "error"
+        | "unsupported";
 }
 export interface DesktopStartupScreenProps {
     error?: string;

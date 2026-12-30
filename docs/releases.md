@@ -31,12 +31,12 @@ claims its version's tag but publishes no GitHub Release; inspect
 `gh run list --workflow local-web-pages.yml`, where successful deployments identify
 what shipped and each run's summary names its version.
 
-| Request                  | Dispatch from `main`                                                                  | Delivery                                                                                                                        |
-| ------------------------ | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Happy Agent preview      | Agent repository's `release-happy-agent.yml`: version, release_notes, prerelease=true | Agent binaries for Nightly                                                                                                      |
-| Desktop native preview   | `desktop-release.yml`: release_notes, prerelease=true                                 | Signed macOS arm64/x64 and Windows x64 standard and Nightly apps and updater manifests, plus standard Linux x64/arm64 AppImages |
-| Nightly native preview   | `desktop-release.yml`: as above, plus nightly_only=true                               | Signed macOS and Windows Nightly apps, `nightly-mac.yml` and `nightly.yml` only                                                 |
-| Desktop renderer preview | `local-web-pages.yml`: release_notes                                                  | Hosted renderer at `https://local.app.happy.engineering` only                                                                   |
+| Request                  | Dispatch from `main`                                                                  | Delivery                                                                                                                    |
+| ------------------------ | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Happy Agent preview      | Agent repository's `release-happy-agent.yml`: version, release_notes, prerelease=true | Agent binaries for Nightly                                                                                                  |
+| Desktop native preview   | `desktop-release.yml`: release_notes, prerelease=true                                 | Signed macOS arm64/x64 and Windows x64 standard and Nightly apps, standard Linux x64/arm64 AppImages, and updater manifests |
+| Nightly native preview   | `desktop-release.yml`: as above, plus nightly_only=true                               | Signed macOS and Windows Nightly apps, `nightly-mac.yml` and `nightly.yml` only                                             |
+| Desktop renderer preview | `local-web-pages.yml`: release_notes                                                  | Hosted renderer at `https://local.app.happy.engineering` only                                                               |
 
 Each workflow validates and builds the requested source, then publishes in the same
 run. No prepare/publish coordinator, bump-after-build commit, or artifact promotion
@@ -93,7 +93,8 @@ A request for Happy Nightly alone also passes `-F nightly_only=true`: the run th
 builds, signs, notarizes, and publishes only the macOS and Windows Nightly apps and
 their manifests, with no Linux AppImages, and refuses to start unless it is a
 preview. Standard installs skip such a release, because their update feed only considers releases carrying their
-platform's manifest (`latest-mac.yml` on macOS, `latest.yml` on Windows).
+platform's manifest (`latest-mac.yml` on macOS, `latest.yml` on Windows,
+`latest-linux.yml` on Linux x64, `latest-linux-arm64.yml` on Linux arm64).
 Watch with `gh run watch`, and read back the
 release notes, version, and assets before reporting success. For renderer previews,
 verify Pages succeeded and the deployed `local-web-version.json` matches the build.
@@ -159,11 +160,35 @@ AppImages on native Ubuntu runners, named `Happy-<version>-<arch>.AppImage` with
 the release version embedded, as on Windows. A Nightly-only preview builds none,
 because Linux has no Nightly flavor. `build-linux.yml` boots each actual AppImage
 with a disposable profile and asserts that its packaged Electron renderer reaches
-the welcome screen, saving a screenshot. Publishing is gated on both checks. Linux
-Nightly and native Linux auto-updates are not shipped: the packaged updater only
-checks on macOS and Windows, so a Linux preview is installed by downloading its
-AppImage, and stable installations upgrade through Homebrew. All macOS signing and
+the welcome screen, saving a screenshot. It also checks that the updater manifest
+names that exact AppImage, version, size and SHA-512. Publishing is gated on both
+architectures and requires both AppImages and both manifests. All macOS signing and
 Windows checks remain unchanged.
+
+### Linux auto-update
+
+The AppImage updates itself through the same updater, Settings and Preview updates
+switch as macOS and Windows. Versions up to 2026.12.7 cannot: their users install a
+newer AppImage once, by hand or with `brew upgrade --cask happy`.
+
+- **Install.** The new AppImage replaces the running one at the same path in one
+  rename, after it is completely on disk beside it. The file keeps its name, even one
+  that holds an older version, so launchers, links and the Homebrew command keep
+  working. The copy is checked against the manifest's SHA-512 again just before the
+  rename. A failure leaves the old file as it was.
+- **Restart.** Happy starts again after the old process has exited, with the switches
+  it was started with, such as `--no-sandbox`. A plain quit installs a ready update
+  without reopening Happy, as on the other platforms.
+- **Copies that cannot update.** An extracted or repackaged app, or an AppImage whose
+  file or folder is not writable, never checks. Settings says it cannot update itself
+  instead of calling it up to date.
+- **Trust.** Linux AppImages are not signed. The updater trusts HTTPS, the GitHub
+  release and the SHA-512 in its manifest. That catches a damaged or swapped download,
+  but not someone who can publish releases, which macOS and Windows signing does.
+- **Homebrew.** Both may replace the file. If something else replaced it while Happy
+  ran, a waiting update is dropped and that file is kept. The Linux cask does not
+  declare `auto_updates`, so `brew upgrade` still installs the latest stable version,
+  including over a newer preview, which Happy then offers again.
 
 The tap's hourly update reads the latest stable GitHub release, pins each
 artifact's SHA-256, and tests Homebrew installation, packaged app boot, and

@@ -15,7 +15,9 @@ export type HappyAgentVersionStatus =
     | { readonly type: "checking" }
     | { readonly type: "downloading"; readonly version?: string; readonly fraction?: number }
     | { readonly type: "ready"; readonly version: string }
-    | { readonly type: "failed"; readonly message: string };
+    | { readonly type: "failed"; readonly message: string }
+    /** This copy cannot update itself, and `message` says so whole. */
+    | { readonly type: "unsupported"; readonly message: string };
 
 /** A part of this app that every server it opens shares: the renderer or the native app. */
 export interface HappyAgentVersionsComponent {
@@ -363,6 +365,8 @@ function componentLine(
             };
         case "failed":
             return { tone: "failed", text: words.failed({ message: status.message }) };
+        case "unsupported":
+            return { tone: "quiet", text: status.message };
     }
 }
 

@@ -349,7 +349,7 @@ jobs:
                     exit 1
                   fi
 
-            - name: Download boot-verified Linux AppImages
+            - name: Download boot-verified Linux AppImages and updater manifests
               if: ${{ !inputs.nightly_only }}
               uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
               with:
@@ -401,8 +401,12 @@ jobs:
                     }
                   }
                   if (process.env.RELEASE_NIGHTLY_ONLY !== 'true') {
-                    for (const arch of ['x64', 'arm64']) {
-                      const path = `packages/happy-desktop-electron/release/linux/Happy-${process.env.RELEASE_VERSION}-${arch}.AppImage`;
+                    for (const file of [
+                      ...['x64', 'arm64'].map(arch => `Happy-${process.env.RELEASE_VERSION}-${arch}.AppImage`),
+                      'latest-linux.yml',
+                      'latest-linux-arm64.yml',
+                    ]) {
+                      const path = `packages/happy-desktop-electron/release/linux/${file}`;
                       const info = await stat(path);
                       if (!info.isFile() || info.size === 0) throw new Error(`Missing or empty release asset: ${path}`);
                     }
@@ -422,6 +426,7 @@ jobs:
                   done
                   if [[ "$RELEASE_NIGHTLY_ONLY" != true ]]; then
                     assets+=(packages/happy-desktop-electron/release/linux/*.AppImage)
+                    assets+=(packages/happy-desktop-electron/release/linux/latest-linux.yml packages/happy-desktop-electron/release/linux/latest-linux-arm64.yml)
                   fi
                   # Claim the tag atomically: creating an existing ref fails, where
                   # `gh release create` would silently adopt a renderer preview's tag.
