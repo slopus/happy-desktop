@@ -145,7 +145,7 @@ it("holds AgentTracePanel header, scrollport contract, entry rows, and timestamp
     expect(
         panel.computedStyles(["color", "display", "flex-direction", "font-family", "min-height"]),
     ).toEqual({
-        color: "rgb(0, 0, 0)",
+        color: "rgb(26, 26, 26)",
         display: "flex",
         "flex-direction": "column",
         "font-family": uiFamily(),
@@ -284,8 +284,8 @@ it("holds AgentTracePanel header, scrollport contract, entry rows, and timestamp
             `[data-testid="tp-running"] [data-happy-desktop-ui="agent-trace-panel-entries"] > :nth-child(${index + 1}) [data-happy-desktop-ui="agent-trace-panel-entry-dot"]`,
         );
     expect(rowDot(0).computedStyle("background-color")).toBe("rgb(52, 199, 89)");
-    expect(rowDot(4).computedStyle("background-color")).toBe("rgb(244, 67, 54)");
-    expect(rowDot(6).computedStyle("background-color")).toBe("rgb(43, 172, 204)");
+    expect(rowDot(4).computedStyle("background-color")).toBe("rgb(217, 45, 32)");
+    expect(rowDot(6).computedStyle("background-color")).toBe("rgb(0, 102, 214)");
     expect(rowDot(0).bounds()).toMatchObject({ width: 5, height: 5 });
     const drift = await dotDrift(
         view,
@@ -300,7 +300,7 @@ it("holds AgentTracePanel header, scrollport contract, entry rows, and timestamp
     const title = view.$(`${second} [data-happy-desktop-ui="agent-trace-panel-entry-title"]`);
     expect(title.element.textContent).toBe("Thinking");
     expect(title.computedStyles(["color", "font-family", "font-size", "font-weight"])).toEqual({
-        color: "rgb(0, 0, 0)",
+        color: "rgb(26, 26, 26)",
         "font-family": uiFamily(),
         "font-size": "12px",
         "font-weight": "500",
@@ -317,7 +317,7 @@ it("holds AgentTracePanel header, scrollport contract, entry rows, and timestamp
             "white-space",
         ]),
     ).toEqual({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "font-family": monoFamily(),
         "font-size": "11px",
         "overflow-x": "hidden",
@@ -332,7 +332,7 @@ it("holds AgentTracePanel header, scrollport contract, entry rows, and timestamp
     expect(
         time.computedStyles(["color", "font-family", "font-size", "font-variant-numeric"]),
     ).toEqual({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "font-family": monoFamily(),
         "font-size": "11px",
         "font-variant-numeric": "lining-nums tabular-nums",
@@ -523,7 +523,7 @@ it("scrolls overflowing traces edge to edge and centers loading, error, and empt
     expect(loading.element.textContent).toBe("Loading activity…");
     expect(loading.computedStyles(["align-items", "color", "display", "justify-content"])).toEqual({
         "align-items": "center",
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         display: "flex",
         "justify-content": "center",
     });
@@ -540,12 +540,12 @@ it("scrolls overflowing traces edge to edge and centers loading, error, and empt
     const error = stateOf("tp-error");
     expect(error.element.getAttribute("data-state")).toBe("error");
     expect(error.element.textContent).toBe("Could not load activity for this turn.");
-    expect(error.computedStyle("color")).toBe("rgb(244, 67, 54)");
+    expect(error.computedStyle("color")).toBe("rgb(217, 45, 32)");
 
     const empty = stateOf("tp-empty");
     expect(empty.element.getAttribute("data-state")).toBe("empty");
     expect(empty.element.textContent).toBe("No activity yet");
-    expect(empty.computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(empty.computedStyle("color")).toBe("rgb(80, 80, 80)");
 
     /* ---- Header badges track the turn status ------------------------------ */
 

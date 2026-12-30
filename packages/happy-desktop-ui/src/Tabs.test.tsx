@@ -88,7 +88,7 @@ it("holds Tabs dimensions, typography, colors, and the active underline for ever
         ).toEqual({
             display: "flex",
             "box-sizing": "border-box",
-            "border-bottom-color": "rgb(234, 234, 234)",
+            "border-bottom-color": "rgb(230, 230, 230)",
             "border-bottom-style": "solid",
             "border-bottom-width": "1px",
             "font-family": uiFont(),
@@ -127,7 +127,7 @@ it("holds Tabs dimensions, typography, colors, and the active underline for ever
                 "background-color": "rgba(0, 0, 0, 0)",
                 "border-top-width": "0px",
                 "box-sizing": "border-box",
-                color: active ? "rgb(0, 0, 0)" : "rgb(73, 69, 79)",
+                color: active ? "rgb(26, 26, 26)" : "rgb(80, 80, 80)",
                 cursor: "pointer",
                 display: "flex",
                 "font-family": uiFont(),
@@ -201,7 +201,7 @@ it("holds Tabs dimensions, typography, colors, and the active underline for ever
         ).toBeLessThanOrEqual(0.05);
         // Neutral, not the accent: the underline marks position, not state.
         expect(underline.computedStyle("background-color"), `${size} underline color`).toBe(
-            "rgb(0, 0, 0)",
+            "rgb(26, 26, 26)",
         );
 
         // Idle tabs carry no underline element at all.

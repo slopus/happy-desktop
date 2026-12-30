@@ -180,7 +180,7 @@ it.each(["light", "dark"] as const)(
         expect(style.borderTopLeftRadius).toBe("12px");
         expect(style.backgroundColor).toBe("rgba(0, 0, 0, 0)");
         expect(getComputedStyle(message).color).toBe(
-            theme === "light" ? "rgb(0, 0, 0)" : "rgb(255, 255, 255)",
+            theme === "light" ? "rgb(26, 26, 26)" : "rgb(255, 255, 255)",
         );
         expect(card.getBoundingClientRect().height).toBe(
             modeled(failure, 832, { retry: true, newChat: false, switch: true }),

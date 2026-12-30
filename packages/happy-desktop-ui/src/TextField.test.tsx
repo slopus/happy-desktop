@@ -43,9 +43,9 @@ async function expectPlaceholderPaint(input: HTMLInputElement) {
         let darkest = 255;
         for (let index = 0; index < pixels.length; index += 4)
             darkest = Math.min(darkest, pixels[index]!, pixels[index + 1]!, pixels[index + 2]!);
-        // Anti-aliasing blends #999 ink with the lighter field background.
-        expect(darkest, "placeholder ink color").toBeGreaterThanOrEqual(150);
-        expect(darkest, "placeholder ink paints").toBeLessThanOrEqual(180);
+        // Anti-aliasing blends #737373 ink with the lighter field background.
+        expect(darkest, "placeholder ink color").toBeGreaterThanOrEqual(112);
+        expect(darkest, "placeholder ink paints").toBeLessThanOrEqual(145);
     } finally {
         input.value = value;
     }
@@ -158,7 +158,7 @@ it("holds TextField sizes, typography, label, hint, and leading-icon geometry", 
             "align-items": "center",
             "background-color": "rgb(245, 245, 245)",
             "border-radius": "6px",
-            "border-top-color": "rgb(234, 234, 234)",
+            "border-top-color": "rgb(230, 230, 230)",
             "border-top-style": "solid",
             "border-top-width": "1px",
             "box-sizing": "border-box",
@@ -197,7 +197,7 @@ it("holds TextField sizes, typography, label, hint, and leading-icon geometry", 
         ).toEqual({
             "background-color": "rgba(0, 0, 0, 0)",
             "border-top-width": "0px",
-            color: "rgb(0, 0, 0)",
+            color: "rgb(26, 26, 26)",
             "font-size": `${spec.font}px`,
             "font-weight": "500",
             "line-height": `${spec.lane}px`,
@@ -227,7 +227,7 @@ it("holds TextField sizes, typography, label, hint, and leading-icon geometry", 
             id,
         ).toEqual({
             "align-items": "center",
-            color: "rgb(0, 0, 0)",
+            color: "rgb(26, 26, 26)",
             // inline-flex, blockified: the label is a flex item of the field root.
             display: "flex",
             "font-size": "13px",
@@ -260,7 +260,7 @@ it("holds TextField sizes, typography, label, hint, and leading-icon geometry", 
     const hint = view.$('[data-testid="tf-small"] [data-happy-desktop-ui="text-field-hint"]');
     expect(hint.element.getAttribute("data-tone")).toBe("hint");
     expect(hint.computedStyles(["color", "font-size", "line-height"])).toEqual({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "font-size": "12px",
         "line-height": "16px",
     });
@@ -297,7 +297,7 @@ it("holds TextField sizes, typography, label, hint, and leading-icon geometry", 
         expect(control.height(), id).toBe(spec.height);
         expect(glyph.bounds().width, `${id} icon width`).toBe(spec.icon);
         expect(glyph.bounds().height, `${id} icon height`).toBe(spec.icon);
-        expect(iconBox.computedStyle("color"), `${id} icon color`).toBe("rgb(153, 153, 153)");
+        expect(iconBox.computedStyle("color"), `${id} icon color`).toBe("rgb(115, 115, 115)");
 
         // Icon box: hairline + padding in, vertically centered in the lane.
         expect(
@@ -435,7 +435,7 @@ it("holds TextField focus, error, disabled, textarea, width, and placeholder par
     const focusInput = view.$(
         '[data-testid="focus-field"] [data-happy-desktop-ui="text-field-input"]',
     );
-    expect(focusControl.computedStyle("border-top-color")).toBe("rgb(234, 234, 234)");
+    expect(focusControl.computedStyle("border-top-color")).toBe("rgb(230, 230, 230)");
     expect(focusControl.computedStyle("outline-style")).toBe("none");
     const restBounds = focusControl.bounds();
 
@@ -455,8 +455,8 @@ it("holds TextField focus, error, disabled, textarea, width, and placeholder par
             "outline-width",
         ]),
     ).toEqual({
-        "border-top-color": "rgb(234, 234, 234)",
-        "outline-color": "rgb(0, 122, 255)",
+        "border-top-color": "rgb(230, 230, 230)",
+        "outline-color": "rgb(0, 102, 214)",
         "outline-offset": "1px",
         "outline-style": "solid",
         "outline-width": "2px",
@@ -470,7 +470,7 @@ it("holds TextField focus, error, disabled, textarea, width, and placeholder par
     (focusInput.element as HTMLInputElement).blur();
     await new Promise<void>((resolve) => setTimeout(resolve, 250));
     expect(focusControl.computedStyle("outline-style")).toBe("none");
-    expect(focusControl.computedStyle("border-top-color")).toBe("rgb(234, 234, 234)");
+    expect(focusControl.computedStyle("border-top-color")).toBe("rgb(230, 230, 230)");
 
     /* ---- Error state ---------------------------------------------------- */
 

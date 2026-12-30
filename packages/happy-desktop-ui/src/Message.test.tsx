@@ -134,19 +134,19 @@ it("aligns named agent header metadata to one browser-laid-out baseline", async 
         ),
     ).toEqual([
         {
-            "background-color": "rgb(153, 153, 153)",
+            "background-color": "rgb(115, 115, 115)",
             "border-radius": "999px",
             "transition-duration": "0s",
             "transition-property": "all",
         },
         {
-            "background-color": "rgb(153, 153, 153)",
+            "background-color": "rgb(115, 115, 115)",
             "border-radius": "999px",
             "transition-duration": "0s",
             "transition-property": "all",
         },
         {
-            "background-color": "rgb(153, 153, 153)",
+            "background-color": "rgb(115, 115, 115)",
             "border-radius": "999px",
             "transition-duration": "0s",
             "transition-property": "all",
@@ -598,7 +598,7 @@ it("holds Message anatomy, segment styling, and affordances", async () => {
                         data-testid="attach"
                         style={{
                             background: "#ffffff",
-                            border: "1px solid rgb(234, 234, 234)",
+                            border: "1px solid rgb(238, 238, 238)",
                             borderRadius: "10px",
                             boxSizing: "border-box",
                             height: "44px",
@@ -660,7 +660,7 @@ it("holds Message anatomy, segment styling, and affordances", async () => {
     ).toEqual({
         "box-sizing": "border-box",
         "align-items": "flex-start",
-        color: "rgb(0, 0, 0)",
+        color: "rgb(26, 26, 26)",
         "column-gap": "12px",
         display: "flex",
         /* m1 is an incoming human row (not [data-agent], not [data-own], not
@@ -737,7 +737,7 @@ it("holds Message anatomy, segment styling, and affordances", async () => {
     expect(authorMetrics.ink.width).toBeGreaterThan(0);
     const time = view.$('[data-testid="m1"] [data-happy-desktop-ui="message-time"]');
     expect(time.computedStyles(["color", "font-size", "font-weight"])).toEqual({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "font-size": "11px",
         "font-weight": "500",
     });
@@ -779,7 +779,7 @@ it("holds Message anatomy, segment styling, and affordances", async () => {
     /* m1 is human/incoming: body x equals content x (18px, see above). */
     expect(body.bounds().x).toBe(18);
     expect(body.computedStyles(["color", "font-size", "line-height"])).toEqual({
-        color: "rgb(0, 0, 0)",
+        color: "rgb(26, 26, 26)",
         "font-size": "15px",
         "line-height": "22px",
     });
@@ -795,9 +795,9 @@ it("holds Message anatomy, segment styling, and affordances", async () => {
             "padding-right",
         ]),
     ).toEqual({
-        "background-color": "color(srgb 0 0.478431 1 / 0.14)",
+        "background-color": "color(srgb 0 0.4 0.839216 / 0.14)",
         "border-radius": "4px",
-        color: "rgb(0, 122, 255)",
+        color: "rgb(0, 102, 214)",
         "font-weight": "500",
         "padding-left": "5px",
         "padding-right": "5px",
@@ -813,7 +813,7 @@ it("holds Message anatomy, segment styling, and affordances", async () => {
     expect((await code.visibleMetrics()).pixelCount).toBeGreaterThan(0);
     const link = view.$('[data-testid="m1"] [data-happy-desktop-ui="message-link"]');
     expect(link.computedStyles(["color", "text-decoration-line"])).toEqual({
-        color: "rgb(0, 0, 0)",
+        color: "rgb(26, 26, 26)",
         "text-decoration-line": "underline",
     });
     expect((await link.visibleMetrics()).pixelCount).toBeGreaterThan(0);
@@ -988,7 +988,7 @@ it("makes the avatar and author name a profile affordance without shifting geome
     expect(authorMetrics.font.weight).toBe("600");
     expect(authorMetrics.font.lineHeight).toBe(20);
     expect(author.computedStyles(["color", "cursor", "text-align"])).toEqual({
-        color: "rgb(0, 0, 0)",
+        color: "rgb(26, 26, 26)",
         cursor: "pointer",
         "text-align": "left",
     });
@@ -1360,7 +1360,7 @@ it("anchors MessageList to the bottom and lays out sparse histories", async () =
     ).toEqual({
         "background-color": "rgba(0, 0, 0, 0)",
         "border-radius": "0px",
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "font-size": "11px",
         "font-weight": "700",
         "text-transform": "uppercase",
@@ -1820,7 +1820,7 @@ it("renders string bodies as safe streaming Markdown", async () => {
     const mdBody = view.$('[data-testid="md"] [data-happy-desktop-ui="message-body"]');
     expect(mdBody.element.getAttribute("data-markdown")).toBe("");
     expect(mdBody.computedStyles(["color", "font-size", "line-height"])).toEqual({
-        color: "rgb(0, 0, 0)",
+        color: "rgb(26, 26, 26)",
         "font-size": "15px",
         "line-height": "22px",
     });
@@ -1964,7 +1964,7 @@ it("renders string bodies as safe streaming Markdown", async () => {
     /* Same `::after`-painted marker as the streaming caret above — the failed
        dot's color and size live on the pseudo-element, not the marker itself
        (`.happy-message__generation-marker[data-generation-marker="failed"]::after`). */
-    expect(getComputedStyle(failed.element, "::after").backgroundColor).toBe("rgb(244, 67, 54)");
+    expect(getComputedStyle(failed.element, "::after").backgroundColor).toBe("rgb(217, 45, 32)");
     const failedParagraph = view.$(
         '[data-testid="md-failed"] [data-happy-desktop-ui="message-body"] p',
     );
@@ -2262,7 +2262,7 @@ it("centers SystemNotice service lines and lifts @user / #channel refs", async (
     /* ---- Text + ref color/weight contract --------------------------------- */
     const text = view.$('[data-testid="n1"] [data-happy-desktop-ui="system-notice-text"]');
     expect(text.computedStyles(["color", "font-size", "font-weight", "line-height"])).toEqual({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "font-size": "13px",
         "font-weight": "400",
         "line-height": "20px",
@@ -2274,7 +2274,7 @@ it("centers SystemNotice service lines and lifts @user / #channel refs", async (
     expect(Array.from(refs, (node) => node.textContent)).toEqual(["@ada", "#welcome"]);
     const firstRef = view.$('[data-testid="n1"] [data-happy-desktop-ui="system-notice-ref"]');
     expect(firstRef.computedStyles(["color", "font-weight"])).toEqual({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "font-weight": "500",
     });
     /* The by-@ada actor and both refs survive in a multi-ref line. */
@@ -2288,7 +2288,7 @@ it("centers SystemNotice service lines and lifts @user / #channel refs", async (
     ]);
     /* ---- Leading glyph: faint, 14px, painted -------------------------------- */
     const iconSlot = view.$('[data-testid="n1"] [data-happy-desktop-ui="system-notice-icon"]');
-    expect(iconSlot.computedStyle("color")).toBe("rgb(153, 153, 153)");
+    expect(iconSlot.computedStyle("color")).toBe("rgb(115, 115, 115)");
     const iconSvg = view.$(
         '[data-testid="n1"] [data-happy-desktop-ui="system-notice-icon"] [data-happy-desktop-ui="icon"]',
     );

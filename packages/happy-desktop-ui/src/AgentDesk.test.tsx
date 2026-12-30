@@ -112,7 +112,7 @@ it("holds AgentDesk geometry, colors, and typography in the 340px shell panel", 
         ]),
     ).toEqual({
         "box-sizing": "border-box",
-        color: "rgb(0, 0, 0)",
+        color: "rgb(26, 26, 26)",
         display: "flex",
         "flex-direction": "column",
         "font-family": uiFamily(),
@@ -132,7 +132,7 @@ it("holds AgentDesk geometry, colors, and typography in the 340px shell panel", 
             "padding-right",
         ]),
     ).toEqual({
-        "border-bottom-color": "rgb(234, 234, 234)",
+        "border-bottom-color": "rgb(230, 230, 230)",
         "border-bottom-style": "solid",
         "border-bottom-width": "1px",
         "padding-left": "14px",
@@ -141,7 +141,7 @@ it("holds AgentDesk geometry, colors, and typography in the 340px shell panel", 
 
     // Spark icon: secondary ink, 16px glyph box that paints in the 47px lane.
     const spark = view.$(".happy-agent-desk__spark");
-    expect(spark.computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(spark.computedStyle("color")).toBe("rgb(80, 80, 80)");
     expect(spark.bounds()).toMatchObject({ width: 16, height: 16 });
     expect((await spark.visibleMetrics()).pixelCount, "spark ink").toBeGreaterThan(0);
 
@@ -170,8 +170,8 @@ it("holds AgentDesk geometry, colors, and typography in the 340px shell panel", 
     // Badge width can be fractional (its own letter-spacing compensation).
     expect(Math.abs(count.offsets().right - 14)).toBeLessThanOrEqual(0.1);
     expect(count.computedStyles(["background-color", "color"])).toEqual({
-        "background-color": "rgb(234, 234, 234)",
-        color: "rgb(43, 172, 204)",
+        "background-color": "rgb(238, 238, 238)",
+        color: "rgb(0, 102, 214)",
     });
     const badgeInk = await ink(view, ".happy-agent-desk__count", 23.5);
     expect(Math.abs(badgeInk.dy)).toBeLessThanOrEqual(TEXT_TOLERANCE);
@@ -217,7 +217,7 @@ it("holds AgentDesk geometry, colors, and typography in the 340px shell panel", 
     expect(tileOne.bounds()).toEqual({ x: 14, y: 60, width: 304, height: 79 });
     expect(tileTwo.bounds()).toEqual({ x: 14, y: 147, width: 304, height: 55 });
     expect(tileOne.computedStyles(["background-color", "border-radius", "padding-top"])).toEqual({
-        "background-color": "rgb(240, 240, 242)",
+        "background-color": "rgb(243, 243, 243)",
         "border-radius": "10px",
         "padding-top": "12px",
     });
@@ -242,7 +242,7 @@ it("holds AgentDesk geometry, colors, and typography in the 340px shell panel", 
     );
     const etaBounds = eta.bounds();
     expect(etaBounds.x + etaBounds.width).toBe(306);
-    expect(eta.computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(eta.computedStyle("color")).toBe("rgb(80, 80, 80)");
     expect(eta.textMetrics().font).toEqual({
         family: "happy Mono, ui-monospace, monospace",
         letterSpacing: 0,
@@ -269,7 +269,7 @@ it("holds AgentDesk geometry, colors, and typography in the 340px shell panel", 
             "white-space",
         ]),
     ).toEqual({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "font-size": "12px",
         "line-height": "16px",
         "text-overflow": "ellipsis",
@@ -282,7 +282,7 @@ it("holds AgentDesk geometry, colors, and typography in the 340px shell panel", 
     );
     expect(track.bounds()).toEqual({ x: 26, y: 124, width: 280, height: 3 });
     expect(track.computedStyles(["background-color", "border-radius", "overflow-y"])).toEqual({
-        "background-color": "rgb(245, 245, 245)",
+        "background-color": "rgb(250, 250, 250)",
         "border-radius": "999px",
         "overflow-y": "hidden",
     });
@@ -292,7 +292,7 @@ it("holds AgentDesk geometry, colors, and typography in the 340px shell panel", 
     );
     expect(fill.height()).toBe(3);
     expect(Math.abs(fill.width() - 280 * 0.62)).toBeLessThanOrEqual(0.1);
-    expect(fill.computedStyle("background-color")).toBe("rgb(43, 172, 204)");
+    expect(fill.computedStyle("background-color")).toBe("rgb(0, 102, 214)");
 
     // Section labels: 24px rows, 11px mono uppercase faint. Bottom-anchored
     // by design, so the painted baseline anchor is asserted instead of a
@@ -310,7 +310,7 @@ it("holds AgentDesk geometry, colors, and typography in the 340px shell panel", 
             "text-transform",
         ]),
     ).toEqual({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "font-size": "11px",
         "font-weight": "700",
         "letter-spacing": "0.88px",
@@ -350,20 +350,20 @@ it("holds AgentDesk geometry, colors, and typography in the 340px shell panel", 
     ).toEqual({
         "background-color": "rgba(0, 0, 0, 0)",
         "border-radius": "8px",
-        "border-top-color": "rgb(234, 234, 234)",
+        "border-top-color": "rgb(230, 230, 230)",
         "border-top-style": "dashed",
         "border-top-width": "1px",
         cursor: "pointer",
     });
     const clockSelector = '[data-happy-desktop-ui="agent-desk-queued"] .happy-agent-desk__row-icon';
-    expect(view.$(clockSelector).computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(view.$(clockSelector).computedStyle("color")).toBe("rgb(80, 80, 80)");
     expect((await view.$(clockSelector).visibleMetrics()).pixelCount, "clock ink").toBeGreaterThan(
         0,
     );
     const queuedTitle = view.$(
         '[data-happy-desktop-ui="agent-desk-queued"] [data-happy-desktop-ui="agent-desk-row-title"]',
     );
-    expect(queuedTitle.computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(queuedTitle.computedStyle("color")).toBe("rgb(80, 80, 80)");
     expect(queuedTitle.textMetrics().font).toEqual({
         family: "happy Figtree, system-ui, sans-serif",
         letterSpacing: 0,
@@ -380,7 +380,7 @@ it("holds AgentDesk geometry, colors, and typography in the 340px shell panel", 
     const queuedMeta = view.$(
         '[data-happy-desktop-ui="agent-desk-queued"] [data-happy-desktop-ui="agent-desk-row-meta"]',
     );
-    expect(queuedMeta.computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(queuedMeta.computedStyle("color")).toBe("rgb(80, 80, 80)");
     expect(queuedMeta.textMetrics().font).toEqual({
         family: "happy Mono, ui-monospace, monospace",
         letterSpacing: 0,
@@ -401,7 +401,7 @@ it("holds AgentDesk geometry, colors, and typography in the 340px shell panel", 
     expect(
         doneOne.computedStyles(["background-color", "border-radius", "border-top-width"]),
     ).toEqual({
-        "background-color": "rgba(0, 0, 0, 0.08)",
+        "background-color": "rgba(0, 0, 0, 0.03)",
         "border-radius": "8px",
         "border-top-width": "0px",
     });
@@ -414,7 +414,7 @@ it("holds AgentDesk geometry, colors, and typography in the 340px shell panel", 
         '[data-happy-desktop-ui="agent-desk-done"] [data-happy-desktop-ui="agent-desk-row-title"]',
     );
     expect(doneTitle.computedStyles(["color", "font-size", "text-decoration-line"])).toEqual({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "font-size": "12px",
         "text-decoration-line": "none",
     });

@@ -104,26 +104,26 @@
     --happy-scrollbar-rest-color: transparent;
     --happy-scrollbar-surface-color: var(--happy-scrollbar-active-color);
 
-    --text: #000000;
-    --text-destructive: #f44336;
-    --text-secondary: #49454f;
-    --text-link: #2baccc;
+    --text: #1a1a1a;
+    --text-destructive: #d92d20;
+    --text-secondary: #505050;
+    --text-link: #0066d6;
     --delete-action: #ff6b6b;
     --warning-critical: #ff3b30;
     --warning: #8e8e93;
     --success: #34c759;
     --surface: #ffffff;
-    --surface-ripple: rgb(0 0 0 / 0.08);
+    --surface-ripple: rgb(0 0 0 / 0.03);
     /* How much of a built-in icon's own colour fills the tile behind it. */
     --happy-avatar-icon-tile: 14%;
     /* A built-in icon's own colour, which its avatar sets inline from the server's data. */
     --happy-avatar-icon-color: transparent;
     --happy-avatar-icon-color-dark: transparent;
-    --surface-pressed: #f0f0f2;
-    --surface-selected: #eaeaea;
+    --surface-pressed: #f3f3f3;
+    --surface-selected: #eeeeee;
     --surface-pressed-overlay: transparent;
-    --surface-high: #f8f8f8;
-    --surface-highest: #f0f0f0;
+    --surface-high: #f3f3f3;
+    --surface-highest: #f3f3f3;
     /* The surface turned inside out: near-black on a light appearance and
        near-white on a dark one, always the opposite of what surrounds it. It is
        for the rare band that has to be seen without claiming anything is wrong —
@@ -149,14 +149,14 @@
        smudge, and a lifting shadow in the dark, where a white tile needs no line. */
     --qr-code-border: var(--divider);
     --qr-code-shadow: none;
-    --divider: #eaeaea;
+    --divider: #e6e6e6;
     --shadow-color: rgb(0 0 0 / 0.1);
     --shadow-opacity: 0.1;
     --shadow-subtle: rgb(0 0 0 / 0.24);
     --shadow-rail: rgb(0 0 0 / 28%);
     --shadow-floating: rgb(0 0 0 / 0.45);
     --shadow-elevated: rgb(0 0 0 / 0.5);
-    --shadow-activity-card: rgb(0 0 0 / 0.08);
+    --shadow-activity-card: rgb(0 0 0 / 0.07);
     /* The command palette's lift: a contact line under its hairline, then two
        wide, faint layers that fade into the page with no visible edge. A dark
        page swallows a faint shadow, so the dark appearances cast a deeper one. */
@@ -165,12 +165,12 @@
     --overlay-backdrop: rgb(15 15 15 / 0.75);
     --overlay-backdrop-soft: rgb(15 15 15 / 0.12);
     --overlay-panel: rgb(0 0 0 / 0.48);
-    --groupped-background: #f5f5f5;
+    --groupped-background: #fafafa;
     /* The window as cards (shell-cards.css): the ground the sidebar sits on,
        the cards standing on it, and their rim. */
-    --happy-shell-ground: #f7f7f8;
+    --happy-shell-ground: #fafafa;
     --happy-shell-card: var(--surface);
-    --happy-shell-card-side: #fafafa;
+    --happy-shell-card-side: #fefefe;
     --happy-shell-card-rim: rgb(0 0 0 / 0.08);
     --happy-shell-card-shadow:
         0 1px 2px var(--shadow-activity-card), 0 8px 24px var(--shadow-activity-card);
@@ -183,42 +183,42 @@
     /* On the card: its hairlines, and the well under neutral pills, notices
        and bar tracks, a step off the face either way. */
     --gen-ui-card-divider: var(--divider);
-    --gen-ui-card-well: #f0f0f2;
+    --gen-ui-card-well: #f0f0f0;
     /* The primary button on a Gen UI card: the app's own, but the inverse pair
        in dark, where the app's black would sink into the card's grey face. */
     --gen-ui-button-primary-background: var(--button-primary-background);
     --gen-ui-button-primary-tint: var(--button-primary-tint);
     --gen-ui-button-primary-ripple: var(--button-primary-ripple);
     --gen-ui-button-primary-disabled: var(--button-primary-disabled);
-    --groupped-chevron: #49454f;
-    --groupped-section-title: #49454f;
+    --groupped-chevron: #737373;
+    --groupped-section-title: #737373;
     --header-background: #ffffff;
-    --header-tint: #18171c;
-    --header-tint-secondary: #666666;
-    --switch-track-active: #1976d2;
-    --switch-track-inactive: #dddddd;
+    --header-tint: #1a1a1a;
+    --header-tint-secondary: #5f5f5f;
+    --switch-track-active: #0066d6;
+    --switch-track-inactive: #8a8a8a;
     --switch-thumb-active: #ffffff;
     --switch-thumb-inactive: #767577;
     --fab-background: #000000;
     --fab-background-pressed: #1a1a1a;
     --fab-icon: #ffffff;
-    --radio-active: #007aff;
+    --radio-active: #0066d6;
     --radio-inactive: #c0c0c0;
-    --radio-dot: #007aff;
+    --radio-dot: #0066d6;
     --modal-border: rgb(0 0 0 / 0.1);
     --button-primary-background: #000000;
     --button-primary-tint: #ffffff;
     --button-primary-ripple: rgb(255 255 255 / 0.16);
     --button-primary-disabled: #c0c0c0;
-    --button-secondary-tint: #666666;
+    --button-secondary-tint: #5f5f5f;
     /* The composer's round send control: one stable disc whose arrow never
        changes color as the draft becomes sendable; availability is its opacity. */
-    --composer-send-background: #c0c0c0;
-    --composer-send-icon: #000000;
+    --composer-send-background: #000000;
+    --composer-send-icon: #ffffff;
     --input-background: #f5f5f5;
     /* The sidebar search sits on the sidebar itself, so it is lifted off it. */
-    --input-text: #000000;
-    --input-placeholder: #999999;
+    --input-text: #1a1a1a;
+    --input-placeholder: #737373;
     --box-warning-background: #fff8f0;
     --box-warning-border: #ff9500;
     --box-warning-text: #ff9500;
@@ -287,16 +287,16 @@
     --happy-person-name-4: #17748a;
     --happy-person-name-5: #2768b3;
     --happy-person-name-6: #b03c78;
-    /* The reader's own bubble among people: the accent a shade deeper, so white
-       text on it passes 4.5:1, the same in every appearance and on the phones. */
-    --happy-messaging-own-background: #006ee6;
+    /* The reader's own bubble among people: the accent itself in light, a blue as deep
+       in the dark, so white text on it passes 4.5:1. */
+    --happy-messaging-own-background: #0066d6;
     --happy-messaging-own-text: #ffffff;
     /* An own message's ticks once someone else read it: the one ink on the own
        bubble that is not its text, bright enough to tell from the quiet ticks. */
     --happy-messaging-own-read: #8ff5c4;
     /* The ink of the doodles tiled over `--channel-background`, the wallpaper a
        transcript among people lies on. The same on the phones. */
-    --happy-messaging-wallpaper-ink: #dce0e8;
+    --happy-messaging-wallpaper-ink: #e8e8e8;
     --happy-messaging-bubble-shadow: 0 1px 1px rgb(0 0 0 / 0.08);
     --happy-messaging-separator-background: rgb(255 255 255 / 0.8);
     --happy-messaging-unread-text: #006ee6;
@@ -323,7 +323,7 @@
     --happy-call-end-ink: #ffffff;
 
     --status-connected: #34c759;
-    --status-connecting: #007aff;
+    --status-connecting: #0066d6;
     --status-disconnected: #999999;
     --status-error: #ff3b30;
     --status-default: #8e8e93;
@@ -348,8 +348,8 @@
     --permission-button-selected-text: #3c3c43;
 
     --diff-outline: #e0e0e0;
-    --diff-success: #28a745;
-    --diff-error: #dc3545;
+    --diff-success: #18752f;
+    --diff-error: #c62835;
     --diff-added-bg: #e6ffed;
     --diff-added-border: #34d058;
     --diff-added-text: #24292e;
@@ -358,17 +358,17 @@
     --diff-removed-text: #24292e;
     /* Code tokens — Pierre's own palette, which is what the file viewer and the
        working-tree diff tokenize with, so an edited file matches a read one. */
-    --code-comment: #737373;
-    --code-string: #199f43;
-    --code-number: #1ca1c7;
-    --code-keyword: #d32a61;
+    --code-comment: #6a6a6a;
+    --code-string: #18752f;
+    --code-number: #0b6e8a;
+    --code-keyword: #c22255;
     --code-type: #a631be;
     --code-function: #693acf;
-    --code-variable: #d47628;
-    --code-constant: #d5a910;
-    --code-operator: #08c0ef;
+    --code-variable: #a3530f;
+    --code-constant: #855f00;
+    --code-operator: #0b6e8a;
     --code-punctuation: #636363;
-    --code-gutter: #737373;
+    --code-gutter: #6a6a6a;
     --code-gutter-active: #525252;
     --code-caret: #000000;
     --code-selection: rgb(0 0 0 / 0.14);
@@ -381,10 +381,10 @@
        — the first column of a coloured prompt, the padding beside it — came out
        a different shade from the plain cells in the same drag. */
     --terminal-selection: #d4d4d8;
-    --diff-context-bg: #f6f8fa;
-    --diff-context-text: #586069;
-    --diff-line-number-bg: #f6f8fa;
-    --diff-line-number-text: #959da5;
+    --diff-context-bg: #f3f3f3;
+    --diff-context-text: #5f5f5f;
+    --diff-line-number-bg: #f3f3f3;
+    --diff-line-number-text: #6a6a6a;
     --diff-hunk-header-bg: #f1f8ff;
     --diff-hunk-header-text: #005cc5;
     --diff-leading-space-dot: #e8e8e8;
@@ -393,13 +393,13 @@
     --diff-inline-removed-bg: #ffcecb;
     --diff-inline-removed-text: #5a0a05;
 
-    --user-message-background: #f0eee6;
-    --user-message-text: #000000;
-    --agent-message-text: #000000;
-    --agent-event-text: #666666;
+    --user-message-background: #0066d6;
+    --user-message-text: #ffffff;
+    --agent-message-text: #1a1a1a;
+    --agent-event-text: #5f5f5f;
     --incoming-message-background: #ffffff;
     --agent-message-background: #ffffff;
-    --channel-background: #eef0f3;
+    --channel-background: #fafafa;
     --syntax-keyword: #1d4ed8;
     --syntax-string: #059669;
     --syntax-comment: #6b7280;
@@ -413,8 +413,8 @@
     --syntax-default: #374151;
     --git-branch-text: #6b7280;
     --git-file-count-text: #6b7280;
-    --git-added-text: #22c55e;
-    --git-removed-text: #ef4444;
+    --git-added-text: #18752f;
+    --git-removed-text: #c62835;
     --git-status-new: #2ea043;
     --git-status-modified: #c2820a;
     --git-status-renamed: #0969da;

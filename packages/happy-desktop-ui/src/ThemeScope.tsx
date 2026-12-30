@@ -95,6 +95,11 @@ function themeColorsStyle(
     ][])
         style[`--${role}`] = value;
     const ink = light ? "#000000" : "#ffffff";
+    // Light's own send button is black with a white arrow. A disc the theme
+    // sets or tints without an arrow takes whichever of the two reads on it.
+    const send = colors["composer-send-background"] ?? tints["composer-send-background"];
+    if (light && send && !colors["composer-send-icon"])
+        style["--composer-send-icon"] = inkReadable(send);
     // The reader's own bubbles paint from the messaging colours, which are not
     // roles; a theme that recolours the person's bubbles recolours those too.
     // Words it leaves out on such a bubble are black or white, whichever reads.

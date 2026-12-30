@@ -117,7 +117,7 @@ it("holds Modal dialog geometry, header/body/footer layout, and painted chrome g
             "width",
         ]),
     ).toEqual({
-        "background-color": "rgb(248, 248, 248)",
+        "background-color": "rgb(243, 243, 243)",
         "border-bottom-left-radius": "14px",
         "border-top-color": "rgba(0, 0, 0, 0.1)",
         "border-top-left-radius": "14px",
@@ -167,9 +167,9 @@ it("holds Modal dialog geometry, header/body/footer layout, and painted chrome g
     expect(chip.offsets().left).toBe(20);
     expect(chip.offsets().top).toBe(16);
     expect(chip.computedStyles(["background-color", "border-radius", "color"])).toEqual({
-        "background-color": "rgb(234, 234, 234)",
+        "background-color": "rgb(238, 238, 238)",
         "border-radius": "7px",
-        color: "rgb(0, 0, 0)",
+        color: "rgb(26, 26, 26)",
     });
     /* The chip's glyph is a font codepoint the icon font paints box-centered:
      * prove it actually paints inside the chip. */
@@ -187,7 +187,7 @@ it("holds Modal dialog geometry, header/body/footer layout, and painted chrome g
     /* Title: 16/24/700, Figtree, sits after chip (28) + gap (12) + inset (20). */
     const title = view.$('[data-testid="md"] [data-happy-desktop-ui="modal-title"]');
     expect(title.offsets().left).toBe(60);
-    expect(title.computedStyle("color")).toBe("rgb(0, 0, 0)");
+    expect(title.computedStyle("color")).toBe("rgb(26, 26, 26)");
     const titleMetrics = title.textMetrics();
     expect(titleMetrics.text).toBe("Create a channel");
     expect(titleMetrics.font.family).toBe("happy Figtree, system-ui, sans-serif");
@@ -237,7 +237,7 @@ it("holds Modal dialog geometry, header/body/footer layout, and painted chrome g
             "padding-top",
         ]),
     ).toEqual({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "font-size": "13px",
         "font-weight": "400",
         "line-height": "20px",
@@ -281,7 +281,7 @@ it("holds Modal dialog geometry, header/body/footer layout, and painted chrome g
             "padding-top",
         ]),
     ).toEqual({
-        "border-top-color": "rgb(234, 234, 234)",
+        "border-top-color": "rgb(230, 230, 230)",
         "border-top-width": "1px",
         display: "flex",
         "justify-content": "flex-end",
@@ -371,7 +371,7 @@ it("holds Modal tone treatments and the minimal (no icon / footer / close) form"
     expect(dangerChip.bounds().width).toBe(28);
     expect(dangerChip.computedStyles(["background-color", "color"])).toEqual({
         "background-color": "rgb(255, 240, 240)",
-        color: "rgb(244, 67, 54)",
+        color: "rgb(217, 45, 32)",
     });
     expect(
         (
@@ -388,7 +388,7 @@ it("holds Modal tone treatments and the minimal (no icon / footer / close) form"
         view
             .$('[data-testid="danger"] [data-happy-desktop-ui="modal-title"]')
             .computedStyle("color"),
-    ).toBe("rgb(0, 0, 0)");
+    ).toBe("rgb(26, 26, 26)");
 
     /* ---- Minimal: title + body only, header still the fixed 60px row ---- */
 

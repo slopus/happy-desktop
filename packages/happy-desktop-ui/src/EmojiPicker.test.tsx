@@ -147,7 +147,7 @@ it("holds EmojiPicker card, search, fixed grid slots, and per-emoji centering", 
         "border-top-width": "1px",
         "box-shadow": "rgba(0, 0, 0, 0.1) 0px 2px 8px 0px",
         "box-sizing": "border-box",
-        color: "rgb(0, 0, 0)",
+        color: "rgb(26, 26, 26)",
         display: "flex",
         "font-family": figtreeComputed,
         gap: "8px",
@@ -335,7 +335,7 @@ it("holds EmojiPicker recent sections, searching, empty state, and query events"
         weight: "700",
     });
     expect(recentLabel.computedStyles(["color", "text-transform"]), "recent label style").toEqual({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "text-transform": "uppercase",
     });
 
@@ -411,7 +411,7 @@ it("holds EmojiPicker recent sections, searching, empty state, and query events"
     ).toBeNull();
     const emptyMsg = view.$('[data-testid="empty"] [data-happy-desktop-ui="emoji-picker-empty"]');
     expect(emptyMsg.element.textContent).toBe("No emoji found");
-    expect(emptyMsg.computedStyle("color"), "empty muted color").toBe("rgb(73, 69, 79)");
+    expect(emptyMsg.computedStyle("color"), "empty muted color").toBe("rgb(80, 80, 80)");
     expect((await emptyMsg.visibleMetrics()).pixelCount, "empty text paints").toBeGreaterThan(0);
 
     await view.screenshot("EmojiPicker.variants.test");

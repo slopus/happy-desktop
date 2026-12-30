@@ -109,7 +109,7 @@ it("holds Menu popover geometry, item rows, icons, danger, and shortcuts", async
         "border-top-color": "rgba(0, 0, 0, 0.1)",
         "border-top-width": "1px",
         "box-sizing": "border-box",
-        color: "rgb(0, 0, 0)",
+        color: "rgb(26, 26, 26)",
         display: "flex",
     });
     expect((await menu.visibleMetrics()).pixelCount).toBeGreaterThan(0);
@@ -176,7 +176,7 @@ it("holds Menu popover geometry, item rows, icons, danger, and shortcuts", async
     const separator = view.$('[data-testid="actions"] [data-happy-desktop-ui="menu-separator"]');
     expect(separator.element.getAttribute("role")).toBe("separator");
     expect(separator.bounds()).toMatchObject({ width: 210, height: 1, y: 117 });
-    expect(separator.computedStyle("background-color")).toBe("rgb(234, 234, 234)");
+    expect(separator.computedStyle("background-color")).toBe("rgb(230, 230, 230)");
     expect(separator.computedStyles(["margin-top", "margin-bottom"])).toEqual({
         "margin-top": "4px",
         "margin-bottom": "4px",
@@ -199,7 +199,7 @@ it("holds Menu popover geometry, item rows, icons, danger, and shortcuts", async
                 '[data-testid="actions"] [data-item-id="copy"] [data-happy-desktop-ui="menu-item-icon"]',
             )
             .computedStyle("color"),
-    ).toBe("rgb(73, 69, 79)");
+    ).toBe("rgb(80, 80, 80)");
 
     /* Every row's glyph fills its 16px slot and actually paints. */
     for (const id of rowIds) {
@@ -233,21 +233,21 @@ it("holds Menu popover geometry, item rows, icons, danger, and shortcuts", async
         );
     }
     /* Non-danger labels inherit the bright body text; the danger row is red. */
-    expect(label("copy").computedStyle("color")).toBe("rgb(0, 0, 0)");
+    expect(label("copy").computedStyle("color")).toBe("rgb(26, 26, 26)");
 
     /* ---- Danger row ------------------------------------------------------ */
 
     const del = item("delete");
     expect(del.element.hasAttribute("data-danger")).toBe(true);
-    expect(del.computedStyle("color")).toBe("rgb(244, 67, 54)");
-    expect(label("delete").computedStyle("color")).toBe("rgb(244, 67, 54)");
+    expect(del.computedStyle("color")).toBe("rgb(217, 45, 32)");
+    expect(label("delete").computedStyle("color")).toBe("rgb(217, 45, 32)");
     expect(
         view
             .$(
                 '[data-testid="actions"] [data-item-id="delete"] [data-happy-desktop-ui="menu-item-icon"]',
             )
             .computedStyle("color"),
-    ).toBe("rgb(244, 67, 54)");
+    ).toBe("rgb(217, 45, 32)");
 
     /* ---- Shortcuts: KeyCap right-aligned in the row ---------------------- */
 
@@ -413,7 +413,7 @@ it("holds Menu section labels, disabled items, and text-only alignment", async (
         lineHeight: 22,
     });
     expect(sortBy.computedStyles(["color", "text-transform"])).toEqual({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "text-transform": "none",
     });
     /* Mixed case with a descender: centre the full-height ink box, not the
@@ -459,7 +459,7 @@ it("holds Menu section labels, disabled items, and text-only alignment", async (
     expect(dupCap.offsets().right).toBe(8);
     /* Danger still paints red in a text-only menu. */
     expect(view.$('[data-testid="text"] [data-item-id="leave"]').computedStyle("color")).toBe(
-        "rgb(244, 67, 54)",
+        "rgb(217, 45, 32)",
     );
 
     /* ---- Interaction: enabled fires, disabled is inert ------------------- */

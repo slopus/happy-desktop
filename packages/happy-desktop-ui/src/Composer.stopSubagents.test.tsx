@@ -262,7 +262,7 @@ it.each(["light", "dark"] as const)(
                 .$('[data-happy-desktop-ui="confirm-popover-title"]')
                 .computedStyles(["color", "font-size", "font-weight", "line-height"]),
         ).toEqual({
-            color: theme === "dark" ? "rgb(255, 255, 255)" : "rgb(0, 0, 0)",
+            color: theme === "dark" ? "rgb(255, 255, 255)" : "rgb(26, 26, 26)",
             "font-size": "14px",
             "font-weight": "600",
             "line-height": "20px",
@@ -272,7 +272,7 @@ it.each(["light", "dark"] as const)(
                 .$('[data-happy-desktop-ui="confirm-popover-message"]')
                 .computedStyles(["color", "font-size", "line-height"]),
         ).toEqual({
-            color: theme === "dark" ? "rgb(202, 196, 208)" : "rgb(73, 69, 79)",
+            color: theme === "dark" ? "rgb(202, 196, 208)" : "rgb(80, 80, 80)",
             "font-size": "13px",
             "line-height": "18px",
         });

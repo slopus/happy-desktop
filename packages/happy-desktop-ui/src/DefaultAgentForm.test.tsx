@@ -122,7 +122,7 @@ it("renders the controlled form with a stable external-submit link and calibrate
             "line-height",
         ]),
     ).toMatchObject({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "font-size": "13px",
         "font-weight": "400",
         "line-height": "20px",
@@ -209,7 +209,7 @@ it("shows field errors and a server conflict while the linked submit is disabled
     const formError = view.$('[data-testid="da"] [data-happy-desktop-ui="default-agent-error"]');
     expect(formError.element.getAttribute("role")).toBe("alert");
     expect(formError.element.textContent).toBe("The default agent username is already taken.");
-    expect(formError.computedStyle("color")).toBe("rgb(244, 67, 54)");
+    expect(formError.computedStyle("color")).toBe("rgb(217, 45, 32)");
     expect(formError.textMetrics().font).toMatchObject({ size: 13, weight: "400", lineHeight: 20 });
     expect((await formError.visibleMetrics()).pixelCount).toBeGreaterThan(0);
 

@@ -125,7 +125,7 @@ it("holds DiffSnippet geometry, colors, typography, and scrolling", async () => 
             "overflow-y",
         ]),
     ).toEqual({
-        "background-color": "rgb(246, 248, 250)",
+        "background-color": "rgb(243, 243, 243)",
         "border-bottom-width": "1px",
         "border-top-color": "rgb(224, 224, 224)",
         "border-top-left-radius": "8px",
@@ -158,7 +158,7 @@ it("holds DiffSnippet geometry, colors, typography, and scrolling", async () => 
         ]),
     ).toEqual({
         "align-items": "center",
-        "background-color": "rgb(245, 245, 245)",
+        "background-color": "rgb(250, 250, 250)",
         "border-bottom-color": "rgb(224, 224, 224)",
         "border-bottom-width": "1px",
         "box-sizing": "border-box",
@@ -184,7 +184,7 @@ it("holds DiffSnippet geometry, colors, typography, and scrolling", async () => 
         size: 11,
         weight: "600",
     });
-    expect(file.computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(file.computedStyle("color")).toBe("rgb(80, 80, 80)");
     /* Integer line-box geometry: 16px line at 5px from the header top,
      * 7px to the header bottom edge (hairline + reserved padding row),
      * i.e. dead-centered in the visible 27px field. */
@@ -197,8 +197,8 @@ it("holds DiffSnippet geometry, colors, typography, and scrolling", async () => 
     );
     expect(added.element.textContent).toBe("+41");
     expect(removed.element.textContent).toBe("−12");
-    expect(added.computedStyle("color")).toBe("rgb(40, 167, 69)");
-    expect(removed.computedStyle("color")).toBe("rgb(220, 53, 69)");
+    expect(added.computedStyle("color")).toBe("rgb(24, 117, 47)");
+    expect(removed.computedStyle("color")).toBe("rgb(198, 40, 53)");
     const stats = view.$('[data-testid="diff-full"] [data-happy-desktop-ui="diff-snippet-stats"]');
     /* toBeCloseTo: mono text advance widths carry float dust in Gecko (11.999). */
     expect(stats.offsets().right).toBeCloseTo(12, 1);
@@ -240,9 +240,9 @@ it("holds DiffSnippet geometry, colors, typography, and scrolling", async () => 
     });
     expect(context.computedStyles(["background-color", "color"])).toEqual({
         "background-color": "rgba(0, 0, 0, 0)",
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
     });
-    expect(meta.computedStyle("color")).toBe("rgb(88, 96, 105)");
+    expect(meta.computedStyle("color")).toBe("rgb(95, 95, 95)");
 
     /* — number gutter: 32px, faint, right-aligned — */
     const number = view.$(
@@ -252,7 +252,7 @@ it("holds DiffSnippet geometry, colors, typography, and scrolling", async () => 
     expect(number.bounds().width).toBe(32);
     expect(number.offsets().left).toBe(0);
     expect(number.computedStyles(["color", "padding-right", "text-align", "width"])).toEqual({
-        color: "rgb(149, 157, 165)",
+        color: "rgb(106, 106, 106)",
         "padding-right": "6px",
         "text-align": "right",
         width: "32px",

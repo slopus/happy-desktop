@@ -83,7 +83,7 @@ it("keeps both integrated tab strips underlined across pane focus in light and d
                 expect(mark.width).toBe(tab.bounds().width);
                 expect(mark.x).toBe(band.x);
                 expect(underline.computedStyle("background-color")).toBe(
-                    theme === "light" ? "rgb(0, 0, 0)" : "rgb(255, 255, 255)",
+                    theme === "light" ? "rgb(26, 26, 26)" : "rgb(255, 255, 255)",
                 );
                 await expect.poll(() => underline.computedStyle("opacity")).toBe("1");
                 expect(
@@ -99,11 +99,11 @@ it("keeps both integrated tab strips underlined across pane focus in light and d
                     "border-width": "0px",
                     "border-radius": "0px",
                     "box-shadow": "none",
-                    color: theme === "light" ? "rgb(0, 0, 0)" : "rgb(255, 255, 255)",
+                    color: theme === "light" ? "rgb(26, 26, 26)" : "rgb(255, 255, 255)",
                 });
                 expect(inactive.bounds().width).toBeGreaterThan(tab.bounds().width);
                 expect(inactive.computedStyle("color")).toBe(
-                    theme === "light" ? "rgb(73, 69, 79)" : "rgb(202, 196, 208)",
+                    theme === "light" ? "rgb(80, 80, 80)" : "rgb(202, 196, 208)",
                 );
                 const before = inactive.bounds();
                 await userEvent.hover(inactive.element);
@@ -144,7 +144,7 @@ it("composes Happy's flat desktop shell with clamped navigation", async () => {
     expect(shell.bounds()).toEqual({ height: 800, width: 1280, x: 0, y: 0 });
     // The shell is the window's ground (#f7f7f8) its panes stand on as cards.
     expect(shell.computedStyles(["background-color", "min-height", "min-width"])).toEqual({
-        "background-color": "rgb(247, 247, 248)",
+        "background-color": "rgb(250, 250, 250)",
         "min-height": "640px",
         "min-width": "720px",
     });

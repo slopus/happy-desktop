@@ -362,7 +362,7 @@ it("holds Composer geometry, colors, and typography", async () => {
         "background-color": "rgba(0, 0, 0, 0)",
         "border-top-width": "0px",
         "box-sizing": "border-box",
-        color: "rgb(0, 0, 0)",
+        color: "rgb(26, 26, 26)",
         display: "block",
         "font-family": uiFont(),
         "font-size": "16px",
@@ -425,7 +425,7 @@ it("holds Composer geometry, colors, and typography", async () => {
         "background-color": "rgb(192, 192, 192)",
         "border-bottom-right-radius": "50%",
         "border-top-right-radius": "50%",
-        color: "rgb(0, 0, 0)",
+        color: "rgb(255, 255, 255)",
         opacity: "0.48",
     });
     expect((send.element as HTMLButtonElement).disabled).toBe(true);
@@ -450,9 +450,9 @@ it("holds Composer geometry, colors, and typography", async () => {
     await userEvent.hover(attachment.element);
     for (const animation of attachment.element.getAnimations()) animation.finish();
     expect(attachment.computedStyles(["background-color", "border-radius", "color"])).toEqual({
-        "background-color": "rgba(0, 0, 0, 0.08)",
+        "background-color": "rgba(0, 0, 0, 0.03)",
         "border-radius": "50%",
-        color: "rgb(0, 0, 0)",
+        color: "rgb(26, 26, 26)",
     });
     // Send glyph: the upward arrow's 16px icon box sits centered in the 32px
     // circle. The directional glyph's own optical metrics belong to Icon.
@@ -460,8 +460,8 @@ it("holds Composer geometry, colors, and typography", async () => {
     expect((sendFilled.element as HTMLButtonElement).disabled).toBe(false);
     expect(sendFilled.computedStyle("opacity")).toBe("1");
     expect(sendFilled.computedStyles(["background-color", "color"])).toEqual({
-        "background-color": "rgb(192, 192, 192)",
-        color: "rgb(0, 0, 0)",
+        "background-color": "rgb(0, 0, 0)",
+        color: "rgb(255, 255, 255)",
     });
     const sendSelector = '[data-testid="composer-filled"] .happy-composer__send';
     expect(
@@ -511,7 +511,7 @@ it("holds Composer geometry, colors, and typography", async () => {
     const settle = () => new Promise((resolve) => setTimeout(resolve, 250));
     (textarea.element as HTMLTextAreaElement).focus();
     await settle();
-    expect(surface.computedStyle("border-top-color")).toBe("rgb(234, 234, 234)");
+    expect(surface.computedStyle("border-top-color")).toBe("rgb(230, 230, 230)");
     (document.activeElement as HTMLElement | null)?.blur();
     await settle();
     // At rest it keeps the card's rim at half strength.
@@ -522,7 +522,7 @@ it("holds Composer geometry, colors, and typography", async () => {
     );
     expect((disabledArea.element as HTMLTextAreaElement).disabled).toBe(true);
     expect(disabledArea.computedStyles(["color", "cursor"])).toEqual({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         cursor: "not-allowed",
     });
     expect((await disabledArea.visibleMetrics()).pixelCount).toBeGreaterThan(0);
@@ -542,7 +542,7 @@ it("holds Composer geometry, colors, and typography", async () => {
     expect(pendingRoot.element.getAttribute("aria-busy")).toBe("true");
     expect((pendingArea.element as HTMLTextAreaElement).readOnly).toBe(true);
     expect(pendingArea.computedStyles(["color", "opacity", "cursor"])).toEqual({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         cursor: "wait",
         opacity: "0.64",
     });
@@ -984,7 +984,7 @@ it("holds ContextChips and MentionPicker geometry and colors", async () => {
         "align-items": "center",
         "background-color": "rgb(245, 245, 245)",
         "border-radius": "6px",
-        "border-top-color": "rgb(234, 234, 234)",
+        "border-top-color": "rgb(230, 230, 230)",
         "border-top-width": "1px",
         "box-sizing": "border-box",
         // inline-flex in the stylesheet; blockified because the chip is a flex item.
@@ -1030,7 +1030,7 @@ it("holds ContextChips and MentionPicker geometry and colors", async () => {
         },
         text: "refresh.ts",
     });
-    expect(chipText.computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(chipText.computedStyle("color")).toBe("rgb(80, 80, 80)");
     const chipDetail = view.$(
         '[data-testid="chips"] [data-happy-desktop-ui="context-chips-detail"]',
     );
@@ -1038,14 +1038,14 @@ it("holds ContextChips and MentionPicker geometry and colors", async () => {
         font: { lineHeight: 22, size: 11, weight: "500" },
         text: "src/auth",
     });
-    expect(chipDetail.computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(chipDetail.computedStyle("color")).toBe("rgb(80, 80, 80)");
     const chipsLabel = view.$(
         '[data-testid="chips"] [data-happy-desktop-ui="context-chips-label"]',
     );
     expect(
         chipsLabel.computedStyles(["color", "font-size", "font-weight", "text-transform"]),
     ).toEqual({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "font-size": "10px",
         "font-weight": "700",
         "text-transform": "uppercase",
@@ -1152,7 +1152,7 @@ it("holds ContextChips and MentionPicker geometry and colors", async () => {
     ).toEqual({
         "background-color": "rgb(255, 255, 255)",
         "border-radius": "16px",
-        "border-top-color": "rgb(234, 234, 234)",
+        "border-top-color": "rgb(230, 230, 230)",
         "border-top-width": "1px",
         "box-sizing": "border-box",
         padding: "6px",
@@ -1166,7 +1166,7 @@ it("holds ContextChips and MentionPicker geometry and colors", async () => {
     const header = view.$('[data-testid="picker"] [data-happy-desktop-ui="mention-picker-header"]');
     expect(header.bounds().height).toBe(24);
     expect(header.computedStyles(["color", "font-size", "font-weight", "text-transform"])).toEqual({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "font-size": "13px",
         "font-weight": "400",
         "text-transform": "none",
@@ -1226,7 +1226,7 @@ it("holds ContextChips and MentionPicker geometry and colors", async () => {
         },
         text: "Codex",
     });
-    expect(name.computedStyle("color")).toBe("rgb(0, 0, 0)");
+    expect(name.computedStyle("color")).toBe("rgb(26, 26, 26)");
     expect(name.bounds().height).toBe(16);
     // Name ink, measured as true paint through the static meta box (its line
     // box spans meta 0..16, center 8): word ink is asymmetric (cap-topped, no
@@ -1254,7 +1254,7 @@ it("holds ContextChips and MentionPicker geometry and colors", async () => {
         '[data-testid="picker"] [data-happy-desktop-ui="mention-picker-row"][data-active]',
     );
     expect(activeRow.element.getAttribute("data-mention-id")).toBe("claude");
-    expect(activeRow.computedStyle("background-color")).toBe("rgb(234, 234, 234)");
+    expect(activeRow.computedStyle("background-color")).toBe("rgb(238, 238, 238)");
     expect(
         view
             .$('[data-testid="picker"] [data-happy-desktop-ui="mention-picker-row"]')
@@ -1266,7 +1266,7 @@ it("holds ContextChips and MentionPicker geometry and colors", async () => {
         '[data-testid="picker"] [data-mention-id="codex"] [data-happy-desktop-ui="badge"]',
     );
     expect(readyBadge.computedStyles(["background-color", "color", "height"])).toEqual({
-        "background-color": "rgb(248, 248, 248)",
+        "background-color": "rgb(243, 243, 243)",
         color: "rgb(52, 199, 89)",
         height: "18px",
     });
@@ -1291,7 +1291,7 @@ it("holds ContextChips and MentionPicker geometry and colors", async () => {
     expect(
         description.computedStyles(["color", "overflow-x", "text-overflow", "white-space"]),
     ).toEqual({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "overflow-x": "hidden",
         "text-overflow": "ellipsis",
         "white-space": "nowrap",

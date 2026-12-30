@@ -643,16 +643,16 @@ it("holds Badge family geometry, colors, and behavior", async () => {
             color: string;
         }
     > = {
-        neutral: { background: "rgb(245, 245, 245)", color: "rgb(73, 69, 79)" },
-        accent: { background: "rgb(234, 234, 234)", color: "rgb(43, 172, 204)" },
+        neutral: { background: "rgb(245, 245, 245)", color: "rgb(80, 80, 80)" },
+        accent: { background: "rgb(238, 238, 238)", color: "rgb(0, 102, 214)" },
         success: {
-            background: "rgb(248, 248, 248)",
+            background: "rgb(243, 243, 243)",
             color: "rgb(52, 199, 89)",
         },
         warning: { background: "rgb(255, 248, 240)", color: "rgb(255, 149, 0)" },
         danger: { background: "rgb(255, 240, 240)", color: "rgb(255, 59, 48)" },
-        info: { background: "rgb(248, 248, 248)", color: "rgb(0, 122, 255)" },
-        outline: { background: "rgba(0, 0, 0, 0)", color: "rgb(73, 69, 79)" },
+        info: { background: "rgb(243, 243, 243)", color: "rgb(0, 102, 214)" },
+        outline: { background: "rgba(0, 0, 0, 0)", color: "rgb(80, 80, 80)" },
     };
     for (const variant of BADGE_VARIANTS) {
         const badge = view.$(`.g-${variant}`);
@@ -699,7 +699,7 @@ it("holds Badge family geometry, colors, and behavior", async () => {
         ).toBe("-0.6px");
     }
     expect(view.$(".g-outline").computedStyles(["border-top-color", "border-top-width"])).toEqual({
-        "border-top-color": "rgb(234, 234, 234)",
+        "border-top-color": "rgb(230, 230, 230)",
         "border-top-width": "1px",
     });
     expect(view.$(".g-default").element.getAttribute("data-variant")).toBe("neutral");
@@ -740,9 +740,9 @@ it("holds Badge family geometry, colors, and behavior", async () => {
             ]),
             id,
         ).toEqual({
-            "background-color": tone === "accent" ? "rgb(0, 0, 0)" : "rgb(245, 245, 245)",
+            "background-color": tone === "accent" ? "rgb(26, 26, 26)" : "rgb(245, 245, 245)",
             "border-radius": "999px",
-            color: tone === "accent" ? "rgb(255, 255, 255)" : "rgb(73, 69, 79)",
+            color: tone === "accent" ? "rgb(255, 255, 255)" : "rgb(80, 80, 80)",
             "font-family": mono,
             "font-size": "10.8px",
             "font-weight": "700",
@@ -775,7 +775,7 @@ it("holds Badge family geometry, colors, and behavior", async () => {
     ).toEqual({
         "background-color": "rgb(245, 245, 245)",
         "border-radius": "999px",
-        "border-top-color": "rgb(234, 234, 234)",
+        "border-top-color": "rgb(230, 230, 230)",
         "border-top-width": "1px",
         cursor: "pointer",
     });
@@ -791,7 +791,7 @@ it("holds Badge family geometry, colors, and behavior", async () => {
                 "line-height",
             ]),
     ).toEqual({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "font-family": mono,
         "font-size": "11px",
         "font-weight": "700",
@@ -813,14 +813,14 @@ it("holds Badge family geometry, colors, and behavior", async () => {
     const active = view.$(".g-chip-active");
     expect(active.element.getAttribute("aria-pressed")).toBe("true");
     expect(active.computedStyles(["background-color", "border-top-color"])).toEqual({
-        "background-color": "rgb(234, 234, 234)",
-        "border-top-color": "rgb(43, 172, 204)",
+        "background-color": "rgb(238, 238, 238)",
+        "border-top-color": "rgb(0, 102, 214)",
     });
     expect(
         view
             .$('.g-chip-active [data-happy-desktop-ui="reaction-chip-count"]')
             .computedStyle("color"),
-    ).toBe("rgb(43, 172, 204)");
+    ).toBe("rgb(0, 102, 214)");
     /* KeyCap: 18px mono hint. */
     for (const id of ["g-cap-short", "g-cap-long"]) {
         const cap = view.$(`.${id}`);
@@ -839,7 +839,7 @@ it("holds Badge family geometry, colors, and behavior", async () => {
         ).toEqual({
             "background-color": "rgb(245, 245, 245)",
             "border-radius": "4px",
-            color: "rgb(73, 69, 79)",
+            color: "rgb(80, 80, 80)",
             "font-family": mono,
             "font-size": "10.8px",
             "font-weight": "500",

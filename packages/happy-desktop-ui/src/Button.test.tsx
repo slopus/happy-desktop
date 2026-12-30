@@ -59,14 +59,14 @@ const variantStyles: Record<
         color: "rgb(255, 255, 255)",
     },
     secondary: {
-        background: "rgb(248, 248, 248)",
-        borderColor: "rgb(234, 234, 234)",
-        color: "rgb(0, 0, 0)",
+        background: "rgb(243, 243, 243)",
+        borderColor: "rgb(230, 230, 230)",
+        color: "rgb(26, 26, 26)",
     },
     ghost: {
         background: "rgba(0, 0, 0, 0)",
         borderColor: "rgba(0, 0, 0, 0)",
-        color: "rgb(102, 102, 102)",
+        color: "rgb(95, 95, 95)",
     },
     danger: {
         background: "rgb(255, 240, 240)",

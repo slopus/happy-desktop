@@ -79,7 +79,7 @@ it("holds panel EmptyState geometry, medallion centering, and typography", async
     ).toEqual({
         "align-items": "center",
         "box-sizing": "border-box",
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         display: "flex",
         "flex-direction": "column",
         "justify-content": "center",
@@ -108,10 +108,10 @@ it("holds panel EmptyState geometry, medallion centering, and typography", async
     ).toEqual({
         "background-color": "rgb(245, 245, 245)",
         "border-radius": "10px",
-        "border-top-color": "rgb(234, 234, 234)",
+        "border-top-color": "rgb(230, 230, 230)",
         "border-top-width": "1px",
         "box-sizing": "border-box",
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
     });
 
     /* Icon box centered in the medallion by integer inset (48 → 20 → 14). */
@@ -123,7 +123,7 @@ it("holds panel EmptyState geometry, medallion centering, and typography", async
     expect(icon.bounds().x - media.bounds().x, "icon box left inset").toBe(14);
     expect(icon.bounds().y - media.bounds().y, "icon box top inset").toBe(14);
     /* The font glyph paints in `currentColor`, inherited from the medallion. */
-    expect(icon.computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(icon.computedStyle("color")).toBe("rgb(80, 80, 80)");
     expect(
         (await icon.visibleMetrics()).pixelCount,
         "panel medallion glyph paints",
@@ -148,7 +148,7 @@ it("holds panel EmptyState geometry, medallion centering, and typography", async
         },
         text: "No messages yet",
     });
-    expect(title.computedStyle("color")).toBe("rgb(0, 0, 0)");
+    expect(title.computedStyle("color")).toBe("rgb(26, 26, 26)");
     expect(symmetry(title, root), "title horizontal centering").toBeLessThanOrEqual(0.5);
     expect((await title.visibleMetrics()).pixelCount, "title paints").toBeGreaterThan(0);
 
@@ -165,7 +165,7 @@ it("holds panel EmptyState geometry, medallion centering, and typography", async
     expect(description.textMetrics()).toMatchObject({
         font: { lineHeight: 18, size: 13, weight: "400" },
     });
-    expect(description.computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(description.computedStyle("color")).toBe("rgb(80, 80, 80)");
     expect(description.computedStyle("max-width")).toBe("320px");
     expect(symmetry(description, root), "description horizontal centering").toBeLessThanOrEqual(
         0.5,
@@ -188,8 +188,8 @@ it("holds panel EmptyState geometry, medallion centering, and typography", async
     expect(button.element.tagName).toBe("BUTTON");
     expect(button.height()).toBe(36);
     expect(button.computedStyles(["background-color", "color"])).toEqual({
-        "background-color": "rgb(248, 248, 248)",
-        color: "rgb(0, 0, 0)",
+        "background-color": "rgb(243, 243, 243)",
+        color: "rgb(26, 26, 26)",
     });
     /* Measure the label part: the button's first text node is now the icon
        font's glyph character, which sits in a flex box with no baseline. */
@@ -331,7 +331,7 @@ it("holds inline EmptyState sizing, rhythm, and action variants", async () => {
         font: { lineHeight: 18, size: 14, weight: "700" },
         text: "No subchannels",
     });
-    expect(title.computedStyle("color")).toBe("rgb(0, 0, 0)");
+    expect(title.computedStyle("color")).toBe("rgb(26, 26, 26)");
     expect(symmetry(title, root), "inline title centering").toBeLessThanOrEqual(0.5);
 
     const description = view.$(

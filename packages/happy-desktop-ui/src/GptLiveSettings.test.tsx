@@ -54,7 +54,7 @@ it("renders the default-off opt-in and preserves switch identity and focus when 
     const label = view.$('[data-happy-desktop-ui="form-row-label"]');
     expect(label.computedStyle("font-size")).toBe("13px");
     expect(label.computedStyle("line-height")).toBe("20px");
-    expect(label.computedStyle("color")).toBe("rgb(0, 0, 0)");
+    expect(label.computedStyle("color")).toBe("rgb(26, 26, 26)");
     const ink = await label.visibleMetrics();
     expect(ink.pixelCount).toBeGreaterThan(0);
     expect(ink.bounds.x).toBeGreaterThanOrEqual(0);

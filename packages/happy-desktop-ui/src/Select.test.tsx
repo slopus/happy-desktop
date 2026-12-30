@@ -166,7 +166,7 @@ it("holds Select geometry, tokens, typography, chevron centering, and value cent
             "align-items": "center",
             "background-color": "rgb(245, 245, 245)",
             "border-radius": "6px",
-            "border-top-color": "rgb(234, 234, 234)",
+            "border-top-color": "rgb(230, 230, 230)",
             "border-top-width": "1px",
             "box-sizing": "border-box",
             display: "flex",
@@ -222,7 +222,7 @@ it("holds Select geometry, tokens, typography, chevron centering, and value cent
             ]),
             id,
         ).toEqual({
-            color: "rgb(0, 0, 0)",
+            color: "rgb(26, 26, 26)",
             "font-family": fontFamily,
             "font-size": `${spec.fontSize}px`,
             "font-weight": "500",
@@ -288,7 +288,7 @@ it("holds Select geometry, tokens, typography, chevron centering, and value cent
             ),
             `${id} chevron box vertical centering`,
         ).toBeLessThanOrEqual(0.1);
-        expect(chevronBox.computedStyle("color"), `${id} chevron color`).toBe("rgb(153, 153, 153)");
+        expect(chevronBox.computedStyle("color"), `${id} chevron color`).toBe("rgb(115, 115, 115)");
 
         /* The chevron-down glyph is painted by the icon font, which centers it in
          * the icon box measured above; the Select only owns that box, so the ink
@@ -300,7 +300,7 @@ it("holds Select geometry, tokens, typography, chevron centering, and value cent
             label.computedStyles(["color", "display", "font-size", "font-weight", "line-height"]),
             id,
         ).toEqual({
-            color: "rgb(73, 69, 79)",
+            color: "rgb(80, 80, 80)",
             display: "block",
             "font-size": "12px",
             "font-weight": "600",
@@ -406,7 +406,7 @@ it("holds Select placeholder, error, disabled, focus, truncation, and fullWidth 
     );
     expect(placeholderRoot.element.getAttribute("data-placeholder")).toBe("");
     expect(placeholderValue.textMetrics().text).toBe("Select a role…");
-    expect(placeholderValue.computedStyle("color"), "placeholder color").toBe("rgb(153, 153, 153)");
+    expect(placeholderValue.computedStyle("color"), "placeholder color").toBe("rgb(115, 115, 115)");
     expect((placeholderSelect.element as HTMLSelectElement).value).toBe("");
     expect((await placeholderValue.visibleMetrics()).pixelCount, "placeholder ink").toBeGreaterThan(
         0,
@@ -440,7 +440,7 @@ it("holds Select placeholder, error, disabled, focus, truncation, and fullWidth 
 
     /* ---- Hint: muted message, hooked as select-hint ----------------- */
     const hint = view.$('[data-testid="sel-hint"] [data-happy-desktop-ui="select-hint"]');
-    expect(hint.computedStyle("color"), "hint color").toBe("rgb(73, 69, 79)");
+    expect(hint.computedStyle("color"), "hint color").toBe("rgb(80, 80, 80)");
     expect(hint.textMetrics().text).toBe("Applied to every new message");
 
     /* ---- Disabled: dimmed, still a real disabled control ------------ */
@@ -472,8 +472,8 @@ it("holds Select placeholder, error, disabled, focus, truncation, and fullWidth 
         ]),
         "focus ring",
     ).toEqual({
-        "border-top-color": "rgb(234, 234, 234)",
-        "outline-color": "rgb(0, 122, 255)",
+        "border-top-color": "rgb(230, 230, 230)",
+        "outline-color": "rgb(0, 102, 214)",
         "outline-offset": "1px",
         "outline-style": "solid",
         "outline-width": "2px",

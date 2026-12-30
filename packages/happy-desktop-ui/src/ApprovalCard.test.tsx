@@ -165,7 +165,7 @@ it("holds pending ApprovalCard geometry, typography, and interactions", async ()
     expect(agentMetrics.text).toBe("Codex");
     expect(agentMetrics.font.size).toBe(12);
     expect(agentMetrics.font.weight).toBe("600");
-    expect(agentName.computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(agentName.computedStyle("color")).toBe("rgb(80, 80, 80)");
     /* 16px line box centered on the 26px header lane: symmetric by geometry. */
     expect(layoutTop(agentName, header)).toBe(5);
     /* "Codex" is a word label (cap + ascender ink); vertical centroid only. */
@@ -189,7 +189,7 @@ it("holds pending ApprovalCard geometry, typography, and interactions", async ()
     expect(titleMetrics.font.weight).toBe("700");
     expect(titleMetrics.font.lineHeight).toBe(20);
     expect(titleMetrics.ink.width).toBeGreaterThan(0);
-    expect(title.computedStyle("color")).toBe("rgb(0, 0, 0)");
+    expect(title.computedStyle("color")).toBe("rgb(26, 26, 26)");
     expect((await title.visibleMetrics()).pixelCount).toBeGreaterThan(0);
 
     const reason = view.$(
@@ -198,7 +198,7 @@ it("holds pending ApprovalCard geometry, typography, and interactions", async ()
     expect(reason.bounds().y - card.bounds().y).toBe(73);
     expect(reason.textMetrics().font.size).toBe(13);
     expect(reason.textMetrics().font.lineHeight).toBe(18);
-    expect(reason.computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(reason.computedStyle("color")).toBe("rgb(80, 80, 80)");
     expect((await reason.visibleMetrics()).pixelCount).toBeGreaterThan(0);
 
     const action = view.$(
@@ -219,10 +219,10 @@ it("holds pending ApprovalCard geometry, typography, and interactions", async ()
             "white-space",
         ]),
     ).toEqual({
-        "background-color": "rgb(246, 248, 250)",
+        "background-color": "rgb(243, 243, 243)",
         "border-radius": "6px",
-        "border-top-color": "rgb(234, 234, 234)",
-        color: "rgb(0, 0, 0)",
+        "border-top-color": "rgb(230, 230, 230)",
+        color: "rgb(26, 26, 26)",
         "font-size": "12px",
         "padding-left": "10px",
         "padding-top": "6px",
@@ -265,8 +265,8 @@ it("holds pending ApprovalCard geometry, typography, and interactions", async ()
     /* Engines report the button edge at a subpixel float; 3dp is exact enough. */
     expect(deny.bounds().x - (approve.bounds().x + approve.bounds().width)).toBeCloseTo(8, 3);
     expect(deny.computedStyles(["background-color", "border-top-color"])).toEqual({
-        "background-color": "rgb(248, 248, 248)",
-        "border-top-color": "rgb(234, 234, 234)",
+        "background-color": "rgb(243, 243, 243)",
+        "border-top-color": "rgb(230, 230, 230)",
     });
     expect(deny.textMetrics().text).toBe("Request changes");
     expect((await deny.visibleMetrics()).pixelCount).toBeGreaterThan(0);
@@ -329,7 +329,7 @@ it("holds pending ApprovalCard geometry, typography, and interactions", async ()
     expect(impactLabelMetrics.font.size).toBe(10);
     expect(impactLabelMetrics.font.letterSpacing).toBeCloseTo(0.8, 3);
     expect(impactLabel.computedStyles(["color", "text-transform"])).toEqual({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "text-transform": "uppercase",
     });
     /* Uppercase mono micro-labels: cap-band ink, centered on their 14px line.
@@ -351,7 +351,7 @@ it("holds pending ApprovalCard geometry, typography, and interactions", async ()
         '[data-testid="ac-expanded"] [data-happy-desktop-ui="approval-card-impact"]',
     );
     expect(impact.textMetrics().font.size).toBe(13);
-    expect(impact.computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(impact.computedStyle("color")).toBe("rgb(80, 80, 80)");
     expect((await impact.visibleMetrics()).pixelCount).toBeGreaterThan(0);
 
     const resources = Array.from(
@@ -432,7 +432,7 @@ it("holds resolved ApprovalCard banners, state lines, and optical centering", as
     const approvedCard = view.$('[data-testid="ac-approved"]');
     expect(approvedCard.bounds()).toEqual({ x: 16, y: 16, width: 680, height: 223 });
     /* Resolved cards drop the amber hairline. */
-    expect(approvedCard.computedStyle("border-top-color")).toBe("rgb(234, 234, 234)");
+    expect(approvedCard.computedStyle("border-top-color")).toBe("rgb(230, 230, 230)");
 
     for (const id of ["ac-approved", "ac-denied"] as const) {
         const cardEl = view.$(`[data-testid="${id}"]`);
@@ -479,7 +479,7 @@ it("holds resolved ApprovalCard banners, state lines, and optical centering", as
             view.container.querySelector(`[data-testid="${id}"] [data-happy-desktop-ui="button"]`),
         ).toBeNull();
         const state = view.$(`[data-testid="${id}"] [data-happy-desktop-ui="approval-card-state"]`);
-        expect(state.computedStyle("color")).toBe("rgb(73, 69, 79)");
+        expect(state.computedStyle("color")).toBe("rgb(80, 80, 80)");
         const stateLabel = view.$(
             `[data-testid="${id}"] [data-happy-desktop-ui="approval-card-state-label"]`,
         );
@@ -513,7 +513,7 @@ it("holds resolved ApprovalCard banners, state lines, and optical centering", as
         '[data-testid="ac-approved"] [data-happy-desktop-ui="approval-card-banner"]',
     );
     expect(banner.computedStyles(["background-color", "border-bottom-width", "color"])).toEqual({
-        "background-color": "rgb(248, 248, 248)",
+        "background-color": "rgb(243, 243, 243)",
         "border-bottom-width": "1px",
         color: "rgb(52, 199, 89)",
     });
@@ -522,7 +522,7 @@ it("holds resolved ApprovalCard banners, state lines, and optical centering", as
             .$('[data-testid="ac-approved"] [data-happy-desktop-ui="approval-card-chip"]')
             .computedStyles(["background-color", "color"]),
     ).toEqual({
-        "background-color": "rgb(248, 248, 248)",
+        "background-color": "rgb(243, 243, 243)",
         color: "rgb(52, 199, 89)",
     });
     expect(
@@ -548,7 +548,7 @@ it("holds resolved ApprovalCard banners, state lines, and optical centering", as
         view
             .$('[data-testid="ac-denied"] [data-happy-desktop-ui="approval-card-chip"]')
             .computedStyle("color"),
-    ).toBe("rgb(244, 67, 54)");
+    ).toBe("rgb(217, 45, 32)");
 
     await view.screenshot("ApprovalCard.resolutions.test");
 });

@@ -42,15 +42,15 @@ const toneStyles: Record<
     }
 > = {
     info: {
-        background: "rgb(248, 248, 248)",
-        border: "rgb(0, 122, 255)",
-        icon: "rgb(0, 122, 255)",
+        background: "rgb(243, 243, 243)",
+        border: "rgb(0, 102, 214)",
+        icon: "rgb(0, 102, 214)",
         iconName: "spark",
         title: "Heads up",
         message: "Retention policy updated.",
     },
     success: {
-        background: "rgb(248, 248, 248)",
+        background: "rgb(243, 243, 243)",
         border: "rgb(52, 199, 89)",
         icon: "rgb(52, 199, 89)",
         iconName: "check-circle",
@@ -74,9 +74,9 @@ const toneStyles: Record<
         message: "Two webhooks retried.",
     },
     neutral: {
-        background: "rgb(248, 248, 248)",
-        border: "rgb(234, 234, 234)",
-        icon: "rgb(73, 69, 79)",
+        background: "rgb(243, 243, 243)",
+        border: "rgb(230, 230, 230)",
+        icon: "rgb(80, 80, 80)",
         iconName: "eye",
         title: "Read receipts",
         message: "Receipts are on.",
@@ -171,7 +171,7 @@ it("holds Banner tone tokens, geometry, typography, and leading-icon slots", asy
             weight: "600",
         });
         expect(titleMetrics.text, `${tone} title text`).toBe(spec.title);
-        expect(title.computedStyle("color"), `${tone} title color`).toBe("rgb(0, 0, 0)");
+        expect(title.computedStyle("color"), `${tone} title color`).toBe("rgb(26, 26, 26)");
         const messageMetrics = message.textMetrics();
         expect(messageMetrics.font, `${tone} message font`).toMatchObject({
             family: fontFamily,
@@ -180,7 +180,7 @@ it("holds Banner tone tokens, geometry, typography, and leading-icon slots", asy
             weight: "400",
         });
         expect(messageMetrics.text, `${tone} message text`).toBe(spec.message);
-        expect(message.computedStyle("color"), `${tone} message color`).toBe("rgb(73, 69, 79)");
+        expect(message.computedStyle("color"), `${tone} message color`).toBe("rgb(80, 80, 80)");
         // Message stacks directly under the title: 18px line box + 4px column gap.
         expect(message.bounds().y - title.bounds().y, `${tone} title/message stack`).toBe(22);
         expect((await title.visibleMetrics()).pixelCount, `${tone} title ink`).toBeGreaterThan(0);
@@ -207,7 +207,7 @@ it("holds Banner tone tokens, geometry, typography, and leading-icon slots", asy
     expect(dismiss.computedStyles(["background-color", "border-radius", "color"])).toEqual({
         "background-color": "rgba(0, 0, 0, 0)",
         "border-radius": "6px",
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
     });
     const dismissGlyph = view.$(
         '[data-testid="tone-info"] [data-happy-desktop-ui="banner-dismiss"] [data-happy-desktop-ui="icon"]',

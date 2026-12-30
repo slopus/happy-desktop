@@ -211,7 +211,7 @@ it("renders each tool presentation and status with the correct dot tone", async 
         view
             .$('[data-testid="failed"] [data-happy-desktop-ui="agent-activity-dot"]')
             .computedStyle("background-color"),
-    ).toBe("rgb(73, 69, 79)");
+    ).toBe("rgb(80, 80, 80)");
     expect(
         view
             .$('[data-testid="failed"] [data-happy-desktop-ui="agent-activity-verb"]')

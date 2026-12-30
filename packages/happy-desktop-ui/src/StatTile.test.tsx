@@ -58,8 +58,8 @@ async function paints(part: RenderedElement<Element>, name: string) {
 
 const trendColors = {
     up: "rgb(52, 199, 89)",
-    down: "rgb(244, 67, 54)",
-    flat: "rgb(73, 69, 79)",
+    down: "rgb(217, 45, 32)",
+    flat: "rgb(80, 80, 80)",
 } as const;
 
 it("holds StatTile card geometry, typography, and trend deltas", async () => {
@@ -134,7 +134,7 @@ it("holds StatTile card geometry, typography, and trend deltas", async () => {
     ).toEqual({
         "background-color": "rgb(255, 255, 255)",
         "border-radius": "10px",
-        "border-top-color": "rgb(234, 234, 234)",
+        "border-top-color": "rgb(230, 230, 230)",
         "border-top-width": "1px",
         "box-sizing": "border-box",
         display: "flex",
@@ -160,7 +160,7 @@ it("holds StatTile card geometry, typography, and trend deltas", async () => {
     /* ---- Label: muted, vertically centered in the 28px header ------------ */
 
     const label = view.$('[data-testid="st-full"] [data-happy-desktop-ui="stat-tile-label"]');
-    expect(label.computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(label.computedStyle("color")).toBe("rgb(80, 80, 80)");
     expect(label.textMetrics()).toMatchObject({
         font: {
             family: "happy Figtree, system-ui, sans-serif",
@@ -181,9 +181,9 @@ it("holds StatTile card geometry, typography, and trend deltas", async () => {
     expect(chip.bounds()).toMatchObject({ width: 28, height: 28 });
     expect(chip.offsets()).toMatchObject({ top: 0, right: 0, bottom: 0 }); /* pinned top-right */
     expect(chip.computedStyles(["background-color", "border-radius", "color"])).toEqual({
-        "background-color": "rgb(234, 234, 234)",
+        "background-color": "rgb(238, 238, 238)",
         "border-radius": "6px",
-        color: "rgb(43, 172, 204)",
+        color: "rgb(0, 102, 214)",
     });
     const chipIcon = view.$(
         '[data-testid="st-full"] [data-happy-desktop-ui="stat-tile-icon"] [data-happy-desktop-ui="icon"]',
@@ -194,7 +194,7 @@ it("holds StatTile card geometry, typography, and trend deltas", async () => {
 
     /* ---- Value: 28px tabular, solid text colour, unclipped, left-flush --- */
 
-    expect(value.computedStyle("color")).toBe("rgb(0, 0, 0)");
+    expect(value.computedStyle("color")).toBe("rgb(26, 26, 26)");
     const valueVariant = value.computedStyle("font-variant-numeric");
     expect(valueVariant, "value tabular-nums").toContain("tabular-nums");
     expect(valueVariant, "value lining-nums").toContain("lining-nums");
@@ -238,7 +238,7 @@ it("holds StatTile card geometry, typography, and trend deltas", async () => {
     await paints(deltaValue, "delta value");
 
     const hint = view.$('[data-testid="st-full"] [data-happy-desktop-ui="stat-tile-hint"]');
-    expect(hint.computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(hint.computedStyle("color")).toBe("rgb(80, 80, 80)");
     expect(hint.textMetrics()).toMatchObject({
         font: { lineHeight: 16, size: 12, weight: "500" },
         text: "vs last week",
@@ -331,9 +331,9 @@ it("holds StatTile tones and content states", async () => {
     /* ---- Tones: chip fill + glyph colour per tone ------------------------ */
 
     const toneChips: Record<string, { background: string; color: string }> = {
-        neutral: { background: "rgb(245, 245, 245)", color: "rgb(73, 69, 79)" },
-        accent: { background: "rgb(234, 234, 234)", color: "rgb(43, 172, 204)" },
-        success: { background: "rgb(248, 248, 248)", color: "rgb(52, 199, 89)" },
+        neutral: { background: "rgb(250, 250, 250)", color: "rgb(80, 80, 80)" },
+        accent: { background: "rgb(238, 238, 238)", color: "rgb(0, 102, 214)" },
+        success: { background: "rgb(243, 243, 243)", color: "rgb(52, 199, 89)" },
         warning: { background: "rgb(255, 248, 240)", color: "rgb(255, 149, 0)" },
         danger: { background: "rgb(255, 240, 240)", color: "rgb(255, 59, 48)" },
     };

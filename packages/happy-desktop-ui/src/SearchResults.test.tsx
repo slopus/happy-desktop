@@ -112,12 +112,12 @@ it("holds SearchResults geometry, group headers, row layouts, highlight, and opt
             "padding",
         ]),
     ).toEqual({
-        "background-color": "rgb(240, 240, 242)",
+        "background-color": "rgb(243, 243, 243)",
         "border-radius": "10px",
-        "border-top-color": "rgb(234, 234, 234)",
+        "border-top-color": "rgb(230, 230, 230)",
         "border-top-width": "1px",
         "box-sizing": "border-box",
-        color: "rgb(0, 0, 0)",
+        color: "rgb(26, 26, 26)",
         display: "block",
         padding: "6px",
     });
@@ -164,7 +164,7 @@ it("holds SearchResults geometry, group headers, row layouts, highlight, and opt
         expect(
             label.computedStyles(["color", "text-transform"]),
             `${spec.type} label color`,
-        ).toEqual({ color: "rgb(73, 69, 79)", "text-transform": "uppercase" });
+        ).toEqual({ color: "rgb(80, 80, 80)", "text-transform": "uppercase" });
         /* 11px label line box (16px) centered in the 28px head: (28-16)/2 = 6. */
         expect(label.offsets().top, `${spec.type} label box top`).toBe(6);
         expect(label.offsets().bottom, `${spec.type} label box bottom`).toBe(6);
@@ -183,7 +183,7 @@ it("holds SearchResults geometry, group headers, row layouts, highlight, and opt
             size: 11,
             weight: "500",
         });
-        expect(count.computedStyle("color"), `${spec.type} count color`).toBe("rgb(73, 69, 79)");
+        expect(count.computedStyle("color"), `${spec.type} count color`).toBe("rgb(80, 80, 80)");
         expect(count.offsets().right, `${spec.type} count trailing offset`).toBe(10);
         await paints(count, `${spec.type} count`);
     }
@@ -232,9 +232,9 @@ it("holds SearchResults geometry, group headers, row layouts, highlight, and opt
             glyph.computedStyles(["background-color", "border-radius", "color"]),
             `${id} glyph tokens`,
         ).toEqual({
-            "background-color": "rgb(245, 245, 245)",
+            "background-color": "rgb(250, 250, 250)",
             "border-radius": "999px",
-            color: "rgb(73, 69, 79)",
+            color: "rgb(80, 80, 80)",
         });
 
         const icon = q(
@@ -285,7 +285,7 @@ it("holds SearchResults geometry, group headers, row layouts, highlight, and opt
             weight: "500",
             lineHeight: 20,
         });
-        expect(title.computedStyle("color"), `${id} title color`).toBe("rgb(0, 0, 0)");
+        expect(title.computedStyle("color"), `${id} title color`).toBe("rgb(26, 26, 26)");
         expect(title.offsets().left, `${id} title left`).toBe(0);
         await paints(title, `${id} title`);
         /* Every row title shares one real line-box baseline (same font/size in a
@@ -304,7 +304,7 @@ it("holds SearchResults geometry, group headers, row layouts, highlight, and opt
             weight: "400",
             lineHeight: 16,
         });
-        expect(meta.computedStyle("color"), `${id} meta color`).toBe("rgb(73, 69, 79)");
+        expect(meta.computedStyle("color"), `${id} meta color`).toBe("rgb(80, 80, 80)");
         await paints(meta, `${id} meta`);
     }
 
@@ -321,8 +321,8 @@ it("holds SearchResults geometry, group headers, row layouts, highlight, and opt
         mark.computedStyles(["background-color", "color", "font-weight"]),
         "mark tokens",
     ).toEqual({
-        "background-color": "rgb(234, 234, 234)",
-        color: "rgb(43, 172, 204)",
+        "background-color": "rgb(238, 238, 238)",
+        color: "rgb(0, 102, 214)",
         "font-weight": "600",
     });
     await paints(mark, "launch-week mark");
@@ -408,7 +408,7 @@ it("renders the empty state and rich message snippets", async () => {
     /* ---- Empty state ----------------------------------------------------- */
 
     const emptyCard = view.$('[data-testid="empty"]');
-    expect(emptyCard.computedStyle("background-color")).toBe("rgb(240, 240, 242)");
+    expect(emptyCard.computedStyle("background-color")).toBe("rgb(243, 243, 243)");
     const emptyLabel = view.$(
         '[data-testid="empty"] [data-happy-desktop-ui="search-results-empty-label"]',
     );
@@ -418,7 +418,7 @@ it("renders the empty state and rich message snippets", async () => {
         size: 13,
         weight: "500",
     });
-    expect(emptyLabel.computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(emptyLabel.computedStyle("color")).toBe("rgb(80, 80, 80)");
     await paints(emptyLabel, "empty label");
     const emptyIcon = view.$(
         '[data-testid="empty"] [data-happy-desktop-ui="search-results-empty-icon"]',
@@ -453,7 +453,7 @@ it("renders the empty state and rich message snippets", async () => {
 
     const mention = view.$('[data-testid="rich"] [data-happy-desktop-ui="search-results-mention"]');
     expect(mention.element.textContent).toBe("@maya");
-    expect(mention.computedStyle("color")).toBe("rgb(43, 172, 204)");
+    expect(mention.computedStyle("color")).toBe("rgb(0, 102, 214)");
     await paints(mention, "rich mention");
 
     const code = view.$('[data-testid="rich"] [data-happy-desktop-ui="search-results-code"]');
@@ -463,13 +463,13 @@ it("renders the empty state and rich message snippets", async () => {
 
     const link = view.$('[data-testid="rich"] [data-happy-desktop-ui="search-results-link"]');
     expect(link.element.textContent).toBe("run");
-    expect(link.computedStyle("color")).toBe("rgb(43, 172, 204)");
+    expect(link.computedStyle("color")).toBe("rgb(0, 102, 214)");
     await paints(link, "rich link");
 
     /* The plain-text "launch" segment (not the mention) is highlighted. */
     const richMark = view.$('[data-testid="rich"] [data-happy-desktop-ui="search-results-mark"]');
     expect(richMark.element.textContent).toBe("launch");
-    expect(richMark.computedStyle("background-color")).toBe("rgb(234, 234, 234)");
+    expect(richMark.computedStyle("background-color")).toBe("rgb(238, 238, 238)");
     await paints(richMark, "rich mark");
 
     window.scrollTo(0, 0);

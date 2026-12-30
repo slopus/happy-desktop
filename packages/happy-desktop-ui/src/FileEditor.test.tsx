@@ -106,14 +106,14 @@ it("holds FileEditor path row, code body, and tab-owned dirty affordances", asyn
     expect(nameMetrics.font.family).toBe(fontUi);
     expect(nameMetrics.font.size).toBe(12);
     expect(nameMetrics.font.weight).toBe("400");
-    expect(name.computedStyle("color")).toBe("rgb(0, 0, 0)");
+    expect(name.computedStyle("color")).toBe("rgb(26, 26, 26)");
 
     const directory = view.$(
         '[data-testid="clean"] [data-happy-desktop-ui="file-path-label-directory"]',
     );
     expect(directory.element.textContent).toBe("src/");
     expect(directory.textMetrics().font.family).toBe(fontUi);
-    expect(directory.computedStyle("color")).toBe("rgb(0, 0, 0)");
+    expect(directory.computedStyle("color")).toBe("rgb(26, 26, 26)");
 
     /* ---- Code body: monospace ink on the code surface ------------------- */
 

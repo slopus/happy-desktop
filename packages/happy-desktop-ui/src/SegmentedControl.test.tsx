@@ -24,7 +24,7 @@ const sizeSpec = {
 } as const;
 
 /** The track and the raised choice, in the light theme. */
-const TRACK = "rgb(234, 234, 234)";
+const TRACK = "rgb(238, 238, 238)";
 const RAISED = "rgb(255, 255, 255)";
 const RAISED_EDGE = "rgba(0, 0, 0, 0.1)";
 
@@ -171,9 +171,9 @@ it("holds SegmentedControl dimensions, layout, colors, and one-layer selection",
         const inactiveLabel = view.$(
             `[data-testid="${id}"] [data-value="day"] [data-happy-desktop-ui="segmented-control-label"]`,
         );
-        expect(activeLabel.computedStyle("color"), `${id} active color`).toBe("rgb(0, 0, 0)");
+        expect(activeLabel.computedStyle("color"), `${id} active color`).toBe("rgb(26, 26, 26)");
         expect(inactiveLabel.computedStyle("color"), `${id} inactive color`).toBe(
-            "rgb(73, 69, 79)",
+            "rgb(80, 80, 80)",
         );
 
         // Label typography contract.
@@ -352,7 +352,7 @@ it("holds SegmentedControl icon segments, selection sweep, fullWidth, and disabl
         const selectedLabel = view.$(
             `[data-testid="${id}"] [data-value="${SWEEP[index]!.value}"] [data-happy-desktop-ui="segmented-control-label"]`,
         );
-        expect(selectedLabel.computedStyle("color"), `${id} active color`).toBe("rgb(0, 0, 0)");
+        expect(selectedLabel.computedStyle("color"), `${id} active color`).toBe("rgb(26, 26, 26)");
         for (let other = 0; other < SWEEP.length; other += 1) {
             if (other === index) continue;
             const otherLabel = view.$(
@@ -365,7 +365,7 @@ it("holds SegmentedControl icon segments, selection sweep, fullWidth, and disabl
                 `${id} inactive ${other} fill`,
             ).toBe("rgba(0, 0, 0, 0)");
             expect(otherLabel.computedStyle("color"), `${id} inactive ${other}`).toBe(
-                "rgb(73, 69, 79)",
+                "rgb(80, 80, 80)",
             );
         }
     }

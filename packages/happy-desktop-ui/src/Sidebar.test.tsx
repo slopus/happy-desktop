@@ -306,7 +306,7 @@ it("holds Sidebar geometry, row treatments, and optical alignment", async () => 
             "width",
         ]),
     ).toEqual({
-        "background-color": "rgb(245, 245, 245)",
+        "background-color": "rgb(250, 250, 250)",
         "border-right-width": "0px",
         "box-sizing": "border-box",
         display: "flex",
@@ -333,7 +333,7 @@ it("holds Sidebar geometry, row treatments, and optical alignment", async () => 
     expect(titleMetrics.font.weight).toBe("800");
     expect(titleMetrics.font.lineHeight).toBe(20);
     expect(titleMetrics.font.letterSpacing).toBeCloseTo(-0.15, 3);
-    expect(title.computedStyle("color")).toBe("rgb(102, 102, 102)");
+    expect(title.computedStyle("color")).toBe("rgb(95, 95, 95)");
 
     /*
      * Heading block (title + subtitle ink together) is optically centered in
@@ -356,13 +356,13 @@ it("holds Sidebar geometry, row treatments, and optical alignment", async () => 
     expect((await title.visibleMetrics()).pixelCount).toBeGreaterThan(0);
     const chevron = view.$('[data-testid="full"] .happy-sidebar__title-chevron');
     expect(chevron.bounds().width).toBe(14);
-    expect(chevron.computedStyle("color")).toBe("rgb(102, 102, 102)");
+    expect(chevron.computedStyle("color")).toBe("rgb(95, 95, 95)");
     expect((await chevron.visibleMetrics()).pixelCount).toBeGreaterThan(0);
 
     const subtitle = view.$('[data-testid="full"] [data-happy-desktop-ui="sidebar-subtitle"]');
     expect(subtitle.textMetrics().font.size).toBe(11);
     expect(subtitle.textMetrics().font.lineHeight).toBe(14);
-    expect(subtitle.computedStyle("color")).toBe("rgb(102, 102, 102)");
+    expect(subtitle.computedStyle("color")).toBe("rgb(95, 95, 95)");
     expect((await subtitle.visibleMetrics()).pixelCount).toBeGreaterThan(0);
 
     const compose = view.$('[data-testid="full"] .happy-sidebar__compose');
@@ -455,7 +455,7 @@ it("holds Sidebar geometry, row treatments, and optical alignment", async () => 
     expect(headMetrics.font.lineHeight).toBe(24);
     expect(headMetrics.font.letterSpacing).toBeCloseTo(0.88, 3);
     expect(headLabel.computedStyles(["color", "text-transform"])).toEqual({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "text-transform": "uppercase",
     });
 
@@ -495,9 +495,9 @@ it("holds Sidebar geometry, row treatments, and optical alignment", async () => 
     expect(
         active.computedStyles(["background-color", "border-radius", "color", "padding-left"]),
     ).toEqual({
-        "background-color": "rgb(234, 234, 234)",
+        "background-color": "rgb(238, 238, 238)",
         "border-radius": "6px",
-        color: "rgb(0, 0, 0)",
+        color: "rgb(26, 26, 26)",
         "padding-left": "6px",
     });
     const activeLabel = view.$(
@@ -509,7 +509,7 @@ it("holds Sidebar geometry, row treatments, and optical alignment", async () => 
     expect(inactive.element.getAttribute("aria-current")).toBeNull();
     expect(inactive.computedStyles(["background-color", "color"])).toEqual({
         "background-color": "rgba(0, 0, 0, 0)",
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
     });
     const inactiveLabel = view.$(
         '[data-testid="full"] [data-item-id="launch-week"] [data-happy-desktop-ui="sidebar-item-label"]',
@@ -525,7 +525,7 @@ it("holds Sidebar geometry, row treatments, and optical alignment", async () => 
         '[data-testid="full"] [data-item-id="eng-core"] [data-happy-desktop-ui="sidebar-item-label"]',
     );
     expect(unreadLabel.computedStyles(["color", "font-weight"])).toEqual({
-        color: "rgb(0, 0, 0)",
+        color: "rgb(26, 26, 26)",
         "font-weight": "700",
     });
     expect(
@@ -606,7 +606,7 @@ it("holds Sidebar geometry, row treatments, and optical alignment", async () => 
         ).toBeLessThanOrEqual(0.1);
         expect((await lane.visibleMetrics()).pixelCount, `${id} leading ink`).toBeGreaterThan(0);
     }
-    expect(leading("eng-core").computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(leading("eng-core").computedStyle("color")).toBe("rgb(80, 80, 80)");
 
     /* Person row: xs circle avatar with presence. */
     const personAvatar = view.$(
@@ -654,7 +654,7 @@ it("holds Sidebar geometry, row treatments, and optical alignment", async () => 
     const workingDot = view.$(
         '[data-testid="full"] [data-item-id="codex"] [data-happy-desktop-ui="sidebar-item-status"]',
     );
-    expect(workingDot.computedStyle("background-color")).toBe("rgb(0, 122, 255)");
+    expect(workingDot.computedStyle("background-color")).toBe("rgb(0, 102, 214)");
     expect(workingDot.offsets().right).toBe(11);
     const workingDotInk = await rowInk(workingDot, row("codex"));
     expect(Math.abs(workingDotInk.y - 16), "working dot optical y").toBeLessThanOrEqual(OPTICAL);
@@ -665,7 +665,7 @@ it("holds Sidebar geometry, row treatments, and optical alignment", async () => 
     expect(workingLabel.element.textContent).toBe("working");
     expect(workingLabel.textMetrics().font.family).toBe("happy Mono, ui-monospace, monospace");
     expect(workingLabel.textMetrics().font.size).toBe(11);
-    expect(workingLabel.computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(workingLabel.computedStyle("color")).toBe("rgb(80, 80, 80)");
     /*
      * "working" pulse mark: 11px mono ink on the row midline (measured 0.15
      * Blink/Gecko, -0.07 WebKit). Vertical-only: the lowercase word's
@@ -682,7 +682,7 @@ it("holds Sidebar geometry, row treatments, and optical alignment", async () => 
             `[data-testid="full"] [data-item-id="${id}"] [data-happy-desktop-ui="sidebar-item-meta"]`,
         );
     expect(meta("my-issues").textMetrics().font.size).toBe(11);
-    expect(meta("my-issues").computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(meta("my-issues").computedStyle("color")).toBe("rgb(80, 80, 80)");
     expect(meta("my-issues").offsets().right).toBe(10);
     expect(meta("agent-runs").offsets().right).toBe(10);
     /* Two-digit meta "12": near-symmetric digit pair on the row midline. */
@@ -723,7 +723,7 @@ it("holds Sidebar geometry, row treatments, and optical alignment", async () => 
     expect((await unreadBadge.visibleMetrics()).pixelCount).toBeGreaterThan(0);
 
     /* Action row: muted plus row. */
-    expect(row("invite").computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(row("invite").computedStyle("color")).toBe("rgb(80, 80, 80)");
 
     /* ---- Footer ---------------------------------------------------------- */
 
@@ -731,7 +731,7 @@ it("holds Sidebar geometry, row treatments, and optical alignment", async () => 
     expect(footer.bounds().height).toBe(40);
     expect(footer.offsets().bottom).toBe(0);
     expect(footer.computedStyles(["border-top-color", "border-top-width"])).toEqual({
-        "border-top-color": "rgb(234, 234, 234)",
+        "border-top-color": "rgb(230, 230, 230)",
         "border-top-width": "1px",
     });
     /*
@@ -957,7 +957,7 @@ it("keeps active row labels of every kind on the row midline", async () => {
     for (const [index, testCase] of cases.entries()) {
         const row = view.$(`[data-testid="state-${index}"] [data-item-id="${testCase.active}"]`);
         expect(row.element.getAttribute("aria-current")).toBe("page");
-        expect(row.computedStyle("background-color")).toBe("rgb(234, 234, 234)");
+        expect(row.computedStyle("background-color")).toBe("rgb(238, 238, 238)");
         const label = view.$(
             `[data-testid="state-${index}"] [data-item-id="${testCase.active}"] [data-happy-desktop-ui="sidebar-item-label"]`,
         );

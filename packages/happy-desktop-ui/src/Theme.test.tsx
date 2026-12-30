@@ -36,12 +36,12 @@ it("follows Happy's light and dark system palettes through shared component toke
     expect(
         view.$('[data-testid="light-shell"]').computedStyles(["background-color", "color"]),
     ).toEqual({
-        // The shell paints the window's ground (#f7f7f8) the panes stand on as
+        // The shell paints the window's ground (#fafafa) the panes stand on as
         // cards; the cards themselves take --surface.
-        "background-color": "rgb(247, 247, 248)",
+        "background-color": "rgb(250, 250, 250)",
         // AppShell follows Happy's header tint rather than the generic text
         // role: #18171C is the exact light desktop-shell ink source value.
-        color: "rgb(0, 0, 0)",
+        color: "rgb(26, 26, 26)",
     });
     expect(
         view.$('[data-testid="dark-shell"]').computedStyles(["background-color", "color"]),
@@ -70,15 +70,15 @@ it("exposes Happy's direct light and dark color roles without a derived base pal
     await view.ready();
 
     const light = view.$('[data-happy-desktop-ui="theme-scope"].happy-theme-light');
-    expect(light.computedStyle("--text")).toBe("#000000");
-    expect(light.computedStyle("--text-link")).toBe("#2baccc");
+    expect(light.computedStyle("--text")).toBe("#1a1a1a");
+    expect(light.computedStyle("--text-link")).toBe("#0066d6");
     expect(light.computedStyle("--surface")).toBe("#ffffff");
-    expect(light.computedStyle("--surface-high")).toBe("#f8f8f8");
-    expect(light.computedStyle("--surface-pressed")).toBe("#f0f0f2");
-    expect(light.computedStyle("--groupped-background")).toBe("#f5f5f5");
-    expect(light.computedStyle("--radio-active")).toBe("#007aff");
+    expect(light.computedStyle("--surface-high")).toBe("#f3f3f3");
+    expect(light.computedStyle("--surface-pressed")).toBe("#f3f3f3");
+    expect(light.computedStyle("--groupped-background")).toBe("#fafafa");
+    expect(light.computedStyle("--radio-active")).toBe("#0066d6");
     expect(light.computedStyle("--button-primary-background")).toBe("#000000");
-    expect(light.computedStyle("--user-message-background")).toBe("#f0eee6");
+    expect(light.computedStyle("--user-message-background")).toBe("#0066d6");
 
     const dark = view.$('[data-happy-desktop-ui="theme-scope"].happy-theme-dark');
     expect(dark.computedStyle("--text")).toBe("#ffffff");

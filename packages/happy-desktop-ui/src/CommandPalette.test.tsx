@@ -142,7 +142,7 @@ it("grows to its 640x461 cap for a long list: field, scrolling results, and a fo
         ]),
     ).toEqual({
         "align-items": "center",
-        "border-bottom-color": "rgb(234, 234, 234)",
+        "border-bottom-color": "rgb(230, 230, 230)",
         "border-bottom-width": "1px",
         "column-gap": "12px",
         display: "flex",
@@ -168,7 +168,7 @@ it("grows to its 640x461 cap for a long list: field, scrolling results, and a fo
     ).toEqual({
         "background-color": "rgba(0, 0, 0, 0)",
         "border-top-width": "0px",
-        color: "rgb(0, 0, 0)",
+        color: "rgb(26, 26, 26)",
         "font-size": "16px",
         "font-weight": "400",
         "outline-style": "none",
@@ -258,9 +258,9 @@ it("grows to its 640x461 cap for a long list: field, scrolling results, and a fo
         ]),
     ).toEqual({
         "align-items": "center",
-        "border-top-color": "rgb(234, 234, 234)",
+        "border-top-color": "rgb(230, 230, 230)",
         "border-top-width": "1px",
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "column-gap": "16px",
         "font-size": "12px",
         "padding-left": "20px",
@@ -794,9 +794,9 @@ it("draws command rows as one compact 40px line — title, then its muted second
     });
     // The highlighted row is filled and lifts its glyph to the text colour.
     expect(row("task").element.hasAttribute("data-active")).toBe(true);
-    expect(row("task").computedStyle("background-color")).toBe("rgb(234, 234, 234)");
-    expect(part("task", "leading").computedStyle("color")).toBe("rgb(0, 0, 0)");
-    expect(part("sidebar", "leading").computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(row("task").computedStyle("background-color")).toBe("rgb(238, 238, 238)");
+    expect(part("task", "leading").computedStyle("color")).toBe("rgb(26, 26, 26)");
+    expect(part("sidebar", "leading").computedStyle("color")).toBe("rgb(80, 80, 80)");
     expect(meta.computedStyles(["color"])).toEqual(
         view
             .$('[data-row-id="shimmer"] [data-happy-desktop-ui="form-row-description"]')

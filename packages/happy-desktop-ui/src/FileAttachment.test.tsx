@@ -105,7 +105,7 @@ it("holds FileAttachment geometry, typography, truncation, and interactivity", a
         ]),
     ).toEqual({
         "align-items": "center",
-        "background-color": "rgb(245, 245, 245)",
+        "background-color": "rgb(250, 250, 250)",
         "border-bottom-width": "1px",
         "border-radius": "10px",
         "box-sizing": "border-box",
@@ -119,14 +119,14 @@ it("holds FileAttachment geometry, typography, truncation, and interactivity", a
     const name = view.$('[data-testid="fa"] [data-happy-desktop-ui="file-attachment-name"]');
     expect(name.element.textContent).toBe("Relay Flagship (standalone).html");
     expect(name.computedStyles(["color", "font-size", "font-weight"])).toEqual({
-        color: "rgb(0, 0, 0)",
+        color: "rgb(26, 26, 26)",
         "font-size": "13px",
         "font-weight": "600",
     });
     const size = view.$('[data-testid="fa"] [data-happy-desktop-ui="file-attachment-size"]');
     expect(size.element.textContent).toBe("283 KB");
     expect(size.textMetrics().font.family).toBe("happy Mono, ui-monospace, monospace");
-    expect(size.computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(size.computedStyle("color")).toBe("rgb(80, 80, 80)");
     /* The doc glyph is optically centered in the 36px pill's vertical lane. */
     const iconInk = await icon.visibleMetrics();
     expect(iconInk.pixelCount, "doc glyph paints").toBeGreaterThan(0);

@@ -206,7 +206,7 @@ it("holds FileTree row grid, indentation, disclosure, git decorations, and selec
     expect(srcMetrics.font.lineHeight).toBe(18);
     /* A directory is a container rather than a destination: same weight as a
        file's name, without the file's full-contrast ink. */
-    expect(srcName.computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(srcName.computedStyle("color")).toBe("rgb(80, 80, 80)");
 
     /* ---- File typography (unselected, no status) ----------------------- */
 
@@ -218,7 +218,7 @@ it("holds FileTree row grid, indentation, disclosure, git decorations, and selec
     expect(plainMetrics.font.size).toBe(13);
     /* Every file name is primary ink: the row is a list of things to read, and
        secondary text in it belongs to the path, not the name. */
-    expect(plainName.computedStyle("color")).toBe("rgb(0, 0, 0)");
+    expect(plainName.computedStyle("color")).toBe("rgb(26, 26, 26)");
 
     /* ---- Family colour: the icon says what sort of file this is --------- */
 
@@ -241,12 +241,12 @@ it("holds FileTree row grid, indentation, disclosure, git decorations, and selec
     /* ---- Selection: README.md carries the accent-soft surface + solid ink */
 
     expect(row("README.md").element.getAttribute("data-selected")).toBe("");
-    expect(row("README.md").computedStyle("background-color")).toBe("rgb(234, 234, 234)");
+    expect(row("README.md").computedStyle("background-color")).toBe("rgb(238, 238, 238)");
     expect(
         view
             .$(sel('[data-path="README.md"] [data-happy-desktop-ui="file-tree-name"]'))
             .computedStyle("color"),
-    ).toBe("rgb(0, 0, 0)");
+    ).toBe("rgb(26, 26, 26)");
     /* Unselected rows keep the transparent surface. */
     expect(row("src/theme.css").computedStyle("background-color")).toBe("rgba(0, 0, 0, 0)");
 
@@ -266,7 +266,7 @@ it("holds FileTree row grid, indentation, disclosure, git decorations, and selec
         const name = view.$(
             sel(`[data-path="${CSS.escape(path)}"] [data-happy-desktop-ui="file-tree-name"]`),
         );
-        expect(name.computedStyle("color"), `${path} name`).toBe("rgb(0, 0, 0)");
+        expect(name.computedStyle("color"), `${path} name`).toBe("rgb(26, 26, 26)");
     }
 
     /* Deleted files are struck through and dimmed; ignored directories dim too. */
@@ -274,9 +274,9 @@ it("holds FileTree row grid, indentation, disclosure, git decorations, and selec
         sel('[data-path="src/old.ts"] [data-happy-desktop-ui="file-tree-name"]'),
     );
     expect(deletedName.computedStyle("text-decoration-line")).toBe("line-through");
-    expect(deletedName.computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(deletedName.computedStyle("color")).toBe("rgb(80, 80, 80)");
     const docsName = view.$(sel('[data-path="docs/"] [data-happy-desktop-ui="file-tree-name"]'));
-    expect(docsName.computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(docsName.computedStyle("color")).toBe("rgb(80, 80, 80)");
     expect(row("docs/").element.getAttribute("data-status")).toBe("ignored");
 
     /* Status letter is tabular mono for a stable single-column decoration. */
@@ -298,7 +298,7 @@ it("holds FileTree row grid, indentation, disclosure, git decorations, and selec
     expect(more.bounds().height).toBe(28);
     expect(more.element.textContent).toBe("Show more…");
     expect(more.computedStyle("padding-left")).toBe("24px");
-    expect(more.computedStyle("color")).toBe("rgb(43, 172, 204)");
+    expect(more.computedStyle("color")).toBe("rgb(0, 102, 214)");
     expect((await more.visibleMetrics()).pixelCount).toBeGreaterThan(0);
 
     window.scrollTo(0, 0);
@@ -372,7 +372,7 @@ it("prints a flat row's directory ahead of its name, dimmer and lighter, eliding
     expect(pathMetrics.font.weight).toBe("400");
     expect(nameMetrics.font.weight).toBe("600");
     expect(path.computedStyle("color")).toBe("rgb(154, 150, 158)");
-    expect(name.computedStyle("color")).toBe("rgb(0, 0, 0)");
+    expect(name.computedStyle("color")).toBe("rgb(26, 26, 26)");
 
     /* Too narrow for the whole path: the leading run elides, its last segment
        survives whole, and the file name never loses a character. */
@@ -402,11 +402,11 @@ it("prints a flat row's directory ahead of its name, dimmer and lighter, eliding
         "−7",
     );
     expect(view.$('[data-testid="flat"] .happy-file-tree__stat-added').computedStyle("color")).toBe(
-        "rgb(34, 197, 94)",
+        "rgb(24, 117, 47)",
     );
     expect(
         view.$('[data-testid="flat"] .happy-file-tree__stat-deleted').computedStyle("color"),
-    ).toBe("rgb(239, 68, 68)");
+    ).toBe("rgb(198, 40, 53)");
 
     /* A row with no directory prints only its name — no empty path box. */
     expect(
@@ -487,7 +487,7 @@ it("routes selection, disclosure, and paging callbacks, and renders loading/empt
     /* Whole-tree loading and empty states render a single muted status line. */
     const busy = view.$(at("busy", '[data-happy-desktop-ui="file-tree-status-line"]'));
     expect(busy.element.textContent).toBe("Loading files…");
-    expect(busy.computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(busy.computedStyle("color")).toBe("rgb(80, 80, 80)");
     expect(
         view.$(at("empty", '[data-happy-desktop-ui="file-tree-empty"]')).element.textContent,
     ).toBe("No files to show.");

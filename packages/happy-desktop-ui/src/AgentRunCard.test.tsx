@@ -166,7 +166,7 @@ it("holds the review hero card geometry, mint treatment, and interactions at 680
         position: "relative",
     });
     expect(review.computedStyle("box-shadow")).toContain("24px");
-    expect(review.computedStyle("box-shadow")).toContain("rgb(248, 248, 248)");
+    expect(review.computedStyle("box-shadow")).toContain("rgb(243, 243, 243)");
 
     /* — header row: agent avatar, name, status badge, expand toggle — */
     const header = view.$(
@@ -190,18 +190,18 @@ it("holds the review hero card geometry, mint treatment, and interactions at 680
         size: 13,
         weight: "700",
     });
-    expect(agent.computedStyle("color")).toBe("rgb(0, 0, 0)");
+    expect(agent.computedStyle("color")).toBe("rgb(26, 26, 26)");
     const kind = view.$('[data-testid="run-review"] [data-happy-desktop-ui="agent-run-card-kind"]');
     expect(kind.element.textContent).toBe("· run");
     expect(kind.computedStyles(["color", "font-weight"])).toEqual({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "font-weight": "500",
     });
 
     const badge = view.$('[data-testid="run-review"] [data-happy-desktop-ui="badge"]');
     expect(badge.element.textContent).toBe("NEEDS REVIEW");
     expect(badge.computedStyles(["background-color", "color", "height"])).toEqual({
-        "background-color": "rgb(248, 248, 248)",
+        "background-color": "rgb(243, 243, 243)",
         color: "rgb(52, 199, 89)",
         height: "18px",
     });
@@ -218,7 +218,7 @@ it("holds the review hero card geometry, mint treatment, and interactions at 680
     expect(toggle.element.tagName).toBe("BUTTON");
     expect(toggle.computedStyles(["border-radius", "color"])).toEqual({
         "border-radius": "6px",
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
     });
 
     /* — title and mono diffstat meta — */
@@ -240,7 +240,7 @@ it("holds the review hero card geometry, mint treatment, and interactions at 680
         size: 15,
         weight: "700",
     });
-    expect(title.computedStyle("color")).toBe("rgb(0, 0, 0)");
+    expect(title.computedStyle("color")).toBe("rgb(26, 26, 26)");
 
     const meta = view.$('[data-testid="run-review"] [data-happy-desktop-ui="agent-run-card-meta"]');
     expect(meta.bounds()).toEqual({ x: 29, y: 93, width: 646, height: 16 });
@@ -256,8 +256,8 @@ it("holds the review hero card geometry, mint treatment, and interactions at 680
     expect(added.element.textContent).toBe("+164");
     expect(removed.element.textContent).toBe("−38");
     expect(detail.element.textContent).toBe("6 files · 12 steps · tests passing");
-    expect(added.computedStyle("color")).toBe("rgb(40, 167, 69)");
-    expect(removed.computedStyle("color")).toBe("rgb(220, 53, 69)");
+    expect(added.computedStyle("color")).toBe("rgb(24, 117, 47)");
+    expect(removed.computedStyle("color")).toBe("rgb(198, 40, 53)");
     const detailMetrics = detail.textMetrics();
     expect(detailMetrics.font).toEqual({
         family: "happy Mono, ui-monospace, monospace",
@@ -266,7 +266,7 @@ it("holds the review hero card geometry, mint treatment, and interactions at 680
         size: 12,
         weight: "500",
     });
-    expect(detail.computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(detail.computedStyle("color")).toBe("rgb(80, 80, 80)");
 
     /* — branch row — */
     const branch = view.$(
@@ -278,7 +278,7 @@ it("holds the review hero card geometry, mint treatment, and interactions at 680
     );
     expect(branchName.element.textContent).toBe("fix/auth-flake");
     expect(branchName.computedStyles(["color", "font-size"])).toEqual({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "font-size": "12px",
     });
     const branchIcon = view.$(
@@ -303,7 +303,7 @@ it("holds the review hero card geometry, mint treatment, and interactions at 680
         '[data-testid="run-review"] [data-happy-desktop-ui="button"][data-variant="secondary"]',
     );
     expect(secondary.element.textContent).toBe("Open in #eng-core");
-    expect(secondary.computedStyle("background-color")).toBe("rgb(248, 248, 248)");
+    expect(secondary.computedStyle("background-color")).toBe("rgb(243, 243, 243)");
 
     /* — collapsed cards hide steps and the children slot — */
     expect(
@@ -364,7 +364,7 @@ it("holds the working and queued status treatments at 680 and 440", async () => 
     const working = view.$('[data-testid="run-working"]');
     expect(working.bounds()).toEqual({ x: 12, y: 12, width: 680, height: 114 });
     expect(working.computedStyles(["border-top-color", "border-top-style"])).toEqual({
-        "border-top-color": "rgb(234, 234, 234)",
+        "border-top-color": "rgb(230, 230, 230)",
         "border-top-style": "solid",
     });
     const progress = view.$(
@@ -372,7 +372,7 @@ it("holds the working and queued status treatments at 680 and 440", async () => 
     );
     expect(progress.bounds()).toEqual({ x: 13, y: 13, width: 678, height: 3 });
     expect(progress.computedStyles(["background-color", "position"])).toEqual({
-        "background-color": "rgb(245, 245, 245)",
+        "background-color": "rgb(250, 250, 250)",
         position: "absolute",
     });
     expect(progress.element.getAttribute("aria-valuenow")).toBe("50");
@@ -380,7 +380,7 @@ it("holds the working and queued status treatments at 680 and 440", async () => 
         '[data-testid="run-working"] [data-happy-desktop-ui="agent-run-card-progress-fill"]',
     );
     expect(fill.bounds()).toEqual({ x: 13, y: 13, width: 339, height: 3 });
-    expect(fill.computedStyle("background-color")).toBe("rgb(43, 172, 204)");
+    expect(fill.computedStyle("background-color")).toBe("rgb(0, 102, 214)");
     const workingBadge = view.$('[data-testid="run-working"] [data-happy-desktop-ui="badge"]');
     expect(workingBadge.element.textContent).toBe("RUNNING");
     expect(workingBadge.computedStyles(["background-color", "color"])).toEqual({
@@ -395,7 +395,7 @@ it("holds the working and queued status treatments at 680 and 440", async () => 
     expect(
         queued.computedStyles(["border-top-color", "border-top-style", "border-top-width"]),
     ).toEqual({
-        "border-top-color": "rgb(234, 234, 234)",
+        "border-top-color": "rgb(230, 230, 230)",
         "border-top-style": "dashed",
         "border-top-width": "1px",
     });
@@ -403,7 +403,7 @@ it("holds the working and queued status treatments at 680 and 440", async () => 
     expect(queuedBadge.element.textContent).toBe("QUEUED");
     expect(queuedBadge.computedStyles(["background-color", "color"])).toEqual({
         "background-color": "rgb(245, 245, 245)",
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
     });
     expect(queuedBadge.offsets().top).toBe(5);
     expect(
@@ -414,7 +414,7 @@ it("holds the working and queued status treatments at 680 and 440", async () => 
     const complete = view.$('[data-testid="run-complete"]');
     expect(complete.bounds()).toEqual({ x: 12, y: 12, width: 440, height: 138 });
     expect(complete.computedStyles(["border-top-color", "border-top-style"])).toEqual({
-        "border-top-color": "rgb(234, 234, 234)",
+        "border-top-color": "rgb(230, 230, 230)",
         "border-top-style": "solid",
     });
     const completeBadge = view.$('[data-testid="run-complete"] [data-happy-desktop-ui="badge"]');
@@ -470,7 +470,7 @@ it("holds the expanded complete card at 440: steps, children slot, and max-width
     const complete = view.$('[data-testid="run-complete"]');
     expect(complete.bounds()).toEqual({ x: 12, y: 12, width: 440, height: 322 });
     expect(complete.computedStyles(["border-top-color", "border-top-style"])).toEqual({
-        "border-top-color": "rgb(234, 234, 234)",
+        "border-top-color": "rgb(230, 230, 230)",
         "border-top-style": "solid",
     });
     const check = view.$(
@@ -538,7 +538,7 @@ it("holds the expanded complete card at 440: steps, children slot, and max-width
     expect(workingDot.bounds().width).toBe(8);
     expect(workingDot.bounds().height).toBe(8);
     expect(workingDot.computedStyles(["background-color", "border-radius"])).toEqual({
-        "background-color": "rgb(43, 172, 204)",
+        "background-color": "rgb(0, 102, 214)",
         "border-radius": "999px",
     });
     expect(workingDot.computedStyle("box-shadow")).toContain("3px");
@@ -549,7 +549,7 @@ it("holds the expanded complete card at 440: steps, children slot, and max-width
         pendingDot.computedStyles(["background-color", "border-top-color", "border-top-width"]),
     ).toEqual({
         "background-color": "rgba(0, 0, 0, 0)",
-        "border-top-color": "rgb(73, 69, 79)",
+        "border-top-color": "rgb(80, 80, 80)",
         "border-top-width": "1px",
     });
 
@@ -563,16 +563,16 @@ it("holds the expanded complete card at 440: steps, children slot, and max-width
         '[data-testid="run-complete"] [data-status="pending"] [data-happy-desktop-ui="agent-run-card-step-label"]',
     );
     expect(doneLabel.computedStyles(["color", "font-size", "font-weight"])).toEqual({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "font-size": "13px",
         "font-weight": "500",
     });
     expect(workingLabel.computedStyles(["color", "font-weight"])).toEqual({
-        color: "rgb(0, 0, 0)",
+        color: "rgb(26, 26, 26)",
         "font-weight": "600",
     });
     expect(pendingLabel.computedStyles(["color", "font-weight"])).toEqual({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "font-weight": "500",
     });
     /* Long pending label truncates inside the narrow lane instead of pushing it. */

@@ -140,8 +140,8 @@ it("holds Checkbox geometry, colors, glyph centering, and typography across stat
             "border-top-color": "rgb(192, 192, 192)",
         },
         active: {
-            "background-color": "rgb(0, 122, 255)",
-            "border-top-color": "rgb(0, 122, 255)",
+            "background-color": "rgb(0, 102, 214)",
+            "border-top-color": "rgb(0, 102, 214)",
         },
     } as const;
 
@@ -207,7 +207,7 @@ it("holds Checkbox geometry, colors, glyph centering, and typography across stat
     /* ---- Label typography -------------------------------------------------- */
 
     const label = view.$('[data-testid="cb-checked"] [data-happy-desktop-ui="checkbox-label"]');
-    expect(label.computedStyle("color")).toBe("rgb(0, 0, 0)");
+    expect(label.computedStyle("color")).toBe("rgb(26, 26, 26)");
     expect(label.textMetrics()).toMatchObject({
         font: {
             family: "happy Figtree, system-ui, sans-serif",
@@ -361,7 +361,7 @@ it("holds Checkbox focus ring and reports changes through onChange", async () =>
     expect(
         box.computedStyles(["outline-color", "outline-offset", "outline-style", "outline-width"]),
     ).toEqual({
-        "outline-color": "rgb(0, 122, 255)",
+        "outline-color": "rgb(0, 102, 214)",
         "outline-offset": "2px",
         "outline-style": "solid",
         "outline-width": "2px",

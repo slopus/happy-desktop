@@ -75,15 +75,15 @@ must not read the app's feature store or navigate by itself.
 
 Happy (2) follows the original Happy app's desktop, neutral visual language.
 It uses the system appearance automatically by default: light mode has white
-and #f5f5f5 grouped surfaces with black primary actions; dark mode has a
+and #fafafa grouped surfaces with black primary actions; dark mode has a
 #1e1e1e grouped root, #212121 primary surfaces, and black primary actions. A product surface may offer a
 controlled light/dark override only through the reusable `happy-desktop-ui` theme
 scope, such as the compact appearance control in the feature rail. The override
 must affect one stable application tree and remain fully keyboard accessible; it
 must not create a duplicate themed tree or introduce component-specific colors.
-Happy teal communicates general interactive
-and link states; system blue remains the info colour for the original controls
-that use it. System green, orange, and red carry success, warning, and
+In light one blue, `#0066d6`, marks links, focus, controls and the reader's own
+bubbles; in dark Happy teal communicates general interactive and link states and
+system blue remains the info colour for the original controls that use it. System green, orange, and red carry success, warning, and
 destructive meaning. The tokens live in
 `packages/happy-desktop-ui/src/theme.css` and are the only source of color and
 typography in the system. Its color roles are flattened directly from
@@ -96,10 +96,10 @@ Core values (see `theme.css` for the full set):
 
 | Token group      | Light / dark values                                                                                                                                                     |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Surfaces         | chrome `#fff` / `#212121`, app `#f5f5f5` / `#1e1e1e`, surface `#fff` / `#212121`, raised `#f8f8f8` / `#171717`, inset `#f5f5f5` / `#303030`, code `#f6f8fa` / `#161b22` |
-| Hairlines        | `#eaeaea` / `#292929`                                                                                                                                                   |
-| Text             | `#000` / `#fff`, secondary `#49454f` / `#cac4d0`                                                                                                                        |
-| Interactive/link | teal `#2baccc` in both schemes; original system-blue controls use `#007aff` / `#0a84ff`                                                                                 |
+| Surfaces         | chrome `#fff` / `#212121`, app `#fafafa` / `#1e1e1e`, surface `#fff` / `#212121`, raised `#f3f3f3` / `#171717`, inset `#f5f5f5` / `#303030`, code `#f3f3f3` / `#161b22` |
+| Hairlines        | `#e6e6e6` / `#292929`                                                                                                                                                   |
+| Text             | `#1a1a1a` / `#fff`, secondary `#505050` / `#cac4d0`                                                                                                                     |
+| Interactive/link | blue `#0066d6` in light, for links and controls alike; teal `#2baccc` in dark, where controls use `#0a84ff`                                                             |
 | Primary action   | black with white text in both schemes                                                                                                                                   |
 | Semantics        | green `#34c759` / `#32d74b`, orange `#ff9500` / `#ff9f0a`, red `#ff3b30` / `#ff453a`                                                                                    |
 | Type             | UI "happy Figtree" (Figtree variable), code "happy Mono" (JetBrains Mono variable)                                                                                      |

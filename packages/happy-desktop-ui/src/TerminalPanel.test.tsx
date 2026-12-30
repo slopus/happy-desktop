@@ -251,7 +251,7 @@ it("forwards focused printable and control-key terminal input", async () => {
     const caret = view
         .$('[data-happy-desktop-ui="terminal-cursor"]')
         .computedStyles(["background-color", "box-shadow"]);
-    expect(caret["background-color"]).toBe("rgb(0, 0, 0)");
+    expect(caret["background-color"]).toBe("rgb(26, 26, 26)");
     expect(caret["box-shadow"]).toBe("none");
 
     await userEvent.keyboard("pwd");

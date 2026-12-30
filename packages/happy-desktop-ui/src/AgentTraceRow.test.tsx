@@ -140,7 +140,7 @@ it("holds AgentTraceRow geometry, states, icon mapping, and click behavior", asy
         "align-items": "center",
         "background-color": "rgba(0, 0, 0, 0)",
         "border-radius": "6px",
-        "border-top-color": "rgb(234, 234, 234)",
+        "border-top-color": "rgb(230, 230, 230)",
         "border-top-width": "1px",
         "box-sizing": "border-box",
         cursor: "pointer",
@@ -157,11 +157,11 @@ it("holds AgentTraceRow geometry, states, icon mapping, and click behavior", asy
         view.$(`[data-testid="${testid}"] [data-happy-desktop-ui="agent-trace-row-dot"]`);
     expect(dotOf("tr-running").bounds()).toMatchObject({ width: 5, height: 5 });
     expect(dotOf("tr-running").computedStyles(["background-color", "border-radius"])).toEqual({
-        "background-color": "rgb(43, 172, 204)",
+        "background-color": "rgb(0, 102, 214)",
         "border-radius": "999px",
     });
     expect(dotOf("tr-complete").computedStyle("background-color")).toBe("rgb(52, 199, 89)");
-    expect(dotOf("tr-failed").computedStyle("background-color")).toBe("rgb(244, 67, 54)");
+    expect(dotOf("tr-failed").computedStyle("background-color")).toBe("rgb(217, 45, 32)");
     const drift = await dotDrift(view, '[data-testid="tr-running"]');
     expect(Math.abs(drift), `dot lane drift ${drift}`).toBeLessThanOrEqual(0.5);
 
@@ -187,7 +187,7 @@ it("holds AgentTraceRow geometry, states, icon mapping, and click behavior", asy
     );
     expect(title.element.textContent).toBe("Thinking");
     expect(title.computedStyles(["color", "font-family", "font-size", "font-weight"])).toEqual({
-        color: "rgb(0, 0, 0)",
+        color: "rgb(26, 26, 26)",
         "font-family": uiFamily(),
         "font-size": "12px",
         "font-weight": "500",
@@ -206,7 +206,7 @@ it("holds AgentTraceRow geometry, states, icon mapping, and click behavior", asy
             "white-space",
         ]),
     ).toEqual({
-        color: "rgb(73, 69, 79)",
+        color: "rgb(80, 80, 80)",
         "font-family": monoFamily(),
         "font-size": "11px",
         "overflow-x": "hidden",
@@ -248,7 +248,7 @@ it("holds AgentTraceRow geometry, states, icon mapping, and click behavior", asy
         '[data-testid="tr-complete"] [data-happy-desktop-ui="agent-trace-row-title"]',
     );
     expect(completeTitle.element.textContent).toBe("View traces");
-    expect(completeTitle.computedStyle("color")).toBe("rgb(43, 172, 204)");
+    expect(completeTitle.computedStyle("color")).toBe("rgb(0, 102, 214)");
     expect(
         view.$('[data-testid="tr-complete"] [data-happy-desktop-ui="agent-trace-row-count"]')
             .element.textContent,

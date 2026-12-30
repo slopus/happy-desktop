@@ -181,11 +181,11 @@ it(
         ).toEqual({
             "align-items": "center",
             "background-color": "rgba(0, 0, 0, 0)",
-            "border-bottom-color": "rgb(0, 0, 0)",
+            "border-bottom-color": "rgb(26, 26, 26)",
             "border-bottom-style": "none",
             "border-bottom-width": "0px",
             "box-sizing": "border-box",
-            color: "rgb(0, 0, 0)",
+            color: "rgb(26, 26, 26)",
             display: "flex",
             "font-family": fontFamily,
             height: "48px",
@@ -217,7 +217,7 @@ it(
                 "line-height",
             ]),
         ).toEqual({
-            color: "rgb(0, 0, 0)",
+            color: "rgb(26, 26, 26)",
             "font-family": fontFamily,
             "font-size": "15px",
             "font-weight": "700",
@@ -242,7 +242,7 @@ it(
         expect(
             subtitle.computedStyles(["color", "font-size", "font-weight", "line-height"]),
         ).toEqual({
-            color: "rgb(73, 69, 79)",
+            color: "rgb(80, 80, 80)",
             "font-size": "12px",
             "font-weight": "500",
             "line-height": "16px",
@@ -266,14 +266,14 @@ it(
         ).toEqual({
             "background-color": "rgb(245, 245, 245)",
             "border-radius": "6px",
-            "border-top-color": "rgb(234, 234, 234)",
+            "border-top-color": "rgb(230, 230, 230)",
             "border-top-width": "1px",
             "box-sizing": "border-box",
         });
         const searchIcon = part("s-full", "search-icon");
         expect(searchIcon.bounds().width, "search icon box").toBe(14);
         expect(searchIcon.bounds().height, "search icon box").toBe(14);
-        expect(searchIcon.computedStyle("color")).toBe("rgb(73, 69, 79)");
+        expect(searchIcon.computedStyle("color")).toBe("rgb(80, 80, 80)");
         /* The search glyph is Icon-owned: the icon font centers it inside the
    14px box, so the toolbar only proves the glyph actually paints. */
         expect(
@@ -285,7 +285,7 @@ it(
         expect(
             searchInput.computedStyles(["color", "font-family", "font-size", "font-weight"]),
         ).toEqual({
-            color: "rgb(0, 0, 0)",
+            color: "rgb(26, 26, 26)",
             "font-family": fontFamily,
             "font-size": "13px",
             "font-weight": "500",

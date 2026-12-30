@@ -11,9 +11,9 @@ import { FormRow } from "./FormRow";
 import { createRenderer } from "./testing";
 type Engine = "chromium" | "webkit";
 /* Fixed text colors so every engine reports the same rgb(). */
-const TEXT = "rgb(0, 0, 0)"; // --text  #000000
-const MUTED = "rgb(73, 69, 79)"; // --text-secondary #8e8e93
-const HAIRLINE = "rgb(234, 234, 234)"; // --divider
+const TEXT = "rgb(26, 26, 26)"; // --text  #1a1a1a
+const MUTED = "rgb(80, 80, 80)"; // --text-secondary #505050
+const HAIRLINE = "rgb(230, 230, 230)"; // --divider
 type Renderer = ReturnType<typeof createRenderer>;
 /* A left-aligned word label paints asymmetric ink, so its centroid is not
  * chased. Instead assert the capture is non-blank and unclipped inside its own

@@ -194,7 +194,7 @@ it("holds SearchField geometry, colors, and optical centering", async () => {
         "background-color": "rgb(245, 245, 245)",
         "border-bottom-width": "1px",
         "border-radius": "6px",
-        "border-top-color": "rgb(234, 234, 234)",
+        "border-top-color": "rgb(230, 230, 230)",
         "border-top-width": "1px",
         "box-sizing": "border-box",
         "column-gap": "8px",
@@ -215,7 +215,7 @@ it("holds SearchField geometry, colors, and optical centering", async () => {
     expect(icon.bounds().y - field.bounds().y).toBe(9);
     expect(iconGlyph.bounds().width).toBe(14);
     expect(iconGlyph.bounds().height).toBe(14);
-    expect(icon.computedStyle("color")).toBe("rgb(73, 69, 79)");
+    expect(icon.computedStyle("color")).toBe("rgb(80, 80, 80)");
     expect((await iconGlyph.visibleMetrics()).pixelCount).toBeGreaterThan(0);
 
     /* Real input, 12px ui text on the 30px inner lane. */
@@ -240,7 +240,7 @@ it("holds SearchField geometry, colors, and optical centering", async () => {
     ).toEqual({
         "background-color": "rgba(0, 0, 0, 0)",
         "border-top-width": "0px",
-        color: "rgb(0, 0, 0)",
+        color: "rgb(26, 26, 26)",
         "font-size": "12px",
         "font-weight": "500",
         "letter-spacing": "normal",
@@ -423,7 +423,7 @@ it("holds SearchField focus treatment and long-content truncation", async () => 
     const field = view.$('[data-testid="focus"] [data-happy-desktop-ui="search-field"]');
     const input = view.$('[data-testid="focus"] [data-happy-desktop-ui="search-field-input"]');
     /* Resting hairline first… */
-    expect(field.computedStyle("border-top-color")).toBe("rgb(234, 234, 234)");
+    expect(field.computedStyle("border-top-color")).toBe("rgb(230, 230, 230)");
     expect(field.computedStyle("outline-style")).toBe("none");
 
     (input.element as HTMLInputElement).focus();
@@ -443,8 +443,8 @@ it("holds SearchField focus treatment and long-content truncation", async () => 
             "outline-width",
         ]),
     ).toEqual({
-        "border-top-color": "rgb(234, 234, 234)",
-        "outline-color": "rgb(0, 122, 255)",
+        "border-top-color": "rgb(230, 230, 230)",
+        "outline-color": "rgb(0, 102, 214)",
         "outline-offset": "1px",
         "outline-style": "solid",
         "outline-width": "2px",
@@ -457,7 +457,7 @@ it("holds SearchField focus treatment and long-content truncation", async () => 
     (input.element as HTMLInputElement).blur();
     await new Promise<void>((resolve) => setTimeout(resolve, 250));
     expect(field.computedStyle("outline-style")).toBe("none");
-    expect(field.computedStyle("border-top-color")).toBe("rgb(234, 234, 234)");
+    expect(field.computedStyle("border-top-color")).toBe("rgb(230, 230, 230)");
 
     /* ---- Long value truncates inside the 200px field --------------------- */
 

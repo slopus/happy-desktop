@@ -22,12 +22,12 @@ const sizeSpecs = {
     { trackW: number; trackH: number; thumb: number; inset: number; travel: number }
 >;
 
-const OFF_TRACK = "rgb(221, 221, 221)";
-const ON_TRACK = "rgb(25, 118, 210)";
-const OFF_RING = "rgb(234, 234, 234) 0px 0px 0px 1px inset";
+const OFF_TRACK = "rgb(138, 138, 138)";
+const ON_TRACK = "rgb(0, 102, 214)";
+const OFF_RING = "rgb(230, 230, 230) 0px 0px 0px 1px inset";
 const THUMB = "rgb(255, 255, 255)";
-const TEXT = "rgb(0, 0, 0)";
-const MUTED = "rgb(73, 69, 79)";
+const TEXT = "rgb(26, 26, 26)";
+const MUTED = "rgb(80, 80, 80)";
 
 type Renderer = ReturnType<typeof createRenderer>;
 
