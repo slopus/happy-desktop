@@ -831,7 +831,6 @@ export default translation<"ko", typeof en>()({
         noComputers: "아직 참여한 컴퓨터가 없어요.",
         notSaved: "저장 안 됨",
         restricted: "여기서는 제한된 명령어를 실행할 수 없어요",
-        failed: "이 컴퓨터에서는 아무것도 실행되지 않아요",
         agentsHeading: "에이전트 · {agents}/{limit}",
         agentsHeadingUnlimited: "에이전트 · {agents} · 무제한",
         noAgents: "이 컴퓨터에 에이전트가 없어요.",

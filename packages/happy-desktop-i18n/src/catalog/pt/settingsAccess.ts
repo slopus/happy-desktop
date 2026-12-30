@@ -898,7 +898,6 @@ export default translation<"pt", typeof en>()({
         noComputers: "Nenhum computador se conectou ainda.",
         notSaved: "Não salvo",
         restricted: "Comandos restritos não podem ser executados aqui",
-        failed: "Nada é executado neste computador",
         agentsHeading: "Agentes · {agents} de {limit}",
         agentsHeadingUnlimited: "Agentes · {agents} · Ilimitado",
         noAgents: "Nenhum agente está neste computador.",

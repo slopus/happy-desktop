@@ -850,7 +850,6 @@ export default translation<"ja", typeof en>()({
         noComputers: "参加しているコンピュータはまだありません。",
         notSaved: "保存されませんでした",
         restricted: "制限付きコマンドはここでは実行できません",
-        failed: "このコンピュータでは何も実行されません",
         agentsHeading: "エージェント · {agents}/{limit}",
         agentsHeadingUnlimited: "エージェント · {agents} · 無制限",
         noAgents: "このコンピュータにエージェントはいません。",

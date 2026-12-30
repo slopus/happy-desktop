@@ -804,7 +804,6 @@ export default translation<"zh-Hant", typeof en>()({
         noComputers: "還沒有電腦加入。",
         notSaved: "未儲存",
         restricted: "受限指令無法在此執行",
-        failed: "此電腦上不會執行任何指令",
         agentsHeading: "代理程式 · {agents}/{limit}",
         agentsHeadingUnlimited: "代理程式 · {agents} · 無限制",
         noAgents: "這台電腦上沒有代理程式。",

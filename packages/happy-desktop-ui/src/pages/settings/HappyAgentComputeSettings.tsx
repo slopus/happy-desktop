@@ -57,8 +57,6 @@ export interface HappyAgentComputeMachineRow {
      * the machine's reason where it gave one.
      */
     readonly boundary?: { readonly reason: string | null };
-    /** Present, in place of `boundary`, when nothing runs on it at all: the server's reason. */
-    readonly failed?: string;
     /** Whether the reader may edit it and remove agents from it. */
     readonly manageable: boolean;
     /** What the policies covering it decided; absent where none covers it. */
@@ -281,11 +279,6 @@ function HappyAgentComputeMachineItem(props: {
                 {machine.description ? (
                     <span className="happy-agent-compute__description" title={machine.description}>
                         {machine.description}
-                    </span>
-                ) : null}
-                {machine.failed ? (
-                    <span className="happy-agent-compute__warning" title={machine.failed}>
-                        {machine.failed}
                     </span>
                 ) : null}
                 {machine.boundary ? (
@@ -578,11 +571,6 @@ export function HappyAgentComputeMachineDialog(props: HappyAgentComputeMachineDi
                             </span>
                         ) : null}
                     </Box>
-                    {machine.failed ? (
-                        <Banner tone="warning" title={words.failed}>
-                            {machine.failed}
-                        </Banner>
-                    ) : null}
                     {machine.boundary ? (
                         <Banner tone="warning" title={words.restricted}>
                             {boundaryText(machine.boundary)}
