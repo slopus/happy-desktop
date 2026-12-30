@@ -66,6 +66,9 @@ export default translation<"zh-Hant", typeof en>()({
         serverDefault: "伺服器預設模型",
         serverDefaultDescription: "未釘選模型的人開始新對話時使用",
         serverDefaultFailed: "無法儲存預設模型。",
+        happyMcp: "Happy MCP",
+        happyMcpDescription:
+            "成員可以連接外部應用程式來讀取任務，經授權後還可以建立任務和傳送訊息。關閉此功能會中斷所有應用程式的連線。重新開啟後，成員需要重新連接這些應用程式。",
         defaultAccess: "預設存取模式",
         defaultAccessDescription: "新工作階段無須詢問即可執行的操作",
     },

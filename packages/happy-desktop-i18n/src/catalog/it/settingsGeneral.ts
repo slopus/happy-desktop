@@ -74,6 +74,9 @@ export default translation<"it", typeof en>()({
         serverDefaultDescription:
             "Quello con cui iniziano le nuove conversazioni di chi non ha fissato un modello",
         serverDefaultFailed: "Impossibile salvare il modello predefinito.",
+        happyMcp: "Happy MCP",
+        happyMcpDescription:
+            "I membri possono collegare app esterne per leggere le attività e, con le autorizzazioni necessarie, creare attività e inviare messaggi. Se disattivi questa opzione, tutte le app vengono scollegate. Se la riattivi, i membri dovranno ricollegarle.",
         defaultAccess: "Modalità di accesso predefinita",
         defaultAccessDescription: "Cosa può fare una nuova sessione senza chiedere",
     },

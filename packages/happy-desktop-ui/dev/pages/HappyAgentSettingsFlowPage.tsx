@@ -131,6 +131,7 @@ function Screen(props: { number: string; screen: string; id?: string; children?:
 function General(props: { pickerOpen?: boolean }) {
     return (
         <HappyAgentGeneralSettings
+            happyMcp={{ enabled: false, saving: false, onChange: noop }}
             versions={{
                 previewUpdatesEnabled: false,
                 onPreviewUpdatesChange: noop,

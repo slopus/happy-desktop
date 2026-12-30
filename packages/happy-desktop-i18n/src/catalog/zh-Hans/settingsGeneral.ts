@@ -66,6 +66,9 @@ export default translation<"zh-Hans", typeof en>()({
         serverDefault: "服务器默认模型",
         serverDefaultDescription: "未置顶模型的人开始新对话时使用",
         serverDefaultFailed: "无法保存默认模型。",
+        happyMcp: "Happy MCP",
+        happyMcpDescription:
+            "成员可以连接外部应用来读取任务，经授权后还可以创建任务和发送消息。关闭此功能会断开所有应用的连接。重新开启后，成员需要重新连接这些应用。",
         defaultAccess: "默认访问模式",
         defaultAccessDescription: "新会话无需询问即可执行的操作",
     },

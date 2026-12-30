@@ -77,6 +77,9 @@ export default translation<"fr", typeof en>()({
         serverDefaultDescription:
             "Utilisé au début des nouvelles conversations des personnes qui n'ont pas épinglé de modèle",
         serverDefaultFailed: "Impossible d'enregistrer le modèle par défaut.",
+        happyMcp: "Happy MCP",
+        happyMcpDescription:
+            "Les membres peuvent connecter des applications externes pour lire les tâches et, avec leur autorisation, en créer et envoyer des messages. Désactiver cette option déconnecte toutes les applications. Si vous la réactivez, les membres devront les reconnecter.",
         defaultAccess: "Mode d’accès par défaut",
         defaultAccessDescription: "Ce qu’une nouvelle session peut faire sans demander",
     },

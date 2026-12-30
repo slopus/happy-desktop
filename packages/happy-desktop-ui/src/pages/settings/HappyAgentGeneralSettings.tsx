@@ -149,6 +149,13 @@ export type HappyAgentGeneralSettingsProps = {
     /** The host refused to keep the last analytics choice. */
     usageAnalyticsSaveFailed?: boolean;
     onUsageAnalyticsChange?: (enabled: boolean) => void;
+    /** Offered to owners of servers that support connecting external apps. */
+    happyMcp?: {
+        readonly enabled: boolean;
+        readonly saving: boolean;
+        readonly saveError?: string | undefined;
+        onChange(enabled: boolean): void;
+    };
     /** Versions and updates of this app and the open server; absent where the host reports none. */
     versions?: HappyAgentVersionsSettingsProps;
     onAppearanceChange: (appearance: HappyAgentAppearanceChoice) => void;
@@ -670,6 +677,31 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                     setting="default-access"
                 />
             </HappyAgentSettingsSection>
+            {props.happyMcp ? (
+                <HappyAgentSettingsSection title={t().settingsGeneral.versions.thisServerScope}>
+                    <FormRow
+                        control={
+                            <Switch
+                                aria-label={words.happyMcp}
+                                checked={props.happyMcp.enabled}
+                                disabled={props.happyMcp.saving || props.unavailable !== undefined}
+                                id="happy-agent-settings-happy-mcp"
+                                onChange={props.happyMcp.onChange}
+                                size="small"
+                            />
+                        }
+                        description={words.happyMcpDescription}
+                        htmlFor="happy-agent-settings-happy-mcp"
+                        label={words.happyMcp}
+                        setting="happy-mcp"
+                    />
+                    {props.happyMcp.saveError ? (
+                        <Banner tone="danger" title={t().settingsGeneral.onboarding.notSaved}>
+                            {props.happyMcp.saveError}
+                        </Banner>
+                    ) : null}
+                </HappyAgentSettingsSection>
+            ) : null}
             {props.versions ? <HappyAgentVersionsSettings {...props.versions} /> : null}
             {props.usageAnalyticsEnabled !== undefined && props.onUsageAnalyticsChange ? (
                 <HappyAgentProductAnalyticsSettings

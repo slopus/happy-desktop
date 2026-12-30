@@ -28,6 +28,7 @@ export const HAPPY_AGENT_SETTING_IDS = {
         "new-sessions-start-on",
         "default-model",
         "default-access",
+        "happy-mcp",
         "release-channel",
         "renderer-version",
         "native-app-version",
