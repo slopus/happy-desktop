@@ -126,7 +126,7 @@ ${sheet}
     </fieldset>
   </div></main>
   <footer>
-    <button type="submit" name="action" value="later" autofocus>Not now</button>
+    <button type="submit" name="action" value="later">Not now</button>
     <button type="submit" name="action" value="allow" class="allow">
       <span data-time="1">Allow for 1 hour</span><span data-time="8">Allow for 8 hours</span>
       <span data-time="24">Allow for 24 hours</span><span data-time="always">Allow forever</span>
