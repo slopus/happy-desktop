@@ -214,7 +214,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
     const [deleting, setDeleting] = useState<HappyMessagingMessageId>();
     /* The picture open full size, by its attachment: one of every picture the
        transcript holds, which the viewer steps through as an agent's does. */
-    const [opened, openPhoto] = useState<string>();
+    const [opened, setOpened] = useState<string>();
     /* A picture link opened full size from its card, on its own. */
     const [openedLink, openLink] = useState<LinkPreview>();
     const openedLinkUrl =
@@ -314,49 +314,51 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
             sourceOf,
         ],
     );
-    const photoIdOf = (messageId: string, attachmentId: string) => `${messageId}:${attachmentId}`;
-    const photos = [...messages, ...sending].flatMap((message) =>
+    const mediaIdOf = (messageId: string, attachmentId: string) => `${messageId}:${attachmentId}`;
+    const media = [...messages, ...sending].flatMap((message) =>
         message.attachments.flatMap((file, index) => {
-            const url = file.kind === "photo" ? mediaSource?.(file.digest) : undefined;
-            // A sticker is not a picture to open.
-            if (file.kind !== "photo" || url === undefined || file.sticker) return [];
-            const preview = file.photo.preview ? mediaSource?.(file.digest, "preview") : undefined;
-            const thumbhash = file.photo.preview?.thumbhash ?? file.photo.thumbhash;
+            if (file.kind === "document" || (file.kind === "photo" && file.sticker)) return [];
+            const url = mediaSource?.(file.digest);
+            if (url === undefined) return [];
+            const photo = file.kind === "photo" ? file.photo : undefined;
+            const preview = photo?.preview ? mediaSource?.(file.digest, "preview") : undefined;
+            const thumbhash = photo?.preview?.thumbhash ?? photo?.thumbhash;
             return [
                 {
-                    // Named by its message too: one picture sent twice is two photos.
-                    id: photoIdOf(message.id, `${file.digest}:${String(index)}`),
+                    // One file sent twice is two places in the conversation.
+                    id: mediaIdOf(message.id, `${file.digest}:${String(index)}`),
                     messageId: message.id,
                     file,
                     url,
-                    thumbnail: {
-                        ...(preview ? { url: preview } : {}),
-                        ...(thumbhash ? { thumbhash } : {}),
-                        width: file.photo.width,
-                        height: file.photo.height,
-                    },
+                    thumbnail: photo
+                        ? {
+                              ...(preview ? { url: preview } : {}),
+                              ...(thumbhash ? { thumbhash } : {}),
+                              width: photo.width,
+                              height: photo.height,
+                          }
+                        : undefined,
                 },
             ];
         }),
     );
-    const openIndex = opened === undefined ? -1 : photos.findIndex((photo) => photo.id === opened);
-    const openFile = photos[openIndex]?.file;
-    /* The message the open photo is in, once it is posted. */
-    const openPosted = messages.find((message) => message.id === photos[openIndex]?.messageId);
-    const openMedia: ConversationMediaLightboxItem | undefined =
-        openIndex < 0
-            ? undefined
-            : {
-                  kind: "image",
-                  alt: photos[openIndex]!.file.name,
-                  name: photos[openIndex]!.file.name,
-                  url: photos[openIndex]!.url,
-                  thumbnail: photos[openIndex]!.thumbnail,
-                  previousUrl: photos[openIndex - 1]?.url,
-                  nextUrl: photos[openIndex + 1]?.url,
-                  index: openIndex,
-                  total: photos.length,
-              };
+    const openIndex = opened === undefined ? -1 : media.findIndex((item) => item.id === opened);
+    const current = media[openIndex];
+    const openFile = current?.file;
+    const openPosted = messages.find((message) => message.id === current?.messageId);
+    const adjacentImage = (index: number) =>
+        media[index]?.file.kind === "photo" ? media[index]?.url : undefined;
+    const openMedia: ConversationMediaLightboxItem | undefined = current && {
+        kind: current.file.kind === "video" ? "video" : "image",
+        alt: current.file.name,
+        name: current.file.name,
+        url: current.url,
+        thumbnail: current.thumbnail,
+        previousUrl: adjacentImage(openIndex - 1),
+        nextUrl: adjacentImage(openIndex + 1),
+        index: openIndex,
+        total: media.length,
+    };
     const dm = channel?.kind === "dm";
     /* With one other person there is nobody to tell apart: no names, no faces. */
     const direct = dm && (channel.dmUserIds?.filter((id) => id !== viewerId).length ?? 0) <= 1;
@@ -643,8 +645,8 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                             else setDeleting(message.id);
                         }}
                         onImageOpen={(messageId, attachmentId) => {
-                            const id = photoIdOf(messageId, attachmentId);
-                            if (photos.some((photo) => photo.id === id)) openPhoto(id);
+                            const id = mediaIdOf(messageId, attachmentId);
+                            if (media.some((item) => item.id === id)) setOpened(id);
                         }}
                         {...(props.linkPreviews ? { linkPreviews: props.linkPreviews } : {})}
                         {...(props.linkPreviewImageSource
@@ -690,7 +692,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                             ) : openMedia && openFile ? (
                                 <ConversationMediaLightbox
                                     media={openMedia}
-                                    onClose={() => openPhoto(undefined)}
+                                    onClose={() => setOpened(undefined)}
                                     onCopy={props.onImageCopy}
                                     onDownload={() => props.onAttachmentDownload(openFile)}
                                     onForward={
@@ -698,10 +700,8 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                                             ? () => props.onMessageForward?.(openPosted.id)
                                             : undefined
                                     }
-                                    onNext={() => openPhoto(photos[openIndex + 1]?.id ?? opened)}
-                                    onPrevious={() =>
-                                        openPhoto(photos[openIndex - 1]?.id ?? opened)
-                                    }
+                                    onNext={() => setOpened(media[openIndex + 1]?.id ?? opened)}
+                                    onPrevious={() => setOpened(media[openIndex - 1]?.id ?? opened)}
                                 />
                             ) : undefined
                         }
