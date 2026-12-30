@@ -109,7 +109,8 @@ export interface DesktopSupervisorLink {
      * - `joining`: the shell is getting this computer from the server and connecting it.
      * - `connecting`: joined, dialing or waiting to dial again.
      * - `revoked`: the server removed this computer.
-     * - `error`: the link can never work as it is; set it up again.
+     * - `error`: the link can never work as it is; set it up again. Without a
+     *   `computerId`, connecting it failed, and the shell tries again by itself.
      */
     readonly state: "starting" | "joining" | "connecting" | "connected" | "revoked" | "error";
     /** The computer's ID on the server; `null` while starting or joining. */
@@ -124,7 +125,7 @@ export interface DesktopSupervisorSnapshot {
      * agents' commands read and change this account's files.
      */
     readonly user: string;
-    /** One per server this computer is set up for. */
+    /** One per Happy Cloud server the person is signed in to. */
     readonly links: readonly DesktopSupervisorLink[];
 }
 

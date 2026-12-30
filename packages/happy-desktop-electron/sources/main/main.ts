@@ -649,8 +649,8 @@ function processUser(): string {
 
 /**
  * Happy's runner: the happy-supervisor binary, run hidden as the signed-in
- * user while the app runs, one link per Happy Cloud server this computer was
- * set up for. Each process starts locked until the native host grants access.
+ * user while the app runs, one link per Happy Cloud server the person is
+ * signed in to, always: it grants nothing. Each process starts locked until the native host grants access.
  */
 const supervisorHost = supervisorHostCreate({
     root: join(app.getPath("userData"), "supervisor"),
@@ -697,6 +697,8 @@ supervisorHost.subscribe(() => {
     window.webContents.send(desktopIpc.happyCloudSupervisorChanged, supervisorHost.get());
 });
 serverSessions.subscribe(() => {
+    // Every signed-in Happy Cloud server gets its supervisor, without a press.
+    supervisorHost.synchronize();
     for (const window of appWindows()) window.webContents.send(desktopIpc.serverSessionsChanged);
 });
 /**

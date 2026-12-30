@@ -20,8 +20,10 @@ const REQUEST_TIMEOUT_MS = 15_000;
 /** How long a supervisor told to stop may take before it is made to. */
 const STOP_GRACE_MS = 5_000;
 const KILL_AFTER_MS = 3_000;
-/** The waits before each restart of a supervisor that ended on its own. */
+/** The waits before each restart of a supervisor that ended on its own; the last one repeats. */
 const RESTART_DELAYS_MS = [1_000, 2_000, 5_000, 10_000, 30_000];
+/** The waits before each new try to connect a server's computer; the last one repeats. */
+const CONNECT_DELAYS_MS = [5_000, 15_000, 60_000, 5 * 60_000];
 /** A supervisor that ran this long without ending starts its restarts from the first delay. */
 const RESTART_HEALTHY_MS = 5 * 60_000;
 /** How long one call to the server may take. */
@@ -63,9 +65,11 @@ export interface SupervisorHostDeps {
  * runner never holds another's credential. All processes use the binary bundled
  * with this exact Desktop build.
  *
- * Nothing runs for a server until the person sets this computer up for it;
- * after that its process starts with the app, until the person signs out of
- * that server or removes it.
+ * Every listed server the person is signed in to always has its process,
+ * started and connected without a press, until they sign out of that server
+ * or remove it. Never remove or disable this: it grants nothing. A process
+ * starts locked, and running is only what lets a server ask for access, which
+ * the person gives in the native sheet.
  *
  * No token is ever stored. Before each connect the supervisor asks for one
  * (`tokenNeeded`); the shell gets a short-lived, single-use connect token
@@ -78,9 +82,14 @@ export interface SupervisorHost {
     subscribe(listener: () => void): () => void;
     /**
      * Starts the process of every listed server set up before, drops the
-     * state of any server no longer listed.
+     * state of any server no longer listed, and starts every other server's.
      */
     resume(): void;
+    /**
+     * Starts and connects a process for each listed, signed-in server without
+     * one. Called whenever the sign-ins or the list change; grants nothing.
+     */
+    synchronize(): void;
     /**
      * Makes this computer one of the person's own on a signed-in server:
      * starts this server's bundled supervisor if needed,
@@ -128,10 +137,13 @@ interface Worker {
     /** The link, as the process last said; `undefined` before it said, or once removed. */
     link: WireLink | undefined;
     /** This app is connecting the server's computer right now. */
-    joining: boolean;
+    joining: Promise<DesktopServerSignInResult<void>> | undefined;
+    /** How many tries to connect failed in a row, and the next one's wait. */
+    connectFailures: number;
+    connectTimer: ReturnType<typeof setTimeout> | undefined;
     /**
-     * Why the shell can't give the supervisor a token: the person removed
-     * this computer on the server (`revoked`), or the sign-in ended.
+     * Why this computer isn't connected: the person removed it on the server
+     * (`revoked`), the sign-in ended, or connecting it failed.
      */
     trouble: { readonly revoked: boolean; readonly message: string } | undefined;
     /** The server signed out or was removed: nothing starts this process again. */
@@ -222,6 +234,8 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
     const listeners = new Set<() => void>();
     /** Each set-up server's process, by connection ID. */
     const workers = new Map<string, Worker>();
+    /** State folders of dropped processes, until they are gone: a new process waits for that. */
+    const dropping = new Map<string, Promise<void>>();
     let snapshot: DesktopSupervisorSnapshot = { user: deps.user, links: [] };
     let closed = false;
     let nextId = 1;
@@ -233,7 +247,7 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
             const message = worker.joining
                 ? undefined
                 : (trouble?.message ?? (link?.state === "error" ? link.message : link?.lastError));
-            const state = link?.state ?? "starting";
+            const state = link?.state ?? (trouble ? "error" : "starting");
             links.push({
                 connectionId: worker.connectionId,
                 process: worker.process,
@@ -496,9 +510,8 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
     /** A process that ended on its own starts again, after a wait that grows with each failure. */
     const restartSchedule = (worker: Worker, previous: Running, reason: string): void => {
         if (Date.now() - previous.startedAt > RESTART_HEALTHY_MS) worker.restarts = 0;
-        const wait = RESTART_DELAYS_MS[worker.restarts];
+        const wait = RESTART_DELAYS_MS[Math.min(worker.restarts, RESTART_DELAYS_MS.length - 1)];
         processSet(worker, { kind: "failed", message: reason });
-        if (wait === undefined) return;
         worker.restarts += 1;
         worker.restartTimer = setTimeout(() => {
             worker.restartTimer = undefined;
@@ -521,6 +534,7 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
             try {
                 if (closed || worker.removed) throw new Error("Happy is closing.");
                 processSet(worker, { kind: "starting" });
+                await dropping.get(worker.connectionId);
                 await mkdir(worker.stateDir, { recursive: true, mode: 0o700 });
                 if (closed || worker.removed) throw new Error("Happy is closing.");
                 const target = spawnSupervisor(worker);
@@ -555,7 +569,9 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
             restarts: 0,
             restartTimer: undefined,
             link: undefined,
-            joining: false,
+            joining: undefined,
+            connectFailures: 0,
+            connectTimer: undefined,
             trouble: undefined,
             removed: false,
         };
@@ -567,6 +583,8 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
     const workerStop = async (worker: Worker): Promise<void> => {
         clearTimeout(worker.restartTimer);
         worker.restartTimer = undefined;
+        clearTimeout(worker.connectTimer);
+        worker.connectTimer = undefined;
         const target = worker.running;
         if (!target || target.exited) return;
         target.lifetime.abort();
@@ -588,8 +606,15 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
         worker.removed = true;
         if (workers.get(worker.connectionId) === worker) workers.delete(worker.connectionId);
         publish();
-        await workerStop(worker);
-        await rm(worker.stateDir, { recursive: true, force: true }).catch(() => undefined);
+        const dropped = (async () => {
+            // Stopped at once. One still starting holds the folder until it sees it was removed.
+            await workerStop(worker);
+            await worker.starting?.catch(() => undefined);
+            await rm(worker.stateDir, { recursive: true, force: true }).catch(() => undefined);
+        })();
+        dropping.set(worker.connectionId, dropped);
+        await dropped;
+        if (dropping.get(worker.connectionId) === dropped) dropping.delete(worker.connectionId);
     };
 
     /** Removes the link, and drops it here as soon as the process answers, before its event. */
@@ -793,19 +818,139 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
             );
     };
 
+    /** One try to connect a server's computer; `asked` is the person's own press. */
+    const connectRun = async (
+        worker: Worker,
+        asked: boolean,
+    ): Promise<DesktopServerSignInResult<void>> => {
+        const { connectionId } = worker;
+        try {
+            const target = await ensure(worker);
+            const held = worker.link;
+            // A live link is already this server's computer. One the server ended
+            // is replaced only when the person asks.
+            if (
+                held &&
+                (!asked ||
+                    (!worker.trouble &&
+                        (held.state === "connected" || held.state === "connecting")))
+            )
+                return { ok: true, value: undefined };
+            const installationId = target.installationId;
+            if (!installationId)
+                throw new SupervisorRefusal("Happy's computer didn't say who it is.", "failed");
+            // Setting up again after the person removed it, or after the
+            // server revoked it, asks for a new computer.
+            const reconnect =
+                worker.trouble?.revoked === true ||
+                held?.state === "revoked" ||
+                held?.state === "error";
+            const { nodeId, endpoint, token, owner } = await connectTokenGet(
+                connectionId,
+                installationId,
+                reconnect,
+            );
+            await linkRemove(worker, target);
+            if (
+                closed ||
+                worker.removed ||
+                worker.running !== target ||
+                target.lifetime.signal.aborted
+            )
+                throw new Error("Happy is closing.");
+            target.owner = owner;
+            worker.trouble = undefined;
+            const answer = await request(
+                target,
+                "link.add",
+                { link: connectionId, endpoint, nodeId, token, name: deps.computerName },
+                LINK_ADD_TIMEOUT_MS,
+            );
+            worker.link = wireLinkOf(answer.link) ?? worker.link;
+            return { ok: true, value: undefined };
+        } catch (error) {
+            const revoked = error instanceof SupervisorRefusal && error.kind === "computer_removed";
+            // After a removal, the person's next press asks the server for a new computer.
+            if (revoked || !worker.link)
+                worker.trouble = {
+                    revoked: revoked || worker.trouble?.revoked === true,
+                    message: error instanceof Error ? error.message : "Happy couldn't connect.",
+                };
+            return failure(error);
+        }
+    };
+
+    /**
+     * Connects a server's computer, one try at a time. The process stays
+     * whatever comes of it, and one left without a link is tried again.
+     */
+    const connect = (worker: Worker, asked: boolean): Promise<DesktopServerSignInResult<void>> => {
+        if (worker.joining) return worker.joining;
+        clearTimeout(worker.connectTimer);
+        worker.connectTimer = undefined;
+        const joining = connectRun(worker, asked).then((result) => {
+            worker.joining = undefined;
+            if (worker.link) worker.connectFailures = 0;
+            else connectSchedule(worker);
+            publish();
+            return result;
+        });
+        worker.joining = joining;
+        publish();
+        return joining;
+    };
+
+    /** Whether a server's computer is to be connected without a press. */
+    const connectWanted = (worker: Worker): boolean =>
+        !closed &&
+        !worker.removed &&
+        !worker.link &&
+        !worker.joining &&
+        // Removed on the server by the person: it stays so until they connect it again.
+        !worker.trouble?.revoked &&
+        unsupported() === undefined &&
+        deps.servers().has(worker.connectionId) &&
+        deps.sessions.credential(worker.connectionId) !== undefined;
+
+    const connectSchedule = (worker: Worker): void => {
+        if (worker.connectTimer || !connectWanted(worker)) return;
+        const wait =
+            CONNECT_DELAYS_MS[Math.min(worker.connectFailures, CONNECT_DELAYS_MS.length - 1)];
+        worker.connectFailures += 1;
+        worker.connectTimer = setTimeout(() => {
+            worker.connectTimer = undefined;
+            if (connectWanted(worker)) void connect(worker, false);
+        }, wait);
+    };
+
+    // Never remove or disable this: see AGENTS.md, "Supervisor on every cloud server".
+    const synchronize = (): void => {
+        if (closed) return;
+        for (const connectionId of deps.servers().keys()) {
+            const stateDir = stateDirOf(connectionId);
+            if (!stateDir || !deps.sessions.credential(connectionId)) continue;
+            const worker = workers.get(connectionId) ?? workerCreate(connectionId, stateDir);
+            if (unsupported()) void ensure(worker).catch(() => undefined);
+            // One that failed waits its turn.
+            else if (!worker.connectTimer && connectWanted(worker)) void connect(worker, false);
+        }
+    };
+
     return {
         get: () => snapshot,
         subscribe(listener) {
             listeners.add(listener);
             return () => listeners.delete(listener);
         },
+        synchronize,
         resume() {
             void (async () => {
-                if (closed || unsupported()) return;
+                if (closed || unsupported()) return synchronize();
                 const entries = await readdir(stateRoot, { withFileTypes: true }).catch(() => []);
-                const servers = deps.servers();
                 for (const entry of entries) {
                     if (closed) return;
+                    if (workers.has(entry.name)) continue;
+                    const servers = deps.servers();
                     const stateDir = stateDirOf(entry.name);
                     if (stateDir && !servers.has(entry.name) && deps.serversUnreadable()) continue;
                     // A server taken off this app's list while it was closed loses its state too.
@@ -816,82 +961,18 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
                         }).catch(() => undefined);
                         continue;
                     }
-                    if (workers.has(entry.name)) continue;
                     const worker = workerCreate(entry.name, stateDir);
                     publish();
-                    // A process that holds no link has nothing to run for.
-                    void ensure(worker).then(
-                        () => {
-                            if (!worker.link && !worker.joining) void workerDrop(worker);
-                        },
-                        () => undefined,
-                    );
+                    void ensure(worker).then(synchronize, () => undefined);
                 }
+                synchronize();
             })();
         },
         async linkAdd(connectionId) {
             const stateDir = stateDirOf(connectionId);
             if (!stateDir)
                 return { ok: false, code: "not_found", message: "Happy doesn't know this server." };
-            const worker = workers.get(connectionId) ?? workerCreate(connectionId, stateDir);
-            if (worker.joining)
-                return { ok: false, code: "busy", message: "Happy is already setting this up." };
-            worker.joining = true;
-            publish();
-            try {
-                const target = await ensure(worker);
-                // A live link is already this server's computer.
-                const held = worker.link;
-                if (
-                    held &&
-                    !worker.trouble &&
-                    (held.state === "connected" || held.state === "connecting")
-                )
-                    return { ok: true, value: undefined };
-                const installationId = target.installationId;
-                if (!installationId)
-                    throw new SupervisorRefusal("Happy's computer didn't say who it is.", "failed");
-                // Setting up again after the person removed it, or after the
-                // server revoked it, asks for a new computer.
-                const reconnect =
-                    worker.trouble?.revoked === true ||
-                    held?.state === "revoked" ||
-                    held?.state === "error";
-                const { nodeId, endpoint, token, owner } = await connectTokenGet(
-                    connectionId,
-                    installationId,
-                    reconnect,
-                );
-                await linkRemove(worker, target);
-                if (
-                    closed ||
-                    worker.removed ||
-                    worker.running !== target ||
-                    target.lifetime.signal.aborted
-                )
-                    throw new Error("Happy is closing.");
-                target.owner = owner;
-                worker.trouble = undefined;
-                deps.access.setupAllow(owner);
-                const answer = await request(
-                    target,
-                    "link.add",
-                    { link: connectionId, endpoint, nodeId, token, name: deps.computerName },
-                    LINK_ADD_TIMEOUT_MS,
-                );
-                worker.link = wireLinkOf(answer.link) ?? worker.link;
-                return { ok: true, value: undefined };
-            } catch (error) {
-                // A second try asks the server for a new computer.
-                if (error instanceof SupervisorRefusal && error.kind === "computer_removed")
-                    worker.trouble = { revoked: true, message: error.message };
-                return failure(error);
-            } finally {
-                worker.joining = false;
-                // A process left without a link has nothing to run for.
-                if (!worker.link && !worker.removed) void workerDrop(worker);
-                else publish();
-            }
+            return connect(workers.get(connectionId) ?? workerCreate(connectionId, stateDir), true);
         },
         async linkForget(connectionId) {
             const stateDir = stateDirOf(connectionId);

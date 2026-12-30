@@ -4,6 +4,26 @@
 
 Absolutely never change a host process of electron app without double confirmation from a human - this breaks clous updates.
 
+## Supervisor on every cloud server
+
+Desktop must always start a supervisor for every Happy Cloud server the person
+is signed in to, during onboarding and after it, without waiting for a press.
+
+NEVER REMOVE THIS OR DISABLE IT AT ANY POINT IN TIME. IT IS NOT GRANTING
+ANYTHING. IT IS JUST THE OPPORTUNITY TO ASK FOR PERMISSIONS. Permission to
+execute is still not granted by default: a started supervisor stays locked until
+the person allows access in the native sheet. Starting one automatically must
+never grant, save or widen any access. Neither may connecting this computer by
+hand: the look for AI and git sign-ins asks in the sheet like everything else.
+
+## Permission to run on this computer
+
+NEVER PUT ANY CONTROLS THAT ALLOW PERMISSION TO RUN ANYTHING ON THE MACHINE
+ANYWHERE BUT THE HOST PROCESS. ONLY THE HOST PROCESS CAN DO THAT. No button,
+switch, setting, card or dialog in the renderer may grant, widen or extend that
+permission, and no IPC or preload call may let the renderer do so. The host asks
+in its own native sheet (`supervisorAccessSheet.ts`) and alone takes the answer.
+
 ## GitHub Actions
 
 Never create GitHub Actions workflows, or add automatic triggers (`push`,

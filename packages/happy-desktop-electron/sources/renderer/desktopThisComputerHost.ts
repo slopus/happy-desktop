@@ -22,6 +22,11 @@ function snapshotOf(
         return { state: { kind: "failed", error: process.message } };
     if (link.state === "joining")
         return { state: { kind: process.kind === "running" ? "joining" : "starting" } };
+    // Connecting it failed before the server named a computer; the shell tries again.
+    if (link.state === "error" && link.computerId === null)
+        return {
+            state: { kind: "failed", error: link.message ?? t().desktop.thisComputer.linkBroke },
+        };
     if (link.state === "starting" || link.computerId === null)
         return { state: { kind: "starting" } };
     const computerId = link.computerId;
