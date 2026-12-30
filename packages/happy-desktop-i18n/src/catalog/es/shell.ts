@@ -303,13 +303,16 @@ export default translation<"es", typeof en>()({
     },
     happyAgentUnavailable: "Happy Agent no disponible",
     projectClone: {
+        chooseSource: "Elige un origen",
+        custom: "Personalizado",
         cloning: "Clonando…",
         clone: "Clonar proyecto",
-        title: "Clonar proyecto de GitHub",
+        title: "Clonar proyecto",
         failed: "No se pudo clonar el proyecto",
-        repository: "Repositorio de GitHub",
-        placeholder: "owner/repository o https://github.com/owner/repository",
-        hint: "Clona un repositorio al que tenga acceso este HappyAgent.",
+        repository: "Dirección del repositorio",
+        placeholder: "owner/repository, group/project o URL HTTPS/SSH",
+        hint: "GitHub acepta owner/repository y GitLab acepta rutas de grupo. Personalizado acepta HTTPS, ssh:// o git@host:path. SSH usa las claves configuradas en este HappyAgent.",
+        invalidAddress: "Introduce una dirección de repositorio válida.",
     },
     projectSettings: {
         workspaces: plural({

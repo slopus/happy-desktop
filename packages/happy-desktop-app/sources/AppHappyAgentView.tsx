@@ -21107,11 +21107,18 @@ function HappyAgentWindowDialogs(props: {
             {workspace.projectClone ? (
                 <HappyAgentProjectCloneDialog
                     repository={workspace.projectClone.repository}
+                    {...(workspace.projectClone.provider === undefined
+                        ? {}
+                        : { provider: workspace.projectClone.provider })}
                     submitting={workspace.projectClone.submitting}
                     onClose={() => props.workspace.projectCloneCancel()}
+                    onBack={() => props.workspace.projectCloneBack()}
+                    onProviderSelect={(provider) =>
+                        props.workspace.projectCloneProviderSelect(provider)
+                    }
                     onRepositoryChange={(value) =>
                         reactFrameInputUpdate(props.workspace, () =>
-                            props.workspace.projectRepositoryUpdate(value),
+                            props.workspace.projectCloneAddressUpdate(value),
                         )
                     }
                     onSubmit={() => props.workspace.projectCloneSubmit()}

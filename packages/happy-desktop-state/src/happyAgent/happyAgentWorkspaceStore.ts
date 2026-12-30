@@ -85,6 +85,10 @@ import {
 } from "./happyAgentFileLink.js";
 import type { ConversationSummary } from "../conversation/conversationSummary.js";
 import type { Loadable } from "../conversation/loadable.js";
+import {
+    parseProjectCloneAddress,
+    type HappyAgentProjectCloneProvider,
+} from "./happyAgentProjectClone.js";
 import { UserError, type AgentTurnTraceSummary } from "../types.js";
 import {
     composerStoreCreate,
@@ -1107,6 +1111,7 @@ export interface HappyAgentProjectAddSnapshot {
 
 /** Controlled draft for creating one managed project on another Happy Agent. */
 export interface HappyAgentProjectCloneSnapshot {
+    readonly provider?: HappyAgentProjectCloneProvider;
     readonly repository: string;
     readonly submitting: boolean;
     readonly error?: string;
@@ -1978,9 +1983,11 @@ export interface HappyAgentWorkspaceStore {
      * project never leaves an unwanted session behind.
      */
     projectAdd(): void;
-    /** Opens the GitHub project dialog for the addressed peer Happy Agent. */
+    /** Opens the project-source dialog for the addressed peer Happy Agent. */
     projectCloneOpen(): void;
-    projectRepositoryUpdate(value: string): void;
+    projectCloneProviderSelect(provider: HappyAgentProjectCloneProvider): void;
+    projectCloneBack(): void;
+    projectCloneAddressUpdate(value: string): void;
     projectCloneCancel(): void;
     projectCloneSubmit(): void;
     /** Moves one project after `afterId`, or to the front of the list when null. */
@@ -2784,20 +2791,6 @@ function noOpenConversation(): Promise<never> {
 /** Nothing is being added and nothing was refused: one shared idle value. */
 const PROJECT_ADD_IDLE: HappyAgentProjectAddSnapshot = { pending: false };
 
-function githubRepositoryParse(
-    value: string,
-): { readonly repository: string; readonly name: string } | undefined {
-    const match =
-        /^(?:(?:https?:\/\/)?github\.com\/|git@github\.com:)?([^/\s]+)\/([^/?#\s]+?)(?:\.git)?\/?$/iu.exec(
-            value.trim(),
-        );
-    if (!match) return undefined;
-    const owner = match[1];
-    const name = match[2];
-    if (!owner || !name) return undefined;
-    return { repository: `${owner}/${name}`, name };
-}
-
 /**
  * Every listed bot subtask by its conversation: where it is addressed, and the
  * conversation it was made by — a bot's own, or another task's.
@@ -3412,7 +3405,11 @@ export function happyAgentWorkspaceStoreCreate(
     /** Clone requests awaiting either a durable lifecycle or a mutation refusal. */
     const pendingProjectClones = new Map<
         HappyAgentProjectId,
-        { readonly generation: number; readonly repository: string }
+        {
+            readonly generation: number;
+            readonly provider: HappyAgentProjectCloneProvider;
+            readonly repository: string;
+        }
     >();
     let projectCloneGeneration = 0;
     let workspaceFiles: HappyAgentWorkspaceFiles | undefined;
@@ -9421,11 +9418,12 @@ export function happyAgentWorkspaceStoreCreate(
                 pendingProjectClones.delete(projectId);
                 activityRecord({
                     kind: "projectAdded",
-                    source: "clone_github",
+                    source: "clone_repository",
                     result: happyAgentActionFailed(failure),
                 });
                 if (pending.generation === projectCloneGeneration && projectClone === undefined) {
                     projectClone = {
+                        provider: pending.provider,
                         repository: pending.repository,
                         submitting: false,
                         error: failure.message,
@@ -9441,7 +9439,7 @@ export function happyAgentWorkspaceStoreCreate(
                 // is a project to work in.
                 activityRecord({
                     kind: "projectAdded",
-                    source: "clone_github",
+                    source: "clone_repository",
                     result:
                         project.lifecycle.phase === "failed"
                             ? { ok: false, failure: "refused" }
@@ -10759,9 +10757,23 @@ export function happyAgentWorkspaceStoreCreate(
             projectClone = { repository: "", submitting: false };
             recompute();
         },
-        projectRepositoryUpdate(value) {
+        projectCloneProviderSelect(provider) {
             if (!projectClone || projectClone.submitting) return;
-            projectClone = { repository: value, submitting: false };
+            projectClone = { provider, repository: projectClone.repository, submitting: false };
+            recompute();
+        },
+        projectCloneBack() {
+            if (!projectClone || projectClone.submitting) return;
+            projectClone = { repository: projectClone.repository, submitting: false };
+            recompute();
+        },
+        projectCloneAddressUpdate(value) {
+            if (!projectClone || projectClone.submitting) return;
+            projectClone = {
+                ...(projectClone.provider === undefined ? {} : { provider: projectClone.provider }),
+                repository: value,
+                submitting: false,
+            };
             recompute();
         },
         projectCloneCancel() {
@@ -10771,12 +10783,12 @@ export function happyAgentWorkspaceStoreCreate(
         },
         projectCloneSubmit() {
             const editor = projectClone;
-            if (!editor || editor.submitting) return;
-            const source = githubRepositoryParse(editor.repository);
+            if (!editor || editor.submitting || editor.provider === undefined) return;
+            const source = parseProjectCloneAddress(editor.provider, editor.repository);
             if (!source) {
                 projectClone = {
                     ...editor,
-                    error: t().desktop.workspace.githubRepoFormat,
+                    error: t().shell.projectClone.invalidAddress,
                 };
                 recompute();
                 return;
@@ -10784,9 +10796,10 @@ export function happyAgentWorkspaceStoreCreate(
             projectClone = { ...editor, submitting: true };
             recompute();
             try {
-                const projectId = list.projectCloneGithub(source.repository, source.name);
+                const projectId = list.projectClone(source.source, source.name);
                 pendingProjectClones.set(projectId, {
                     generation: projectCloneGeneration,
+                    provider: editor.provider,
                     repository: editor.repository,
                 });
                 projectClone = undefined;
@@ -10797,7 +10810,7 @@ export function happyAgentWorkspaceStoreCreate(
             } catch (error) {
                 activityRecord({
                     kind: "projectAdded",
-                    source: "clone_github",
+                    source: "clone_repository",
                     result: happyAgentActionFailed(error),
                 });
                 if (disposed) return;

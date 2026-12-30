@@ -307,13 +307,16 @@ export default translation<"ru", typeof en>()({
     },
     happyAgentUnavailable: "Happy Agent недоступен",
     projectClone: {
+        chooseSource: "Выберите источник",
+        custom: "Другой адрес",
         cloning: "Клонирование…",
         clone: "Клонировать проект",
-        title: "Клонировать проект с GitHub",
+        title: "Клонировать проект",
         failed: "Не удалось клонировать проект",
-        repository: "Репозиторий GitHub",
-        placeholder: "owner/repository или https://github.com/owner/repository",
-        hint: "Клонируйте репозиторий, к которому у этого HappyAgent есть доступ.",
+        repository: "Адрес репозитория",
+        placeholder: "owner/repository, group/project или HTTPS/SSH URL",
+        hint: "GitHub принимает owner/repository, GitLab — пути групп. Для другого адреса подходят HTTPS, ssh:// или git@host:path. SSH использует ключи, настроенные в этом HappyAgent.",
+        invalidAddress: "Введите корректный адрес репозитория.",
     },
     projectSettings: {
         workspaces: plural({
