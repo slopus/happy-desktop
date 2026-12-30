@@ -13273,8 +13273,6 @@ function useGenUiMachine() {
                 page.seq,
                 page.baseRevision,
             ),
-        apply: resultsStore.handbookApply,
-        rights: resultsStore.handbookRights,
     };
     const computeApprovals: GenUiComputeApprovalHost | undefined = machine.computeApprovalCards
         ? { decide: resultsStore.computeApprovalDecide }

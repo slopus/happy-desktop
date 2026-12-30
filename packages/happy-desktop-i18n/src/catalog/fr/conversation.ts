@@ -863,6 +863,8 @@ export default translation<"fr", typeof en>()({
         critical: "Critique",
         urgent: "Urgent",
         hideChanges: "Masquer les modifications",
+        handbookNothingToApprove:
+            "Les modifications du manuel prennent désormais effet d’elles-mêmes\u00a0: il n’y a rien à approuver ici.",
         showChanges: "Afficher les modifications",
         value: "Valeur",
         previous: "Demande précédente",
@@ -887,7 +889,6 @@ export default translation<"fr", typeof en>()({
     genUiRender: {
         notSupported: "Pas encore pris en charge",
         approvalRefused: {
-            handbookApply: "Impossible d’appliquer la modification.",
             computeApproval: "Impossible d’envoyer votre réponse.",
         },
         approved: "Approuvé",

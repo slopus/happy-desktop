@@ -1,7 +1,6 @@
 import { compareText, formatLocale } from "happy-desktop-i18n";
 import type { IoniconName } from "../../vectorIcons/VectorIcon";
 import { ioniconsGlyphs } from "../../vectorIcons/ioniconsGlyphs";
-import type { HappyAgentHandbookPerson } from "./handbookPresentation";
 
 /** Folders nest at most this deep; a top-level folder is level 1. */
 export const HANDBOOK_FOLDER_DEPTH_MAX = 4;
@@ -26,17 +25,10 @@ export interface HappyAgentHandbookListRow {
     /** The folder it lives in; `null` for the root. */
     readonly folderId: string | null;
     readonly alwaysInContext: boolean;
-    readonly pending: boolean;
-    /** The revision agents follow; `null` for an item never applied. */
-    readonly revision: number | null;
-    /** Whose edits are not applied yet. */
-    readonly pendingPeople: readonly HappyAgentHandbookPerson[];
     /** In the reader's private tree, which only they and their agents see. */
     readonly private?: boolean;
-    /** The draft makes it a security document, which the Auto reviewer follows once applied. */
+    /** A security document, which the Auto reviewer follows. */
     readonly security?: boolean;
-    /** A security document the reader can't apply: only an owner can, so Apply all leaves it out. */
-    readonly ownerApplies?: boolean;
 }
 
 /**
@@ -172,30 +164,18 @@ export interface HandbookSearchResult {
     readonly path: readonly string[];
 }
 
-/** A page has unapplied edits an agent made, which a reviewer looks for. */
-export function handbookAgentDraft(item: HappyAgentHandbookListRow): boolean {
-    return item.pending && item.pendingPeople.some((person) => person.kind === "agent");
-}
-
 /**
  * Items whose title, description or folder path holds every word typed,
- * ignoring case; with `agentDrafts`, only those agents have unapplied edits
- * in, and every one of them when nothing is typed. What the items say is not
- * searched here.
+ * ignoring case. What the items say is not searched here.
  */
-export function handbookSearch(
-    tree: HandbookTree,
-    query: string,
-    agentDrafts = false,
-): HandbookSearchResult[] {
+export function handbookSearch(tree: HandbookTree, query: string): HandbookSearchResult[] {
     const locale = formatLocale();
     const words = query.toLocaleLowerCase(locale).split(/\s+/u).filter(Boolean);
-    if (words.length === 0 && !agentDrafts) return [];
+    if (words.length === 0) return [];
     const results: HandbookSearchResult[] = [];
     for (const [folderId, items] of tree.items) {
         const path = handbookPath(tree, folderId);
         for (const item of items) {
-            if (agentDrafts && !handbookAgentDraft(item)) continue;
             const text = [item.title, item.description, ...path]
                 .join("\n")
                 .toLocaleLowerCase(locale);

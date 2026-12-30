@@ -233,10 +233,7 @@ export default source({
     },
     handbook: {
         handbook: "Handbook",
-        title: "Title",
-        alwaysInContext: "Always in context",
         security: "Security document",
-        empty: "Empty",
         edited: "Edited {when}",
     },
     imageCopy: {

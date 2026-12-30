@@ -15,12 +15,8 @@ import {
     type HappyAgentHandbookListRow,
     type HappyAgentHandbookPageProps,
 } from "../../src/pages/handbook/HappyAgentHandbookPage";
-import {
-    HappyAgentHandbookReviewSheet,
-    type HappyAgentHandbookReviewEntry,
-} from "../../src/pages/handbook/HappyAgentHandbookReviewSheet";
 import { HappyAgentHandbookHeader } from "../../src/pages/handbook/HappyAgentHandbookHeader";
-import { ComponentPage, FullScreenSpecimen, Specimen } from "../kit";
+import { ComponentPage, FullScreenSpecimen } from "../kit";
 import { useDocumentAlone, useDocumentPair, type DocumentWindow } from "./documentFixtures";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
@@ -41,14 +37,6 @@ const JOY: HappyAgentHandbookPerson = {
     kind: "agent",
     placeholderSeed: "a_joy_kirill",
 };
-/** An on-call bot, writing for nobody. */
-const PAGER: HappyAgentHandbookPerson = {
-    id: "a_pager",
-    name: "Pager bot",
-    kind: "agent",
-    placeholderSeed: "a_pager",
-};
-
 /** Steve, as the app names the reader. */
 const YOU: HappyAgentHandbookPerson = { ...STEVE, name: "You" };
 
@@ -62,7 +50,7 @@ const JOY_STEVE: HappyAgentHandbookPerson = {
 export const STEVE_WRITING: DocumentEditorUser = { name: "Steve", tone: "ocean" };
 const KIRILL_WRITING: DocumentEditorUser = { name: "Kirill", tone: "ember" };
 
-export const APPLIED_DEPLOYS = `# Deploys
+const EARLIER_DEPLOYS = `# Deploys
 
 Deploy straight to production after CI passes.
 
@@ -70,7 +58,7 @@ Deploy straight to production after CI passes.
 - Never deploy on a Friday afternoon.
 `;
 
-export const DRAFT_DEPLOYS = `# Deploys
+export const DEPLOYS = `# Deploys
 
 Deploy to staging first; promote to production after a smoke test.
 
@@ -88,47 +76,31 @@ const SPECIAL: Readonly<
             readonly description?: string;
             readonly alwaysInContext?: boolean;
             readonly security?: boolean;
-            readonly pending?: boolean;
-            readonly revision?: number | null;
-            readonly pendingPeople?: readonly HappyAgentHandbookPerson[];
         }
     >
 > = {
     Deploys: {
         id: "hb_deploys",
         description: "How and when we ship each service",
-        pending: true,
-        revision: 5,
-        pendingPeople: [KIRILL, STEVE, JOY],
     },
     "Incident comms": {
         id: "hb_incident",
         description: "Who says what, where, while an incident is open",
-        pending: true,
-        revision: null,
-        pendingPeople: [KIRILL, JOY],
     },
     "Renewal playbook": {
         id: "hb_renewal",
         description: "Ninety days out: health check, champion, then the quote",
-        pending: true,
-        revision: 3,
-        pendingPeople: [PAGER],
     },
-    "Code style": { id: "hb_style", alwaysInContext: true, revision: 3 },
+    "Code style": { id: "hb_style", alwaysInContext: true },
     Secrets: {
         id: "hb_secrets",
         description: "Where credentials live, and what an agent may never read",
         security: true,
-        revision: 2,
     },
-    "On-call": { id: "hb_oncall", revision: 2 },
+    "On-call": { id: "hb_oncall" },
     "Release notes": {
         id: "hb_release",
         description: "What changed, for people rather than for the code",
-        pending: true,
-        revision: null,
-        pendingPeople: [ANA],
     },
     "Kickoff call": {
         id: "hb_kickoff",
@@ -137,9 +109,6 @@ const SPECIAL: Readonly<
     "First 30 days": {
         id: "hb_first-30",
         description: "Milestones a new customer should reach in their first month of onboarding",
-        pending: true,
-        revision: 2,
-        pendingPeople: [ANA],
     },
 };
 
@@ -268,9 +237,6 @@ const LIBRARY = ((): {
                 folderId: id,
                 alwaysInContext: special?.alwaysInContext ?? false,
                 ...(special?.security === true ? { security: true } : {}),
-                pending: special?.pending ?? false,
-                revision: special?.revision === undefined ? 1 : special.revision,
-                pendingPeople: special?.pendingPeople ?? [],
             });
         }
         for (const child of folder[2] ?? []) file(child, id, `${path}-${child[0]}`);
@@ -292,9 +258,6 @@ const LIBRARY = ((): {
             description: "What I check before I approve a pull request",
             folderId: PRIVATE_NOTES,
             alwaysInContext: false,
-            pending: true,
-            revision: 2,
-            pendingPeople: [STEVE, JOY_STEVE],
             private: true,
         },
         {
@@ -303,9 +266,6 @@ const LIBRARY = ((): {
             description: "",
             folderId: PRIVATE_NOTES,
             alwaysInContext: false,
-            pending: false,
-            revision: 3,
-            pendingPeople: [],
             private: true,
         },
         {
@@ -314,9 +274,6 @@ const LIBRARY = ((): {
             description: "Short answers, links over pastes, no meetings before ten",
             folderId: PRIVATE,
             alwaysInContext: true,
-            pending: false,
-            revision: 1,
-            pendingPeople: [],
             private: true,
         },
     );
@@ -327,9 +284,6 @@ const LIBRARY = ((): {
             description: "What every agent on the team was told before the handbook",
             folderId: null,
             alwaysInContext: true,
-            pending: false,
-            revision: 1,
-            pendingPeople: [],
         },
         {
             id: SECURITY_POLICY,
@@ -338,9 +292,6 @@ const LIBRARY = ((): {
             folderId: null,
             alwaysInContext: false,
             security: true,
-            pending: true,
-            revision: 1,
-            pendingPeople: [KIRILL],
         },
     );
     return { folders, items };
@@ -355,7 +306,7 @@ export const PAGE: HappyAgentHandbookPageProps = {
     items: LIBRARY.items,
     selectedId: "hb_deploys",
     canEdit: true,
-    canApply: true,
+    canOrganize: true,
     search: "",
     defaultExpandedIds: ["hf_customer-success-and-support-customer-success"],
     onSearchChange: noop,
@@ -371,16 +322,44 @@ export const PAGE: HappyAgentHandbookPageProps = {
 /** The home, with its search typed into for real. */
 function Home(props: Partial<HappyAgentHandbookPageProps>) {
     const [search, setSearch] = useState(props.search ?? "");
-    const [agentDrafts, setAgentDrafts] = useState(props.agentDraftsOnly ?? false);
     return (
         <HappyAgentHandbookPage
             {...PAGE}
             selectedId={undefined}
             {...props}
-            agentDraftsOnly={agentDrafts}
-            onAgentDraftsOnlyChange={setAgentDrafts}
             onSearchChange={setSearch}
             search={search}
+        />
+    );
+}
+
+/** An open page under the header the window gives it: where it is filed, and its own controls. */
+function OpenPage(
+    props: HappyAgentHandbookPageProps & { readonly editor: HappyAgentHandbookEditorProps },
+) {
+    const editor = props.editor;
+    return (
+        <HappyAgentHandbookPage
+            {...props}
+            header={
+                <HappyAgentHandbookHeader
+                    canEdit={props.canEdit}
+                    canOrganize={props.canOrganize}
+                    editor={editor}
+                    onFolderCreate={noop}
+                    onHome={noop}
+                    onItemCreate={noop}
+                    page={{
+                        title: editor.title,
+                        path: (editor.breadcrumb ?? []).map((label, index) => ({
+                            label,
+                            ...(editor.private === true && index === 0
+                                ? { icon: "lock" as const }
+                                : {}),
+                        })),
+                    }}
+                />
+            }
         />
     );
 }
@@ -394,20 +373,15 @@ export function editorFor(
         title: "Deploys",
         description: "How and when we ship each service",
         alwaysInContext: false,
-        revision: 5,
-        pending: true,
-        pendingPeople: [KIRILL, STEVE, JOY],
         editedLabel: "Edited 2 min ago",
         canEdit: true,
-        canApply: true,
+        canRemove: true,
         security: { value: false, onChange: noop },
         content: { kind: "live", ...window },
         historyOpen: false,
         onDescriptionChange: noop,
         onAlwaysInContextChange: noop,
         onHistoryToggle: noop,
-        onApply: noop,
-        onDiscard: noop,
         onRemove: noop,
         onMove: noop,
         onHandbookOpen: noop,
@@ -417,6 +391,15 @@ export function editorFor(
 }
 
 const HISTORY_ROWS: readonly HappyAgentHandbookHistoryRow[] = [
+    {
+        kind: "revision",
+        key: "r:6",
+        revision: 6,
+        appliedBy: KIRILL,
+        when: "Today 18:52",
+        contributors: [KIRILL, STEVE, JOY],
+        current: true,
+    },
     {
         kind: "session",
         key: "s:49-49",
@@ -447,7 +430,7 @@ const HISTORY_ROWS: readonly HappyAgentHandbookHistoryRow[] = [
         when: "Nov 26, 17:02",
         note: "Fridays are off limits",
         contributors: [STEVE, ANA],
-        current: true,
+        current: false,
     },
     {
         kind: "session",
@@ -471,7 +454,7 @@ export const HISTORY: HappyAgentHandbookHistoryPanelProps = {
     status: "ready",
     rows: HISTORY_ROWS,
     expanded: new Map([
-        ["s:42-45", { kind: "ready", before: APPLIED_DEPLOYS, after: DRAFT_DEPLOYS } as const],
+        ["s:42-45", { kind: "ready", before: EARLIER_DEPLOYS, after: DEPLOYS } as const],
     ]),
     more: true,
     loadingMore: false,
@@ -482,111 +465,44 @@ export const HISTORY: HappyAgentHandbookHistoryPanelProps = {
     onClose: noop,
 };
 
-const REVIEW_DEPLOYS: HappyAgentHandbookReviewEntry = {
-    id: "hb_deploys",
-    title: "Deploys",
-    revision: 5,
-    contributors: [KIRILL, STEVE, JOY],
-    metadata: {
-        kind: "ready",
-        changes: [
-            {
-                label: "Description",
-                from: "How we ship",
-                to: "How and when we ship each service",
-            },
-        ],
-    },
-    comparison: { kind: "ready", before: APPLIED_DEPLOYS, after: DRAFT_DEPLOYS },
-    editing: [],
-    changedSinceOpened: false,
-};
-
-const REVIEW_RELEASE: HappyAgentHandbookReviewEntry = {
-    id: "hb_release",
-    title: "Release notes",
-    revision: null,
-    contributors: [ANA],
-    metadata: { kind: "ready", changes: [] },
-    comparison: {
-        kind: "ready",
-        before: "",
-        after: "Every release says what changed for people, not for the code.\n",
-    },
-    editing: [],
-    changedSinceOpened: false,
-};
-
-/** Secrets, its draft just made a security document, as an owner reviews it. */
-const REVIEW_SECRETS: HappyAgentHandbookReviewEntry = {
-    id: "hb_secrets",
-    title: "Secrets",
-    revision: 1,
-    security: true,
-    contributors: [STEVE],
-    metadata: {
-        kind: "ready",
-        changes: [{ label: "Security document", from: "Off", to: "On" }],
-    },
-    comparison: {
-        kind: "ready",
-        before: "Credentials live in the vault.\n",
-        after: "Credentials live in the vault.\n\nNo agent reads `secrets/` without asking first.\n",
-    },
-    editing: [],
-    changedSinceOpened: false,
-};
-
-const REVIEW = {
-    entries: [REVIEW_DEPLOYS, REVIEW_RELEASE],
-    note: "Staging first",
-    applying: false,
-    onNoteChange: noop,
-    onApply: noop,
-    onClose: noop,
-};
-
 function SeveralEditors() {
-    const [steve, kirill] = useDocumentPair(DRAFT_DEPLOYS, [STEVE_WRITING, KIRILL_WRITING]);
+    const [steve, kirill] = useDocumentPair(DEPLOYS, [STEVE_WRITING, KIRILL_WRITING]);
     return (
         <>
             <FullScreenSpecimen
-                detail="Steve and Kirill write in the same draft at once, each with their own caret; every change merges as it arrives and is saved as it is typed. The page says it is unapplied, with whose edits, under where it is filed."
+                detail="Steve and Kirill write in the same page at once, each with their own caret; every change merges as it arrives, is saved as it is typed and takes effect on its own. There is nothing to apply, so the header says only when it last changed."
                 label="Several editors, Steve's window"
                 number="02"
                 screen="02-several-editors-steve-1280x792"
                 window={WINDOW}
             >
-                <HappyAgentHandbookPage {...PAGE} editor={editorFor(steve)} />
+                <OpenPage {...PAGE} editor={editorFor(steve)} />
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="The same draft in Kirill's window, a moment later: his change is still on its way, and saving says nothing."
+                detail="The same page in Kirill's window, a moment later: his change is still on its way, and saving says nothing."
                 label="Several editors, Kirill's window"
                 number="02b"
                 screen="02b-several-editors-kirill-1280x792"
                 window={WINDOW}
             >
-                <HappyAgentHandbookPage
-                    {...PAGE}
-                    editor={editorFor({ ...kirill, sync: "saving" })}
-                />
+                <OpenPage {...PAGE} editor={editorFor({ ...kirill, sync: "saving" })} />
             </FullScreenSpecimen>
         </>
     );
 }
 
-function Pending() {
-    const window = useDocumentAlone(DRAFT_DEPLOYS, STEVE_WRITING);
+function WithHistory() {
+    const window = useDocumentAlone(DEPLOYS, STEVE_WRITING);
     return (
         <>
             <FullScreenSpecimen
-                detail="An item with unapplied edits and its history open: Kirill's and Steve's sessions since revision 5, the revision agents follow, and the edits it published. Steve's session is open to its exact change, with Restore to draft."
-                label="Pending, with history"
+                detail="A page with its history open: revision 6, which agents follow, the sessions it published, and the revisions before it. Steve's session is open to its exact change, with Restore."
+                label="A page, with history"
                 number="03"
-                screen="03-pending-history-1280x792"
+                screen="03-page-history-1280x792"
                 window={WINDOW}
             >
-                <HappyAgentHandbookPage
+                <OpenPage
                     {...PAGE}
                     editor={editorFor(window, { historyOpen: true })}
                     history={HISTORY}
@@ -594,56 +510,79 @@ function Pending() {
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="The same at Happy's smallest window."
-                label="Pending, smallest window"
+                label="A page, smallest window"
                 number="03b"
-                screen="03b-pending-760x670"
+                screen="03b-page-760x670"
                 window={MINIMUM}
             >
-                <HappyAgentHandbookPage {...PAGE} editor={editorFor(window)} />
+                <OpenPage {...PAGE} editor={editorFor(window)} />
             </FullScreenSpecimen>
         </>
     );
 }
 
 function ReadOnly() {
-    const window = useDocumentAlone(DRAFT_DEPLOYS, STEVE_WRITING);
+    const window = useDocumentAlone(DEPLOYS, STEVE_WRITING);
     return (
         <FullScreenSpecimen
-            detail="A member without handbook.edit or handbook.apply reads everything, the drafts included, but nothing is editable and there is no New page, New folder, Move, Apply, Apply all or Remove."
+            detail="A member who may not edit the handbook reads everything, but nothing is editable and there is no New page, New folder, Move to… or Delete."
             label="Read only"
             number="06"
             screen="06-read-only-1280x792"
             window={WINDOW}
         >
-            <HappyAgentHandbookPage
+            <OpenPage
                 {...PAGE}
-                canApply={false}
                 canEdit={false}
-                editor={editorFor(window, { canEdit: false, canApply: false })}
+                canOrganize={false}
+                editor={editorFor(window, {
+                    canEdit: false,
+                    canRemove: false,
+                    onMove: undefined,
+                    security: { value: false, locked: "owner", onChange: noop },
+                })}
             />
         </FullScreenSpecimen>
     );
 }
 
-function ApplyWhileEditing() {
+/** Text agents do not follow yet, for a reason the server gives and for one it does not. */
+function NotFollowed() {
+    const window = useDocumentAlone(DEPLOYS, STEVE_WRITING);
     return (
-        <FullScreenSpecimen
-            detail="Steve opened the review while Kirill keeps typing. The sheet holds what Steve reviewed (baseSeq) and says that Kirill's later changes stay unapplied."
-            label="Apply while someone is editing"
-            number="05"
-            screen="05-apply-conflict-1280x792"
-            window={WINDOW}
-        >
-            <HappyAgentHandbookReviewSheet
-                {...REVIEW}
-                entries={[{ ...REVIEW_DEPLOYS, editing: [KIRILL], changedSinceOpened: true }]}
-                note=""
-            />
-        </FullScreenSpecimen>
+        <>
+            <FullScreenSpecimen
+                detail="Agents can't follow the latest text yet: the always-in-context pages together are too long. A quiet note at the foot says so and why, over the space every page keeps under its last line, so the text never moves for it. There is nothing to press: the next edit that fits takes effect."
+                label="Not in effect yet"
+                number="04"
+                screen="04-not-followed-1280x792"
+                window={WINDOW}
+            >
+                <OpenPage
+                    {...PAGE}
+                    editor={editorFor(window, {
+                        alwaysInContext: true,
+                        editedLabel: "Edited just now",
+                        notFollowed: {
+                            reason: "Items always in context would take 293 KB, more than the 256 KB every agent is given. Turn “Always in context” off for an item first.",
+                        },
+                    })}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A page left waiting from before edits took effect on their own: no reason to give, only what will change it."
+                label="Not in effect yet, until the next edit"
+                number="04b"
+                screen="04b-not-followed-until-edit-760x670"
+                window={MINIMUM}
+            >
+                <OpenPage {...PAGE} editor={editorFor(window, { notFollowed: {} })} />
+            </FullScreenSpecimen>
+        </>
     );
 }
 
-/** A page Joy made for Kirill, never applied, with Joy's session in its history. */
+/** A page Joy made for Kirill, with Joy's session in its history. */
 function AgentPage() {
     const window = useDocumentAlone(
         "## During an incident\n\nPost updates in #incidents every 30 minutes, even when nothing changed.\n",
@@ -651,20 +590,18 @@ function AgentPage() {
     );
     return (
         <FullScreenSpecimen
-            detail="A page Joy made for Kirill: it says so beside its state, its unapplied edits are Kirill's and Joy's, and its history keeps Joy's session apart from Kirill's typing, as “Joy edited for Kirill”."
+            detail="A page Joy made for Kirill: its history keeps Joy's session apart from Kirill's typing, as “Joy edited for Kirill”."
             label="Made by an agent"
             number="15"
             screen="15-agent-page-1280x792"
             window={WINDOW}
         >
-            <HappyAgentHandbookPage
+            <OpenPage
                 {...PAGE}
                 editor={editorFor(window, {
                     itemId: "hb_incident",
                     title: "Incident comms",
                     description: "Who says what, where, while an incident is open",
-                    revision: null,
-                    pendingPeople: [KIRILL, JOY],
                     historyOpen: true,
                     editedLabel: "Edited just now",
                 })}
@@ -721,24 +658,22 @@ function PrivatePage(props: { readonly plain?: boolean }) {
         <FullScreenSpecimen
             detail={
                 plain
-                    ? "A plain member, without handbook.edit or handbook.apply, in their own private folder: everything works here, edit, Move, Apply and Remove, while the team's pages still read only and the header offers no New page, New folder or Apply all."
-                    : "A private page: the lock leads its breadcrumb and “Private” heads its state. Its history keeps Steve's typing apart from what his own Joy wrote for him; only Steve applies it, with Apply private."
+                    ? "A plain member who may not edit the team's handbook, in their own private folder: everything works here, edit, Move to… and Delete, while the team's pages still read only."
+                    : "A private page: the lock leads its breadcrumb. Its history keeps Steve's typing apart from what his own Joy wrote for him."
             }
             label={plain ? "Private, as a plain member" : "Private page"}
             number={plain ? "17" : "16"}
             screen={plain ? "17-private-plain-member-1280x792" : "16-private-page-1280x792"}
             window={WINDOW}
         >
-            <HappyAgentHandbookPage
+            <OpenPage
                 {...PAGE}
-                {...(plain ? { canEdit: false, canApply: false } : {})}
+                {...(plain ? { canEdit: false, canOrganize: false } : {})}
                 selectedId="hb_private_checklist"
                 editor={editorFor(window, {
                     itemId: "hb_private_checklist",
                     title: "My review checklist",
                     description: "What I check before I approve a pull request",
-                    revision: 2,
-                    pendingPeople: [STEVE, JOY_STEVE],
                     private: true,
                     security: { value: false, locked: "private", onChange: noop },
                     breadcrumb: ["Private", "Notes"],
@@ -809,28 +744,26 @@ const SECURITY_POLICY_TEXT = `# Security policy
 Ask before reading any file under \`secrets/\`.
 `;
 
-/** The team's old SECURITY.md, converted into a security page, as an owner and as an editor. */
+/** The team's old SECURITY.md, converted into a security page, for someone who may change it and someone who may not. */
 function SecurityPage() {
     const window = useDocumentAlone(SECURITY_POLICY_TEXT, STEVE_WRITING);
     const page = {
         itemId: SECURITY_POLICY,
         title: "Security policy",
         description: "What the Auto reviewer allows, from the team's old SECURITY.md",
-        revision: 1,
-        pendingPeople: [KIRILL],
         breadcrumb: [],
         editedLabel: "Edited 6 min ago",
     } as const;
     return (
         <>
             <FullScreenSpecimen
-                detail="An owner's security document: “Security document” is on, so the Auto reviewer follows the page once it is applied. Kirill's edits wait for an owner's Apply; its history shows revision 2 turning the flag on, beside the badge."
+                detail="A security document for someone who may change it: “Security document” is on, so the Auto reviewer follows the page. Its history shows revision 2 turning the flag on, beside the badge."
                 label="Security document"
                 number="19"
                 screen="19-security-document-1280x792"
                 window={WINDOW}
             >
-                <HappyAgentHandbookPage
+                <OpenPage
                     {...PAGE}
                     selectedId={SECURITY_POLICY}
                     editor={editorFor(window, {
@@ -841,6 +774,16 @@ function SecurityPage() {
                     history={{
                         ...HISTORY,
                         rows: [
+                            {
+                                kind: "revision",
+                                key: "r:3",
+                                revision: 3,
+                                appliedBy: KIRILL,
+                                when: "Today 18:47",
+                                contributors: [KIRILL],
+                                current: true,
+                                security: true,
+                            },
                             {
                                 kind: "session",
                                 key: "s:2-2",
@@ -855,7 +798,7 @@ function SecurityPage() {
                                 appliedBy: STEVE,
                                 when: "Nov 27, 10:15",
                                 contributors: [],
-                                current: true,
+                                current: false,
                                 security: true,
                                 metadata: [{ label: "Security document", from: "Off", to: "On" }],
                             },
@@ -883,22 +826,21 @@ function SecurityPage() {
                 />
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="The same page for an admin with handbook.edit and handbook.apply but not policy.edit: the draft is theirs to write, the flag is an owner's, and Apply stays off while the page says an owner applies it. Apply all leaves it out."
-                label="Security document, not an owner"
+                detail="The same page for someone who may edit the handbook but not its security documents: it reads only, says why at the top, and offers no Delete. Every other page is still theirs to edit."
+                label="Security document, read only"
                 number="19b"
-                screen="19b-security-document-editor-1280x792"
+                screen="19b-security-read-only-1280x792"
                 window={WINDOW}
             >
-                <HappyAgentHandbookPage
+                <OpenPage
                     {...PAGE}
                     selectedId={SECURITY_POLICY}
-                    items={LIBRARY.items.map((item) =>
-                        item.security === true ? { ...item, ownerApplies: true } : item,
-                    )}
                     editor={editorFor(window, {
                         ...page,
                         security: { value: true, locked: "owner", onChange: noop },
-                        ownerApplies: true,
+                        canEdit: false,
+                        canRemove: false,
+                        securityReadOnly: true,
                     })}
                 />
             </FullScreenSpecimen>
@@ -910,7 +852,7 @@ function HomeSpecimens() {
     return (
         <>
             <FullScreenSpecimen
-                detail="The reader's Private folder leads, with its lock and who reads it, then nine categories as tiles, three across: each with its icon, name and page count, then a small tree of its folders with their counts. Customer Success is open in place to its own folders; Instructions, filed nowhere, closes the grid in an unnamed tile. Hover a folder for its menu."
+                detail="The pages filed nowhere, then each category as its own section with its icon, name and page count over a list of its folders, and the reader's Private folder last. Customer Success is open in place to its own folders. Hover a folder for its menu."
                 label="Home"
                 number="09"
                 screen="09-home-1280x792"
@@ -919,7 +861,7 @@ function HomeSpecimens() {
                 <Home />
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="The home at Happy's smallest window: the grid drops to the columns that fit."
+                detail="The home at Happy's smallest window: the same sections in a narrower column."
                 label="Home, smallest window"
                 number="09b"
                 screen="09b-home-760x670"
@@ -937,7 +879,7 @@ function HomeSpecimens() {
                 <Home search="onboard" />
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="Move to… for a page: every folder as a tree under the categories' icons, with where it is now marked. Moving files it at once; nothing is applied and agents are not told."
+                detail="Move to… for a page: every folder as a tree under the categories' icons, with where it is now marked. Moving files it at once, and agents are not told."
                 label="Move to…"
                 number="11"
                 screen="11-move-1280x792"
@@ -985,15 +927,6 @@ function HomeSpecimens() {
                     saving={false}
                     topLevel
                 />
-            </FullScreenSpecimen>
-            <FullScreenSpecimen
-                detail="Agent drafts lists every page an agent has unapplied edits in, so a reviewer finds what agents proposed: Joy's for Kirill beside people's, and a bot's working for nobody. Each shows whose edits wait."
-                label="Agent drafts"
-                number="14"
-                screen="14-agent-drafts-1280x792"
-                window={WINDOW}
-            >
-                <Home agentDraftsOnly />
             </FullScreenSpecimen>
             <AgentPage />
             <PrivatePage />
@@ -1048,7 +981,7 @@ export function HappyAgentHandbookBlueprintPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="The team's handbook: pages filed in folders by team, written together, applied when they're ready, with a review that holds what was read and a history of every change."
+            summary="The team's handbook: pages filed in folders by team, written together and followed by agents as they are written, with a history of every change."
             title="Handbook"
             width={WINDOW.width + 64}
         >
@@ -1072,6 +1005,7 @@ export function HappyAgentHandbookBlueprintPage() {
                     header={
                         <HappyAgentHandbookHeader
                             canEdit
+                            canOrganize
                             onFolderCreate={noop}
                             onHome={noop}
                             onItemCreate={noop}
@@ -1082,66 +1016,10 @@ export function HappyAgentHandbookBlueprintPage() {
             </FullScreenSpecimen>
             <HomeSpecimens />
             <SeveralEditors />
-            <Pending />
-            <FullScreenSpecimen
-                detail="Apply all: one review of every unapplied item, each the change from what agents follow now to the draft as the sheet opened, with the metadata that changes and whose edits it publishes. A new item is all added."
-                label="Apply review"
-                number="04"
-                screen="04-apply-review-1280x792"
-                window={WINDOW}
-            >
-                <HappyAgentHandbookReviewSheet {...REVIEW} />
-            </FullScreenSpecimen>
-            <ApplyWhileEditing />
-            <FullScreenSpecimen
-                detail="Someone applied newer edits while the sheet was open, so the server refused this apply; nothing was published."
-                label="Apply refused"
-                number="05b"
-                screen="05b-apply-stale-1280x792"
-                window={WINDOW}
-            >
-                <HappyAgentHandbookReviewSheet
-                    {...REVIEW}
-                    entries={[REVIEW_DEPLOYS]}
-                    error="Someone applied newer edits to “Deploys” since you opened this. Close it and review again."
-                />
-            </FullScreenSpecimen>
-            <FullScreenSpecimen
-                detail="An owner applies a page that becomes a security document: its badge, and “Security document Off → On” among the metadata it publishes, beside an ordinary page."
-                label="Apply review, security document"
-                number="04b"
-                screen="04b-apply-review-security-1280x792"
-                window={WINDOW}
-            >
-                <HappyAgentHandbookReviewSheet
-                    {...REVIEW}
-                    entries={[REVIEW_SECRETS, REVIEW_RELEASE]}
-                    note=""
-                />
-            </FullScreenSpecimen>
-            <FullScreenSpecimen
-                detail="Apply all for an admin without policy.edit: a page whose draft or applied revision is a security document is an owner's to apply, so Secrets, flagged only in its draft, and Security policy are both left out, and the sheet says so."
-                label="Apply all, not an owner"
-                number="04c"
-                screen="04c-apply-all-not-owner-1280x792"
-                window={WINDOW}
-            >
-                <HappyAgentHandbookReviewSheet
-                    {...REVIEW}
-                    entries={[REVIEW_RELEASE]}
-                    note=""
-                    withheld={["Secrets", "Security policy"]}
-                />
-            </FullScreenSpecimen>
+            <WithHistory />
+            <NotFollowed />
             <SecurityPage />
             <ReadOnly />
-            <Specimen
-                detail="The review sheet by itself, while it applies."
-                label="Review, applying"
-                number="07"
-            >
-                <HappyAgentHandbookReviewSheet {...REVIEW} applying />
-            </Specimen>
         </ComponentPage>
     );
 }

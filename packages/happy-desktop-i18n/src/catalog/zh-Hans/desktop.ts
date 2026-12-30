@@ -283,18 +283,10 @@ export default translation<"zh-Hans", typeof en>()({
         folderDepth: "文件夹最多嵌套 {depth} 层，且文件夹不能移入自身。",
         folderGone: "该文件夹已不存在。",
         privateSecurity: "私人页面不能作为安全文档，安全文档也不能移入你的私人文件夹。",
-        securityOwner: select("action", {
-            apply: "只有所有者可以应用安全文档。",
-            remove: "只有所有者可以移除安全文档。",
-        }),
+        securityRemoveOwner: "只有所有者可以移除安全文档。",
         securityToggleOwner: "只有所有者可以将页面设为安全文档或取消其安全文档身份。",
         crossesPrivacy: "私人页面保持私密：私人文件夹与团队手册之间不能互相移动内容。",
         privateRoot: "你的私人文件夹不能重命名、移动或删除。",
-        staleNamed: "在你打开后，有人对“{title}”应用了更新的编辑。请关闭后重新审阅。",
-        staleItem: "在你打开后，有人对某个条目应用了更新的编辑。请关闭后重新审阅。",
-        removedNamed: "“{title}”已被移除，因此无法应用。",
-        removedItem: "某个条目已被移除，因此无法应用。",
-        privateApplySeparately: "私人页面需与团队手册分开应用。请关闭此处，然后单独应用它们。",
         kilobytes: "{size} KB",
         alwaysBudget:
             "始终在上下文中的条目将比每个智能体可用的 {limit} 多出 {size}。请先为某个条目关闭“始终在上下文中”。",
@@ -304,12 +296,10 @@ export default translation<"zh-Hans", typeof en>()({
             "安全文档将比 Auto 审查器读取的 {limit} 多出 {size}。请缩短其中一个，或先为某个文档关闭“安全文档”。",
         securityBudgetUnknown:
             "安全文档将超过 Auto 审查器读取的 {limit}。请缩短其中一个，或先为某个文档关闭“安全文档”。",
-        revisionUnreadable: "无法读取该修订版本。",
         closed: "手册已关闭。",
         cantAdd: "你无法向手册添加内容。",
         cantChange: "你无法更改手册。",
-        removeNeedsApply: "只有可以应用手册的人才能移除页面。",
-        thisItem: "此条目",
+        cantRemove: "你无法移除手册中的页面。",
     },
     composer: {
         quoteWaitSent: "请等待此消息发送完成",

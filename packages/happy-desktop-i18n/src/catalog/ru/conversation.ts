@@ -893,6 +893,8 @@ export default translation<"ru", typeof en>()({
         critical: "Критично",
         urgent: "Срочно",
         hideChanges: "Скрыть изменения",
+        handbookNothingToApprove:
+            "Правки руководства теперь вступают в силу сами, поэтому одобрять здесь нечего.",
         showChanges: "Показать изменения",
         value: "Значение",
         previous: "Предыдущий запрос",
@@ -917,7 +919,6 @@ export default translation<"ru", typeof en>()({
     genUiRender: {
         notSupported: "Пока не поддерживается",
         approvalRefused: {
-            handbookApply: "Не удалось применить изменение.",
             computeApproval: "Не удалось отправить ответ.",
         },
         approved: "Одобрено",

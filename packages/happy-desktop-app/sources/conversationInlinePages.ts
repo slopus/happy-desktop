@@ -114,7 +114,6 @@ export function genUiInlineHostCreate(input: {
     if (input.computerLinkOpen) supported.push("open_link");
     if (input.secrets) supported.push("secret");
     if (input.clusterSecrets) supported.push("cluster_secret");
-    if (input.handbook) supported.push("handbook_apply");
     return {
         actionsSupported: new Set(supported),
         ...(input.secrets ? { secrets: input.secrets } : {}),
