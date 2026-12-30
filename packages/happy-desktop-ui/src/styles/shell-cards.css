@@ -89,10 +89,12 @@
 /* The line stands over the sidebar's scrollbar, so while the lane is under
    the pointer, or held, the thumb steps aside rather than show the line
    across its middle. Only its paint: the bar keeps its box and its hits, and
-   the part of it the lane does not cover still scrolls. */
-.happy-desktop-app-shell__sidebar:has(> .happy-desktop-app-shell__resize-handle:hover)
-    ::-webkit-scrollbar-thumb {
-    background-color: transparent;
+   the part of it the lane does not cover still scrolls. Said through the
+   colours a bar inherits: a rule from this `:has()` to the thumbs had every
+   change in the sidebar restyle all of it. */
+.happy-desktop-app-shell__sidebar:has(> .happy-desktop-app-shell__resize-handle:hover) {
+    --happy-scrollbar-rest-color: transparent;
+    --happy-scrollbar-surface-color: transparent;
 }
 
 .happy-desktop-app-shell__sidebar[data-travel]
@@ -158,13 +160,14 @@
 /*
  * Split, a task layout's main and side panes are two cards with the gap
  * between them, so the workspace draws no card of its own. A view kept
- * mounted out of sight (`RetainedViews`, hidden by an important inline
- * `display: none`) does not count.
+ * mounted out of sight (`RetainedViews`, which marks the one shown) does not
+ * count. Not told by its inline `display: none`: a `:has()` that reads `style`
+ * is looked at again on every inline style written in the window.
  */
 .happy-desktop-app-shell
     .happy-desktop-app-shell__workspace:has(
         .happy-task-layout__pane[data-pane="side"]:not([data-collapsed], [data-floating]):not(
-            [style*="display: none"] *
+            .happy-retained-views__view:not([data-shown]) *
         )
     ) {
     overflow: visible;
