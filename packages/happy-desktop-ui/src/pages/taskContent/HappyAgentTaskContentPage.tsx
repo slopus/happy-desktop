@@ -23,6 +23,8 @@ export interface HappyAgentTaskContentPageProps {
     imageTile?: EntityIconTile;
     /** The content itself: the editor, or the list. */
     children?: ReactNode;
+    /** Said in place of its name once it is no longer the reader's, with its picture and controls gone too. */
+    gone?: string;
     /** Renames it; absent for someone who may only view it, who the header says so to. */
     onTitleCommit?: (title: string) => void;
     /** Puts the caret in the title with all of it selected, as for one just made. */
@@ -125,12 +127,13 @@ function TaskContentTitle(props: {
  */
 export function HappyAgentTaskContentPage(props: HappyAgentTaskContentPageProps) {
     const words = t().documents;
-    const { onPictureEdit } = props;
+    const gone = props.gone !== undefined;
+    const onPictureEdit = gone ? undefined : props.onPictureEdit;
     const face = (
         <Avatar
             aria-hidden="true"
-            {...(props.imageUrl ? { imageUrl: props.imageUrl } : { icon: props.icon })}
-            {...(props.imageTile ? { imageTile: props.imageTile } : {})}
+            {...(props.imageUrl && !gone ? { imageUrl: props.imageUrl } : { icon: props.icon })}
+            {...(props.imageTile && !gone ? { imageTile: props.imageTile } : {})}
             initials=""
             size="sm"
             type="agent"
@@ -164,7 +167,9 @@ export function HappyAgentTaskContentPage(props: HappyAgentTaskContentPageProps)
                         ) : (
                             face
                         )}
-                        {props.onTitleCommit ? (
+                        {gone ? (
+                            <h1 className="happy-task-content__title">{props.gone}</h1>
+                        ) : props.onTitleCommit ? (
                             <TaskContentTitle
                                 focus={props.titleFocus === true}
                                 onCommit={props.onTitleCommit}
@@ -195,7 +200,7 @@ export function HappyAgentTaskContentPage(props: HappyAgentTaskContentPageProps)
                         )}
                     </div>
                 }
-                trailing={props.actions}
+                trailing={gone ? undefined : props.actions}
             />
             <div className="happy-task-content__body">
                 {props.children}

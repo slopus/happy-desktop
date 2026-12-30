@@ -129,7 +129,6 @@ export default translation<"ko", typeof en>()({
         team: "퀘스트 표시 방식",
         goneTitle: "더 이상 없습니다",
         goneDescription: "삭제되었거나 더 이상 볼 수 없습니다.",
-        goneDraft: "작성 중이던 내용",
         unreadable: "열 수 없습니다.",
         archived: "보관됨",
         private: "나만 볼 수 있는 퀘스트입니다",

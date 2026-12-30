@@ -111,7 +111,6 @@ export const QuestWindowContext = createContext<QuestWindow | undefined>(undefin
 
 const SUBSCRIBE_NONE = () => () => undefined;
 const SUPPORT_NONE = (): QuestMissionsAvailability => "unsupported";
-const TEXTS_NONE: readonly string[] = [];
 const MINUTE = 60_000;
 
 /** Whether a server's quests have missions, followed as its health changes. */
@@ -892,7 +891,6 @@ function NodeDialog(props: {
         () => postTitle(post),
         () => postTitle(post),
     );
-    const drafts = useUnsentWords(window, nodeId, node.phase === "gone");
     const section = sections.get(nodeId) ?? "overview";
     const sectionUpdate = (next: QuestSection): void => {
         modal.sectionUpdate(nodeId, next);
@@ -907,7 +905,6 @@ function NodeDialog(props: {
                 onLinkCopy: () => linkCopy(window, questId, nodeId),
                 onArchivedChange: (archived) => store.nodeChange({ archived }),
             }}
-            drafts={drafts}
             host={host}
             node={node}
             {...(props.onBack ? { onBack: props.onBack } : {})}
@@ -941,27 +938,6 @@ function postTitle(post: QuestPostStore | undefined): string {
     const snapshot = post?.get();
     const words = t().quests.board;
     return snapshot?.phase === "gone" ? words.gone : snapshot?.post?.title || words.untitled;
-}
-
-/** What the reader wrote in a node's quest that was never sent, once the node is gone and cannot take it. */
-function useUnsentWords(window: QuestWindow, nodeId: string, gone: boolean): readonly string[] {
-    const store = window.missions.words(nodeId);
-    const contents = gone ? window.session.taskContents?.() : undefined;
-    const wordsGet = () => (gone ? store.get() : undefined);
-    const unsent = useSyncExternalStore(
-        gone ? store.subscribe : SUBSCRIBE_NONE,
-        wordsGet,
-        wordsGet,
-    );
-    const unsavedGet = () => contents?.get().unsaved;
-    const unsaved = useSyncExternalStore(
-        contents?.subscribe ?? SUBSCRIBE_NONE,
-        unsavedGet,
-        unsavedGet,
-    );
-    return unsent
-        ? [...unsent.words, ...unsent.documentIds.flatMap((id) => unsaved?.get(id) ?? [])]
-        : TEXTS_NONE;
 }
 
 /** The picture or video open full size, over whatever it was opened from. */
@@ -1003,21 +979,25 @@ function QuestMedia(props: { missions: HappyAgentQuestMissions }) {
 export function HappyAgentQuestTab(props: {
     readonly window: QuestWindow;
     readonly questId: string;
+    /** Puts it under the header of its tab, which says `gone` in place of a name the reader has lost. */
+    readonly page: (content: ReactNode, gone?: string) => ReactNode;
 }) {
-    const { questId, window } = props;
+    const { page, questId, window } = props;
     const { missions } = window;
     const host = useQuestHost(window, questId);
     const store = missions.node(questId);
     const node = useStore(store);
-    const drafts = useUnsentWords(window, questId, node.phase === "gone");
     const tabs = missions.tabs();
     const { sections } = useStore(tabs);
     const section = sections.get(questId) ?? "overview";
     const sectionUpdate = (next: QuestSection): void => tabs.sectionUpdate(questId, next);
     const { detail } = node;
     if (!detail || node.phase === "gone")
-        return <QuestNodeState drafts={drafts} node={node} onRetry={store.nodeRetry} />;
-    return (
+        return page(
+            <QuestNodeState node={node} onRetry={store.nodeRetry} />,
+            node.phase === "gone" ? t().quests.modal.goneTitle : undefined,
+        );
+    return page(
         <QuestNodeView
             column="page"
             detail={detail}
@@ -1042,6 +1022,6 @@ export function HappyAgentQuestTab(props: {
                 section={section}
                 window={window}
             />
-        </QuestNodeView>
+        </QuestNodeView>,
     );
 }

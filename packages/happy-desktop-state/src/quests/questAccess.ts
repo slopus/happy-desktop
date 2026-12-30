@@ -12,24 +12,16 @@ export interface QuestHolder {
     questId(): string | null;
     /** Something shows it, so it reads for itself. */
     followed(): boolean;
+    /** The node it is about, for a store of one node. */
+    nodeId?(): string | null;
     /**
-     * Drops all the server gave it and keeps the reader's own unsent words.
-     * `gone` when the reader may not see the quest any more; otherwise what it
+     * Drops all the server gave it. `gone` when it is not the reader's any
+     * more, and then what they were writing in it goes too; otherwise what it
      * held is only not to be trusted, and is read again when next shown.
      */
     forget(gone: boolean): void;
     /** Drops one quest out of the many it lists. */
     questForget?(questId: string): void;
-    /** What the reader wrote in it that the server does not have. */
-    words?(): readonly string[];
-    /** The documents it knows of, which keep what was written in them themselves. */
-    documentIds?(): readonly string[];
-}
-
-/** What the reader wrote in one quest that the server does not have. */
-export interface QuestWordsSnapshot {
-    readonly words: readonly string[];
-    readonly documentIds: readonly string[];
 }
 
 /**
@@ -51,13 +43,10 @@ export interface QuestAccess {
     adopts(questId: string, mark: number): boolean;
     isLost(questId: string): boolean;
     lost(questId: string): void;
+    /** One mission or task went, while its quest may still be there. */
+    nodeLost(nodeId: string): void;
     /** Something in the quest was not there; asks whether the quest itself still is. */
     check(questId: string): void;
-    /** All that is unsent in the quest a node is in, wherever in it the reader wrote it. */
-    wordsOf(nodeId: string): QuestWordsSnapshot;
-    wordsListen(listener: () => void): () => void;
-    /** A holder's words may have changed. */
-    wordsChanged(): void;
     [Symbol.dispose](): void;
 }
 
@@ -70,20 +59,14 @@ export function questAccessCreate(deps: {
     readonly hinted: (hint: QuestHint) => void;
     /** A quest went, before its holders let go of it. */
     readonly questLost: (questId: string) => void;
-    /** What was changed in a quest and undone when it went. */
-    readonly wordsUnsent: (questId: string) => readonly string[];
 }): QuestAccess {
     const life = new AbortController();
     const holders = new Set<QuestHolder>();
     const questByNode = new Map<string, string>();
     const lostAt = new Map<string, number>();
     const checking = new Set<string>();
-    const wordsListeners = new Set<() => void>();
     let clock = 0;
 
-    const wordsChanged = (): void => {
-        for (const listener of wordsListeners) listener();
-    };
     const lost = (questId: string): void => {
         lostAt.set(questId, (clock += 1));
         deps.questLost(questId);
@@ -91,7 +74,6 @@ export function questAccessCreate(deps: {
             if (holder.questId() === questId) holder.forget(true);
             else holder.questForget?.(questId);
         }
-        wordsChanged();
     };
     const check = (questId: string): void => {
         if (life.signal.aborted || checking.has(questId) || lostAt.has(questId)) return;
@@ -163,29 +145,15 @@ export function questAccessCreate(deps: {
         },
         isLost: (questId) => lostAt.has(questId),
         lost,
+        nodeLost(nodeId) {
+            for (const holder of [...holders])
+                if (holder.nodeId?.() === nodeId) holder.forget(true);
+        },
         check,
-        wordsOf(nodeId) {
-            const questId = questByNode.get(deps.idOf(nodeId)) ?? deps.idOf(nodeId);
-            const own = [...holders].filter((holder) => holder.questId() === questId);
-            const words = [
-                ...own.flatMap((holder) => holder.words?.() ?? []),
-                ...deps.wordsUnsent(questId),
-            ].filter((text) => text.trim() !== "");
-            return {
-                words: [...new Set(words)],
-                documentIds: [...new Set(own.flatMap((holder) => holder.documentIds?.() ?? []))],
-            };
-        },
-        wordsListen(listener) {
-            wordsListeners.add(listener);
-            return () => wordsListeners.delete(listener);
-        },
-        wordsChanged,
         [Symbol.dispose]() {
             life.abort();
             follow.stop();
             holders.clear();
-            wordsListeners.clear();
         },
     };
 }

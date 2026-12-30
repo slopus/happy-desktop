@@ -163,35 +163,6 @@
     padding: 28px;
 }
 
-.happy-quest-unsent {
-    display: flex;
-    flex: none;
-    flex-direction: column;
-    gap: 6px;
-    width: 100%;
-    max-width: 480px;
-}
-
-.happy-quest-unsent__label {
-    color: var(--text-secondary);
-    font-size: 13px;
-    line-height: 20px;
-}
-
-.happy-quest-unsent__text {
-    min-height: 0;
-    margin: 0;
-    padding: 8px 12px;
-    border: 1px solid var(--divider);
-    border-radius: var(--happy-radius-md);
-    background: var(--input-background);
-    color: var(--text);
-    font: inherit;
-    font-size: 14px;
-    line-height: 20px;
-    resize: none;
-}
-
 /* The parents give way first; the last step keeps at least half of the line. */
 .happy-quest-path {
     display: flex;

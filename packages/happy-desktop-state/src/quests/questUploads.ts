@@ -35,6 +35,8 @@ export interface QuestDraftFiles {
     restore(files: readonly QuestDraftFile[]): void;
     /** Lets go of taken ones that will not come back: their bytes, and the addresses of their pictures. */
     release(files: readonly QuestDraftFile[]): void;
+    /** Drops every file of the draft. */
+    clear(): void;
     [Symbol.dispose](): void;
 }
 
@@ -163,6 +165,11 @@ export function questDraftFilesCreate(deps: {
         },
         release(files) {
             for (const file of files) release(file);
+        },
+        clear() {
+            if (held.length === 0) return;
+            for (const file of held) release(file);
+            set(QUEST_FILES_NONE);
         },
         restore(files) {
             if (files.length > 0) set([...files, ...held]);

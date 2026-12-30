@@ -153,7 +153,6 @@ export default translation<"fr", typeof en>()({
         team: "Affichage des quêtes",
         goneTitle: "Ceci n’existe plus",
         goneDescription: "L’élément a été supprimé, ou vous ne pouvez plus le voir.",
-        goneDraft: "Ce que vous étiez en train d’écrire",
         unreadable: "Ouverture impossible.",
         archived: "Archivé",
         private: "Vous seul pouvez voir cette quête",

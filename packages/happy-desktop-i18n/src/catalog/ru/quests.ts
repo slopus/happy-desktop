@@ -159,7 +159,6 @@ export default translation<"ru", typeof en>()({
         team: "Как показывать квесты",
         goneTitle: "Этого больше нет",
         goneDescription: "Это удалили, или у вас больше нет доступа.",
-        goneDraft: "То, что вы писали",
         unreadable: "Не удалось открыть.",
         archived: "В архиве",
         private: "Этот квест видите только вы",

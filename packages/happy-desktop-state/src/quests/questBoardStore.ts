@@ -81,7 +81,6 @@ export function questBoardStoreCreate(deps: {
     const changed = (): void => {
         snapshot = undefined;
         subscribers.notify();
-        deps.access.wordsChanged();
     };
     const files = questDraftFilesCreate({
         request: deps.request,
@@ -133,14 +132,17 @@ export function questBoardStoreCreate(deps: {
     const holdStop = deps.access.hold({
         questId: deps.questId,
         followed: subscribers.active,
+        nodeId: () => deps.edits.idOf(deps.nodeId),
         forget(gone) {
+            if (gone) {
+                draft = DRAFT_NONE;
+                composing = false;
+                files.clear();
+                outbox.clear();
+            }
             for (const list of lists.values()) list.forget(gone);
+            changed();
         },
-        words: () =>
-            [...outbox.get().map((sending) => sending.draft), draft].flatMap((one) => [
-                one.title,
-                one.text,
-            ]),
     });
     const draftSet = (next: Partial<typeof draft>): void => {
         draft = { ...draft, ...next };

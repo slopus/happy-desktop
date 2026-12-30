@@ -176,39 +176,60 @@ it("ignores an answer that was on its way when access went", async () => {
     expect(heldText(cluster)).not.toMatch(SERVER_TEXT);
 });
 
-it("keeps every word the reader had not sent, wherever in the quest", async () => {
+it("drops what the reader was writing in it with the quest, and not before", async () => {
     const { missions } = await start();
-    await read(cluster);
-    missions.feed("design").draftTextUpdate("My update");
-    missions.board("design").draftTitleUpdate("My question");
-    missions.board("design").draftTextUpdate("My reasons");
+    const close = await read(cluster);
+    missions.feed("design").draftTextUpdate("Mine: an update");
+    missions.board("design").composeOpen();
+    missions.board("design").draftTitleUpdate("Mine: a question");
     const post = missions.post("p1");
-    post.replyTextUpdate(null, "My comment");
-    post.replyOpen("c1");
-    post.replyTextUpdate("c1", "My reply");
+    post.replyTextUpdate(null, "Mine: a comment");
     post.editOpen("c2");
-    post.editTextUpdate("c2", "My better words");
+    post.editTextUpdate("c2", "Mine: better words");
     post.replyOpen("c2");
-    post.replyTextUpdate("c2", "My refused reply");
+    post.replyTextUpdate("c2", "Mine: a refused reply");
     cluster.fail("POST v0/quest-posts/p1/comments", 422, "No.");
     post.replySubmit("c2");
+    cluster.fail("PATCH v0/quest-nodes/design", 422, "No.");
+    missions.node("design").nodeChange({ title: "Mine: a title" });
     await pass();
-    expect(missions.post("p1").get().sending).toHaveLength(1);
+    close();
+    await read(cluster);
+    const mine = () => new Set(heldText(cluster).match(/Mine: [a-z ]+/gu));
+    expect(mine()).toEqual(
+        new Set([
+            "Mine: an update",
+            "Mine: a question",
+            "Mine: a comment",
+            "Mine: better words",
+            "Mine: a refused reply",
+        ]),
+    );
+    expect(missions.node("design").get().failures).toHaveLength(1);
 
     cluster.readable("launch", false);
     await pass();
+    expect(mine()).toEqual(new Set());
+    expect(missions.node("design").get().failures).toEqual([]);
 
-    expect([...missions.words("launch").get().words].sort()).toEqual([
-        "My better words",
-        "My comment",
-        "My question",
-        "My reasons",
-        "My refused reply",
-        "My reply",
-        "My update",
-    ]);
-    expect(missions.words("launch").get().documentIds).toContain("design");
-    expect(missions.words("other").get().words).toEqual([]);
+    // Nor do they come back with it.
+    cluster.readable("launch", true);
+    await pass();
+    expect(missions.post("p1").get().phase).toBe("ready");
+    expect(mine()).toEqual(new Set());
+});
+
+it("drops what was written in a mission that went while its quest is still there", async () => {
+    const { missions } = await start();
+    await read(cluster);
+    missions.feed("design").draftTextUpdate("Mine: of the mission");
+    missions.feed("launch").draftTextUpdate("Mine: of the quest");
+    cluster.nodeRemove("design");
+    await pass();
+    expect(missions.node("design").get()).toMatchObject({ phase: "gone", detail: null });
+    expect(missions.feed("design").get().draft.text).toBe("");
+    expect(missions.feed("launch").get().draft.text).toBe("Mine: of the quest");
+    expect(missions.node("launch").get().phase).toBe("ready");
 });
 
 it("shows the quest again once the reader may see it", async () => {

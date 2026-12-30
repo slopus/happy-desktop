@@ -3,7 +3,7 @@ import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredenti
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
 import type { QuestAccess } from "./questAccess.js";
-import { questChangeWords, type QuestEdits } from "./questEdits.js";
+import type { QuestEdits } from "./questEdits.js";
 import { questSubscribers } from "./questFollow.js";
 import {
     questNodeChangeMerge,
@@ -128,7 +128,6 @@ export function questFeedStoreCreate(deps: {
     const changed = (): void => {
         snapshot = undefined;
         subscribers.notify();
-        deps.access.wordsChanged();
     };
     const files = questDraftFilesCreate({
         request: deps.request,
@@ -155,12 +154,15 @@ export function questFeedStoreCreate(deps: {
     const holdStop = deps.access.hold({
         questId: deps.questId,
         followed: subscribers.active,
-        forget: pages.forget,
-        words: () =>
-            [...outbox.get().map((sending) => sending.draft), draft].flatMap((one) => [
-                one.text,
-                ...questChangeWords(one.change),
-            ]),
+        nodeId: () => deps.edits.idOf(deps.nodeId),
+        forget(gone) {
+            if (gone) {
+                draft = DRAFT_NONE;
+                files.clear();
+                outbox.clear();
+            }
+            pages.forget(gone);
+        },
     });
     const draftSet = (next: Partial<typeof draft>): void => {
         draft = { ...draft, ...next };

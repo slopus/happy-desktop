@@ -11,7 +11,6 @@ import { QuestNotices } from "./HappyAgentQuestMissionsPage";
 import { QuestNodeView } from "./QuestNodeView";
 import { QuestNodeMark, questNodeTitle, type QuestHost } from "./questPresentation";
 import { questSectionOf } from "./questSections";
-import { QuestUnsentWords } from "./QuestUnsentWords";
 
 /** What can be done with an open node besides changing it. */
 export interface QuestNodeActs {
@@ -37,8 +36,6 @@ export interface QuestNodeModalProps {
     /** Where the reader was before in this dialog; absent on the first place. */
     readonly onBack?: () => void;
     readonly onClose: () => void;
-    /** What the reader wrote in its quest that was never sent, in sight once the node is gone. */
-    readonly drafts?: readonly string[];
     readonly children: ReactNode;
 }
 
@@ -162,11 +159,7 @@ export function QuestNodeModal(props: QuestNodeModalProps) {
                     {props.children}
                 </QuestNodeView>
             ) : (
-                <QuestNodeState
-                    drafts={props.drafts ?? []}
-                    node={snapshot}
-                    onRetry={props.onRetry}
-                />
+                <QuestNodeState node={snapshot} onRetry={props.onRetry} />
             )}
         </Modal>
     );
@@ -175,14 +168,18 @@ export function QuestNodeModal(props: QuestNodeModalProps) {
 /** What stands in for a node that cannot be shown: on its way, unreadable, or gone. */
 export function QuestNodeState(props: {
     node: Pick<QuestNodeSnapshot, "phase" | "error">;
-    drafts?: readonly string[];
     onRetry: () => void;
 }) {
     const { error, phase } = props.node;
-    if (phase === "gone") return <QuestNodeGone drafts={props.drafts ?? []} />;
     return (
         <div className="happy-quest-modal__state">
-            {error ? (
+            {phase === "gone" ? (
+                <EmptyState
+                    description={t().quests.modal.goneDescription}
+                    icon="folder"
+                    title={t().quests.modal.goneTitle}
+                />
+            ) : error ? (
                 <EmptyState
                     action={{ label: t().common.action.tryAgain, onClick: props.onRetry }}
                     description={error.message}
@@ -212,22 +209,6 @@ export function QuestTeamViewModal(props: { onClose: () => void; children: React
                 <div className="happy-quest-node__panel">{props.children}</div>
             </div>
         </Modal>
-    );
-}
-
-/** What stands in for a node that went while it was open, with the words the reader had not sent. */
-export function QuestNodeGone(props: { drafts: readonly string[] }) {
-    const words = t().quests.modal;
-    return (
-        <div className="happy-quest-modal__state">
-            <EmptyState
-                description={words.goneDescription}
-                icon="folder"
-                size={props.drafts.length === 0 ? "panel" : "inline"}
-                title={words.goneTitle}
-            />
-            <QuestUnsentWords words={props.drafts} />
-        </div>
     );
 }
 

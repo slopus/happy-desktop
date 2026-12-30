@@ -1039,18 +1039,13 @@ export function questTreeStoreCreate(deps: {
         },
     });
     const subscribers = questSubscribers(follow, access);
-    /** Keeps words written in a quest that has no row for them any more. */
-    const wordsKeep = (questId: string): void => {
+    /** Drops what is being typed in a quest that has no row for it any more. */
+    const typingForget = (questId: string): void => {
         const { creating, renaming } = snapshot;
-        if (creating?.parentId && access.questOf(creating.parentId) === questId) {
-            edits.wordsKeep(questId, { title: creating.text });
+        if (creating?.parentId && access.questOf(creating.parentId) === questId)
             snapshot = { ...snapshot, creating: null };
-        }
-        if (renaming && access.questOf(renaming.id) === questId) {
-            if (renaming.text !== nodeOf(renaming.id)?.title)
-                edits.wordsKeep(questId, { title: renaming.text });
+        if (renaming && access.questOf(renaming.id) === questId)
             snapshot = { ...snapshot, renaming: null };
-        }
     };
     /** Drops everything read, to be read again when next shown. */
     const forget = (): void => {
@@ -1067,14 +1062,15 @@ export function questTreeStoreCreate(deps: {
     };
     const holdStop = access.hold({
         questId: () => (scope ? edits.idOf(scope.questId) : null),
+        nodeId: () => (scope?.missionId ? edits.idOf(scope.missionId) : null),
         followed: subscribers.active,
         forget(gone) {
-            if (gone && scope) wordsKeep(edits.idOf(scope.questId));
+            if (gone && scope) typingForget(edits.idOf(scope.questId));
             forget();
             if (gone) publish({ loading: false, complete: true });
         },
         questForget(questId) {
-            wordsKeep(questId);
+            typingForget(questId);
             const quest = held.get(questId);
             if (!quest) return;
             held = new Map([...held].filter(([id]) => id !== questId));

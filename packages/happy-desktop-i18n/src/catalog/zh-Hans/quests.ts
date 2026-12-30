@@ -127,7 +127,6 @@ export default translation<"zh-Hans", typeof en>()({
         team: "征程的显示方式",
         goneTitle: "已不存在",
         goneDescription: "它已被删除，或你无法再查看。",
-        goneDraft: "你正在写的内容",
         unreadable: "无法打开。",
         archived: "已归档",
         private: "只有你能看到这个征程",

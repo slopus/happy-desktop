@@ -279,16 +279,13 @@ export function QuestNodeBlueprintPage() {
                 />
             </Screen>
             <Screen
-                detail="It was deleted while an update was being written."
+                detail="It was deleted, or made private, while it was open."
                 label="Gone"
                 name="gone"
                 number="20"
             >
                 <QuestModalStill
                     create={demo((c) => {
-                        c.missions
-                            .feed("pricing")
-                            .draftTextUpdate("The table folds into cards under 900 px.");
                         setTimeout(() => c.nodeRemove("pricing"), 300);
                     })}
                     entry={at("pricing", "feed")}

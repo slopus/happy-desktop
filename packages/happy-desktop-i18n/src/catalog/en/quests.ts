@@ -141,7 +141,6 @@ export default source({
         team: "How quests are shown",
         goneTitle: "This is gone",
         goneDescription: "It was deleted, or you can no longer see it.",
-        goneDraft: "What you were writing",
         unreadable: "This could not be opened.",
         archived: "Archived",
         private: "Only you can see this quest",

@@ -66,6 +66,7 @@ export function questArtifactsStoreCreate(deps: {
     const subscribers = questSubscribers(pages.follow, deps.access);
     const holdStop = deps.access.hold({
         questId: deps.questId,
+        nodeId: () => deps.edits.idOf(deps.nodeId),
         followed: subscribers.active,
         forget(gone) {
             linking = [];

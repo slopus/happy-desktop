@@ -65,8 +65,6 @@ export interface QuestPostSnapshot {
     readonly sending: readonly QuestSending<QuestReplySent>[];
     /** What is being rewritten, each on its own, by comment; `null` for the post. */
     readonly editing: ReadonlyMap<string | null, QuestPostEditing>;
-    /** What the reader wrote here that was never sent, once the post is gone; empty before. */
-    readonly unsent: readonly string[];
     /** Why the last change was undone. */
     readonly failure: UserError | null;
 }
@@ -121,7 +119,6 @@ interface Reply {
 
 /** The post's own reply, among those of its comments. */
 const POST = "";
-const UNSENT_NONE: readonly string[] = [];
 
 export function questPostStoreCreate(deps: {
     readonly request: HappyCloudRequest;
@@ -161,7 +158,6 @@ export function questPostStoreCreate(deps: {
     const changed = (): void => {
         snapshot = undefined;
         subscribers.notify();
-        access.wordsChanged();
     };
     const set = (next: Partial<typeof state>): void => {
         if ((Object.keys(next) as (keyof typeof state)[]).every((key) => next[key] === state[key]))
@@ -209,8 +205,14 @@ export function questPostStoreCreate(deps: {
         before !== undefined && deepEqual(before, after) ? before : after;
 
     const questId = (): string | null => (nodeId === null ? null : access.questOf(nodeId));
-    /** Lets go of all the server said, and keeps what the reader is writing. */
+    /** Lets go of all the server said, and of what the reader is writing once it is gone. */
     const forget = (phase: "loading" | "gone"): void => {
+        if (phase === "gone") {
+            for (const reply of replies.values()) reply.files[Symbol.dispose]();
+            replies.clear();
+            outbox.clear();
+            state = { ...state, editing: new Map(), failure: null };
+        }
         post = null;
         comments = [];
         overlays = [];
@@ -270,20 +272,11 @@ export function questPostStoreCreate(deps: {
         },
     });
     const subscribers = questSubscribers(follow, access);
-    const unsent = (): readonly string[] =>
-        [
-            ...outbox.get().map((sending) => sending.draft.text),
-            ...[...replies.values()].map((reply) => reply.text),
-            ...[...state.editing.values()].flatMap(({ from, text, title }) => [
-                title === from.title ? "" : title,
-                text === from.text ? "" : text,
-            ]),
-        ].filter((text) => text.trim() !== "");
     const holdStop = access.hold({
         questId,
+        nodeId: () => nodeId,
         followed: subscribers.active,
         forget: (gone) => forget(gone ? "gone" : "loading"),
-        words: unsent,
     });
 
     /** Sends one change of the post or a comment, shown at once and undone if refused. */
@@ -317,6 +310,8 @@ export function questPostStoreCreate(deps: {
             (error: unknown) => {
                 if (life.signal.aborted) return;
                 overlays = overlays.filter((other) => other !== own);
+                // It went with the post.
+                if (state.phase === "gone") return;
                 state = { ...state, failure: questRefusal(error) };
                 refused?.();
                 changed();
@@ -367,7 +362,6 @@ export function questPostStoreCreate(deps: {
                 ),
                 reply: replyShown(replyOf(POST)),
                 sending: outbox.get(),
-                unsent: state.phase === "gone" ? unsent() : UNSENT_NONE,
             };
             return snapshot;
         },

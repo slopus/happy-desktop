@@ -344,6 +344,9 @@ export function questViewStoreCreate(deps: {
     const subscribers = questSubscribers(follow, deps.access);
     const holdStop = deps.access.hold({
         questId,
+        ...(deps.nodeId === undefined
+            ? {}
+            : ((nodeId) => ({ nodeId: () => deps.edits.idOf(nodeId) }))(deps.nodeId)),
         followed: subscribers.active,
         // The team's own settings are no quest's.
         forget: (gone) => {

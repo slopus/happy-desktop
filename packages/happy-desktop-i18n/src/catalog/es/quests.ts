@@ -153,7 +153,6 @@ export default translation<"es", typeof en>()({
         team: "Cómo se muestran las misiones",
         goneTitle: "Esto ya no existe",
         goneDescription: "Se eliminó o ya no puedes verlo.",
-        goneDraft: "Lo que estabas escribiendo",
         unreadable: "No se pudo abrir.",
         archived: "Archivado",
         private: "Solo tú puedes ver esta misión",

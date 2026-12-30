@@ -1,7 +1,6 @@
 import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredentials.js";
-import { deepEqual } from "../happyAgent/happyAgentSupport.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
-import { questAccessCreate, type QuestWordsSnapshot } from "./questAccess.js";
+import { questAccessCreate } from "./questAccess.js";
 import { questArtifactsStoreCreate, type QuestArtifactsStore } from "./questArtifactsStore.js";
 import { questBoardStoreCreate, type QuestBoardStore } from "./questBoardStore.js";
 import { questEditsCreate } from "./questEdits.js";
@@ -51,23 +50,12 @@ export interface HappyAgentQuestMissions {
     modal(): QuestSectionsStore;
     /** Which part of each quest its own tab shows. */
     tabs(): QuestSectionsStore;
-    /**
-     * What the reader wrote in the quest a node is in, or was, and the server
-     * does not have: to be copied from once the quest cannot take it any more.
-     */
-    words(nodeId: string): QuestWordsStore;
     /** The pictures and videos open full size. */
     media(): QuestMediaStore;
     /** The address an attachment's bytes are read from. */
     attachmentUrl(attachmentId: string): string;
     attachmentRead(attachmentId: string): Promise<Blob>;
     [Symbol.dispose](): void;
-}
-
-/** The reader's own unsent words of one quest, followed without reading anything. */
-export interface QuestWordsStore {
-    get(): QuestWordsSnapshot;
-    subscribe(listener: () => void): () => void;
 }
 
 export function happyAgentQuestMissionsCreate(deps: {
@@ -94,10 +82,9 @@ export function happyAgentQuestMissionsCreate(deps: {
             const { shown } = media.get();
             if (shown?.questId && edits.idOf(shown.questId) === questId) media.mediaClose();
         },
-        wordsUnsent: edits.wordsUnsent,
     });
     const editsStop = edits.listen({
-        changed: access.wordsChanged,
+        changed: () => undefined,
         settled(_edit, nodes) {
             // One made here is known to be in its quest before anything is read of it.
             for (const node of nodes) access.nodeKnown(node.id, node.questId);
@@ -222,20 +209,6 @@ export function happyAgentQuestMissionsCreate(deps: {
             ),
         modal: () => modal,
         tabs: () => tabs,
-        words(nodeId) {
-            return storeOf(`words:${nodeId}`, () => {
-                let snapshot = access.wordsOf(nodeId);
-                return {
-                    get() {
-                        const next = access.wordsOf(nodeId);
-                        if (!deepEqual(snapshot, next)) snapshot = next;
-                        return snapshot;
-                    },
-                    subscribe: access.wordsListen,
-                    [Symbol.dispose]() {},
-                };
-            });
-        },
         media: () => media,
         attachmentUrl: (attachmentId) =>
             `${endpoint.replace(/\/$/u, "")}/${attachmentPath(attachmentId)}`,

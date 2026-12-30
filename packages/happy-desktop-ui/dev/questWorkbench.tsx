@@ -392,7 +392,6 @@ export function QuestModalSpecimen(props: {
                 onLinkCopy: () => undefined,
                 onArchivedChange: (archived) => store.nodeChange({ archived }),
             }}
-            drafts={[missions.feed(entry.nodeId).get().draft.text]}
             host={questHostFixture}
             node={node}
             onClose={props.onClose}

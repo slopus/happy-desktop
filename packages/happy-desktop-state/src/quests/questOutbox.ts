@@ -23,6 +23,8 @@ export interface QuestOutbox<Draft> {
     take(id: string): Draft | undefined;
     /** Drops a refused one with all it holds. */
     discard(id: string): void;
+    /** Drops them all, those on their way too. */
+    clear(): void;
     [Symbol.dispose](): void;
 }
 
@@ -32,7 +34,7 @@ export function questOutboxCreate<Draft>(deps: {
     /** Told of one that is over: sent, dropped, or held at the end. What it holds can go. */
     readonly done?: (draft: Draft) => void;
 }): QuestOutbox<Draft> {
-    const life = new AbortController();
+    let life = new AbortController();
     const sends = new Map<string, (mutationId: string, signal: AbortSignal) => Promise<void>>();
     let held: readonly QuestSending<Draft>[] = [];
     const set = (next: readonly QuestSending<Draft>[]): void => {
@@ -42,16 +44,17 @@ export function questOutboxCreate<Draft>(deps: {
     const run = (id: string): void => {
         const send = sends.get(id);
         if (!send) return;
-        void send(id, life.signal).then(
+        const { signal } = life;
+        void send(id, signal).then(
             () => {
-                if (life.signal.aborted) return;
+                if (signal.aborted) return;
                 const sent = held.find((one) => one.id === id);
                 sends.delete(id);
                 set(held.filter((one) => one.id !== id));
                 if (sent) deps.done?.(sent.draft);
             },
             (error: unknown) => {
-                if (life.signal.aborted) return;
+                if (signal.aborted) return;
                 const refusal = questRefusal(error);
                 set(held.map((one) => (one.id === id ? { ...one, error: refusal } : one)));
             },
@@ -63,6 +66,11 @@ export function questOutboxCreate<Draft>(deps: {
         sends.delete(id);
         set(held.filter((other) => other !== one));
         return one.draft;
+    };
+    const drop = (): void => {
+        life.abort();
+        sends.clear();
+        for (const one of held) deps.done?.(one.draft);
     };
     return {
         get: () => held,
@@ -83,10 +91,14 @@ export function questOutboxCreate<Draft>(deps: {
             const draft = take(id);
             if (draft !== undefined) deps.done?.(draft);
         },
+        clear() {
+            if (held.length === 0) return;
+            drop();
+            life = new AbortController();
+            set([]);
+        },
         [Symbol.dispose]() {
-            life.abort();
-            sends.clear();
-            for (const one of held) deps.done?.(one.draft);
+            drop();
             held = [];
         },
     };

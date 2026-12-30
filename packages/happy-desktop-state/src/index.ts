@@ -387,8 +387,7 @@ export type {
     QuestSectionsSnapshot,
     QuestSectionsStore,
 } from "./quests/questWindowStores.js";
-export type { HappyAgentQuestMissions, QuestWordsStore } from "./quests/questMissions.js";
-export type { QuestWordsSnapshot } from "./quests/questAccess.js";
+export type { HappyAgentQuestMissions } from "./quests/questMissions.js";
 export {
     HAPPY_AGENT_TASK_UNNAMED,
     happyAgentTaskContentConfigRead,

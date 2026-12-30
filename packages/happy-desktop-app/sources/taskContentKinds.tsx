@@ -28,8 +28,11 @@ import {
 } from "./views/HappyAgentCollaborativeEditors";
 import { HappyAgentQuestTab, QuestWindowContext } from "./views/HappyAgentQuestMissionsSurface";
 
-/** The task's own page around its content, with the content's own `tools` in its header. */
-export type TaskContentPage = (content: ReactNode, tools?: ReactNode) => ReactNode;
+/**
+ * The task's own page around its content, with the content's own `tools` in its
+ * header, or `gone` in place of all the header says of a task the reader has lost.
+ */
+export type TaskContentPage = (content: ReactNode, tools?: ReactNode, gone?: string) => ReactNode;
 
 /** What the view of a task's content is drawn with. */
 interface TaskContentViewProps {
@@ -168,8 +171,9 @@ export const TASK_CONTENT_KINDS: Readonly<
             const { label, labelPlaceholder } = taskNameShown(task);
             const tile = task.avatar?.icon ? happyAgentEntityTile(task.avatar.icon) : undefined;
             const { owner } = task;
-            return page(
+            return (
                 <HappyAgentQuestCard
+                    page={page}
                     questId={task.conversation.id}
                     namePlaceholder={labelPlaceholder === true}
                     quest={{
@@ -180,7 +184,7 @@ export const TASK_CONTENT_KINDS: Readonly<
                             ? {}
                             : { owner: { userId: owner.userId, name: owner.name } }),
                     }}
-                />,
+                />
             );
         },
     },
@@ -206,14 +210,20 @@ export const TASK_CONTENT_KINDS: Readonly<
 
 /** A quest with all there is to it, or its name, picture and owner alone on a server without missions. */
 function HappyAgentQuestCard(
-    props: { readonly questId: string } & ComponentProps<typeof QuestCard>,
+    props: { readonly page: TaskContentPage; readonly questId: string } & ComponentProps<
+        typeof QuestCard
+    >,
 ) {
-    const { questId, ...card } = props;
+    const { page, questId, ...card } = props;
     const window = use(QuestWindowContext);
     return window ? (
-        <HappyAgentQuestTab questId={questId} window={window} />
+        <HappyAgentQuestTab
+            page={(content, gone) => page(content, undefined, gone)}
+            questId={questId}
+            window={window}
+        />
     ) : (
-        <QuestCard {...card} />
+        page(<QuestCard {...card} />)
     );
 }
 
@@ -326,8 +336,9 @@ export function HappyAgentTaskContentSurface(props: {
     const failure = snapshot.failures.get(agentId);
     const unsaved = snapshot.unsaved.get(agentId);
     const tile = task.avatar?.icon ? happyAgentEntityTile(task.avatar.icon) : undefined;
-    const page: TaskContentPage = (shown, tools) => (
+    const page: TaskContentPage = (shown, tools, gone) => (
         <HappyAgentTaskContentPage
+            {...(gone === undefined ? {} : { gone })}
             actions={
                 tools ? (
                     <>

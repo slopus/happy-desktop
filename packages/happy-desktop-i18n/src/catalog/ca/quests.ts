@@ -153,7 +153,6 @@ export default translation<"ca", typeof en>()({
         team: "Com es mostren les missions",
         goneTitle: "Això ja no existeix",
         goneDescription: "S'ha suprimit o ja no ho pots veure.",
-        goneDraft: "El que estaves escrivint",
         unreadable: "No s'ha pogut obrir.",
         archived: "Arxivat",
         private: "Només tu pots veure aquesta missió",

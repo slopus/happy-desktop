@@ -31,7 +31,6 @@ import { QuestPane } from "./QuestNodeView";
 import type { QuestHost } from "./questPresentation";
 import { QuestSendingNotice } from "./QuestSendingNotice";
 import { QuestAskControl, QuestWriter } from "./QuestWriter";
-import { QuestUnsentWords } from "./QuestUnsentWords";
 import { useCaretAtEnd } from "./useCaretAtEnd";
 
 /** What a post does to its store; the store itself fits. */
@@ -83,16 +82,12 @@ export function QuestPostView(props: {
         return (
             <QuestPane data-testid="quest-post">
                 {snapshot.phase === "gone" ? (
-                    <>
-                        <EmptyState
-                            action={{ label: words.back, onClick: props.onLeave }}
-                            description={t().quests.modal.goneDescription}
-                            icon="chat"
-                            size={snapshot.unsent.length === 0 ? "panel" : "inline"}
-                            title={words.gone}
-                        />
-                        <QuestUnsentWords words={snapshot.unsent} />
-                    </>
+                    <EmptyState
+                        action={{ label: words.back, onClick: props.onLeave }}
+                        description={t().quests.modal.goneDescription}
+                        icon="chat"
+                        title={words.gone}
+                    />
                 ) : snapshot.error ? (
                     <EmptyState
                         action={{ label: t().common.action.tryAgain, onClick: actions.postRetry }}
@@ -273,10 +268,7 @@ function QuestCommentItem(props: { tree: Tree; comment: QuestComment; depth: num
             {collapsed ? null : (
                 <div className="happy-quest-comment__body">
                     {comment.deleted ? (
-                        <>
-                            <p className="happy-quest-comment__deleted">{words.deletedComment}</p>
-                            {editing ? <QuestUnsentWords words={[editing.text]} /> : null}
-                        </>
+                        <p className="happy-quest-comment__deleted">{words.deletedComment}</p>
                     ) : editing ? (
                         <QuestEditWriter actions={actions} editing={editing} host={host} />
                     ) : (

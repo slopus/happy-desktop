@@ -51,8 +51,6 @@ export interface QuestEditFailure {
     readonly title: string;
     readonly error: UserError;
     readonly questId: string;
-    /** What of it the reader wrote themself. */
-    readonly words: readonly string[];
 }
 
 export interface QuestEditsListener {
@@ -92,12 +90,8 @@ export interface QuestEdits {
     tasksCreate(nodes: readonly QuestNode[], known: QuestNodesKnown): void;
     /** An event, which may be about a create still waiting for its answer. */
     heard(hint: QuestHint): void;
-    /** The reader lost a quest: what they changed there goes, but for words of their own. */
+    /** The reader lost a quest: what they changed there goes with it. */
     questForget(questId: string): void;
-    /** Keeps the words of a change that has no node to go to any more. */
-    wordsKeep(questId: string, change: QuestNodeChange): void;
-    /** The reader's own words about a quest that never reached the server. */
-    wordsUnsent(questId: string): readonly string[];
     failureDismiss(id: string): void;
     /** The server's ID of a node made here, once it has one. */
     idOf(id: string): string;
@@ -127,18 +121,6 @@ export function questRefusal(error: unknown): UserError {
     }
     return happyAgentUserError(error);
 }
-
-/** What a reader wrote in a change, whatever field it was for. */
-export function questChangeWords(change: QuestNodeChange): readonly string[] {
-    return [
-        change.title,
-        change.blockedReason,
-        ...Object.values(change.fields ?? {}).flat(),
-    ].filter((value): value is string => typeof value === "string" && value.trim() !== "");
-}
-
-const editWords = (edit: QuestEdit): readonly string[] =>
-    edit.kind === "create" ? edit.nodes.map((node) => node.title) : questChangeWords(edit.change);
 
 /** Whether sending the same request again may be answered. */
 function retriable(error: unknown): boolean {
@@ -263,7 +245,6 @@ export function questEditsCreate(deps: {
                                 title: job.title,
                                 error: refusal,
                                 questId: idOf(job.edit.questId),
-                                words: editWords(job.edit),
                             },
                         ];
                     changed();
@@ -403,49 +384,10 @@ export function questEditsCreate(deps: {
             changed();
         },
         questForget(questId) {
-            const own = (id: string): boolean => idOf(id) === questId;
-            const error = new UserError(t().quests.refusal.gone, "not_found");
-            const gone = jobs.filter((job) => own(job.edit.questId));
-            // One sent through a composer is the composer's to answer for.
-            pendingSet(jobs.filter((job) => !gone.includes(job) || job.failed !== undefined));
-            failures = [
-                ...failures,
-                ...gone
-                    .filter((job) => job.failed === undefined)
-                    .map((job) => ({
-                        id: job.id,
-                        title: job.title,
-                        error,
-                        questId,
-                        words: editWords(job.edit),
-                    })),
-            ].flatMap((failure) =>
-                !own(failure.questId)
-                    ? [failure]
-                    : failure.words.length === 0
-                      ? []
-                      : // Named by what the reader wrote, not by what the server called it.
-                        [{ ...failure, title: failure.words.join(" · ") }],
-            );
+            pendingSet(jobs.filter((job) => idOf(job.edit.questId) !== questId));
+            failures = failures.filter((failure) => idOf(failure.questId) !== questId);
             changed();
         },
-        wordsKeep(questId, change) {
-            const words = questChangeWords(change);
-            if (words.length === 0) return;
-            failures = [
-                ...failures,
-                {
-                    id: deps.idCreate(),
-                    title: words.join(" · "),
-                    error: new UserError(t().quests.refusal.gone, "not_found"),
-                    questId,
-                    words,
-                },
-            ];
-            changed();
-        },
-        wordsUnsent: (questId) =>
-            failures.flatMap((failure) => (failure.questId === questId ? failure.words : [])),
         failureDismiss(id) {
             const left = failures.filter((failure) => failure.id !== id);
             if (left.length === failures.length) return;

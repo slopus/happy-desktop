@@ -135,7 +135,6 @@ export default translation<"de", typeof en>()({
         team: "So werden Quests angezeigt",
         goneTitle: "Das gibt es nicht mehr",
         goneDescription: "Es wurde gelöscht, oder du kannst es nicht mehr sehen.",
-        goneDraft: "Was du gerade geschrieben hast",
         unreadable: "Das ließ sich nicht öffnen.",
         archived: "Archiviert",
         private: "Nur du kannst diese Quest sehen",

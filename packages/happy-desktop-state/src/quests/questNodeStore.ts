@@ -21,8 +21,6 @@ export interface QuestNodeSnapshot {
      * failure, and goes with the node: nothing of one the reader may not see is kept.
      */
     readonly detail: QuestNodeDetail | null;
-    /** The IDs of its documents, which outlast it: what the reader wrote in them may be unsent. */
-    readonly documentIds: readonly string[];
     readonly error: UserError | null;
     readonly offline: boolean;
     readonly failures: readonly QuestEditFailure[];
@@ -65,7 +63,6 @@ export function questNodeStoreCreate(deps: {
     let snapshot: QuestNodeSnapshot = {
         phase: "loading",
         detail: null,
-        documentIds: [],
         error: null,
         offline: false,
         failures: edits.failures(),
@@ -137,7 +134,10 @@ export function questNodeStoreCreate(deps: {
                     forget("gone");
                     const own = questId();
                     if (own === id()) access.lost(own);
-                    else if (own !== null) access.check(own);
+                    else {
+                        access.nodeLost(id());
+                        if (own !== null) access.check(own);
+                    }
                     return "done";
                 }
                 publish({ error: happyAgentUserError(error) });
@@ -158,25 +158,16 @@ export function questNodeStoreCreate(deps: {
                 if (held) return "done";
             }
             held = detail;
-            const documentIds = [detail.documentId, detail.workflowDocumentId].filter(
-                (documentId) => documentId !== null,
-            );
-            derive({
-                phase: "ready",
-                error: null,
-                documentIds: deepEqual(documentIds, snapshot.documentIds)
-                    ? snapshot.documentIds
-                    : documentIds,
-            });
+            derive({ phase: "ready", error: null });
             return "done";
         },
     });
     const subscribers = questSubscribers(follow, access);
     const holdStop = access.hold({
         questId,
+        nodeId: id,
         followed: subscribers.active,
         forget: (gone) => forget(gone ? "gone" : "loading"),
-        documentIds: () => snapshot.documentIds,
     });
     const editsStop = edits.listen({
         changed: () => derive(),
@@ -217,10 +208,8 @@ export function questNodeStoreCreate(deps: {
             follow.readNow();
         },
         nodeChange(change) {
-            const own = questId();
+            // A field left as the node went still says what was in it.
             if (held) edits.nodeChange(edited()?.node ?? held.node, change);
-            // Written in a field that went with the node: its words are kept to be copied.
-            else if (own !== null) edits.wordsKeep(own, change);
         },
         workflowStart: () =>
             workflow(async (mutationId) => {

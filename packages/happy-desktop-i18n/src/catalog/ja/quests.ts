@@ -128,7 +128,6 @@ export default translation<"ja", typeof en>()({
         team: "クエストの表示方法",
         goneTitle: "もう存在しません",
         goneDescription: "削除されたか、閲覧できなくなりました。",
-        goneDraft: "入力中だった内容",
         unreadable: "開けませんでした。",
         archived: "アーカイブ済み",
         private: "このクエストはあなたにしか見えません",

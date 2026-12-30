@@ -159,7 +159,6 @@ export default translation<"pl", typeof en>()({
         team: "Jak pokazywać misje",
         goneTitle: "Tego już nie ma",
         goneDescription: "Usunięto to albo nie masz już dostępu.",
-        goneDraft: "To, co właśnie piszesz",
         unreadable: "Nie udało się tego otworzyć.",
         archived: "Zarchiwizowane",
         private: "Tylko Ty widzisz tę misję",

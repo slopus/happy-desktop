@@ -27,6 +27,11 @@ view settings do not offer to switch off the last one.
   board, a post, spending and view settings. Each is made when first asked for,
   reads nothing until it is subscribed to, and stays for the life of the
   connection, so unsent text is still there on return.
+- `questAccess.ts` makes them all let go of a quest in the same moment, whichever
+  hears first that it was deleted or is no longer the reader's. All the server
+  said of it goes, and so does what the reader was writing in it. Only "This is
+  gone" is left, with no name and no way to it. An answer that was on its way is
+  ignored.
 - `happy-desktop-ui/src/pages/quests/` draws them from props alone.
 - `happy-desktop-app/sources/views/HappyAgentQuestMissionsSurface.tsx` joins the
   two, and `taskContentKinds.tsx` puts the quest in its own tab.
@@ -54,8 +59,16 @@ view settings do not offer to switch off the last one.
 2 px between them, so a row's place is arithmetic and nothing is measured.
 `questTreeLayout.ts` gives quests, missions and tasks one shared set of lanes, so
 the same field stands in the same place at every level, with its name above. When
-the width runs out the progress bar gives way to its count first, then fields
-drop from the last. What does not fit is on the node's own page.
+the width runs out, fields that hold nothing in any of the quests go first, then
+the rest from the last by the view's order. The status, "Blocked on" and the
+progress bar, split into done, active, blocked and blocked on a person, stay.
+What does not fit is on the node's own page.
+
+The tree uses the page's whole width. Typing in the filter shows at once; the
+rows follow when the typing pauses for 80 ms.
+
+Do not anchor `:has()` on an ancestor of the rows. One such rule makes every row
+drawn while scrolling restyle the whole window.
 
 `useVirtualizer` is outside React Compiler; the rows are memoized. A change must
 keep the identity of the rows it does not touch.
@@ -76,11 +89,10 @@ keeps it while the window is open, so Back returns to it.
 
 ## Artifacts
 
-A node links artifacts of the team's catalog, and the picker lists only those.
-An artifact a task holds is not in the catalog: its address is its task's,
-`happy://agents/<agentId>`. Such a task joins a quest as any agent does, and its
-name among the workers, in an update, or in a link opens the task with its
-artifact.
+A node links artifacts of the team's catalog and, where the server has
+`task_artifacts`, tasks that are artifacts. The picker offers both. A task's
+opens at its own page, `happy://agents/<agentId>`, and is keyed by its kind and
+ID, as the two number apart. Such a task may also join a quest as any agent does.
 
 ## Costs
 

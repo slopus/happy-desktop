@@ -184,8 +184,8 @@ the centred column, not against the lane's edge. A document read on its own
 (`--happy-document-measure`) is the column widened by its larger text inset, so
 its text stands where every other page's content does.
 The exceptions take the whole lane because they are two-dimensional rather than
-read down a column: a calendar's grid of days, a dashboard such as the system
-monitor (which keeps a wider column of its own), pictures, video, PDFs, code
+read down a column: a calendar's grid of days, the tree of quests with its
+lanes, a dashboard such as the system monitor (which keeps a wider column of its own), pictures, video, PDFs, code
 and diffs, terminals, and web pages, artifacts' included (see
 `artifactPageHost.ts`).
 
