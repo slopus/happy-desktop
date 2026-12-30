@@ -13311,13 +13311,18 @@ function useGenUiMachine() {
 
 /**
  * The Gen UI host of an artifact viewer. A catalog artifact has no
- * conversation to send a `message` to; one a task holds has the task's.
+ * conversation to send a `message` to; one a task holds has the task's, and
+ * offers nothing to submit to who may not write to that task.
  */
-function useGenUiViewerHost(messageSend?: (text: string) => Promise<void>) {
+function useGenUiViewerHost(task?: {
+    readonly writable: boolean;
+    readonly messageSend?: ((text: string) => Promise<void>) | undefined;
+}) {
     return genUiInlineHostCreate({
         ...useGenUiMachine(),
         linkOpen: openExternalLink,
-        ...(messageSend ? { messageSend } : {}),
+        ...(task ? { writable: task.writable } : {}),
+        ...(task?.messageSend ? { messageSend: task.messageSend } : {}),
     });
 }
 
@@ -13426,7 +13431,10 @@ function HappyAgentTaskArtifactSurface(props: {
     messageSend?: (text: string) => Promise<void>;
 }) {
     const { store } = props;
-    const genUiViewerHost = useGenUiViewerHost(props.messageSend);
+    const genUiViewerHost = useGenUiViewerHost({
+        writable: props.writable,
+        messageSend: props.messageSend,
+    });
     const peopleStore = props.artifacts.people();
     const people = useSyncExternalStore(peopleStore.subscribe, peopleStore.get, peopleStore.get);
     const viewer = useSyncExternalStore(store.subscribe, store.get, store.get);
