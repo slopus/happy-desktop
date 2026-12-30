@@ -26,13 +26,8 @@ export interface HappyAgentQuestsSnapshot {
     readonly enabled: boolean;
     /** True until the first answer. */
     readonly loading: boolean;
-    /** Newest first, as the server lists them; what the sidebar's tabs draw. */
+    /** Every quest, newest first, as the server lists them. */
     readonly quests: readonly HappyAgentQuest[];
-    /**
-     * The same quests in the order the person arranged the Quests section
-     * on this device: one not arranged yet on top, newest first.
-     */
-    readonly ordered: readonly HappyAgentQuest[];
     /** Why the last read failed, until one succeeds. */
     readonly error?: UserError;
 }
@@ -44,11 +39,8 @@ export interface HappyAgentQuestsSnapshot {
 export interface HappyAgentQuestsStore {
     get(): HappyAgentQuestsSnapshot;
     subscribe(listener: () => void): () => void;
-    /**
-     * Moves a quest in the Quests section to just after `afterId`, or to
-     * the top for `null`, and keeps the order on this device.
-     */
-    questMove(questId: string, afterId: string | null): void;
+    /** Reads the list again after a failed read. */
+    questsRetry(): void;
     /**
      * Renames a quest (`PATCH /v0/quests/:id`), which only its owner may.
      * Its row and page take the server's answer; rejects with the refusal.
@@ -59,76 +51,18 @@ export interface HappyAgentQuestsStore {
 
 const QUESTS_NONE: readonly HappyAgentQuest[] = [];
 
-/**
- * Where the Quests section's order is kept on this device, as quest IDs
- * top first. The state package never names a storage medium; omitting it
- * keeps the order for this window's lifetime only.
- */
-export interface HappyAgentQuestsOrderPersistence {
-    read(): readonly string[] | undefined;
-    write(order: readonly string[]): void;
-}
-
-/** A stored order, parsed: it comes from an older build, or from a hand edit. */
-function orderParse(value: unknown): readonly string[] {
-    if (!Array.isArray(value)) return [];
-    return [...new Set(value.filter((id): id is string => typeof id === "string" && id !== ""))];
-}
-
-/** `order` with every quest it lacks on top, newest first, and every one gone dropped. */
-function orderReconcile(
-    order: readonly string[],
-    quests: readonly HappyAgentQuest[],
-): readonly string[] {
-    const ids = new Set(quests.map((quest) => quest.id));
-    const arranged = new Set(order);
-    return [
-        ...quests.filter((quest) => !arranged.has(quest.id)).map((quest) => quest.id),
-        ...order.filter((id) => ids.has(id)),
-    ];
-}
-
-/** The quests in `order`, keeping `previous` when nothing moved. */
-function orderedOf(
-    order: readonly string[],
-    quests: readonly HappyAgentQuest[],
-    previous: readonly HappyAgentQuest[],
-): readonly HappyAgentQuest[] {
-    const byId = new Map(quests.map((quest) => [quest.id, quest]));
-    const next = order.flatMap((id) => {
-        const quest = byId.get(id);
-        return quest ? [quest] : [];
-    });
-    return next.length === previous.length && next.every((quest, at) => quest === previous[at])
-        ? previous
-        : next;
-}
-
-function sameOrder(left: readonly string[], right: readonly string[]): boolean {
-    return left.length === right.length && left.every((id, at) => id === right[at]);
-}
-
 export function happyAgentQuestsStoreCreate(deps: {
     readonly request: HappyCloudRequest;
     readonly sync: HappyAgentSync;
     readonly configFollow: (listener: (config: DaemonConfig) => void) => () => void;
     /** Where the server serves quest avatars from. */
     readonly endpoint: string;
-    readonly orderPersistence?: HappyAgentQuestsOrderPersistence;
 }): HappyAgentQuestsStore {
     const state = createStore<HappyAgentQuestsSnapshot>()(() => ({
         enabled: false,
         loading: true,
         quests: QUESTS_NONE,
-        ordered: QUESTS_NONE,
     }));
-    let order: readonly string[] = orderParse(deps.orderPersistence?.read());
-    /** Keeps `order` as the section draws it, written down when it changed. */
-    const orderAdopt = (next: readonly string[]): void => {
-        if (sameOrder(order, next)) return;
-        order = next;
-        deps.orderPersistence?.write(order);
-    };
     let disposed = false;
     let follow: AbortController | undefined;
     let reading: AbortController | undefined;
@@ -145,7 +79,6 @@ export function happyAgentQuestsStoreCreate(deps: {
             enabled: false,
             loading: false,
             quests: QUESTS_NONE,
-            ordered: QUESTS_NONE,
             error: undefined,
         });
     };
@@ -161,14 +94,10 @@ export function happyAgentQuestsStoreCreate(deps: {
         if (signal.aborted) return;
         const quests = questsPageRead(deps.endpoint, answer);
         if (quests === undefined) throw new UserError(t().app.quests.unreadable);
-        const settled = entitiesSettle(state.getState().quests, quests);
-        // Only a whole answer prunes the order: one gone from it is gone.
-        orderAdopt(orderReconcile(order, settled));
         state.setState({
             enabled: true,
             loading: false,
-            quests: settled,
-            ordered: orderedOf(order, settled, state.getState().ordered),
+            quests: entitiesSettle(state.getState().quests, quests),
             error: undefined,
         });
     };
@@ -196,6 +125,9 @@ export function happyAgentQuestsStoreCreate(deps: {
         if (disposed || follow) return;
         const active = new AbortController();
         follow = active;
+        // The config says so, before the first list is in or when it fails.
+        if (!state.getState().enabled)
+            state.setState({ enabled: true, loading: true, error: undefined });
         void (async () => {
             for await (const input of deps.sync.follow({
                 signal: active.signal,
@@ -255,14 +187,12 @@ export function happyAgentQuestsStoreCreate(deps: {
                 }
             };
         },
-        questMove(questId, afterId) {
-            if (disposed || !order.includes(questId) || afterId === questId) return;
-            const rest = order.filter((id) => id !== questId);
-            const at = afterId === null ? 0 : rest.indexOf(afterId) + 1;
-            if (afterId !== null && at === 0) return;
-            orderAdopt([...rest.slice(0, at), questId, ...rest.slice(at)]);
+        questsRetry() {
             const current = state.getState();
-            state.setState({ ordered: orderedOf(order, current.quests, current.ordered) });
+            if (!follow || current.error === undefined) return;
+            // A list already read stays as it is until the answer.
+            if (current.quests.length === 0) state.setState({ loading: true, error: undefined });
+            load();
         },
         async questRename(questId, name) {
             const answer = await deps.request("PATCH", questPath(questId), {
@@ -276,7 +206,7 @@ export function happyAgentQuestsStoreCreate(deps: {
                 current.quests,
                 current.quests.map((quest) => (quest.id === questId ? renamed : quest)),
             );
-            state.setState({ quests, ordered: orderedOf(order, quests, current.ordered) });
+            state.setState({ quests });
         },
         [Symbol.dispose]() {
             disposed = true;

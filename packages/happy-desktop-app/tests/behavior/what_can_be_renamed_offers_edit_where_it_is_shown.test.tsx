@@ -12,6 +12,7 @@ import type {
     HappyAgentEntityIconPickerTarget,
     HappyAgentModelStore,
     HappyAgentPanelStore,
+    HappyAgentQuestsSnapshot,
     HappyAgentSidebarLayoutSnapshot,
     HappyAgentSpaces,
     HappyAgentSurface,
@@ -31,6 +32,7 @@ import {
     happyAgentSidebarLayoutStoreNone,
     happyAgentSurfaceCatalogStoreNoop,
     happyAgentSurfaceSupportStoreNone,
+    happyMessagingStoreNoop,
 } from "happy-desktop-state";
 import {
     EntityEditContext,
@@ -158,6 +160,12 @@ function workspace(): HappyAgentWorkspaceStore {
     } as unknown as HappyAgentWorkspaceStore;
 }
 
+const MESSAGING = {
+    ...happyMessagingStoreNoop.get(),
+    viewerId: "usrme",
+    people: new Map([["usrme", { id: "usrme", name: "Maya Okafor" }]]),
+} as unknown as ReturnType<typeof happyMessagingStoreNoop.get>;
+
 const VAULT = "srf_files" as HappyAgentSurfaceId;
 
 function view(
@@ -169,6 +177,10 @@ function view(
         readonly files?: boolean;
         /** A computer's own Happy Agent, whose vault is a Surface, rather than Happy Cloud. */
         readonly local?: boolean;
+        /** The server's quests, on their page. */
+        readonly quests?: HappyAgentQuestsSnapshot;
+        readonly onQuestOpen?: (happyAgentId: string, questId: string) => void;
+        readonly onQuestsOpen?: (happyAgentId: string) => void;
     } = {},
 ) {
     const vault: HappyAgentSurface = {
@@ -200,7 +212,9 @@ function view(
     const space = {
         ...layout.space,
         widgets: [],
-        recents: [`vault:${VAULT}` as const],
+        recents: options.quests
+            ? (["nav:quests", "quest:mine"] as const)
+            : [`vault:${VAULT}` as const],
     };
     const placed = { ...layout, space, spaces: [space] };
     const vaultSnapshot = {
@@ -272,6 +286,21 @@ function view(
                         get: () => placed,
                     }),
                     ...(options.spaces ? { spaces: () => options.spaces } : {}),
+                    ...(options.quests
+                        ? {
+                              quests: () => ({
+                                  get: () => options.quests!,
+                                  subscribe: NONE,
+                                  questsRetry: () => undefined,
+                                  questRename: () => Promise.resolve(),
+                                  ...DISPOSE,
+                              }),
+                              messaging: () => ({
+                                  ...happyMessagingStoreNoop,
+                                  get: () => MESSAGING,
+                              }),
+                          }
+                        : {}),
                 },
                 status: "connected",
             },
@@ -285,13 +314,17 @@ function view(
             onFileSelect={() => undefined}
             onSettingsOpen={() => undefined}
             onSpaceOpen={() => undefined}
-            {...(options.spaces
-                ? { spacesOpen: true }
-                : options.files
-                  ? { filesOpen: true }
-                  : options.local
-                    ? { surfaceId: VAULT }
-                    : { vaultId: VAULT })}
+            onQuestOpen={options.onQuestOpen}
+            onQuestsOpen={options.onQuestsOpen}
+            {...(options.quests
+                ? { questsOpen: true }
+                : options.spaces
+                  ? { spacesOpen: true }
+                  : options.files
+                    ? { filesOpen: true }
+                    : options.local
+                      ? { surfaceId: VAULT }
+                      : { vaultId: VAULT })}
             {...(options.chatWindow ? { chatWindow: { close: () => undefined } } : {})}
             happyAgentId="cloud"
             happyAgents={{
@@ -565,4 +598,64 @@ it("greys Edit out on a bot whose name and picture are both the server's to keep
     expect(edit(bot({ canRename: false }))).toMatchObject({ disabled: true });
     expect(edit(bot({ canRename: false, canEdit: true }))).not.toHaveProperty("disabled");
     expect(edit(bot({ canRename: true }))).not.toHaveProperty("disabled");
+});
+
+const quest = (id: string, name: string, ownerUserId: string) => ({
+    id,
+    name,
+    avatar: null,
+    ownerUserId,
+    creatorAgentId: null,
+    createdAt: NOW,
+    updatedAt: NOW,
+    version: 1,
+});
+
+it("lists every quest on its page alone, where its owner edits it, and opens each", () => {
+    const onQuestOpen = vi.fn();
+    const onQuestsOpen = vi.fn();
+    view({
+        quests: {
+            enabled: true,
+            loading: false,
+            quests: [quest("theirs", "Hiring", "usrtheo"), quest("mine", "Relaunch", "usrme")],
+        },
+        onQuestOpen,
+        onQuestsOpen,
+    });
+    // The sidebar holds the page as one row, and only the quest kept there as a tab.
+    const sidebar = [
+        ...document.querySelectorAll<HTMLElement>('[data-happy-desktop-ui="sidebar-item"]'),
+    ].map((item) => item.dataset.itemId);
+    expect(sidebar.filter((id) => id?.startsWith("quest"))).toEqual(["quests", "quest:mine"]);
+    fireEvent.click(document.querySelector('[data-item-id="quests"]')!);
+    expect(onQuestsOpen).toHaveBeenCalledExactlyOnceWith("cloud");
+
+    const rows = [...document.querySelectorAll<HTMLElement>("[data-quest-id]")];
+    expect(
+        rows.map((row) =>
+            [...row.querySelectorAll(".happy-files__vault-text > span")].map(
+                (line) => line.textContent,
+            ),
+        ),
+    ).toEqual([
+        ["Hiring", ""],
+        ["Relaunch", "Maya Okafor"],
+    ]);
+    fireEvent.click(rows[0]!);
+    expect(onQuestOpen).toHaveBeenCalledExactlyOnceWith("cloud", "theirs");
+    fireEvent.contextMenu(rows[0]!);
+    expect(document.querySelector('[data-testid="entity-edit-menu"]')).toBeNull();
+    fireEvent.contextMenu(rows[1]!);
+    editChoose();
+    expect(pickers()).toHaveLength(1);
+    expect(pickers()[0]!.querySelector("input")!.value).toBe("Relaunch");
+});
+
+it("draws no Quests entry and an address that says so where quests are off", () => {
+    view({ quests: { enabled: false, loading: false, quests: [] } });
+    expect(document.querySelector('[data-item-id="quests"]')).toBeNull();
+    expect(document.querySelector('[data-happy-desktop-ui="happy-quests"]')!.textContent).toContain(
+        "Quests are off on this server.",
+    );
 });

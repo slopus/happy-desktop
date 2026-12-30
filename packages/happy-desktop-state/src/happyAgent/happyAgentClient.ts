@@ -277,11 +277,7 @@ import {
     happyAgentTunnelsStoreCreate,
     type HappyAgentTunnelsStore,
 } from "./happyAgentTunnelsStore.js";
-import {
-    happyAgentQuestsStoreCreate,
-    type HappyAgentQuestsOrderPersistence,
-    type HappyAgentQuestsStore,
-} from "../quests/questsStore.js";
+import { happyAgentQuestsStoreCreate, type HappyAgentQuestsStore } from "../quests/questsStore.js";
 import { happyAgentLinksStoreCreate, type HappyAgentLinksStore } from "../links/linksStore.js";
 import {
     happyAgentSandboxesStoreCreate,
@@ -1199,8 +1195,6 @@ export interface HappyAgentWorkspaceClientDeps {
     /** Where widgets' pictures and pages, and the pages' base styles, are kept on this device. */
     readonly widgetFilePersistence?: HappyAgentWidgetFilePersistence;
     readonly widgetPageStylePersistence?: HappyAgentWidgetPageStylePersistence;
-    /** Where this server's Quests section order is kept on the device; omitted keeps it in memory. */
-    readonly questsOrderPersistence?: HappyAgentQuestsOrderPersistence;
     /**
      * Builds the driver behind a terminal: the app-layer machinery that owns the
      * terminal protocol client and the VT emulator. Omitting it leaves terminals
@@ -2619,9 +2613,6 @@ export function happyAgentWorkspaceClientCreate(
                 request,
                 sync: deps.connection.sync,
                 endpoint: deps.client.endpoint,
-                ...(deps.questsOrderPersistence
-                    ? { orderPersistence: deps.questsOrderPersistence }
-                    : {}),
             });
             return questsStore;
         },

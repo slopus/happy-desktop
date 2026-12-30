@@ -725,6 +725,12 @@ const userProfileRoute = createRoute({
     path: "/people/$happyAgentId/$userId",
 });
 
+/** Every quest agents made on a Happy Cloud server. */
+const questsRoute = createRoute({
+    getParentRoute: () => workspaceRoute,
+    path: "/quests/$happyAgentId",
+});
+
 /**
  * One quest agents made on a Happy Cloud server (`features.quests`). Unrelated
  * to a Happy Agent's projects, which are groups of conversations under `/chats`.
@@ -1137,6 +1143,7 @@ const routeTree = rootRoute.addChildren([
         filesItemRoute,
         feedRoute,
         userProfileRoute,
+        questsRoute,
         questRoute,
         computerLinkRoute,
         messagingChannelRoute,
@@ -1392,6 +1399,7 @@ function HappyAgentWorkspaceLayout() {
         taskCreate: matched.has(taskCreateRoute.id),
         bugReportCreate: matched.has(bugReportCreateRoute.id),
         userProfile: matched.has(userProfileRoute.id),
+        quests: matched.has(questsRoute.id),
         quest: matched.has(questRoute.id),
         computerLink: matched.has(computerLinkRoute.id),
     };
@@ -1619,6 +1627,10 @@ function HappyAgentWorkspaceLayout() {
             {...(shows.userProfile && params.userId !== undefined
                 ? { userProfileId: params.userId }
                 : {})}
+            questsOpen={shows.quests}
+            onQuestsOpen={(happyAgentId) =>
+                void navigate({ params: { happyAgentId }, to: "/quests/$happyAgentId" })
+            }
             {...(shows.quest && params.questId !== undefined ? { questId: params.questId } : {})}
             onQuestOpen={(happyAgentId, questId) =>
                 void navigate({

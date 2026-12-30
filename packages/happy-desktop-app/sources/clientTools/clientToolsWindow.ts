@@ -436,6 +436,7 @@ function tabsOf(happyAgent: AppHappyAgentEntry | undefined): readonly HappyAgent
             "pipelines",
             session.pipelines?.() !== undefined && featureAvailable(features, "pipelines"),
         ],
+        ["quests", session.quests?.()?.get().enabled === true],
         ["settings", true],
     ];
     return offered.flatMap(([tab, shown]) => (shown ? [tab] : []));
@@ -454,6 +455,7 @@ function tabRoute(tab: HappyAgentClientToolTab, happyAgentId: string): HappyAgen
         case "files":
         case "automations":
         case "pipelines":
+        case "quests":
             return { kind: tab, happyAgentId };
     }
 }
@@ -596,6 +598,7 @@ function viewOf(route: HappyAgentRoute, session: AppHappyAgentSession): HappyAge
         case "pipelines":
         case "plugin":
         case "plugins":
+        case "quests":
         case "spaces":
         case "widgets":
             return view(route.kind);

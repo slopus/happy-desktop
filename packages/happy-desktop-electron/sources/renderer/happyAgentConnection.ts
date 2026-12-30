@@ -58,7 +58,6 @@ import {
     type HappyAgentSessionLocation,
     type HappyAgentWorkspaceMemoryDocument,
     type HappyAgentStickersAvailablePersistence,
-    type HappyAgentQuestsOrderPersistence,
     type HappyAgentWorkspaceMemoryPersistence,
     type HappyAgentWorkspaceOutput,
     type HappyAgentWorkspaceStore,
@@ -131,7 +130,6 @@ function protocolMismatchOf(
 
 const WORKSPACE_MEMORY_PREFIX = "happy.happy-agent.workspace-memory.v1:";
 const STICKERS_AVAILABLE_PREFIX = "happy.happy-agent.stickers-available.v1:";
-const QUESTS_ORDER_PREFIX = "happy.happy-cloud.quests-order.v1:";
 const RETRY_MS = 1_000;
 /**
  * The longest the first sidebar waits for its channels, which stand above its tasks: drawn
@@ -182,28 +180,6 @@ function stickersAvailablePersistence(
                 localStorage.setItem(key, String(available));
             } catch {
                 // Storage-denied windows learn it again from their first read.
-            }
-        },
-    };
-}
-
-/** The order of one Happy Cloud server's Quests section, kept on this device. */
-function questsOrderPersistence(happyAgentId: string): HappyAgentQuestsOrderPersistence {
-    const key = `${QUESTS_ORDER_PREFIX}${happyAgentId}`;
-    return {
-        read() {
-            try {
-                const value = localStorage.getItem(key);
-                return value === null ? undefined : (JSON.parse(value) as readonly string[]);
-            } catch {
-                return undefined;
-            }
-        },
-        write(order) {
-            try {
-                localStorage.setItem(key, JSON.stringify(order));
-            } catch {
-                // A storage-denied window keeps the order while it stays open.
             }
         },
     };
@@ -1058,7 +1034,6 @@ export function happyAgentConnectionOpen(input: {
         widgetPreamblePersistence: happyAgentWidgetPreamblePersistence,
         widgetFilePersistence: happyAgentWidgetFilePersistence,
         widgetPageStylePersistence: happyAgentWidgetPageStylePersistence,
-        questsOrderPersistence: questsOrderPersistence(input.happyAgentId),
         catalogSource,
         profileActions: profile.actions,
         profilePhotoCodec: { open: imageCropOpen },

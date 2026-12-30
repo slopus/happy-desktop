@@ -42,7 +42,8 @@ export type HappyAgentSearchPageId =
     | "activity"
     | "handbook"
     | "memory"
-    | "files";
+    | "files"
+    | "quests";
 
 export const HAPPY_AGENT_SEARCH_PAGE_IDS: ReadonlySet<string> = new Set<HappyAgentSearchPageId>([
     "spaces",
@@ -54,6 +55,7 @@ export const HAPPY_AGENT_SEARCH_PAGE_IDS: ReadonlySet<string> = new Set<HappyAge
     "handbook",
     "memory",
     "files",
+    "quests",
 ]);
 
 export type HappyAgentSearchHit =

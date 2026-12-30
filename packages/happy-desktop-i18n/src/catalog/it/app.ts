@@ -1002,6 +1002,15 @@ export default translation<"it", typeof en>()({
     quests: {
         quests: "Missioni",
         quest: "Missione",
+        count: plural({
+            one: "{count} missione",
+            many: "{count} di missioni",
+            other: "{count} missioni",
+        }),
+        noneTitle: "Ancora nessuna missione",
+        noneDescription: "Chiedi a un agente di crearne una.",
+        offTitle: "Nessuna missione qui",
+        offDescription: "Le missioni sono disattivate su questo server.",
         unreadable: "Impossibile leggere le missioni del server.",
         ownedBy: "Di proprietà di {name}",
         emptyTitle: "Ancora niente qui",
@@ -1359,6 +1368,7 @@ export default translation<"it", typeof en>()({
         handbookDetail: "Come si lavora qui",
         memoryDetail: "Ciò che sa il tuo team",
         filesDetail: "Tutti i vault, in un unico posto",
+        questsDetail: "Create dai tuoi agenti",
         writeMessage: "Scrivi un messaggio",
         messageTo: "Messaggio a {target}",
         in: "In",

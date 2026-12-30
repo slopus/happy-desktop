@@ -1431,6 +1431,11 @@ export {
     type HappyAgentQuestView,
 } from "./pages/quests/HappyAgentQuestPage";
 export {
+    HappyAgentQuestsPage,
+    type HappyAgentQuestsPageEntry,
+    type HappyAgentQuestsPageProps,
+} from "./pages/quests/HappyAgentQuestsPage";
+export {
     HappyAgentTaskContentPage,
     type HappyAgentTaskContentPageProps,
 } from "./pages/taskContent/HappyAgentTaskContentPage";

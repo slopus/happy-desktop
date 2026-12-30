@@ -11,6 +11,7 @@ export type EntityEditSubject =
     | { readonly kind: "bot"; readonly id: string }
     | { readonly kind: "automaton"; readonly id: string }
     | { readonly kind: "vault"; readonly id: string }
+    | { readonly kind: "quest"; readonly id: string }
     /** A folder of the sidebar. */
     | { readonly kind: "folder"; readonly id: string }
     | {
