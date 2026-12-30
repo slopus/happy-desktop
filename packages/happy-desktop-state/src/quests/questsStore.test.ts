@@ -25,7 +25,7 @@ const config = (...featureFlags: string[]) => ({ featureFlags }) as unknown as D
 let store: HappyAgentQuestsStore | undefined;
 afterEach(() => store?.[Symbol.dispose]());
 
-function server(answers: (readonly ReturnType<typeof quest>[] | Error)[]) {
+function server(answers: (readonly object[] | Error)[]) {
     let wake: (() => void) | undefined;
     const queue: HappyAgentSyncInput[] = [
         { kind: "update", update: { kind: "connected" } } as unknown as HappyAgentSyncInput,
@@ -60,10 +60,10 @@ function server(answers: (readonly ReturnType<typeof quest>[] | Error)[]) {
         store: made,
         request,
         config: (next: DaemonConfig) => configured(next),
-        changed: () => {
+        changed: (payload: { readonly questId?: string } = { questId: "a" }) => {
             queue.push({
                 kind: "update",
-                update: { kind: "event", event: { type: "quests.changed" } },
+                update: { kind: "event", event: { type: "quests.changed", payload } },
             } as unknown as HappyAgentSyncInput);
             wake?.();
         },
@@ -113,4 +113,41 @@ it("keeps what it read while a later read fails, and shows nothing once turned o
     expect(names(store)).toEqual(["One"]);
     configure(config());
     expect(store.get()).toEqual({ enabled: false, loading: false, quests: [], error: undefined });
+});
+
+it("reads the list again when a change names no quest, and drops one no longer listed", async () => {
+    const {
+        store,
+        config: configure,
+        changed,
+        request,
+    } = server([[quest("b", "Newer"), quest("a", "Older")], [quest("a", "Older")]]);
+    configure(config("quests"));
+    await vi.waitFor(() => expect(names(store)).toEqual(["Newer", "Older"]));
+    changed({});
+    await vi.waitFor(() => expect(names(store)).toEqual(["Older"]));
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(store.get().error).toBeUndefined();
+});
+
+it("reads a quest without an owner, and fields it does not know, beside today's shape", async () => {
+    const { ownerUserId: _owner, ...unowned } = quest("c", "Unsaid");
+    const { store, config: configure } = server([
+        [
+            {
+                ...quest("a", "Shared"),
+                ownerUserId: null,
+                taskId: "a",
+                agentId: "a",
+                private: false,
+                taskVersion: "12",
+            },
+            quest("b", "Owned"),
+            unowned,
+        ],
+    ]);
+    configure(config("quests"));
+    await vi.waitFor(() => expect(names(store)).toEqual(["Shared", "Owned", "Unsaid"]));
+    expect(store.get().quests.map((entry) => entry.ownerUserId)).toEqual([null, "usr1", null]);
+    expect(store.get().error).toBeUndefined();
 });

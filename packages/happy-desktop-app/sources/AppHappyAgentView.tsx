@@ -6332,12 +6332,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             : quests.quests.find((quest) => quest.id === questId);
     };
     /** Whether the reader owns a quest, the one person who may rename it or change its icon. */
-    const questOwned = (quest: { readonly ownerUserId: string }): boolean =>
+    const questOwned = (quest: { readonly ownerUserId: string | null }): boolean =>
         messaging.viewerId !== undefined && quest.ownerUserId === messaging.viewerId;
-    /** Who owns a quest, by the name the team knows them by; undefined until known. */
-    const questOwnerName = (userId: string): string | undefined =>
-        messaging.people.get(userId)?.name ??
-        active?.session?.team?.().members.find((member) => member.id === userId)?.name;
+    /** Who owns a quest, by the name the team knows them by; undefined until known, or without one. */
+    const questOwnerName = (userId: string | null): string | undefined =>
+        userId === null
+            ? undefined
+            : (messaging.people.get(userId)?.name ??
+              active?.session?.team?.().members.find((member) => member.id === userId)?.name);
     // Icons people give their tasks, Happy Spaces and channels, on a server
     // that keeps them; the refused change is said under the sidebar.
     const entityAvatars = active?.session?.entityAvatars?.();

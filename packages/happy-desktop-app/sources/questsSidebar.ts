@@ -61,7 +61,7 @@ export function questsSidebarItem(): SidebarItem {
     };
 }
 
-/** One quest as its page draws it, with its owner under the name the team knows them by. */
+/** One quest as its page draws it, with its owner, if it has one, under the name the team knows them by. */
 export function questView(
     quest: HappyAgentQuest,
     ownerName: string | undefined,
@@ -71,7 +71,7 @@ export function questView(
         name: quest.name,
         ...(face.imageUrl === undefined ? {} : { imageUrl: face.imageUrl }),
         ...(face.imageTile === undefined ? {} : { imageTile: face.imageTile }),
-        ...(ownerName === undefined
+        ...(quest.ownerUserId === null || ownerName === undefined
             ? {}
             : { owner: { userId: quest.ownerUserId, name: ownerName } }),
     };
