@@ -30,6 +30,8 @@ export function QuestFindList(props: {
     loading?: boolean;
     error?: string;
     noneLabel: string;
+    /** Said where the words typed find nothing; `noneLabel` when absent. */
+    foundNone?: (query: string) => string;
     /** Asked for as the words change, where the owner finds more of them than it holds. */
     onQuery?: (query: string) => void;
     onChoose: (item: QuestFindItem) => void;
@@ -56,7 +58,12 @@ export function QuestFindList(props: {
             </div>
             {found.length === 0 ? (
                 <p className="happy-quest-editor__none">
-                    {props.error ?? (props.loading ? t().common.state.loading : props.noneLabel)}
+                    {props.error ??
+                        (props.loading
+                            ? t().common.state.loading
+                            : needle !== "" && props.foundNone
+                              ? props.foundNone(query.trim())
+                              : props.noneLabel)}
                 </p>
             ) : (
                 <QuestChoices label={props.label}>

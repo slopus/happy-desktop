@@ -442,21 +442,39 @@ function componentOf(predicate: HappyAgentMemoryPredicate) {
     }
 }
 
-/** Memory's own fields, for a view to show one more of. */
+/** What people call a field: its own label, or its name without the namespace, in words. */
+function predicateLabel({ label, name }: HappyAgentMemoryPredicate): string {
+    if (label !== null) return label;
+    const words = name.slice(name.lastIndexOf("/") + 1).replaceAll("_", " ");
+    return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** The fields the team's agents made, for a view to show one more of. Those memory runs on itself are not offered. */
 function PredicatePicker(props: { graph: HappyAgentMemoryGraphStore; pick: QuestPredicatePick }) {
     const { pick } = props;
     const { error, graph, loading } = useStore(props.graph);
     const words = t().quests.view;
     const predicates = [...(graph?.predicates.values() ?? [])].filter(
-        (predicate) => predicate.valueType !== "json" && !pick.taken.includes(predicate.name),
+        ({ builtIn, name, valueType }) =>
+            !builtIn &&
+            valueType !== "json" &&
+            !pick.taken.some(({ predicate }) => predicate === name),
     );
+    const labels = predicates.map(predicateLabel);
+    const twice = (label: string): boolean => labels.indexOf(label) !== labels.lastIndexOf(label);
     return (
         <QuestFindList
             {...(error ? { error: error.message } : {})}
-            items={predicates.map((predicate) => ({
+            foundNone={(query) =>
+                pick.taken.some(({ label }) => label.toLowerCase() === query.toLowerCase())
+                    ? words.fieldShown({ name: query })
+                    : words.fieldNone({ name: query })
+            }
+            items={predicates.map((predicate, index) => ({
                 id: predicate.name,
-                label: predicate.label ?? predicate.name,
-                detail: predicate.name,
+                label: labels[index]!,
+                // Two may be called the same: their whole names tell them apart.
+                ...(twice(labels[index]!) ? { detail: predicate.name } : {}),
             }))}
             label={words.fields}
             loading={loading}

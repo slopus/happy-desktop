@@ -34,8 +34,8 @@ export type QuestViewActions = Omit<QuestViewStore, "get" | "subscribe" | symbol
 
 /** A list of memory's fields to add one from, drawn by the window, which alone can read them. */
 export interface QuestPredicatePick {
-    /** Those a view has already, by name. */
-    readonly taken: readonly string[];
+    /** Those a view has already, with what it calls each. */
+    readonly taken: readonly { readonly predicate: string; readonly label: string }[];
     readonly onPick: (field: Omit<QuestFieldView, "order" | "enabled">) => void;
 }
 
@@ -166,7 +166,10 @@ export function QuestViewSettings(props: {
                         >
                             {(close) =>
                                 props.predicatePicker?.({
-                                    taken: fields.map((field) => field.predicate),
+                                    taken: fields.map(({ label, predicate }) => ({
+                                        label,
+                                        predicate,
+                                    })),
                                     onPick: (field) => {
                                         actions.fieldAdd(kind, field);
                                         close();
