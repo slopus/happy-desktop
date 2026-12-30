@@ -279,6 +279,12 @@
        surface must not clip it. */
     contain: layout;
     isolation: isolate;
+    /* From nothing up, not from its content's height, as are the other columns
+       between here and a conversation. A basis of `auto` measures all it holds
+       at no known height first, where a size container such as the conversation
+       is 0 tall, so what is sized in its units was restyled, and the transcript
+       laid out again, on every layout of the window. */
+    flex-basis: 0%;
 }
 /* What covers the whole window, rail and all, hangs here, past every
    connection's containment; it lays nothing out of its own. */

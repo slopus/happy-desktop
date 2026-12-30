@@ -73,12 +73,17 @@ export class DesktopBrowserGuests {
             });
         const window = slot.ownerDocument.defaultView!;
         window.addEventListener("resize", render);
-        window.addEventListener("scroll", render, true);
+        // Only what the slot stands in can move it: not the sidebar, nor a chat
+        // beside it.
+        const scrolled = (event: Event) => {
+            if (event.target instanceof Node && event.target.contains(slot)) render();
+        };
+        window.addEventListener("scroll", scrolled, true);
         current.observeDispose = () => {
             resize.disconnect();
             mutation.disconnect();
             window.removeEventListener("resize", render);
-            window.removeEventListener("scroll", render, true);
+            window.removeEventListener("scroll", scrolled, true);
         };
         this.render(current);
         return () => {

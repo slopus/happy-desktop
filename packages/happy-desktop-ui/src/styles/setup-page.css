@@ -50,6 +50,11 @@
     background: var(--surface);
 }
 
+/* Never measured by its content first: see `.happy-connections__surface`. */
+.happy-setup-handoff__content {
+    flex-basis: 0%;
+}
+
 .happy-setup-page {
     position: relative;
     display: flex;

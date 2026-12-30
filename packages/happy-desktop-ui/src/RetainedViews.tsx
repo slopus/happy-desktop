@@ -205,7 +205,11 @@ const RetainedViewFrame = memo(
         const frame = useCallback(
             (element: HTMLDivElement | null) => {
                 if (!element) return;
+                // For CSS that must not count a view out of sight, one never
+                // yet shown included.
+                element.setAttribute("data-shown", "");
                 return () => {
+                    element.removeAttribute("data-shown");
                     // A control taken off screen can stay the focused element, and
                     // keys would keep going to it — and the view shown next would be
                     // refused the caret as if the reader were writing elsewhere. The

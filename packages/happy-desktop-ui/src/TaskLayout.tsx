@@ -2,6 +2,7 @@ import { t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import {
     Activity,
+    use,
     useLayoutEffect,
     useRef,
     useState,
@@ -9,6 +10,7 @@ import {
     type ReactNode,
     type TransitionEvent,
 } from "react";
+import { AppShellHeaderPillContext } from "./AppShell";
 import { Button } from "./Button";
 import { HeaderPill, type HeaderPillAppearance } from "./HeaderPill";
 import type { IconName } from "./Icon";
@@ -458,12 +460,15 @@ export function TaskLayout(props: TaskLayoutProps) {
     const collapsed = split && local.sideCollapsed === true;
     const [width, setWidth] = useState(0);
     const [divider, setDivider] = useState(DIVIDER_WIDTH);
+    const headerPillShow = use(AppShellHeaderPillContext);
+    const headerPill = local.controlsAppearance !== undefined;
     // The layout's own width, so the side pane can tell when main beside it
     // would be too narrow to read. React Compiler keeps this callback's
     // identity, so the observer lives as long as the node.
     const widthRef = (node: HTMLDivElement | null) => {
         root.current = node;
         if (node === null) return;
+        const headerPillHide = headerPill ? headerPillShow?.() : undefined;
         setWidth(Math.round(node.getBoundingClientRect().width));
         setDivider(dividerWidthRead(node));
         const observer = new ResizeObserver(([entry]) => {
@@ -472,7 +477,10 @@ export function TaskLayout(props: TaskLayoutProps) {
             setDivider(dividerWidthRead(node));
         });
         observer.observe(node);
-        return () => observer.disconnect();
+        return () => {
+            observer.disconnect();
+            headerPillHide?.();
+        };
     };
     const takeover =
         split &&
