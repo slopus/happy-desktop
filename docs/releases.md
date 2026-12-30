@@ -174,7 +174,8 @@ newer AppImage once, by hand or with `brew upgrade --cask happy`.
 - **Install.** The new AppImage replaces the running one at the same path in one
   rename, after it is completely on disk beside it. The file keeps its name, even one
   that holds an older version, so launchers, links and the Homebrew command keep
-  working. A failure leaves the old file as it was.
+  working. The copy is checked against the manifest's SHA-512 again just before the
+  rename. A failure leaves the old file as it was.
 - **Restart.** Happy starts again after the old process has exited, with the switches
   it was started with, such as `--no-sandbox`. A plain quit installs a ready update
   without reopening Happy, as on the other platforms.
