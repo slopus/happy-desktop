@@ -200,6 +200,8 @@ type Box = readonly [
 type Frame = { readonly at: number; readonly boxes: readonly Box[] };
 type Outcome = "confirm" | "twice" | "late" | "async" | "refuse" | "decline";
 
+/** How far down a `translate` value puts an element. */
+const offset = (translate: string) => Number.parseFloat(translate.split(" ")[1] ?? "") || 0;
 const frame = () => new Promise<number>(requestAnimationFrame);
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -496,8 +498,8 @@ const chaos = async (seed: number, iterations: number) => {
             .filter((node) => !carried.has(node.dataset.itemId!))
             .map((node) => {
                 const bounds = node.getBoundingClientRect();
-                const painted = Number.parseFloat(getComputedStyle(node).top) || 0;
-                const authored = Number.parseFloat(node.style.top) || 0;
+                const painted = offset(getComputedStyle(node).translate);
+                const authored = offset(node.style.translate);
                 return [
                     node.dataset.itemId!,
                     bounds.top - painted + authored,

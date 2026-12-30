@@ -1252,7 +1252,7 @@ interface SidebarDrag {
     /** Set when the drag rearranges one row's children rather than the top level. */
     readonly parentId?: string;
     /** Slots a drop may not land in because it would hide a row on screen. */
-    readonly blocked?: () => readonly boolean[];
+    readonly blocked?: (slot: number) => boolean;
     /** False until the pointer passes the threshold, so a click still selects. */
     readonly moved: boolean;
     /**
@@ -1650,6 +1650,9 @@ function orderAfterMove(peers: readonly string[], from: number, to: number): rea
  * Folding is the reader's own gesture, and carrying a folded section is that
  * gesture: it folds whatever it is set down on, so its slots all stay open.
  *
+ * Each slot is worked out only when a drag asks for it, and once: one costs a
+ * pass over the whole list, and a drag passes few of a long list's slots.
+ *
  * Computed over every row the list holds, folded ones included, the way a
  * move is applied: a section carries its whole run, any other row carries its
  * nested rows, and a row landing after a folded section lands after its run.
@@ -1659,7 +1662,7 @@ function dragSlotsBlocked(
     peers: readonly string[],
     from: number,
     itemsRequireHeading: boolean,
-): readonly boolean[] {
+): (slot: number) => boolean {
     const breaks = (item: SidebarItem): boolean =>
         (item.depth ?? 0) === 0 && (item.kind === "section" || item.kind === "separator");
     const blockEnd = (items: readonly SidebarItem[], index: number): number => {
@@ -1681,14 +1684,15 @@ function dragSlotsBlocked(
     const sectioned = itemsRequireHeading && all[0]?.kind === "section";
     const movedId = peers[from];
     const at = all.findIndex((item) => item.id === movedId);
-    if (at < 0) return peers.map(() => false);
+    if (at < 0) return () => false;
     const section = all[at]!.kind === "section";
-    if (section && all[at]!.collapsed === true) return peers.map(() => false);
+    if (section && all[at]!.collapsed === true) return () => false;
     const moved = all.slice(at, section ? blockEnd(all, at) : runEnd(all, at));
     const rest = [...all.slice(0, at), ...all.slice(at + moved.length)];
     const remaining = peers.filter((_, index) => index !== from);
-    return peers.map((_, to) => {
-        if (to === from) return false;
+    const known = new Map<number, boolean>();
+    const blockedAt = (to: number): boolean => {
+        if (to === from || to < 0 || to >= peers.length) return false;
         const afterId = to === 0 ? null : remaining[to - 1];
         let insert = rest.findIndex((item) => item.id === (afterId ?? remaining[0]));
         if (insert < 0) return false;
@@ -1702,15 +1706,19 @@ function dragSlotsBlocked(
         const still = new Set(after.map((row) => row.item.id));
         for (const id of shown) if (!still.has(id)) return true;
         return false;
-    });
+    };
+    return (to) => {
+        let blocked = known.get(to);
+        if (blocked === undefined) known.set(to, (blocked = blockedAt(to)));
+        return blocked;
+    };
 }
 
 /** The slot a drag lands in: the one under the pointer, or the nearest open one short of it. */
 function dragSlotOpen(drag: SidebarDrag, to: number): number {
     if (to === drag.from || !drag.blocked) return to;
-    const blocked = drag.blocked();
     const step = to > drag.from ? -1 : 1;
-    while (to !== drag.from && blocked[to]) to += step;
+    while (to !== drag.from && drag.blocked(to)) to += step;
     return to;
 }
 
@@ -1732,15 +1740,17 @@ function dragSlotOpen(drag: SidebarDrag, to: number): number {
 function orderArranged(node: HTMLElement | undefined, expected: readonly string[]): boolean {
     const parent = node?.parentElement;
     if (!parent) return false;
+    const asked = new Set(expected);
     const rendered = [
         ...parent.querySelectorAll<HTMLElement>('[data-happy-desktop-ui="sidebar-item"]'),
     ]
         .map((row) => row.dataset.itemId)
-        .filter((id): id is string => id !== undefined && expected.includes(id));
+        .filter((id): id is string => id !== undefined && asked.has(id));
     // A folded section set down on rows folds them away, so the peers the drop
     // took in are no longer drawn: the rest standing in the new order is what
     // the drop asked for.
-    const present = expected.filter((id) => rendered.includes(id));
+    const drawn = new Set(rendered);
+    const present = expected.filter((id) => drawn.has(id));
     return rendered.length > 0 && rendered.every((id, index) => id === present[index]);
 }
 
@@ -1767,7 +1777,6 @@ function blockShift(drag: SidebarDrag, index: number): number {
     return 0;
 }
 
-/** The visual offset shared by rows and the carried surface during a drag. */
 /** Whether two arrays hold the same values, by identity, in the same order. */
 function arrayItemsSame<Value>(left: readonly Value[], right: readonly Value[]): boolean {
     if (left === right) return true;
@@ -1777,17 +1786,105 @@ function arrayItemsSame<Value>(left: readonly Value[], right: readonly Value[]):
     return true;
 }
 
+/** Which unit each row belongs to, worked out once for a drag's units rather than by every row. */
+const unitIndexes = new WeakMap<SidebarDrag["units"], ReadonlyMap<number, number>>();
+function unitIndexOf(drag: SidebarDrag, index: number): number {
+    let indexes = unitIndexes.get(drag.units);
+    if (!indexes) {
+        indexes = new Map(
+            drag.units.flatMap((unit, at) => unit.map((row): [number, number] => [row, at])),
+        );
+        unitIndexes.set(drag.units, indexes);
+    }
+    return indexes.get(index) ?? -1;
+}
+
+/** The visual offset shared by rows and the carried surface during a drag. */
 function rowDragShift(drag: SidebarDrag | undefined, index: number): number {
     if (!drag || !drag.moved) return 0;
-    const unitIndex = drag.units.findIndex((unit) => unit.includes(index));
+    const unitIndex = unitIndexOf(drag, index);
     if (unitIndex < 0) return 0;
     return unitIndex === drag.from ? drag.deltaY : blockShift(drag, unitIndex);
+}
+
+/*
+ * Rows are displaced with `translate`, never `top`: the compositor runs its
+ * transitions and glides without laying the list out, or painting it, on each frame.
+ */
+
+/** The inline style that displaces a row by `shift`, or none for one in its own place. */
+function shiftStyle(shift: number | undefined): CSSProperties | undefined {
+    return shift ? { translate: shiftText(shift) } : undefined;
+}
+
+function shiftText(shift: number): string {
+    return `0px ${String(shift)}px`;
+}
+
+function shiftParse(translate: string | undefined): number {
+    return Number.parseFloat(translate?.split(" ")[1] ?? "") || 0;
+}
+
+/** How far a row is painted from its own place now, mid-glide included. */
+function shiftPainted(node: HTMLElement): number {
+    return shiftParse(getComputedStyle(node).translate);
+}
+
+/** Glides a row from one displacement to another, on the compositor. */
+function shiftGlide(
+    node: HTMLElement,
+    from: number,
+    to: number,
+    timing: KeyframeAnimationOptions,
+): Animation {
+    const glide = node.animate(
+        [{ translate: shiftText(from) }, { translate: shiftText(to) }],
+        timing,
+    );
+    // Held at its first pose, then begun with the next frame. Chromium would wait
+    // until the compositor has it, stalling a row handed on mid-glide; WebKit
+    // begins it at the frame before, so a slow frame would eat it unseen.
+    glide.pause();
+    requestAnimationFrame(() => {
+        if (glide.playState !== "idle") glide.startTime = document.timeline.currentTime;
+    });
+    return glide;
+}
+
+/**
+ * Every animation under `root`, by the element it runs on. One call walks every
+ * animation in the document, so it is asked once for all rows, never per row.
+ */
+function animationsUnder(root: HTMLElement): Map<Element, Animation[]> {
+    const found = new Map<Element, Animation[]>();
+    for (const animation of root.getAnimations({ subtree: true })) {
+        const effect = animation.effect;
+        if (!(effect instanceof KeyframeEffect) || effect.pseudoElement !== null) continue;
+        const target = effect.target;
+        if (target === null) continue;
+        const held = found.get(target);
+        if (held) held.push(animation);
+        else found.set(target, [animation]);
+    }
+    return found;
+}
+
+/**
+ * Whether a glide between two window positions can be seen. Each gliding row is
+ * a compositor layer, so a long list glides only the rows within a viewport's
+ * height of the ones on screen; the rest are simply in their new places.
+ */
+function glideSight(viewport: HTMLElement | null): (from: number, to: number) => boolean {
+    const view = viewport?.getBoundingClientRect();
+    if (!view || view.height === 0) return () => true;
+    const top = view.top - view.height;
+    const bottom = view.bottom + view.height;
+    return (from, to) => Math.max(from, to) >= top && Math.min(from, to) <= bottom;
 }
 
 interface SidebarTreeGeometryProps {
     readonly carriedItemIds: readonly string[];
     readonly items: readonly SidebarItem[];
-    readonly drag?: SidebarDrag;
 }
 
 /**
@@ -1803,14 +1900,12 @@ function SidebarTreeGeometry(props: SidebarTreeGeometryProps) {
      * forces a layout in the middle of the commit; a sidebar renders on every
      * row's status change, and one tree per section re-aligning on each of
      * those was most of what such a commit cost. A commit that brought this
-     * tree nothing new — the same row objects, the same drag, the same carried
-     * rows — leaves the surface alone, and the observer catches any change of
+     * tree nothing new — the same row objects, the same carried rows — leaves the surface alone, and the observer catches any change of
      * row geometry those do not account for.
      */
     const aligned = useRef<
         | {
               readonly items: readonly SidebarItem[];
-              readonly drag: SidebarDrag | undefined;
               readonly carriedItemIds: readonly string[];
               readonly tree: HTMLElement;
               readonly firstRow: HTMLElement;
@@ -1830,7 +1925,6 @@ function SidebarTreeGeometry(props: SidebarTreeGeometryProps) {
             previous &&
             previous.tree === tree &&
             previous.firstRow === firstRow &&
-            previous.drag === props.drag &&
             arrayItemsSame(previous.carriedItemIds, props.carriedItemIds) &&
             arrayItemsSame(previous.items, props.items)
         )
@@ -1840,9 +1934,8 @@ function SidebarTreeGeometry(props: SidebarTreeGeometryProps) {
                 ":scope > .happy-sidebar__tree-carried-surface",
             );
             if (!surface) return;
-            // Relative drag offsets do not change the flex tree's extent. Read
-            // its uniform row geometry once, then apply the same explicit drag
-            // shift as the rows. Reading moving row tops would count it twice.
+            // The surface is fitted to where its rows rest; the drag displaces
+            // it with them. See `heldPlace`.
             // The rows fill only the content box: a group's padding and
             // divider sit below its last row and must not stretch the pitch.
             // Rows are not all one height — a folded section is half of one —
@@ -1885,9 +1978,7 @@ function SidebarTreeGeometry(props: SidebarTreeGeometryProps) {
             const firstCarried = carriedIndexes[0];
             const lastCarried = carriedIndexes[carriedIndexes.length - 1];
             if (firstCarried !== undefined && lastCarried !== undefined) {
-                const top = `${String(
-                    rowTops[firstCarried]! + rowDragShift(props.drag, firstCarried),
-                )}px`;
+                const top = `${String(rowTops[firstCarried]!)}px`;
                 const height = `${String(
                     rowTops[lastCarried]! + heights[lastCarried]! - rowTops[firstCarried]!,
                 )}px`;
@@ -1900,7 +1991,6 @@ function SidebarTreeGeometry(props: SidebarTreeGeometryProps) {
             aligned.current = {
                 ...previous,
                 items: props.items,
-                drag: props.drag,
                 carriedItemIds: props.carriedItemIds,
                 align,
             };
@@ -1912,7 +2002,6 @@ function SidebarTreeGeometry(props: SidebarTreeGeometryProps) {
         observer.observe(firstRow);
         aligned.current = {
             items: props.items,
-            drag: props.drag,
             carriedItemIds: props.carriedItemIds,
             tree,
             firstRow,
@@ -1968,7 +2057,8 @@ function SidebarDragSurface(props: { readonly drag: SidebarDrag; readonly carrie
             data-across={props.drag.across ? "" : undefined}
             style={{
                 height: `${String(surface.height)}px`,
-                top: `${String(surface.top + rowDragShift(props.drag, first))}px`,
+                top: `${String(surface.top)}px`,
+                translate: shiftText(rowDragShift(props.drag, first)),
             }}
         />
     );
@@ -2154,7 +2244,7 @@ function SidebarSplitRow(props: {
             }
             ref={(node) => handlers.node(props.rowId, node)}
             role="group"
-            style={props.shift ? { top: props.shift } : undefined}
+            style={shiftStyle(props.shift)}
         >
             {halves.map((half, index) => {
                 const key = halfKey(half.id);
@@ -2213,7 +2303,11 @@ function SidebarSplitRow(props: {
                             dragEnd(event, true);
                         }}
                         key={half.id}
-                        style={carried ? { left: drag.dx, top: drag.dy } : undefined}
+                        style={
+                            carried
+                                ? { translate: `${String(drag.dx)}px ${String(drag.dy)}px` }
+                                : undefined
+                        }
                     >
                         <SidebarRow
                             active={props.active && item.focusedHalfId === half.id}
@@ -2811,7 +2905,7 @@ function SidebarRow({
                 onPointerUp={props.onPointerUp}
                 ref={(node) => nodeRef?.(node)}
                 role="button"
-                style={props.shift ? { top: props.shift } : undefined}
+                style={shiftStyle(props.shift)}
                 tabIndex={props.tabStop === undefined ? 0 : props.tabStop ? 0 : -1}
             >
                 {props.card?.(item())}
@@ -2858,7 +2952,7 @@ function SidebarRow({
                 onPointerMove={props.onPointerMove}
                 onPointerUp={props.onPointerUp}
                 ref={(node) => nodeRef?.(node)}
-                style={props.shift ? { top: props.shift } : undefined}
+                style={shiftStyle(props.shift)}
                 tabIndex={props.reorderable && props.tabStop === undefined ? 0 : -1}
                 type="button"
             >
@@ -2933,7 +3027,7 @@ function SidebarRow({
                 onPointerMove={props.onPointerMove}
                 onPointerUp={props.onPointerUp}
                 ref={(node) => nodeRef?.(node)}
-                style={props.shift ? { top: props.shift } : undefined}
+                style={shiftStyle(props.shift)}
                 tabIndex={props.tabStop === undefined ? undefined : props.tabStop ? 0 : -1}
                 type="button"
             >
@@ -3068,7 +3162,7 @@ function SidebarRow({
                 ...(depth() > 0
                     ? { paddingLeft: SIDEBAR_ROW_PADDING_X + depth() * SIDEBAR_ROW_INDENT }
                     : {}),
-                ...(props.shift ? { top: props.shift } : {}),
+                ...shiftStyle(props.shift),
                 ...(!lanes && swapsTrailing()
                     ? ({
                           "--happy-sidebar-item-controls-reserve": `${String(
@@ -3955,8 +4049,6 @@ export function Sidebar(props: SidebarProps) {
     const flipHeld = useRef<
         Map<string, { readonly animation: Animation; readonly layout: number }> | undefined
     >(undefined);
-    // Rows whose offset transition the drop took away until it has measured them.
-    const flipTransitionless = useRef<HTMLElement[]>([]);
     // The arrangement the drop asked for, and the row to read it from, so the
     // render that applies it can be recognised even when it moves nothing.
     const settleRef = useRef<
@@ -4017,6 +4109,37 @@ export function Sidebar(props: SidebarProps) {
         }
         dragRef.current = next;
         setDragPaint(next);
+    };
+    /*
+     * The held rows and the surfaces under them follow the hand through a
+     * paused animation each, whose one pose is set as the hand moves: the
+     * compositor moves their layers, and no attribute changes for the
+     * document's selectors to be matched against again. React draws the drag
+     * again only when something other than the hand's position changes, such as
+     * the slot it lands in; drawing the whole list for every pointer event is
+     * what made a long one drag slowly.
+     */
+    const held = useRef<{
+        readonly holds: ReadonlyMap<HTMLElement, Animation>;
+        readonly base: number;
+    }>({ holds: new Map(), base: 0 });
+    /** The rows standing aside for the held ones: how far, and the glide taking each there. */
+    const asides = useRef<
+        ReadonlyMap<HTMLElement, { readonly shift: number; readonly glide?: Animation }>
+    >(new Map());
+    const heldPlace = (): void => {
+        const drag = dragRef.current?.drag;
+        if (!drag?.moved) return;
+        const { base, holds } = held.current;
+        const translate = shiftText(drag.deltaY + base);
+        for (const { effect } of holds.values())
+            if (effect instanceof KeyframeEffect)
+                effect.setKeyframes([{ translate }, { translate }]);
+    };
+    /** The hand moved and nothing else did. */
+    const dragTrack = (next: { listId: SidebarListId; drag: SidebarDrag }): void => {
+        dragRef.current = next;
+        heldPlace();
     };
     const dragOf = (listId: SidebarListId): SidebarDrag | undefined =>
         dragPaint?.listId === listId ? dragPaint.drag : undefined;
@@ -4101,9 +4224,10 @@ export function Sidebar(props: SidebarProps) {
     const sectionDragOf = (
         listId: SidebarListId,
         items: readonly SidebarItem[],
+        /** The live drag at a drop, which has gone further than the one last drawn. */
+        current = dragPaint,
     ): SidebarDrag | undefined => {
-        const current = dragPaint;
-        if (!current?.drag.across) return dragOf(listId);
+        if (!current?.drag.across) return current?.listId === listId ? current.drag : undefined;
         const { across, ...drag } = current.drag;
         const target = drag.moved ? across.target : undefined;
         if (!target || target.sectionId === current.listId) {
@@ -4166,27 +4290,42 @@ export function Sidebar(props: SidebarProps) {
     };
     // eslint-disable-next-line happy-react/no-layout-effect, react-hooks/exhaustive-deps -- Every layout may change the measured destination; the guarded offset update and production FLIP must finish before paint.
     useLayoutEffect(() => {
+        const root = previewRoot.current;
         const current = dragRef.current;
         const across =
             current?.drag.moved &&
             current.drag.across?.target &&
             current.drag.across.target.sectionId !== current.listId;
+        const grabbed =
+            root && current?.drag.moved
+                ? [...root.querySelectorAll<HTMLElement>("[data-grabbed]")]
+                : [];
+        // Let go of, a row stands where React puts it; held, only the hand moves it.
+        for (const hold of held.current.holds.values()) hold.cancel();
+        // Just taken, a row may still be gliding from its last move.
+        for (const node of grabbed)
+            if (!held.current.holds.has(node))
+                node.getAnimations().forEach((animation) => animation.cancel());
+        let base = 0;
         if (across) {
             const rootId = current.drag.peers[current.drag.from]!;
             const sectionId = current.drag.across!.target!.sectionId;
             const node = rowNodes.get(rowKey(sectionId, rootId));
             const heldTop = previewHeldTops.current.get(`row:${rootId}`);
             if (node && heldTop !== undefined) {
-                node.getAnimations().forEach((animation) => animation.cancel());
                 // Read the unshifted layout directly. Subtracting the authored
-                // top from a browser-quantized rect feeds tiny rounding errors
+                // shift from a browser-quantized rect feeds tiny rounding errors
                 // back into the next render at fractional pointer positions.
-                const top = node.style.top;
-                node.style.top = "0px";
+                const translate = node.style.translate;
+                node.style.translate = "none";
                 const unshifted = node.getBoundingClientRect().top;
-                const base = heldTop - unshifted;
                 const treeTop = node.parentElement?.getBoundingClientRect().top ?? unshifted;
-                node.style.top = top;
+                node.style.translate = translate;
+                // As the list was scrolled when the row was taken: the travel
+                // it is added to counts the scrolling since.
+                const scrolledBy =
+                    (bodyViewport.current?.scrollTop ?? 0) - current.drag.startScrollTop;
+                base = heldTop - unshifted - scrolledBy;
                 const rowTop = unshifted - treeTop;
                 if (
                     previewOffset?.rootId !== rootId ||
@@ -4197,24 +4336,89 @@ export function Sidebar(props: SidebarProps) {
                     setPreviewOffset({ rootId, sectionId, base, top: rowTop });
             }
         }
-        for (const [id, node] of previewNodes()) {
-            const heldTop = previewHeldTops.current.get(id);
-            // The carried rows track the hand in every section, their own
-            // included: only the rows they pass glide.
-            if (heldTop !== undefined && (across || current?.drag.moved)) {
-                node.getAnimations().forEach((animation) => animation.cancel());
-                continue;
+        const holding = new Set<HTMLElement>([
+            ...grabbed,
+            ...(grabbed[0]?.parentElement?.querySelectorAll<HTMLElement>(
+                ":scope > .happy-sidebar__tree-drag-surface[data-carried], :scope > .happy-sidebar__tree-carried-surface",
+            ) ?? []),
+        ]);
+        held.current = {
+            base,
+            holds: new Map(
+                [...holding].flatMap((node) => {
+                    // A document without Web Animations, such as a test DOM, moves nothing.
+                    if (typeof node.animate !== "function") return [];
+                    const hold = node.animate([], { duration: 1, fill: "both" });
+                    hold.pause();
+                    return [[node, hold] as const];
+                }),
+            ),
+        };
+        heldPlace();
+        // Rows the held ones have passed glide aside, and back once passed again,
+        // each from where it is painted. A drag that is over leaves them to the
+        // settle, which measures them without a glide of theirs still running.
+        const stood = asides.current;
+        const standing = new Map<
+            HTMLElement,
+            { readonly shift: number; readonly glide?: Animation }
+        >();
+        const stepping: { node: HTMLElement; from: number; shift: number }[] = [];
+        if (current?.drag.moved)
+            for (const node of rowNodes.values()) {
+                if (holding.has(node)) continue;
+                const shift = shiftParse(node.style.translate);
+                const last = stood.get(node);
+                if (shift === (last?.shift ?? 0)) {
+                    if (last) standing.set(node, last);
+                    continue;
+                }
+                const from =
+                    last?.glide && last.glide.playState !== "finished"
+                        ? shiftPainted(node)
+                        : (last?.shift ?? 0);
+                stepping.push({ node, from, shift });
             }
-            const first = previewFirsts.current?.get(id);
-            if (first === undefined) continue;
-            node.getAnimations().forEach((animation) => animation.cancel());
-            const delta = first - node.getBoundingClientRect().top;
-            const top = Number.parseFloat(node.style.top) || 0;
-            if (delta !== 0 && !reducedMotion())
-                node.animate([{ top: `${top + delta}px` }, { top: `${top}px` }], {
-                    duration: SETTLE_MS,
-                    easing: GLIDE_EASING,
-                });
+        for (const [node, { glide }] of stood) if (!standing.has(node)) glide?.cancel();
+        const still = reducedMotion();
+        for (const { from, node, shift } of stepping)
+            standing.set(node, {
+                shift,
+                ...(still || typeof node.animate !== "function"
+                    ? {}
+                    : {
+                          glide: shiftGlide(node, from, shift, {
+                              duration: SETTLE_MS,
+                              easing: SETTLE_EASING,
+                          }),
+                      }),
+            });
+        asides.current = standing;
+        const firsts = previewFirsts.current;
+        if (root && firsts) {
+            // The rows the carried ones pass glide; those carried track the hand.
+            // Every read comes before every write, so the list is laid out once.
+            const moving = previewNodes().filter(
+                ([id]) =>
+                    firsts.has(id) && !(current?.drag.moved && previewHeldTops.current.has(id)),
+            );
+            const animations = animationsUnder(root);
+            for (const [, node] of moving)
+                animations.get(node)?.forEach((animation) => animation.cancel());
+            const seen = glideSight(bodyViewport.current);
+            const glides = moving.flatMap(([id, node]): [HTMLElement, number, number][] => {
+                const first = firsts.get(id)!;
+                const top = node.getBoundingClientRect().top;
+                return first === top || !seen(first, top)
+                    ? []
+                    : [[node, first - top, shiftParse(node.style.translate)]];
+            });
+            if (!reducedMotion())
+                for (const [node, delta, shift] of glides)
+                    shiftGlide(node, shift + delta, shift, {
+                        duration: SETTLE_MS,
+                        easing: GLIDE_EASING,
+                    });
         }
         previewFirsts.current = undefined;
     });
@@ -5156,6 +5360,13 @@ export function Sidebar(props: SidebarProps) {
             if (slot && Math.abs(candidate.y - middle) < Math.abs(slot.y - middle))
                 slot = candidate;
         const afterId = slot ? slot.afterId : carry.home;
+        // The hand's position is written straight to the section, on the compositor;
+        // the sidebar draws again only when the section lands somewhere else.
+        const node = event.currentTarget.closest<HTMLElement>(
+            '[data-happy-desktop-ui="sidebar-section"]',
+        );
+        if (node) node.style.transform = `translateY(${String(deltaY)}px)`;
+        if (carry.moved && afterId === carry.afterId) return;
         if (afterId !== carry.afterId) haptic("selection");
         sectionCarrySet({ ...carry, deltaY, moved: true, afterId, y: slot?.y ?? 0 });
     };
@@ -5287,8 +5498,6 @@ export function Sidebar(props: SidebarProps) {
     // Where every row last stood at rest, and the arrangement that was.
     const restTops = useRef<Map<string, number> | undefined>(undefined);
     const restArrangement = useRef<string | undefined>(undefined);
-    // Rows whose offset transition a join took away until they are measured.
-    const restTransitionless = useRef<readonly HTMLElement[]>([]);
     const contentTopOf = (node: Element | null | undefined): number | undefined => {
         const origin = previewRoot.current?.getBoundingClientRect().top;
         return node && origin !== undefined ? node.getBoundingClientRect().top - origin : undefined;
@@ -5501,10 +5710,11 @@ export function Sidebar(props: SidebarProps) {
         const peers = units.map((unit) => items[unit[0]!]!.id);
         const all = listItemsOf(listId) ?? items;
         const headed = sections.find((section) => section.id === listId)?.itemsRequireHeading;
-        let slots: readonly boolean[] | undefined;
+        let slots: ((slot: number) => boolean) | undefined;
         // Compares every row with every other, so not until the row leaves its slot:
         // a press is a click far more often than a drag.
-        const blocked = () => (slots ??= dragSlotsBlocked(all, peers, blockIndex, headed === true));
+        const blocked = (slot: number) =>
+            (slots ??= dragSlotsBlocked(all, peers, blockIndex, headed === true))(slot);
         const held = blocks[blockIndex]!;
         const heldFirst = bounds[held[0]!];
         const scrollTop = bodyViewport.current?.scrollTop ?? 0;
@@ -5612,13 +5822,13 @@ export function Sidebar(props: SidebarProps) {
             if (pinned) {
                 if (heldId !== undefined) pinnedCarry(heldId, clientX, clientY, pinned);
                 const relined = JSON.stringify(pinned) !== JSON.stringify(across.pinned);
-                if (
-                    current.drag.moved &&
-                    !relined &&
-                    !rejoined &&
-                    pointerDeltaY === current.drag.deltaY
-                )
+                if (current.drag.moved && !relined && !rejoined) {
+                    dragTrack({
+                        ...current,
+                        drag: { ...current.drag, deltaY: pointerDeltaY },
+                    });
                     return;
+                }
                 if (relined || (rejoined && split)) haptic("selection");
                 if (across.target && across.target.sectionId !== current.listId) previewCapture();
                 dragSet({
@@ -5670,10 +5880,11 @@ export function Sidebar(props: SidebarProps) {
                 !retargeted &&
                 !rejoined &&
                 across.pinned === undefined &&
-                deltaY === current.drag.deltaY &&
                 to === current.drag.to
-            )
+            ) {
+                dragTrack({ ...current, drag: { ...current.drag, deltaY } });
                 return;
+            }
             if (rejoined && split) haptic("selection");
             if (retargeted) {
                 haptic("selection");
@@ -5695,6 +5906,7 @@ export function Sidebar(props: SidebarProps) {
                     },
                     deltaY,
                     moved: true,
+
                     to,
                 },
             });
@@ -5715,15 +5927,10 @@ export function Sidebar(props: SidebarProps) {
         const releft =
             leaveTarget?.sectionId !== leave?.target?.sectionId ||
             leaveTarget?.afterId !== leave?.target?.afterId;
-        // Nothing to paint when the row stands where it did: a sideways move, or
-        // a scroll that carries it on past either end of its peers.
-        if (
-            current.drag.moved &&
-            deltaY === current.drag.deltaY &&
-            to === current.drag.to &&
-            !releft
-        )
+        if (current.drag.moved && to === current.drag.to && !releft) {
+            dragTrack({ ...current, drag: { ...current.drag, deltaY } });
             return;
+        }
         // A tick each time the row crosses into a new slot, so the arrangement
         // can be felt without watching it.
         if (to !== current.drag.to || (releft && leaveTarget)) haptic("selection");
@@ -5733,6 +5940,7 @@ export function Sidebar(props: SidebarProps) {
                 ...current.drag,
                 deltaY,
                 moved: true,
+
                 to,
                 ...(leave
                     ? {
@@ -5773,32 +5981,13 @@ export function Sidebar(props: SidebarProps) {
             const top = node.getBoundingClientRect().top;
             firsts.set(rowKey(listId, item.id), top);
             // Where the row's glide aside is taking it: the slot the drop shows.
-            targets.set(
-                rowKey(listId, item.id),
-                top -
-                    (Number.parseFloat(getComputedStyle(node).top) || 0) +
-                    (Number.parseFloat(node.style.top) || 0),
-            );
+            const painted = shiftPainted(node);
+            // A held row stays where the hand let go of it.
+            const authored = held.current.holds.has(node)
+                ? painted
+                : shiftParse(node.style.translate);
+            targets.set(rowKey(listId, item.id), top - painted + authored);
         }
-        // The drop clears every offset in one commit, and the rows' offset
-        // transition must not see it: Chromium starts a transition from the
-        // offset a row was pushed to even when the same commit also turns the
-        // transition off, and a row measured while that transition still holds
-        // it there reads as distance it has yet to travel — it would leap a
-        // whole slot ahead and glide back to where it already stood. The rows
-        // are read above first, so one caught mid-glide carries on from where it
-        // is painted; nothing is painted between here and the measurement that
-        // gives the transition back.
-        const transitionless: HTMLElement[] = [];
-        for (const item of items) {
-            const node = rowNodes.get(rowKey(listId, item.id));
-            if (!node) continue;
-            node.style.transition = "none";
-            transitionless.push(node);
-        }
-        // Flushed now, so the style the commit changes from has no transition.
-        if (transitionless.length > 0) void transitionless[0]!.getBoundingClientRect();
-        flipTransitionless.current = transitionless;
         flipRef.current = firsts;
         flipTargets.current = targets;
         flipHeld.current = undefined;
@@ -5828,18 +6017,15 @@ export function Sidebar(props: SidebarProps) {
             // The holds are kept by reference: a finished hold that fills forwards
             // is no longer listed by `getAnimations()` in Chromium, but it still
             // holds its row.
-            for (const [key, hold] of flipHeld.current ?? []) {
+            const returning = [...(flipHeld.current ?? [])].map(([key, { animation }]) => {
                 const node = rowNodes.get(key);
-                const held = node ? Number.parseFloat(getComputedStyle(node).top) || 0 : 0;
-                hold.animation.cancel();
-                if (node && held !== 0)
-                    node.animate([{ top: `${String(held)}px` }, { top: "0px" }], {
-                        duration: SETTLE_MS,
-                        easing: SETTLE_EASING,
-                    });
+                return { animation, node, from: node ? shiftPainted(node) : 0 };
+            });
+            for (const { animation, from, node } of returning) {
+                animation.cancel();
+                if (node && from !== 0)
+                    shiftGlide(node, from, 0, { duration: SETTLE_MS, easing: SETTLE_EASING });
             }
-            for (const node of flipTransitionless.current) node.style.transition = "";
-            flipTransitionless.current = [];
             flipRef.current = undefined;
             flipHeld.current = undefined;
             settleRef.current = undefined;
@@ -5878,9 +6064,6 @@ export function Sidebar(props: SidebarProps) {
                     return at === undefined ? [] : [[key, at]];
                 }),
             );
-            for (const [, node] of nodes) node.style.transition = "none";
-            void nodes[0]?.[1].getBoundingClientRect();
-            restTransitionless.current = nodes.map(([, node]) => node);
             dragSet(undefined);
             pinnedLand(movedId, pinned);
             return;
@@ -5901,10 +6084,6 @@ export function Sidebar(props: SidebarProps) {
                 }),
             );
             if (!into) restSeeds.current = new Map([[id, top]]);
-            // Its offset goes in the commit that rearranges it, not over time.
-            for (const [, node] of nodes) node.style.transition = "none";
-            void nodes[0]?.[1].getBoundingClientRect();
-            restTransitionless.current = nodes.map(([, node]) => node);
             dragSet(undefined);
             haptic("impact");
             if (side === "into") local.onItemDropInto?.(movedId, id);
@@ -5922,9 +6101,6 @@ export function Sidebar(props: SidebarProps) {
                     return at === undefined ? [] : [[key, at]];
                 }),
             );
-            for (const [, node] of nodes) node.style.transition = "none";
-            void nodes[0]?.[1].getBoundingClientRect();
-            restTransitionless.current = nodes.map(([, node]) => node);
             dragSet(undefined);
             haptic("impact");
             local.onItemReorder?.(target.sectionId, { id: movedId, afterId: target.afterId });
@@ -5940,7 +6116,7 @@ export function Sidebar(props: SidebarProps) {
             const shown = section
                 ? sectionRows(section, local.activeItemId).map((row) => row.item)
                 : [];
-            const visual = sectionDragOf(target.sectionId, shown);
+            const visual = sectionDragOf(target.sectionId, shown, current);
             if (visual && !reducedMotion()) {
                 settleCapture({
                     carried: true,
@@ -5949,10 +6125,10 @@ export function Sidebar(props: SidebarProps) {
                     listId: target.sectionId,
                     movedId,
                 });
-                const held = rowNodes.get(rowKey(target.sectionId, movedId));
+                const node = rowNodes.get(rowKey(target.sectionId, movedId));
                 liftFadeStart({
                     listId: target.sectionId,
-                    drag: { ...visual, deltaY: Number.parseFloat(held?.style.top ?? "0") || 0 },
+                    drag: { ...visual, deltaY: node ? shiftPainted(node) : visual.deltaY },
                 });
             }
             previewFirsts.current = undefined;
@@ -5974,7 +6150,7 @@ export function Sidebar(props: SidebarProps) {
             });
         liftFadeStart({
             listId: current.listId,
-            drag: sectionDragOf(current.listId, items) ?? drag,
+            drag: sectionDragOf(current.listId, items, current) ?? drag,
         });
         dragSet(undefined);
         if (drag.from === drag.to || movedId === undefined) return;
@@ -6100,10 +6276,10 @@ export function Sidebar(props: SidebarProps) {
                       sections.find((section) => section.id === listId)?.itemsRequireHeading ===
                           true,
                   )
-                : [];
+                : undefined;
         const step = event.key === "ArrowUp" ? -1 : 1;
         let to = from + step;
-        while (blocked[to]) to += step;
+        while (blocked?.(to)) to += step;
         if (to < 0 || to >= units.length) return;
         const movedId = peers[from]!;
         if (!reducedMotion())
@@ -6153,14 +6329,8 @@ export function Sidebar(props: SidebarProps) {
         if (held)
             for (const [key, { layout }] of held) {
                 const node = rowNodes.get(key);
-                if (node)
-                    starts.set(key, layout + (Number.parseFloat(getComputedStyle(node).top) || 0));
+                if (node) starts.set(key, layout + shiftPainted(node));
             }
-        // The offsets are cleared, so the transition the capture took away can
-        // be given back without anything starting; then each row is read where
-        // the layout actually puts it.
-        for (const node of flipTransitionless.current) node.style.transition = "";
-        flipTransitionless.current = [];
         if (held) for (const { animation } of held.values()) animation.cancel();
         if (!arranged) {
             // The new order has not been rendered yet. Every row carries on to
@@ -6168,49 +6338,48 @@ export function Sidebar(props: SidebarProps) {
             // never shows the old order in between; a drop nobody applies glides
             // back once from there.
             const holds = new Map<string, { animation: Animation; layout: number }>();
-            for (const [key, first] of firsts) {
+            const waiting = [...firsts].flatMap(([key, first]) => {
                 const node = rowNodes.get(key);
-                if (!node) continue;
+                if (!node) return [];
                 const layout = node.getBoundingClientRect().top;
-                const animation = node.animate(
-                    [
-                        { top: `${String(first - layout)}px` },
-                        { top: `${String((flipTargets.current?.get(key) ?? first) - layout)}px` },
-                    ],
-                    { duration: SETTLE_MS, easing: SETTLE_EASING, fill: "forwards" },
-                );
-                holds.set(key, { animation, layout });
-            }
+                const target = flipTargets.current?.get(key) ?? first;
+                // One already standing where it waits needs no holding.
+                return first === layout && target === layout
+                    ? []
+                    : [{ first, key, layout, node, target }];
+            });
+            for (const { first, key, layout, node, target } of waiting)
+                holds.set(key, {
+                    animation: shiftGlide(node, first - layout, target - layout, {
+                        duration: SETTLE_MS,
+                        easing: SETTLE_EASING,
+                        fill: "forwards",
+                    }),
+                    layout,
+                });
             flipHeld.current = holds;
             return;
         }
         flipHeld.current = undefined;
         const played: Animation[] = [];
-        for (const [key, first] of starts) {
+        const seen = glideSight(bodyViewport.current);
+        // Every read comes before every write, so the list is laid out once.
+        const travels = [...starts].flatMap(([key, first]) => {
             const node = rowNodes.get(key);
-            if (!node) continue;
-            const delta = first - node.getBoundingClientRect().top;
+            if (!node) return [];
+            const top = node.getBoundingClientRect().top;
             // Even a fraction of a CSS pixel can cross a backing-pixel boundary
             // at browser zoom. Settle it rather than snapping on pointer-up.
-            if (delta === 0) continue;
-            played.push(
-                node.animate([{ top: `${String(delta)}px` }, { top: "0px" }], {
-                    duration: SETTLE_MS,
-                    easing: SETTLE_EASING,
-                }),
-            );
-            if (dropped?.carried && key === dropped.key) {
-                const surface = carriedSurfaceNodes.get(dropped.listId);
-                if (surface) {
-                    const top = Number.parseFloat(surface.style.top);
-                    played.push(
-                        surface.animate(
-                            [{ top: `${String(top + delta)}px` }, { top: `${String(top)}px` }],
-                            { duration: SETTLE_MS, easing: SETTLE_EASING },
-                        ),
-                    );
-                }
-            }
+            return first === top || !seen(first, top) ? [] : [{ delta: first - top, key, node }];
+        });
+        for (const { delta, key, node } of travels) {
+            const timing = { duration: SETTLE_MS, easing: SETTLE_EASING };
+            played.push(shiftGlide(node, delta, 0, timing));
+            const surface =
+                dropped?.carried && key === dropped.key
+                    ? carriedSurfaceNodes.get(dropped.listId)
+                    : undefined;
+            if (surface) played.push(shiftGlide(surface, delta, 0, timing));
         }
         // Played only once the list is actually arranged the way the drop asked:
         // the reorder may reach it one render later than the drop, and playing on
@@ -6289,8 +6458,6 @@ export function Sidebar(props: SidebarProps) {
         )
             return;
         const nodes = previewNodes();
-        for (const node of restTransitionless.current) node.style.transition = "";
-        restTransitionless.current = [];
         const seeds = restArrangement.current !== arrangement ? restSeeds.current : undefined;
         if (seeds) restSeeds.current = undefined;
         /** Where a row not on screen before begins, when the last drop says. */
@@ -6322,17 +6489,7 @@ export function Sidebar(props: SidebarProps) {
         // commits for hundreds of milliseconds again.
         let rowAnimations: Map<Element, Animation[]> | undefined;
         const rowAnimationsRead = (): Map<Element, Animation[]> => {
-            if (rowAnimations) return rowAnimations;
-            rowAnimations = new Map();
-            for (const animation of root.getAnimations({ subtree: true })) {
-                const effect = animation.effect;
-                if (!(effect instanceof KeyframeEffect) || effect.pseudoElement !== null) continue;
-                const target = effect.target;
-                if (target === null) continue;
-                const held = rowAnimations.get(target);
-                if (held) held.push(animation);
-                else rowAnimations.set(target, [animation]);
-            }
+            rowAnimations ??= animationsUnder(root);
             return rowAnimations;
         };
         // Read where each row is painted now before anything is cancelled, so a
@@ -6340,9 +6497,9 @@ export function Sidebar(props: SidebarProps) {
         // standing at its own place has nothing to carry on from; only one
         // displaced from it is looked up among the animations.
         const offsets = nodes.map(([, node]) => {
-            const top = Number.parseFloat(getComputedStyle(node).top) || 0;
-            if (top === 0) return 0;
-            return rowAnimationsRead().has(node) ? top : 0;
+            const shift = shiftPainted(node);
+            if (shift === 0) return 0;
+            return rowAnimationsRead().has(node) ? shift : 0;
         });
         if (previous)
             for (const [id, node] of nodes)
@@ -6351,6 +6508,7 @@ export function Sidebar(props: SidebarProps) {
         const rootTop = root.getBoundingClientRect().top;
         const tops = new Map<string, number>();
         const glides: [HTMLElement, number][] = [];
+        const seen = glideSight(bodyViewport.current);
         for (const [index, [id, node]] of nodes.entries()) {
             const top = node.getBoundingClientRect().top - rootTop;
             const from = previous ? (previous.get(id) ?? seedOf(node)) : undefined;
@@ -6360,13 +6518,11 @@ export function Sidebar(props: SidebarProps) {
             }
             tops.set(id, top);
             const delta = from + offsets[index]! - top;
-            if (Math.abs(delta) >= 0.5) glides.push([node, delta]);
+            if (Math.abs(delta) >= 0.5 && seen(rootTop + top + delta, rootTop + top))
+                glides.push([node, delta]);
         }
         for (const [node, delta] of glides)
-            node.animate([{ top: `${String(delta)}px` }, { top: "0px" }], {
-                duration: SETTLE_MS,
-                easing: GLIDE_EASING,
-            });
+            shiftGlide(node, delta, 0, { duration: SETTLE_MS, easing: GLIDE_EASING });
         restTops.current = tops;
         restArrangement.current = arrangement;
         if (sectionsFrom && !reducedMotion())
@@ -6908,7 +7064,10 @@ export function Sidebar(props: SidebarProps) {
                                 onTransitionEnd={(event) => {
                                     if (event.propertyName === "opacity") gone();
                                 }}
-                                style={{ top: target.top, height: target.bottom - target.top }}
+                                style={{
+                                    translate: shiftText(target.top),
+                                    height: target.bottom - target.top,
+                                }}
                             />
                         )}
                     </SidebarFade>
@@ -6935,7 +7094,7 @@ export function Sidebar(props: SidebarProps) {
                                         height: line.height,
                                         left: line.left,
                                         right: line.right,
-                                        top: line.top,
+                                        translate: shiftText(line.top),
                                     }}
                                 />
                             )}
@@ -7136,10 +7295,13 @@ export function Sidebar(props: SidebarProps) {
                                                     : "happy-sidebar__compose"
                                             }
                                             dragging={
-                                                (dragging && drag.from === index) ||
+                                                (dragging &&
+                                                    drag.from === unitIndexOf(drag, index)) ||
                                                 rowKey(ACTIONS_LIST, action.id) === dropped?.key
                                             }
-                                            grabbed={dragging && drag.from === index}
+                                            grabbed={
+                                                dragging && drag.from === unitIndexOf(drag, index)
+                                            }
                                             item={action}
                                             key={action.id}
                                             nodeRef={(node) => {
@@ -7194,7 +7356,7 @@ export function Sidebar(props: SidebarProps) {
                                                 local.onItemSelect(id);
                                             }}
                                             reorderable={local.onActionReorder !== undefined}
-                                            shift={dragging ? rowDragShift(drag, index) : undefined}
+                                            shift={rowDragShift(drag, index) || undefined}
                                         />
                                     );
                                 })}
@@ -7669,11 +7831,6 @@ export function Sidebar(props: SidebarProps) {
                                             ) : null}
                                             <SidebarTreeGeometry
                                                 carriedItemIds={carriedItemIds}
-                                                drag={
-                                                    sectionDrag?.moved === true
-                                                        ? sectionDrag
-                                                        : undefined
-                                                }
                                                 items={shownItems}
                                             />
                                             {shown.map(({ foldable, folded, item }, index) => {
@@ -7690,9 +7847,7 @@ export function Sidebar(props: SidebarProps) {
                                                 // are the top-level blocks or one row's
                                                 // children depending on where it started.
                                                 const unitIndex = dragging
-                                                    ? drag.units.findIndex((unit) =>
-                                                          unit.includes(index),
-                                                      )
+                                                    ? unitIndexOf(drag, index)
                                                     : -1;
                                                 const key = rowKey(section.id, item.id);
                                                 rowTargets.set(key, {
@@ -7793,12 +7948,11 @@ export function Sidebar(props: SidebarProps) {
                                                         shortcutAlwaysVisible={
                                                             item.shortcut !== undefined
                                                         }
+                                                        // Absent, not 0, for a row the drag has
+                                                        // not passed, so taking hold of
+                                                        // one row draws no other.
                                                         shift={
-                                                            dragging &&
-                                                            !drag?.across &&
-                                                            unitIndex >= 0
-                                                                ? rowDragShift(drag, index)
-                                                                : undefined
+                                                            rowDragShift(drag, index) || undefined
                                                         }
                                                     />
                                                 );

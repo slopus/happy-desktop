@@ -64,7 +64,9 @@ it("asks for the document's animations at most once per commit while the rows be
     const root = view.container;
     const top = (id: string) =>
         Number.parseFloat(
-            getComputedStyle(root.querySelector<HTMLElement>(`[data-item-id="${id}"]`)!).top,
+            getComputedStyle(
+                root.querySelector<HTMLElement>(`[data-item-id="${id}"]`)!,
+            ).translate.split(" ")[1] ?? "",
         ) || 0;
 
     flushSync(() => control!.leave("task-0"));

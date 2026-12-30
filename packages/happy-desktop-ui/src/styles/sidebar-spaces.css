@@ -622,6 +622,7 @@
 .happy-sidebar__join-target {
     position: absolute;
     z-index: 5;
+    top: 0;
     right: var(--happy-panel-inset);
     left: var(--happy-panel-inset);
     border-radius: var(--happy-sidebar-row-radius);
@@ -632,7 +633,7 @@
     /* It slides from one target to the next. */
     transition:
         opacity 120ms ease,
-        top 160ms cubic-bezier(0.3, 0.5, 0.3, 0.95),
+        translate 160ms cubic-bezier(0.3, 0.5, 0.3, 0.95),
         height 160ms cubic-bezier(0.3, 0.5, 0.3, 0.95);
 }
 

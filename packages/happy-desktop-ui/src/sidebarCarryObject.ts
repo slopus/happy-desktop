@@ -391,7 +391,7 @@ export function sidebarCarryObjectCreate() {
         }
         rest.classList.add("happy-sidebar__carry-rest");
         // Where the hand had it is the picture's own place now.
-        for (const offset of ["top", "left", "transform", "flex"])
+        for (const offset of ["top", "left", "transform", "translate", "flex"])
             rest.style.removeProperty(offset);
         rest.style.width = `${String(node.offsetWidth)}px`;
         rest.style.height = `${String(node.offsetHeight)}px`;

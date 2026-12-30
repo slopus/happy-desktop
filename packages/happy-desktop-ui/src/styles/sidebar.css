@@ -398,6 +398,7 @@
    it is let go. */
 .happy-sidebar__section[data-lifted] {
     position: relative;
+    will-change: transform;
     z-index: 4;
     border-radius: var(--happy-radius-sm);
     background: var(--groupped-background);
@@ -639,7 +640,7 @@
 
 /* What it carries under it, and the lift under it, go into the picture. */
 .happy-sidebar__body-content[data-carry-object="held"]
-    .happy-sidebar__item[data-dragging]:not([data-carry-hidden]),
+    [data-dragging][data-dragging]:not([data-carry-hidden]),
 .happy-sidebar__body-content[data-carry-object] .happy-sidebar__tree-drag-surface,
 .happy-sidebar__body-content[data-carry-object] .happy-sidebar__tree-carried-surface {
     opacity: 0;
@@ -1067,6 +1068,7 @@
 }
 
 .happy-sidebar__tree-drag-surface[data-carried] {
+    will-change: translate;
     z-index: 2;
     opacity: 1;
 }
@@ -1100,6 +1102,7 @@
 .happy-sidebar__drop-line {
     position: absolute;
     z-index: 3;
+    top: 0;
     right: calc(var(--happy-panel-inset) + var(--happy-sidebar-fold-inset));
     left: calc(var(--happy-panel-inset) + var(--happy-sidebar-row-leading));
     height: 2px;
@@ -1111,7 +1114,7 @@
     /* It slides from one landing place to the next. */
     transition:
         opacity 120ms ease,
-        top 160ms cubic-bezier(0.3, 0.5, 0.3, 0.95),
+        translate 160ms cubic-bezier(0.3, 0.5, 0.3, 0.95),
         right 160ms cubic-bezier(0.3, 0.5, 0.3, 0.95),
         left 160ms cubic-bezier(0.3, 0.5, 0.3, 0.95),
         height 160ms cubic-bezier(0.3, 0.5, 0.3, 0.95);
@@ -1174,12 +1177,9 @@
 /* ---- Rows ------------------------------------------------------------- */
 
 .happy-sidebar__item {
-    /* Relative offsets keep moving text in its resting paint path. A transform
-       can cache glyphs on a compositor layer at a different pixel phase, then
-       rerasterize them when the drop removes that layer. Repainting during
-       motion makes the final frame paint the same way as normal layout. */
+    /* Displaced with `translate`, so a drag, a drop and a rearrangement run on
+       the compositor: `top` laid out and painted the list on every frame. */
     position: relative;
-    top: 0;
     display: flex;
     flex: none;
     align-items: center;
@@ -1199,22 +1199,10 @@
     cursor: pointer;
 }
 
-/* Rows only animate their offset while a reorder is in flight: from the first
-   movement, not the press, which every click is. Once the move
-   is reported the list is rearranged and every offset drops to zero in the
-   same commit; if that drop were transitioned, each row would glide in from
-   wherever it had been pushed to instead of simply being where the new order
-   puts it. Nothing outside a drag — a fold, a selection, rows the document
-   adds or removes — ever transitions. */
-.happy-sidebar__section[data-reordering] .happy-sidebar__item,
-.happy-sidebar__actions[data-reordering] .happy-sidebar__item {
-    transition: top 160ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* The row under the pointer rides above its neighbours and drops the transition
-   on its position, so it tracks the pointer exactly while the rows it displaces
-   still glide. The shadow is what lifts it off the column, and it comes up over
-   a moment while `top` stays under the hand. */
+/* The row under the pointer rides above its neighbours. The shadow is what lifts
+   it off the column, and it comes up over a moment. Its place under the hand, and
+   the glides of the rows it passes, are animations the sidebar runs itself: a
+   transition here would play the drop, where every offset goes at once. */
 .happy-sidebar__item[data-dragging] {
     z-index: 1;
     background: var(--surface-ripple);
@@ -1222,17 +1210,7 @@
     transition: box-shadow 120ms ease;
 }
 
-/* Said again inside the list being arranged, because that is where it has to
-   win: on its own the rule above loses to the reordering rule, and the carried
-   row would ease toward the pointer instead of tracking it. */
-.happy-sidebar__section[data-reordering] .happy-sidebar__item[data-dragging],
-.happy-sidebar__actions[data-reordering] .happy-sidebar__item[data-dragging] {
-    transition: box-shadow 120ms ease;
-}
-
 @media (prefers-reduced-motion: reduce) {
-    .happy-sidebar__section[data-reordering] .happy-sidebar__item,
-    .happy-sidebar__actions[data-reordering] .happy-sidebar__item,
     .happy-sidebar__tree-drag-surface {
         transition: none;
     }
@@ -1240,6 +1218,8 @@
 
 .happy-sidebar__item[data-grabbed] {
     cursor: grabbing;
+    /* Its own layer for as long as it is held, so following the hand paints nothing. */
+    will-change: translate;
 }
 
 /* Cross-section capture belongs to the stable body, so it owns the cursor too. */
@@ -1247,9 +1227,17 @@
     cursor: grabbing;
 }
 
+/* Stated, so the body's own never reaches the rows: it is inherited, and turning
+   it at the pickup and the drop would restyle every one of them. */
+.happy-sidebar__browse {
+    cursor: auto;
+}
+
 /* One surface owns the subtree's outer shadow. Opaque row faces also keep peer
-   ink underneath while that shadow fades and the whole subtree settles. */
-.happy-sidebar__tree[data-connector-dragging] > .happy-sidebar__item[data-dragging] {
+   ink underneath while that shadow fades and the whole subtree settles. The rows
+   are named by their mark alone, the class doubled in its place: naming their
+   class has the browser restyle every row in the list when the tree's mark turns. */
+.happy-sidebar__tree.happy-sidebar__tree[data-connector-dragging] > [data-dragging] {
     z-index: 3;
     /* Keep the same opaque lift tone through settling, after its outer shadow
        has faded. The existing dropped IDs retain every row in the subtree. */
@@ -1257,7 +1245,7 @@
     box-shadow: inset 0 0 0 999px var(--surface-ripple);
 }
 
-.happy-sidebar__tree[data-connector-dragging] > .happy-sidebar__item[data-dragging][data-active] {
+.happy-sidebar__tree.happy-sidebar__tree[data-connector-dragging] > [data-dragging][data-active] {
     background: var(--surface-selected);
     box-shadow: none;
 }
