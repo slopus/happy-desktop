@@ -84,12 +84,14 @@ function observeMedia(fingerprint) {
     const observeUI = () => {
         if (marks.end || marks.focusChanged) return;
         if (marks.buttonClick && !marks.approvalDisplayed) {
-            const element = document.querySelector('[data-testid="client-tool-prompt"]');
+            const detail = document.querySelector('[data-testid="client-tool-prompt-detail"]');
             if (
-                element?.getClientRects().length &&
-                element.textContent.includes("Open this link in Happy?")
-            )
+                detail?.getClientRects().length &&
+                detail.textContent === "happy://agents/notesagent"
+            ) {
                 mark("approvalDisplayed");
+                observed.approvalSource = "visible detail frame";
+            }
         }
         if (
             marks.approvalClicked &&
@@ -619,6 +621,14 @@ async function run() {
             .getByTestId("client-tool-prompt")
             .filter({ has: page.getByText("Open this link in Happy?", { exact: true }) });
         await dialog.waitFor({ timeout: seconds * 1000 });
+        // The visible dialog itself is an independent observation, including when frames are throttled.
+        await dialog.evaluate(() => {
+            const { marks, observed } = globalThis.__voiceTest.timing;
+            if (marks.approvalDisplayed === undefined) {
+                marks.approvalDisplayed = performance.timeOrigin + performance.now();
+                observed.approvalSource = "visible dialog callback";
+            }
+        });
         const detail = await dialog.getByTestId("client-tool-prompt-detail").textContent();
         check(detail === "happy://agents/notesagent", "seeded conversation link");
         const openTitle = "Release notes";
