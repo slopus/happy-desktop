@@ -292,8 +292,18 @@ export default translation<"zh-Hans", typeof en>()({
         title: "克隆项目",
         failed: "无法克隆项目",
         repository: "仓库地址",
-        placeholder: "owner/repository、group/project 或 HTTPS/SSH 地址",
-        hint: "GitHub 支持 owner/repository，GitLab 支持群组路径。自定义地址支持 HTTPS、ssh:// 或 git@host:path。SSH 使用此 HappyAgent 上配置的密钥。",
+        github: {
+            placeholder: "owner/repository",
+            hint: "输入 owner/repository 或 GitHub 的 HTTPS、SSH 地址。SSH 使用此 HappyAgent 上配置的密钥。",
+        },
+        gitlab: {
+            placeholder: "group/project",
+            hint: "输入 GitLab 群组路径（支持子群组），或 HTTPS、SSH 地址。SSH 使用此 HappyAgent 上配置的密钥。",
+        },
+        customAddress: {
+            placeholder: "git@example.com:team/repository.git",
+            hint: "输入 HTTPS、ssh:// 或 git@host:path 地址。SSH 使用此 HappyAgent 上配置的密钥。",
+        },
         invalidAddress: "请输入有效的仓库地址。",
     },
     projectSettings: {

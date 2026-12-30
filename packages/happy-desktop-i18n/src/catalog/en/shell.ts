@@ -301,8 +301,18 @@ export default source({
         title: "Clone project",
         failed: "Couldn’t clone project",
         repository: "Repository address",
-        placeholder: "owner/repository, group/project, or HTTPS/SSH URL",
-        hint: "GitHub accepts owner/repository and GitLab accepts group paths. Custom accepts HTTPS, ssh://, or git@host:path. SSH uses keys configured on this HappyAgent.",
+        github: {
+            placeholder: "owner/repository",
+            hint: "Enter owner/repository or a GitHub HTTPS or SSH address. SSH uses keys configured on this HappyAgent.",
+        },
+        gitlab: {
+            placeholder: "group/project",
+            hint: "Enter a GitLab group/project path (including subgroups) or an HTTPS or SSH address. SSH uses keys configured on this HappyAgent.",
+        },
+        customAddress: {
+            placeholder: "git@example.com:team/repository.git",
+            hint: "Enter an HTTPS, ssh://, or git@host:path address. SSH uses keys configured on this HappyAgent.",
+        },
         invalidAddress: "Enter a valid repository address.",
     },
     projectSettings: {

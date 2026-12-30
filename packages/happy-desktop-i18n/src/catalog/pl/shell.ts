@@ -314,8 +314,18 @@ export default translation<"pl", typeof en>()({
         title: "Sklonuj projekt",
         failed: "Nie udało się sklonować projektu",
         repository: "Adres repozytorium",
-        placeholder: "owner/repository, group/project lub adres HTTPS/SSH",
-        hint: "GitHub obsługuje owner/repository, a GitLab ścieżki grup. Niestandardowe obsługuje HTTPS, ssh:// lub git@host:path. SSH używa kluczy skonfigurowanych w tym HappyAgent.",
+        github: {
+            placeholder: "owner/repository",
+            hint: "Wpisz owner/repository lub adres HTTPS albo SSH w GitHub. SSH używa kluczy skonfigurowanych w tym HappyAgent.",
+        },
+        gitlab: {
+            placeholder: "group/project",
+            hint: "Wpisz ścieżkę grupy GitLab (także z podgrupami) lub adres HTTPS albo SSH. SSH używa kluczy skonfigurowanych w tym HappyAgent.",
+        },
+        customAddress: {
+            placeholder: "git@example.com:team/repository.git",
+            hint: "Wpisz adres HTTPS, ssh:// lub git@host:path. SSH używa kluczy skonfigurowanych w tym HappyAgent.",
+        },
         invalidAddress: "Wpisz prawidłowy adres repozytorium.",
     },
     projectSettings: {

@@ -299,8 +299,18 @@ export default translation<"ja", typeof en>()({
         title: "プロジェクトをクローン",
         failed: "プロジェクトをクローンできませんでした",
         repository: "リポジトリのアドレス",
-        placeholder: "owner/repository、group/project、または HTTPS/SSH URL",
-        hint: "GitHub は owner/repository、GitLab はグループパスに対応します。カスタムでは HTTPS、ssh://、git@host:path を使えます。SSH はこの HappyAgent に設定された鍵を使用します。",
+        github: {
+            placeholder: "owner/repository",
+            hint: "owner/repository または GitHub の HTTPS・SSH アドレスを入力してください。SSH はこの HappyAgent に設定された鍵を使用します。",
+        },
+        gitlab: {
+            placeholder: "group/project",
+            hint: "GitLab のグループパス（サブグループ対応）、または HTTPS・SSH アドレスを入力してください。SSH はこの HappyAgent に設定された鍵を使用します。",
+        },
+        customAddress: {
+            placeholder: "git@example.com:team/repository.git",
+            hint: "HTTPS、ssh://、または git@host:path 形式のアドレスを入力してください。SSH はこの HappyAgent に設定された鍵を使用します。",
+        },
         invalidAddress: "有効なリポジトリアドレスを入力してください。",
     },
     projectSettings: {

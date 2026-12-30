@@ -51,6 +51,12 @@ function providerLabel(provider: HappyAgentProjectCloneProvider): string {
 /** C-256 — Choose a repository source, then enter its HTTPS or SSH address. */
 export function HappyAgentProjectCloneDialog(props: HappyAgentProjectCloneDialogProps) {
     const submitting = props.submitting === true;
+    const guidance =
+        props.provider === undefined
+            ? undefined
+            : t().shell.projectClone[
+                  props.provider === "custom" ? "customAddress" : props.provider
+              ];
     const submittable =
         props.provider !== undefined &&
         props.repository.trim().length > 0 &&
@@ -153,14 +159,14 @@ export function HappyAgentProjectCloneDialog(props: HappyAgentProjectCloneDialog
                                     if (submittable) props.onSubmit();
                                 }}
                                 onValueChange={props.onRepositoryChange}
-                                placeholder={t().shell.projectClone.placeholder}
+                                placeholder={guidance?.placeholder}
                                 value={props.repository}
                             />
                             <p
                                 className="happy-agent-project-clone-dialog__hint"
                                 data-happy-desktop-ui="happy-agent-project-clone-dialog-hint"
                             >
-                                {t().shell.projectClone.hint}
+                                {guidance?.hint}
                             </p>
                         </>
                     )}

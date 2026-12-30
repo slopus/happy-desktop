@@ -292,8 +292,18 @@ export default translation<"zh-Hant", typeof en>()({
         title: "複製專案",
         failed: "無法複製專案",
         repository: "儲存庫位址",
-        placeholder: "owner/repository、group/project 或 HTTPS/SSH 位址",
-        hint: "GitHub 支援 owner/repository，GitLab 支援群組路徑。自訂位址支援 HTTPS、ssh:// 或 git@host:path。SSH 會使用此 HappyAgent 上設定的金鑰。",
+        github: {
+            placeholder: "owner/repository",
+            hint: "輸入 owner/repository 或 GitHub 的 HTTPS、SSH 位址。SSH 會使用此 HappyAgent 上設定的金鑰。",
+        },
+        gitlab: {
+            placeholder: "group/project",
+            hint: "輸入 GitLab 群組路徑（支援子群組），或 HTTPS、SSH 位址。SSH 會使用此 HappyAgent 上設定的金鑰。",
+        },
+        customAddress: {
+            placeholder: "git@example.com:team/repository.git",
+            hint: "輸入 HTTPS、ssh:// 或 git@host:path 位址。SSH 會使用此 HappyAgent 上設定的金鑰。",
+        },
         invalidAddress: "請輸入有效的儲存庫位址。",
     },
     projectSettings: {

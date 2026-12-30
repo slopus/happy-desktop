@@ -306,8 +306,18 @@ export default translation<"de", typeof en>()({
         title: "Projekt klonen",
         failed: "Projekt konnte nicht geklont werden",
         repository: "Repository-Adresse",
-        placeholder: "owner/repository, group/project oder HTTPS-/SSH-URL",
-        hint: "GitHub akzeptiert owner/repository, GitLab Gruppenpfade. Benutzerdefiniert akzeptiert HTTPS, ssh:// oder git@host:path. SSH verwendet die auf diesem HappyAgent eingerichteten Schlüssel.",
+        github: {
+            placeholder: "owner/repository",
+            hint: "Gib owner/repository oder eine GitHub-HTTPS- oder SSH-Adresse ein. SSH verwendet die auf diesem HappyAgent eingerichteten Schlüssel.",
+        },
+        gitlab: {
+            placeholder: "group/project",
+            hint: "Gib einen GitLab-Gruppenpfad (auch mit Untergruppen) oder eine HTTPS- oder SSH-Adresse ein. SSH verwendet die auf diesem HappyAgent eingerichteten Schlüssel.",
+        },
+        customAddress: {
+            placeholder: "git@example.com:team/repository.git",
+            hint: "Gib eine Adresse als HTTPS, ssh:// oder git@host:path ein. SSH verwendet die auf diesem HappyAgent eingerichteten Schlüssel.",
+        },
         invalidAddress: "Gib eine gültige Repository-Adresse ein.",
     },
     projectSettings: {

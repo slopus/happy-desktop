@@ -41,7 +41,7 @@ export function HappyAgentProjectCloneDialogPage() {
             title="HappyAgentProjectCloneDialog"
         >
             <Specimen
-                detail="480px · blank GitHub repository · Clone project disabled"
+                detail="480px · choose a repository source"
                 label="Sources"
                 number="01"
                 stage="app"
@@ -96,6 +96,24 @@ export function HappyAgentProjectCloneDialogPage() {
                     />,
                 )}
             </Specimen>
+
+            {(["github", "gitlab", "custom"] as const).map((provider, index) => (
+                <Specimen
+                    detail="480px · source-specific placeholder and help · Clone project disabled"
+                    label={provider}
+                    number={`0${index + 5}`}
+                    stage="app"
+                    key={provider}
+                >
+                    {frame(
+                        <HappyAgentProjectCloneDialog
+                            {...handlers}
+                            provider={provider}
+                            repository=""
+                        />,
+                    )}
+                </Specimen>
+            ))}
         </ComponentPage>
     );
 }

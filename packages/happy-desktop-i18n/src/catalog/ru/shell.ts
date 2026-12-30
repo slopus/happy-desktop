@@ -314,8 +314,18 @@ export default translation<"ru", typeof en>()({
         title: "Клонировать проект",
         failed: "Не удалось клонировать проект",
         repository: "Адрес репозитория",
-        placeholder: "owner/repository, group/project или HTTPS/SSH URL",
-        hint: "GitHub принимает owner/repository, GitLab — пути групп. Для другого адреса подходят HTTPS, ssh:// или git@host:path. SSH использует ключи, настроенные в этом HappyAgent.",
+        github: {
+            placeholder: "owner/repository",
+            hint: "Введите owner/repository или HTTPS- либо SSH-адрес GitHub. SSH использует ключи, настроенные в этом HappyAgent.",
+        },
+        gitlab: {
+            placeholder: "group/project",
+            hint: "Введите путь группы GitLab (включая подгруппы) или HTTPS- либо SSH-адрес. SSH использует ключи, настроенные в этом HappyAgent.",
+        },
+        customAddress: {
+            placeholder: "git@example.com:team/repository.git",
+            hint: "Введите адрес HTTPS, ssh:// или git@host:path. SSH использует ключи, настроенные в этом HappyAgent.",
+        },
         invalidAddress: "Введите корректный адрес репозитория.",
     },
     projectSettings: {

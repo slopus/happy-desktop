@@ -297,8 +297,18 @@ export default translation<"ko", typeof en>()({
         title: "프로젝트 클론",
         failed: "프로젝트를 클론하지 못했어요",
         repository: "저장소 주소",
-        placeholder: "owner/repository, group/project 또는 HTTPS/SSH URL",
-        hint: "GitHub는 owner/repository, GitLab은 그룹 경로를 지원합니다. 사용자 지정은 HTTPS, ssh:// 또는 git@host:path를 지원합니다. SSH는 이 HappyAgent에 설정된 키를 사용합니다.",
+        github: {
+            placeholder: "owner/repository",
+            hint: "owner/repository 또는 GitHub HTTPS·SSH 주소를 입력하세요. SSH는 이 HappyAgent에 설정된 키를 사용합니다.",
+        },
+        gitlab: {
+            placeholder: "group/project",
+            hint: "GitLab 그룹 경로(하위 그룹 포함) 또는 HTTPS·SSH 주소를 입력하세요. SSH는 이 HappyAgent에 설정된 키를 사용합니다.",
+        },
+        customAddress: {
+            placeholder: "git@example.com:team/repository.git",
+            hint: "HTTPS, ssh:// 또는 git@host:path 형식의 주소를 입력하세요. SSH는 이 HappyAgent에 설정된 키를 사용합니다.",
+        },
         invalidAddress: "올바른 저장소 주소를 입력하세요.",
     },
     projectSettings: {
