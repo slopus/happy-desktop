@@ -74,6 +74,14 @@ never left:
 Which part of a node is shown is not in the address. `questSectionsStoreCreate`
 keeps it while the window is open, so Back returns to it.
 
+## Artifacts
+
+A node links artifacts of the team's catalog, and the picker lists only those.
+An artifact a task holds is not in the catalog: its address is its task's,
+`happy://agents/<agentId>`. Such a task joins a quest as any agent does, and its
+name among the workers, in an update, or in a link opens the task with its
+artifact.
+
 ## Costs
 
 A cost with `costComplete: false` is only the part that was reported, and is
