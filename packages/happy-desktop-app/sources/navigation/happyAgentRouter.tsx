@@ -88,6 +88,9 @@ import type {
     HappyNetworkExplanation,
 } from "happy-desktop-state";
 import {
+    Button,
+    Modal,
+    ModalOverlay,
     CloudServerAccessScreen,
     EmptyState,
     SplashScreen,
@@ -326,6 +329,27 @@ function HappyAgentRoot() {
     return <HappyAgentRootContent context={context} />;
 }
 
+function PhoneNotificationLinkNotice() {
+    const store = useRouter().history.phoneNotificationLink;
+    if (!useSyncExternalStore(store.subscribe, store.get, store.get)) return null;
+    return (
+        <ModalOverlay onDismiss={store.noticeDismiss} onEscape={store.noticeDismiss}>
+            <Modal
+                title={t().app.settings.categories.sharing.label}
+                onClose={store.noticeDismiss}
+                size="small"
+                footer={
+                    <Button onClick={store.noticeDismiss} variant="primary">
+                        {t().common.action.close}
+                    </Button>
+                }
+            >
+                {t().app.links.phoneNotifications}
+            </Modal>
+        </ModalOverlay>
+    );
+}
+
 function HappyAgentRootContent({ context }: { readonly context: HappyAgentRouterContext }) {
     const directory = useSyncExternalStore(
         context.happyAgents.subscribe,
@@ -341,7 +365,13 @@ function HappyAgentRootContent({ context }: { readonly context: HappyAgentRouter
     // Sessions survive reconnects. Only the first connection gets a splash;
     // an already materialized workspace must keep its mounted UI and drafts.
     const setup = entry?.setup;
-    if (!context.connectionOnboarding) return <Outlet />;
+    const outlet = (
+        <>
+            <Outlet />
+            <PhoneNotificationLinkNotice />
+        </>
+    );
+    if (!context.connectionOnboarding) return outlet;
     // A server whose sign-in ended shows nothing but the way back in, even
     // while the session it ended is still being taken down.
     const signIn = entry?.signIn;
@@ -386,7 +416,7 @@ function HappyAgentRootContent({ context }: { readonly context: HappyAgentRouter
                 />
             </>
         ) : entry?.session ? (
-            <Outlet />
+            outlet
         ) : entry?.status === "error" &&
           (entry.remoteId !== undefined || entry.webOrigin !== undefined) ? (
             // A server that failed before its first workspace says so in words
@@ -2402,6 +2432,12 @@ export function happyAgentRouterHappyLinkOpen(
         };
     }
     if (link.type === "settings") {
+        if (link.page === "notifications") {
+            // This is a click explanation, never a destination restored at startup.
+            if (asPage) return linkRefused("unsupported");
+            router.history.phoneNotificationLink.noticeShow();
+            return LINK_OPENED;
+        }
         const section = happyAgentSettingsSectionOf(link.page);
         if (section === undefined) return linkRefused("unsupported");
         const computerId = happyAgentComputerMonitorLinkParse(link.page);

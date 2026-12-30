@@ -985,6 +985,8 @@ export default translation<"pt", typeof en>()({
         computerChanged: "A conexão com este computador foi perdida. Tente novamente.",
         desktopOnly: "Links para um computador só abrem no app do Happy para desktop.",
         openTitle: "Abrir este link?",
+        phoneNotifications:
+            "Este link abre as configurações de notificações do sistema para o Happy no celular. Abra o link nesta conversa no seu iPhone ou celular Android.",
         blockedTitle: "Não é possível abrir este link",
         noComputer: "A página não informou em qual computador está o link.",
         deleteLink: "Excluir link",

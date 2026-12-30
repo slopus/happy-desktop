@@ -926,6 +926,8 @@ export default translation<"ko", typeof en>()({
         computerChanged: "이 컴퓨터와의 연결이 끊겼어요. 다시 시도하세요.",
         desktopOnly: "컴퓨터 링크는 Happy 데스크톱 앱에서만 열려요.",
         openTitle: "이 링크를 열까요?",
+        phoneNotifications:
+            "이 링크는 휴대폰의 시스템 설정에서 Happy 알림 설정을 엽니다. iPhone이나 Android 휴대폰에서 이 대화를 열고 링크를 눌러 주세요.",
         blockedTitle: "이 링크를 열 수 없어요",
         noComputer: "페이지가 어느 컴퓨터의 링크인지 알려 주지 않았어요.",
         deleteLink: "링크 삭제",

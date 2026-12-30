@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
-import { appearanceStoreCreate, happyAgentSettingsStoreCreate } from "happy-desktop-state";
+import { appClientToolsWindowCreate } from "../../sources/clientTools/clientToolsWindow";
+import { happyAgentChatWindowCreate } from "../../sources/navigation/happyAgentChatWindow";
+import {
+    appearanceStoreCreate,
+    happyAgentSettingsStoreCreate,
+    formatHappySettingsUrl,
+    parseHappyUrl,
+} from "happy-desktop-state";
 import type {
     HappyAgentAgentTitlesSnapshot,
     HappyAgentAgentTitlesStore,
@@ -116,6 +123,63 @@ async function windowAt(directory: AppHappyAgentDirectoryStore, address: string)
 }
 
 describe("A Happy link followed in a page", () => {
+    it("explains a phone settings click in place without opening desktop Notifications", async () => {
+        const url = "happy://settings/notifications";
+        expect(parseHappyUrl(url)).toEqual({ type: "settings", page: "notifications" });
+        expect(formatHappySettingsUrl("notifications")).toBe(url);
+        expect(() => formatHappySettingsUrl("notifications", "theme")).toThrow(TypeError);
+        const { directory } = windowWith();
+        const path = "/chats/local/prj_one/ses_one";
+        const router = await windowAt(directory, path);
+        const notice = router.history.phoneNotificationLink;
+        const location = router.history.location;
+        expect(notice.get()).toBe(false);
+        expect(happyAgentRouterHappyLinkOpen(router, url, "local", true).kind).toBe("refused");
+        const tools = appClientToolsWindowCreate({
+            happyAgents: directory,
+            happyAgentId: "local",
+            router: () => router,
+            settings: router.options.context.settings,
+            externalLinkOpen: () => {
+                throw new Error("Unexpected external link");
+            },
+        });
+        await expect(tools.linkOpen(url, new AbortController().signal)).rejects.toThrow(
+            "can't open",
+        );
+        for (const invalid of [
+            `${url}?setting=theme`,
+            `${url}/`,
+            `${url}#open`,
+            "happy://bbbbbbbbbbbbbbbbbbbbbbbb/settings/notifications",
+        ]) {
+            expect(happyAgentRouterHappyLinkOpen(router, invalid).kind).toBe("refused");
+        }
+        expect(notice.get()).toBe(false);
+        expect(happyAgentRouterHappyLinkOpen(router, url).kind).toBe("opened");
+        expect(notice.get()).toBe(true);
+        notice.noticeDismiss();
+        expect(notice.get()).toBe(false);
+        expect(router.history.location).toEqual(location);
+        happyAgentRouterHappyLinkOpen(router, "happy://settings/sharing");
+        await router.load();
+        expect(router.state.location.pathname).toBe("/settings/sharing");
+        expect(notice.get()).toBe(false);
+    });
+
+    it("keeps phone instructions in the chat window where the link was clicked", () => {
+        const chat = happyAgentChatWindowCreate({
+            path: "/chats/local/prj_one/ses_one",
+            elsewhereOpen: () => {
+                throw new Error("Unexpected window switch");
+            },
+            close: () => undefined,
+        })!;
+        onTestFinished(() => chat.history.destroy());
+        expect(chat.chatWindow.linkTake("happy://settings/notifications")).toBe(false);
+        expect(chat.chatWindow.linkHere("happy://settings/sharing")).toBe(false);
+    });
+
     it("opens an agent on its conversation, and a workspace where the reader left it", async () => {
         const { directory } = windowWith();
         const router = await windowAt(directory, "/artifacts/local/art_one");

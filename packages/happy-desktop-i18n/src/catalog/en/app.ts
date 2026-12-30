@@ -928,6 +928,8 @@ export default source({
         computerChanged: "The connection to this computer was lost. Try again.",
         desktopOnly: "Links to a computer open only in the Happy desktop app.",
         openTitle: "Open this link?",
+        phoneNotifications:
+            "This link opens Happy’s system notification settings on your phone. Open it from this conversation on your iPhone or Android phone.",
         blockedTitle: "This link can't be opened",
         noComputer: "The page didn't say which computer the link is on.",
         deleteLink: "Delete link",

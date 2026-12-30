@@ -1,5 +1,7 @@
 import { createHistory, type HistoryLocation, type RouterHistory } from "@tanstack/react-router";
 import {
+    phoneNotificationLinkStoreCreate,
+    type PhoneNotificationLinkStore,
     happyAgentPlaceBase,
     happyAgentPlaceFocusSteps,
     happyAgentPlaceLeaveSteps,
@@ -68,6 +70,8 @@ export interface HappyAgentRouterHistory extends RouterHistory {
      * written down, so a reload lands on it with focus in main.
      */
     readonly workspacePlace: HappyAgentWorkspacePlaceStore;
+    /** A clicked phone settings link never adds an entry to the stack. */
+    readonly phoneNotificationLink: PhoneNotificationLinkStore;
     /**
      * Gives another stack the first word on every place this one is asked to
      * go: one it takes is shown there, and nothing moves here. A window showing
@@ -944,6 +948,7 @@ export function happyAgentHistoryCreate(
 
     return Object.assign(history, {
         workspacePlace: place.store,
+        phoneNotificationLink: phoneNotificationLinkStoreCreate(),
         placeClaimUpdate: (claim: ((place: HappyAgentRoute) => boolean) | undefined): void => {
             placeClaim = claim;
         },

@@ -1010,6 +1010,8 @@ export default translation<"fr", typeof en>()({
         computerChanged: "La connexion à cet ordinateur a été perdue. Réessayez.",
         desktopOnly: "Les liens vers un ordinateur ne s’ouvrent que dans l’app de bureau Happy.",
         openTitle: "Ouvrir ce lien\u00a0?",
+        phoneNotifications:
+            "Ce lien ouvre les réglages système des notifications de Happy sur votre téléphone. Ouvrez-le depuis cette conversation sur votre iPhone ou votre téléphone Android.",
         blockedTitle: "Ce lien ne peut pas être ouvert",
         noComputer: "La page n’a pas indiqué sur quel ordinateur se trouve le lien.",
         deleteLink: "Supprimer le lien",

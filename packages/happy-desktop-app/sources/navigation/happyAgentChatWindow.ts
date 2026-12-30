@@ -75,6 +75,7 @@ export function happyAgentChatWindowCreate(input: {
         // A file and an artifact open beside the conversation.
         if (happyAgentFileLinkParse(url) !== undefined) return true;
         const link = parseHappyUrl(url);
+        if (link?.type === "settings" && link.page === "notifications") return true;
         if (link?.type === "reference") {
             if (link.reference.kind === "artifact") return true;
             if (link.reference.kind === "agent" && sessionHere(link.reference.id)) return true;
