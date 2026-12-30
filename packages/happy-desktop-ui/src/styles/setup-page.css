@@ -294,7 +294,7 @@
  * A swapped part: the new one fades in where the old one's picture fades out.
  * The old words are gone before the new ones are half there, so two titles
  * are never legible on top of each other. Opacity only: nothing is laid out
- * again while it runs.
+ * again while it runs, so reduced motion keeps it.
  */
 .happy-setup-page__title,
 .happy-setup-page__copy {
@@ -934,16 +934,6 @@
  * full track — visibly not a finished download, and visibly not stalled at zero.
  */
 @media (prefers-reduced-motion: reduce) {
-    .happy-setup-page[data-transition] .happy-setup-page__body,
-    .happy-setup-page[data-transition] .happy-setup-page__swap {
-        animation-duration: 1ms;
-        animation-delay: 0s;
-    }
-
-    .happy-setup-page__progress {
-        animation: none;
-    }
-
     .happy-setup-page__progress-fill {
         transition: none;
     }

@@ -317,9 +317,8 @@ parsed for it.
 | Profile, team, unknown  | 1: what the step is and where it stands                                                                                                                                                                                                 | Opens the step's form                   |                          | The step's form                        |
 
 A card and credit have no rows: the title, one line of why, the status line,
-then Not now and, at the right, Add a card or Add credit at the same width
-(168px each). Not now is these cards' Skip, in the agent's words where it gives
-some. The card is as wide as every other.
+then Not now and, at the right, Add a card or Add credit. Not now is these
+cards' Skip, words alone like it, in the agent's words where it gives some. The card is as wide as every other.
 
 Every open card but the computer's and the AI's has Skip, on every step
 whatever it requires, except that the code card's asks first in a dialog, and

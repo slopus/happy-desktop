@@ -257,14 +257,6 @@
     }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .happy-cloud-onboarding__rows > .happy-cloud-onboarding__row,
-    .happy-cloud-onboarding__list > .happy-cloud-onboarding__row:not([data-pending]) > *,
-    .happy-cloud-onboarding__link-text {
-        animation: none;
-    }
-}
-
 /* The box a row's button stands in, kept for whatever replaces the button. */
 .happy-cloud-onboarding__row-action {
     display: flex;
