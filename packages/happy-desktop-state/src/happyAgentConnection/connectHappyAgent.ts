@@ -3815,7 +3815,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         changed(task.id)
                     )
                         tasks.push(task);
-                    else if (!all && sessions.has(task.agent.id)) taskRefetch(task.id);
+                    else if (sessions.has(task.agent.id)) {
+                        // One that is open is asked about, and goes by its own
+                        // answer: whether it was lost or is only not listed here.
+                        tasks.push(task);
+                        taskRefetch(task.id);
+                    }
                     continue;
                 }
                 readable.delete(task.id);

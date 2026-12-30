@@ -892,6 +892,12 @@ export interface HappyAgentWorkspaceSnapshot {
      */
     readonly taskVisiting?: HappyAgentTask;
     /**
+     * The quest open here was taken from the reader: deleted, or made private
+     * by its owner. The address stays, for the page to say so in its place,
+     * and nothing else of the quest is held.
+     */
+    readonly questLost?: true;
+    /**
      * Whether the addressed conversation belongs to another session rather than
      * to the addressed group's list. A delegated chat is readable but its runner
      * owns its input and configuration.
@@ -3082,6 +3088,7 @@ export function happyAgentWorkspaceStoreCreate(
     let unsubscribeComputeRunners: (() => void) | undefined;
     let unsubscribeModels: (() => void) | undefined;
     let unsubscribeContents: (() => void) | undefined;
+    let unsubscribeTaskAccess: (() => void) | undefined;
     /** True while the drafts re-derive from a catalog the daemon changed, which nobody chose. */
     let draftsCatalogApplying = false;
     /** Ready bytes may have changed while this store had no live file-hint subscription. */
@@ -3248,6 +3255,8 @@ export function happyAgentWorkspaceStoreCreate(
     let taskVisit:
         | { readonly groupId: HappyAgentGroupId; readonly visitingId?: HappyAgentTaskId }
         | undefined;
+    /** The quest the reader lost while its own page was open, by its group. */
+    let questLost: HappyAgentGroupId | undefined;
     // A changed document opens as the rendered change; every other file, having
     // no rendering, opens on the unified diff it falls back to.
     let fileViewMode: HappyAgentFileViewMode = "rendered";
@@ -4265,6 +4274,7 @@ export function happyAgentWorkspaceStoreCreate(
         );
         panelScopeApply(openId, terminalRefusal, layoutOwner);
         const taskContent = taskContentOpenOf(layoutOwner);
+        const questGone = questLost !== undefined && questLost === addressedGroupId;
         // The panel's file is not a second thing to keep in step: it is the one
         // member of the strip placed there, found rather than mirrored.
         const panelFile = fileTabs.find((tab) => tab.placement === "panel");
@@ -4283,6 +4293,7 @@ export function happyAgentWorkspaceStoreCreate(
                 snapshot.groupAccess.readRefusal === groupAccess.readRefusal &&
                 snapshot.archiveStatus === archiveStatus &&
                 snapshot.taskVisiting === taskVisiting &&
+                (snapshot.questLost === true) === questGone &&
                 snapshot.list === listSnapshot &&
                 snapshot.conversationDelegated === conversationDelegated &&
                 snapshot.layoutOwner === layoutOwner &&
@@ -4338,6 +4349,7 @@ export function happyAgentWorkspaceStoreCreate(
                           groupAccess,
                           ...(archiveStatus === undefined ? {} : { archiveStatus }),
                           ...(taskVisiting === undefined ? {} : { taskVisiting }),
+                          ...(questGone ? { questLost: true as const } : {}),
                           fileTabs,
                           recentTabs,
                           tabOrder,
@@ -7758,7 +7770,10 @@ export function happyAgentWorkspaceStoreCreate(
      */
     const openConversationReadApply = (): void => {
         if (!openId) return;
-        if (openGroupReadRefusal() !== undefined) {
+        if (
+            openGroupReadRefusal() !== undefined ||
+            (questLost !== undefined && questLost === addressedGroupId)
+        ) {
             if (conversation.type === "unloaded" && acquiringId === undefined) return;
             acquisitionGeneration += 1;
             acquiringId = undefined;
@@ -9355,6 +9370,12 @@ export function happyAgentWorkspaceStoreCreate(
                 listedIds.add(task.workspaceId);
         for (const subtask of happyAgentBotSubtasks([...listSnapshot.bots, ...listSnapshot.tasks]))
             listedIds.add(subtask.workspaceId);
+        // A quest taken from the reader keeps its page, which says so. It is an
+        // ordinary one again once it is given back, and forgotten once left.
+        if (questLost !== undefined) {
+            if (questLost !== addressedGroupId || listedIds.has(questLost)) questLost = undefined;
+            else listedIds.add(questLost);
+        }
         // Removed means it was here and is not any more. A group the host has
         // never confirmed is a group still arriving — a worktree just reserved,
         // a URL opened before the first read landed — and reporting one of
@@ -9555,6 +9576,17 @@ export function happyAgentWorkspaceStoreCreate(
         // exactly that. A catalog that moved while nobody watched lands now.
         // Whether the server shows what a task holds decides what main draws.
         unsubscribeContents = contents?.subscribe(recompute);
+        unsubscribeTaskAccess = client.taskAccessSubscribe?.((lost) => {
+            const { layoutOwner, taskContent } = snapshotStore.getState();
+            if (
+                lost !== null &&
+                taskContent?.kind === "quest" &&
+                layoutOwner?.kind === "task" &&
+                layoutOwner.task.id === lost.taskId &&
+                layoutOwner.task.workspaceId === addressedGroupId
+            )
+                questLost = addressedGroupId;
+        });
         unsubscribeModels = client.models.subscribe(() => {
             draftsCatalogApply();
             recompute();
@@ -9579,6 +9611,8 @@ export function happyAgentWorkspaceStoreCreate(
         unsubscribeModels = undefined;
         unsubscribeContents?.();
         unsubscribeContents = undefined;
+        unsubscribeTaskAccess?.();
+        unsubscribeTaskAccess = undefined;
         fileDocumentsReconcileOnStart = true;
         // A workspace nobody is looking at does not go asking the host what is
         // installed; the next start reads it fresh anyway.

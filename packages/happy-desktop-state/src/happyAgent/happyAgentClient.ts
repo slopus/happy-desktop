@@ -45,7 +45,7 @@ import {
     happyAgentAgentTitlesStoreCreate,
     type HappyAgentAgentTitlesStore,
 } from "./happyAgentAgentTitlesStore.js";
-import type { MutationRejectedDelta } from "../happyAgentConnection/index.js";
+import type { MutationRejectedDelta, TaskLost } from "../happyAgentConnection/index.js";
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import type {
     HappyAgentConnection,
@@ -460,6 +460,8 @@ export interface HappyAgentWorkspaceFilesChanged {
 export interface HappyAgentWorkspaceClient {
     /** A Happy Cloud server: no projects, workspaces, terminals or device bridges. */
     readonly happyCloud?: true;
+    /** On Happy Cloud, tells of each task the reader lost before it leaves the lists, as `TaskAccess` does. */
+    taskAccessSubscribe?(listener: (lost: TaskLost | null) => void): () => void;
     /** One model/capability/default/last-used authority for this daemon connection. */
     readonly models: HappyAgentModelStore;
     /**
@@ -2022,6 +2024,9 @@ export function happyAgentWorkspaceClientCreate(
 
     const workspace: HappyAgentWorkspaceClient = {
         ...(deps.connection.happyCloud ? { happyCloud: true as const } : {}),
+        ...(deps.connection.taskAccess
+            ? { taskAccessSubscribe: deps.connection.taskAccess.subscribe }
+            : {}),
         models,
         memory,
         catalogRead: () => models.load().then((snapshot) => snapshot.catalog),

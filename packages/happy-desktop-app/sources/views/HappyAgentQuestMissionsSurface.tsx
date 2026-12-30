@@ -28,6 +28,7 @@ import {
 import {
     ConversationMediaLightbox,
     HappyAgentQuestMissionsPage,
+    HappyAgentTaskContentPage,
     ModalOverlay,
     QuestArtifacts,
     QuestBoard,
@@ -986,6 +987,21 @@ function QuestMedia(props: { missions: HappyAgentQuestMissions }) {
             onNext={() => media.mediaStep(1)}
             onPrevious={() => media.mediaStep(-1)}
         />
+    );
+}
+
+const GONE_NODE = { phase: "gone", error: null } as const;
+
+/** The page of a quest the reader lost while it was open: nothing of it, and what became of it. */
+export function HappyAgentQuestLostPage() {
+    return (
+        <HappyAgentTaskContentPage
+            gone={t().quests.modal.goneTitle}
+            icon="folder"
+            titlePlaceholder=""
+        >
+            <QuestNodeState node={GONE_NODE} onRetry={() => undefined} />
+        </HappyAgentTaskContentPage>
     );
 }
 

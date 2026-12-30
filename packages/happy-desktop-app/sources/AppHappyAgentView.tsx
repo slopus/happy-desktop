@@ -644,6 +644,7 @@ import {
 } from "./newTab";
 import { HappyAgentVersionProvider } from "./HappyAgentVersionProvider";
 import {
+    HappyAgentQuestLostPage,
     HappyAgentQuestMissionsSurface,
     HappyAgentQuestOverlays,
     QuestWindowContext,
@@ -18365,6 +18366,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                 </TabbedPane>
                             )}
                         </>
+                    ) : workspace.questLost ? (
+                        <HappyAgentQuestLostPage />
                     ) : (
                         <>
                             {/* With no project open there is no tab strip, so this side of
