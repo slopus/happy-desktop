@@ -32,11 +32,11 @@ the card's life, so the card grows once.
 "Connect this Mac" has no rows: its words say why, in full, in a band of 60px
 that holds three lines (`whyFull`). It is 208px in every state.
 
-A payment step's card (a card, credit) says nothing in its status line while
-it stands open, but the line keeps its room, so the card is 168px in every
-state. The line stands over the buttons: if it opened only once it had
-something to say (Stripe's page is open, it failed, it is done or skipped), it
-would push them down under the person's pointer.
+**The status line always says something.** It stands over the buttons, so an
+empty one would be a gap, and one that opened only when it had something to
+say would push them down under the person's pointer. A step with nothing under
+way says its standing note, a payment step's card (a card, credit) and a card
+still waiting for its server included.
 
 ## Anatomy
 
@@ -48,7 +48,7 @@ them: the **marks** (44px) and the **words** (12px after it).
 | ------------------ | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Header             | 44         | A 44×44 tile (radius 12) with one 20px glyph; the title, 17/24, weight 650; one line of why, 13/20, muted; up to three lines with `whyFull`. The same words in every state.                                                                                                                                                                                       |
 | Rows               | n × 56 + 1 | `StepCardRows`, reserved by count (`reserve`). Each `StepCardRow`: a mark in the marks column (glyph up to 24px), a label 14/20 weight 600, a detail 12/16, and an end box 96×28 that is always there. A rule over each row and one under the last.                                                                                                               |
-| Status             | 20         | `StepCardStatus`, one line, 13/20, over the actions. It says something on every card but an open payment step's, where its room is kept.                                                                                                                                                                                                                          |
+| Status             | 20         | `StepCardStatus`, one line, 13/20, over the actions. It always says something.                                                                                                                                                                                                                                                                                    |
 | Actions or summary | 36         | Open: `StepCardActions`, every way on or out at the card's right edge: Skip, words alone with no outline, the secondary, outlined, and the primary, the only filled one, always last (168px). No longer open: `StepCardSummary` in the same box. On the AI and code cards the status line stands in this box, left of the buttons (`note`), with no band over it. |
 
 - Frame: 1px edge (`--onboarding-panel-edge`) plus 19px padding, so content is
@@ -88,7 +88,7 @@ words in place and nothing drops.
 
 | State                      | Rows                                                                                                                          | Actions box                                                           | Status line                                           |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------- |
-| waiting for its server     | The step's opening lines, quiet                                                                                               | Nothing yet                                                           | Nothing yet                                           |
+| waiting for its server     | The step's opening lines, quiet                                                                                               | Nothing yet                                                           | The step's standing note                              |
 | `idle`                     | Live, each with its action                                                                                                    | The step's buttons and Skip                                           | Optional or required, or what the step still needs    |
 | `loading`                  | "Looking" in each row's end                                                                                                   | Buttons (those that work already)                                     | Spinner, what is being looked for                     |
 | `working`                  | The row at work shows it in its end; its button spins in place                                                                | Primary busy; others disabled                                         | Spinner, how far it is                                |
@@ -327,10 +327,10 @@ parsed for it.
 | Notifications           | none: two lines of why in a 40px body                                                                                                                                                                                                   | Turn on mobile notifications (240px)    |                          |                                        |
 | Profile, team, unknown  | 1: what the step is and where it stands                                                                                                                                                                                                 | Opens the step's form                   |                          | The step's form                        |
 
-A card and credit have no rows: the title, one line of why, then Not now and,
-at the right, Add a card or Add credit at the same width (168px each). Not now
-is these cards' Skip, in the agent's words where it gives some. The card is
-440px wide in every state.
+A card and credit have no rows: the title, one line of why, the status line,
+then Not now and, at the right, Add a card or Add credit at the same width
+(168px each). Not now is these cards' Skip, in the agent's words where it gives
+some. The card is 440px wide in every state.
 
 Every open card but the computer's and the AI's has Skip, on every step
 whatever it requires, except that the code card's asks first in a dialog, and

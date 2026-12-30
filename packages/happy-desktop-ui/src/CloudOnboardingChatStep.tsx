@@ -595,9 +595,7 @@ function ComputerCard(props: {
               : "idle";
     const status = !view ? (
         // Its line is there from the first frame, so the card is one height.
-        here ? (
-            <StepCardStatus>{standingNote(step, false)}</StepCardStatus>
-        ) : null
+        <StepCardStatus>{standingNote(step, false)}</StepCardStatus>
     ) : app ? (
         counting ? (
             <StepCardStatus tone="working">{words.moving}</StepCardStatus>
@@ -1669,7 +1667,10 @@ function OtherCard(props: {
             ? {
                   state: "unavailable",
                   label: notice.title,
-                  note: typeof notice.copy === "string" ? notice.copy : "",
+                  note:
+                      typeof notice.copy === "string"
+                          ? notice.copy
+                          : t().onboarding.chatStep.moving,
               }
             : undefined);
     const opening: Row = { mark, label: row.label, detail: row.detail, quiet: true };
@@ -1691,8 +1692,10 @@ function OtherCard(props: {
             : undefined;
     const close = () => form.onClose("closed");
     const action = step.action;
-    // A payment step is its title and its button: no row, no standing line,
+    // A payment step is its title, its standing line and its buttons: no row,
     // and its way out is Not now, unless the agent words it.
+    // A team without an AI of its own needs the step, so until its server has
+    // said which it is, the line does not call it optional.
     const paying = kind === "paymentMethod" || kind === "payment";
     const later = laterOf(step);
     return (
@@ -1742,7 +1745,7 @@ function OtherCard(props: {
                             {t().onboarding.chatStep.browser}
                         </StepCardStatus>
                     ) : (
-                        <StepCardStatus>{paying ? undefined : standingNote(step)}</StepCardStatus>
+                        <StepCardStatus>{standingNote(step, !paying || open)}</StepCardStatus>
                     )
                 }
             >
@@ -1855,7 +1858,7 @@ function OtherCardFor(props: {
     const settled: Settled = props.settled ?? {
         state: "unavailable",
         label: page?.title ?? t().onboarding.cloudOnboarding.almostTitle,
-        note: typeof page?.copy === "string" ? page.copy : "",
+        note: typeof page?.copy === "string" ? page.copy : t().onboarding.chatStep.moving,
     };
     return (
         <Card actions={null} kind={props.kind} settled={settled} state="unavailable" status={null}>

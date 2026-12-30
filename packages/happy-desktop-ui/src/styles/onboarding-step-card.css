@@ -11,7 +11,7 @@
  * Band heights, top to bottom, with 16px between bands:
  *   header   44    the title's line and the why's
  *   rows     n×56  one rule over each row and one under the last (1px)
- *   status   20    its room is kept while it says nothing
+ *   status   20    one line, which always says something
  *   actions  36    the buttons, or the summary that replaces them; 12px under the status
  */
 

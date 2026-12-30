@@ -10,11 +10,10 @@ import { Ionicon } from "./vectorIcons/VectorIcon";
  * order: the header (a mark, the title, one line of why), the rows, the
  * status line, the actions, so the buttons are the last thing in the card. A
  * card's height is the sum of its bands, and every band has one height in
- * every state: the rows are reserved by count, the status line keeps its room
- * even with nothing to say, and the actions and the summary that replaces them
- * share one box. So a step that starts, works, fails, finishes or is left for
- * later changes what its card says and never how tall it is or where its
- * buttons stand.
+ * every state: the rows are reserved by count, the status line always says
+ * something, and the actions and the summary that replaces them share one box.
+ * So a step that starts, works, fails, finishes or is left for later changes
+ * what its card says and never how tall it is or where its buttons stand.
  * The one exception is a list the person asked for, such as the sign-ins found
  * on this computer: its rows open under the row that asked, in one glide.
  *
@@ -405,14 +404,14 @@ export function StepCardSummary(props: {
 }
 
 /**
- * The status band: one line over the actions. Quiet, it is the step's standing
- * note; `working`, what is under way, with a spinner; `problem`, why it
- * stopped. With no words, as while a payment step stands open, it keeps its
- * room, so the buttons under it never move when it has some.
+ * The status band: one line over the actions that always says something, so
+ * there is never a gap where it stands and the buttons under it never move.
+ * Quiet, it is the step's standing note; `working`, what is under way, with a
+ * spinner; `problem`, why it stopped.
  */
 export function StepCardStatus(props: {
     readonly tone?: "quiet" | "working" | "problem";
-    readonly children: string | undefined;
+    readonly children: string;
 }) {
     const tone = props.tone ?? "quiet";
     return (
