@@ -171,13 +171,6 @@ export interface HappyAgentSidebarLayoutStore {
     /** Deletes a link from everywhere it stands; `itemRemove` only takes it out of the shown space. */
     linkDelete(linkId: string): void;
     /**
-     * Shares a folder with people (`POST /v0/shares`), under one mutation ID
-     * for all its attempts: it stands on top of their recents, marked new.
-     * Rejects with a displayable error where it was refused or never reached
-     * the server, or the server has not named the folder yet.
-     */
-    folderShare(folderId: string, userIds: readonly string[]): Promise<void>;
-    /**
      * A shared item is on screen: it stops being new at once, and the server
      * is told (`POST /v0/shares/seen`) unless it already knew. Nothing for an
      * item nobody shared, or one already seen.
@@ -1021,30 +1014,6 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
         linkDelete(linkId) {
             itemLeave(happyAgentSidebarLinkKey(linkId), { kind: "linkDelete", linkId });
         },
-        async folderShare(folderId, userIds) {
-            const id = idOf(folderId);
-            if (id.startsWith(LOCAL_PREFIX))
-                throw new UserError(t().app.sidebar.folderNotSaved, "folder_unsaved");
-            const body = {
-                item: happyAgentSidebarFolderKey(id),
-                userIds: [...userIds],
-                mutationId: deps.idCreate(),
-            };
-            for (let attempt = 0; ; attempt += 1) {
-                try {
-                    await request("POST", "v0/shares", body);
-                    return;
-                } catch (caught) {
-                    if (
-                        caught instanceof HappyCloudRequestRefusal ||
-                        attempt + 1 >= RETRIES ||
-                        life.signal.aborted
-                    )
-                        throw happyAgentUserError(caught);
-                    await pause(500 * 2 ** attempt, life.signal);
-                }
-            }
-        },
         itemSeen(item) {
             if (life.signal.aborted) return;
             if (confirmed === undefined) {
@@ -1116,7 +1085,6 @@ export const happyAgentSidebarLayoutStoreNone: HappyAgentSidebarLayoutStore = ((
         folderItemRemove: noop,
         folderDelete: noop,
         linkDelete: noop,
-        folderShare: () => Promise.reject(new UserError(t().app.sidebar.folderNotSaved)),
         itemSeen: noop,
         failureDismiss: noop,
         [Symbol.dispose]: noop,

@@ -510,6 +510,15 @@ export default translation<"ja", typeof en>()({
         notePlaceholder: "メモを追加（任意）",
         linkLabel: "リンク",
         sendTo: "送信先…",
+        shareFolder: "フォルダを共有",
+        shareDocument: "ドキュメントを共有",
+        folderNote:
+            "追加した人のサイドバーにこのフォルダが表示され、変更もできます。中の非公開のものは非公開のままです。",
+        documentNote: "追加した人はこのドキュメントを閲覧・編集できます。横の会話も読めます。",
+        removePerson: "{name}を外す",
+        hasAccess: "アクセス可",
+        owner: "オーナー",
+        notUpdated: "共有を変更できませんでした",
     },
     spaces: {
         everyone: "全員",

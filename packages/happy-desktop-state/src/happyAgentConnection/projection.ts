@@ -1325,6 +1325,9 @@ export function projectTasks(
                 ...(typeof task.canEdit === "boolean" ? { canEdit: task.canEdit } : {}),
                 ...(task.draft === true ? { draft: true as const } : {}),
                 ...(task.private === true ? { private: true as const } : {}),
+                ...(task.sharedWith === undefined || task.sharedWith.length === 0
+                    ? {}
+                    : { sharedWith: task.sharedWith }),
                 ...(task.selfDestructAt == null ? {} : { selfDestructAt: task.selfDestructAt }),
                 ...(membership === undefined
                     ? {}

@@ -244,6 +244,8 @@ export default translation<"pt", typeof en>()({
         deletesAt: "Exclusão {at}",
         private: "Privada",
         onlyYou: "Só você pode ler",
+        shared: "Compartilhado",
+        onlyShared: "Só as pessoas com quem foi compartilhado podem ler",
         timer: "Timer de autodestruição",
         deleteAfter: "Excluir automaticamente depois de",
         deleteTitle: "Excluir esta tarefa?",

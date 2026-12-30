@@ -280,6 +280,7 @@ export {
     happyReferencePlaceholder,
     isHappyUrl,
     isKnownHappyReferenceKind,
+    findMarkdownLinks,
     parseHappyLinks,
     parseHappyUrl,
     replaceHappyLinks,
@@ -580,6 +581,7 @@ export * from "./happyAgent/happyAgentSidebarLayout.js";
 export * from "./happyAgent/happyAgentSidebarLayoutStore.js";
 export * from "./happyAgent/happyAgentSplitFocusStore.js";
 export * from "./happyAgent/happyAgentSharesStore.js";
+export * from "./happyAgent/happyAgentPeopleShareStore.js";
 export { happyAgentDraftAppended } from "./happyAgent/happyAgentChatDraftAppend.js";
 export * from "./happyAgent/happyAgentEntityAvatarsStore.js";
 export * from "./happyAgent/happyAgentEntityIcon.js";

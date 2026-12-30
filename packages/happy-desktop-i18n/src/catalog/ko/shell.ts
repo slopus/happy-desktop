@@ -239,6 +239,8 @@ export default translation<"ko", typeof en>()({
         deletesAt: "{at}에 삭제",
         private: "비공개",
         onlyYou: "나만 읽을 수 있어요",
+        shared: "공유됨",
+        onlyShared: "공유받은 사람만 읽을 수 있어요",
         timer: "자동 삭제 타이머",
         deleteAfter: "자동 삭제까지",
         deleteTitle: "이 작업을 삭제할까요?",

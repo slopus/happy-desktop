@@ -885,7 +885,8 @@ export default source({
         addToFolder: "Add to folder",
         removeFromFolder: "Remove from folder",
         ungroup: "Ungroup",
-        folderNotSaved: "This folder isn't saved yet. Try again in a moment.",
+        sharedFolder: "Shared folder",
+        sharedFolderDetail: "Other people have it in their sidebar too",
     },
     size: {
         bytes: "{size} B",

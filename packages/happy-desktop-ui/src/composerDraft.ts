@@ -1,4 +1,12 @@
-import { happyAgentSpaceLinkParse, parseHappyLinks } from "happy-desktop-state";
+import {
+    findMarkdownLinks,
+    happyAgentComputerMonitorPageOf,
+    happyAgentHandbookLinkParse,
+    happyAgentProviderAddPageOf,
+    happyAgentSpaceLinkParse,
+    parseHappyUrl,
+} from "happy-desktop-state";
+import { messageHrefHere, type MessageReferences } from "./messageReferences";
 
 /**
  * One mention in the draft the reader sees: `[start, end)` of its text reads
@@ -20,12 +28,59 @@ export interface ComposerDraft {
 }
 
 /**
- * Whether a Markdown link names a Space, `[Title](happy://spaces/<id>)`, which
- * has a link grammar of its own beside the one `parseHappyLinks` reads.
+ * The server the draft is written on, which decides what its links name:
+ * without its web origin a web link names nothing here, and without its
+ * instance neither does a share link. What another server holds stays a link
+ * as written.
  */
-function spaceLinkIs(source: string): boolean {
-    const href = /\]\((happy:\/\/spaces\/[^)\s]+)\)$/u.exec(source)?.[1];
-    return href !== undefined && happyAgentSpaceLinkParse(href) !== undefined;
+export type ComposerLinksHome = Pick<MessageReferences, "instanceId" | "webOrigin">;
+
+const HOME_NONE: ComposerLinksHome = {};
+
+/**
+ * What a link's destination names on this server: a thing Share offers, by
+ * its `happy://` address, its web link or its share link. Undefined for any
+ * other address and for another server's.
+ */
+function linkNamed(
+    url: string,
+    home: ComposerLinksHome,
+): { readonly channel: boolean } | undefined {
+    const here = messageHrefHere(url, home) ?? url;
+    const link = parseHappyUrl(here);
+    if (link !== undefined)
+        return link.instanceId === undefined || link.instanceId === home.instanceId
+            ? { channel: link.type === "reference" && link.reference.kind === "channel" }
+            : undefined;
+    // Forms with a strict reader of their own beside the grammar.
+    return happyAgentSpaceLinkParse(here) !== undefined ||
+        happyAgentHandbookLinkParse(here) !== undefined ||
+        happyAgentProviderAddPageOf(here) !== undefined ||
+        happyAgentComputerMonitorPageOf(here) !== undefined
+        ? { channel: false }
+        : undefined;
+}
+
+/** A labelled link that reads as a mention: where it is written, and the words it shows. */
+interface ComposerLink {
+    readonly start: number;
+    readonly end: number;
+    readonly shown: string;
+}
+
+/** The labelled links in Markdown that name something on this server, outside code, in order. */
+function linksNamed(markdown: string, home: ComposerLinksHome): ComposerLink[] {
+    // Most drafts name nothing; they need no scan at all.
+    if (!/\]\(\s*<?(?:happy|https:\/\/)/iu.test(markdown)) return [];
+    return findMarkdownLinks(markdown, (url) => linkNamed(url, home) !== undefined).flatMap(
+        ({ start, end, label, url }) => {
+            const words = labelWords(label);
+            // Share names a channel by its `#name`, whichever address it gives it.
+            const sigil = linkNamed(url, home)?.channel || words.startsWith("#") ? "#" : "@";
+            const name = words.startsWith(sigil) ? words.slice(1) : words;
+            return name.length === 0 ? [] : [{ start, end, shown: `${sigil}${name}` }];
+        },
+    );
 }
 
 /** A Markdown label read as the words it shows. */
@@ -37,38 +92,59 @@ function labelWords(label: string): string {
 }
 
 /**
- * The draft a stored Markdown value reads as: every `happy://` or
- * `happy-file://` link with a label becomes `@label`, a channel's `#label`,
- * everything else stays exactly as written, so `composerDraftMarkdown` gives
- * the same Markdown back.
+ * The draft a stored Markdown value reads as: every labelled link to something
+ * on this server, `happy://`, `happy-file://`, its web link or its share link,
+ * becomes `@label`, a channel's `#label`. Everything else stays exactly as
+ * written, so `composerDraftMarkdown` gives the same Markdown back.
  */
-export function composerDraftParse(markdown: string): ComposerDraft {
-    // Most drafts name nothing; they need no parse at all.
-    if (!markdown.includes("](happy")) return { text: markdown, tags: [] };
+export function composerDraftParse(
+    markdown: string,
+    home: ComposerLinksHome = HOME_NONE,
+): ComposerDraft {
     let text = "";
+    let at = 0;
     const tags: ComposerTag[] = [];
-    for (const segment of parseHappyLinks(markdown)) {
-        if (segment.type === "text") {
-            text += segment.text;
-            continue;
-        }
-        const channel =
-            segment.link?.type === "reference" && segment.link.reference.kind === "channel";
-        const name = labelWords(segment.label).replace(channel ? /^#/u : /^@/u, "");
-        if (
-            segment.syntax !== "link" ||
-            segment.image ||
-            (segment.link === undefined && !spaceLinkIs(segment.source)) ||
-            name.length === 0
-        ) {
-            text += segment.source;
-            continue;
-        }
-        const shown = `${channel ? "#" : "@"}${name}`;
-        tags.push({ start: text.length, end: text.length + shown.length, source: segment.source });
-        text += shown;
+    for (const link of linksNamed(markdown, home)) {
+        text += markdown.slice(at, link.start);
+        tags.push({
+            start: text.length,
+            end: text.length + link.shown.length,
+            source: markdown.slice(link.start, link.end),
+        });
+        text += link.shown;
+        at = link.end;
     }
-    return { text, tags };
+    return { text: text + markdown.slice(at), tags };
+}
+
+/**
+ * The draft with each labelled link that `[start, end)` of its text just
+ * brought in, pasted or typed out, read as the mention it is, and where the
+ * caret goes. The same draft when it brought none.
+ */
+export function composerDraftLinked(
+    draft: ComposerDraft,
+    inserted: { readonly start: number; readonly end: number },
+    caret: number,
+    home: ComposerLinksHome,
+): { readonly draft: ComposerDraft; readonly caret: number } {
+    if (inserted.start >= inserted.end) return { draft, caret };
+    let next = draft;
+    let caretNext = caret;
+    let shift = 0;
+    for (const link of linksNamed(draft.text, home)) {
+        if (link.start >= inserted.end || link.end <= inserted.start) continue;
+        if (draft.tags.some((tag) => tag.start < link.end && link.start < tag.end)) continue;
+        next = composerDraftReplace(next, link.start + shift, link.end + shift, link.shown, {
+            length: link.shown.length,
+            source: draft.text.slice(link.start, link.end),
+        });
+        const shorter = link.shown.length - (link.end - link.start);
+        if (caret >= link.end) caretNext += shorter;
+        else if (caret > link.start) caretNext = link.start + shift + link.shown.length;
+        shift += shorter;
+    }
+    return { draft: next, caret: caretNext };
 }
 
 /** The Markdown a draft is sent and saved as: each mention written as its source. */
@@ -143,9 +219,14 @@ export function composerDraftEdit(
         /** The source of each `@Name` or `#name` that reads as a mention when it comes back. */
         readonly recall?: ReadonlyMap<string, string>;
     } = {},
-): { readonly draft: ComposerDraft; readonly dropped: readonly ComposerTag[] } {
+): {
+    readonly draft: ComposerDraft;
+    readonly dropped: readonly ComposerTag[];
+    /** Where the text the change put in stands; empty for one that only took some out. */
+    readonly inserted: { readonly start: number; readonly end: number };
+} {
     const old = previous.text;
-    if (text === old) return { draft: previous, dropped: [] };
+    if (text === old) return { draft: previous, dropped: [], inserted: { start: 0, end: 0 } };
     const limit = Math.min(old.length, text.length);
     const suffixLimit =
         options.caret === undefined ? limit : Math.min(limit, text.length - options.caret);
@@ -202,7 +283,11 @@ export function composerDraftEdit(
     // Typing past every mention leaves them where they were, and the same list
     // says so to whatever draws them.
     const unchanged = !moved && dropped.length === 0;
-    return { draft: { text, tags: unchanged ? previous.tags : tags }, dropped };
+    return {
+        draft: { text, tags: unchanged ? previous.tags : tags },
+        dropped,
+        inserted: { start: prefix, end: insertedEnd },
+    };
 }
 
 /**

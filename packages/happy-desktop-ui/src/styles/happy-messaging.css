@@ -277,6 +277,18 @@ button.happy-messaging-about__members:focus-visible {
     opacity: 0.5;
 }
 
+/* Someone who has it already is read, not dimmed: only their box is held. */
+.happy-messaging-picker__row[data-standing] .happy-messaging-picker__label:disabled {
+    opacity: 1;
+}
+
+.happy-messaging-picker__standing {
+    flex: none;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
 .happy-messaging-picker__name,
 .happy-messaging-members__name {
     flex: 1 1 0%;

@@ -979,7 +979,8 @@ export default translation<"pl", typeof en>()({
         addToFolder: "Dodaj do folderu",
         removeFromFolder: "Usuń z folderu",
         ungroup: "Rozgrupuj",
-        folderNotSaved: "Ten folder nie jest jeszcze zapisany. Spróbuj ponownie za chwilę.",
+        sharedFolder: "Udostępniony folder",
+        sharedFolderDetail: "Inne osoby też mają go na pasku bocznym",
     },
     size: {
         bytes: "{size} B",

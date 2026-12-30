@@ -414,6 +414,10 @@
    trail it by a frame wherever scrolling runs off the main thread. */
 .happy-composer__mention-scroller {
     position: relative;
+    /* A pixel more at the start of the line, given back to the text inside,
+       holds the edge of a chip that starts a line, which overflow would cut. */
+    left: -1px;
+    width: calc(100% + 1px);
     min-width: 0;
     max-block-size: 176px;
     overflow-y: auto;
@@ -421,6 +425,8 @@
 }
 
 .happy-composer__mention-scroller > .happy-composer__textarea {
+    width: calc(100% - 1px);
+    margin-inline-start: 1px;
     max-block-size: none;
     overflow: hidden;
     scrollbar-gutter: auto;
@@ -430,7 +436,7 @@
     position: absolute;
     top: 0;
     right: 0;
-    left: 0;
+    left: 1px;
     pointer-events: none;
 }
 
@@ -456,11 +462,15 @@
     min-block-size: 22px;
 }
 
+/* A chip: a filled, rounded box with an edge of its own. The edge is a shadow,
+   which takes no width, and stays within the word space beside the words and
+   the line's own height, so chips next to or above each other stay apart. */
 .happy-composer__mention {
     color: transparent;
     background: var(--happy-mention-tint);
-    border-radius: 4px;
-    box-shadow: 0 0 0 1px var(--happy-mention-tint);
+    border-radius: 5px;
+    box-shadow: 0 0 0 1px var(--happy-mention-tint-self);
+    -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
 }
 

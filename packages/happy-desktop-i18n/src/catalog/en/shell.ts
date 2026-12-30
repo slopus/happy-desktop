@@ -240,6 +240,8 @@ export default source({
         deletesAt: "Deletes {at}",
         private: "Private",
         onlyYou: "Only you can read it",
+        shared: "Shared",
+        onlyShared: "Only the people it is shared with can read it",
         timer: "Self-destruct timer",
         deleteAfter: "Delete itself after",
         deleteTitle: "Delete this task?",

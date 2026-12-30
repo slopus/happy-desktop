@@ -9,6 +9,8 @@ import { Tooltip } from "./Tooltip";
 import { taskSelfDestructChoices, type TaskSelfDestructChoice } from "./taskSelfDestruct";
 
 export type HappyAgentPrivateTaskBarProps = {
+    /** Its owner shared it with people, who read it too: it says so instead of Private. */
+    shared?: boolean;
     /** When the task deletes itself, in ms since the epoch; `null` without a timer. */
     selfDestructAt: number | null;
     /** The timer chosen for it here, checked in the timer's menu; absent, none is. */
@@ -28,7 +30,8 @@ export type HappyAgentPrivateTaskBarProps = {
 
 /**
  * C-409 HappyAgentPrivateTaskBar — what an open private task is, among the
- * controls in its header: a lock and "Private", the timer, and Delete.
+ * controls in its header: a lock and "Private", or people and "Shared" once its
+ * owner shared it with some, the timer, and Delete.
  *
  * It has no frame of its own; it stands in a `HeaderPill` beside the task's
  * other header controls. The timer is a menu of the timers a private task
@@ -50,6 +53,8 @@ export function HappyAgentPrivateTaskBar(props: HappyAgentPrivateTaskBarProps) {
                       ...(props.timeZone === undefined ? {} : { timeZone: props.timeZone }),
                   }),
               });
+    const words = t().shell.privateTask;
+    const audience = props.shared ? words.shared : words.private;
     const onSelfDestructChange = props.onSelfDestructChange;
     const onDelete = props.onDelete;
     return (
@@ -60,18 +65,16 @@ export function HappyAgentPrivateTaskBar(props: HappyAgentPrivateTaskBarProps) {
             style={props.style}
         >
             <Tooltip
-                label={t().shell.privateTask.private}
-                detail={t().shell.privateTask.onlyYou}
+                label={audience}
+                detail={props.shared ? words.onlyShared : words.onlyYou}
                 placement="bottom"
             >
                 <span
                     className="happy-private-task-bar__mark"
                     data-happy-desktop-ui="private-task-bar-mark"
                 >
-                    <Icon name="lock" size={14} />
-                    <span className="happy-private-task-bar__title">
-                        {t().shell.privateTask.private}
-                    </span>
+                    <Icon name={props.shared ? "users" : "lock"} size={14} />
+                    <span className="happy-private-task-bar__title">{audience}</span>
                 </span>
             </Tooltip>
             <span

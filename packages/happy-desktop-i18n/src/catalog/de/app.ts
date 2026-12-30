@@ -916,7 +916,8 @@ export default translation<"de", typeof en>()({
         addToFolder: "Zu Ordner hinzufügen",
         removeFromFolder: "Aus Ordner entfernen",
         ungroup: "Gruppierung aufheben",
-        folderNotSaved: "Dieser Ordner ist noch nicht gespeichert. Versuche es gleich noch einmal.",
+        sharedFolder: "Geteilter Ordner",
+        sharedFolderDetail: "Andere haben ihn auch in der Seitenleiste",
     },
     size: {
         bytes: "{size} B",

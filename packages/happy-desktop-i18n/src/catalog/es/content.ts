@@ -545,6 +545,16 @@ export default translation<"es", typeof en>()({
         notePlaceholder: "Añadir una nota (opcional)",
         linkLabel: "Enlace",
         sendTo: "Enviar a…",
+        shareFolder: "Compartir carpeta",
+        shareDocument: "Compartir documento",
+        folderNote:
+            "Las personas que añadas tendrán esta carpeta en su barra lateral y podrán cambiarla. Lo privado que contiene seguirá siendo privado.",
+        documentNote:
+            "Las personas que añadas pueden leer y editar este documento. También pueden leer la conversación que hay al lado.",
+        removePerson: "Quitar a {name}",
+        hasAccess: "Tiene acceso",
+        owner: "Propietario",
+        notUpdated: "No se cambió el acceso",
     },
     spaces: {
         everyone: "Todos",

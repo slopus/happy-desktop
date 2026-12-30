@@ -15,8 +15,6 @@ import { messagingChatPickerList, type HappyMessagingChatAgent } from "./HappyMe
  * one chat to send it to. Choosing a chat closes the sheet and hands the owner
  * the chat and what its draft is given, the link or the message being
  * forwarded; choosing a person with no direct message yet makes one first.
- * What is shared with people as it is sent, a folder, is sent to people only:
- * their direct messages, each shared with its one other person first.
  */
 export function HappyAgentShareSurface(props: {
     readonly shares: HappyAgentSharesStore;
@@ -33,24 +31,13 @@ export function HappyAgentShareSurface(props: {
     if (!dialog) return null;
     const messaging = props.messaging ?? happyMessagingStoreNoop.get();
     const { gives, target } = dialog;
-    /** The one other person of a direct message between two, where `chat` is one. */
-    const personOf = (chat: HappyMessagingChatDestination): string | undefined => {
-        if (chat.kind !== "channel") return undefined;
-        const entry = [...messaging.channels, ...messaging.dms, ...messaging.hidden].find(
-            ({ channel }) => channel.id === chat.channelId,
-        );
-        const others = entry?.channel.dmUserIds?.filter((id) => id !== messaging.viewerId) ?? [];
-        return others.length === 1 ? others[0] : undefined;
-    };
-    const people = (chats: readonly HappyMessagingChatDestination[]) =>
-        target?.grant === undefined ? chats : chats.filter((chat) => personOf(chat) !== undefined);
     const { sections, choices } = messagingChatPickerList(
         messaging,
         {
             openedAt: dialog.openedAt,
-            pinned: people(dialog.chats.pinned),
-            recent: people(dialog.chats.recent),
-            every: people(dialog.chats.every),
+            pinned: dialog.chats.pinned,
+            recent: dialog.chats.recent,
+            every: dialog.chats.every,
             query: dialog.query,
             ...(dialog.person ? { person: dialog.person } : {}),
         },
@@ -59,17 +46,11 @@ export function HappyAgentShareSurface(props: {
     const choose = (index: number) => {
         const choice = choices[Math.min(index, choices.length - 1)];
         if (choice === undefined) return;
-        // What is shared with people goes to the person, whose direct message it then opens.
-        const userId = !("kind" in choice)
-            ? choice.userId
-            : target?.grant === undefined
-              ? undefined
-              : personOf(choice);
-        if (userId === undefined) {
+        if ("kind" in choice) {
             shares.shareClose();
-            if ("kind" in choice) props.onSend(choice, gives);
+            props.onSend(choice, gives);
         } else
-            void shares.personChoose(userId).then((channelId) => {
+            void shares.personChoose(choice.userId).then((channelId) => {
                 if (channelId !== undefined) props.onSend({ kind: "channel", channelId }, gives);
             });
     };

@@ -29,6 +29,7 @@ import {
 import { ComposerQuoteRows, type ComposerQuoteRowsProps } from "./ComposerQuoteRows";
 import {
     composerDraftEdit,
+    composerDraftLinked,
     composerDraftMarkdown,
     composerDraftParse,
     composerDraftReplace,
@@ -36,6 +37,7 @@ import {
     composerTagBefore,
     composerTagsCovered,
     type ComposerDraft,
+    type ComposerLinksHome,
 } from "./composerDraft";
 import {
     composerEditKindOf,
@@ -626,6 +628,14 @@ function popoverKeepInWindow(node: HTMLElement): void {
     if (x !== 0 || y !== 0) node.style.translate = `${String(x)}px ${String(y)}px`;
 }
 
+/**
+ * The server the window's drafts are written on. A labelled link to something
+ * on it, by its web link or its share link, reads as a mention in every
+ * composer, as its `happy://` address does. Without it a composer that offers
+ * mentions reads `happy://` links alone, and one that offers none reads none.
+ */
+export const ComposerLinksHomeContext = createContext<ComposerLinksHome | undefined>(undefined);
+
 export const ComposerAttachmentContext = createContext<ComposerAttachment | undefined>(undefined);
 
 export function Composer(props: ComposerProps) {
@@ -702,8 +712,11 @@ export function Composer(props: ComposerProps) {
     const restoreFocusAfterSend = useRef(false);
     const [selection, setSelection] = useState({ start: 0, end: 0 });
     const busy = Boolean(props.disabled || props.pending);
+    const linksHome = use(ComposerLinksHomeContext);
     const mentionsSupported = () => props.mentions !== undefined;
     const mentions = () => props.mentions ?? [];
+    /* Whether links in the draft read as mentions, offered here or not. */
+    const tagged = () => mentionsSupported() || linksHome !== undefined;
     /*
      * The draft as the textarea shows it. A mentioning composer reads each
      * mention link in the Markdown value as `@Name`, and keeps the draft it
@@ -716,11 +729,11 @@ export function Composer(props: ComposerProps) {
         readonly markdown: string;
         readonly draft: ComposerDraft;
     }>({ markdown: "", draft: { text: "", tags: NO_TAGS } });
-    const draft: ComposerDraft = !mentionsSupported()
+    const draft: ComposerDraft = !tagged()
         ? { text: props.value, tags: NO_TAGS }
         : draftHeld.markdown === props.value
           ? draftHeld.draft
-          : composerDraftParse(props.value);
+          : composerDraftParse(props.value, linksHome);
     /* The mentions deleted lately, by the words they read as, so pasting
        those words back brings each back as the mention it was. Newest last. */
     const tagMemory = useRef(new Map<string, string>());
@@ -740,7 +753,7 @@ export function Composer(props: ComposerProps) {
     };
     const draftCommit = (next: ComposerDraft) => {
         const markdown = composerDraftMarkdown(next);
-        if (mentionsSupported()) setDraftHeld({ markdown, draft: next });
+        if (tagged()) setDraftHeld({ markdown, draft: next });
         props.onValueChange(markdown);
     };
     /*
@@ -1112,7 +1125,7 @@ export function Composer(props: ComposerProps) {
         // A link reads as its `@label`, a channel's as its `#label`; anything
         // else, a file's `@path`, is already the words it shows.
         const source = mention.insertion ?? `@${mention.name}`;
-        const linked = composerDraftParse(source);
+        const linked = composerDraftParse(source, linksHome);
         const shown =
             linked.tags.length === 1 && linked.tags[0]!.end === linked.text.length
                 ? linked.text
@@ -1385,11 +1398,27 @@ export function Composer(props: ComposerProps) {
             const recalling = native instanceof InputEvent && RECALLING_INPUT.has(native.inputType);
             const edit = composerDraftEdit(draft, el.value, {
                 caret: el.selectionEnd,
-                ...(recalling && mentionsSupported() ? { recall: tagRecall() } : {}),
+                ...(recalling && tagged() ? { recall: tagRecall() } : {}),
             });
             for (const tag of edit.dropped)
                 tagRemember(draft.text.slice(tag.start, tag.end), tag.source);
             next = edit.draft;
+            // A link pasted or typed out is the thing it names from then on.
+            if (tagged() && !(native instanceof InputEvent && native.isComposing)) {
+                const linked = composerDraftLinked(
+                    next,
+                    edit.inserted,
+                    el.selectionEnd,
+                    linksHome ?? {},
+                );
+                if (linked.draft !== next) {
+                    next = linked.draft;
+                    // Written before the draft is committed, so the controlled
+                    // value already matches and this selection is the one that stays.
+                    el.value = next.text;
+                    el.setSelectionRange(linked.caret, linked.caret);
+                }
+            }
         }
         const native = event.nativeEvent;
         const kind = native instanceof InputEvent ? composerEditKindOf(native.inputType) : "single";
@@ -1671,7 +1700,7 @@ export function Composer(props: ComposerProps) {
                     ref={inputEl}
                 >
                     <div className="happy-composer__textarea-scroll" data-scrollbar-always="">
-                        {!mentionsSupported() ? (
+                        {!tagged() ? (
                             draftTextarea
                         ) : (
                             <div

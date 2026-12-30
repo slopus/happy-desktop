@@ -555,6 +555,16 @@ export default translation<"pl", typeof en>()({
         notePlaceholder: "Dodaj notatkę (opcjonalnie)",
         linkLabel: "Link",
         sendTo: "Wyślij do…",
+        shareFolder: "Udostępnij folder",
+        shareDocument: "Udostępnij dokument",
+        folderNote:
+            "Dodane osoby zobaczą ten folder na swoim pasku bocznym i będą mogły go zmieniać. Prywatne rzeczy w nim pozostaną prywatne.",
+        documentNote:
+            "Dodane osoby mogą czytać i edytować ten dokument. Mogą też czytać rozmowę obok niego.",
+        removePerson: "Usuń: {name}",
+        hasAccess: "Ma dostęp",
+        owner: "Właściciel",
+        notUpdated: "Nie zmieniono udostępniania",
     },
     spaces: {
         everyone: "Wszyscy",

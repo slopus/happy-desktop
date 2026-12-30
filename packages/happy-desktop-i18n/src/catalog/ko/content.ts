@@ -503,6 +503,16 @@ export default translation<"ko", typeof en>()({
         notePlaceholder: "메모 추가(선택 사항)",
         linkLabel: "링크",
         sendTo: "보낼 곳…",
+        shareFolder: "폴더 공유",
+        shareDocument: "문서 공유",
+        folderNote:
+            "추가한 사람의 사이드바에 이 폴더가 나타나고, 폴더를 바꿀 수 있어요. 안에 있는 비공개 항목은 계속 비공개예요.",
+        documentNote:
+            "추가한 사람은 이 문서를 읽고 편집할 수 있어요. 옆에 있는 대화도 읽을 수 있어요.",
+        removePerson: "{name} 제거",
+        hasAccess: "접근 가능",
+        owner: "소유자",
+        notUpdated: "공유를 바꾸지 못했어요",
     },
     spaces: {
         everyone: "모든 사람",

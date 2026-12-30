@@ -245,6 +245,8 @@ export default translation<"pl", typeof en>()({
         deletesAt: "Usunięcie {at}",
         private: "Prywatne",
         onlyYou: "Tylko ty możesz to czytać",
+        shared: "Udostępniony",
+        onlyShared: "Mogą to czytać tylko osoby, którym to udostępniono",
         timer: "Licznik samozniszczenia",
         deleteAfter: "Usuń automatycznie po",
         deleteTitle: "Usunąć to zadanie?",

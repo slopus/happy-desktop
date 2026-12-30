@@ -438,7 +438,7 @@ export function messageReferenceShown(view: MessageReferenceView | undefined): b
  */
 export function messageHrefHere(
     href: string | undefined,
-    references: MessageReferences | undefined,
+    references: Pick<MessageReferences, "instanceId" | "webOrigin"> | undefined,
 ): string | undefined {
     if (href === undefined) return href;
     const web = references?.webOrigin === undefined ? undefined : happyCloudWebLinkParse(href);

@@ -516,6 +516,16 @@ export default translation<"de", typeof en>()({
         notePlaceholder: "Notiz hinzufügen (optional)",
         linkLabel: "Link",
         sendTo: "Senden an…",
+        shareFolder: "Ordner teilen",
+        shareDocument: "Dokument teilen",
+        folderNote:
+            "Wen du hinzufügst, hat diesen Ordner in der Seitenleiste und kann ihn ändern. Privates darin bleibt privat.",
+        documentNote:
+            "Wen du hinzufügst, kann dieses Dokument lesen und bearbeiten – und auch die Unterhaltung daneben lesen.",
+        removePerson: "{name} entfernen",
+        hasAccess: "Hat Zugriff",
+        owner: "Eigentümer",
+        notUpdated: "Freigabe nicht geändert",
     },
     spaces: {
         everyone: "Alle",

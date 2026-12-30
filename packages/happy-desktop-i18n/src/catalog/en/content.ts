@@ -509,6 +509,16 @@ export default source({
         notePlaceholder: "Add a note (optional)",
         linkLabel: "Link",
         sendTo: "Send to…",
+        shareFolder: "Share folder",
+        shareDocument: "Share document",
+        folderNote:
+            "People you add get this folder in their sidebar and can change it. Private things in it stay private.",
+        documentNote:
+            "People you add can read and edit this document. They can also read the conversation beside it.",
+        removePerson: "Remove {name}",
+        hasAccess: "Has access",
+        owner: "Owner",
+        notUpdated: "Sharing not updated",
     },
     spaces: {
         everyone: "Everyone",

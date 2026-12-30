@@ -1036,10 +1036,13 @@ export interface TaskGroup {
      */
     draft?: true;
     /**
-     * Present while only its owner can ever read it. Final once the task is
-     * published; its agents keep it out of shared memory.
+     * Present while only its owner, and the people they shared it with, can
+     * read it. Final once the task is published; its agents keep it out of
+     * shared memory.
      */
     private?: true;
+    /** The people a private document is shared with, its owner not among them; absent with none. */
+    sharedWith?: readonly string[];
     /** When a private task deletes itself for good, in ms since the epoch; absent without a timer. */
     selfDestructAt?: number;
     /** The caller's place in the task, present only while they have joined it. */

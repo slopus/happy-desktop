@@ -3,7 +3,10 @@ import {
     happyAgentSharesStoreCreate,
     type HappyAgentSharesStore,
 } from "./happyAgentSharesStore.js";
-import { happyAgentSidebarFolderIdOf } from "./happyAgentSidebarLayout.js";
+import {
+    happyAgentPeopleShareStoreCreate,
+    type HappyAgentPeopleShareStore,
+} from "./happyAgentPeopleShareStore.js";
 import {
     happyAgentPictureCropStoreCreate,
     type HappyAgentPictureCropStore,
@@ -764,6 +767,11 @@ export interface HappyAgentWorkspaceClient {
      * recents where the server has `capabilities.shares`.
      */
     shares(): HappyAgentSharesStore;
+    /**
+     * Sharing a folder of the sidebar or a private document with people;
+     * undefined on a server without people.
+     */
+    peopleShare(): HappyAgentPeopleShareStore | undefined;
     /**
      * Changing the icon of a task, a Happy Space, a channel, or an artifact;
      * undefined without `capabilities.entityAvatars`.
@@ -1788,6 +1796,7 @@ export function happyAgentWorkspaceClientCreate(
     let sidebarSettingsStore: HappyAgentSidebarSettingsStore | undefined;
     let sidebarLayoutStore: HappyAgentSidebarLayoutStore | undefined;
     let sharesStore: HappyAgentSharesStore | undefined;
+    let peopleShareStore: HappyAgentPeopleShareStore | undefined;
     let entityAvatarsStore: HappyAgentEntityAvatarsStore | undefined;
     let pictureCropStore: HappyAgentPictureCropStore | undefined;
     /** Each conversation's pins, by kind and ID; each opens nothing until shown. */
@@ -3338,16 +3347,26 @@ export function happyAgentWorkspaceClientCreate(
                 ...(request === undefined
                     ? {}
                     : { dmOpen: (userIds) => messagingOf(request).store.dmOpen(userIds) }),
-                // A folder is shared through the sidebar that holds it.
-                itemShare: async (item, userIds) => {
-                    const layout = sidebarLayoutStore;
-                    const folderId = happyAgentSidebarFolderIdOf(item);
-                    if (!layout || folderId === undefined)
-                        throw new UserError(t().app.sidebar.folderNotSaved);
-                    await layout.folderShare(folderId, userIds);
-                },
             });
             return sharesStore;
+        },
+        peopleShare() {
+            const request = deps.cloudRequest;
+            if (disposed || !request) return undefined;
+            peopleShareStore ??= happyAgentPeopleShareStoreCreate({
+                request,
+                sync: deps.connection.sync,
+                idCreate: () => globalThis.crypto.randomUUID(),
+                peopleOffered: () =>
+                    happyAgentHealthCapability(deps.connection.sync.health(), "sharePeople"),
+                documentsOffered: () =>
+                    happyAgentHealthCapability(
+                        deps.connection.sync.health(),
+                        "privateDocumentShares",
+                    ),
+                viewerId: () => deps.connection.team().viewerId,
+            });
+            return peopleShareStore;
         },
         entityAvatars() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -3761,6 +3780,8 @@ export function happyAgentWorkspaceClientCreate(
             sidebarLayoutStore = undefined;
             sharesStore?.[Symbol.dispose]();
             sharesStore = undefined;
+            peopleShareStore?.[Symbol.dispose]();
+            peopleShareStore = undefined;
             entityAvatarsStore?.[Symbol.dispose]();
             entityAvatarsStore = undefined;
             pictureCropStore?.[Symbol.dispose]();

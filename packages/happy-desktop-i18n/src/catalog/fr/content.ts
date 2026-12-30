@@ -548,6 +548,16 @@ export default translation<"fr", typeof en>()({
         notePlaceholder: "Ajouter une note (facultatif)",
         linkLabel: "Lien",
         sendTo: "Envoyer à…",
+        shareFolder: "Partager le dossier",
+        shareDocument: "Partager le document",
+        folderNote:
+            "Les personnes ajoutées ont ce dossier dans leur barre latérale et peuvent le modifier. Ce qui y est privé reste privé.",
+        documentNote:
+            "Les personnes ajoutées peuvent lire et modifier ce document. Elles peuvent aussi lire la conversation à côté.",
+        removePerson: "Retirer {name}",
+        hasAccess: "A accès",
+        owner: "Propriétaire",
+        notUpdated: "Partage non modifié",
     },
     spaces: {
         everyone: "Tout le monde",

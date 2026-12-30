@@ -482,6 +482,15 @@ export default translation<"zh-Hans", typeof en>()({
         notePlaceholder: "添加备注（可选）",
         linkLabel: "链接",
         sendTo: "发送到…",
+        shareFolder: "共享文件夹",
+        shareDocument: "共享文档",
+        folderNote:
+            "你添加的人会在侧边栏中看到此文件夹，并且可以更改它。其中的私密内容仍然保持私密。",
+        documentNote: "你添加的人可以阅读和编辑此文档，也可以阅读旁边的对话。",
+        removePerson: "移除 {name}",
+        hasAccess: "可访问",
+        owner: "所有者",
+        notUpdated: "共享未更改",
     },
     spaces: {
         everyone: "所有人",

@@ -212,6 +212,7 @@ export { QRCode, type QRCodeMark, type QRCodeProps } from "./QRCode";
 export { PanelHeader, type PanelHeaderProps } from "./PanelHeader";
 export { AudienceToggle, type AudienceToggleProps, type AudienceValue } from "./AudienceToggle";
 export {
+    ComposerLinksHomeContext,
     Composer,
     type ComposerAttachmentsOrigin,
     type ComposerDensity,
@@ -225,6 +226,7 @@ export {
     MentionPicker,
     type MentionPickerProps,
 } from "./Composer";
+export type { ComposerLinksHome } from "./composerDraft";
 export {
     type ComposerAttachmentPreview,
     type ComposerAttachmentPreviewKind,
@@ -2203,6 +2205,10 @@ export {
     HappyAgentShareDialog,
     type HappyAgentShareDialogProps,
 } from "./pages/shares/HappyAgentShareDialog";
+export {
+    HappyAgentPeopleShareDialog,
+    type HappyAgentPeopleShareDialogProps,
+} from "./pages/shares/HappyAgentPeopleShareDialog";
 export {
     HappyAgentWidgetCard,
     HappyAgentWidgetCreateCard,

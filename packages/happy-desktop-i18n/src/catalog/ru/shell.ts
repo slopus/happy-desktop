@@ -245,6 +245,8 @@ export default translation<"ru", typeof en>()({
         deletesAt: "Удаление {at}",
         private: "Личное",
         onlyYou: "Читать можете только вы",
+        shared: "Общий доступ",
+        onlyShared: "Читать могут только те, с кем поделились",
         timer: "Таймер самоуничтожения",
         deleteAfter: "Удалить через",
         deleteTitle: "Удалить эту задачу?",

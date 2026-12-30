@@ -985,7 +985,8 @@ export default translation<"ru", typeof en>()({
         addToFolder: "Добавить в папку",
         removeFromFolder: "Убрать из папки",
         ungroup: "Разгруппировать",
-        folderNotSaved: "Эта папка ещё не сохранена. Попробуйте ещё раз через минуту.",
+        sharedFolder: "Общая папка",
+        sharedFolderDetail: "Она есть в боковом меню и у других",
     },
     size: {
         bytes: "{size} Б",

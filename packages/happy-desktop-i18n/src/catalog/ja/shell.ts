@@ -238,6 +238,8 @@ export default translation<"ja", typeof en>()({
         deletesAt: "{at}に削除",
         private: "プライベート",
         onlyYou: "あなただけが読めます",
+        shared: "共有中",
+        onlyShared: "共有された人だけが閲覧できます",
         timer: "自動削除タイマー",
         deleteAfter: "自動削除までの時間",
         deleteTitle: "このタスクを削除しますか？",

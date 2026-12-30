@@ -894,8 +894,8 @@ export default translation<"ja", typeof en>()({
         addToFolder: "フォルダに追加",
         removeFromFolder: "フォルダから取り出す",
         ungroup: "グループ解除",
-        folderNotSaved:
-            "このフォルダーはまだ保存されていません。少し待ってからもう一度お試しください。",
+        sharedFolder: "共有フォルダ",
+        sharedFolderDetail: "ほかの人のサイドバーにもあります",
     },
     size: {
         bytes: "{size} B",

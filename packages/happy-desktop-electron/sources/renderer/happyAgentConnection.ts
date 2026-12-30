@@ -365,6 +365,9 @@ export interface HappyAgentSession {
         | undefined;
     readonly sidebarLayoutOffered: () => boolean | undefined;
     readonly shares: () => import("happy-desktop-state").HappyAgentSharesStore | undefined;
+    readonly peopleShare: () =>
+        | import("happy-desktop-state").HappyAgentPeopleShareStore
+        | undefined;
     readonly entityAvatars: () =>
         | import("happy-desktop-state").HappyAgentEntityAvatarsStore
         | undefined;
@@ -1412,6 +1415,7 @@ export function happyAgentConnectionOpen(input: {
                     sidebarLayout: () => client.sidebarLayout(),
                     sidebarLayoutOffered: () => client.sidebarLayoutOffered(),
                     shares: () => client.shares(),
+                    peopleShare: () => client.peopleShare(),
                     entityAvatars: () => client.entityAvatars(),
                     pictureCrop: () => client.pictureCrop(),
                     messagePins: (conversation) => client.messagePins(conversation),

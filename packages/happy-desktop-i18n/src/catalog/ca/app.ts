@@ -954,8 +954,8 @@ export default translation<"ca", typeof en>()({
         addToFolder: "Afegeix a una carpeta",
         removeFromFolder: "Treu de la carpeta",
         ungroup: "Desagrupa",
-        folderNotSaved:
-            "Aquesta carpeta encara no s'ha desat. Torna-ho a provar d'aquí a un moment.",
+        sharedFolder: "Carpeta compartida",
+        sharedFolderDetail: "Altres persones també la tenen a la barra lateral",
     },
     size: {
         bytes: "{size} B",

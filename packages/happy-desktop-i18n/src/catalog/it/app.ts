@@ -951,7 +951,8 @@ export default translation<"it", typeof en>()({
         addToFolder: "Aggiungi a cartella",
         removeFromFolder: "Rimuovi dalla cartella",
         ungroup: "Separa",
-        folderNotSaved: "Questa cartella non è ancora salvata. Riprova tra un momento.",
+        sharedFolder: "Cartella condivisa",
+        sharedFolderDetail: "Anche altre persone l’hanno nella barra laterale",
     },
     size: {
         bytes: "{size} B",

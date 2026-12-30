@@ -483,6 +483,15 @@ export default translation<"zh-Hant", typeof en>()({
         notePlaceholder: "新增備註（選填）",
         linkLabel: "連結",
         sendTo: "傳送到…",
+        shareFolder: "分享資料夾",
+        shareDocument: "分享文件",
+        folderNote:
+            "你加入的人會在側邊欄看到此資料夾，並且可以變更它。其中的私人內容仍然保持私人。",
+        documentNote: "你加入的人可以閱讀和編輯此文件，也可以閱讀旁邊的對話。",
+        removePerson: "移除 {name}",
+        hasAccess: "可存取",
+        owner: "擁有者",
+        notUpdated: "分享未變更",
     },
     spaces: {
         everyone: "所有人",

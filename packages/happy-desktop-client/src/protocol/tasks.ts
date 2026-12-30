@@ -75,6 +75,12 @@ export const taskSchema = Type.Object({
      */
     private: Type.Optional(Type.Boolean()),
     /**
+     * The people a private document is shared with, by user ID, its owner not among them. They
+     * read and write it as its owner does. Absent from servers without
+     * `capabilities.privateDocumentShares`.
+     */
+    sharedWith: Type.Optional(Type.Array(userIdSchema)),
+    /**
      * When a private task is deleted for good, in ms since the epoch; `null` without a timer.
      * Absent from servers without `capabilities.privateTasks`.
      */

@@ -244,6 +244,8 @@ export default translation<"de", typeof en>()({
         deletesAt: "Wird {at} gelöscht",
         private: "Privat",
         onlyYou: "Nur du kannst sie lesen",
+        shared: "Geteilt",
+        onlyShared: "Nur die Personen, mit denen es geteilt ist, können es lesen",
         timer: "Selbstzerstörungs-Timer",
         deleteAfter: "Automatisch löschen nach",
         deleteTitle: "Diese Aufgabe löschen?",

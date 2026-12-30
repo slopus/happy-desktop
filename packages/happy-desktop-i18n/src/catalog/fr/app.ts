@@ -963,7 +963,8 @@ export default translation<"fr", typeof en>()({
         addToFolder: "Ajouter à un dossier",
         removeFromFolder: "Retirer du dossier",
         ungroup: "Dégrouper",
-        folderNotSaved: "Ce dossier n’est pas encore enregistré. Réessayez dans un instant.",
+        sharedFolder: "Dossier partagé",
+        sharedFolderDetail: "D’autres personnes l’ont aussi dans leur barre latérale",
     },
     size: {
         bytes: "{size}\u00a0o",

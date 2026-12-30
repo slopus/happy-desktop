@@ -1,9 +1,20 @@
 import type { HappyMessagingPerson } from "happy-desktop-state";
 import { Avatar } from "../../Avatar";
+import { Button } from "../../Button";
 import { Checkbox } from "../../Checkbox";
 import { SearchField } from "../../TitleBar";
 import { initialsOf } from "../surfaces/surfacePresentation";
 import { t } from "happy-desktop-i18n";
+
+/** Someone in the list who has it already: checked for good, with a word on it. */
+export interface HappyMessagingPersonStanding {
+    /** What they are to it, such as "Owner". */
+    readonly note: string;
+    /** They are being taken out. */
+    readonly removing?: boolean;
+    /** Takes them out. Absent, they stay. */
+    readonly onRemove?: () => void;
+}
 
 export interface HappyMessagingPeoplePickerProps {
     /** Who may be picked, in the order to list them. */
@@ -13,6 +24,8 @@ export interface HappyMessagingPeoplePickerProps {
     /** Whether more may be picked; a full pick still lets one be taken out. */
     readonly full?: boolean;
     readonly disabled?: boolean;
+    /** Who has it already, by user ID, among the people; none of them can be picked. */
+    readonly standing?: ReadonlyMap<string, HappyMessagingPersonStanding>;
     /** What the list says when there is nobody to pick at all. */
     readonly none: string;
     onQueryChange: (value: string) => void;
@@ -51,18 +64,23 @@ export function HappyMessagingPeoplePicker(props: HappyMessagingPeoplePickerProp
             ) : (
                 <div className="happy-messaging-picker__rows">
                     {shown.map((person) => {
+                        const standing = props.standing?.get(person.id);
                         const picked = props.selected.includes(person.id);
-                        const locked = props.disabled === true || (props.full === true && !picked);
+                        const locked =
+                            standing !== undefined ||
+                            props.disabled === true ||
+                            (props.full === true && !picked);
                         return (
                             <div
                                 className="happy-messaging-picker__row"
                                 data-happy-desktop-ui="messaging-picker-row"
                                 data-picked={picked ? "" : undefined}
+                                data-standing={standing ? "" : undefined}
                                 key={person.id}
                             >
                                 <Checkbox
                                     aria-label={person.name}
-                                    checked={picked}
+                                    checked={picked || standing !== undefined}
                                     disabled={locked}
                                     onChange={() => props.onToggle(person.id)}
                                 />
@@ -82,7 +100,25 @@ export function HappyMessagingPeoplePicker(props: HappyMessagingPeoplePickerProp
                                     <span className="happy-messaging-picker__name">
                                         {person.name}
                                     </span>
+                                    {standing ? (
+                                        <span className="happy-messaging-picker__standing">
+                                            {standing.note}
+                                        </span>
+                                    ) : null}
                                 </button>
+                                {standing?.onRemove ? (
+                                    <Button
+                                        aria-label={t().content.shares.removePerson({
+                                            name: person.name,
+                                        })}
+                                        loading={standing.removing === true}
+                                        onClick={standing.onRemove}
+                                        size="small"
+                                        variant="ghost"
+                                    >
+                                        {t().common.action.remove}
+                                    </Button>
+                                ) : null}
                             </div>
                         );
                     })}

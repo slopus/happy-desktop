@@ -874,7 +874,8 @@ export default translation<"zh-Hant", typeof en>()({
         addToFolder: "加入資料夾",
         removeFromFolder: "移出資料夾",
         ungroup: "取消群組",
-        folderNotSaved: "此資料夾尚未儲存。請稍後再試。",
+        sharedFolder: "共用資料夾",
+        sharedFolderDetail: "其他人的側邊欄也有它",
     },
     size: {
         bytes: "{size} B",
