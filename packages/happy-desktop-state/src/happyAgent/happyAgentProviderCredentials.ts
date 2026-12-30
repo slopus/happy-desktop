@@ -263,14 +263,17 @@ export interface HappyAgentCustomProvider {
     readonly protocol: HappyAgentCustomProviderProtocol;
 }
 
-/** Only explicitly scoped endpoints belong in an account group. */
+/** Before the private endpoint API, every custom provider belonged to the team. */
 export function happyAgentCustomProvidersProject(
     config: DaemonConfig,
 ): ReadonlyMap<string, HappyAgentCustomProvider> {
     const projected = new Map<string, HappyAgentCustomProvider>();
     for (const [providerId, provider] of Object.entries(config.providers)) {
         const protocol = protocolOf(provider.protocol);
-        const scope = provider.scope;
+        const scope =
+            config.privateCustomProviders === undefined && provider.scope === undefined
+                ? "team"
+                : provider.scope;
         if (protocol && (scope === "team" || scope === "private"))
             projected.set(providerId, { protocol, scope });
     }
