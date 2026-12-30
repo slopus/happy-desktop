@@ -137,7 +137,7 @@ export function QuestNodeModal(props: QuestNodeModalProps) {
                     ? (post?.title ?? questNodeTitle(node))
                     : gone
                       ? words.modal.goneTitle
-                      : t().common.state.loading
+                      : words.kinds({ kind: "quest" })
             }
         >
             {detail && !gone ? (

@@ -22,7 +22,7 @@ export function ModalPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="Dialog card — header (leading icon chip or back · title · close) / body / right-aligned footer actions, three fixed widths, an anchored frame for a dialog that changes while open, or a fixed-size sheet, on a 14px shell radius. Rendered as a specimen card; ModalOverlay hosts it over the window."
+            summary="Dialog card — header (leading icon chip or back · title · close) / body / right-aligned footer actions, four fixed widths, an anchored frame for a dialog that changes while open, or a fixed-size sheet, on a 14px shell radius. Rendered as a specimen card; ModalOverlay hosts it over the window."
             title="Modal"
         >
             <div className="specimen-grid specimen-grid--sizes">
@@ -66,6 +66,23 @@ export function ModalPage() {
                         >
                             Update the channel name, topic, retention policy, and membership.
                             Changes apply immediately for everyone in the channel.
+                        </Modal>
+                    </div>
+                </Specimen>
+            </div>
+
+            <div className="specimen-grid">
+                <Specimen
+                    detail="width 960 — a dialog as full as a page, such as a quest"
+                    label="Wide"
+                    number="M-09"
+                    stage="app"
+                >
+                    <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                        <DimensionRule label="width 960" />
+                        <Modal onClose={() => {}} size="wide" title="Website relaunch">
+                            The site is slow and says what we did two years ago. This quest replaces
+                            it before the January launch.
                         </Modal>
                     </div>
                 </Specimen>

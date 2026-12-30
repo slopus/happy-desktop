@@ -44,6 +44,15 @@ const TRIGGER_GAP = 4;
 const FOCUSABLE =
     'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/** Puts the focus on what a card, or a part of it that took another's place, starts with. */
+export function popoverFocusFirst(card: HTMLElement): void {
+    (
+        card.querySelector<HTMLElement>("[data-popover-focus]") ??
+        card.querySelector<HTMLElement>(FOCUSABLE) ??
+        card
+    ).focus();
+}
+
 /**
  * PopoverButton — any control that opens a card beside itself, for an editor
  * that is more than a list of choices, such as a people picker or a date.
@@ -54,15 +63,6 @@ const FOCUSABLE =
  * inside, walks a menu's rows with the arrow keys, and hands the focus back to
  * its trigger on Escape or a choice.
  */
-/** Puts the focus on what a card, or a part of it that took another's place, starts with. */
-export function popoverFocusFirst(card: HTMLElement): void {
-    (
-        card.querySelector<HTMLElement>("[data-popover-focus]") ??
-        card.querySelector<HTMLElement>(FOCUSABLE) ??
-        card
-    ).focus();
-}
-
 export function PopoverButton(props: PopoverButtonProps) {
     const [open, setOpen] = useState(props.defaultOpen === true);
     const root = useRef<HTMLSpanElement>(null);
