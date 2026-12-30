@@ -5,6 +5,7 @@
 
 use crate::catalog::RENDER_CATALOG;
 use crate::json::{Json, Object};
+use hc_link::Link;
 
 /// What an element asks the host to do, one variant per action of the spec's `action` union.
 #[derive(Clone, Debug, PartialEq)]
@@ -39,6 +40,11 @@ pub enum Action {
     /// Show the host's explanation of private and team computers, and a way to ask for a team
     /// computer. Like [`Action::Billing`], the client runs it itself.
     TeamComputers,
+    /// Open a page of a computer's own loopback, through that computer. Like
+    /// [`Action::Billing`], the client runs it itself, and whether this person may is decided
+    /// then. A type of its own, not an `open`, which an older client would run on the device it
+    /// is on.
+    OpenLink { link: Link },
     /// Approve (`true`) or deny the agent's request to join a private computer. Only the inline
     /// card a tool call recorded serves it, and the computer and the agent are that card's terms,
     /// never the document's (SPEC.md, Compute approval actions).
@@ -145,6 +151,10 @@ fn parse(action: &Json) -> Option<Action> {
         }
         "billing" => Some(Action::Billing),
         "team_computers" => Some(Action::TeamComputers),
+        "open_link" => {
+            let link = serde_json::from_str(&action.get("link")?.stringify()).ok()?;
+            matches!(link, Link::Computer { .. }).then_some(Action::OpenLink { link })
+        }
         "compute_approval" => Some(Action::ComputeApproval {
             approve: action.get("approve")?.as_bool()?,
         }),
@@ -222,11 +232,12 @@ pub fn safe_open_url(text: &str) -> bool {
 /// The longest Happy link, in characters, as Happy Desktop's client's `happyLinks` takes.
 const MAX_HAPPY_LINK: usize = 4096;
 /// The entity hosts a Happy link names, by `happyLinks`' `ENTITY_URL`.
-const ENTITY_HOSTS: [&str; 7] = [
+const ENTITY_HOSTS: [&str; 8] = [
     "artifacts",
     "agents",
     "workspaces",
     "projects",
+    "quests",
     "surfaces",
     "users",
     "vaults",
@@ -235,7 +246,7 @@ const ENTITY_HOSTS: [&str; 7] = [
 /// Whether `text` is exactly a well-formed Happy link to an entity or a file, by the grammar of
 /// Happy Desktop's client's `happyLinks` (`parseHappyUrl`), which every client parses
 /// links with: `happy://artifacts/<id>[?version=N]`, `happy://agents|workspaces|projects|
-/// vaults|surfaces|users/<id>` (a vault by either), `happy://workspaces/<id>/services/<id>`, and
+/// quests|vaults|surfaces|users/<id>` (a vault by either), `happy://workspaces/<id>/services/<id>`, and
 /// `happy://agents|workspaces/<id>/files/<path>[#L<n>[-L<m>]]`. An ID is 1–128 letters,
 /// digits, `_` or `-`; a path's segments are percent-encoded, never empty, `.` or `..`, and
 /// decode to UTF-8 without `/`, `\` or control characters. Settings links are checked by
@@ -422,6 +433,7 @@ mod tests {
             "happy://users/u1",
             "happy://workspaces/w1",
             "happy://projects/p1",
+            "happy://quests/q1",
             "happy://workspaces/w1/services/api",
             "happy://agents/a1/files/src/main.rs",
             "happy://agents/a1/files/src/main.rs#L42",

@@ -992,9 +992,20 @@ dependencies = [
 name = "hc-genui"
 version = "0.1.0"
 dependencies = [
+ "hc-link",
  "serde",
  "serde_json",
  "url",
+]
+
+[[package]]
+name = "hc-link"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "thiserror",
+ "url",
+ "uuid",
 ]
 
 [[package]]
@@ -3325,6 +3336,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4a0e2d11620c50695fe12bbbfde96b3477fe606e7284c22d505c12ce51214514"
 dependencies = [
  "js-sys",
+ "serde_core",
  "wasm-bindgen",
 ]
 

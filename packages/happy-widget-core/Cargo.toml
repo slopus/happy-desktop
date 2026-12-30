@@ -1,7 +1,7 @@
 # Written by copy-to.sh in happy-cluster. Do not edit.
 [workspace]
 resolver = "3"
-members = ["crates/hc-genui"]
+members = ["crates/hc-genui", "crates/hc-link"]
 exclude = ["clients/widget-core"]
 
 [workspace.package]
@@ -11,8 +11,10 @@ rust-version = "1.96"
 license = "MIT"
 
 [workspace.dependencies]
+hc-link = { "path" = "crates/hc-link" }
 serde = { "version" = "1", "features" = ["derive"] }
 serde_json = { "version" = "1", "features" = ["raw_value"] }
+thiserror = "2"
 url = "2"
 
 [workspace.lints.rust]

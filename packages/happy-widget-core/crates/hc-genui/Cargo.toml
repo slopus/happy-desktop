@@ -9,6 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+hc-link = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 url = { workspace = true }
