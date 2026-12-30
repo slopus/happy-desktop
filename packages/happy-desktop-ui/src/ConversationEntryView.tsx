@@ -1421,11 +1421,9 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                         <ConversationInlineVideo
                             key={attachment.id}
                             attachment={attachment}
-                            onDownload={
-                                fileActions
-                                    ? () => fileActions.attachmentSave(attachment)
-                                    : undefined
-                            }
+                            {...(props.onImageOpen
+                                ? { onOpen: () => props.onImageOpen?.(message.id, attachment.id) }
+                                : {})}
                             onContextMenu={fileMenu.onContextMenu(
                                 withMessage(conversationAttachmentMenu(fileActions, attachment)),
                             )}

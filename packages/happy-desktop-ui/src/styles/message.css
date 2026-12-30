@@ -995,8 +995,8 @@ button.happy-message__forwarded:focus-visible {
     white-space: pre-line;
 }
 
-/* A message of only a recording keeps its time on it as a picture does, so
-   the recording's own length moves to its upper leading corner. */
+/* A recording's timeline occupies the bottom edge. Its time shares the
+   upper corner with mute, giving way when the tile shows its controls. */
 .happy-message__attachments[data-peer-time] {
     position: relative;
 }
@@ -1005,17 +1005,15 @@ button.happy-message__forwarded:focus-visible {
     width: fit-content;
 }
 
-/* Keep the timestamp clear of the player's transport and download button. */
 .happy-message__attachments[data-peer-time="recording"] > .happy-message__media-time {
-    top: 8px;
+    top: 12px;
     bottom: auto;
 }
 
-.happy-message__attachments[data-peer-time="recording"] .happy-conversation-video__duration {
-    top: 8px;
-    right: auto;
-    bottom: auto;
-    left: 8px;
+.happy-message__attachments[data-peer-time="recording"]
+    > .happy-conversation-video:is(:hover, :focus-within, :has([data-playback="playing"]))
+    + .happy-message__media-time {
+    opacity: 0;
 }
 
 /* A message of only files keeps its time in the last card's lower trailing
@@ -1998,68 +1996,6 @@ button.happy-message__forwarded:focus-visible {
     background: var(--surface-high);
 }
 
-/* The bubble clips its corners. Scroll the speed list within the space above
-   its button, leaving the full player free to use its own height in fullscreen. */
-.happy-conversation-video > .happy-video-viewer {
-    container-type: size;
-}
-
-.happy-conversation-video .happy-video-viewer__rates > .happy-menu {
-    max-height: calc(100cqh - 64px);
-}
-
-.happy-conversation-video > button {
-    position: relative;
-    width: 100%;
-    min-width: 0;
-    min-height: 0;
-    padding: 0;
-    border: 0;
-    background: var(--surface-high) center / cover;
-    object-fit: contain;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-}
-
-.happy-conversation-video img,
-.happy-conversation-video__still {
-    /* Paint the poster over its reserved ThumbHash without affecting row geometry. */
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
-
-.happy-conversation-video__play,
-.happy-conversation-video__duration {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--happy-radius-pill);
-    background: var(--surface);
-    color: var(--text);
-}
-
-.happy-conversation-video__play {
-    width: 40px;
-    height: 40px;
-}
-
-.happy-conversation-video__duration {
-    /* The timestamp overlays the reservation rather than taking a separate line. */
-    position: absolute;
-    right: 8px;
-    bottom: 8px;
-    padding: 2px 8px;
-    font-size: 12px;
-    line-height: 16px;
-    font-variant-numeric: tabular-nums;
-}
-
 /* A photo- or file-only message (no text body) uses a small balanced inset
    instead of the larger text-to-attachment gap. */
 .happy-message:not([data-has-body]) .happy-message__media,
@@ -2157,19 +2093,16 @@ button.happy-message__forwarded:focus-visible {
     background-size: cover;
 }
 
-.happy-message__media-image,
-.happy-conversation-video img {
+.happy-message__media-image {
     opacity: 0;
     transition: opacity 180ms ease;
 }
 
-.happy-message__media-image[data-arrived],
-.happy-conversation-video img[data-arrived] {
+.happy-message__media-image[data-arrived] {
     opacity: 1;
 }
 
-.happy-message__media-image[data-arrived="held"],
-.happy-conversation-video img[data-arrived="held"] {
+.happy-message__media-image[data-arrived="held"] {
     transition: none;
 }
 
