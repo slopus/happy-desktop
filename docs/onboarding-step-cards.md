@@ -550,8 +550,8 @@ the Chief of Staff's conversation, read on every painted frame (about 6,000).
 | A card's DOM nodes over its life                                   | 1 each, over 7 state changes                                                  |
 | Text under 30% of its contrast on the worst frame of Light to Dark | 7.4%, the soft edge passing (98.9% with a plain cross-fade)                   |
 
-Card sizes, light and dark, in every state: computer 556×233 (this computer 556×200), AI 556×429 and 56 more for each sign-in found, code
-556×317, or 556×373 with its quick start, phone 556×352, card and credit 440×136 (160 with a status line), the others 556×233. The dock is 100px with one line in its field;
+Card sizes, light and dark, in every state: computer 556×241 (this computer 556×208), AI 556×433 and 56 more for each sign-in found, code
+556×265, or 556×321 with its quick start, phone and notifications 556×224, card and credit 440×168, the others 556×241. The dock is 100px with one line in its field;
 the theme picker 592×160.
 
 `gym:electron:onboarding-chat` holds the dock and the card nodes to this on
