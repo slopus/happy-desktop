@@ -422,7 +422,7 @@ export function appCloudChatCards(
     };
     // One element per card in every state of its step, so the card is
     // the same node from the moment its message asks for it.
-    return (card, kind) => (
+    const cardRender: AppCloudOnboardingChatStepLive = (card, kind) => (
         <AppCloudOnboardingChatCard
             gate={card.gate}
             kind={kind}
@@ -476,6 +476,7 @@ export function appCloudChatCards(
             {...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {})}
         />
     );
+    return cardRender;
 }
 export function AppCloudChatHandoff(props: ChatProps) {
     const { chatStore, chat, setup, serverLabel } = props;
