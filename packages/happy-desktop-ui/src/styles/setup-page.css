@@ -1,25 +1,65 @@
 /*
  * C-252 SetupPage — one step of setup as one centred column.
  *
- * The column is capped at a readable measure and centred in the window on both
- * axes, so a page carrying only a title looks deliberate rather than stranded
- * at the top of an empty screen. It paints the same surface the welcome screen
- * and the splash paint, so moving between them changes the words rather than
- * the scenery.
- *
- * The body scrolls when a page is taller than the window — the install terminal
- * is — and centres while it fits, using `safe center` so a tall page never has
- * its head clipped above the scroll origin.
+ * The numbers every full-screen step reads are the `--step-*` properties
+ * below, shared with `WelcomeScreen`, the Hero template. They are Desktop's
+ * mapping of the rules all three apps follow; `docs/onboarding-steps.md`
+ * says why each is what it is. A step picks a template and never overrides a
+ * line, a gap or a control's size.
  *
  * The drag lane is an absolutely positioned overlay outside the flow: the column
  * is laid out as if it were not there, and it stays pinned to the window's top
- * rather than scrolling away with the content. Every dimension is on the 4px
- * grid.
+ * rather than scrolling away with the content.
  */
 
 .happy-setup-page,
+.happy-welcome-screen {
+    /* ---- Lines, down the window ---- */
+    /* Hero: the art's top. */
+    --step-hero-line: clamp(64px, round(down, 12cqh, 1px), 144px);
+    /* Form: the title's top. The art stands on it, clear of the step bar. */
+    --step-form-line: clamp(264px, round(down, 36cqh, 1px), 360px);
+    /* Status: the title's top. */
+    --step-status-line: clamp(264px, round(down, 40cqh, 1px), 440px);
+    /* List: the title's top, right under the step bar. */
+    --step-list-line: clamp(96px, round(down, 14cqh, 1px), 160px);
+    /* The foot of the last control, and of every corner's. */
+    --step-bottom: 24px;
+
+    /* ---- Gaps ---- */
+    --step-inset: 40px;
+    --step-art-title: 24px;
+    --step-title-body: 12px;
+    /* Two lines, so short and long words put what follows in one place. */
+    --step-body-room: 48px;
+    --step-body-form: 32px;
+    --step-body-list: 24px;
+    --step-field-field: 12px;
+    --step-field-status: 8px;
+    --step-status-room: 20px;
+    --step-form-action: 24px;
+    --step-action-action: 12px;
+    --step-action-text: 4px;
+
+    /* ---- Measures and controls ---- */
+    --step-words: 520px;
+    --step-form: 440px;
+    --step-list: 560px;
+    --step-art: 96px;
+    --step-hero-art: 160px;
+    --step-action-width: 280px;
+    --step-field: 56px;
+    --step-field-radius: 12px;
+    /* A framed row or panel: the chat's cards' corner. */
+    --step-radius: 20px;
+
+    /* ---- One transition between any two steps ---- */
+    --step-in: 200ms ease-out;
+    --step-out: 140ms ease-out;
+}
+
+.happy-setup-page,
 .happy-setup-page__body,
-.happy-setup-page__stage,
 .happy-setup-page__title,
 .happy-setup-page__copy,
 .happy-setup-page__header,
@@ -67,25 +107,11 @@
     color: var(--text);
     font-family: var(--happy-font-ui);
     font-synthesis: none;
-    /* The anchor line is measured on the window, not on whatever is above it. */
+    /* The template's lines are measured on the window, not on what is above it. */
     container-type: size;
-    /* Where the title's bottom edge sits: the window's centre line. */
-    --happy-setup-line: 50cqh;
-    /* What hangs under the line is budgeted against the room left below it. */
-    --happy-setup-below: calc(100cqh - var(--happy-setup-line));
-    /*
-     * A pairing code is the tallest thing that hangs under the line: the lead
-     * (subtitle and status, 76px with the core's padding and gap), the code,
-     * 8px, its 28px copy link, and both footer slots (120px). Full size while
-     * that fits; a shorter window shrinks the code rather than move the line.
-     */
-    --happy-setup-pairing-qr-size: clamp(88px, var(--happy-setup-below) - 232px, 136px);
-    /*
-     * The pairing code has its copy link and countdown under it, so it also
-     * takes the room the footer leaves free: 132px at the minimum window,
-     * without moving the footer.
-     */
-    --happy-setup-pairing-single-qr-size: clamp(112px, var(--happy-setup-below) - 188px, 184px);
+    /* A pairing code takes what a list's body has in a short window. */
+    --happy-setup-pairing-qr-size: clamp(88px, 100cqh - 420px, 136px);
+    --happy-setup-pairing-single-qr-size: clamp(112px, 100cqh - 420px, 184px);
 }
 
 /* Fixed to its connection's surface, whose layout containment holds it beside
@@ -120,29 +146,21 @@
 }
 
 /*
- * Every setup page is the same three places:
- *
- *   header   scene and title — the title's bottom edge sits on the anchor line
- *   core     subtitle, status, then what the page is for, hanging from it
- *   footer   any line about the action, the primary action and a reserved slot
- *            for a way out, at the bottom
- *
- * The header grows upward from the line and the core grows downward from it,
- * so neither moves the other, and the footer is pinned to the foot.
- *
- * The line is `--happy-setup-line`, the same share of the window at every
- * window size. What hangs below it is budgeted for the smallest window
- * (640px): a QR code scales with the window rather than pushing the line up.
+ * Every setup page is the same three places: the header, whose title stands on
+ * its template's line with the art over it; the core, a scrollport of its own
+ * from under the words; and the footer. A body of any height therefore moves
+ * neither the words over it nor, on the bottom line, the action under it. In
+ * a form the footer follows the last field instead, and only a window too
+ * short for the whole form shortens the core and scrolls it.
  */
 .happy-setup-page__body {
     display: flex;
-    flex: 1 0 auto;
+    flex: 0 0 100%;
     flex-direction: column;
     align-items: center;
     width: 100%;
-    max-width: 560px;
-    min-height: 100%;
-    padding: 0 40px;
+    max-width: 720px;
+    min-height: 0;
 }
 
 .happy-setup-page__header {
@@ -150,17 +168,49 @@
     flex: none;
     flex-direction: column;
     align-items: center;
-    justify-content: flex-end;
-    gap: 8px;
     width: 100%;
-    min-height: var(--happy-setup-line);
-    /* Clear of the step bar overlaid across the top of the window. */
-    padding-top: 96px;
+    box-sizing: border-box;
+    /* The core's own 16px over its content is the rest of the gap. */
+    padding: 0 var(--step-inset) calc(var(--step-body-list) - 16px);
+}
+
+.happy-setup-page[data-template="form"] .happy-setup-page__header {
+    padding-bottom: calc(var(--step-body-form) - 16px);
+}
+
+.happy-setup-page[data-template="list"] .happy-setup-page__header {
+    padding-top: var(--step-list-line);
+}
+
+/* The art stands on the title's line: a taller one, such as a picture with its
+   button, reaches further up. */
+.happy-setup-page__art {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: flex-end;
+    justify-content: center;
+    box-sizing: border-box;
+    height: var(--step-status-line);
+    padding-bottom: var(--step-art-title);
+}
+
+.happy-setup-page[data-template="form"] .happy-setup-page__art {
+    height: var(--step-form-line);
+}
+
+.happy-setup-page__art > .happy-setup-page__swap {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    /* Held whether or not a scene's worker ever draws it. */
+    min-width: var(--step-art);
+    min-height: var(--step-art);
 }
 
 .happy-setup-page__core,
-.happy-setup-page__footer,
-.happy-setup-page__lead {
+.happy-setup-page__footer {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -168,155 +218,14 @@
 }
 
 .happy-setup-page__core {
-    flex: 1 0 auto;
-    gap: 16px;
-    padding-top: 8px;
-}
-
-/* A centred page drops the centre line. Its content (the slot) sits in the
-   middle of the room between the step bar and the footer: the header band
-   above it and the balance band below it share that room equally. The words
-   centre inside the header band, so they sit halfway between the step bar
-   and the content. The body starts at the step bar's bottom edge (the
-   controls band, 16px, and the bar's 24px), so nothing rides up under it. */
-.happy-setup-page[data-placement="centered"] .happy-setup-page__body {
-    padding-top: calc(var(--happy-window-controls-height) + 40px);
-}
-
-.happy-setup-page[data-placement="centered"] .happy-setup-page__header {
-    flex: 1 1 0;
-    justify-content: center;
-    min-height: auto;
-    padding: 16px 0;
-}
-
-.happy-setup-page[data-placement="centered"] .happy-setup-page__core {
-    flex: none;
-    padding-top: 0;
-}
-
-.happy-setup-page__balance {
-    flex: 1 1 0;
-    min-height: 16px;
-}
-
-/*
- * A top page is a frame that holds still while a sequence of unequal bodies
- * passes through it:
- *
- *   header   title and the subtitle's one line, at a fixed distance from the
- *            top of the window
- *   core     a scrollport of its own, from 16px under the subtitle to the
- *            footer; the body hangs from its top and grows downward
- *   footer   pinned, as on every setup page
- *
- * The title's top edge follows the window's height at half speed, so a taller
- * window shares its extra room between the space above the words and the body
- * under them: 112px in the 640px minimum window, where the body keeps 280px,
- * and 172px in the 760px window Happy opens at, where it keeps 340px. Above
- * 976px the title stops descending and the body takes the rest.
- */
-.happy-setup-page[data-placement="top"] {
-    --happy-setup-title-top: clamp(112px, 50cqh - 208px, 280px);
-}
-
-/* The bands own the page's 40px side inset here, so the scrollport between
-   them can run the column's full width and keep its bar clear of the body. */
-.happy-setup-page[data-placement="top"] .happy-setup-page__body {
-    padding: 0;
-}
-
-.happy-setup-page[data-placement="top"] .happy-setup-page__header {
-    justify-content: flex-start;
-    min-height: auto;
-    padding: var(--happy-setup-title-top) 40px 16px;
-}
-
-/* The words' boxes are the same on every page, so only what is written in
-   them changes: the title spans the column, and the subtitle is its one line
-   whatever it says. Copy too long for the body's measure gets up to 640px
-   before it wraps, centred over the column, and a second line hangs into the
-   32px between the words and the body instead of pushing the body down. */
-.happy-setup-page[data-placement="top"] .happy-setup-page__title {
-    align-self: stretch;
-}
-
-.happy-setup-page[data-placement="top"] .happy-setup-page__copy {
-    flex: none;
-    width: min(640px, 100cqw - 80px);
-    height: 24px;
-}
-
-/* A top page with a picture of its own: the picture, then the title and a
-   subtitle of up to two lines, the group centred between the step bar and the
-   action, at the same heights on every such page. The subtitle wraps in a
-   narrower measure, centred, and keeps both lines whatever it says. */
-.happy-setup-page[data-placement="top"][data-art] .happy-setup-page__header {
-    padding-top: clamp(120px, 50cqh - 184px, 272px);
-}
-
-.happy-setup-page[data-placement="top"][data-art] .happy-setup-page__copy {
-    width: min(520px, 100cqw - 80px);
-    min-height: 48px;
-}
-
-/* One height for every picture here, the tallest picker's (picture, button
-   and the line under it), so a picker without that line puts its title where
-   the others do. */
-.happy-setup-page__art {
-    position: relative;
-    display: flex;
-    flex: none;
-    align-items: flex-start;
-    justify-content: center;
-    height: 150px;
-    margin-bottom: 8px;
-}
-
-.happy-setup-page__art > .happy-setup-page__swap {
-    display: flex;
-    justify-content: center;
-}
-
-.happy-setup-page[data-placement="top"] .happy-setup-page__core {
     flex: 1 1 0;
     align-items: stretch;
-    gap: 0;
-    min-height: 120px;
-    padding-top: 0;
-}
-
-/* A compact setup step centres the whole reading group between the steps
-   and the primary action. Auto margins give up their space first. The body
-   then scrolls inside the same frame, keeping the title and footer visible. */
-.happy-setup-page[data-stack] .happy-setup-page__body {
-    flex: 0 0 100%;
     min-height: 0;
-    padding-top: calc(var(--happy-window-controls-height) + 72px);
 }
 
-.happy-setup-page[data-stack] .happy-setup-page__header {
-    margin-top: auto;
-    padding-top: 0;
-}
-
-/* A stacked page's picture centres with the rest of the group: no band of
-   its own above it, and only its own height. */
-.happy-setup-page[data-stack][data-art] .happy-setup-page__header {
-    padding-top: 0;
-}
-
-.happy-setup-page[data-stack] .happy-setup-page__art {
-    height: auto;
-}
-
-.happy-setup-page[data-stack] .happy-setup-page__core {
+.happy-setup-page[data-template="form"] .happy-setup-page__core {
     flex: 0 1 auto;
-    margin-bottom: auto;
-}
-
-.happy-setup-page[data-stack] .happy-setup-page__core-content {
-    min-height: auto;
+    min-height: 96px;
 }
 
 /* Content fades out through 16px at each end of the scrollport rather than
@@ -354,8 +263,7 @@
     --happy-setup-fade-to: 20px;
 }
 
-/* 32px beside the 8px lanes makes the page's 40px inset, so the body is the
-   same 480px measure as the words above it. */
+/* 32px beside the 8px lanes makes the page's 40px inset. */
 .happy-setup-page__core-content {
     position: relative;
     display: flex;
@@ -364,13 +272,22 @@
     align-items: center;
     gap: 16px;
     min-height: 100%;
-    padding: 16px 32px 24px;
+    padding: 16px 32px var(--step-form-action);
 }
 
 /* The body's box is all of its area, so a body can give what is left under
    its own content to something that grows, such as a list. */
 .happy-setup-page__core-content > .happy-setup-page__slot {
     flex: 1 0 auto;
+    max-width: var(--step-list);
+}
+
+.happy-setup-page[data-template="form"] .happy-setup-page__core-content {
+    min-height: 0;
+}
+
+.happy-setup-page[data-template="form"] .happy-setup-page__slot {
+    max-width: var(--step-form);
 }
 
 /*
@@ -379,8 +296,8 @@
  * are never legible on top of each other. Opacity only: nothing is laid out
  * again while it runs.
  */
-.happy-setup-page[data-placement="top"] .happy-setup-page__title,
-.happy-setup-page[data-placement="top"] .happy-setup-page__copy {
+.happy-setup-page__title,
+.happy-setup-page__copy {
     position: relative;
 }
 
@@ -390,7 +307,7 @@
 }
 
 .happy-setup-page[data-transition] .happy-setup-page__swap {
-    animation: happy-setup-page-crossfade-in 220ms ease 60ms both;
+    animation: happy-setup-page-crossfade-in var(--step-in) both;
 }
 
 /* Out of the flow and over the part's parent, which is positioned for it. An
@@ -415,7 +332,7 @@
 .happy-setup-page[data-transition] .happy-setup-page__swap.happy-setup-page__swap-ghost {
     position: absolute;
     margin: 0;
-    animation: happy-setup-page-crossfade-out 120ms ease-out both;
+    animation: happy-setup-page-crossfade-out var(--step-out) both;
 }
 
 /* The picture holds still while it fades: nothing copied into it replays an
@@ -434,17 +351,10 @@
     }
 }
 
-/* The subtitle and the live line read as one sentence and its state. */
-.happy-setup-page__lead {
-    flex: none;
-    gap: 8px;
-}
-
-/* 24px at the foot keeps the second slot level with the help button. */
 .happy-setup-page__footer {
     flex: none;
-    gap: 8px;
-    padding-bottom: 24px;
+    gap: var(--step-action-text);
+    padding-bottom: var(--step-bottom);
 }
 
 /* Both slots hold a full-size button, so a page that needs a way out never
@@ -455,7 +365,23 @@
     flex: none;
     align-items: center;
     justify-content: center;
-    height: 44px;
+    min-height: 44px;
+}
+
+/* In a form the footer follows the last field, so a page with nothing to press
+   holds no room for it. */
+.happy-setup-page[data-template="form"]
+    .happy-setup-page__footer-primary:empty:has(+ .happy-setup-page__footer-secondary:empty),
+.happy-setup-page[data-template="form"]
+    .happy-setup-page__footer-primary:empty
+    + .happy-setup-page__footer-secondary:empty {
+    display: none;
+}
+
+/* One pill on every step: as wide as its words, and never under 280px. */
+.happy-setup-page__footer-primary > .happy-button,
+.happy-setup-page__footer-secondary > .happy-button {
+    min-width: var(--step-action-width);
 }
 
 /* The line over the primary action: one line, held whether or not it says anything. */
@@ -480,8 +406,8 @@
    window's own corner, level with the footer's second slot. */
 .happy-setup-page__help {
     position: absolute;
-    right: 24px;
-    bottom: 24px;
+    right: var(--step-bottom);
+    bottom: var(--step-bottom);
     z-index: 2;
 }
 
@@ -490,11 +416,11 @@
    step behind it, on that page's own dissolve. */
 .happy-setup-page__back {
     position: absolute;
-    bottom: 24px;
-    left: 24px;
+    bottom: var(--step-bottom);
+    left: var(--step-bottom);
     z-index: 2;
     display: flex;
-    animation: happy-setup-page-crossfade-in 320ms ease both;
+    animation: happy-setup-page-crossfade-in var(--step-in) both;
 }
 
 /* Leaving the sequence, once: the same quiet button as Back and help, in the
@@ -567,7 +493,7 @@
    content remounts and dissolves into place, so a background shared by two
    adjacent setup states never flashes or moves. */
 .happy-setup-page[data-transition] .happy-setup-page__body {
-    animation: happy-setup-page-crossfade-in 320ms ease both;
+    animation: happy-setup-page-crossfade-in var(--step-in) both;
 }
 
 @keyframes happy-setup-page-crossfade-in {
@@ -735,10 +661,10 @@
     text-align: center;
 }
 
-/* On a top page the line and its gap fit the 24px a body at rest leaves clear
+/* On the bottom line, the line and its gap fit the 24px a body at rest leaves clear
    at the end of its scrollport, so a page with one has as much room for its
    body as a page without, and its words and body stand at the same heights. */
-.happy-setup-page[data-placement="top"] .happy-setup-page__footnote:first-child {
+.happy-setup-page:not([data-template="form"]) .happy-setup-page__footnote:first-child {
     margin-top: -24px;
     pointer-events: none;
 }
@@ -773,27 +699,13 @@
     background: color-mix(in srgb, var(--onboarding-action-label) 8%, var(--onboarding-foreground));
 }
 
-/* Fixed square whether the art arrives or not: the scene renders nothing until
-   its worker runtime loads, and never in an engine that cannot have one, so
-   reserving the box here is what stops the title jumping when it appears. */
-.happy-setup-page__stage {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 80px;
-    height: 80px;
-    margin-bottom: 8px;
-}
-
 /* As a status the bar is not a stand-in for a button: wide enough for its
    label and count on one line, with the line centred under the words. */
-.happy-setup-page__lead > .happy-setup-page__progress {
+.happy-setup-page__core-content > .happy-setup-page__progress {
     width: 360px;
-    margin-top: 4px;
 }
 
-.happy-setup-page__lead > .happy-setup-page__progress .happy-setup-page__progress-line {
+.happy-setup-page__core-content > .happy-setup-page__progress .happy-setup-page__progress-line {
     justify-content: center;
 }
 
@@ -830,6 +742,7 @@
 }
 
 .happy-setup-page__title {
+    align-self: stretch;
     margin: 0;
     color: var(--text);
     font-size: 32px;
@@ -839,11 +752,13 @@
     text-align: center;
 }
 
-/* One line by contract: the copy is written short. The line is held even when
-   a page has no subtitle, so the title stays at its height. */
+/* Two lines are held even when a page has no subtitle, so what follows stands
+   at one height. */
 .happy-setup-page__copy {
-    min-height: 24px;
-    margin: 0;
+    flex: none;
+    width: min(var(--step-words), 100%);
+    min-height: var(--step-body-room);
+    margin: var(--step-title-body) 0 0;
     color: var(--text-secondary);
     font-size: 16px;
     font-weight: 400;
@@ -851,9 +766,7 @@
     text-align: center;
 }
 
-/* The page's own body takes the full measure: a fork, a terminal, or a notice
-   is a block, and shrink-wrapping it to its content would leave it ragged
-   against the centred words above. */
+/* The page's own body takes its template's whole measure. */
 .happy-setup-page__slot {
     display: flex;
     flex: none;
@@ -862,16 +775,23 @@
     width: 100%;
 }
 
+/* One field on every step. */
+.happy-setup-page .happy-text-field__control[data-size="large"],
+.happy-welcome-screen .happy-text-field__control[data-size="large"] {
+    height: var(--step-field);
+    border-radius: var(--step-field-radius);
+    padding: 0 18px;
+}
+
+.happy-setup-page .happy-text-field__control[data-size="large"] input.happy-text-field__input,
+.happy-setup-page .happy-text-field__control[data-size="large"] .happy-text-field__leading-text,
+.happy-welcome-screen .happy-text-field__control[data-size="large"] input.happy-text-field__input {
+    font-size: 20px;
+}
+
 /* Download, launch, discovery, and verification rewrite one retained frame. */
 .happy-local-onboarding__machine-setup .happy-setup-page__title {
     white-space: nowrap;
-}
-
-/* Three columns that may each carry a command well need more measure than a
-   paragraph does, so this one page is wider than the setup default and a long
-   install command keeps as much of itself in view as the window allows. */
-.happy-local-onboarding__machine-setup .happy-setup-page__body {
-    max-width: 960px;
 }
 
 .happy-local-onboarding__machine-assistants {
@@ -899,18 +819,7 @@
     justify-content: center;
     width: 280px;
     min-height: 36px;
-    animation: happy-setup-page-progress-in 160ms ease-out both;
-}
-
-@keyframes happy-setup-page-progress-in {
-    from {
-        transform: translateY(4px);
-        opacity: 0;
-    }
-    to {
-        transform: translateY(0);
-        opacity: 1;
-    }
+    animation: happy-setup-page-crossfade-in var(--step-in) both;
 }
 
 .happy-setup-page__progress-track {

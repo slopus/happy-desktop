@@ -1,7 +1,7 @@
 /* A Happy Cloud server's onboarding: one gate per page, drawn in SetupPage's
    bands. Ink follows the onboarding foreground so the same body reads on the
    sky and on the app's own surface. */
-/* Two lines, 4px under the form, whatever is said in them. A refusal longer
+/* Two lines under the form, whatever is said in them. A refusal longer
    than that scrolls inside the box instead of pushing the page under it. */
 .happy-cloud-onboarding__hint {
     display: flex;
@@ -10,17 +10,13 @@
     align-self: stretch;
     box-sizing: border-box;
     height: 36px;
-    padding-top: 4px;
 }
 
-/* The Team step's line, between the invite link and the invites: two lines
-   with no padding, the invite column's own gap above and below. It stays over
+/* The Team step's line, between the invite link and the invites. It stays over
    the list's fading edge so its words can still be read and scrolled. */
 .happy-cloud-onboarding__hint[data-place="list"] {
     position: relative;
     z-index: 1;
-    height: 32px;
-    padding-top: 0;
 }
 
 .happy-cloud-onboarding__hint-text {
@@ -32,7 +28,7 @@
     color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
     font-family: var(--happy-font-ui);
     font-size: 13px;
-    line-height: 16px;
+    line-height: 18px;
     text-align: center;
 }
 
@@ -50,7 +46,7 @@
     align-self: stretch;
     box-sizing: border-box;
     padding: 16px;
-    border-radius: 10px;
+    border-radius: var(--step-radius, 20px);
     background: color-mix(in srgb, var(--onboarding-foreground) 6%, transparent);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--onboarding-foreground) 12%, transparent);
     color: var(--onboarding-foreground);
@@ -146,7 +142,6 @@
     gap: 8px;
     align-self: center;
     width: 100%;
-    max-width: 480px;
 }
 
 /* Invites sent, oldest first, in the free room under the form: whatever the
@@ -223,7 +218,7 @@
     box-sizing: border-box;
     min-height: 64px;
     padding: 12px 16px;
-    border-radius: 10px;
+    border-radius: var(--step-radius, 20px);
     background: color-mix(in srgb, var(--onboarding-foreground) 6%, transparent);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--onboarding-foreground) 12%, transparent);
     color: var(--onboarding-foreground);
@@ -249,7 +244,7 @@
 .happy-cloud-onboarding__rows > .happy-cloud-onboarding__row,
 .happy-cloud-onboarding__list > .happy-cloud-onboarding__row:not([data-pending]) > *,
 .happy-cloud-onboarding__link-text {
-    animation: happy-cloud-onboarding-arrive 160ms ease-out both;
+    animation: happy-cloud-onboarding-arrive 200ms ease-out both;
 }
 
 @keyframes happy-cloud-onboarding-arrive {
@@ -350,7 +345,6 @@
     align-self: center;
     gap: 8px;
     width: 100%;
-    max-width: 480px;
 }
 
 .happy-cloud-onboarding__invite-row {
@@ -402,7 +396,6 @@
     align-self: center;
     gap: 12px;
     width: 100%;
-    max-width: 420px;
 }
 
 .happy-cloud-onboarding__figure {
@@ -413,16 +406,20 @@
     line-height: 32px;
 }
 
-/* The card offer: what the credit buys, three to a row, over one quiet line
+/* The card offer: what the credit buys, two to a row, over one quiet line
    on how the card is kept. */
 .happy-cloud-onboarding__offer {
     display: flex;
     flex-direction: column;
     align-items: center;
     align-self: center;
-    gap: 12px;
+    gap: 8px;
     width: 100%;
-    max-width: 720px;
+}
+
+/* Nothing is typed here, so what the credit buys has a list's measure. */
+.happy-setup-page.happy-cloud-onboarding--offer .happy-setup-page__slot {
+    max-width: var(--step-list);
 }
 
 .happy-cloud-onboarding__perks {
@@ -436,16 +433,16 @@
     list-style: none;
 }
 
-/* Three to a row: a third of the row less the two gaps between them. */
+/* Two to a row, less the gap between them. */
 .happy-cloud-onboarding__perk {
     display: flex;
-    flex: 0 0 calc((100% - 16px) / 3);
+    flex: 0 0 calc((100% - 8px) / 2);
     align-items: center;
     gap: 12px;
     box-sizing: border-box;
     min-width: 0;
     padding: 12px;
-    border-radius: 10px;
+    border-radius: var(--step-radius, 20px);
     background: color-mix(in srgb, var(--onboarding-foreground) 6%, transparent);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--onboarding-foreground) 12%, transparent);
     color: var(--onboarding-foreground);
@@ -468,7 +465,6 @@
 .happy-cloud-onboarding__perk-words {
     display: flex;
     flex-direction: column;
-    gap: 2px;
     min-width: 0;
 }
 
@@ -544,17 +540,6 @@
     background: color-mix(in srgb, var(--box-warning-border) 24%, transparent);
 }
 
-.happy-cloud-onboarding__email .happy-text-field__control[data-size="large"] {
-    height: 44px;
-    border-radius: 10px;
-}
-
-/* Four tiles side by side need more measure than a paragraph, like the local
-   setup's assistants page. */
-.happy-cloud-onboarding--wide .happy-setup-page__body {
-    max-width: 720px;
-}
-
 .happy-agent-onboarding-settings__value {
     display: flex;
     flex-direction: column;
@@ -587,15 +572,22 @@
     font-weight: 700;
 }
 
-/* Under a picture above the title, the name field opens the body. */
-.happy-setup-page[data-art] .happy-profile-setup__name {
-    margin-top: 0;
-}
-
-/* The picture over "Use this Mac for your agents?": the art slot's full 150px. */
+/* The picture over "Use this Mac for your agents?", as large as every step's art. */
 .happy-cloud-onboarding__computer-art {
     display: block;
-    width: 150px;
-    height: 150px;
+    width: var(--step-art);
+    height: var(--step-art);
     user-select: none;
+}
+
+/* Two quiet ways through one step, side by side in the one slot they share. */
+.happy-cloud-onboarding__ways {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+}
+
+.happy-cloud-onboarding__ways .happy-button {
+    border-radius: var(--happy-radius-pill);
 }

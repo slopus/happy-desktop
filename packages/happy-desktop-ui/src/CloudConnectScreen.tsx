@@ -442,18 +442,24 @@ function CloudConnectAccounts(
                         disabled={busy}
                         icon="plus"
                         onClick={props.onAccountAdd}
+                        size="large"
                         variant="ghost"
                     >
                         {words.addAccount}
                     </Button>
                     {props.local ? (
-                        <Button disabled={busy} onClick={props.local.onOpen} variant="ghost">
+                        <Button
+                            disabled={busy}
+                            onClick={props.local.onOpen}
+                            size="large"
+                            variant="ghost"
+                        >
                             {words.localSetup}
                         </Button>
                     ) : null}
                 </span>
             }
-            placement="top"
+            template="list"
             {...(profiles ? {} : { status: { busy: true, label: words.loadingServers } })}
             title={words.serversTitle}
         >
@@ -1020,6 +1026,7 @@ function CloudConnectWindow(props: CloudConnectScreenProps) {
                                     copy={words.emailCopy}
                                     // Every step of signing in wears the lock, its title on one line.
                                     scene="closed-lock"
+                                    template="form"
                                     title={words.email}
                                 >
                                     <div className="happy-cloud-connect__column">
@@ -1068,6 +1075,32 @@ function CloudConnectWindow(props: CloudConnectScreenProps) {
                                     })}
                                     // Every step of signing in wears the lock, its title on one line.
                                     scene="closed-lock"
+                                    secondaryControls={
+                                        <div className="happy-cloud-connect__links">
+                                            <Button
+                                                disabled={view.busy || view.resendIn > 0 || waiting}
+                                                loading={view.resending}
+                                                onClick={props.onEmailCodeResend}
+                                                size="large"
+                                                variant="ghost"
+                                            >
+                                                {view.resendIn > 0
+                                                    ? words.resendIn({
+                                                          time: countdown(view.resendIn),
+                                                      })
+                                                    : words.resend}
+                                            </Button>
+                                            <Button
+                                                disabled={view.busy}
+                                                onClick={props.onEmailChangeOpen}
+                                                size="large"
+                                                variant="ghost"
+                                            >
+                                                {words.changeEmail}
+                                            </Button>
+                                        </div>
+                                    }
+                                    template="form"
                                     title={words.checkEmail}
                                 >
                                     <div className="happy-cloud-connect__column">
@@ -1094,27 +1127,6 @@ function CloudConnectWindow(props: CloudConnectScreenProps) {
                                             {emailHint(view.error, view.wait) ??
                                                 (view.resent ? words.newCodeSent : undefined)}
                                         </p>
-                                        <div className="happy-cloud-connect__links">
-                                            <Button
-                                                disabled={view.busy || view.resendIn > 0 || waiting}
-                                                loading={view.resending}
-                                                onClick={props.onEmailCodeResend}
-                                                variant="ghost"
-                                            >
-                                                {view.resendIn > 0
-                                                    ? words.resendIn({
-                                                          time: countdown(view.resendIn),
-                                                      })
-                                                    : words.resend}
-                                            </Button>
-                                            <Button
-                                                disabled={view.busy}
-                                                onClick={props.onEmailChangeOpen}
-                                                variant="ghost"
-                                            >
-                                                {words.changeEmail}
-                                            </Button>
-                                        </div>
                                     </div>
                                 </SetupPage>
                             );
@@ -1140,7 +1152,7 @@ function CloudConnectWindow(props: CloudConnectScreenProps) {
                                     // An account on no server never lands here: it
                                     // goes straight to creating its first.
                                     copy={words.serversCopy}
-                                    placement="centered"
+                                    template="list"
                                     {...(view.servers.status === "loading"
                                         ? { status: { busy: true, label: words.loadingServers } }
                                         : view.servers.status === "error"
@@ -1358,7 +1370,7 @@ function CloudConnectWindow(props: CloudConnectScreenProps) {
                                     copy={(view.back ? words.nameNew : words.nameFirst)({
                                         later: cloudOnboardingChangeLater(),
                                     })}
-                                    placement="top"
+                                    template="form"
                                     {...(props.createSteps
                                         ? {
                                               steps: cloudOnboardingStepsBar(

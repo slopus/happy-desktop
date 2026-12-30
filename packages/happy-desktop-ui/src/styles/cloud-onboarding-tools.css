@@ -27,7 +27,7 @@
     margin: 0;
     padding: 16px;
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--step-radius, 20px);
     background: color-mix(in srgb, var(--onboarding-foreground) 6%, transparent);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--onboarding-foreground) 12%, transparent);
     color: var(--onboarding-foreground);
@@ -73,7 +73,7 @@ button.happy-cloud-tools__card:enabled:hover {
 .happy-cloud-tools__mark[data-size="40"] .happy-agent-plugin-mark {
     width: 40px;
     height: 40px;
-    border-radius: 10px;
+    border-radius: var(--step-radius, 20px);
 }
 
 .happy-cloud-tools__marks {

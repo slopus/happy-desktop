@@ -50,7 +50,7 @@ export interface ProfileSetupScreenProps {
 }
 
 /** The avatar's side in CSS pixels, as profile-setup.css draws it. */
-const AVATAR_SIDE = 120;
+const AVATAR_SIDE = 96;
 
 /**
  * The profile a remote Happy Agent asks a new team
@@ -88,13 +88,12 @@ export function ProfileSetupScreen(props: ProfileSetupScreenProps) {
             }
             data-testid="profile-setup-screen"
             help={<OnboardingHelp onExternalOpen={props.onExternalOpen} />}
-            // Centred like the Happy Cloud pages that lead here, so the form
-            // sits in the middle of the window rather than under its centre line.
-            placement="centered"
+            art={<ProfileSetupPhoto {...props} onSubmit={create} side={AVATAR_SIDE} />}
+            template="form"
             title={words.title}
             transitionKey="profile-setup"
         >
-            <ProfileSetupForm {...props} onSubmit={create} />
+            <ProfileSetupFields {...props} onSubmit={create} />
         </SetupPage>
     );
 }
@@ -119,19 +118,6 @@ export interface ProfileSetupFormProps {
     onPhotoRemove?(): void;
     onPhotoCropCancel(): void;
     onPhotoCropConfirm(region: ImageCropRegion): void;
-}
-
-/**
- * The avatar that picks a photo, the name field, and the line under it, as
- * any setup page that asks for a profile draws them.
- */
-export function ProfileSetupForm(props: ProfileSetupFormProps) {
-    return (
-        <div className="happy-profile-setup__form" data-happy-desktop-ui="profile-setup">
-            <ProfileSetupPhoto {...props} side={AVATAR_SIDE} />
-            <ProfileSetupName {...props} />
-        </div>
-    );
 }
 
 /**

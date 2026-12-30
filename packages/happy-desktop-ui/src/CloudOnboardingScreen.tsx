@@ -7,6 +7,7 @@ import useThisComputerPicture from "./assets/onboarding/use-this-computer.webp?i
 import {
     CloudOnboardingComputerBody,
     cloudOnboardingComputerCopy,
+    cloudOnboardingComputerIntro,
     type CloudOnboardingComputerBodyProps,
 } from "./CloudOnboardingComputer";
 import {
@@ -38,7 +39,12 @@ import {
     type CloudOnboardingDiscover,
     type CloudOnboardingProviderRow,
 } from "./CloudOnboardingProviderRows";
-import { SetupPage, type SetupPageAction, type SetupPageSecondaryAction } from "./SetupPage";
+import {
+    SetupPage,
+    type SetupPageAction,
+    type SetupPageSecondaryAction,
+    type SetupPageTemplate,
+} from "./SetupPage";
 import { TextField } from "./TextField";
 import { Button } from "./Button";
 import type { ThemeMode } from "./ThemeScope";
@@ -304,7 +310,7 @@ export function cloudOnboardingChangeLater(): string {
 /** The picture a step that asks for one draws above its title: a server's or a person's. */
 export const CLOUD_ONBOARDING_PICTURE_SIDE = 96;
 /** The card offer's mirror ball. */
-const CLOUD_ONBOARDING_OFFER_ART_SIDE = 112;
+const CLOUD_ONBOARDING_OFFER_ART_SIDE = 96;
 
 /** Show Pairing QR, while the phone step offers to sign the phone in from here. */
 function phoneSignInAction(
@@ -313,6 +319,26 @@ function phoneSignInAction(
     return phone?.kind === "offered"
         ? { label: t().onboarding.desktopMobile.showQr, onSelect: phone.onShow }
         : undefined;
+}
+
+/** Using this computer: the page's own action, its spinner the only sign of setting up. */
+function thisComputerAction(
+    view: Extract<CloudOnboardingView, { readonly kind: "computer" }>,
+): SetupPageAction | undefined {
+    if (view.setup !== "app") return undefined;
+    const words = t().onboarding.computer;
+    const progress = view.progress?.kind ?? "idle";
+    return {
+        busy: progress === "working",
+        disabled: progress === "connected",
+        label:
+            progress === "failed"
+                ? t().common.action.tryAgain
+                : progress === "connected"
+                  ? words.connected
+                  : words.use({ os: view.hostOs }),
+        onSelect: () => view.onUse?.(),
+    };
 }
 
 /** The phone is signed in, in the stores' place. */
@@ -340,8 +366,8 @@ export function cloudOnboardingStepPage(
     readonly body: ReactNode;
     /** The picture the step asks for, above its title. */
     readonly art?: ReactNode;
-    /** The step sells something: its page stacks around the picture, words and body. */
-    readonly stack?: true;
+    /** The page's template where it is not a list. */
+    readonly template?: SetupPageTemplate;
 } {
     const words = t().onboarding.cloudOnboarding;
     const server = serverLabel ?? words.yourServer;
@@ -358,6 +384,7 @@ export function cloudOnboardingStepPage(
                     later: words.changeLater,
                 }),
                 art: <ProfileSetupPhoto {...view} side={CLOUD_ONBOARDING_PICTURE_SIDE} />,
+                template: "form",
                 body: <ProfileSetupFields {...view} />,
             };
         case "inference":
@@ -383,18 +410,28 @@ export function cloudOnboardingStepPage(
             };
         case "computer": {
             const { kind: _kind, required, shared, ...body } = view;
+            const said = cloudOnboardingComputerCopy({
+                reader: view.reader,
+                serverName: server,
+                required,
+                shared,
+                setup: view.setup ?? "command",
+                hostOs: view.hostOs,
+            });
+            // With nothing else to say, how a machine connects is the page's copy.
+            const intro = said.copy === "";
             return {
-                ...cloudOnboardingComputerCopy({
-                    reader: view.reader,
-                    serverName: server,
-                    required,
-                    shared,
-                    setup: view.setup ?? "command",
-                    hostOs: view.hostOs,
-                }),
+                title: said.title,
+                copy: intro
+                    ? cloudOnboardingComputerIntro({
+                          serverName: server,
+                          ...(view.access ? { access: view.access } : {}),
+                      })
+                    : said.copy,
                 // Asking to use this computer: this computer joined to the cloud, over the title.
                 ...(view.setup === "app"
                     ? {
+                          template: "status" as const,
                           art: (
                               <img
                                   alt=""
@@ -405,7 +442,13 @@ export function cloudOnboardingStepPage(
                           ),
                       }
                     : {}),
-                body: <CloudOnboardingComputerBody {...body} serverName={server} />,
+                body: (
+                    <CloudOnboardingComputerBody
+                        {...body}
+                        serverName={server}
+                        {...(intro ? { introShown: false as const } : {})}
+                    />
+                ),
             };
         }
         case "teammates":
@@ -551,6 +594,7 @@ export function cloudOnboardingStepPage(
         case "mobileApp": {
             if (view.registered)
                 return {
+                    template: "status",
                     title: words.phoneConnectedTitle,
                     copy: words.phoneConnectedCopy,
                     body: (
@@ -660,7 +704,10 @@ export function cloudOnboardingStepPage(
                 ),
             };
         case "notice":
-            return notices()[view.reason](view.step, view.owners ?? []);
+            return {
+                ...notices()[view.reason](view.step, view.owners ?? []),
+                template: "status",
+            };
     }
 }
 
@@ -687,7 +734,7 @@ function cardOffer(
                 size={CLOUD_ONBOARDING_OFFER_ART_SIDE}
             />
         ),
-        stack: true,
+        template: "form",
         body: (
             <div
                 className="happy-cloud-onboarding__offer"
@@ -905,7 +952,21 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
     const cancel = () => setRemoving(undefined);
     const phone = view.kind === "mobileApp" && !view.registered ? view.phone : undefined;
     // While the phone signs in there is nothing to continue to: the step moves on by itself.
-    const action = phone ? phoneSignInAction(phone) : props.action;
+    const action = phone
+        ? phoneSignInAction(phone)
+        : (props.action ?? (view.kind === "computer" ? thisComputerAction(view) : undefined));
+    const skip = props.skip
+        ? { ...props.skip, label: t().onboarding.cloudOnboarding.skipForNow }
+        : undefined;
+    // "Advanced" is a quiet way through the step; a skip stands beside it.
+    const advanced =
+        view.kind === "computer" && view.setup === "app"
+            ? {
+                  disabled: false,
+                  label: t().onboarding.computer.advanced,
+                  onSelect: () => view.onRemote?.(),
+              }
+            : undefined;
     const steps = cloudOnboardingStepsBar(
         props.steps,
         props.currentStep,
@@ -936,27 +997,35 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
                 {...(action ? { action } : {})}
                 {...(props.alternative
                     ? { secondary: props.alternative }
-                    : props.skip
+                    : advanced && skip
                       ? {
-                            secondary: {
-                                ...props.skip,
-                                label: t().onboarding.cloudOnboarding.skipForNow,
-                            },
+                            secondaryControls: (
+                                <div className="happy-cloud-onboarding__ways">
+                                    {[advanced, skip].map((way) => (
+                                        <Button
+                                            key={way.label}
+                                            disabled={way.disabled}
+                                            onClick={way.onSelect}
+                                            size="large"
+                                            variant="ghost"
+                                        >
+                                            {way.label}
+                                        </Button>
+                                    ))}
+                                </div>
+                            ),
                         }
-                      : {})}
+                      : (advanced ?? skip)
+                        ? { secondary: (advanced ?? skip)! }
+                        : {})}
                 {...(props.footnote === undefined || props.alternative || props.skip
                     ? {}
                     : { footnote: action?.disabled ? props.footnote : null })}
                 {...(props.completionStatus ? { status: { label: props.completionStatus } } : {})}
                 backdrop={{ appearance: props.appearance, kind: "sky" }}
                 className={
-                    props.view.kind === "inference" ||
-                    props.view.kind === "plugins" ||
-                    props.view.kind === "computer" ||
-                    (props.view.kind === "payment" &&
-                        props.view.ask === "method" &&
-                        props.view.promotion)
-                        ? "happy-cloud-onboarding happy-cloud-onboarding--wide"
+                    view.kind === "payment" && view.ask === "method" && view.promotion
+                        ? "happy-cloud-onboarding happy-cloud-onboarding--offer"
                         : phone
                           ? "happy-cloud-onboarding happy-cloud-onboarding--phone"
                           : "happy-cloud-onboarding"
@@ -974,7 +1043,7 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
                 copy={current.copy}
                 data-testid="cloud-onboarding-screen"
                 help={<OnboardingHelp onExternalOpen={props.onExternalOpen} />}
-                placement={ai || current.stack ? "stack" : "top"}
+                template={current.template ?? "list"}
                 steps={steps}
                 title={current.title}
                 transitionKey={props.currentStep}

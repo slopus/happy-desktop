@@ -679,8 +679,3 @@
 .happy-mobile-pairing-options[data-layout="setup"][data-method] .happy-mobile-pairing__placeholder {
     box-shadow: none;
 }
-
-/* Setup's body is wider for two codes than for one. */
-.happy-local-onboarding__mobile-options .happy-setup-page__body {
-    max-width: 720px;
-}

@@ -3,7 +3,6 @@ import { partitionComponentProps } from "./componentProps";
 import { type CSSProperties, type ReactNode } from "react";
 import { Button } from "./Button";
 import { Banner } from "./Banner";
-import type { Dimension } from "./dimensions";
 import { LottieScene, type LottieSceneName } from "./LottieScene";
 import { OnboardingSky } from "./OnboardingSky";
 import { ScrollArea } from "./Scrollbar";
@@ -77,8 +76,6 @@ export interface SetupPageStatus {
 export interface SetupPageAction {
     readonly label: string;
     readonly disabled?: boolean;
-    /** Omit for the standard 240px action. */
-    readonly width?: Dimension;
     /**
      * This action is running. The spinner goes on the button and the page keeps
      * everything else exactly where it was: an attempt started from here is not
@@ -107,6 +104,8 @@ export interface SetupPageSecondaryAction {
     onSelect(): void;
 }
 
+export type SetupPageTemplate = "status" | "form" | "list";
+
 /** A way around the sequence, pinned to a corner of the window. */
 export interface SetupPageCornerAction {
     readonly label: string;
@@ -127,8 +126,8 @@ export interface SetupPageProps {
     /**
      * Stable identity of the setup stage. Changing it dissolves the new page
      * content into the retained frame; updates within one stage stay still.
-     * A `top` page keeps its title, subtitle, body area and footer mounted
-     * and crossfades only what is written in them.
+     * Between two pages of one template the frame stays mounted and only what
+     * is written in it crossfades.
      */
     readonly transitionKey?: string;
     /**
@@ -137,12 +136,10 @@ export interface SetupPageProps {
      */
     readonly scene?: LottieSceneName;
     /**
-     * A picture of the page's own in the scene's square, in place of an
-     * animation: whose page this is, such as the server an invitation is to.
-     * It takes the same reserved square, so the title does not move for it.
-     * On a `top` page it is the picture the page asks for, such as a profile
-     * photo, above the title: every such page holds its picture, title and
-     * two lines of subtitle at the same heights, lower than a page without.
+     * A picture of the page's own in place of an animation: whose page this
+     * is, such as the server an invitation is to, or one the page asks for,
+     * such as a profile photo with its button. It stands on the title, so a
+     * taller one reaches further up and the title does not move for it.
      */
     readonly art?: ReactNode;
     /**
@@ -151,21 +148,17 @@ export interface SetupPageProps {
      */
     readonly onScenePress?: () => void;
     /**
-     * Where the words sit. `line` (the default) hangs them from the window's
-     * centre line under a fixed scene square, so they hold one height across
-     * the sequence. `centered` drops the scene square and centres title and
-     * content together above the footer, for a page that is a choice rather
-     * than a report. `top` is for a sequence whose bodies differ in height: no
-     * scene square, the title on one line near the top of the window, the
-     * subtitle's one line reserved under it, and the content hanging from
-     * there in a scrollport of its own that ends at the footer. Nothing a body
-     * does can move the words above it or the action below it. `stack` centres
-     * the title and body together, retaining the same bounded scroll area
-     * and fixed actions when the content grows.
+     * Which of the full-screen steps' templates the page is (Hero is
+     * `WelcomeScreen`; `docs/onboarding-steps.md`). `status` (the default)
+     * reports or asks one thing: art, title and words on the status line, the
+     * actions on the window's bottom line. `form` asks for something typed or
+     * picked: the title on the form line, and the actions right under the last
+     * field. `list` is a compact title near the top over a body that scrolls
+     * by itself, the actions on the bottom line.
      */
-    readonly placement?: "line" | "centered" | "top" | "stack";
+    readonly template?: SetupPageTemplate;
     readonly title: string;
-    /** One short line under the title; may carry an inline link. Reserved when absent. */
+    /** One or two lines under the title; may carry an inline link. Two are reserved. */
     readonly copy?: ReactNode;
     readonly status?: SetupPageStatus;
     /** Keep the main content anchored while status/errors appear, wrap, or clear. */
@@ -219,21 +212,15 @@ export interface SetupPageProps {
  *
  * Every state of first-run setup is the same three places:
  *
- *   header   scene and title; the title sits on the window's centre line
- *   core     subtitle and status line right under it, then what the page is
- *            for, hanging from that line
+ *   header   art, title and words, on the template's own line of the window
+ *   core     status line, then what the page is for, in a scrollport of its own
  *   footer   any line about the action, the primary action, and a reserved
- *            slot under it for a way out, pinned to the bottom
+ *            slot under it for a way out
  *
- * So the words, the content, and the button stay where they are as the
- * sequence moves; only what is written in them changes.
- *
- * `placement` chooses how the words are held. `line` is the default above.
- * `centered` centres words and content for a page that is a choice. `top` is
- * for a sequence whose bodies differ in height or change while they are open:
- * the title holds one line near the top of the window, the body hangs under
- * it in a scrollport of its own, and a new stage crossfades the words and the
- * body inside a frame that stays mounted.
+ * `template` says which line the title stands on and where the footer goes
+ * (`docs/onboarding-steps.md`). Nothing a body does moves the words above it,
+ * and a new stage of the same template crossfades the words and the body
+ * inside a frame that stays mounted.
  *
  * Onboarding may supply a compact stage indicator. It stays outside the
  * transitioning content and reports actual stages, not individual loading states.
@@ -275,47 +262,14 @@ export function SetupPage(props: SetupPageProps) {
         "back",
         "exit",
         "identity",
-        "placement",
+        "template",
         "steps",
     ]);
-    const centered = local.placement === "centered";
-    const top = local.placement === "top" || local.placement === "stack";
+    const template = local.template ?? "status";
     const captionTrailing = useWindowCaptionTrailing();
-    // The subtitle keeps its line when a page has none, so the status and
-    // content below start at one height. A centred or top page carries it in
-    // the header, with the title, above its content.
-    const headed = centered || top;
-    const topArt = top && local.art !== undefined;
-    const lead = (
-        <div className="happy-setup-page__lead">
-            <p className="happy-setup-page__copy" data-happy-desktop-ui="setup-page-copy">
-                {top ? (
-                    <SetupPageSwap swapKey={local.transitionKey}>{local.copy}</SetupPageSwap>
-                ) : (
-                    local.copy
-                )}
-            </p>
-            {top ? null : local.statusReserved ? (
-                <div
-                    aria-label={t().onboarding.setup.status}
-                    className="happy-setup-page__status-slot"
-                    data-happy-desktop-ui="setup-page-status-slot"
-                    role="region"
-                    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- long recovery messages scroll in this bounded region, which keyboard users must be able to focus
-                    tabIndex={local.status ? 0 : -1}
-                >
-                    {local.status ? (
-                        <SetupStatus
-                            status={local.status}
-                            tone={local.backdrop ? "inverse" : "default"}
-                        />
-                    ) : null}
-                </div>
-            ) : local.status ? (
-                <SetupStatus status={local.status} tone={local.backdrop ? "inverse" : "default"} />
-            ) : null}
-        </div>
-    );
+    const status = local.status ? (
+        <SetupStatus status={local.status} tone={local.backdrop ? "inverse" : "default"} />
+    ) : null;
     return (
         <div
             className={["happy-setup-page", local.className].filter(Boolean).join(" ")}
@@ -326,9 +280,7 @@ export function SetupPage(props: SetupPageProps) {
             data-testid={local["data-testid"]}
             data-steps={local.steps ? "true" : undefined}
             data-identity={local.identity ? "true" : undefined}
-            data-placement={top ? "top" : centered ? "centered" : undefined}
-            data-stack={local.placement === "stack" ? "" : undefined}
-            data-art={topArt ? "" : undefined}
+            data-template={template}
             data-caption={captionTrailing ? "trailing" : undefined}
             ref={windowCaptionCoverRef}
             style={local.style}
@@ -345,123 +297,93 @@ export function SetupPage(props: SetupPageProps) {
                 <div
                     className="happy-setup-page__body"
                     data-happy-desktop-ui="setup-page-body"
-                    // A top page is one retained frame; its words swap inside it.
-                    key={top ? undefined : local.transitionKey}
+                    // One template is one retained frame; its words swap inside it.
+                    key={template}
                 >
-                    {/* Scene and title, packed to the bottom of a band that ends
-                        on the centre line, so the title sits at the same height on
-                        every page. A centred page has no scene square at all. */}
                     <div
                         className="happy-setup-page__header"
                         data-happy-desktop-ui="setup-page-header"
                     >
-                        {topArt ? (
+                        {template === "list" ? null : (
+                            /* eslint-disable-next-line jsx-a11y/click-events-have-key-events -- a hidden, pointer-only gesture by design */
                             <div
                                 className="happy-setup-page__art"
                                 data-happy-desktop-ui="setup-page-art"
-                            >
-                                <SetupPageSwap swapKey={local.transitionKey}>
-                                    {local.art}
-                                </SetupPageSwap>
-                            </div>
-                        ) : null}
-                        {headed ? null : (
-                            /* eslint-disable-next-line jsx-a11y/click-events-have-key-events -- a hidden, pointer-only gesture by design */
-                            <span
-                                className="happy-setup-page__stage"
-                                data-happy-desktop-ui="setup-page-stage"
                                 onClick={local.onScenePress}
                             >
-                                {local.art !== undefined ? (
-                                    local.art
-                                ) : local.scene ? (
-                                    <LottieScene
-                                        name={local.scene}
-                                        // The picture repeats what the title already says, so
-                                        // the only thing worth offering is one more play.
-                                        replayLabel={local.title}
-                                        size={80}
-                                    />
-                                ) : null}
-                            </span>
+                                <SetupPageSwap swapKey={local.transitionKey}>
+                                    {local.art !== undefined ? (
+                                        local.art
+                                    ) : local.scene ? (
+                                        <LottieScene
+                                            name={local.scene}
+                                            // The picture repeats what the title already says, so
+                                            // the only thing worth offering is one more play.
+                                            replayLabel={local.title}
+                                            size={96}
+                                        />
+                                    ) : null}
+                                </SetupPageSwap>
+                            </div>
                         )}
                         <h1
                             className="happy-setup-page__title"
                             data-happy-desktop-ui="setup-page-title"
                         >
-                            {top ? (
-                                <SetupPageSwap swapKey={local.transitionKey}>
-                                    {local.title}
-                                </SetupPageSwap>
-                            ) : (
-                                local.title
-                            )}
+                            <SetupPageSwap swapKey={local.transitionKey}>
+                                {local.title}
+                            </SetupPageSwap>
                         </h1>
-                        {headed ? lead : null}
+                        <p
+                            className="happy-setup-page__copy"
+                            data-happy-desktop-ui="setup-page-copy"
+                        >
+                            <SetupPageSwap swapKey={local.transitionKey}>
+                                {local.copy}
+                            </SetupPageSwap>
+                        </p>
                     </div>
-                    {top ? (
-                        /* The content's own scrollport, from under the words to
-                           the footer: a body that outgrows the window scrolls
-                           here instead of pushing anything. */
-                        <ScrollArea
-                            className="happy-setup-page__core"
-                            data-happy-desktop-ui="setup-page-core"
-                            viewportClassName="happy-setup-page__core-viewport"
-                        >
-                            <div className="happy-setup-page__core-content">
-                                {/* The live line opens the body here: under the
-                                    words it would push the body off its height. */}
-                                {local.status ? (
-                                    <SetupStatus
-                                        status={local.status}
-                                        tone={local.backdrop ? "inverse" : "default"}
-                                    />
-                                ) : null}
-                                {local.command === undefined ? null : (
-                                    <SetupCommand
-                                        command={local.command}
-                                        label={t().onboarding.setup.command}
-                                    />
-                                )}
-                                <SetupPageSwap
-                                    block
-                                    className="happy-setup-page__slot"
-                                    part="setup-page-slot"
-                                    swapKey={local.transitionKey}
+                    {/* The content's own scrollport, from under the words to the
+                        footer: a body that outgrows the window scrolls here
+                        instead of pushing anything. */}
+                    <ScrollArea
+                        className="happy-setup-page__core"
+                        data-happy-desktop-ui="setup-page-core"
+                        viewportClassName="happy-setup-page__core-viewport"
+                    >
+                        <div className="happy-setup-page__core-content">
+                            {local.statusReserved ? (
+                                <div
+                                    aria-label={t().onboarding.setup.status}
+                                    className="happy-setup-page__status-slot"
+                                    data-happy-desktop-ui="setup-page-status-slot"
+                                    role="region"
+                                    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- long recovery messages scroll in this bounded region, which keyboard users must be able to focus
+                                    tabIndex={local.status ? 0 : -1}
                                 >
-                                    {local.children}
-                                </SetupPageSwap>
-                            </div>
-                        </ScrollArea>
-                    ) : (
-                        <div
-                            className="happy-setup-page__core"
-                            data-happy-desktop-ui="setup-page-core"
-                        >
-                            {centered ? null : lead}
+                                    {status}
+                                </div>
+                            ) : (
+                                status
+                            )}
                             {local.command === undefined ? null : (
                                 <SetupCommand
                                     command={local.command}
                                     label={t().onboarding.setup.command}
                                 />
                             )}
-                            {local.children === undefined ? null : (
-                                <div
-                                    className="happy-setup-page__slot"
-                                    data-happy-desktop-ui="setup-page-slot"
-                                >
-                                    {local.children}
-                                </div>
-                            )}
+                            <SetupPageSwap
+                                block
+                                className="happy-setup-page__slot"
+                                part="setup-page-slot"
+                                swapKey={local.transitionKey}
+                            >
+                                {local.children}
+                            </SetupPageSwap>
                         </div>
-                    )}
-                    {/* The band under the content matches the header's above it,
-                        so the content sits in the middle and the words centre in
-                        the band between it and the step bar. */}
-                    {centered ? <div className="happy-setup-page__balance" aria-hidden /> : null}
-                    {/* Both slots are always reserved, so the primary action sits
-                        at one height on every page whether or not a page offers a
-                        way out under it. */}
+                    </ScrollArea>
+                    {/* Both slots are always reserved, so the primary action stands
+                        in one place whether or not a page offers a way out under it. */}
                     <div
                         className="happy-setup-page__footer"
                         data-happy-desktop-ui="setup-page-footer"
@@ -498,7 +420,6 @@ export function SetupPage(props: SetupPageProps) {
                                               onClick={action.onSelect}
                                               size="large"
                                               variant={action.quiet ? "secondary" : "primary"}
-                                              width={action.width ?? 240}
                                           >
                                               {action.label}
                                           </Button>
@@ -512,7 +433,6 @@ export function SetupPage(props: SetupPageProps) {
                                     onClick={local.secondary.onSelect}
                                     size="large"
                                     variant="ghost"
-                                    width={240}
                                 >
                                     {local.secondary.label}
                                 </Button>
@@ -570,8 +490,8 @@ export function SetupPage(props: SetupPageProps) {
 }
 
 /**
- * One of a top page's changing parts: the title's words, the subtitle's, or
- * the body. Its box is fixed by the frame around it, so a new stage only
+ * One of a page's changing parts: the art, the title's words, the subtitle's,
+ * or the body. Its box is fixed by the frame around it, so a new stage only
  * changes what is inside.
  *
  * The part that leaves has no React tree left to fade, so its last picture is

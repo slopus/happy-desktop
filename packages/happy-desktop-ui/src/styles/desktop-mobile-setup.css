@@ -1,7 +1,3 @@
-.happy-desktop-mobile-setup .happy-setup-page__body {
-    max-width: 640px;
-}
-
 .happy-desktop-mobile-setup__link {
     color: var(--text-link);
     font-weight: 500;
@@ -16,34 +12,23 @@
 
 /*
  * The one code on the backdrop (MobileLinkCodes) at 240px while the window is
- * tall enough, shrinking with a short window but never under 144px: the
- * page's title, step bar and footer, and the code's own words, take 468px of
- * the window, 508px with a detail under the title. That count leaves 44px
- * under the code's own lines, not the dialog's 88px, so the footer, and the
- * way past the page in it, stays whole in the smallest window (670px tall,
- * where the code is 162px with a detail).
+ * tall enough, shrinking with a short window but never under 144px: a list
+ * page's words and footer and the code's own words take 508px of the window,
+ * 40px more with a detail under the title. That count leaves 44px under the
+ * code's own lines, not the dialog's 88px.
  */
 .happy-desktop-mobile-setup--codes .happy-mobile-link-codes {
-    --happy-mobile-link-code: clamp(144px, 100cqh - 468px, 240px);
+    --happy-mobile-link-code: clamp(144px, 100cqh - 508px, 240px);
     --happy-mobile-link-room: 44px;
 }
 
 .happy-desktop-mobile-setup--codes .happy-mobile-link-codes[data-detail] {
-    --happy-mobile-link-code: clamp(144px, 100cqh - 508px, 240px);
+    --happy-mobile-link-code: clamp(144px, 100cqh - 548px, 240px);
 }
 
 /* Three numbered steps in the title's place: 48px more than its one line. */
 .happy-desktop-mobile-setup--codes .happy-mobile-link-codes[data-steps] {
-    --happy-mobile-link-code: clamp(144px, 100cqh - 516px, 240px);
-}
-
-/*
- * Get Mobile App and Scan This Code put their code in exactly one place, so
- * going from one to the other moves nothing but what the code says: both
- * subtitles hold two lines, however many they use.
- */
-.happy-local-onboarding__mobile .happy-setup-page__copy {
-    min-height: 48px;
+    --happy-mobile-link-code: clamp(144px, 100cqh - 556px, 240px);
 }
 
 /* The pairing code, and its place while it is on its way, take the download

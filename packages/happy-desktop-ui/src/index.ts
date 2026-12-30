@@ -1107,7 +1107,6 @@ export {
 } from "./PicturePicker";
 export { filePick } from "./filePick";
 export {
-    ProfileSetupForm,
     ProfileSetupScreen,
     type ProfileSetupFormProps,
     type ProfileSetupScreenProps,

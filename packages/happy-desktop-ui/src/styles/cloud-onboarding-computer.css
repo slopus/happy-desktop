@@ -12,7 +12,6 @@
     align-self: center;
     box-sizing: border-box;
     width: 100%;
-    max-width: 640px;
     color: var(--onboarding-foreground);
     font-family: var(--happy-font-ui);
 }
@@ -288,14 +287,6 @@
 }
 
 /* ---- The app's own runner --------------------------------------------------- */
-
-/* Asking to use this computer: the button right under the title, and
-   "Advanced" under it. Why it stopped opens in a dialog, so nothing is held
-   under them. */
-.happy-computer-step[data-setup="app"] {
-    align-items: center;
-    gap: 8px;
-}
 
 /* Why it stopped, in the dialog's body, in full. */
 .happy-computer-step__failure {
