@@ -276,3 +276,241 @@ it("streams a wrapping table cell by cell with exact rows and no partial cells",
         "settled",
     );
 });
+
+const prefixedTableCodeSource = [
+    "| Operating Corner | Locked `Gen-2 (2a)` | **Gen-3 `VG-MISOP` (`150 V` `EPC2305`)** | **Gen-3 `VG-MISOP` (`200 V` `EPC2304`, `50%` Space SEE)** | `VG-MISOP` (`EPC2305` w/ Legacy `Gen-2` SiC OH) |",
+    "| :--- | :---: | :---: | :---: | :---: |",
+    "| **`800 V → 50 V` (`12 kW`, `8S`)** | `137.85 W` (`98.86%`) | **`97.4 W` (`99.19%`)** | **`105.6 W` (`99.13%`)** | `104.7 W` (`99.14%`) |",
+    "| **Prefix**(`code_a`) and foo-(`code_b`) | bar-`code_c` [`--flag`)-th | *x*–`val`) and `one`(`two`) | **`alpha_one`**`beta_two` | Value\u00a0`150 V` **bold**(` val`) |",
+    "| 中文说明（`code`）文字说明 | 中文说明`code`文字说明 | ![hello world](https://example.com/a.png)`code_x` | `a long string of 30 letters now`(`val`) | word prefix` 150 V` `foo `-th A-`foo `文字说明 |",
+    "",
+    "Where do you want to push next?",
+].join("\n");
+
+it("keeps table rows and turn footer exact when punctuation precedes short inline code", async () => {
+    const view = createRenderer();
+    let widthUpdate!: (width: number) => void;
+    const entries: readonly ConversationEntry[] = [
+        streamed(prefixedTableCodeSource, false),
+        {
+            kind: "turnStatus",
+            id: "prefixed-table-status",
+            sequence: "2",
+            status: "complete",
+            reason: "completed",
+            durationMs: 1_590_000,
+            copyText: prefixedTableCodeSource,
+        },
+    ];
+    function Harness() {
+        const [width, setWidth] = useState(1000);
+        widthUpdate = setWidth;
+        return (
+            <div style={{ width, height: 1000 }}>
+                <ConversationView
+                    agentAuthor={agent}
+                    dock={
+                        <ConversationDock
+                            composer={composer}
+                            onComposerSend={() => {}}
+                            onComposerValueChange={() => {}}
+                        />
+                    }
+                    conversationId="table-prefix-code"
+                    entries={entries}
+                    motion="calm"
+                />
+            </div>
+        );
+    }
+    view.render(Harness, { width: 1040, height: 1000 });
+    await view.ready();
+    await fontsReady();
+
+    for (const width of [1000, 968, 960, 956, 952, 948, 900, 820, 700, 560, 480]) {
+        flushSync(() => widthUpdate(width));
+        await nextFrame();
+        await nextFrame();
+        const reply = view.container.querySelector<HTMLElement>(
+            '.happy-message-list__virtual-row:has([data-generation-status="complete"])',
+        )!;
+        const footer = view.container.querySelector<HTMLElement>(
+            '[data-happy-desktop-ui="turn-summary"]',
+        )!;
+        const footerRow = footer.closest<HTMLElement>(".happy-message-list__virtual-row")!;
+        const replyBounds = reply.getBoundingClientRect();
+        const reserved = footerRow.getBoundingClientRect().top - replyBounds.top;
+        expect(
+            Math.abs(replyBounds.height - reserved),
+            `width ${String(width)}px: painted ${replyBounds.height.toFixed(2)}px vs reserved ${reserved.toFixed(2)}px`,
+        ).toBeLessThanOrEqual(1);
+        expect(
+            footer.getBoundingClientRect().top,
+            `width ${String(width)}px`,
+        ).toBeGreaterThanOrEqual(replyBounds.bottom - 0.5);
+        expectTableGeometry(
+            reply.querySelector<HTMLElement>(".happy-message__body")!,
+            prefixedTableCodeSource,
+            `prefixed code at ${String(width)}px`,
+        );
+    }
+});
+
+it("keeps hyphenated and CJK column floors breakable around short inline code", () => {
+    const cases: readonly {
+        readonly md: string;
+        readonly spaced: string;
+        readonly width: number;
+    }[] = [
+        {
+            md: [
+                "| A | B | C |",
+                "| :--- | :--- | :--- |",
+                "| very_long_hyphenated_prefix-(`1234567890123456`) | Column B text | Column C text |",
+            ].join("\n"),
+            spaced: [
+                "| A | B | C |",
+                "| :--- | :--- | :--- |",
+                "| very_long_hyphenated_prefix- (`1234567890123456`) | Column B text | Column C text |",
+            ].join("\n"),
+            width: 600,
+        },
+        {
+            md: [
+                "| A | B | C |",
+                "| :--- | :--- | :--- |",
+                "| (`1234567890123456`)-very_long_hyphenated_suffix | Column B text | Column C text |",
+            ].join("\n"),
+            spaced: [
+                "| A | B | C |",
+                "| :--- | :--- | :--- |",
+                "| (`1234567890123456`)- very_long_hyphenated_suffix | Column B text | Column C text |",
+            ].join("\n"),
+            width: 600,
+        },
+        {
+            md: [
+                "| A | B | C |",
+                "| :--- | :--- | :--- |",
+                "| `1234567890123456`文字说明测试 | Column B text | Column C text |",
+            ].join("\n"),
+            spaced: [
+                "| A | B | C |",
+                "| :--- | :--- | :--- |",
+                "| `1234567890123456` 文字说明测试 | Column B text | Column C text |",
+            ].join("\n"),
+            width: 420,
+        },
+    ];
+    for (const item of cases) {
+        const layout = markdownTableLayoutAt(
+            item.md,
+            0,
+            item.width,
+            messageTextLayoutCacheCreate(),
+        )!;
+        const spacedLayout = markdownTableLayoutAt(
+            item.spaced,
+            0,
+            item.width,
+            messageTextLayoutCacheCreate(),
+        )!;
+        expect(layout.width).toBeLessThanOrEqual(item.width);
+        expect(layout.columnWidths).toEqual(spacedLayout.columnWidths);
+    }
+});
+
+const compactWideBleedTableSource = [
+    "| Operating Corner | Locked `Gen-2 (2a)` | **Gen-3 `VG-MISOP` (`150 V` `EPC2305`)** | **Gen-3 `VG-MISOP` (`200 V` `EPC2304`, `50%` Space SEE)** | `VG-MISOP` (`EPC2305` w/ Legacy `Gen-2` SiC OH) |",
+    "| :--- | :---: | :---: | :---: | :---: |",
+    "| **`800 V → 50 V` (`12 kW`, `8S`)** | `137.85 W` (`98.86%`) | **`97.4 W` (`99.19%`)** | **`105.6 W` (`99.13%`)** | `104.7 W` (`99.14%`) |",
+    "| **Prefix**(`code_a`) and foo-(`code_b`) | bar-`code_c` [`code_d`] | {`code_e`} and (`-0.8`) | *(`0.76 V` droop)* | `109.2 W` (`99.10%`) |",
+    "",
+    "Where do you want to push next?",
+].join("\n");
+
+it("solves wide-bleed and fractional-width transcript tables synchronously to match ResizeObserver", async () => {
+    for (const [sourceIndex, source] of [
+        compactWideBleedTableSource,
+        prefixedTableCodeSource,
+    ].entries())
+        for (const containerWidth of [1280, 1013.578125, 775.984375]) {
+            const view = createRenderer();
+            let setEntries!: (next: readonly ConversationEntry[]) => void;
+            function Harness() {
+                const [entries, update] = useState<readonly ConversationEntry[]>([]);
+                setEntries = update;
+                return (
+                    <div style={{ width: containerWidth, height: 900 }}>
+                        <ConversationView
+                            agentAuthor={agent}
+                            dock={
+                                <ConversationDock
+                                    composer={composer}
+                                    onComposerSend={() => {}}
+                                    onComposerValueChange={() => {}}
+                                />
+                            }
+                            conversationId={`table-sync-solve-${String(sourceIndex)}-${String(containerWidth)}`}
+                            entries={entries}
+                            motion="calm"
+                        />
+                    </div>
+                );
+            }
+            try {
+                view.render(Harness, { width: 1300, height: 900 });
+                await view.ready();
+                await fontsReady();
+
+                /* Commit the table synchronously so `markdownTablesSolve()` runs in
+                   MessageList's layout effect before ResizeObserver can fire. */
+                flushSync(() => {
+                    setEntries([
+                        streamed(source, false),
+                        {
+                            kind: "turnStatus",
+                            id: "sync-table-status",
+                            sequence: "2",
+                            status: "complete",
+                            reason: "completed",
+                            durationMs: 12_000,
+                            copyText: source,
+                        },
+                    ]);
+                });
+
+                const reply = view.container.querySelector<HTMLElement>(
+                    '.happy-message-list__virtual-row:has([data-generation-status="complete"])',
+                )!;
+                const footer = view.container.querySelector<HTMLElement>(
+                    '[data-happy-desktop-ui="turn-summary"]',
+                )!;
+                const footerRow = footer.closest<HTMLElement>(".happy-message-list__virtual-row")!;
+                const table = reply.querySelector<HTMLTableElement>("table")!;
+                const syncStyleWidth = table.style.width;
+                const syncReplyHeight = reply.getBoundingClientRect().height;
+                const syncReserved =
+                    footerRow.getBoundingClientRect().top - reply.getBoundingClientRect().top;
+                expect(table.dataset.layout, `width ${String(containerWidth)}`).toBe("solved");
+                expect(
+                    Math.abs(syncReplyHeight - syncReserved),
+                    `sync width ${String(containerWidth)}: ${syncReplyHeight.toFixed(2)} vs ${syncReserved.toFixed(2)}`,
+                ).toBeLessThanOrEqual(1);
+
+                /* Let ResizeObserver deliver `contentBoxSize` and prove the synchronous
+                   solve already picked the exact settled width and height. */
+                await nextFrame();
+                await nextFrame();
+                expect(table.style.width, `settled width ${String(containerWidth)}`).toBe(
+                    syncStyleWidth,
+                );
+                expect(
+                    Math.abs(reply.getBoundingClientRect().height - syncReplyHeight),
+                    `settled height ${String(containerWidth)}`,
+                ).toBeLessThanOrEqual(0.5);
+            } finally {
+                view.destroy();
+            }
+        }
+});

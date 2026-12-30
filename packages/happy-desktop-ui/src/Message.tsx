@@ -1754,9 +1754,14 @@ function messageListKeyReach(event: KeyboardEvent, element: HTMLElement): number
 }
 /** The padding/border-free viewport is a content box, so its resolved CSS width
  * is its content width, without the native bar's lane. Unlike clientWidth, this
- * retains flex layout's fractions without including ancestor zoom or transforms. */
+ * retains flex layout's fractions without including ancestor zoom or transforms.
+ * Snap to the 1/64px layout quantum so `getComputedStyle`'s shorter decimal
+ * serialization agrees with ResizeObserver's `contentRect.width`. */
 function messageListViewportWidth(element: HTMLElement): number {
-    return Number.parseFloat(element.ownerDocument.defaultView!.getComputedStyle(element).width);
+    const width = Number.parseFloat(
+        element.ownerDocument.defaultView!.getComputedStyle(element).width,
+    );
+    return Number.isFinite(width) ? Math.round(width * 64) / 64 : width;
 }
 /**
  * How far the scrollport is zoomed: its painted width over its layout width,

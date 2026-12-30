@@ -495,6 +495,16 @@ type MarkdownInlineItem = RichInlineItem & {
     math?: MathInlineBox;
     /** Inline code a table cell keeps on one line, which floors its column. */
     keepsLine?: true;
+    /** True when a non-whitespace break opportunity precedes this item (such as
+     * after a trimmed hyphen or slash), so `markdownTableCellExtent` ends the
+     * preceding word before measuring it. */
+    breaksBefore?: true;
+    /** Last visible text of a `keepsLine` item after any attached continuations,
+     * used to test break opportunities with a following `keepsLine` item. */
+    tailText?: string;
+    /** Preserved trailing space width inside a `keepsLine` code span, charged
+     * when non-whitespace continues on the same line without a break. */
+    trailingSpaceWidth?: number;
 };
 /** Stand-in glyph for a formula item; its own advance is subtracted again. */
 const MATH_PLACEHOLDER = "x";
@@ -633,30 +643,203 @@ function markdownInlineCodeItems(
     items.push({ extraWidth: INLINE_CODE_PADDING, font, text: graphemes.at(-1)! });
     return items;
 }
+/** Breaking ASCII whitespace (excludes NBSP `\u00a0` and narrow NBSP `\u202f`). */
+const BREAKING_SPACE_START = /^[ \t\n\r\f]/u;
+const BREAKING_SPACE_END = /[ \t\n\r\f]$/u;
+const TRAILING_NON_BREAKING_WORD = /[^ \t\n\r\f]+$/u;
+const LEADING_NON_BREAKING_WORD = /^[^ \t\n\r\f]+/u;
+function firstGrapheme(text: string): string | undefined {
+    for (const part of GRAPHEME_SEGMENTER.segment(text)) return part.segment;
+    return undefined;
+}
+function lastGrapheme(text: string): string | undefined {
+    let last: string | undefined;
+    for (const part of GRAPHEME_SEGMENTER.segment(text)) last = part.segment;
+    return last;
+}
+type KeepsLinePrefixResult = {
+    readonly attached: number;
+    readonly breaksBefore: boolean;
+    readonly merged: boolean;
+};
+/** Pretext may break on either side of a `break: "never"` item, while a
+ * `.happy-message__table-code-line` span is `display: inline; white-space: nowrap`
+ * and stays attached to non-breaking text (or an adjacent `keepsLine` code span)
+ * that precedes it without breaking whitespace (such as `(` in `(\`EPC2305\`)`).
+ * Absorb that trailing non-breaking prefix while the combined token still fits
+ * the measure, preserving break opportunities across hyphens, slashes, CJK, and
+ * styling boundaries. */
+function markdownKeepsLinePrefixAttach(
+    items: MarkdownInlineItem[],
+    codeWidth: number,
+    codeText: string,
+    cache: MessageTextLayoutCache,
+    measure: number,
+    leadingSpacePreserved = false,
+): KeepsLinePrefixResult {
+    if (codeText.length === 0 || (!leadingSpacePreserved && BREAKING_SPACE_START.test(codeText)))
+        return { attached: 0, breaksBefore: false, merged: false };
+    let probe = leadingSpacePreserved ? "x" : (firstGrapheme(codeText) ?? "x");
+    let attached = 0;
+    let breaksBefore = false;
+    while (items.length > 0) {
+        const previous = items.at(-1)!;
+        if (previous.break === "never") {
+            if (previous.keepsLine !== true) break;
+            const tail = previous.tailText ?? previous.text;
+            if (tail.length === 0 || BREAKING_SPACE_END.test(tail)) break;
+            const trailingWord = TRAILING_NON_BREAKING_WORD.exec(tail)?.[0];
+            if (trailingWord === undefined) break;
+            const leftContext =
+                previous.tailText !== undefined &&
+                trailingWord.length === tail.length &&
+                previous.text.length > 0 &&
+                !BREAKING_SPACE_END.test(previous.text)
+                    ? (lastGrapheme(previous.text) ?? "")
+                    : "";
+            const prepared = preparedTextSegments(
+                `${leftContext}${trailingWord}${probe}`,
+                previous.font,
+                cache,
+            );
+            const lastSegment = prepared.segments.at(-1);
+            if (
+                lastSegment === undefined ||
+                lastSegment === probe ||
+                !lastSegment.endsWith(probe)
+            ) {
+                if (lastSegment === probe) breaksBefore = true;
+                break;
+            }
+            const trailingSpace = previous.trailingSpaceWidth ?? 0;
+            const previousWidth =
+                naturalTextWidth(previous.text, previous.font, cache) + (previous.extraWidth ?? 0);
+            if (previousWidth + trailingSpace + attached + codeWidth > measure) break;
+            previous.extraWidth = (previous.extraWidth ?? 0) + trailingSpace + attached + codeWidth;
+            if (trailingSpace > 0) previous.trailingSpaceWidth = undefined;
+            previous.tailText = codeText;
+            return { attached: 0, breaksBefore: false, merged: true };
+        }
+        if (previous.text.length === 0 || BREAKING_SPACE_END.test(previous.text)) break;
+        const trailingWord = TRAILING_NON_BREAKING_WORD.exec(previous.text)?.[0];
+        if (trailingWord === undefined) break;
+        /* When `trailingWord` starts this item, include one character of left
+           context from the preceding item so dashes like `*x*–\`val\`` keep the
+           break opportunity UAX #14 grants after an interior dash. */
+        let leftContext = "";
+        if (trailingWord.length === previous.text.length && items.length >= 2) {
+            const before = items[items.length - 2]!;
+            if (before.math === undefined) {
+                const beforeText =
+                    before.keepsLine === true ? (before.tailText ?? before.text) : before.text;
+                if (beforeText.length > 0 && !BREAKING_SPACE_END.test(beforeText))
+                    leftContext = lastGrapheme(beforeText) ?? "";
+            }
+        }
+        const prepared = preparedTextSegments(
+            `${leftContext}${trailingWord}${probe}`,
+            previous.font,
+            cache,
+        );
+        const lastSegment = prepared.segments.at(-1);
+        if (lastSegment === undefined || lastSegment === probe || !lastSegment.endsWith(probe)) {
+            if (lastSegment === probe) breaksBefore = true;
+            break;
+        }
+        let suffix = lastSegment.slice(0, -probe.length);
+        if (
+            leftContext.length > 0 &&
+            suffix.startsWith(leftContext) &&
+            suffix.length === leftContext.length + trailingWord.length
+        )
+            suffix = trailingWord;
+        if (suffix.length === 0 || !previous.text.endsWith(suffix)) break;
+        const remaining = previous.text.slice(0, -suffix.length);
+        /* `naturalTextWidth` uses `white-space: normal`, which strips trailing
+           spaces; measure `suffix` directly when `remaining` ends with a space
+           so non-chunked items (images, long code) do not double-count it. */
+        const pieceWidth =
+            remaining.length === 0
+                ? naturalTextWidth(previous.text, previous.font, cache) + (previous.extraWidth ?? 0)
+                : BREAKING_SPACE_END.test(remaining)
+                  ? naturalTextWidth(suffix, previous.font, cache)
+                  : naturalTextWidth(previous.text, previous.font, cache) -
+                    naturalTextWidth(remaining, previous.font, cache);
+        if (codeWidth + attached + pieceWidth > measure) break;
+        attached += pieceWidth;
+        if (remaining.length === 0) {
+            items.pop();
+            probe = firstGrapheme(suffix) ?? probe;
+        } else {
+            previous.text = remaining;
+            if (!BREAKING_SPACE_END.test(remaining)) breaksBefore = true;
+            break;
+        }
+    }
+    return { attached, breaksBefore, merged: false };
+}
+type AtomicContinuationResult = {
+    readonly text: string;
+    readonly breaksBefore: boolean;
+};
 /** Pretext may break on either side of an atomic item, whatever touches it,
  * as the browser does at a footnote reference's `inline-flex` box. It keeps a
  * formula's or a nowrap code span's `,` or `'s` on its line, though: charge
- * text that continues one without a space to it, while the two fit a line;
- * past that, CSS wraps at the boundary too. */
+ * the non-breaking prefix of text that continues one without whitespace to it,
+ * while the two fit a line; past that, CSS wraps at the boundary too. */
 function markdownAtomicContinuationAttach(
     items: MarkdownInlineItem[],
     text: string,
     font: string,
     cache: MessageTextLayoutCache,
     measure: number,
-): string {
+): AtomicContinuationResult {
     const previous = items.at(-1);
-    if (previous?.math === undefined && previous?.keepsLine !== true) return text;
-    const token = /^\S+/u.exec(text)?.[0];
-    if (token === undefined) return text;
-    const width = naturalTextWidth(token, font, cache);
+    if (previous?.math === undefined && previous?.keepsLine !== true)
+        return { text, breaksBefore: false };
+    if (BREAKING_SPACE_START.test(text)) return { text, breaksBefore: false };
+    const token = LEADING_NON_BREAKING_WORD.exec(text)?.[0];
+    if (token === undefined) return { text, breaksBefore: false };
+    /* Stop at the first UAX #14 break opportunity inside `token`, so CJK prose
+       (`）文字说明`) or hyphenated suffixes (`)-th`) still wrap where the
+       browser wraps instead of inflating the atomic item. */
+    const tail = previous.keepsLine === true ? (previous.tailText ?? previous.text) : "x";
+    const probe =
+        tail.length > 0 && !BREAKING_SPACE_END.test(tail) ? (lastGrapheme(tail) ?? "x") : "x";
+    const prepared = preparedTextSegments(`${probe}${token}`, font, cache);
+    const firstSegment = prepared.segments[0];
+    if (firstSegment === undefined || firstSegment === probe || !firstSegment.startsWith(probe)) {
+        /* Even when a break is allowed before `token` (e.g. CJK `文字说明`),
+           a trailing space inside `keepsLine` code still paints when the two
+           stay on the same line. */
+        if (firstSegment === probe && (previous.trailingSpaceWidth ?? 0) > 0) {
+            previous.extraWidth = (previous.extraWidth ?? 0) + previous.trailingSpaceWidth!;
+            previous.trailingSpaceWidth = undefined;
+        }
+        return { text, breaksBefore: firstSegment === probe };
+    }
+    const attached = firstSegment.slice(probe.length);
+    if (attached.length === 0 || !text.startsWith(attached)) return { text, breaksBefore: false };
+    const rawWidth = naturalTextWidth(attached, font, cache);
+    const trailingSpace = previous.trailingSpaceWidth ?? 0;
+    const width =
+        trailingSpace +
+        (attached.length === text.length && !WEBKIT_INLINE_SLICE && !GECKO_INLINE_SLICE
+            ? Math.ceil(rawWidth * 64) / 64
+            : rawWidth);
     if (
         naturalTextWidth(previous.text, previous.font, cache) + (previous.extraWidth ?? 0) + width >
         measure
     )
-        return text;
+        return { text, breaksBefore: false };
     previous.extraWidth = (previous.extraWidth ?? 0) + width;
-    return text.slice(token.length);
+    if (trailingSpace > 0) previous.trailingSpaceWidth = undefined;
+    if (previous.keepsLine === true) previous.tailText = attached;
+    const remainder = text.slice(attached.length);
+    return {
+        text: remainder,
+        breaksBefore: remainder.length > 0 && !BREAKING_SPACE_START.test(remainder),
+    };
 }
 /** Preserve the last token as an attachment/rounding boundary, while preparing
  * the rest of a same-font text node together. Trailing whitespace stays its own
@@ -694,8 +877,16 @@ function markdownInlineItemsAppend(
     const current = () => runs[runs.length - 1]!;
     if (node.type === "text") {
         const font = markdownInlineFont(style);
-        const text = markdownAtomicContinuationAttach(current(), node.value, font, cache, measure);
+        const continuation = markdownAtomicContinuationAttach(
+            current(),
+            node.value,
+            font,
+            cache,
+            measure,
+        );
+        const text = continuation.text;
         if (text.length === 0) return;
+        let breaksBefore = continuation.breaksBefore;
         /* Blink rounds each shaped inline text run upward to 1/64px before
            the next run starts, and a right-to-left stretch is its own run.
            Keep that advance at the run boundary, rather than rounding the
@@ -704,8 +895,15 @@ function markdownInlineItemsAppend(
         const blink = !WEBKIT_INLINE_SLICE && !GECKO_INLINE_SLICE;
         for (const run of blink ? markdownBidiRuns(text) : [text]) {
             const itemStart = current().length;
-            for (const token of atomic ? [run] : markdownTextChunks(run))
-                current().push({ break: atomic ? "never" : undefined, font, text: token });
+            for (const token of atomic ? [run] : markdownTextChunks(run)) {
+                current().push({
+                    break: atomic ? "never" : undefined,
+                    ...(breaksBefore ? { breaksBefore: true as const } : {}),
+                    font,
+                    text: token,
+                });
+                breaksBefore = false;
+            }
             if (!blink) continue;
             /* A run's closing space is its own item; the run's word before it
                carries the rounding, since a space that ends a line hangs. */
@@ -726,13 +924,62 @@ function markdownInlineItemsAppend(
         const text = node.value.replace(/\r?\n|\r/gu, " ");
         const font = INLINE_CODE_FONT;
         if (tableCell && markdownTableCodeLineKeeps(node.value, cache)) {
-            current().push({
-                break: "never",
-                extraWidth: INLINE_CODE_PADDING * 2,
-                font,
-                keepsLine: true,
-                text,
-            });
+            let keepsText = text;
+            let leadingSpaceWidth = 0;
+            let leadingSpacePreserved = false;
+            if (BREAKING_SPACE_START.test(text)) {
+                const previous = current().at(-1);
+                const prevText =
+                    previous === undefined
+                        ? ""
+                        : previous.keepsLine === true
+                          ? (previous.tailText ?? previous.text)
+                          : previous.text;
+                if (prevText.length > 0 && !BREAKING_SPACE_END.test(prevText)) {
+                    leadingSpaceWidth = measureNaturalWidth(
+                        preparedTextSegments(" ", font, cache, "pre-wrap"),
+                    );
+                    leadingSpacePreserved = true;
+                }
+                const trimmed = text.replace(/^[ \t\n\r\f]+/u, "");
+                if (trimmed.length > 0) keepsText = trimmed;
+            }
+            let trailingSpaceWidth = 0;
+            if (keepsText.trim().length > 0 && BREAKING_SPACE_END.test(keepsText)) {
+                trailingSpaceWidth = measureNaturalWidth(
+                    preparedTextSegments(" ", font, cache, "pre-wrap"),
+                );
+                keepsText = keepsText.replace(/[ \t\n\r\f]+$/u, "");
+            }
+            const width = naturalTextWidth(keepsText, font, cache);
+            /* The code span's text is its own shaped run, rounded like any other. */
+            const rounding =
+                !WEBKIT_INLINE_SLICE && !GECKO_INLINE_SLICE
+                    ? Math.ceil(width * 64) / 64 - width
+                    : 0;
+            const codeExtraWidth = INLINE_CODE_PADDING * 2 + rounding + leadingSpaceWidth;
+            const prefix = markdownKeepsLinePrefixAttach(
+                current(),
+                width + codeExtraWidth,
+                keepsText,
+                cache,
+                measure,
+                leadingSpacePreserved,
+            );
+            if (prefix.merged) {
+                if (trailingSpaceWidth > 0)
+                    current().at(-1)!.trailingSpaceWidth = trailingSpaceWidth;
+            } else {
+                current().push({
+                    break: "never",
+                    ...(prefix.breaksBefore ? { breaksBefore: true as const } : {}),
+                    extraWidth: codeExtraWidth + prefix.attached,
+                    font,
+                    keepsLine: true,
+                    text: keepsText,
+                    ...(trailingSpaceWidth > 0 ? { trailingSpaceWidth } : {}),
+                });
+            }
             return;
         }
         const items = markdownInlineCodeItems(text, font, measure, cache);
@@ -1933,10 +2180,10 @@ function markdownTableCellExtent(
             wordItem = undefined;
         };
         for (const item of items) {
-            if (/^\s/u.test(item.text)) wordEnd();
+            if (item.breaksBefore || BREAKING_SPACE_START.test(item.text)) wordEnd();
             if (item.break === "never") {
                 if (item.keepsLine) wordKeeps = true;
-                if (item.text.trim().length > 0)
+                if (item.text.trim().length > 0 || (item.keepsLine && (item.extraWidth ?? 0) > 0))
                     wordAdd(
                         item,
                         naturalTextWidth(item.text, item.font, cache) +
@@ -1959,7 +2206,7 @@ function markdownTableCellExtent(
                 }
                 word += item.extraWidth ?? 0;
             }
-            if (/\s$/u.test(item.text)) wordEnd();
+            if (BREAKING_SPACE_END.test(item.text)) wordEnd();
         }
         wordEnd();
     }
