@@ -665,7 +665,8 @@ function QuestTreeList(props: {
     const pendingFocus = useRef<string | undefined>(undefined);
     /** Focus is on a row or inside one, so a row that goes hands it on. */
     const focusInside = useRef(false);
-    const ownActAt = useRef(Number.NEGATIVE_INFINITY);
+    /** Runs while a change of the rows still counts as the reader's own act. */
+    const ownActing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const settled = useRef<{
         rows: readonly QuestTreeRow[];
         filter: QuestTreeFilter;
@@ -714,7 +715,10 @@ function QuestTreeList(props: {
     const drawn = [...inSight].sort((left, right) => left - right);
 
     const ownAct = (): void => {
-        ownActAt.current = performance.now();
+        clearTimeout(ownActing.current);
+        ownActing.current = setTimeout(() => {
+            ownActing.current = undefined;
+        }, OWN_ACT_MS);
     };
     const rowElement = (key: string): HTMLElement | undefined =>
         [...(list.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [])].find(
@@ -769,6 +773,8 @@ function QuestTreeList(props: {
             port.removeEventListener("scroll", read);
             observer.disconnect();
             scroller.current = null;
+            clearTimeout(ownActing.current);
+            ownActing.current = undefined;
         };
     }, []);
     const listAttach = useCallback((element: HTMLDivElement | null) => {
@@ -815,7 +821,7 @@ function QuestTreeList(props: {
             port.scrollTop = 0;
             return;
         }
-        if (performance.now() - ownActAt.current < OWN_ACT_MS || scrolled.current === 0) return;
+        if (ownActing.current !== undefined || scrolled.current === 0) return;
         // Someone else changed the rows: the one the reader is on, or the first
         // on screen, stays exactly where it is.
         const top = scrolled.current - headHeight;
