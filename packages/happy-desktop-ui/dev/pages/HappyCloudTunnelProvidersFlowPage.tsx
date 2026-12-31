@@ -23,6 +23,8 @@ const tunnels: readonly HappyAgentTunnelRow[] = [
         id: "t1",
         name: "Home server",
         status: "online",
+        hostname: "mini.lan",
+        addedBy: "Ada Park",
         allow: ["127.0.0.1", "::1", "localhost"],
         manage: true,
         use: true,
@@ -51,6 +53,8 @@ const tunnels: readonly HappyAgentTunnelRow[] = [
         id: "t3",
         name: "Office network",
         status: "online",
+        // The server doesn't name who added it.
+        hostname: "gateway-01.office.example.com",
         allow: ["10.0.0.0/8:443"],
         manage: true,
         use: true,
@@ -60,6 +64,8 @@ const tunnels: readonly HappyAgentTunnelRow[] = [
         id: "t2",
         name: "Lab",
         status: "offline",
+        hostname: "bench-02.lan",
+        addedBy: "Sam Rivera",
         lastSeen: "Last seen 3 h ago",
         allow: ["10.20.0.0/16"],
         manage: false,
@@ -432,7 +438,7 @@ export function HappyCloudTunnelProvidersFlowPage() {
                 {...editing}
                 detail="somebody else changed it before it was saved"
                 endpointModels={listed}
-                error="This provider was changed meanwhile; load it again and retry."
+                error="This provider has changed since you opened it, so nothing was saved. What you typed is still here, and saving now replaces what is stored."
                 number="21"
                 screen="21-edit-conflict"
             />
@@ -460,6 +466,23 @@ export function HappyCloudTunnelProvidersFlowPage() {
                     },
                 }}
                 values={blank}
+            />
+            <Screen
+                {...editing}
+                detail="somebody else moved it to a tunnel before it was saved"
+                error="This provider was moved to the endpoint Ollama on the tunnel Home server after you opened it, so nothing was saved. What you typed is still here, and saving now replaces that."
+                number="23"
+                screen="23-edit-moved"
+                // Its form was opened at this address: press "Public address" to see it as left.
+                values={{ ...values, baseUrl: "https://llm.example.com/v1" }}
+            />
+            <Screen
+                detail="a new team provider whose ID is taken"
+                error="The ID home-ollama is already taken, so nothing was saved. Choose another ID."
+                number="24"
+                scope="team"
+                screen="24-id-taken"
+                values={{ ...publicValues, providerId: "home-ollama" }}
             />
         </ComponentPage>
     );
