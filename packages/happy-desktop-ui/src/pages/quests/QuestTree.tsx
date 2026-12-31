@@ -105,8 +105,6 @@ const DRAG_THRESHOLD = 4;
 /** How near the scrollport's edge a drag scrolls it, and how fast at most. */
 const EDGE_ZONE = 48;
 const EDGE_SPEED = 14;
-/** How long after the reader's own act a change of the rows is theirs. */
-const OWN_ACT_MS = 250;
 /** The rows' own height until the list has been measured, for a fixture's first frame. */
 const VIEWPORT_FIRST = 640;
 /** Rows drawn beyond each edge of what is in sight. */
@@ -613,6 +611,14 @@ interface QuestDragging {
     readonly offset: number;
 }
 
+/** A drag that ended, until the rows say what came of it. */
+interface QuestDropped {
+    readonly key: string;
+    /** The rows as they stood with it in its new place, so they differ by what others did alone. */
+    readonly placed?: readonly QuestTreeRow[];
+    readonly after?: string | null;
+}
+
 /** The rows in sight: the first of them, and how many fit. */
 interface QuestSight {
     readonly first: number;
@@ -665,13 +671,18 @@ function QuestTreeList(props: {
     const pendingFocus = useRef<string | undefined>(undefined);
     /** Focus is on a row or inside one, so a row that goes hands it on. */
     const focusInside = useRef(false);
-    /** Runs while a change of the rows still counts as the reader's own act. */
-    const ownActing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    /** The commit that comes next is what the reader's own act made of the rows. */
+    const ownActing = useRef(false);
+    const dropped = useRef<QuestDropped | undefined>(undefined);
+    /** Where each row was seen as the reader last acted, some of them on their way. */
+    const stood = useRef<ReadonlyMap<string, number> | undefined>(undefined);
     const settled = useRef<{
         rows: readonly QuestTreeRow[];
         filter: QuestTreeFilter;
         openId: string | null;
-    }>({ rows: props.rows, filter: props.filter, openId: props.openId });
+        /** The rows drawn, in order, and where each was going. */
+        drawn: ReadonlyMap<string, number>;
+    }>({ rows: props.rows, filter: props.filter, openId: props.openId, drawn: new Map() });
 
     // A field someone gives its first value may ask for a lane of its own, which
     // moves the others: it waits while the pointer is over the rows.
@@ -714,11 +725,21 @@ function QuestTreeList(props: {
         if (index >= 0) inSight.add(index);
     const drawn = [...inSight].sort((left, right) => left - right);
 
-    const ownAct = (): void => {
-        clearTimeout(ownActing.current);
-        ownActing.current = setTimeout(() => {
-            ownActing.current = undefined;
-        }, OWN_ACT_MS);
+    /**
+     * What the reader does moves the rows as they meant it. The store answers at
+     * once and React commits before this microtask, so what comes later, however
+     * soon, is somebody else's.
+     */
+    const ownAct = (act?: () => void): void => {
+        ownActing.current = true;
+        if (act) {
+            stood.current = rowsStand(list.current, settled.current.drawn);
+            act();
+        }
+        queueMicrotask(() => {
+            ownActing.current = false;
+            stood.current = undefined;
+        });
     };
     const rowElement = (key: string): HTMLElement | undefined =>
         [...(list.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [])].find(
@@ -773,8 +794,6 @@ function QuestTreeList(props: {
             port.removeEventListener("scroll", read);
             observer.disconnect();
             scroller.current = null;
-            clearTimeout(ownActing.current);
-            ownActing.current = undefined;
         };
     }, []);
     const listAttach = useCallback((element: HTMLDivElement | null) => {
@@ -786,6 +805,41 @@ function QuestTreeList(props: {
         observer.observe(element);
         return () => observer.disconnect();
     }, []);
+    /** Scrolls by what others did to the rows, and answers how far. */
+    const othersScroll = (
+        port: HTMLDivElement,
+        before: readonly QuestTreeRow[],
+        drop: QuestDropped | undefined,
+    ): number => {
+        // What others did during a drag comes with its end, so that is told apart below.
+        if (!drop && (ownActing.current || scrolled.current === 0)) return 0;
+        // Someone else changed the rows: the one the reader is on, or the first
+        // on screen, stays exactly where it is.
+        const was = drop?.placed ?? before;
+        const top = scrolled.current - headHeight;
+        const from = Math.max(0, Math.floor(top / QUEST_ROW_PITCH));
+        const to = Math.ceil((top + port.clientHeight) / QUEST_ROW_PITCH);
+        const seen = was.slice(from, to);
+        const now = new Map(props.rows.map((row, index) => [row.key, index]));
+        // One dropped after a row that is gone lands somewhere else.
+        const lands =
+            typeof drop?.after !== "string" ||
+            props.rows.some((row) => isNode(row) && row.node.id === drop.after);
+        const kept = drop ? (lands ? drop.key : undefined) : focusInside.current && activeKey;
+        const anchor =
+            seen.find((row) => row.key === kept && now.has(row.key)) ??
+            seen.find((row) => row.key !== drop?.key && now.has(row.key));
+        const place = anchor && now.get(anchor.key);
+        if (!anchor || place === undefined) return 0;
+        const shift = (place - was.indexOf(anchor)) * QUEST_ROW_PITCH;
+        if (shift === 0) return 0;
+        // Fewer rows can have ended the scrolling short of where it was.
+        const most = port.scrollHeight - port.clientHeight;
+        const start = scrolled.current > most ? scrolled.current : port.scrollTop;
+        port.scrollTop = start + shift;
+        scrolled.current = port.scrollTop;
+        return scrolled.current - start;
+    };
     // eslint-disable-next-line happy-react/no-layout-effect -- rows placed by offset are outside the browser's own scroll anchoring: what the reader is on is held by correcting the live scroll position in the commit that moves it, and focus a removed row held passes to its neighbour
     useLayoutEffect(() => {
         const port = scroller.current;
@@ -794,7 +848,16 @@ function QuestTreeList(props: {
             rows: props.rows,
             filter: props.filter,
             openId: props.openId,
+            drawn: new Map(
+                drawn.flatMap((index) => {
+                    const row = rows[index];
+                    return row ? [[row.key, index * QUEST_ROW_PITCH] as const] : [];
+                }),
+            ),
         };
+        const places = settled.current.drawn;
+        const seenAt = stood.current ?? before.drawn;
+        stood.current = undefined;
         if (!port) return;
         // A window opened by its address, over a page no row of which had been
         // used, has nothing to give the focus back to: its row takes it.
@@ -815,30 +878,29 @@ function QuestTreeList(props: {
             if (next) next.focus({ preventScroll: true });
             else pendingFocus.current = activeKey;
         }
-        if (dragging || before.rows === props.rows) return;
+        if (dragging) {
+            rowsCarry(list.current, places, seenAt, 0);
+            return;
+        }
+        const drop = dropped.current;
+        dropped.current = undefined;
+        if (drop) {
+            // Its last place was written past React, which may take it for the next one.
+            const index = indexOf(drop.key);
+            const slot = rowElement(drop.key)?.parentElement;
+            if (slot && index >= 0) slot.style.transform = rowTranslate(index * QUEST_ROW_PITCH);
+        }
+        if (before.rows === props.rows) {
+            if (drop) rowsCarry(list.current, places, seenAt, 0);
+            return;
+        }
         if (before.filter !== props.filter) {
             listHold(list.current);
             port.scrollTop = 0;
             return;
         }
-        if (ownActing.current !== undefined || scrolled.current === 0) return;
-        // Someone else changed the rows: the one the reader is on, or the first
-        // on screen, stays exactly where it is.
-        const top = scrolled.current - headHeight;
-        const from = Math.max(0, Math.floor(top / QUEST_ROW_PITCH));
-        const to = Math.ceil((top + port.clientHeight) / QUEST_ROW_PITCH);
-        const seen = before.rows.slice(from, to);
-        const places = new Map(props.rows.map((row, index) => [row.key, index]));
-        const anchor =
-            (focusInside.current ? seen.find((row) => row.key === activeKey) : undefined) ??
-            seen.find((row) => places.has(row.key));
-        const now = anchor && places.get(anchor.key);
-        if (!anchor || now === undefined) return;
-        const shift = (now - before.rows.indexOf(anchor)) * QUEST_ROW_PITCH;
-        if (shift === 0) return;
-        listHold(list.current);
-        port.scrollTop += shift;
-        scrolled.current = port.scrollTop;
+        const by = othersScroll(port, before.rows, drop);
+        rowsCarry(list.current, places, seenAt, by);
     });
 
     /* ---- Dragging --------------------------------------------------------- */
@@ -854,9 +916,15 @@ function QuestTreeList(props: {
         const held = dragStop();
         if (!held?.drag) return;
         const { drag, slot } = held;
-        ownAct();
+        stood.current = rowsStand(list.current, settled.current.drawn);
         const at = drag.rows.indexOf(drag.row);
+        dropped.current = { key: drag.row.key };
         if (keep && slot && slot.index !== at) {
+            dropped.current = {
+                key: drag.row.key,
+                placed: questDragRows(drag, slot),
+                after: slot.after,
+            };
             if (slot.opens !== undefined) actions.nodeFoldUpdate(slot.opens, true);
             actions.nodeMove(drag.row.node.id, {
                 ...(slot.missionId === undefined ? {} : { missionId: slot.missionId }),
@@ -865,10 +933,6 @@ function QuestTreeList(props: {
         }
         actions.rowsHoldUpdate(false);
         setDragging(undefined);
-        const slotElement = rowElement(drag.row.key)?.parentElement;
-        // Its last place was written past React, which must not take it for the next one.
-        if (slotElement && !(keep && slot && slot.index !== at))
-            slotElement.style.transform = rowTranslate(at * QUEST_ROW_PITCH);
     };
     const dragTo = (): void => {
         const held = press.current;
@@ -879,6 +943,7 @@ function QuestTreeList(props: {
         const slot = questDropNearest(held.drag.slots, Math.round(held.offset / QUEST_ROW_PITCH));
         if (slot && slot !== held.slot) {
             held.slot = slot;
+            stood.current = rowsStand(list.current, settled.current.drawn);
             setDragging({ drag: held.drag, slot, offset: held.offset });
         }
         const element = rowElement(held.key)?.parentElement;
@@ -975,8 +1040,7 @@ function QuestTreeList(props: {
         };
         if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
             event.preventDefault();
-            ownAct();
-            actions.nodeStep(node.id, event.key === "ArrowUp" ? -1 : 1);
+            ownAct(() => actions.nodeStep(node.id, event.key === "ArrowUp" ? -1 : 1));
             setMoved(node.id);
             return;
         }
@@ -1005,15 +1069,13 @@ function QuestTreeList(props: {
             case "ArrowRight":
                 event.preventDefault();
                 if (!row.expandable) return;
-                ownAct();
                 if (row.open) step(1);
-                else actions.nodeFoldUpdate(node.id, true);
+                else ownAct(() => actions.nodeFoldUpdate(node.id, true));
                 return;
             case "ArrowLeft":
                 event.preventDefault();
-                ownAct();
                 if (row.expandable && row.open) {
-                    actions.nodeFoldUpdate(node.id, false);
+                    ownAct(() => actions.nodeFoldUpdate(node.id, false));
                     return;
                 }
                 for (let at = index - 1; at >= 0; at -= 1) {
@@ -1108,6 +1170,7 @@ function QuestTreeList(props: {
                             focusInside.current = event.currentTarget.contains(event.relatedTarget);
                     }}
                     onClick={(event) => {
+                        // What was clicked has acted already.
                         ownAct();
                         if (suppressClick.current) {
                             suppressClick.current = false;
@@ -1134,7 +1197,6 @@ function QuestTreeList(props: {
                         )
                             return;
                         event.preventDefault();
-                        ownAct();
                         const box = element.getBoundingClientRect();
                         // The menu key says no place of its own: the menu opens at the row.
                         handlers.menu(
@@ -1244,7 +1306,73 @@ function QuestTreeList(props: {
     );
 }
 
-/** Lets the rows take their next places at once, for a change the reader did not make. */
+const rowSlots = (list: HTMLElement): readonly HTMLElement[] => [
+    ...list.querySelectorAll<HTMLElement>(".happy-quest-tree__slot"),
+];
+const slotSeen = (slot: HTMLElement): number =>
+    new DOMMatrixReadOnly(getComputedStyle(slot).transform).m42;
+
+/** Where each of the drawn rows is seen now, which on its way is not where it goes. */
+function rowsStand(
+    list: HTMLElement | null,
+    drawn: ReadonlyMap<string, number>,
+): ReadonlyMap<string, number> {
+    const slots = list ? rowSlots(list) : [];
+    return new Map(
+        [...drawn.keys()].flatMap((key, at) => {
+            const slot = slots[at];
+            return slot ? [[key, slotSeen(slot)] as const] : [];
+        }),
+    );
+}
+
+/**
+ * Has each row glide on from where it was seen, `by` further as the list was
+ * scrolled by that much, so that one nobody moved stays where it is on screen.
+ * Without a scroll only rows that changed their order need it: React takes some
+ * of those out and puts them back, and what comes back has no glide of its own.
+ */
+function rowsCarry(
+    list: HTMLElement | null,
+    places: ReadonlyMap<string, number>,
+    before: ReadonlyMap<string, number>,
+    by: number,
+): void {
+    if (!list) return;
+    let last = Number.NEGATIVE_INFINITY;
+    const order = new Map([...before.keys()].map((key, at) => [key, at]));
+    const reordered = [...places.keys()].some((key) => {
+        const at = order.get(key);
+        if (at === undefined) return false;
+        if (at < last) return true;
+        last = at;
+        return false;
+    });
+    if (by === 0 && !reordered) return;
+    const slots = rowSlots(list);
+    const carried = [...places].flatMap(([key, place], at) => {
+        const slot = slots[at];
+        const stood = before.get(key);
+        // The row held goes with the pointer.
+        if (!slot || stood === undefined || slot.dataset.held !== undefined) return [];
+        const now = slotSeen(slot);
+        // Put back, it stands at its place at once; on its way, it may just pass there.
+        const back = reordered && Math.abs(now - place) < 0.01 && Math.abs(stood - place) > 0.01;
+        return by === 0 && !back ? [] : [{ slot, place, from: (back ? stood : now) + by }];
+    });
+    for (const { slot, from } of carried) {
+        slot.style.transition = "none";
+        slot.style.transform = rowTranslate(from);
+    }
+    // They stand there before they are let go.
+    list.getBoundingClientRect();
+    for (const { slot, place } of carried) {
+        slot.style.transition = "";
+        slot.style.transform = rowTranslate(place);
+    }
+}
+
+/** Lets the rows take their next places at once, for the rows of another filter. */
 function listHold(list: HTMLElement | null): void {
     if (!list) return;
     list.dataset.still = "";
@@ -1261,7 +1389,7 @@ function QuestCreateRow(props: {
     depth: number;
     creating: QuestCreating | null;
     actions: QuestTreeActions;
-    onAct: () => void;
+    onAct: (act: () => void) => void;
 }) {
     const { actions, creating, kind } = props;
     // Named again after each one made, so its field is brought back into sight.
@@ -1286,20 +1414,18 @@ function QuestCreateRow(props: {
                 kind={kind}
                 label={t().quests.action.create({ kind })}
                 onCancel={() => {
-                    props.onAct();
-                    actions.createClose();
+                    props.onAct(actions.createClose);
                 }}
                 onLines={(lines) => {
-                    props.onAct();
-                    actions.createLinesSubmit([
-                        ...(creating?.text.trim() ? [creating.text] : []),
-                        ...lines,
-                    ]);
+                    props.onAct(() =>
+                        actions.createLinesSubmit([
+                            ...(creating?.text.trim() ? [creating.text] : []),
+                            ...lines,
+                        ]),
+                    );
                 }}
                 onSubmit={() => {
-                    props.onAct();
-                    if (creating?.text.trim()) actions.createSubmit();
-                    else actions.createClose();
+                    props.onAct(creating?.text.trim() ? actions.createSubmit : actions.createClose);
                 }}
                 onText={actions.createTextUpdate}
                 text={creating?.text ?? ""}
