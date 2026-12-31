@@ -1,6 +1,7 @@
-import { useContext, useState } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import type { ComposerMessageQuote } from "happy-desktop-state";
 import { Button } from "./Button";
+import { composerDraftParse, type ComposerDraft, type ComposerLinksHome } from "./composerDraft";
 import { QuoteSourcesContext } from "./quoteSources";
 import { Octicon } from "./vectorIcons/VectorIcon";
 import { t } from "happy-desktop-i18n";
@@ -11,10 +12,35 @@ export type ComposerQuoteRowsProps = {
     onEdit?: (quoteId: string, rect: DOMRect) => void;
     onRemove?: (quoteId: string) => void;
     readOnly?: boolean;
+    /** The server the draft is written on, whose links read as chips in a reply. */
+    linksHome?: ComposerLinksHome | undefined;
 };
 
 /** How much of a fourth row shows under three, saying the strip scrolls to more. */
 const NEXT_ROW_SLIVER = 16;
+
+const spacesCollapsed = (text: string): string => text.replace(/\s+/gu, " ");
+
+/** A reply on one line, each link in it to something on this server a chip. */
+function replyParts({ text, tags }: ComposerDraft): readonly ReactNode[] {
+    const parts: ReactNode[] = [];
+    let at = 0;
+    for (const tag of tags) {
+        parts.push(
+            spacesCollapsed(text.slice(at, tag.start)),
+            <mark
+                className="happy-composer-quote-rows__link"
+                data-happy-desktop-ui="composer-quote-row-link"
+                key={tag.start}
+            >
+                {text.slice(tag.start, tag.end)}
+            </mark>,
+        );
+        at = tag.end;
+    }
+    parts.push(spacesCollapsed(text.slice(at)));
+    return parts;
+}
 
 /**
  * A draft's quotes as rows at the top of the composer. A quote with a reply
@@ -52,7 +78,8 @@ export function ComposerQuoteRows(props: ComposerQuoteRowsProps) {
             <div className="happy-composer-quote-rows__list">
                 {props.quotes.map((quote) => {
                     const excerpt = quote.text.replace(/\s+/gu, " ");
-                    const reply = quote.comment?.replace(/\s+/gu, " ");
+                    const draft = composerDraftParse(quote.comment ?? "", props.linksHome);
+                    const reply = spacesCollapsed(draft.text);
                     return (
                         <div
                             className="happy-composer-quote-rows__row"
@@ -111,7 +138,7 @@ export function ComposerQuoteRows(props: ComposerQuoteRowsProps) {
                                     </span>
                                     {reply ? (
                                         <span className="happy-composer-quote-rows__reply">
-                                            {reply}
+                                            {replyParts(draft)}
                                         </span>
                                     ) : null}
                                 </span>

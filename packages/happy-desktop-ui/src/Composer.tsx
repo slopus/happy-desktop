@@ -1630,6 +1630,7 @@ export function Composer(props: ComposerProps) {
                         data-happy-desktop-ui="composer-quote-strip"
                     >
                         <ComposerQuoteRows
+                            linksHome={linksHome}
                             onEdit={props.onQuoteEdit}
                             onRemove={props.onQuoteRemove}
                             quotes={props.quotes ?? []}

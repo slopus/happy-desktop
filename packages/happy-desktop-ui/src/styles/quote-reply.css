@@ -117,29 +117,21 @@
     min-width: 0;
 }
 
-/* Grows with the reply from one line to about seven, as the composer's draft
- * does; an engine without `field-sizing` keeps the one-row box. */
-.happy-quote-reply__textarea {
-    flex: 1 1 auto;
-    field-sizing: content;
-    min-width: 0;
-    min-block-size: 28px;
-    max-block-size: 152px;
-    margin: 0;
-    /* A textarea scrolls past its height by itself; it keeps its own inset
-       because the text, not a wrapper, is what lines up with the frame. */
-    padding: 4px;
-    background: transparent;
-    border: none;
+/* A LinkDraftField that grows with the reply from one line to about seven, as
+ * the composer's draft does. The words and the chips behind them share one 4px
+ * inset, which also holds the edge of a chip that starts a line. */
+.happy-quote-reply__text.happy-link-draft {
+    left: 0;
+    flex: 1 1 0%;
+    width: auto;
+    min-height: 28px;
+    max-height: 152px;
+    /* The words keep the whole width until there is something to scroll. */
+    scrollbar-gutter: auto;
     border-radius: var(--happy-radius-sm);
-    outline: none;
     color: var(--text);
-    font-family: inherit;
     font-size: 13px;
     line-height: 20px;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    resize: none;
     /* Lines scrolled past either edge dissolve inside the field's inset rather
        than being cut on it; at rest no text reaches the inset. */
     -webkit-mask-image: linear-gradient(
@@ -158,8 +150,25 @@
     );
 }
 
-.happy-quote-reply__textarea::placeholder {
+.happy-quote-reply__text .happy-link-draft__text {
+    width: 100%;
+    margin: 0;
+    padding: 4px;
+}
+
+.happy-quote-reply__text .happy-composer__mention-layer {
+    top: 4px;
+    right: 4px;
+    left: 4px;
+}
+
+.happy-quote-reply__text .happy-composer__mention-paragraph {
+    min-block-size: 20px;
+}
+
+.happy-quote-reply__text ::placeholder {
     color: var(--input-placeholder);
+    opacity: 1;
 }
 
 .happy-quote-reply__notice {

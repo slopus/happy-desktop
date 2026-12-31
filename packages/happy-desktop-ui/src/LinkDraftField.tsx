@@ -7,6 +7,7 @@ import {
     type ClipboardEventHandler,
     type FormEvent,
     type KeyboardEvent,
+    type KeyboardEventHandler,
 } from "react";
 import { ComposerLinksHomeContext } from "./Composer";
 import {
@@ -44,6 +45,10 @@ export interface LinkDraftFieldProps {
     /** Takes the caret, after what it holds, as it appears. */
     readonly autoFocus?: boolean;
     readonly onPaste?: ClipboardEventHandler<HTMLTextAreaElement>;
+    /** A key pressed in the field, before the field takes it; prevented, it is its owner's. */
+    readonly onKeyDown?: KeyboardEventHandler<HTMLTextAreaElement>;
+    /** Told the textarea itself, so its owner can hand the caret back to it. */
+    readonly fieldRef?: (field: HTMLTextAreaElement | null) => void;
     readonly className?: string;
 }
 
@@ -133,6 +138,7 @@ export function LinkDraftField(props: LinkDraftFieldProps) {
     const focused = useRef(false);
     const attach = (el: HTMLTextAreaElement | null): void => {
         field.current = el;
+        props.fieldRef?.(el);
         if (!el || focused.current || props.autoFocus !== true) return;
         focused.current = true;
         el.focus({ preventScroll: true });
@@ -170,6 +176,8 @@ export function LinkDraftField(props: LinkDraftFieldProps) {
         );
     };
     const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
+        props.onKeyDown?.(event);
+        if (event.defaultPrevented) return;
         if (event.nativeEvent.isComposing || event.keyCode === 229) return;
         const el = event.currentTarget;
         const chord = composerHistoryChordOf(event.nativeEvent);
