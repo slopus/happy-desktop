@@ -240,14 +240,31 @@ joining and working on something give none. The server's side is happy-cluster's
   entries of grants out, and no part of this is drawn.
 - **Only `QuestGrantDialog` gives one.** It names the agent and the node and shows
   the server contract's warning word for word (`quests.grants.warning`, English).
-  Do not give one from anywhere else, and offer no client tool for it.
+  Do not give one from anywhere else, and offer no client tool for it. The store
+  itself gives one only through `grantAsk`, the question behind that dialog.
+- That question follows the agent, the node, what is above the node and who owns
+  the quest. A changed name shows at once and turns Allow off until the reader
+  says they saw it; what cannot be granted says why. Without the ownership it
+  ends for good. `allow` checks all of it again, so a click that was on its way
+  while something changed gives nothing.
 - Offered are the tasks in the quest and, for a mission or a task, the direct
   subtasks of the quest's agent. Those prove the quest itself without a grant.
 - `canGrant` is the owner's alone, and only the read of the node itself has it:
   `questNodeStore` keeps the last one when another answer lacks it.
 - Nothing is shown as given before the server says so. A give or a take back is a
-  change on its way, sent again as the very same request. When its tries end with
-  no answer it is `unconfirmed`, and the next read decides.
+  change on its way, sent again as the very same request. An answer never changes
+  the list: it may be older than what is listed, so the list is read again. A
+  change ends with the first read that shows it done, or that began after its
+  answer, and nothing it is answered later counts.
+- A change whose tries end with no answer is `unconfirmed`. A refusal settles it
+  only where the server had looked for the first try (`questJudged`): 401, 403,
+  404 and 429 do not.
+- A renamed task is told of as a task, not as a change of its quest, so names
+  come from the connection's tasks (`QuestAgentsHeld`) where it holds them. Which
+  agents may be named is only ever the server's lists to say.
+- An agent the server stops naming loses its name and ID in changes and in the
+  open question too, and such a change can only be dismissed. Changes go
+  altogether when the reader does not own the quest.
 - Grants of agents the reader can't see are a count without IDs. They can't be
   taken back here. The owner is told to ask the quest's agent, which ends every
   grant of that node at once.

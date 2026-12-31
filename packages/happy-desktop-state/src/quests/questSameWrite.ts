@@ -54,7 +54,7 @@ export const questTurnedAway = (error: unknown): boolean =>
  * mutation ID up before it judges what is asked, so one it judges it had not
  * done. Who asks, how often, and whether the place is there come before that.
  */
-const judged = (error: unknown): boolean =>
+export const questJudged = (error: unknown): boolean =>
     questTurnedAway(error) &&
     ![401, 403, 404, 429].includes((error as HappyCloudRequestRefusal).status);
 
@@ -110,7 +110,8 @@ export function questSameWriteCreate(deps: {
                 return answer;
             } catch (error) {
                 // The server may have forgotten one that old, and says nothing of it then.
-                if (before === null ? questTurnedAway(error) : judged(error) && !late) sent = null;
+                if (before === null ? questTurnedAway(error) : questJudged(error) && !late)
+                    sent = null;
                 throw error;
             }
         },

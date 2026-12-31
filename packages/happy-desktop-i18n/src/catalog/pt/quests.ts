@@ -220,6 +220,15 @@ export default translation<"pt", typeof en>()({
             "Serviços externos que confiam nesta missão, etapa ou tarefa passarão a confiar neste agente e em tudo abaixo dele. No caso de uma etapa ou tarefa, isso inclui o que está acima dela: sua missão e, se for uma tarefa, sua etapa. Confiar em uma missão é confiar, por meio do agente dela, em todos que podem escrever nela.",
         reason: "Motivo (opcional)",
         allow: "Permitir",
+        notNamed: "Não está mais disponível",
+        changed:
+            "Algo mudou enquanto isto estava aberto. Confira os nomes de novo antes de permitir.",
+        stopped: select("why", {
+            archived:
+                "Isto está arquivado, então nenhum agente pode receber permissão para comprovar.",
+            gone: "Este agente saiu da missão, foi arquivado ou você não pode mais vê-lo. Escolha outro.",
+            given: "Este agente já tem permissão.",
+        }),
         takeBack: "Revogar",
         takeBackFrom: "Revogar a permissão de {name}",
         tokens: "Os tokens que ele já tem continuam válidos por até cinco minutos. O acesso que um serviço externo já deu em troca dura enquanto esse serviço permitir.",

@@ -227,6 +227,15 @@ export default translation<"pl", typeof en>()({
             "Usługi zewnętrzne, które ufają tej misji, temu etapowi lub zadaniu, zaufają wtedy temu agentowi i wszystkiemu pod nim. W przypadku etapu lub zadania obejmuje to także to, co jest nad nim: jego misję, a w przypadku zadania również jego etap. Zaufanie do misji to zaufanie, przez jej agenta, do każdego, kto może w niej pisać.",
         reason: "Powód (opcjonalnie)",
         allow: "Pozwól",
+        notNamed: "Już niedostępny",
+        changed:
+            "Coś się tu zmieniło, gdy to okno było otwarte. Zanim pozwolisz, sprawdź nazwy jeszcze raz.",
+        stopped: select("why", {
+            archived:
+                "To jest zarchiwizowane, więc żadnemu agentowi nie można pozwolić tego potwierdzać.",
+            gone: "Ten agent opuścił misję, został zarchiwizowany albo już go nie widzisz. Wybierz innego.",
+            given: "Ten agent ma już pozwolenie.",
+        }),
         takeBack: "Cofnij",
         takeBackFrom: "Cofnij zgodę dla: {name}",
         tokens: "Tokeny, które już ma, pozostają ważne jeszcze przez maksymalnie pięć minut. Dostęp, który usługa zewnętrzna już za nie przyznała, trwa tak długo, jak ta usługa na to pozwala.",

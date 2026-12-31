@@ -220,6 +220,14 @@ export default translation<"it", typeof en>()({
             "I servizi esterni che si fidano di questa missione, tappa o task si fideranno allora di questo agente e di tutto ciò che sta sotto di lui. Per una tappa o un task, questo comprende ciò che sta sopra: la sua missione e, per un task, la sua tappa. Fidarsi di una missione significa fidarsi, tramite il suo agente, di tutti quelli che possono scriverci.",
         reason: "Motivo (facoltativo)",
         allow: "Consenti",
+        notNamed: "Non più disponibile",
+        changed:
+            "Qualcosa è cambiato mentre questa finestra era aperta. Ricontrolla i nomi prima di consentire.",
+        stopped: select("why", {
+            archived: "È archiviato, quindi non si può consentire a nessun agente di dimostrarlo.",
+            gone: "Questo agente ha lasciato la missione, è stato archiviato o non puoi più vederlo. Scegline un altro.",
+            given: "Questo agente ha già il permesso.",
+        }),
         takeBack: "Revoca",
         takeBackFrom: "Revoca il permesso a {name}",
         tokens: "I token che ha già restano validi per un massimo di cinque minuti. L'accesso che un servizio esterno ha già concesso in cambio dura finché quel servizio lo consente.",

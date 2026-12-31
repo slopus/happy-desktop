@@ -7561,15 +7561,17 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     background(runUpdates());
     background(runGitWatchRenewal());
 
+    const taskDirectoryHold = (): (() => void) => {
+        directoryReaders++;
+        taskDirectoryRead();
+        return () => {
+            directoryReaders--;
+        };
+    };
+
     return {
         happyCloud,
-        taskDirectoryHold() {
-            directoryReaders++;
-            taskDirectoryRead();
-            return () => {
-                directoryReaders--;
-            };
-        },
+        taskDirectoryHold,
         ...(happyCloud
             ? {
                   taskAccess: {
@@ -7584,6 +7586,39 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                               .tasks.flatMap(({ about, agent }) =>
                                   about?.kind === "artifact" ? [agent.id] : [],
                               ),
+                      subtasks: (agentId) => {
+                          const task = groupsStore
+                              .getState()
+                              .tasks.find(({ agent }) => agent.id === agentId);
+                          return (
+                              task &&
+                              (task.agent.subtasks ?? []).flatMap((child) =>
+                                  agentArchived(child)
+                                      ? []
+                                      : [{ agentId: child.id, title: child.title ?? "" }],
+                              )
+                          );
+                      },
+                      titles: (agentIds) =>
+                          new Map(
+                              agentIds.size === 0
+                                  ? []
+                                  : groupsStore
+                                        .getState()
+                                        .tasks.flatMap(({ agent, name }) =>
+                                            agentIds.has(agent.id) && name
+                                                ? [[agent.id, name] as const]
+                                                : [],
+                                        ),
+                          ),
+                      tasksFollow(listener) {
+                          const release = taskDirectoryHold();
+                          const stop = groupsStore.subscribe(() => listener());
+                          return () => {
+                              stop();
+                              release();
+                          };
+                      },
                       gone(agentIds) {
                           for (const { id, agent } of groupsStore.getState().tasks)
                               if (agentIds.has(agent.id)) taskRefetch(id);

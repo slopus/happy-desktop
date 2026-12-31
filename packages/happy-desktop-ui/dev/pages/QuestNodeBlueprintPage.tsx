@@ -1,5 +1,6 @@
 import type { QuestSpecimenEntry } from "../questWorkbench";
 import { fakeQuestClusterCreate, type FakeQuestCluster } from "happy-desktop-state/testing";
+import type { QuestGrant } from "happy-desktop-state";
 import type { ReactNode } from "react";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 import { questSeedFixture, questTreeOpen } from "../questFixtures";
@@ -87,19 +88,47 @@ const manyValues = (cluster: FakeQuestCluster): void => {
     });
 };
 
-const grantChanges = (cluster: FakeQuestCluster): void => {
-    const grants = cluster.missions.grants("relaunch");
-    const node = { id: "pages", kind: "mission", title: "New landing pages" } as const;
-    const stop = grants.subscribe(() => {
-        const given = grants.get().grants?.given.find((one) => one.node.id === "pages");
-        if (!given) return;
+/** Gives the landing pages to an agent, as the dialog does once the reader allows it. */
+const grantGive = (
+    { missions }: FakeQuestCluster,
+    agent: { readonly agentId: string; readonly title: string },
+): void => {
+    const { detail } = missions.node("pages").get();
+    if (!detail) return;
+    const ask = missions.grants("relaunch").grantAsk(detail, agent);
+    const allow = (): void => {
+        if (ask.get().stop !== null) return;
+        ask.allow("");
         stop();
-        cluster.fail("PUT", 409, "This agent is no longer in the quest.");
-        grants.grantGive(node, { agentId: "writer", title: "Launch writer" }, "");
-        cluster.fail("DELETE", 0, "No answer", { always: true });
-        grants.grantTakeBack(given);
-    });
+    };
+    const stop = ask.subscribe(allow);
+    allow();
 };
+/** Once the grant of the landing pages is read, with its page. */
+const grantsRead = (cluster: FakeQuestCluster, then: (grant: QuestGrant) => void): void => {
+    const grants = cluster.missions.grants("relaunch");
+    const node = cluster.missions.node("pages");
+    const look = (): void => {
+        const given = grants.get().grants?.given.find((one) => one.node.id === "pages");
+        if (!given || !node.get().detail) return;
+        for (const stop of stops) stop();
+        then(given);
+    };
+    const stops = [grants.subscribe(look), node.subscribe(look)];
+};
+const grantChanges = (cluster: FakeQuestCluster): void =>
+    grantsRead(cluster, (given) => {
+        cluster.fail("PUT", 409, "This agent is no longer in the quest.");
+        grantGive(cluster, { agentId: "writer", title: "Launch writer" });
+        cluster.fail("DELETE", 0, "No answer", { always: true });
+        cluster.missions.grants("relaunch").grantTakeBack(given);
+    });
+const grantHidden = (cluster: FakeQuestCluster): void =>
+    grantsRead(cluster, (given) => {
+        cluster.fail("DELETE", 0, "No answer", { always: true });
+        cluster.missions.grants("relaunch").grantTakeBack(given);
+        setTimeout(() => cluster.agentReadable("relaunch", "builder", false), 300);
+    });
 
 export function QuestNodeBlueprintPage() {
     return (
@@ -408,6 +437,14 @@ export function QuestNodeBlueprintPage() {
                     create={demo(undefined, { ...questSeedFixture, tokensOff: true })}
                     entry={at("relaunch")}
                 />
+            </Screen>
+            <Screen
+                detail="Its agent went out of the reader's sight while a grant was being taken back: nothing names it any more."
+                label="A change of an agent that is hidden now"
+                name="grants-hidden"
+                number="28"
+            >
+                <QuestModalStill create={demo(grantHidden)} entry={at("pages")} />
             </Screen>
         </ComponentPage>
     );

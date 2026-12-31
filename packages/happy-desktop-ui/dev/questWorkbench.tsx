@@ -159,26 +159,27 @@ function Document(props: { text: string }) {
     );
 }
 
-/** The tasks in the quest, and a subtask of its agent, which is none of them. */
+/** The tasks in the quest, and the subtasks of its agent, which are none of them. */
 function GrantAgentPicker(props: {
     cluster: FakeQuestCluster;
     questId: string;
-    nodeId: string;
     pick: QuestGrantPick;
 }) {
     const { cluster, pick, questId } = props;
-    const { members } = useQuestSnapshot(cluster.missions.members(questId));
-    const offers = [
-        ...(members ?? []).map(({ agentId, title }) => ({ id: agentId, label: title })),
-        ...(props.nodeId === questId
-            ? []
-            : [{ id: "checker", label: "Link checker", detail: "Subtask" }]),
-    ].filter(({ id }) => id !== questId && !pick.taken.includes(id));
+    const { agents, whole } = useQuestSnapshot(cluster.missions.grantAgents(questId));
+    const offers = (agents ?? []).filter(
+        ({ agentId, subtask }) => !pick.taken.includes(agentId) && (pick.subtasks || !subtask),
+    );
     return (
         <QuestFindList
-            items={offers.map((one) => ({ ...one, icon: "agents" }))}
+            items={offers.map(({ agentId, subtask, title }) => ({
+                id: agentId,
+                label: title,
+                icon: "agents",
+                ...(subtask ? { detail: "Subtask" } : {}),
+            }))}
             label="Agents in this quest"
-            loading={members === null}
+            loading={!whole}
             noneLabel="No other agent is in this quest."
             onChoose={({ id, label }) => pick.onPick({ agentId: id, title: label })}
             placeholder="Find an agent"
@@ -206,12 +207,7 @@ function Overview(props: { cluster: FakeQuestCluster; detail: QuestNodeDetail; o
                           snapshot: granted,
                           actions: grants,
                           agentPicker: (pick: QuestGrantPick) => (
-                              <GrantAgentPicker
-                                  nodeId={id}
-                                  cluster={cluster}
-                                  pick={pick}
-                                  questId={questId}
-                              />
+                              <GrantAgentPicker cluster={cluster} pick={pick} questId={questId} />
                           ),
                           onNodeOpen: (node: QuestNodeName) => open({ questId, nodeId: node.id }),
                       },

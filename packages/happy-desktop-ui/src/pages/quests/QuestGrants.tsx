@@ -3,6 +3,8 @@ import {
     QUEST_UNCONFIRMED,
     type QuestAgent,
     type QuestGrant,
+    type QuestGrantAgent,
+    type QuestGrantAsk,
     type QuestGrantChange,
     type QuestGrantsSnapshot,
     type QuestGrantsStore,
@@ -10,7 +12,7 @@ import {
     type QuestNodeName,
 } from "happy-desktop-state";
 import { t } from "happy-desktop-i18n";
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
 import { CopyButton } from "../../CopyButton";
@@ -30,13 +32,12 @@ import {
     type QuestHost,
 } from "./questPresentation";
 
-/** Who a grant is for: all that a dialog needs to name them. */
-export type QuestGrantAgent = Pick<QuestAgent, "agentId" | "title">;
-
 /** A list of the agents a grant may be given to, drawn by the window, which alone can read them. */
 export interface QuestGrantPick {
     /** Those that have it already, or are being given it. */
     readonly taken: readonly string[];
+    /** Whether subtasks of the quest's agent are among them: those may prove the quest as they are. */
+    readonly subtasks: boolean;
     readonly onPick: (agent: QuestGrantAgent) => void;
 }
 
@@ -55,8 +56,8 @@ const ROWS_MOST = 6;
 
 const agentName = (agent: QuestGrantAgent): string =>
     questWorkerName({ kind: "agent", ...agent } as QuestAgent);
-const rowKey = (one: { readonly agent: QuestGrantAgent; readonly node: QuestNodeName }): string =>
-    `${one.agent.agentId}:${one.node.id}`;
+const rowKey = (one: Pick<QuestGrantChange, "agent" | "node"> & { readonly id?: string }): string =>
+    one.agent ? `${one.agent.agentId}:${one.node.id}` : `change:${one.id ?? ""}`;
 
 /**
  * QuestGrants — which agents may prove a node to outside services, and what
@@ -67,7 +68,7 @@ const rowKey = (one: { readonly agent: QuestGrantAgent; readonly node: QuestNode
 export function QuestGrants(props: QuestGrantsView & { host: QuestHost; detail: QuestNodeDetail }) {
     const { actions, detail, host, snapshot } = props;
     const { node } = detail;
-    const [asking, setAsking] = useState<QuestGrantAgent>();
+    const [asking, setAsking] = useState<QuestGrantAsk>();
     const [all, setAll] = useState(false);
     const words = t().quests.grants;
     if (detail.grants === null) return null;
@@ -77,7 +78,11 @@ export function QuestGrants(props: QuestGrantsView & { host: QuestHost; detail: 
     const given = snapshot.grants?.given.filter(here) ?? detail.grants.given;
     const hidden =
         node.kind === "quest" && snapshot.grants ? snapshot.grants.hidden : detail.grants.hidden;
-    const changes = new Map(snapshot.changes.filter(here).map((one) => [rowKey(one), one]));
+    const may = detail.canGrant;
+    // They are the owner's alone to know of.
+    const changes = new Map(
+        may ? snapshot.changes.filter(here).map((one) => [rowKey(one), one]) : [],
+    );
     const listed = new Set(given.map(rowKey));
     // One being given stands where it will once it is.
     const coming = [...changes.values()].filter((one) => !listed.has(rowKey(one)));
@@ -85,7 +90,6 @@ export function QuestGrants(props: QuestGrantsView & { host: QuestHost; detail: 
     const shown = cut
         ? given.filter((one, at) => at < ROWS_MOST || changes.has(rowKey(one)))
         : given;
-    const may = detail.canGrant;
     const row = (one: QuestGrant | QuestGrantChange, change?: QuestGrantChange): ReactNode => (
         <QuestGrantRow
             actions={actions}
@@ -156,12 +160,13 @@ export function QuestGrants(props: QuestGrantsView & { host: QuestHost; detail: 
                     >
                         {(close) =>
                             props.agentPicker({
-                                taken: [...given, ...coming]
-                                    .filter((one) => one.node.id === node.id)
-                                    .map((one) => one.agent.agentId),
+                                taken: [...given, ...coming].flatMap((one) =>
+                                    one.agent && one.node.id === node.id ? [one.agent.agentId] : [],
+                                ),
+                                subtasks: node.kind !== "quest",
                                 onPick: (agent) => {
                                     close();
-                                    setAsking(agent);
+                                    setAsking(actions.grantAsk(detail, agent));
                                 },
                             })
                         }
@@ -180,22 +185,12 @@ export function QuestGrants(props: QuestGrantsView & { host: QuestHost; detail: 
                     {() => <QuestSubjects detail={detail} />}
                 </PopoverButton>
             </div>
-            {asking && may ? (
+            {asking ? (
                 <QuestGrantDialog
-                    agent={asking}
+                    ask={asking}
                     host={host}
-                    node={node}
-                    onAllow={(reason) => {
-                        setAsking(undefined);
-                        // It stays in sight once it is there, however long the list.
-                        setAll(true);
-                        actions.grantGive(
-                            { id: node.id, kind: node.kind, title: node.title },
-                            asking,
-                            reason,
-                        );
-                    }}
-                    onClose={() => setAsking(undefined)}
+                    // It stays in sight once it is there, however long the list.
+                    onAllow={() => setAll(true)}
                 />
             ) : null}
         </section>
@@ -205,7 +200,8 @@ export function QuestGrants(props: QuestGrantsView & { host: QuestHost; detail: 
 /** One agent that may prove a node, or is being given it: by whom, since when and why. */
 function QuestGrantRow(props: {
     host: QuestHost;
-    agent: QuestGrantAgent;
+    /** Null for one that is not the reader's to name. */
+    agent: QuestGrantAgent | null;
     grant?: QuestGrant;
     change?: QuestGrantChange;
     /** What it may prove, where that is not the node shown. */
@@ -216,15 +212,19 @@ function QuestGrantRow(props: {
 }) {
     const { actions, agent, change, grant, host, node } = props;
     const words = t().quests.grants;
-    const name = agentName(agent);
+    const name = agent ? agentName(agent) : words.notNamed;
     const reason = grant?.reason?.trim();
     return (
         <li className="happy-quest-grant" data-changing={change ? "" : undefined}>
             <span className="happy-quest-worker__face">
-                <QuestFace actor={{ kind: "agent", id: agent.agentId }} host={host} />
+                {agent ? (
+                    <QuestFace actor={{ kind: "agent", id: agent.agentId }} host={host} />
+                ) : (
+                    <Icon name="lock" size={14} />
+                )}
             </span>
             <div className="happy-quest-grant__copy">
-                {host.onAgentOpen ? (
+                {agent && host.onAgentOpen ? (
                     <button
                         className="happy-quest-author__open"
                         onClick={() => host.onAgentOpen?.(agent.agentId)}
@@ -269,13 +269,15 @@ function QuestGrantRow(props: {
                                   })}
                         </span>
                         <span className="happy-quest-sending__acts">
-                            <Button
-                                onClick={() => actions.changeRetry(change.id)}
-                                size="small"
-                                variant="secondary"
-                            >
-                                {t().common.action.tryAgain}
-                            </Button>
+                            {change.retry ? (
+                                <Button
+                                    onClick={() => actions.changeRetry(change.id)}
+                                    size="small"
+                                    variant="secondary"
+                                >
+                                    {t().common.action.tryAgain}
+                                </Button>
+                            ) : null}
                             <Button
                                 onClick={() => actions.changeDismiss(change.id)}
                                 size="small"
@@ -342,35 +344,40 @@ function QuestGrantRow(props: {
 
 /**
  * The one place a grant is given from. It names the agent and what the agent
- * will be able to prove, and says what outside services then trust.
+ * will be able to prove, as they are now, and says what outside services then
+ * trust. Whatever of it changes while it is open has to be looked at first.
  */
-function QuestGrantDialog(props: {
-    host: QuestHost;
-    agent: QuestGrantAgent;
-    node: QuestNodeName;
-    onAllow: (reason: string) => void;
-    onClose: () => void;
-}) {
-    const { agent, host, node } = props;
+function QuestGrantDialog(props: { host: QuestHost; ask: QuestGrantAsk; onAllow: () => void }) {
+    const { ask, host } = props;
+    const shown = useSyncExternalStore(ask.subscribe, ask.get, ask.get);
+    const { above, agent, changed, ended, node, stop } = shown;
     const [reason, setReason] = useState("");
     const words = t().quests.grants;
+    if (ended) return null;
     return (
-        <ModalOverlay onDismiss={props.onClose}>
+        <ModalOverlay onDismiss={ask.close}>
             <Modal
                 data-testid="quest-grant-dialog"
                 footer={
                     <>
-                        <Button onClick={props.onClose} variant="ghost">
+                        <Button onClick={ask.close} variant="ghost">
                             {t().common.action.cancel}
                         </Button>
-                        <Button onClick={() => props.onAllow(reason)} variant="primary">
+                        <Button
+                            disabled={changed || stop !== null}
+                            onClick={() => {
+                                props.onAllow();
+                                ask.allow(reason);
+                            }}
+                            variant="primary"
+                        >
                             {words.allow}
                         </Button>
                     </>
                 }
                 icon="shield"
-                onClose={props.onClose}
-                size="medium"
+                onClose={ask.close}
+                size="large"
                 title={words.ask({ kind: node.kind })}
             >
                 <div className="happy-quest-grant-ask">
@@ -378,21 +385,52 @@ function QuestGrantDialog(props: {
                         <div className="happy-quest-grant-ask__name">
                             <dt>{words.agent}</dt>
                             <dd>
-                                <QuestFace
-                                    actor={{ kind: "agent", id: agent.agentId }}
-                                    host={host}
-                                />
-                                <span>{agentName(agent)}</span>
+                                {agent ? (
+                                    <>
+                                        <QuestFace
+                                            actor={{ kind: "agent", id: agent.agentId }}
+                                            host={host}
+                                        />
+                                        <span>{agentName(agent)}</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <span className="happy-quest-worker__face">
+                                            <Icon name="lock" size={14} />
+                                        </span>
+                                        <span>{words.notNamed}</span>
+                                    </>
+                                )}
                             </dd>
                         </div>
-                        <div className="happy-quest-grant-ask__name">
-                            <dt>{words.kind({ kind: node.kind })}</dt>
-                            <dd>
-                                <QuestKindGlyph kind={node.kind} />
-                                <span>{questNodeTitle(node)}</span>
-                            </dd>
-                        </div>
+                        {[node, ...[...above].reverse()].map((one) => (
+                            <div className="happy-quest-grant-ask__name" key={one.id}>
+                                <dt>{words.kind({ kind: one.kind })}</dt>
+                                <dd>
+                                    <QuestKindGlyph kind={one.kind} />
+                                    <span>{questNodeTitle(one)}</span>
+                                </dd>
+                            </div>
+                        ))}
                     </dl>
+                    {changed ? (
+                        <Banner
+                            action={{
+                                label: t().common.action.continue,
+                                onClick: () => ask.changeSeen(shown),
+                            }}
+                            icon="alert"
+                            tone="danger"
+                        >
+                            {words.changed}
+                        </Banner>
+                    ) : stop === "reading" ? (
+                        <Banner tone="neutral">{t().common.state.loading}</Banner>
+                    ) : stop === null ? null : (
+                        <Banner icon="alert" tone="danger">
+                            {words.stopped({ why: stop })}
+                        </Banner>
+                    )}
                     <Banner icon="alert" tone="warning">
                         {words.warning}
                     </Banner>
