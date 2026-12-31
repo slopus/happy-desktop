@@ -318,3 +318,29 @@ export function composerDraftReplace(
         tags,
     };
 }
+
+/**
+ * How many deleted mentions a paste or drop can still bring back as mentions.
+ * Past this the oldest come back as their words. Undo needs none of it: its
+ * steps are whole drafts, mentions included.
+ */
+export const COMPOSER_TAG_MEMORY = 32;
+
+/**
+ * The edits that put back words the draft held before, rather than typing new
+ * ones: an `@Name` they bring back is the mention it was, not text.
+ */
+export const COMPOSER_RECALLING_INPUT = new Set(["insertFromPaste", "insertFromDrop"]);
+
+/**
+ * What ComposerMentionLayer lays out of a draft: only the text through the
+ * paragraph of its last mention can move a tint. Not just through the mention:
+ * how that line wraps, and how its directions resolve, can depend on what
+ * follows it on the same line.
+ */
+export function composerMentionLayerText(draft: ComposerDraft): string {
+    const end = draft.tags.at(-1)?.end ?? 0;
+    if (end === 0) return "";
+    const stop = draft.text.indexOf("\n", end);
+    return draft.text.slice(0, stop === -1 ? draft.text.length : stop);
+}

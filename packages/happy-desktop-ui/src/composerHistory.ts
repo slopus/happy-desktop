@@ -1,4 +1,5 @@
 import type { ComposerDraft } from "./composerDraft";
+import { commandModifier, commandModifierHeld } from "./keyboardShortcut";
 
 /**
  * How long typing may rest before what follows is a separate undo step. One
@@ -135,4 +136,19 @@ export function composerHistoryCreate(): ComposerHistory {
         },
         reset,
     };
+}
+
+/**
+ * Undo or Redo, if the key pressed is one of their chords: Command-Z and
+ * Shift-Command-Z on macOS, Ctrl+Z, Ctrl+Shift+Z, and Ctrl+Y elsewhere. A layout
+ * without Latin letters still means its Z key, as the menu's own chords do.
+ */
+export function composerHistoryChordOf(event: KeyboardEvent): "undo" | "redo" | undefined {
+    if (event.isComposing || event.altKey || !commandModifierHeld(event)) return undefined;
+    const key = event.key.toLowerCase();
+    const latin = /^[a-z]$/.test(key);
+    if (key === "z" || (!latin && event.code === "KeyZ")) return event.shiftKey ? "redo" : "undo";
+    const y = key === "y" || (!latin && event.code === "KeyY");
+    if (y && !event.shiftKey && commandModifier === "Control") return "redo";
+    return undefined;
 }

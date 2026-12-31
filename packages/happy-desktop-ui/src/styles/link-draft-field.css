@@ -1,0 +1,38 @@
+/*
+ * LinkDraftField: a textarea over the chips' layer (composer.css), in one
+ * scroller. Its owner sets the font, on a 22px line, and the height.
+ */
+
+.happy-link-draft {
+    position: relative;
+    /* A pixel more at the start of the line, given back to the text inside,
+       holds the edge of a chip that starts a line, which overflow would cut. */
+    left: -1px;
+    box-sizing: border-box;
+    width: calc(100% + 1px);
+    min-width: 0;
+    overflow-y: auto;
+}
+
+.happy-link-draft__text {
+    display: block;
+    box-sizing: border-box;
+    field-sizing: content;
+    width: calc(100% - 1px);
+    min-height: inherit;
+    margin: 0;
+    margin-inline-start: 1px;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: normal;
+    resize: none;
+}
+
+.happy-link-draft .happy-composer__mention-layer-text {
+    font: inherit;
+}

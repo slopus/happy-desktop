@@ -200,7 +200,6 @@
 
 .happy-quest-writer__title,
 .happy-quest-writer__text {
-    width: 100%;
     margin: 0;
     padding: 0;
     border: 0;
@@ -213,15 +212,13 @@
 }
 
 .happy-quest-writer__title {
+    width: 100%;
     font-size: 15px;
     font-weight: 600;
 }
 
 .happy-quest-writer__text {
-    field-sizing: content;
     max-height: 320px;
-    overflow-y: auto;
-    resize: none;
 }
 
 .happy-quest-writer__title + .happy-quest-writer__text {
@@ -229,7 +226,7 @@
 }
 
 .happy-quest-writer__title::placeholder,
-.happy-quest-writer__text::placeholder {
+.happy-quest-writer__text ::placeholder {
     color: var(--text-secondary);
 }
 

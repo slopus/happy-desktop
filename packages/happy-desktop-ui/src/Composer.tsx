@@ -33,6 +33,9 @@ import {
     composerDraftMarkdown,
     composerDraftParse,
     composerDraftReplace,
+    composerMentionLayerText,
+    COMPOSER_RECALLING_INPUT,
+    COMPOSER_TAG_MEMORY,
     composerTagAfter,
     composerTagBefore,
     composerTagsCovered,
@@ -41,6 +44,7 @@ import {
 } from "./composerDraft";
 import {
     composerEditKindOf,
+    composerHistoryChordOf,
     composerHistoryCreate,
     type ComposerEditKind,
     type ComposerHistoryState,
@@ -472,34 +476,6 @@ const MIN_LINES = 1;
 const NO_TAGS: ComposerDraft["tags"] = [];
 
 /**
- * How many deleted mentions a paste or drop can still bring back as mentions.
- * Past this the oldest come back as their words. Undo needs none of it: its
- * steps are whole drafts, mentions included.
- */
-const TAG_MEMORY = 32;
-
-/**
- * The edits that put back words the draft held before, rather than typing new
- * ones: an `@Name` they bring back is the mention it was, not text.
- */
-const RECALLING_INPUT = new Set(["insertFromPaste", "insertFromDrop"]);
-
-/**
- * Undo or Redo, if the key pressed is one of their chords: Command-Z and
- * Shift-Command-Z on macOS, Ctrl+Z, Ctrl+Shift+Z, and Ctrl+Y elsewhere. A layout
- * without Latin letters still means its Z key, as the menu's own chords do.
- */
-function historyChordOf(event: KeyboardEvent): "undo" | "redo" | undefined {
-    if (event.isComposing || event.altKey || !commandModifierHeld(event)) return undefined;
-    const key = event.key.toLowerCase();
-    const latin = /^[a-z]$/.test(key);
-    if (key === "z" || (!latin && event.code === "KeyZ")) return event.shiftKey ? "redo" : "undo";
-    const y = key === "y" || (!latin && event.code === "KeyY");
-    if (y && !event.shiftKey && commandModifier === "Control") return "redo";
-    return undefined;
-}
-
-/**
  * How far an edge fade may reach into the draft. It is a ceiling, never a fixed
  * band: a fade is only ever as tall as the line fragment the scrollport is
  * already cutting, so a line that is entirely visible — with its selection and
@@ -744,7 +720,7 @@ export function Composer(props: ComposerProps) {
         const memory = tagMemory.current;
         memory.delete(shown);
         memory.set(shown, source);
-        if (memory.size > TAG_MEMORY) memory.delete(memory.keys().next().value!);
+        if (memory.size > COMPOSER_TAG_MEMORY) memory.delete(memory.keys().next().value!);
     };
     const tagRecall = () => {
         const recall = new Map(tagMemory.current);
@@ -1253,7 +1229,7 @@ export function Composer(props: ComposerProps) {
         // keyCode WebKit reports for the Enter that ends a composition, after
         // `isComposing` has already gone false.
         if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-        const historyDirection = historyChordOf(event.nativeEvent);
+        const historyDirection = composerHistoryChordOf(event.nativeEvent);
         if (historyDirection) {
             // Prevented here, the browser runs neither its own Undo nor the
             // Edit menu's.
@@ -1395,7 +1371,8 @@ export function Composer(props: ComposerProps) {
         let next = pending;
         if (next === null || next.text !== el.value) {
             const native = event.nativeEvent;
-            const recalling = native instanceof InputEvent && RECALLING_INPUT.has(native.inputType);
+            const recalling =
+                native instanceof InputEvent && COMPOSER_RECALLING_INPUT.has(native.inputType);
             const edit = composerDraftEdit(draft, el.value, {
                 caret: el.selectionEnd,
                 ...(recalling && tagged() ? { recall: tagRecall() } : {}),
@@ -1588,15 +1565,7 @@ export function Composer(props: ComposerProps) {
         event.preventDefault();
         textarea.focus();
     };
-    // Only the draft through the paragraph of its last mention can move a
-    // tint. Not just through the mention: how that line wraps, and how its
-    // directions resolve, can depend on what follows it on the same line.
-    const mentionLayerEnd = draft.tags.at(-1)?.end ?? 0;
-    const mentionLayerBreak = draft.text.indexOf("\n", mentionLayerEnd);
-    const mentionLayerText =
-        mentionLayerEnd === 0
-            ? ""
-            : draft.text.slice(0, mentionLayerBreak === -1 ? draft.text.length : mentionLayerBreak);
+    const mentionLayerText = composerMentionLayerText(draft);
     const draftTextarea = (
         <textarea
             className="happy-composer__textarea"

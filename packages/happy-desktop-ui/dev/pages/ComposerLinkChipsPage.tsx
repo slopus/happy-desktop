@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Composer, ComposerLinksHomeContext } from "../../src/Composer";
 import type { ComposerLinksHome } from "../../src/composerDraft";
+import { QuestWriter } from "../../src/pages/quests/QuestWriter";
+import { questHostFixture } from "../questFixtures";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 
 export const componentNumber = "C-012c";
@@ -21,6 +23,7 @@ const kinds = [
     `[logo.svg](${web}/surfaces/srf_brand/files/logo.svg)`,
     "[Nina Ortiz](happy://users/u_nina)",
     `[#launch](${web}/surfaces/srf_launch)`,
+    `[Ship the beta](${web}/quests/q_launch/nodes/m_beta)`,
     `[General](happy://settings/general)`,
 ].join(" ");
 
@@ -43,6 +46,31 @@ function Draft(props: { initial: string; testid: string }) {
                     onValueChange={setValue}
                     placeholder="Message"
                     value={value}
+                />
+            </ComposerLinksHomeContext>
+        </div>
+    );
+}
+
+function QuestDraft() {
+    const [text, setText] = useState(wrapped);
+    return (
+        <div
+            data-testid="chips-quest-value"
+            data-value={text}
+            style={{ display: "flex", flex: 1, flexDirection: "column", padding: 24 }}
+        >
+            <ComposerLinksHomeContext value={home}>
+                <QuestWriter
+                    data-testid="chips-quest"
+                    host={questHostFixture}
+                    label="Post an update"
+                    onSubmit={() => undefined}
+                    onTextChange={setText}
+                    placeholder="Post an update"
+                    sendable
+                    submitLabel="Post"
+                    text={text}
                 />
             </ComposerLinksHomeContext>
         </div>
@@ -91,6 +119,15 @@ export function ComposerLinkChipsPage() {
                     <Draft initial={draft.initial} testid={draft.screen} />
                 </FullScreenSpecimen>
             ))}
+            <FullScreenSpecimen
+                detail="Updates, posts, comments and replies of a quest: the same chips."
+                label="Quest writer"
+                number="04"
+                screen="chips-quest"
+                window={{ width: 720, height: 220 }}
+            >
+                <QuestDraft />
+            </FullScreenSpecimen>
         </ComponentPage>
     );
 }
