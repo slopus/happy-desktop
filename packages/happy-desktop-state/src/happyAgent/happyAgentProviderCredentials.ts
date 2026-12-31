@@ -151,6 +151,9 @@ export type HappyAgentCustomProviderInput = Omit<
         | { readonly tunnelRoute: HappyAgentCustomProviderTunnelRouteInput }
     );
 
+/** What a save knows of what is stored under its ID: nothing yet, or the version it was read at. */
+export type HappyAgentCustomProviderKnown = "new" | { readonly version: string | undefined };
+
 /** One model an endpoint lists at `GET /models`, as Happy Cloud reports it. */
 export interface HappyAgentCustomProviderListedModel {
     /** The exact name the endpoint knows it by, which is what Happy sends. */
@@ -229,14 +232,15 @@ export interface HappyAgentProviderCredentialsApi {
         providerId: string,
     ): Promise<HappyAgentCustomProviderDefinition>;
     /**
-     * Creates or replaces a custom provider. With the `version` it was read at,
-     * the server refuses with `conflict` once it has changed since.
+     * Creates or replaces a custom provider. Known to be `"new"`, the server
+     * refuses with `provider_exists` where its ID is taken; with the `version`
+     * it was read at, with `conflict` once it has changed since.
      */
     customProviderSave(
         scope: HappyAgentCloudScope,
         providerId: string,
         input: HappyAgentCustomProviderInput,
-        version?: string,
+        known: HappyAgentCustomProviderKnown,
     ): Promise<HappyAgentCustomProviderDefinition>;
     customProviderRemove(scope: HappyAgentCloudScope, providerId: string): Promise<void>;
     /**
@@ -545,6 +549,18 @@ export class HappyCloudRequestRefusal extends UserError {
     }
 }
 
+/**
+ * Whether a write may have gone through all the same: nothing readable came
+ * back, or a server or gateway on the way failed. A refusal stored nothing.
+ */
+export function happyCloudAnswerLost(error: unknown): boolean {
+    return (
+        !(error instanceof HappyCloudRequestRefusal) ||
+        error.status >= 500 ||
+        (error.code !== undefined && HAPPY_AGENT_NETWORK_FAILURE_CODES.has(error.code))
+    );
+}
+
 /** What a credential's check found when Happy Cloud refused to store it. */
 export type HappyCloudCredentialCheck =
     | "unauthorized"
@@ -678,9 +694,22 @@ export function happyAgentProviderCredentialsApiCreate(options: {
     const unit = async (pending: Promise<unknown>): Promise<void> => {
         await pending;
     };
-    /** Replaces what is there only while it is still at `version`, where that is known. */
-    const put = (path: string, version: string | undefined, body: unknown): Promise<unknown> =>
-        send("PUT", path, body, version === undefined ? undefined : { "if-match": `"${version}"` });
+    /** Stores only over what the save knows of, where the server says a version. */
+    const put = (
+        path: string,
+        known: HappyAgentCustomProviderKnown,
+        body: unknown,
+    ): Promise<unknown> =>
+        send(
+            "PUT",
+            path,
+            body,
+            known === "new"
+                ? { "if-none-match": "*" }
+                : known.version === undefined
+                  ? undefined
+                  : { "if-match": `"${known.version}"` },
+        );
     return {
         credentialAdd: (providerId, input) =>
             unit(
@@ -699,9 +728,9 @@ export function happyAgentProviderCredentialsApiCreate(options: {
             unit(send("DELETE", `${credentials(providerId)}/${encodeURIComponent(credentialId)}`)),
         customProviderRead: async (scope, providerId) =>
             customProviderRead(await send("GET", provider(scope, providerId))),
-        customProviderSave: async (scope, providerId, input, version) =>
+        customProviderSave: async (scope, providerId, input, known) =>
             customProviderRead(
-                await put(provider(scope, providerId), version, {
+                await put(provider(scope, providerId), known, {
                     name: input.name,
                     // A provider through a tunnel has no address and no key of its own.
                     ...("baseUrl" in input

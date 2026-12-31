@@ -25,14 +25,20 @@ type Stored = Record<string, unknown> & { version: string };
 async function serverOpen(options: { readonly empty?: boolean } = {}) {
     let versions = 0;
     const stored = new Map<string, Stored>();
-    const writes: { id: string; ifMatch: string | null; body: Record<string, unknown> }[] = [];
+    const writes: {
+        id: string;
+        ifMatch: string | null;
+        ifNoneMatch: string | null;
+        body: Record<string, unknown>;
+    }[] = [];
     /** Stores it as anyone may, in this dialog or beside it. */
     const put = (id: string, body: Record<string, unknown>): Stored => {
         const next = { ...body, version: `v${++versions}` };
         stored.set(id, next);
         return next;
     };
-    const server = { versioned: true };
+    /** `lose` stores the next save and drops its answer. */
+    const server = { versioned: true, lose: false };
     const answer = (id: string): Response => {
         const provider = stored.get(id);
         if (!provider) return Response.json({}, { status: 404 });
@@ -60,6 +66,7 @@ async function serverOpen(options: { readonly empty?: boolean } = {}) {
     const daemon = fakeHappyAgentDaemonCreate();
     daemon.configSet({
         ...daemon.configGet(),
+        privateCustomProviders: true,
         providers: options.empty
             ? {}
             : {
@@ -79,20 +86,27 @@ async function serverOpen(options: { readonly empty?: boolean } = {}) {
             token: "test",
             fetch: async (url, init) => {
                 const path = String(url).slice("http://127.0.0.1/v0/".length);
-                if (path === "permissions") return Response.json({ granted: ["providers.manage"] });
+                if (path === "permissions")
+                    return Response.json({ granted: ["providers.manage", "providers.own"] });
                 if (path.endsWith("/models")) return Response.json({ ok: true, models: [] });
                 if (path.endsWith("/verify")) return Response.json({ status: "passed" });
                 const id = path.split("/").at(-1)!;
                 if (init?.method !== "PUT") return answer(id);
                 const ifMatch = new Headers(init.headers).get("if-match");
                 const body = JSON.parse(String(init.body)) as Record<string, unknown>;
-                writes.push({ id, ifMatch, body });
+                const ifNoneMatch = new Headers(init.headers).get("if-none-match");
+                writes.push({ id, ifMatch, ifNoneMatch, body });
                 const current = stored.get(id);
                 if (ifMatch !== null && ifMatch !== `"${current?.version}"`)
                     return refuse("conflict");
+                if (ifNoneMatch === "*" && current) return refuse("provider_exists");
                 if (current?.tunnelRoute && !("tunnelRoute" in body))
                     return refuse("tunnel_route_required");
                 put(id, body);
+                if (server.lose) {
+                    server.lose = false;
+                    throw new TypeError("Failed to fetch");
+                }
                 return answer(id);
             },
         }),
@@ -161,4 +175,104 @@ it("a provider moved to a tunnel meanwhile is read again, and said to be moved",
         await vi.waitFor(() => expect(server.editor()).toBeUndefined());
         expect(server.stored.get("acme")?.tunnelRoute).toBeNull();
     }
+});
+
+const KEYED = { ...PUBLIC, apiKey: "sk-typed" };
+const TAKEN = "The ID acme is already taken";
+
+it("a new provider never replaces the one that has its ID, and keeps what was typed", async () => {
+    const server = await serverOpen();
+    server.providers.customProviderCreateOpen("team", { baseUrl: "https://a/v1", apiKey: "sk-a" });
+    server.providers.customProviderSave("acme", { ...KEYED, name: "Mine" });
+    await server.saved();
+    expect(server.writes).toMatchObject([{ id: "acme", ifNoneMatch: "*", ifMatch: null }]);
+    expect(server.stored.get("acme")).toMatchObject({ name: "Acme", apiKey: "sk-stored" });
+    expect(server.editor()?.error?.message).toContain(TAKEN);
+    // Still a new one, as typed, to give another ID.
+    expect(server.editor()?.providerId).toBeUndefined();
+    expect(server.editor()?.prefill?.apiKey).toBe("sk-a");
+
+    server.providers.customProviderSave("acme-2", { ...KEYED, name: "Mine" });
+    await vi.waitFor(() => expect(server.editor()).toBeUndefined());
+    expect(server.stored.get("acme-2")?.name).toBe("Mine");
+});
+
+it("a new provider saved through a tunnel goes on as its edit, from its version", async () => {
+    const server = await serverOpen({ empty: true });
+    const { baseUrl: _none, ...rest } = PUBLIC;
+    const input = { ...rest, tunnelRoute: { secretId: "s1", path: "/v1" } };
+    server.providers.customProviderCreateOpen("team");
+    server.providers.customProviderSave("acme", input);
+    await vi.waitFor(() => expect(server.editor()?.definition).toBeDefined());
+    server.providers.customProviderSave("acme", { ...input, name: "Renamed" });
+    await vi.waitFor(() => expect(server.editor()?.definition?.name).toBe("Renamed"));
+    expect(server.writes).toMatchObject([
+        { ifNoneMatch: "*", ifMatch: null },
+        { ifNoneMatch: null, ifMatch: '"v1"' },
+    ]);
+});
+
+it("a create whose answer was lost goes on as saved once it is found", async () => {
+    for (const scope of ["team", "private"] as const) {
+        const server = await serverOpen({ empty: true });
+        server.providers.customProviderCreateOpen(scope);
+        server.lose = true;
+        server.providers.customProviderSave("acme", KEYED);
+        await server.saved();
+        expect(server.editor()?.error?.code).toBe("offline");
+        server.providers.customProviderSave("acme", KEYED);
+        await vi.waitFor(() => expect(server.editor()).toBeUndefined());
+        // Found, not stored again.
+        expect(server.writes.map((write) => write.ifNoneMatch)).toEqual(["*", "*"]);
+        expect([...server.stored.values()].map((each) => each.version)).toEqual(["v1"]);
+    }
+});
+
+it("what was typed since a lost answer is saved over what that try stored", async () => {
+    const server = await serverOpen({ empty: true });
+    server.providers.customProviderCreateOpen("team");
+    server.lose = true;
+    server.providers.customProviderSave("acme", KEYED);
+    await server.saved();
+    server.providers.customProviderSave("acme", { ...KEYED, name: "Renamed", apiKey: "sk-2" });
+    await vi.waitFor(() => expect(server.editor()).toBeUndefined());
+    expect(server.writes.at(-1)).toMatchObject({ ifMatch: '"v1"', ifNoneMatch: null });
+    expect(server.stored.get("acme")).toMatchObject({ name: "Renamed", apiKey: "sk-2" });
+});
+
+it("after a lost answer, another provider under that ID is left alone", async () => {
+    for (const theirs of [
+        { ...PUBLIC, name: "Theirs", apiKey: "sk-theirs" },
+        // The same but for the key, which was never saved.
+        { ...PUBLIC },
+    ]) {
+        const server = await serverOpen({ empty: true });
+        server.providers.customProviderCreateOpen("team");
+        server.lose = true;
+        server.providers.customProviderSave("acme", KEYED);
+        await server.saved();
+        server.put("acme", theirs);
+        server.providers.customProviderSave("acme", KEYED);
+        await server.saved();
+        expect(server.editor()?.error?.message).toContain(TAKEN);
+        expect(server.editor()?.providerId).toBeUndefined();
+        expect(server.stored.get("acme")?.version).toBe("v2");
+    }
+});
+
+it("a personal provider changed since its lost answer is left alone, and the next try is another", async () => {
+    const server = await serverOpen({ empty: true });
+    server.providers.customProviderCreateOpen("private");
+    server.lose = true;
+    server.providers.customProviderSave("", KEYED);
+    await server.saved();
+    const [first] = server.stored.keys();
+    server.put(first!, { ...KEYED, name: "Changed" });
+    server.providers.customProviderSave("", KEYED);
+    await server.saved();
+    expect(server.editor()?.error?.message).toContain("An earlier try did save this provider");
+    server.providers.customProviderSave("", KEYED);
+    await vi.waitFor(() => expect(server.editor()).toBeUndefined());
+    expect(server.stored.get(first!)?.name).toBe("Changed");
+    expect(server.stored.size).toBe(2);
 });

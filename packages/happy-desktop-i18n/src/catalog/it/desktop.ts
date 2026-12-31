@@ -1188,6 +1188,10 @@ export default translation<"it", typeof en>()({
     },
     providerCredentials: {
         noProvider: "Il server ha risposto senza un provider.",
+        providerIdTaken:
+            "L’ID {id} è già in uso, quindi non è stato salvato nulla. Scegli un altro ID.",
+        providerSavedEarlier:
+            "Un tentativo precedente ha salvato questo provider, che da allora è cambiato. Questa volta non è stato salvato nulla. Chiudi per vederlo nell’elenco o premi di nuovo per aggiungere un altro provider.",
         providerChanged:
             "Questo provider è cambiato da quando l’hai aperto, quindi non è stato salvato nulla. Ciò che hai scritto è ancora qui: salvando ora sostituisce ciò che è memorizzato.",
         providerMoved:

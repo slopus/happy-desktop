@@ -50,6 +50,8 @@ async function dialogOpen(scope: "private" | "team" = "private") {
         /** What a write waits for before it is answered. */
         gate: undefined as Promise<void> | undefined,
         writes: [] as { method: string; path: string; body: Body }[],
+        /** The ID of a team provider someone else has. */
+        taken: undefined as string | undefined,
     };
     const answer = (method: string, path: string, body: Body): unknown => {
         if (path === "permissions")
@@ -96,6 +98,11 @@ async function dialogOpen(scope: "private" | "team" = "private") {
             if (init.method !== "GET") server.writes.push({ method: init.method!, path, body });
             const secret = path.startsWith("cluster/secrets");
             if (secret && server.gate) await server.gate;
+            if (init.method === "PUT" && path === `providers/${server.taken}`)
+                return Response.json(
+                    { error: { code: "provider_exists", message: "Taken." } },
+                    { status: 409 },
+                );
             return Response.json(answer(init.method!, path, body));
         }) as typeof fetch,
     };
@@ -253,4 +260,28 @@ it("a join command says to keep it secret, wherever it is shown", async () => {
     act(() => tunnels.joinTokenCreate());
     await dialog.until(() => expect(tunnels.get().tunnelAdd?.step).toBe("shown"));
     expect(settings.baseElement.textContent).toContain(secret);
+});
+
+it("a taken ID keeps everything typed, and asks for another", async () => {
+    const dialog = await dialogOpen("team");
+    dialog.server.taken = "acme";
+    dialog.where("Public address");
+    dialog.type("Name", "Acme");
+    dialog.type("Base URL", "https://llm.example.com/v1");
+    dialog.type("API key", "sk-typed-by-the-person");
+    dialog.type("Model name, sent exactly as typed", "qwen-3");
+    dialog.press("Add provider");
+    await dialog.until(() =>
+        expect(dialog.text()).toContain("The ID acme is already taken, so nothing was saved."),
+    );
+    expect(dialog.field("Name").value).toBe("Acme");
+    expect(dialog.field("API key").value).toBe("sk-typed-by-the-person");
+    expect(dialog.field("Model name, sent exactly as typed").value).toBe("qwen-3");
+    dialog.type("Provider ID", "acme-2");
+    dialog.press("Add provider");
+    await dialog.until(() => expect(dialog.editor()).toBeUndefined());
+    expect(dialog.server.writes.filter((write) => write.method === "PUT").at(-1)).toMatchObject({
+        path: "providers/acme-2",
+        body: { name: "Acme", apiKey: "sk-typed-by-the-person" },
+    });
 });

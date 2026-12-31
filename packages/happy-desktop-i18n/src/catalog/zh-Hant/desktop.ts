@@ -1071,6 +1071,9 @@ export default translation<"zh-Hant", typeof en>()({
     },
     providerCredentials: {
         noProvider: "伺服器未傳回供應商。",
+        providerIdTaken: "ID {id} 已被使用，因此未儲存任何內容。請選擇其他 ID。",
+        providerSavedEarlier:
+            "先前的一次嘗試已儲存此供應商，此後它又被變更。這次未儲存任何內容。關閉後可在清單中查看它，或再按一次以新增另一個供應商。",
         providerChanged:
             "你開啟此供應商後，它已被變更，因此未儲存任何內容。你輸入的內容仍在這裡，現在儲存會取代已儲存的內容。",
         providerMoved:

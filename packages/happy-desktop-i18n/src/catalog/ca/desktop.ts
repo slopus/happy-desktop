@@ -1191,6 +1191,9 @@ export default translation<"ca", typeof en>()({
     },
     providerCredentials: {
         noProvider: "El servidor ha respost sense cap proveïdor.",
+        providerIdTaken: "L'ID {id} ja està en ús, així que no s'ha desat res. Tria un altre ID.",
+        providerSavedEarlier:
+            "Un intent anterior sí que va desar aquest proveïdor, i ha canviat des d'aleshores. Aquesta vegada no s'ha desat res. Tanca per veure'l a la llista o torna a prémer per afegir un altre proveïdor.",
         providerChanged:
             "Aquest proveïdor ha canviat des que l'has obert, així que no s'ha desat res. El que has escrit continua aquí; si deses ara, substitueix el que hi ha desat.",
         providerMoved:

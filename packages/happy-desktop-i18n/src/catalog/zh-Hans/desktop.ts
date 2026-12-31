@@ -1068,6 +1068,9 @@ export default translation<"zh-Hans", typeof en>()({
     },
     providerCredentials: {
         noProvider: "服务器未返回提供商。",
+        providerIdTaken: "ID {id} 已被占用，因此未保存任何内容。请选择其他 ID。",
+        providerSavedEarlier:
+            "之前的一次尝试已保存此提供商，此后它又被更改。这次未保存任何内容。关闭后可在列表中查看它，或再次点按以添加另一个提供商。",
         providerChanged:
             "你打开此提供商后，它已被更改，因此未保存任何内容。你输入的内容仍在这里，现在保存会替换已存储的内容。",
         providerMoved:

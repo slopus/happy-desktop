@@ -5,6 +5,7 @@ import { UserError } from "../types.js";
 import {
     happyAgentCustomProvidersProject,
     happyAgentProviderCredentialsProject,
+    happyCloudAnswerLost,
     type HappyAgentCustomProviderDefinition,
     type HappyAgentCustomProviderInput,
     type HappyAgentCustomProviderListedModel,
@@ -236,13 +237,74 @@ function providerChangeText(
         : words.providerMoved({ endpoint: route.name, tunnel: route.tunnel.name });
 }
 
+function privateIdCreate(): string {
+    return `private_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
+}
+
+/** Why a new provider can't be stored under its ID; `scope` once an earlier try took it. */
+function providerTaken(id: string, cause?: UserError, scope?: HappyAgentCloudScope): UserError {
+    const words = t().desktop.providerCredentials;
+    return new UserError(
+        scope === "private" ? words.providerSavedEarlier : words.providerIdTaken({ id }),
+        "provider_exists",
+        cause,
+    );
+}
+
+function apiKeyOf(input: HappyAgentCustomProviderInput): string | undefined {
+    return "baseUrl" in input ? input.apiKey : undefined;
+}
+
+/**
+ * Whether what is stored is what a create sent, as far as it can be read back.
+ * Of a key only whether there is one can be; one sent and not there, or there
+ * and not sent, makes it another provider. The server fills in a context
+ * window left out.
+ */
+function providerMatches(
+    stored: HappyAgentCustomProviderDefinition,
+    sent: HappyAgentCustomProviderInput,
+): boolean {
+    const path = (value: string): string => value.trim().replace(/\/+$/u, "");
+    const where =
+        "baseUrl" in sent
+            ? stored.tunnelRoute === null &&
+              path(stored.baseUrl ?? "") === path(sent.baseUrl) &&
+              stored.keySaved === (sent.apiKey !== undefined) &&
+              (sent.supportsImages === undefined || stored.supportsImages === sent.supportsImages)
+            : stored.tunnelRoute?.secretId === sent.tunnelRoute.secretId &&
+              path(stored.tunnelRoute.path) === path(sent.tunnelRoute.path);
+    return (
+        where &&
+        stored.name === sent.name.trim() &&
+        stored.protocol === sent.protocol &&
+        stored.promptCacheKey === sent.promptCacheKey &&
+        stored.models.length === sent.models.length &&
+        sent.models.every((model, index) => {
+            const kept = stored.models[index];
+            return (
+                kept !== undefined &&
+                kept.id === model.id &&
+                kept.name === model.name &&
+                (model.contextWindow === null || kept.contextWindow === model.contextWindow) &&
+                kept.inputTypes.includes("image") === model.inputTypes.includes("image") &&
+                kept.efforts.length === model.efforts.length &&
+                kept.efforts.every((effort) => model.efforts.includes(effort))
+            );
+        })
+    );
+}
+
 export function happyAgentProvidersStoreCreate(
     deps: HappyAgentProvidersStoreDeps,
 ): HappyAgentProvidersStore {
     const store = createStore<HappyAgentProvidersSnapshot>()(() => EMPTY);
     store.subscribe((next, previous) => {
-        if (previous.customProviderEditor && !next.customProviderEditor)
+        if (previous.customProviderEditor && !next.customProviderEditor) {
+            // They hold the keys typed.
+            createsLost = new Map();
             deps.customProviderEditorClosed?.();
+        }
     });
     const listeners = new Set<() => void>();
     /** Providers whose requested change the daemon has not answered yet. */
@@ -494,8 +556,9 @@ export function happyAgentProvidersStoreCreate(
         const { customProviderEditor: _closed, ...rest } = store.getState();
         store.setState(rest, true);
     };
+    type EditorUpdate = typeof editorUpdate;
     /** `editorUpdate` for as long as the dialog open now is. */
-    const editorHere = (): typeof editorUpdate => {
+    const editorHere = (): EditorUpdate => {
         const opening = editorOpening;
         return (providerId, next) => {
             if (opening === editorOpening) editorUpdate(providerId, next);
@@ -572,6 +635,127 @@ export function happyAgentProvidersStoreCreate(
             editorUpdate(providerId, (editor) =>
                 editor.test === testing ? { ...editor, test } : editor,
             ),
+        );
+    };
+
+    /** The open dialog's provider is stored as typed: it is tested, and the list read again. */
+    const editorSaved = (
+        api: HappyAgentProviderCredentialsApi,
+        scope: HappyAgentCloudScope,
+        key: string | undefined,
+        definition: HappyAgentCustomProviderDefinition,
+        editorUpdate: EditorUpdate,
+    ): void => {
+        const id = definition.providerId;
+        createsLost = new Map();
+        const tested = definition.tunnelRoute !== null;
+        // Saved, the new provider's form goes on as its edit, so a test that
+        // fails is fixed where it was typed.
+        editorUpdate(key, (current) => {
+            if (!tested) return undefined;
+            // Stored, or of no use through a tunnel: a key it began with goes.
+            const { prefill: _begun, ...kept } = current;
+            return editorClean(kept, { providerId: id, definition, saving: false });
+        });
+        if (disposed) return;
+        reread();
+        if (tested) editorTest(api, scope, id, editorUpdate);
+        else customProviderCheck(api, scope, id);
+    };
+    const editorRefused = (
+        key: string | undefined,
+        error: UserError,
+        editorUpdate: EditorUpdate,
+    ): void => editorUpdate(key, (current) => ({ ...current, saving: false, error }));
+
+    /** Saves over the provider being edited, only as the form knows it. */
+    const editorReplace = (
+        api: HappyAgentProviderCredentialsApi,
+        scope: HappyAgentCloudScope,
+        providerId: string,
+        input: HappyAgentCustomProviderInput,
+        version: string | undefined,
+        editorUpdate: EditorUpdate,
+    ): void => {
+        void api.customProviderSave(scope, providerId, input, { version }).then(
+            (definition) => editorSaved(api, scope, providerId, definition, editorUpdate),
+            (error: unknown) => {
+                const refused = happyAgentUserError(error);
+                // Without its route, a save says it is not known to go through a tunnel.
+                if (refused.code === "conflict" || refused.code === "tunnel_route_required")
+                    editorConflictRead(api, scope, providerId, refused, editorUpdate);
+                else editorRefused(providerId, refused, editorUpdate);
+            },
+        );
+    };
+
+    /** Creates of the open dialog whose answer never came, by the ID each was for. */
+    let createsLost = new Map<string, readonly HappyAgentCustomProviderInput[]>();
+    /** Saves a new provider, only where its ID is free. */
+    const editorCreate = (
+        api: HappyAgentProviderCredentialsApi,
+        scope: HappyAgentCloudScope,
+        id: string,
+        input: HappyAgentCustomProviderInput,
+        editorUpdate: EditorUpdate,
+    ): void => {
+        const lost = createsLost;
+        void api.customProviderSave(scope, id, input, "new").then(
+            (definition) => editorSaved(api, scope, undefined, definition, editorUpdate),
+            (error: unknown) => {
+                const refused = happyAgentUserError(error);
+                const sent = lost.get(id) ?? [];
+                if (refused.code === "provider_exists" && sent.length > 0)
+                    editorCreateFind(api, scope, id, input, sent, editorUpdate);
+                else {
+                    if (happyCloudAnswerLost(error)) lost.set(id, [...sent, input]);
+                    editorRefused(
+                        undefined,
+                        refused.code === "provider_exists" ? providerTaken(id, refused) : refused,
+                        editorUpdate,
+                    );
+                }
+            },
+        );
+    };
+    /** The ID is taken after a create of this dialog went unanswered: it may be that one's. */
+    const editorCreateFind = (
+        api: HappyAgentProviderCredentialsApi,
+        scope: HappyAgentCloudScope,
+        id: string,
+        input: HappyAgentCustomProviderInput,
+        sent: readonly HappyAgentCustomProviderInput[],
+        editorUpdate: EditorUpdate,
+    ): void => {
+        void api.customProviderRead(scope, id).then(
+            (definition) => {
+                if (!sent.some((each) => providerMatches(definition, each))) {
+                    editorUpdate(undefined, (current) => ({
+                        ...current,
+                        saving: false,
+                        error: providerTaken(id, undefined, scope),
+                        // Nobody types a personal one's ID, so the next try gets another.
+                        ...(scope === "private" ? { privateId: privateIdCreate() } : {}),
+                    }));
+                    if (!disposed && scope === "private") reread();
+                    return;
+                }
+                if (
+                    providerMatches(definition, input) &&
+                    sent.every((each) => apiKeyOf(each) === apiKeyOf(input))
+                ) {
+                    editorSaved(api, scope, undefined, definition, editorUpdate);
+                    return;
+                }
+                // Typed over since that try: stored now, over what that try stored.
+                createsLost = new Map();
+                editorUpdate(undefined, (current) => {
+                    editorReplace(api, scope, id, input, definition.version, editorUpdate);
+                    return { ...current, providerId: id, definition };
+                });
+            },
+            // Not known yet whose it is; the next try asks again.
+            (error: unknown) => editorRefused(undefined, happyAgentUserError(error), editorUpdate),
         );
     };
 
@@ -715,7 +899,7 @@ export function happyAgentProvidersStoreCreate(
                         scope,
                         ...(scope === "private"
                             ? {
-                                  privateId: `private_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`,
+                                  privateId: privateIdCreate(),
                               }
                             : {}),
                         loading: false,
@@ -821,39 +1005,16 @@ export function happyAgentProvidersStoreCreate(
                 editorConflictRead(api, editor.scope, key, editor.conflict, editorUpdate);
                 return;
             }
-            // What is stored is replaced only as the form knows it.
-            void api.customProviderSave(editor.scope, id, input, editor.definition?.version).then(
-                (definition) => {
-                    const tested = definition.tunnelRoute !== null;
-                    // Saved, the new provider's form goes on as its edit, so a test that
-                    // fails is fixed where it was typed.
-                    editorUpdate(key, (current) => {
-                        if (!tested) return undefined;
-                        // Stored, or of no use through a tunnel: a key it began with goes.
-                        const { prefill: _begun, ...kept } = current;
-                        return editorClean(kept, { providerId: id, definition, saving: false });
-                    });
-                    if (disposed) return;
-                    reread();
-                    if (tested) editorTest(api, editor.scope, id, editorUpdate);
-                    else customProviderCheck(api, editor.scope, id);
-                },
-                (error: unknown) => {
-                    const refused = happyAgentUserError(error);
-                    // Without its route, a save says it is not known to go through a tunnel.
-                    if (
-                        key !== undefined &&
-                        (refused.code === "conflict" || refused.code === "tunnel_route_required")
-                    )
-                        editorConflictRead(api, editor.scope, key, refused, editorUpdate);
-                    else
-                        editorUpdate(key, (current) => ({
-                            ...current,
-                            saving: false,
-                            error: refused,
-                        }));
-                },
-            );
+            if (key === undefined) editorCreate(api, editor.scope, id, input, editorUpdate);
+            else
+                editorReplace(
+                    api,
+                    editor.scope,
+                    key,
+                    input,
+                    editor.definition?.version,
+                    editorUpdate,
+                );
         },
         customProviderRemove(providerId) {
             const api = deps.credentials;

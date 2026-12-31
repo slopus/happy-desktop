@@ -1163,6 +1163,10 @@ export default translation<"pl", typeof en>()({
     },
     providerCredentials: {
         noProvider: "Serwer nie zwrócił dostawcy.",
+        providerIdTaken:
+            "Identyfikator {id} jest już zajęty, więc nic nie zapisano. Wybierz inny identyfikator.",
+        providerSavedEarlier:
+            "Wcześniejsza próba zapisała tego dostawcę, a od tego czasu został on zmieniony. Tym razem nic nie zapisano. Zamknij okno, aby zobaczyć go na liście, albo naciśnij ponownie, aby dodać kolejnego dostawcę.",
         providerChanged:
             "Ten dostawca zmienił się od czasu otwarcia formularza, więc nic nie zapisano. Wpisane dane nadal tu są. Zapisanie teraz zastąpi to, co jest na serwerze.",
         providerMoved:

@@ -1165,6 +1165,10 @@ export default translation<"ja", typeof en>()({
     },
     providerCredentials: {
         noProvider: "サーバーからプロバイダーが返されませんでした。",
+        providerIdTaken:
+            "ID「{id}」はすでに使用されているため、何も保存されていません。別の ID を選んでください。",
+        providerSavedEarlier:
+            "前回の操作でこのプロバイダは保存されており、その後変更されています。今回は何も保存されていません。閉じるとリストで確認できます。もう一度押すと、別のプロバイダとして追加します。",
         providerChanged:
             "このプロバイダは開いた後に変更されたため、何も保存されていません。入力した内容は残っています。今保存すると、保存されている内容を置き換えます。",
         providerMoved:

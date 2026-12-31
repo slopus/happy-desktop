@@ -1218,6 +1218,10 @@ export default translation<"fr", typeof en>()({
     },
     providerCredentials: {
         noProvider: "Le serveur a répondu sans fournisseur.",
+        providerIdTaken:
+            "L’ID {id} est déjà pris : rien n’a été enregistré. Choisissez un autre ID.",
+        providerSavedEarlier:
+            "Un essai précédent a bien enregistré ce fournisseur, et il a changé depuis. Rien n’a été enregistré cette fois. Fermez pour le voir dans la liste, ou appuyez de nouveau pour ajouter un autre fournisseur.",
         providerChanged:
             "Ce fournisseur a changé depuis que vous l’avez ouvert : rien n’a été enregistré. Votre saisie est toujours là ; si vous enregistrez maintenant, elle remplace ce qui est stocké.",
         providerMoved:

@@ -1131,6 +1131,10 @@ export default translation<"ko", typeof en>()({
     },
     providerCredentials: {
         noProvider: "서버가 제공업체 없이 응답했어요.",
+        providerIdTaken:
+            "ID {id}은(는) 이미 사용 중이라 아무것도 저장하지 않았어요. 다른 ID를 선택하세요.",
+        providerSavedEarlier:
+            "이전 시도에서 이 제공업체가 저장됐고 그 뒤에 바뀌었어요. 이번에는 아무것도 저장하지 않았어요. 창을 닫으면 목록에서 볼 수 있고, 다시 누르면 다른 제공업체로 추가해요.",
         providerChanged:
             "이 제공업체를 연 뒤에 내용이 바뀌어서 아무것도 저장하지 않았어요. 입력한 내용은 그대로 있어요. 지금 저장하면 저장된 내용을 대체해요.",
         providerMoved:

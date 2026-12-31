@@ -1177,6 +1177,9 @@ export default translation<"es", typeof en>()({
     },
     providerCredentials: {
         noProvider: "El servidor respondió sin proveedor.",
+        providerIdTaken: "El ID {id} ya está en uso, así que no se guardó nada. Elige otro ID.",
+        providerSavedEarlier:
+            "Un intento anterior sí guardó este proveedor, y ha cambiado desde entonces. Esta vez no se guardó nada. Cierra para verlo en la lista o pulsa de nuevo para añadir otro proveedor.",
         providerChanged:
             "Este proveedor ha cambiado desde que lo abriste, así que no se guardó nada. Lo que escribiste sigue aquí; si guardas ahora, sustituye lo que hay guardado.",
         providerMoved:
