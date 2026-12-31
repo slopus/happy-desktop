@@ -75,6 +75,11 @@ view settings do not offer to switch off the last one.
       up again if the server let go of it.
     - A grant given or taken back: only to dismiss, also when it was refused, as it
       could undo what somebody did about it since.
+- A file goes up in parts of 8 MiB, each asked for by what the server lacks, so one
+  that arrived never goes twice. A part has 15 seconds and what it takes at 64 bytes
+  a millisecond, then twice and four times that: 146, 292 and 584 seconds, enough for
+  about 0.12 Mbit/s. What one part needed the next get from the start, and each part
+  has all three tries.
 - `questSameWrite.ts` keeps that for each update, post and comment. The server
   looks the ID up before it judges a request, so once a try is in doubt, only an
   answer or a refusal of the request itself says what became of it. Until then the
