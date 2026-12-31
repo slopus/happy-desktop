@@ -17,6 +17,7 @@ import {
     useCallback,
     useDeferredValue,
     useLayoutEffect,
+    useMemo,
     useId,
     useRef,
     useState,
@@ -132,6 +133,9 @@ interface QuestRowHandlers {
     readonly renameSubmit: () => void;
     readonly renameClose: () => void;
 }
+
+/** Does what moves the rows as the reader's own act, so nothing holds the others back from it. */
+type QuestRowsAct = (act: () => void) => void;
 
 /** The chord that moves a row, as this platform writes it. */
 const moveCaps = (arrow: string): string =>
@@ -400,6 +404,7 @@ interface QuestMenuAt {
     readonly x: number;
     readonly y: number;
     readonly from: HTMLElement;
+    readonly act: QuestRowsAct;
     /** The second list, of the missions a task may move to. */
     readonly missions?: true;
 }
@@ -426,14 +431,13 @@ export function QuestTree(props: QuestTreeProps) {
     const tree =
         late.filter === props.tree.filter || late.grant !== props.tree.grant ? props.tree : late;
     const [menu, setMenu] = useState<QuestMenuAt>();
-    const handlers: QuestRowHandlers = {
+    const handlers: Omit<QuestRowHandlers, "menu"> = {
         fold: actions.nodeFoldUpdate,
         change: actions.nodeChange,
         create: (node) => {
             const child = CHILD_KIND[node.kind];
             if (child) actions.createOpen(child, node.id);
         },
-        menu: (key, x, y, from) => setMenu({ key, x, y, from }),
         renameText: actions.renameTextUpdate,
         renameSubmit: actions.renameSubmit,
         renameClose: actions.renameClose,
@@ -452,6 +456,7 @@ export function QuestTree(props: QuestTreeProps) {
                 handlers={handlers}
                 host={host}
                 label={props.label}
+                onMenu={setMenu}
                 onOpen={props.onOpen}
                 openId={props.openId ?? null}
                 quests={tree.quests}
@@ -577,20 +582,22 @@ function QuestRowMenu(props: {
                     return;
                 }
                 props.onClose();
-                if (id === "open") props.onOpen(node);
-                else if (id === "chat") host.onAgentOpen?.(agentId ?? node.id);
-                else if (id === "create" && child) actions.createOpen(child, node.id);
-                else if (id === "rename") actions.renameOpen(node.id);
-                else if (id === "up") actions.nodeStep(node.id, -1);
-                else if (id === "down") actions.nodeStep(node.id, 1);
-                else if (id === "link") props.onLinkCopy(node);
-                else if (id === "archive")
-                    actions.nodeChange(node.id, { archived: !node.archived });
-                else if (id.startsWith("mission:")) {
-                    const missionId = id.slice("mission:".length);
-                    actions.nodeFoldUpdate(missionId, true);
-                    actions.nodeMove(node.id, { missionId });
-                }
+                at.act(() => {
+                    if (id === "open") props.onOpen(node);
+                    else if (id === "chat") host.onAgentOpen?.(agentId ?? node.id);
+                    else if (id === "create" && child) actions.createOpen(child, node.id);
+                    else if (id === "rename") actions.renameOpen(node.id);
+                    else if (id === "up") actions.nodeStep(node.id, -1);
+                    else if (id === "down") actions.nodeStep(node.id, 1);
+                    else if (id === "link") props.onLinkCopy(node);
+                    else if (id === "archive")
+                        actions.nodeChange(node.id, { archived: !node.archived });
+                    else if (id.startsWith("mission:")) {
+                        const missionId = id.slice("mission:".length);
+                        actions.nodeFoldUpdate(missionId, true);
+                        actions.nodeMove(node.id, { missionId });
+                    }
+                });
             }}
             x={at.x}
             y={at.y}
@@ -655,7 +662,8 @@ function QuestTreeList(props: {
     quests: ReadonlyMap<string, QuestTreeQuest>;
     host: QuestHost;
     actions: QuestTreeActions;
-    handlers: QuestRowHandlers;
+    handlers: Omit<QuestRowHandlers, "menu">;
+    onMenu: (at: QuestMenuAt) => void;
     label: string;
     column: "page" | "fill";
     creating: QuestCreating | null;
@@ -666,7 +674,7 @@ function QuestTreeList(props: {
     entityPicker: ((pick: QuestEntityPick) => ReactNode) | undefined;
     "data-testid": string | undefined;
 }) {
-    const { actions, handlers } = props;
+    const { actions } = props;
     const scroller = useRef<HTMLDivElement>(null);
     const list = useRef<HTMLDivElement | null>(null);
     const [width, setWidth] = useState(0);
@@ -755,7 +763,7 @@ function QuestTreeList(props: {
      * once and React commits before this microtask, so what comes later, however
      * soon, is somebody else's.
      */
-    const ownAct = (act?: () => void): void => {
+    const ownAct = useCallback((act?: () => void): void => {
         ownActing.current = true;
         if (act) {
             stood.current = rowsStand(list.current, settled.current.drawn);
@@ -765,7 +773,16 @@ function QuestTreeList(props: {
             ownActing.current = false;
             stood.current = undefined;
         });
-    };
+    }, []);
+    const { handlers: rowHandlers, onMenu } = props;
+    // The same object from one render to the next: a row is drawn again when it changes.
+    const handlers = useMemo<QuestRowHandlers>(
+        () => ({
+            ...rowHandlers,
+            menu: (key, x, y, from) => onMenu({ key, x, y, from, act: ownAct }),
+        }),
+        [rowHandlers, onMenu, ownAct],
+    );
     const rowElement = (key: string): HTMLElement | undefined =>
         [...(list.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [])].find(
             (element) => element.dataset.row === key,
