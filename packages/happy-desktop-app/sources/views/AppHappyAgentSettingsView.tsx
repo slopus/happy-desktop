@@ -3762,7 +3762,9 @@ function cloudAccountMenu(
     const words = t().app.inference;
     return [
         { kind: "item", id: "rename", label: t().common.action.rename, icon: "edit" },
-        ...(happyAgentCloudCredentialReplaceable(credential)
+        // The server refuses a new Gemini key while it takes none.
+        ...(happyAgentCloudCredentialReplaceable(credential) &&
+        (credential.vendor !== "gemini" || snapshot.geminiApiKey)
             ? [
                   {
                       kind: "item" as const,

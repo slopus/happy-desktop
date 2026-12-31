@@ -165,6 +165,11 @@ export interface HappyAgentCloudCapabilities {
      * own, and a manager may read members' own connections.
      */
     readonly credentialMove: boolean;
+    /**
+     * Whether Google Gemini API keys are taken and used now. The operator
+     * turns it on and off while the server runs; servers that don't say, don't.
+     */
+    readonly geminiApiKey: boolean;
 }
 
 /** One member's own connections, as a manager reads them: their default set and named groups. */
@@ -734,6 +739,7 @@ export function happyAgentCloudProvidersApiCreate(
                               endpointImages: capabilities.endpointImages === true,
                               credentialOrder: capabilities.credentialOrder === true,
                               credentialMove: capabilities.credentialMove === true,
+                              geminiApiKey: capabilities.geminiApiKey === true,
                           },
                       }
                     : {}),

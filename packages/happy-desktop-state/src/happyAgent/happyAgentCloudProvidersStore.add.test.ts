@@ -279,7 +279,6 @@ it("offers only the ways this server, role and scope can add", async () => {
         { kind: "apiKey", vendor: "openai" },
         { kind: "apiKey", vendor: "anthropic" },
         { kind: "apiKey", vendor: "grok" },
-        { kind: "apiKey", vendor: "gemini" },
     ];
     store.addOpen({ to: "private" });
     expect(happyAgentCloudProviderAddFlows(store.get())).toEqual(personal);
@@ -302,6 +301,7 @@ it("sends a key to its own endpoint with its auth and headers", async () => {
                 endpointImages: false,
                 credentialOrder: false,
                 credentialMove: false,
+                geminiApiKey: false,
             },
         })),
     });
@@ -339,6 +339,7 @@ it("sends no key to an endpoint that takes none", async () => {
                 endpointImages: false,
                 credentialOrder: false,
                 credentialMove: false,
+                geminiApiKey: false,
             },
         })),
     });
@@ -413,6 +414,7 @@ it("says an OpenAI key's own endpoint makes images, and nothing for any other ke
         endpointImages: true,
         credentialOrder: false,
         credentialMove: false,
+        geminiApiKey: false,
     };
     const { api } = apiCreate({
         providersRead: vi.fn(async () => ({ connections: CONNECTIONS, capabilities })),
