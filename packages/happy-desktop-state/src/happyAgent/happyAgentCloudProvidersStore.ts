@@ -195,6 +195,11 @@ export interface HappyAgentCloudProvidersSnapshot {
      */
     readonly credentialMove: boolean;
     /**
+     * Whether a Google Gemini API key may be added. Off until the server says
+     * so, and again whenever it says otherwise; a key saved before stays listed.
+     */
+    readonly geminiApiKey: boolean;
+    /**
      * Every other member's own connections, for a reader who manages the
      * team's on a server that says `credentialMove`; empty otherwise.
      */
@@ -479,7 +484,7 @@ const FLOWS: readonly HappyAgentCloudProviderAddFlow[] = [
 export function happyAgentCloudProviderAddFlows(
     snapshot: HappyAgentCloudProvidersSnapshot,
 ): readonly HappyAgentCloudProviderAddFlow[] {
-    const { add, signIns, setupToken, teamAllowed, connections } = snapshot;
+    const { add, signIns, setupToken, geminiApiKey, teamAllowed, connections } = snapshot;
     const anchor = add?.anchor
         ? connections.find((connection) => connection.id === add.anchor?.connectionId)
         : undefined;
@@ -487,6 +492,7 @@ export function happyAgentCloudProviderAddFlows(
         if (flow.kind === "chatgpt" && !signIns.has("codex")) return false;
         if (flow.kind === "claude" && !(flow.setupToken ? setupToken : signIns.has("claude")))
             return false;
+        if (geminiKeyFlow(flow) && !geminiApiKey) return false;
         if (happyAgentCloudProviderAddTeamOnly(flow) && (!teamAllowed || add?.to === "private"))
             return false;
         return !anchor || happyAgentCloudProviderAddFlowTaken(anchor, flow);
@@ -504,6 +510,11 @@ function headersClean(
         .map((header) => ({ name: header.name.trim(), value: header.value }))
         .filter((header) => header.name !== "");
     return named.some((header) => header.value.trim() === "") ? null : named;
+}
+
+/** Whether a flow adds a Google Gemini API key, which a server takes only while it says so. */
+function geminiKeyFlow(flow: HappyAgentCloudProviderAddFlow | undefined): boolean {
+    return flow?.kind === "apiKey" && flow.vendor === "gemini";
 }
 
 /** Whether a flow adds an API key that may name its own endpoint. */
@@ -555,6 +566,7 @@ export function happyAgentCloudProvidersStoreCreate(
         endpointImages: false,
         credentialOrder: false,
         credentialMove: false,
+        geminiApiKey: false,
         members: NO_MEMBERS,
         credentialsSaving: NO_SAVING,
     }));
@@ -582,6 +594,11 @@ export function happyAgentCloudProvidersStoreCreate(
               readonly connectionId?: string | undefined;
           }
         | undefined;
+    /**
+     * A dialog asked for on a Gemini key while the server was not known to
+     * take one: the next answer opens it, or drops it.
+     */
+    let geminiAsked: Parameters<HappyAgentCloudProvidersStore["addOpen"]>[0];
     /** Only the newest list read may land. */
     let generation = 0;
     let signInTimer: ReturnType<typeof setTimeout> | undefined;
@@ -688,6 +705,9 @@ export function happyAgentCloudProvidersStoreCreate(
                 listLanded = true;
                 addReconcile();
                 detailReconcile();
+                const asked = geminiAsked;
+                geminiAsked = undefined;
+                if (asked && store.getState().geminiApiKey) actions.addOpen(asked);
                 if (membersWanted() && !membersAsked) listRead();
             },
             (error: unknown) => {
@@ -776,6 +796,7 @@ export function happyAgentCloudProvidersStoreCreate(
         const endpointImages = capabilities?.endpointImages === true;
         const credentialOrder = capabilities?.credentialOrder === true;
         const credentialMove = capabilities?.credentialMove === true;
+        const geminiApiKey = capabilities?.geminiApiKey === true;
         const current = store.getState();
         const same =
             current.setupToken === setupToken &&
@@ -783,6 +804,7 @@ export function happyAgentCloudProvidersStoreCreate(
             current.endpointImages === endpointImages &&
             current.credentialOrder === credentialOrder &&
             current.credentialMove === credentialMove &&
+            current.geminiApiKey === geminiApiKey &&
             current.signIns.size === signIns.size &&
             [...signIns].every((cli) => current.signIns.has(cli)) &&
             current.browserSignIns.size === browserSignIns.size &&
@@ -797,6 +819,7 @@ export function happyAgentCloudProvidersStoreCreate(
                     endpointImages,
                     credentialOrder,
                     credentialMove,
+                    geminiApiKey,
                 },
                 false,
             );
@@ -843,6 +866,14 @@ export function happyAgentCloudProvidersStoreCreate(
         store.getState().signIns.has("codex")
             ? { kind: "chatgpt" }
             : { kind: "apiKey", vendor: "openai" };
+
+    /**
+     * Whether a flow adds a Gemini key the server doesn't take now. An open
+     * Gemini form stays when that turns off, so what is typed never lands in
+     * another vendor's: saving it shows the server's own refusal.
+     */
+    const geminiShut = (flow: HappyAgentCloudProviderAddFlow | undefined): boolean =>
+        geminiKeyFlow(flow) && !store.getState().geminiApiKey;
 
     /** The flow asked for, where this server offers it; its vendor's key otherwise. */
     const flowOffered = (flow: HappyAgentCloudProviderAddFlow): HappyAgentCloudProviderAddFlow => {
@@ -1477,6 +1508,7 @@ export function happyAgentCloudProvidersStoreCreate(
                 signInsRetry.reset();
                 permissionsLanded = signInsLanded = false;
                 membersAsked = false;
+                geminiAsked = undefined;
                 store.setState({ teamAllowed: false, privateAllowed: false, members: NO_MEMBERS });
             }
             if (--readers === 0) {
@@ -1534,6 +1566,12 @@ export function happyAgentCloudProvidersStoreCreate(
                 !scopeAllowed(options.to, options.flow ?? flowDefault())
             )
                 return;
+            geminiAsked = undefined;
+            if (geminiShut(options?.flow) && !geminiKeyFlow(store.getState().add?.flow)) {
+                geminiAsked = options;
+                if (reading === undefined) listRead();
+                return;
+            }
             signInAbandon();
             createdAbandon();
             addAsked =
@@ -1570,8 +1608,10 @@ export function happyAgentCloudProvidersStoreCreate(
             if (disposed || !detail || detail.phase === "busy" || !connection) return;
             if (!manageable(connection)) return;
             // A provider that takes none of these ways is offered no other vendor's.
-            const flow = [flowDefault(), ...FLOWS.map(flowOffered)].find((candidate) =>
-                happyAgentCloudProviderAddFlowTaken(connection, candidate),
+            const flow = [flowDefault(), ...FLOWS.map(flowOffered)].find(
+                (candidate) =>
+                    !geminiShut(candidate) &&
+                    happyAgentCloudProviderAddFlowTaken(connection, candidate),
             );
             if (!flow) return;
             signInAbandon();
@@ -1631,7 +1671,7 @@ export function happyAgentCloudProvidersStoreCreate(
         addFlowSelect(flow) {
             const add = store.getState().add;
             if (disposed || !add || add.phase === "busy") return;
-            if (!scopeAllowed(add.to, flow)) return;
+            if (!scopeAllowed(add.to, flow) || geminiShut(flow)) return;
             addAsked = undefined;
             signInAbandon();
             const offered = flowOffered(flow);
@@ -2184,6 +2224,7 @@ const INERT_SNAPSHOT: HappyAgentCloudProvidersSnapshot = {
     endpointImages: false,
     credentialOrder: false,
     credentialMove: false,
+    geminiApiKey: false,
     members: NO_MEMBERS,
     credentialsSaving: NO_SAVING,
 };
