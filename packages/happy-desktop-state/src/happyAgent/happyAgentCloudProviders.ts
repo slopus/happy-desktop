@@ -174,7 +174,7 @@ export interface HappyAgentCloudMember {
     readonly connections: readonly HappyAgentCloudConnection[];
 }
 
-export type HappyAgentCloudKeyVendor = "openai" | "anthropic" | "grok" | "bedrock";
+export type HappyAgentCloudKeyVendor = "openai" | "anthropic" | "grok" | "gemini" | "bedrock";
 
 /** Where a credential added by hand or a sign-in is kept. */
 export type HappyAgentCloudTarget = { readonly scope: "private" } | { readonly providerId: string };
@@ -886,6 +886,7 @@ const DEFAULT_CONNECTION_IDS: ReadonlySet<string> = new Set([
     "anthropic",
     "codex",
     "grok",
+    "gemini",
     "bedrock",
     "claude-code",
     "antigravity",
@@ -909,8 +910,8 @@ export type HappyAgentCloudEndpointVendor = "openai" | "anthropic" | "grok";
 
 /**
  * The vendor whose API an endpoint of a credential's own must speak: an
- * OpenAI, Anthropic or xAI API key's. None for sign-ins, setup tokens and
- * Bedrock, which always run on the vendor's own.
+ * OpenAI, Anthropic or xAI API key's. None for sign-ins, setup tokens,
+ * Gemini and Bedrock, which always run on the vendor's own.
  */
 export function happyAgentCloudCredentialEndpointVendor(
     credential: Pick<HappyAgentCloudCredential, "vendor" | "kind">,

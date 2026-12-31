@@ -272,6 +272,7 @@ it("offers only the ways this server and role can add", async () => {
         { kind: "apiKey", vendor: "openai" },
         { kind: "apiKey", vendor: "anthropic" },
         { kind: "apiKey", vendor: "grok" },
+        { kind: "apiKey", vendor: "gemini" },
         { kind: "apiKey", vendor: "bedrock" },
     ]);
     store[Symbol.dispose]();

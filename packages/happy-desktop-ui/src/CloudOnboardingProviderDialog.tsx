@@ -153,6 +153,16 @@ function vendors(): Readonly<Record<CloudOnboardingProviderDialogProvider, Vendo
             planLabel: words.grokPlan,
             tallest: 362,
         },
+        gemini: {
+            name: "Google Gemini",
+            site: "Google",
+            keyVendor: "Google AI Studio",
+            keyLabel: words.geminiKey,
+            // Google documents no shape for its keys, so none is hinted.
+            keyPlaceholder: words.keyPaste,
+            keysUrl: "https://aistudio.google.com/apikey",
+            tallest: 362,
+        },
         bedrock: {
             name: "Amazon Bedrock",
             site: "AWS",

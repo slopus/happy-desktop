@@ -204,11 +204,13 @@ const screens: readonly Screen[] = [
             view: {
                 kind: "inference",
                 discover: { kind: "ask", none: false, onSearch: noop },
-                rows: (["chatgpt", "claude", "xai", "bedrock", "custom"] as const).map((id) => ({
-                    id,
-                    accounts: [],
-                    onOpen: noop,
-                })),
+                rows: (["chatgpt", "claude", "xai", "gemini", "bedrock", "custom"] as const).map(
+                    (id) => ({
+                        id,
+                        accounts: [],
+                        onOpen: noop,
+                    }),
+                ),
             },
         },
     },
