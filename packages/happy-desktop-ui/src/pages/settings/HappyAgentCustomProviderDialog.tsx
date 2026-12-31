@@ -1,6 +1,6 @@
 import { t } from "happy-desktop-i18n";
 import { happyAgentTunnelPathNormalize } from "happy-desktop-state";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
@@ -237,6 +237,8 @@ interface Draft {
     readonly where: "public" | "tunnel";
     /** The tunnel endpoint picked; empty before one is. */
     readonly secretId: string;
+    /** Counts the person's choices of where it goes, so a late answer never makes one for them. */
+    readonly choices: number;
     /** The API's base path behind it, as typed. */
     readonly path: string;
     /** Whether the person picked the protocol, rather than it being the usual one. */
@@ -317,6 +319,7 @@ function draftOf(
     return {
         where: route ? "tunnel" : "public",
         secretId: route?.secretId ?? "",
+        choices: 0,
         path: route?.path ?? TUNNEL_PATH,
         protocolChosen: values !== undefined,
         providerId: values?.providerId ?? "",
@@ -461,8 +464,9 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
         const refused = typeof values === "string" ? values : endpointRefused();
         if (refused !== undefined) setDraft({ ...draft, invalid: refused });
         else if (typeof values !== "string") {
-            // What the form said before would hide why the server refuses this one.
-            if (draft.invalid !== undefined) update({});
+            // What the form said before would hide why the server refuses this one,
+            // and what is saved is settled.
+            update({ choices: draft.choices + 1 });
             props.onSave({ ...values, providerId: props.providerId ?? values.providerId });
         }
     };
@@ -507,10 +511,24 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
         setDraft(({ invalid: _cleared, ...current }) => ({
             ...current,
             secretId,
+            choices: current.choices + 1,
             path: typedPath,
             ...(next === undefined ? {} : { asked: askedOf(secretId, next) }),
         }));
         if (next !== undefined) props.onTunnelModelsLoad?.({ secretId, path: next });
+    };
+    /** The form as it is on screen now, for an answer that comes later; absent once it is gone. */
+    const shown = useRef<{ readonly choices: number; readonly pick: (secretId: string) => void }>(
+        undefined,
+    );
+    /** Goes through an endpoint once models may use it, unless another choice came first. */
+    const modelsAllow = (tunnelId: string, wanted: string): void => {
+        // Asking for this one is a choice too: an earlier answer still out is not followed.
+        const choices = draft.choices + 1;
+        update({ choices });
+        void endpoints?.onModelsAllow(tunnelId, wanted).then((allowed) => {
+            if (allowed && shown.current?.choices === choices) shown.current.pick(wanted);
+        });
     };
     const whereChange = (where: Draft["where"]): void => {
         if (where === draft.where) return;
@@ -523,6 +541,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
         setDraft({
             ...rest,
             where,
+            choices: draft.choices + 1,
             protocol,
             // The key field starts empty.
             ...(where === "public" && storedRoute ? { apiKey: "" } : {}),
@@ -537,7 +556,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
     };
     const listed = listing?.status === "loaded" ? listing.models : [];
     const filter = draft.filter.trim().toLowerCase();
-    const shown =
+    const matching =
         filter === "" ? listed : listed.filter((model) => model.id.toLowerCase().includes(filter));
     const present = new Set(draft.models.map((model) => model.id.trim()));
     /** The rows with these models added, after any blank row they take the place of. */
@@ -676,6 +695,14 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
             <Box
                 className="happy-agent-custom-provider__form"
                 data-happy-desktop-ui="happy-agent-custom-provider"
+                ref={(node) => {
+                    shown.current = node
+                        ? {
+                              choices: draft.choices,
+                              pick: (secretId) => endpointPick(secretId, draft.path),
+                          }
+                        : undefined;
+                }}
             >
                 {message ? (
                     <div key={message} ref={messageShow}>
@@ -748,6 +775,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                             <HappyAgentTunnelEndpointPicker
                                 disabled={busy}
                                 endpoints={endpoints}
+                                onModelsAllow={modelsAllow}
                                 onPick={(secretId) => endpointPick(secretId, draft.path)}
                                 secretId={draft.secretId}
                                 team={!personal}
@@ -921,7 +949,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                                 ) : (
                                     <ScrollArea className="happy-agent-custom-provider__listing-scroll">
                                         <Box className="happy-agent-custom-provider__listing-rows">
-                                            {shown.map((model) => (
+                                            {matching.map((model) => (
                                                 <Box
                                                     className="happy-agent-custom-provider__listing-row"
                                                     data-happy-desktop-ui="happy-agent-custom-provider-listed-model"
@@ -946,7 +974,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                                                     )}
                                                 </Box>
                                             ))}
-                                            {shown.length === 0 ? (
+                                            {matching.length === 0 ? (
                                                 <span className="happy-agent-custom-provider__listing-empty">
                                                     {words.noMatch({ filter: draft.filter.trim() })}
                                                 </span>

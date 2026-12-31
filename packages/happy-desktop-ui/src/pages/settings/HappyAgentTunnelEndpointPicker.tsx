@@ -108,6 +108,8 @@ export interface HappyAgentTunnelEndpointPickerProps {
     readonly unavailable: boolean;
     readonly disabled: boolean;
     onPick: (secretId: string) => void;
+    /** Lets models use an endpoint, to go through it once they may. */
+    onModelsAllow: (tunnelId: string, secretId: string) => void;
 }
 
 /**
@@ -195,13 +197,7 @@ export function HappyAgentTunnelEndpointPicker(props: HappyAgentTunnelEndpointPi
                     <Button
                         disabled={props.disabled}
                         loading={allowing}
-                        onClick={() =>
-                            void endpoints
-                                .onModelsAllow(tunnel.id, route.secretId)
-                                .then((allowed) => {
-                                    if (allowed) props.onPick(route.secretId);
-                                })
-                        }
+                        onClick={() => props.onModelsAllow(tunnel.id, route.secretId)}
                         size="small"
                         variant="secondary"
                     >

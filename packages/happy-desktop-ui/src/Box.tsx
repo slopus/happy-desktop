@@ -1,9 +1,10 @@
 import { partitionComponentProps } from "./componentProps";
-import { type CSSProperties, type HTMLAttributes } from "react";
+import { type CSSProperties, type HTMLAttributes, type Ref } from "react";
 import type { Dimension } from "./dimensions";
 import { toCssDimension } from "./dimensions";
 export type BoxProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     height?: Dimension;
+    ref?: Ref<HTMLDivElement>;
     style?: CSSProperties;
     width?: Dimension;
 };
