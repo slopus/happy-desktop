@@ -1917,6 +1917,8 @@ export {
     HappyAgentTunnelsSettings,
     type HappyAgentTunnelAddDialogProps,
     type HappyAgentTunnelAddStage,
+    type HappyAgentTunnelJoinedRow,
+    type HappyAgentTunnelJoinView,
     type HappyAgentTunnelConfirmDialogProps,
     type HappyAgentTunnelRenameDialogProps,
     type HappyAgentTunnelRouteAddDialogProps,

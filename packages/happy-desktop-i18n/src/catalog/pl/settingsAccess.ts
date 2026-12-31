@@ -666,6 +666,14 @@ export default translation<"pl", typeof en>()({
         accessDefault:
             "Domyślnie wszyscy członkowie tego serwera i ich agenci mogą używać tego tunelu i nim zarządzać. Zasady tego serwera mogą to zmienić.",
         openPolicies: "Otwórz Zasady",
+        joinedOn: "Połączono: {name}, na maszynie {hostname}.",
+        joinAskOne: "Czy to tunel, który właśnie dodajesz?",
+        joinAskMany: "Który z tych tuneli właśnie dodajesz?",
+        joinConfirm: "Użyj tego tunelu",
+        joinHidden:
+            "Polecenie zostało użyte, ale nie widzisz jego tunelu. Został usunięty albo ukrywają go przed Tobą zasady tego serwera.",
+        joinUnknown: "Gdy tunel się połączy, wróć i znajdź go na liście.",
+        joinExpired: "To polecenie wygasło. Utwórz nowe.",
         noJoinCommand: "Brak polecenia dołączenia",
         nameHint: "Opcjonalnie. Bez nazwy tunel otrzyma nazwę swojej maszyny.",
         namePlaceholder: "Sieć biurowa",

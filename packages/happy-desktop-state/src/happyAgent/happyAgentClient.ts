@@ -1582,6 +1582,9 @@ export function happyAgentWorkspaceClientCreate(
     let formRequestsPreview: HappyAgentFormRequestsStore | undefined;
     let computeStore: HappyAgentComputeStore | undefined;
     let tunnelsStore: HappyAgentTunnelsStore | undefined;
+    /** Who the reader is on this server. */
+    const selfUserId = async (): Promise<string | null> =>
+        deps.connection.team().viewerId ?? (await deps.client.getProfile()).profile.userId ?? null;
     let sandboxesStore: HappyAgentSandboxesStore | undefined;
     let questsStore: HappyAgentQuestsStore | undefined;
     let questMissions: HappyAgentQuestMissions | undefined;
@@ -2738,7 +2741,11 @@ export function happyAgentWorkspaceClientCreate(
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
             if (!request) return undefined;
-            tunnelsStore ??= happyAgentTunnelsStoreCreate({ request, sync: deps.connection.sync });
+            tunnelsStore ??= happyAgentTunnelsStoreCreate({
+                request,
+                sync: deps.connection.sync,
+                selfUserId,
+            });
             return tunnelsStore;
         },
         sandboxes() {
@@ -2979,10 +2986,7 @@ export function happyAgentWorkspaceClientCreate(
                 serverName: cloud.serverName,
                 request: cloud.request,
                 endpoint: deps.client.endpoint,
-                selfUserId: async () =>
-                    deps.connection.team().viewerId ??
-                    (await deps.client.getProfile()).profile.userId ??
-                    null,
+                selfUserId,
                 serverForget: cloud.serverForget,
             });
             return membersStore;

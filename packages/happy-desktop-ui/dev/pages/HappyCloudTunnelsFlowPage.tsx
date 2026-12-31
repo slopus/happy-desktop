@@ -224,6 +224,7 @@ export function HappyCloudTunnelsFlowPage() {
             <Screen detail="the join command" number="06" screen="06-command">
                 <List />
                 <HappyAgentTunnelAddDialog
+                    join={{ state: "waiting" }}
                     onClose={noop}
                     onCreate={noop}
                     onNameChange={noop}

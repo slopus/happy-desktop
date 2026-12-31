@@ -105,6 +105,7 @@ const endpoints: HappyAgentTunnelEndpoints = {
     onTunnelAddClose: noop,
     onTunnelNameChange: noop,
     onTunnelCreate: noop,
+    onTunnelJoinedConfirm: noop,
 };
 
 /** The same with one endpoint changed, as the server lists it a moment later. */
@@ -282,6 +283,7 @@ export function HappyCloudTunnelProvidersFlowPage() {
                             windowsCommand: WINDOWS_COMMAND,
                             expires: "Expires in 1 hour",
                         },
+                        join: { state: "waiting" },
                     },
                 }}
                 values={blank}
@@ -300,7 +302,10 @@ export function HappyCloudTunnelProvidersFlowPage() {
                             windowsCommand: WINDOWS_COMMAND,
                             expires: "Expires in 1 hour",
                         },
-                        joined: { tunnelId: "t1", name: "Home server" },
+                        join: {
+                            state: "online",
+                            tunnel: { tunnelId: "t1", name: "Home server", hostname: "mini.lan" },
+                        },
                     },
                 }}
                 values={blank}
@@ -430,6 +435,31 @@ export function HappyCloudTunnelProvidersFlowPage() {
                 error="This provider was changed meanwhile; load it again and retry."
                 number="21"
                 screen="21-edit-conflict"
+            />
+            <Screen
+                detail="an older server can't say which new tunnel is this one, so the person does"
+                number="22"
+                screen="22-tunnel-asking"
+                tunnelEndpoints={{
+                    ...endpoints,
+                    tunnelAdd: {
+                        stage: {
+                            step: "command",
+                            name: "Home server",
+                            command: COMMAND,
+                            windowsCommand: null,
+                            expires: "Expires in 1 hour",
+                        },
+                        join: {
+                            state: "asking",
+                            tunnels: [
+                                { tunnelId: "t1", name: "Home server", hostname: "mini.lan" },
+                                { tunnelId: "t2", name: "Lab", hostname: "bench-02.lan" },
+                            ],
+                        },
+                    },
+                }}
+                values={blank}
             />
         </ComponentPage>
     );

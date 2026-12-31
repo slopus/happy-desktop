@@ -628,6 +628,14 @@ export default translation<"es", typeof en>()({
         accessDefault:
             "De forma predeterminada, todos los miembros de este servidor y sus agentes pueden usar y gestionar este túnel. Las políticas de este servidor pueden cambiarlo.",
         openPolicies: "Abrir Políticas",
+        joinedOn: "{name} tiene conexión, en la máquina {hostname}.",
+        joinAskOne: "¿Es este el túnel que acabas de añadir?",
+        joinAskMany: "¿Cuál de estos túneles acabas de añadir?",
+        joinConfirm: "Usar este túnel",
+        joinHidden:
+            "El comando se usó, pero no puedes ver su túnel. Se eliminó o las políticas de este servidor te lo ocultan.",
+        joinUnknown: "Cuando el túnel se conecte, vuelve y búscalo en la lista.",
+        joinExpired: "Este comando ha caducado. Crea uno nuevo.",
         noJoinCommand: "Sin comando de unión",
         nameHint: "Opcional. Sin nombre, el túnel toma el de su máquina.",
         namePlaceholder: "Red de la oficina",

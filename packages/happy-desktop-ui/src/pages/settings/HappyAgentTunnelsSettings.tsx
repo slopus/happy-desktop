@@ -375,8 +375,93 @@ export type HappyAgentTunnelAddStage =
           readonly expires: string;
       };
 
+/** A tunnel that connected while one is being added. */
+export interface HappyAgentTunnelJoinedRow {
+    readonly tunnelId: string;
+    readonly name: string;
+    /** The machine it runs on, once it says. */
+    readonly hostname?: string;
+}
+
+/** What is known of the tunnel the join command makes. */
+export type HappyAgentTunnelJoinView =
+    | { readonly state: "waiting" | "hidden" | "unknown" | "expired" }
+    | { readonly state: "online"; readonly tunnel: HappyAgentTunnelJoinedRow }
+    /** The server can't say which is the new one, so the person does. */
+    | { readonly state: "asking"; readonly tunnels: readonly HappyAgentTunnelJoinedRow[] };
+
+/** Under the join command: waiting for its tunnel, or which one it is. */
+export function HappyAgentTunnelJoinStatus(props: {
+    readonly join: HappyAgentTunnelJoinView;
+    onConfirm: (tunnelId: string) => void;
+}) {
+    const words = t().settingsAccess.tunnels;
+    const endpointWords = t().settingsGeneral.tunnelEndpoint;
+    const { join } = props;
+    if (join.state === "asking")
+        return (
+            <Box
+                className="happy-agent-tunnels__joining-ask"
+                data-happy-desktop-ui="tunnel-joining"
+                role="status"
+            >
+                <p className="happy-agent-tunnels__note">
+                    {join.tunnels.length === 1 ? words.joinAskOne : words.joinAskMany}
+                </p>
+                {join.tunnels.map((tunnel) => (
+                    <Box className="happy-agent-tunnels__joining" key={tunnel.tunnelId}>
+                        <span className="happy-agent-tunnels__joining-name">
+                            {tunnel.hostname && tunnel.hostname !== tunnel.name
+                                ? `${tunnel.name} · ${tunnel.hostname}`
+                                : tunnel.name}
+                        </span>
+                        <Button
+                            onClick={() => props.onConfirm(tunnel.tunnelId)}
+                            size="small"
+                            variant="secondary"
+                        >
+                            {words.joinConfirm}
+                        </Button>
+                    </Box>
+                ))}
+            </Box>
+        );
+    return (
+        <Box
+            className="happy-agent-tunnels__joining"
+            data-happy-desktop-ui="tunnel-joining"
+            role="status"
+        >
+            {join.state === "online" ? (
+                <HappyAgentTunnelStatus status="online" />
+            ) : join.state === "waiting" ? (
+                <Spinner size={16} />
+            ) : null}
+            <span>
+                {join.state === "online"
+                    ? join.tunnel.hostname && join.tunnel.hostname !== join.tunnel.name
+                        ? words.joinedOn({
+                              name: join.tunnel.name,
+                              hostname: join.tunnel.hostname,
+                          })
+                        : endpointWords.joined({ name: join.tunnel.name })
+                    : join.state === "waiting"
+                      ? endpointWords.waiting
+                      : join.state === "hidden"
+                        ? words.joinHidden
+                        : join.state === "expired"
+                          ? words.joinExpired
+                          : words.joinUnknown}
+            </span>
+        </Box>
+    );
+}
+
 export interface HappyAgentTunnelAddDialogProps {
     readonly stage: HappyAgentTunnelAddStage;
+    /** Present once the command is shown. */
+    readonly join?: HappyAgentTunnelJoinView;
+    onJoinedConfirm?: (tunnelId: string) => void;
     onNameChange: (value: string) => void;
     onCreate: () => void;
     onClose: () => void;
@@ -501,7 +586,7 @@ export function HappyAgentTunnelAddDialog(props: HappyAgentTunnelAddDialogProps)
             <Modal
                 busy={busy}
                 footer={
-                    stage.step === "command" ? (
+                    stage.step === "command" && props.join?.state !== "expired" ? (
                         <Button onClick={props.onClose}>{t().common.action.done}</Button>
                     ) : (
                         <Button loading={busy} onClick={props.onCreate}>
@@ -516,7 +601,17 @@ export function HappyAgentTunnelAddDialog(props: HappyAgentTunnelAddDialogProps)
                 title={words.addTitle}
             >
                 <HappyAgentTunnelAddFields
-                    after={<p className="happy-agent-tunnels__note">{words.afterJoin}</p>}
+                    after={
+                        <>
+                            <p className="happy-agent-tunnels__note">{words.afterJoin}</p>
+                            {props.join ? (
+                                <HappyAgentTunnelJoinStatus
+                                    join={props.join}
+                                    onConfirm={(tunnelId) => props.onJoinedConfirm?.(tunnelId)}
+                                />
+                            ) : null}
+                        </>
+                    }
                     onCreate={props.onCreate}
                     onNameChange={props.onNameChange}
                     onPoliciesOpen={props.onPoliciesOpen}

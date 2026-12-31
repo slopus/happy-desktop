@@ -93,6 +93,8 @@ export interface HappyAgentTunnel {
 
 /** The one-time command a new tunnel machine joins with. */
 export interface HappyAgentTunnelJoin {
+    /** Names the command, to ask which tunnel it made; null on a server from before that. */
+    readonly id: string | null;
     /** The full shell line to paste on a Linux or macOS tunnel machine. */
     readonly command: string;
     /** The PowerShell line for a Windows tunnel machine; null when the server sent none. */
@@ -101,21 +103,44 @@ export interface HappyAgentTunnelJoin {
     readonly expiresAt: number;
 }
 
+/** A tunnel as adding one shows it, for the reader to know it by. */
+export interface HappyAgentTunnelJoined {
+    readonly tunnelId: string;
+    readonly name: string;
+    /** Its machine; null until it reports. */
+    readonly hostname: string | null;
+}
+
+/** What is known of the tunnel a join command makes. */
+export type HappyAgentTunnelJoinMatch =
+    | { readonly state: "waiting" }
+    /** Connected, and the one the command made: the server said so, or the reader did. */
+    | { readonly state: "online"; readonly tunnel: HappyAgentTunnelJoined }
+    /**
+     * New tunnels of the reader's own on a server that can't say which one the
+     * command made: the reader says, even of a single one.
+     */
+    | { readonly state: "asking"; readonly tunnels: readonly HappyAgentTunnelJoined[] }
+    /** The command was used, and the reader can't see its tunnel, or it was removed. */
+    | { readonly state: "hidden" }
+    /** Nobody can say which tunnel it made: the reader finds it in the list. */
+    | { readonly state: "unknown" }
+    | { readonly state: "expired" };
+
 /** Adding a tunnel, while its dialog is open. */
 export type HappyAgentTunnelAdd =
     | { readonly step: "naming" | "creating"; readonly name: string }
     | { readonly step: "failed"; readonly name: string; readonly error: UserError }
     /**
-     * Shown once; closing the dialog forgets it. The tunnel appears in the list
-     * when it joins; `joined` is the first one online that `known`, those
-     * listed when the command was made, doesn't hold.
+     * Shown once; closing the dialog forgets it. `known` are the tunnels listed
+     * when the command arrived, none of which it made.
      */
     | {
           readonly step: "shown";
           readonly name: string;
           readonly join: HappyAgentTunnelJoin;
           readonly known: ReadonlySet<string>;
-          readonly joined?: { readonly tunnelId: string; readonly name: string };
+          readonly match: HappyAgentTunnelJoinMatch;
       };
 
 /** Renaming a tunnel, while its dialog is open. */
@@ -259,8 +284,10 @@ export interface HappyAgentTunnelsStore {
     tunnelAddOpen(): void;
     tunnelAddClose(): void;
     tunnelAddNameUpdate(value: string): void;
-    /** Mints the one-time join command for a new tunnel. */
+    /** Mints the one-time join command for a new tunnel, or another for one that expired. */
     joinTokenCreate(): void;
+    /** The reader says which of the tunnels asked about the command made. */
+    tunnelJoinedConfirm(tunnelId: string): void;
     tunnelRenameOpen(tunnelId: string): void;
     tunnelRenameClose(): void;
     tunnelRenameNameUpdate(value: string): void;
@@ -475,6 +502,7 @@ function joinRead(value: unknown): HappyAgentTunnelJoin | undefined {
     const command = textOf(commands?.unix) ?? textOf(answer?.command);
     if (!answer || !command) return undefined;
     return {
+        id: textOf(answer.id) || null,
         command,
         windowsCommand: textOf(commands?.windows) ?? null,
         expiresAt: numberOrNull(answer.expiresAt) ?? 0,
@@ -608,11 +636,57 @@ function refusalStatus(error: unknown): number | undefined {
     return error instanceof HappyCloudRequestRefusal ? error.status : undefined;
 }
 
+function joinedOf(tunnel: HappyAgentTunnel): HappyAgentTunnelJoined {
+    return {
+        tunnelId: tunnel.id,
+        name: tunnel.name,
+        hostname: tunnel.info?.hostname || null,
+    };
+}
+
+/** What the server says of the tunnel a join command made. */
+type JoinAnswer =
+    | { readonly status: "waiting" | "expired" }
+    | { readonly status: "joined"; readonly tunnelId: string | null };
+
+function joinAnswerRead(value: unknown): JoinAnswer | undefined {
+    const answer = recordOf(value);
+    switch (answer?.status) {
+        case "waiting":
+        case "expired":
+            return { status: answer.status };
+        case "joined":
+            return { status: "joined", tunnelId: textOf(answer.tunnelId) || null };
+        default:
+            return undefined;
+    }
+}
+
+/** The match a server that names the command's tunnel gives. */
+function joinAnswerMatch(
+    answer: JoinAnswer,
+    tunnels: readonly HappyAgentTunnel[],
+): HappyAgentTunnelJoinMatch {
+    if (answer.status !== "joined") return { state: answer.status };
+    if (answer.tunnelId === null) return { state: "hidden" };
+    // It joins before it connects.
+    const tunnel = tunnels.find((entry) => entry.id === answer.tunnelId);
+    return tunnel?.status === "online"
+        ? { state: "online", tunnel: joinedOf(tunnel) }
+        : { state: "waiting" };
+}
+
+/** Longest a timer can wait, and how long until an expiry the server hasn't confirmed is asked again. */
+const TIMER_MAX_MS = 2_147_483_647;
+const EXPIRY_AGAIN_MS = 10_000;
+
 const tunnelPath = (tunnelId: string): string => `v0/tunnels/${encodeURIComponent(tunnelId)}`;
 
 export function happyAgentTunnelsStoreCreate(deps: {
     readonly request: HappyCloudRequest;
     readonly sync?: HappyAgentSync;
+    /** The reader's own ID, for servers that can't say which tunnel a command made. */
+    readonly selfUserId?: () => Promise<string | null>;
 }): HappyAgentTunnelsStore {
     const store = createStore<HappyAgentTunnelsSnapshot>()(() => ({
         loading: true,
@@ -649,11 +723,81 @@ export function happyAgentTunnelsStoreCreate(deps: {
         store.setState({ ...rest, ...change }, true);
     };
 
+    let self: string | undefined;
+    const selfRead = async (): Promise<string | undefined> => {
+        self ??= (await deps.selfUserId?.().catch(() => null)) || undefined;
+        return self;
+    };
+
+    /**
+     * Asks about the tunnel the command shown made. Answers with how to match it
+     * in the list, or why that can't be told now; undefined with nothing to ask.
+     */
+    const joinAsk = async (): Promise<
+        | {
+              readonly join: HappyAgentTunnelJoin;
+              readonly match?: (tunnels: readonly HappyAgentTunnel[]) => HappyAgentTunnelJoinMatch;
+              readonly error?: unknown;
+          }
+        | undefined
+    > => {
+        const add = store.getState().tunnelAdd;
+        if (add?.step !== "shown" || add.match.state === "online") return undefined;
+        const { join, known } = add;
+        if (join.id === null) {
+            const reader = await selfRead();
+            return {
+                join,
+                match: (tunnels) => {
+                    const own = tunnels.filter(
+                        (tunnel) =>
+                            tunnel.status === "online" &&
+                            !known.has(tunnel.id) &&
+                            tunnel.createdBy.userId === reader,
+                    );
+                    if (reader !== undefined && own.length > 0)
+                        return { state: "asking", tunnels: own.map(joinedOf) };
+                    if (join.expiresAt > 0 && Date.now() >= join.expiresAt)
+                        return { state: "expired" };
+                    return { state: reader === undefined ? "unknown" : "waiting" };
+                },
+            };
+        }
+        try {
+            const answer = joinAnswerRead(
+                await deps.request("GET", `v0/tunnels/join-tokens/${encodeURIComponent(join.id)}`),
+            );
+            if (!answer) return { join, match: () => ({ state: "unknown" }) };
+            return { join, match: (tunnels) => joinAnswerMatch(answer, tunnels) };
+        } catch (error) {
+            return refusalStatus(error) === 404
+                ? { join, match: () => ({ state: "unknown" }) }
+                : { join, error };
+        }
+    };
+
+    /** Nothing tells that a command expired, so it is asked about then. */
+    let expiry: ReturnType<typeof setTimeout> | undefined;
+    const expiryStop = (): void => {
+        clearTimeout(expiry);
+        expiry = undefined;
+    };
+    const expiryWatch = (): void => {
+        expiryStop();
+        const add = store.getState().tunnelAdd;
+        if (disposed || listeners.size === 0 || add?.step !== "shown") return;
+        if (add.match.state !== "waiting" && add.match.state !== "unknown") return;
+        if (add.join.expiresAt <= 0) return;
+        const left = add.join.expiresAt - Date.now();
+        expiry = setTimeout(load, left > 0 ? Math.min(left, TIMER_MAX_MS) : EXPIRY_AGAIN_MS);
+    };
+
     const read = async (): Promise<void> => {
         const startedAt = confirmed;
-        const [answer, permissions] = await Promise.all([
+        const [answer, permissions, asked] = await Promise.all([
             deps.request("GET", "v0/tunnels"),
             deps.request("GET", "v0/permissions"),
+            joinAsk(),
         ]);
         if (disposed) return;
         if (startedAt !== confirmed) {
@@ -675,12 +819,13 @@ export function happyAgentTunnelsStoreCreate(deps: {
         } = current;
         const present = (tunnelId: string): boolean =>
             tunnels.some((tunnel) => tunnel.id === tunnelId);
-        const joined =
-            tunnelAdd?.step === "shown" && !tunnelAdd.joined
-                ? tunnels.find(
-                      (tunnel) => tunnel.status === "online" && !tunnelAdd.known.has(tunnel.id),
-                  )
-                : undefined;
+        const adding =
+            tunnelAdd?.step === "shown" &&
+            tunnelAdd.match.state !== "online" &&
+            asked?.match &&
+            asked.join === tunnelAdd.join
+                ? { ...tunnelAdd, match: asked.match(tunnels) }
+                : tunnelAdd;
         // A tunnel revoked elsewhere takes the dialogs about it with it, unless their request is out.
         store.setState(
             {
@@ -704,17 +849,7 @@ export function happyAgentTunnelsStoreCreate(deps: {
                 (modelRouteAdd.step === "creating" || present(modelRouteAdd.tunnelId))
                     ? { modelRouteAdd }
                     : {}),
-                ...(tunnelAdd
-                    ? {
-                          tunnelAdd:
-                              joined && tunnelAdd.step === "shown"
-                                  ? {
-                                        ...tunnelAdd,
-                                        joined: { tunnelId: joined.id, name: joined.name },
-                                    }
-                                  : tunnelAdd,
-                      }
-                    : {}),
+                ...(adding ? { tunnelAdd: adding } : {}),
                 loading: false,
                 access: page?.access === "manage" ? "manage" : "view",
                 tunnels: tunnelsPreserve(current.tunnels, tunnels),
@@ -725,6 +860,9 @@ export function happyAgentTunnelsStoreCreate(deps: {
             },
             true,
         );
+        expiryWatch();
+        // The list is shown all the same; the retry asks again.
+        if (asked?.error !== undefined) throw asked.error;
     };
 
     function load(): void {
@@ -775,6 +913,7 @@ export function happyAgentTunnelsStoreCreate(deps: {
 
     const followStop = (): void => {
         retry.reset();
+        expiryStop();
         follow?.abort();
         follow = undefined;
     };
@@ -878,7 +1017,8 @@ export function happyAgentTunnelsStoreCreate(deps: {
         },
         joinTokenCreate() {
             const add = store.getState().tunnelAdd;
-            if (disposed || !add || (add.step !== "naming" && add.step !== "failed")) return;
+            if (disposed || !add || add.step === "creating") return;
+            if (add.step === "shown" && add.match.state !== "expired") return;
             const name = add.name.trim();
             if (name.length > NAME_MAX) {
                 set({
@@ -907,6 +1047,7 @@ export function happyAgentTunnelsStoreCreate(deps: {
                                   known: new Set(
                                       store.getState().tunnels.map((tunnel) => tunnel.id),
                                   ),
+                                  match: { state: "waiting" },
                               }
                             : {
                                   step: "failed",
@@ -914,6 +1055,7 @@ export function happyAgentTunnelsStoreCreate(deps: {
                                   error: new UserError(t().desktop.tunnels.noJoinCommand),
                               },
                     });
+                    if (join) load();
                 },
                 (error: unknown) => {
                     if (disposed || store.getState().tunnelAdd !== creating) return;
@@ -927,6 +1069,12 @@ export function happyAgentTunnelsStoreCreate(deps: {
                     });
                 },
             );
+        },
+        tunnelJoinedConfirm(tunnelId) {
+            const add = store.getState().tunnelAdd;
+            if (disposed || add?.step !== "shown" || add.match.state !== "asking") return;
+            const tunnel = add.match.tunnels.find((entry) => entry.tunnelId === tunnelId);
+            if (tunnel) set({ tunnelAdd: { ...add, match: { state: "online", tunnel } } });
         },
         tunnelRenameOpen(tunnelId) {
             const tunnel = tunnelOf(tunnelId);
@@ -1368,6 +1516,7 @@ export const happyAgentTunnelsStoreNoop: HappyAgentTunnelsStore = {
     tunnelAddClose: () => undefined,
     tunnelAddNameUpdate: () => undefined,
     joinTokenCreate: () => undefined,
+    tunnelJoinedConfirm: () => undefined,
     tunnelRenameOpen: () => undefined,
     tunnelRenameClose: () => undefined,
     tunnelRenameNameUpdate: () => undefined,

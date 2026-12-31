@@ -625,6 +625,14 @@ export default translation<"it", typeof en>()({
         accessDefault:
             "Per impostazione predefinita, tutti i membri di questo server e i loro agenti possono usare e gestire questo tunnel. I criteri di questo server possono cambiarlo.",
         openPolicies: "Apri Criteri",
+        joinedOn: "Collegamento riuscito: {name}, sulla macchina {hostname}.",
+        joinAskOne: "È questo il tunnel che hai appena aggiunto?",
+        joinAskMany: "Quale di questi tunnel hai appena aggiunto?",
+        joinConfirm: "Usa questo tunnel",
+        joinHidden:
+            "Il comando è stato usato, ma non puoi vedere il suo tunnel. È stato rimosso o i criteri di questo server te lo nascondono.",
+        joinUnknown: "Quando il tunnel si collega, torna indietro e cercalo nell’elenco.",
+        joinExpired: "Questo comando è scaduto. Creane uno nuovo.",
         noJoinCommand: "Nessun comando di collegamento",
         nameHint: "Facoltativo. Senza, il tunnel prende il nome della sua macchina.",
         namePlaceholder: "Rete dell’ufficio",

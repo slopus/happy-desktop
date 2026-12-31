@@ -6,6 +6,8 @@ import {
     type HappyAgentPoliciesSnapshot,
     type HappyAgentTunnel,
     type HappyAgentTunnelAdd,
+    type HappyAgentTunnelJoined,
+    type HappyAgentTunnelJoinMatch,
     type HappyAgentTunnelsSnapshot,
     type HappyAgentTunnelsStore,
 } from "happy-desktop-state";
@@ -18,6 +20,7 @@ import {
     HappyAgentTunnelsSettings,
     type HappyAgentTunnelAddStage,
     type HappyAgentTunnelEndpoints,
+    type HappyAgentTunnelJoinView,
     type HappyAgentTunnelRow,
 } from "happy-desktop-ui";
 
@@ -81,7 +84,9 @@ export function AppTunnelsSettings(props: {
                               },
                           }
                         : {})}
+                    onJoinedConfirm={(tunnelId) => store.tunnelJoinedConfirm(tunnelId)}
                     stage={addStage(add)}
+                    {...(add.step === "shown" ? { join: joinView(add.match) } : {})}
                 />
             ) : null}
             {rename ? (
@@ -182,9 +187,7 @@ export function appTunnelEndpoints(
             ? {
                   tunnelAdd: {
                       stage: addStage(tunnelAdd),
-                      ...(tunnelAdd.step === "shown" && tunnelAdd.joined
-                          ? { joined: tunnelAdd.joined }
-                          : {}),
+                      ...(tunnelAdd.step === "shown" ? { join: joinView(tunnelAdd.match) } : {}),
                   },
               }
             : {}),
@@ -199,7 +202,24 @@ export function appTunnelEndpoints(
         onTunnelAddClose: () => store.tunnelAddClose(),
         onTunnelNameChange: (value) => store.tunnelAddNameUpdate(value),
         onTunnelCreate: () => store.joinTokenCreate(),
+        onTunnelJoinedConfirm: (tunnelId) => store.tunnelJoinedConfirm(tunnelId),
     };
+}
+
+function joinView(match: HappyAgentTunnelJoinMatch): HappyAgentTunnelJoinView {
+    const row = (tunnel: HappyAgentTunnelJoined) => ({
+        tunnelId: tunnel.tunnelId,
+        name: tunnel.name,
+        ...(tunnel.hostname === null ? {} : { hostname: tunnel.hostname }),
+    });
+    switch (match.state) {
+        case "online":
+            return { state: "online", tunnel: row(match.tunnel) };
+        case "asking":
+            return { state: "asking", tunnels: match.tunnels.map(row) };
+        default:
+            return { state: match.state };
+    }
 }
 
 function addStage(add: HappyAgentTunnelAdd): HappyAgentTunnelAddStage {

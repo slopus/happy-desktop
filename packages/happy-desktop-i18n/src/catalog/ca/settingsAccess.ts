@@ -631,6 +631,14 @@ export default translation<"ca", typeof en>()({
         accessDefault:
             "Per defecte, tots els membres d'aquest servidor i els seus agents poden fer servir i gestionar aquest túnel. Les polítiques d'aquest servidor ho poden canviar.",
         openPolicies: "Obre Polítiques",
+        joinedOn: "Connexió establerta: {name}, a la màquina {hostname}.",
+        joinAskOne: "És aquest el túnel que acabes d'afegir?",
+        joinAskMany: "Quin d'aquests túnels acabes d'afegir?",
+        joinConfirm: "Fes servir aquest túnel",
+        joinHidden:
+            "L'ordre s'ha fet servir, però no en pots veure el túnel. S'ha eliminat o les polítiques d'aquest servidor te l'amaguen.",
+        joinUnknown: "Quan el túnel es connecti, torna enrere i busca'l a la llista.",
+        joinExpired: "Aquesta ordre ha caducat. Crea'n una de nova.",
         noJoinCommand: "No hi ha ordre d'unió",
         nameHint: "Opcional. Sense nom, el túnel pren el nom de la seva màquina.",
         namePlaceholder: "Xarxa de l'oficina",

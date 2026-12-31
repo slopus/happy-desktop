@@ -584,6 +584,14 @@ export default translation<"ko", typeof en>()({
         accessDefault:
             "기본적으로 이 서버의 모든 멤버와 멤버의 에이전트가 이 터널을 사용하고 관리할 수 있어요. 이 서버의 정책에 따라 달라질 수 있어요.",
         openPolicies: "정책 열기",
+        joinedOn: "{name} 연결됨, 머신 {hostname}",
+        joinAskOne: "방금 추가한 터널이 맞나요?",
+        joinAskMany: "방금 추가한 터널은 어느 것인가요?",
+        joinConfirm: "이 터널 사용",
+        joinHidden:
+            "명령어는 사용되었지만 해당 터널을 볼 수 없어요. 삭제되었거나 이 서버의 정책에 따라 숨겨져 있어요.",
+        joinUnknown: "터널이 연결되면 뒤로 돌아가 목록에서 찾으세요.",
+        joinExpired: "이 명령어는 만료되었어요. 새로 만드세요.",
         noJoinCommand: "참여 명령어 없음",
         nameHint: "선택 사항이에요. 없으면 터널 이름이 머신 이름으로 정해져요.",
         namePlaceholder: "사무실 네트워크",

@@ -598,6 +598,14 @@ export default translation<"ja", typeof en>()({
         accessDefault:
             "デフォルトでは、このサーバーのすべてのメンバーとそのエージェントが、このトンネルを使用および管理できます。これはこのサーバーのポリシーで変更できます。",
         openPolicies: "ポリシーを開く",
+        joinedOn: "{name} がマシン {hostname} で接続されました。",
+        joinAskOne: "これは今追加したトンネルですか？",
+        joinAskMany: "今追加したトンネルはどれですか？",
+        joinConfirm: "このトンネルを使用",
+        joinHidden:
+            "コマンドは使用されましたが、そのトンネルは表示できません。削除されたか、このサーバーのポリシーにより非表示になっています。",
+        joinUnknown: "トンネルが接続されたら、戻って一覧から見つけてください。",
+        joinExpired: "このコマンドは期限切れです。新しく作成してください。",
         noJoinCommand: "参加コマンドがありません",
         nameHint: "任意。指定しない場合、トンネルにはマシンの名前が付けられます。",
         namePlaceholder: "オフィスのネットワーク",

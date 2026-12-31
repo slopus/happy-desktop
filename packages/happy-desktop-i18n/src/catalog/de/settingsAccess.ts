@@ -612,6 +612,14 @@ export default translation<"de", typeof en>()({
         accessDefault:
             "Standardmäßig können alle Mitglieder dieses Servers und ihre Agenten diesen Tunnel verwenden und verwalten. Die Richtlinien dieses Servers können das ändern.",
         openPolicies: "Richtlinien öffnen",
+        joinedOn: "{name} ist verbunden, auf dem Computer {hostname}.",
+        joinAskOne: "Ist das der Tunnel, den du gerade hinzugefügt hast?",
+        joinAskMany: "Welchen dieser Tunnel hast du gerade hinzugefügt?",
+        joinConfirm: "Diesen Tunnel verwenden",
+        joinHidden:
+            "Der Befehl wurde verwendet, aber du kannst seinen Tunnel nicht sehen. Er wurde entfernt oder die Richtlinien dieses Servers blenden ihn für dich aus.",
+        joinUnknown: "Sobald sich der Tunnel verbindet, geh zurück und such ihn in der Liste.",
+        joinExpired: "Dieser Befehl ist abgelaufen. Erstelle einen neuen.",
         noJoinCommand: "Kein Beitrittsbefehl",
         nameHint: "Optional. Ohne Namen wird der Tunnel nach seinem Computer benannt.",
         namePlaceholder: "Büronetzwerk",

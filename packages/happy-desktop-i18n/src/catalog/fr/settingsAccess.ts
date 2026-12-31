@@ -646,6 +646,14 @@ export default translation<"fr", typeof en>()({
         accessDefault:
             "Par défaut, tous les membres de ce serveur et leurs agents peuvent utiliser et gérer ce tunnel. Les règles d’accès de ce serveur peuvent en décider autrement.",
         openPolicies: "Ouvrir les règles d’accès",
+        joinedOn: "Connexion établie : {name}, sur la machine {hostname}.",
+        joinAskOne: "Est-ce le tunnel que vous venez d’ajouter ?",
+        joinAskMany: "Lequel de ces tunnels venez-vous d’ajouter ?",
+        joinConfirm: "Utiliser ce tunnel",
+        joinHidden:
+            "La commande a été utilisée, mais son tunnel ne vous est pas visible. Il a été supprimé, ou les règles d’accès de ce serveur vous le masquent.",
+        joinUnknown: "Une fois le tunnel connecté, revenez en arrière et trouvez-le dans la liste.",
+        joinExpired: "Cette commande a expiré. Créez-en une nouvelle.",
         noJoinCommand: "Aucune commande de rattachement",
         nameHint: "Facultatif. Sans nom, le tunnel prend le nom de sa machine.",
         namePlaceholder: "Réseau du bureau",

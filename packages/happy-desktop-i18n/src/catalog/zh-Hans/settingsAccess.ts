@@ -564,6 +564,14 @@ export default translation<"zh-Hans", typeof en>()({
         accessDefault:
             "默认情况下，此服务器的所有成员及其智能体都可以使用和管理此隧道。此服务器的策略可以更改这一点。",
         openPolicies: "打开策略",
+        joinedOn: "{name} 已连接，所在机器为 {hostname}。",
+        joinAskOne: "这是你刚刚添加的隧道吗？",
+        joinAskMany: "你刚刚添加的是哪个隧道？",
+        joinConfirm: "使用此隧道",
+        joinHidden:
+            "命令已被使用，但你看不到它的隧道。该隧道已被移除，或此服务器的策略对你隐藏了它。",
+        joinUnknown: "隧道连接后，请返回并在列表中找到它。",
+        joinExpired: "此命令已过期。请创建新的命令。",
         noJoinCommand: "没有加入命令",
         nameHint: "可选。若不填写，隧道将以其所在机器命名。",
         namePlaceholder: "办公室网络",

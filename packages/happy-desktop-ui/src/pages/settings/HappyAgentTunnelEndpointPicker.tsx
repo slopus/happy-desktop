@@ -10,8 +10,10 @@ import { Spinner } from "../../Spinner";
 import { TextField } from "../../TextField";
 import {
     HappyAgentTunnelAddFields,
+    HappyAgentTunnelJoinStatus,
     HappyAgentTunnelStatus,
     type HappyAgentTunnelAddStage,
+    type HappyAgentTunnelJoinView,
     type HappyAgentTunnelRouteRow,
     type HappyAgentTunnelRow,
 } from "./HappyAgentTunnelsSettings";
@@ -49,10 +51,10 @@ export interface HappyAgentTunnelEndpoints {
     readonly modelsChange?: { readonly secretId: string; readonly error?: string };
     /** Open while an endpoint is added. */
     readonly endpointAdd?: HappyAgentTunnelEndpointAddView;
-    /** Open while a tunnel is added; `joined` once it has connected. */
+    /** Open while a tunnel is added; `join` once its command is shown. */
     readonly tunnelAdd?: {
         readonly stage: HappyAgentTunnelAddStage;
-        readonly joined?: { readonly tunnelId: string; readonly name: string };
+        readonly join?: HappyAgentTunnelJoinView;
     };
     /** Lets models use an endpoint; answers whether it went through. */
     onModelsAllow: (tunnelId: string, secretId: string) => Promise<boolean>;
@@ -67,6 +69,8 @@ export interface HappyAgentTunnelEndpoints {
     onTunnelAddClose: () => void;
     onTunnelNameChange: (value: string) => void;
     onTunnelCreate: () => void;
+    /** The person says which of the tunnels asked about is the new one. */
+    onTunnelJoinedConfirm: (tunnelId: string) => void;
 }
 
 /** Why a provider can't go through an endpoint now, for the row and the form alike. */
@@ -423,7 +427,10 @@ export function happyAgentTunnelEndpointStep(
         };
     }
     if (tunnelAdd) {
-        const { stage, joined } = tunnelAdd;
+        const { stage, join } = tunnelAdd;
+        const joined = join?.state === "online" ? join.tunnel : undefined;
+        // Nothing here says which tunnel it is: the list behind this step does.
+        const listed = join?.state === "hidden" || join?.state === "unknown";
         const creating = stage.step === "naming" && stage.creating;
         const joinedTunnel =
             joined && endpoints.tunnels.find((entry) => entry.id === joined.tunnelId);
@@ -434,38 +441,32 @@ export function happyAgentTunnelEndpointStep(
             onBack: endpoints.onTunnelAddClose,
             backLabel: words.backToProvider,
             footer:
-                stage.step === "naming" ? (
+                stage.step === "naming" || join?.state === "expired" ? (
                     <Button loading={creating} onClick={endpoints.onTunnelCreate}>
                         {tunnelWords.createJoinCommand}
                     </Button>
                 ) : (
                     <Button
-                        disabled={joined === undefined}
+                        disabled={joined === undefined && !listed}
                         onClick={() => {
                             endpoints.onTunnelAddClose();
                             if (joined && next) endpoints.onEndpointAdd(joined.tunnelId);
                         }}
                     >
-                        {joined === undefined || next ? words.addEndpoint : t().common.action.done}
+                        {(joined === undefined && !listed) || next
+                            ? words.addEndpoint
+                            : t().common.action.done}
                     </Button>
                 ),
             children: (
                 <HappyAgentTunnelAddFields
                     after={
-                        <Box
-                            className="happy-agent-tunnel-picker__pending"
-                            data-happy-desktop-ui="tunnel-picker-joining"
-                            role="status"
-                        >
-                            {joined ? (
-                                <HappyAgentTunnelStatus status="online" />
-                            ) : (
-                                <Spinner size={16} />
-                            )}
-                            <span>
-                                {joined ? words.joined({ name: joined.name }) : words.waiting}
-                            </span>
-                        </Box>
+                        join ? (
+                            <HappyAgentTunnelJoinStatus
+                                join={join}
+                                onConfirm={endpoints.onTunnelJoinedConfirm}
+                            />
+                        ) : null
                     }
                     onCreate={endpoints.onTunnelCreate}
                     onNameChange={endpoints.onTunnelNameChange}

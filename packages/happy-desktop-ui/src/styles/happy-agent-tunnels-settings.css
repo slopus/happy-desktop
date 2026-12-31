@@ -189,6 +189,34 @@
     gap: 16px;
 }
 
+.happy-agent-tunnels__joining-ask {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.happy-agent-tunnels__joining {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+/* The status is as wide as its words here, rather than a column. */
+.happy-agent-tunnels__joining > .happy-agent-tunnels__status {
+    width: auto;
+}
+
+.happy-agent-tunnels__joining-name {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--text);
+}
+
 .happy-agent-tunnels__access {
     display: flex;
     flex-direction: column;

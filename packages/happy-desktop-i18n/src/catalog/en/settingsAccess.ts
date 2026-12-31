@@ -584,6 +584,14 @@ export default source({
         accessDefault:
             "By default, every member of this server and their agents can use and manage this tunnel. This server's policies can change that.",
         openPolicies: "Open Policies",
+        joinedOn: "{name} is connected, on the machine {hostname}.",
+        joinAskOne: "Is this the tunnel you just added?",
+        joinAskMany: "Which of these tunnels did you just add?",
+        joinConfirm: "Use this tunnel",
+        joinHidden:
+            "The command was used, but you can't see its tunnel. It was removed, or this server's policies hide it from you.",
+        joinUnknown: "Once the tunnel connects, go back and find it in the list.",
+        joinExpired: "This command has expired. Create a new one.",
         noJoinCommand: "No join command",
         nameHint: "Optional. Without one, the tunnel is named after its machine.",
         namePlaceholder: "Office network",
