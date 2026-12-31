@@ -3,6 +3,7 @@ import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
 } from "../happyAgent/happyAgentProviderCredentials.js";
+import { happyAgentNetworkFailed } from "../happyAgent/happyAgentSupport.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import {
     taskArtifactAgents,
@@ -14,7 +15,7 @@ import {
 } from "../taskContent/taskArtifactAccess.js";
 import { UserError } from "../types.js";
 import type { QuestAccess } from "./questAccess.js";
-import type { QuestEdits } from "./questEdits.js";
+import { questWriteLate, type QuestEdits, type QuestWriteAge } from "./questEdits.js";
 import { questSubscribers } from "./questFollow.js";
 import {
     questNodeChangeMerge,
@@ -257,6 +258,8 @@ export function questFeedStoreCreate(deps: {
         waiting: () => deps.taskArtifacts.changed(),
         done: (sent) => files.release(sent.files),
     });
+    /** Those the reader said to send again themself, however old: once for each time they say so. */
+    const askedAgain = new Set<string>();
     const pages = questPagesCreate<QuestFeedItem>({
         request: deps.request,
         sync: deps.sync,
@@ -398,6 +401,7 @@ export function questFeedStoreCreate(deps: {
             if (!sendable()) return;
             const sent: QuestUpdateDraft = { ...draft, files: files.take() };
             draft = DRAFT_NONE;
+            const age: QuestWriteAge = {};
             const send = async (
                 mutationId: string,
                 current: () => QuestUpdateDraft | undefined,
@@ -427,6 +431,12 @@ export function questFeedStoreCreate(deps: {
                 if (!now) return [];
                 const text = now.text.trim();
                 const mark = deps.taskArtifacts.mark();
+                // Taken whether needed or not: one word of the reader's is for one time.
+                const again = askedAgain.delete(mutationId);
+                // The server may have done it, and have forgotten that by now.
+                if (questWriteLate(age) && !again)
+                    throw new UserError(happyAgentNetworkFailed(), "unanswered");
+                age.firstAt ??= Date.now();
                 let answered: unknown;
                 try {
                     answered = await deps.request("POST", `${path()}/updates`, {
@@ -478,16 +488,23 @@ export function questFeedStoreCreate(deps: {
             );
             deps.taskArtifacts.changed();
         },
-        sendingRetry: (id) => outbox.retry(id),
+        sendingRetry(id) {
+            askedAgain.add(id);
+            outbox.retry(id);
+        },
         sendingArtifactsRemove(id) {
             const rest = waiting().find((one) => one.id === id);
             const without = rest && questUpdateWithout(rest.draft);
-            if (without) outbox.retry(id, without);
+            if (!without) return;
+            askedAgain.add(id);
+            outbox.retry(id, without);
         },
         sendingChangesRemove(id) {
             const one = outbox.get().find((sending) => sending.id === id);
             const without = one?.draft.overtaken && questUpdateWithoutOvertaken(one.draft);
-            if (without) outbox.retry(id, without);
+            if (!without) return;
+            askedAgain.add(id);
+            outbox.retry(id, without);
         },
         sendingRestore(id) {
             const taken = outbox.take(id);

@@ -46,6 +46,23 @@ view settings do not offer to switch off the last one.
   says why. No other store writes a node.
 - `questOutbox.ts` does the same for what the reader wrote. A refused update,
   post or comment keeps every word.
+- `questRequest.ts` has no request of quests wait for good. It counts silence, 15
+  seconds and up to a minute as the same one keeps getting no answer, and not the
+  whole time, so a slow answer that keeps arriving is left alone. How far a file
+  got is not told, so each part of one gets time by its size instead. A request
+  that is silent as the connection is made anew is given up at once. A read is
+  made again.
+- **A write that got no answer may have been carried out.** It is sent again under
+  its mutation ID, which has the server do it once, and keeps showing as on its
+  way. It ends with an answer, a refusal or the loss of its quest. The server
+  knows an ID again for a day, so after 12 hours, by the clock on the wall, it is
+  given up like one the server could not be reached for, and only the reader sends
+  it again.
+- Two limits of this. The reader's edits and updates go one after another, so all
+  later ones wait while one gets no answer. And an update, post or comment that
+  failed with a connection error may have been posted all the same: "Try again"
+  keeps its mutation ID, but "Edit" and then "Post" makes a new one, so it can be
+  posted twice.
 - `questFollow.ts` turns `quests.changed` into reads. The event is a hint: it
   waits for the rest of its burst, one read runs at a time, and a reconnect
   reads again. An event that names no quest means the team's settings changed.

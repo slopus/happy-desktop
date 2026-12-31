@@ -372,7 +372,25 @@ export type HappyCloudRequest = (
     body?: unknown,
     headers?: Readonly<Record<string, string>>,
     signal?: AbortSignal,
+    /** Told when the answer begins, and with every part of it that arrives. */
+    progress?: () => void,
 ) => Promise<unknown>;
+
+/** The answer, telling of every part of its body as it is read. */
+function responseWatched(response: Response, progress: () => void): Response {
+    progress();
+    if (response.body === null) return response;
+    const body = response.body.pipeThrough(
+        new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+            transform(part, controller) {
+                progress();
+                controller.enqueue(part);
+            },
+        }),
+    );
+    const { headers, status, statusText } = response;
+    return new Response(body, { headers, status, statusText });
+}
 
 /** A Happy Cloud route that answered and refused, with its status and parsed body. */
 export class HappyCloudRequestRefusal extends UserError {
@@ -436,6 +454,7 @@ export function happyCloudRequestCreate(options: {
         body?: unknown,
         headers?: Readonly<Record<string, string>>,
         signal?: AbortSignal,
+        progress?: () => void,
     ): Promise<unknown> => {
         const request = options.fetch ?? fetch;
         let response: Response;
@@ -460,6 +479,7 @@ export function happyCloudRequestCreate(options: {
             signal?.throwIfAborted();
             throw new UserError(happyAgentNetworkFailed(), "offline", error);
         }
+        if (progress) response = responseWatched(response, progress);
         // A caller asking for anything but JSON is fetching a file's bytes.
         if (response.ok && headers?.accept !== undefined && headers.accept !== "application/json")
             return await response.blob();

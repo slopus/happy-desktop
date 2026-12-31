@@ -8,7 +8,7 @@ import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
 import type { QuestAccess } from "./questAccess.js";
 import { questNeedsAsk } from "./questBoardStore.js";
-import { questRefusal, questWrite } from "./questEdits.js";
+import { questRefusal, questWrite, type QuestWriteAge } from "./questEdits.js";
 import { questPartConcerns } from "./questFeedStore.js";
 import { questFollowCreate, questSubscribers } from "./questFollow.js";
 import {
@@ -131,7 +131,8 @@ export function questPostStoreCreate(deps: {
     const path = `v0/quest-posts/${encodeURIComponent(deps.postId)}`;
     const targetPath = (commentId: string | null): string =>
         commentId === null ? path : `v0/quest-comments/${encodeURIComponent(commentId)}`;
-    const life = new AbortController();
+    /** Holds the writes on their way; another one once the reader lost what they are about. */
+    let writes = new AbortController();
     let post: QuestPost | null = null;
     /** The node it is about, which is known on after it went. */
     let nodeId: string | null = null;
@@ -211,6 +212,8 @@ export function questPostStoreCreate(deps: {
             for (const reply of replies.values()) reply.files[Symbol.dispose]();
             replies.clear();
             outbox.clear();
+            writes.abort();
+            writes = new AbortController();
             state = { ...state, editing: new Map(), failure: null };
         }
         post = null;
@@ -291,9 +294,10 @@ export function questPostStoreCreate(deps: {
         overlays = [...overlays, own];
         state = { ...state, failure: null };
         changed();
-        void questWrite(life.signal, () => send(mutationId)).then(
+        const { signal } = writes;
+        void questWrite(signal, () => send(mutationId)).then(
             (answer) => {
-                if (life.signal.aborted || post === null) return;
+                if (signal.aborted || post === null) return;
                 clock += 1;
                 const wire = questWireOf(answer);
                 const answeredPost = commentId === null ? questPostRead(wire?.post) : undefined;
@@ -308,7 +312,7 @@ export function questPostStoreCreate(deps: {
                 follow.readSoon();
             },
             (error: unknown) => {
-                if (life.signal.aborted) return;
+                if (signal.aborted) return;
                 overlays = overlays.filter((other) => other !== own);
                 // It went with the post.
                 if (state.phase === "gone") return;
@@ -406,43 +410,51 @@ export function questPostStoreCreate(deps: {
             reply.text = "";
             reply.needs = null;
             reply.open = commentId === null;
+            const age: QuestWriteAge = {};
             outbox.add(sent, (mutationId, signal) =>
-                questWrite(signal, async () => {
-                    const answer = questWireOf(
-                        await deps.request("POST", `${path}/comments`, {
-                            ...(sent.parentId === null ? {} : { parentId: sent.parentId }),
-                            text: sent.text,
-                            ...(sent.files.length === 0
-                                ? {}
-                                : {
-                                      attachmentIds: questDraftAttachments(sent.files).map(
-                                          (file) => file.id,
-                                      ),
-                                  }),
-                            ...(sent.needs === null ? {} : { needs: sent.needs }),
-                            mutationId,
-                        }),
-                    );
-                    const comment = questCommentRead(answer?.comment);
-                    if (!comment) throw new UserError(t().quests.unreadable);
-                    const resolved = new Set(
-                        Array.isArray(answer?.resolved) ? (answer.resolved as unknown[]) : [],
-                    );
-                    const answeredNow = { resolvedAt: comment.createdAt, resolvedBy: comment.by };
-                    // Said to someone who may not see it any more.
-                    if (post === null) return;
-                    clock += 1;
-                    if (resolved.has(post.id)) post = { ...post, ...answeredNow };
-                    comments = [
-                        ...comments
-                            .filter((held) => held.id !== comment.id)
-                            .map((held) =>
-                                resolved.has(held.id) ? { ...held, ...answeredNow } : held,
-                            ),
-                        comment,
-                    ];
-                    follow.readSoon();
-                }),
+                questWrite(
+                    signal,
+                    async () => {
+                        const answer = questWireOf(
+                            await deps.request("POST", `${path}/comments`, {
+                                ...(sent.parentId === null ? {} : { parentId: sent.parentId }),
+                                text: sent.text,
+                                ...(sent.files.length === 0
+                                    ? {}
+                                    : {
+                                          attachmentIds: questDraftAttachments(sent.files).map(
+                                              (file) => file.id,
+                                          ),
+                                      }),
+                                ...(sent.needs === null ? {} : { needs: sent.needs }),
+                                mutationId,
+                            }),
+                        );
+                        const comment = questCommentRead(answer?.comment);
+                        if (!comment) throw new UserError(t().quests.unreadable);
+                        const resolved = new Set(
+                            Array.isArray(answer?.resolved) ? (answer.resolved as unknown[]) : [],
+                        );
+                        const answeredNow = {
+                            resolvedAt: comment.createdAt,
+                            resolvedBy: comment.by,
+                        };
+                        // Said to someone who may not see it any more.
+                        if (post === null) return;
+                        clock += 1;
+                        if (resolved.has(post.id)) post = { ...post, ...answeredNow };
+                        comments = [
+                            ...comments
+                                .filter((held) => held.id !== comment.id)
+                                .map((held) =>
+                                    resolved.has(held.id) ? { ...held, ...answeredNow } : held,
+                                ),
+                            comment,
+                        ];
+                        follow.readSoon();
+                    },
+                    age,
+                ),
             );
         },
         sendingRetry: outbox.retry,
@@ -498,7 +510,7 @@ export function questPostStoreCreate(deps: {
         commentDelete: (commentId) => remove(commentId),
         failureDismiss: () => set({ failure: null }),
         [Symbol.dispose]() {
-            life.abort();
+            writes.abort();
             holdStop();
             outbox[Symbol.dispose]();
             for (const reply of replies.values()) reply.files[Symbol.dispose]();

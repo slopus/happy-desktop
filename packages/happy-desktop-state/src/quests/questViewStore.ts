@@ -255,7 +255,8 @@ export function questViewStoreCreate(deps: {
     const nodePath = (): string =>
         `v0/quest-nodes/${encodeURIComponent(deps.edits.idOf(deps.nodeId ?? ""))}`;
     const readPath = (): string => (deps.nodeId === undefined ? "v0/quest-settings" : nodePath());
-    const life = new AbortController();
+    /** Holds the writes on their way; another one once the reader lost what they are about. */
+    let writes = new AbortController();
     let held: Held | null = null;
     let queue: readonly Change[] = [];
     let sending = false;
@@ -294,6 +295,10 @@ export function questViewStoreCreate(deps: {
     const forget = (gone: boolean): void => {
         held = null;
         queue = [];
+        if (gone) {
+            writes.abort();
+            writes = new AbortController();
+        }
         clock += 1;
         snapshot = {
             loading: !gone,
@@ -357,10 +362,11 @@ export function questViewStoreCreate(deps: {
     /** Changes go one at a time, in order: each layer entry is merged, never replaced whole. */
     const pump = (): void => {
         const change = queue[0];
-        if (sending || !change || life.signal.aborted) return;
+        if (sending || !change || writes.signal.aborted) return;
         sending = true;
         const mutationId = deps.idCreate();
-        void questWrite(life.signal, () =>
+        const { signal } = writes;
+        void questWrite(signal, () =>
             deps.request(
                 "PATCH",
                 deps.nodeId === undefined ? "v0/quest-settings" : `${nodePath()}/view`,
@@ -375,7 +381,7 @@ export function questViewStoreCreate(deps: {
         )
             .then(
                 (answer) => {
-                    if (life.signal.aborted || !held || queue[0] !== change) return;
+                    if (signal.aborted || !held || queue[0] !== change) return;
                     clock += 1;
                     const read = answerRead(answer);
                     held = read
@@ -391,7 +397,7 @@ export function questViewStoreCreate(deps: {
                 },
                 (error: unknown) => {
                     // Let go of meanwhile: it was a change of what is not shown any more.
-                    if (life.signal.aborted || queue[0] !== change) return;
+                    if (signal.aborted || queue[0] !== change) return;
                     queue = queue.slice(1);
                     publish({ failure: questRefusal(error) });
                 },
@@ -490,7 +496,7 @@ export function questViewStoreCreate(deps: {
         workflowItemUpdate: (workflowItemId) => changeAdd({ workflowItemId }),
         failureDismiss: () => publish({ failure: null }),
         [Symbol.dispose]() {
-            life.abort();
+            writes.abort();
             holdStop();
             subscribers.dispose();
         },

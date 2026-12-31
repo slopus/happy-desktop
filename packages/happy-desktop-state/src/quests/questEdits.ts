@@ -13,9 +13,13 @@ import {
 } from "./questNodeChanges.js";
 import { questNodeRead, questWireOf, type QuestHint } from "./questNodeRead.js";
 import type { QuestNode } from "./questNodeTypes.js";
+import { questRequestSilent } from "./questRequest.js";
 
 /** How often one edit is sent before it is undone; the waits between double from a second. */
 const ATTEMPTS = 5;
+const RETRY_LAST_MS = 8_000;
+/** The server knows a mutation ID again for a day. This is well before it forgets one. */
+const RESEND_MS = 12 * 60 * 60 * 1_000;
 
 /** One edit the reader made that the server has not answered yet. */
 export type QuestEdit =
@@ -70,6 +74,8 @@ interface Job {
     edit: QuestEdit;
     readonly title: string;
     started: boolean;
+    /** Ends its sending, once the reader lost its quest. */
+    readonly own: AbortController;
     readonly send: (mutationId: string, edit: QuestEdit) => Promise<readonly QuestNode[]>;
     /** Takes a failure itself, such as a composer that gives the words back. */
     readonly failed?: (error: UserError) => void;
@@ -134,27 +140,61 @@ function retriable(error: unknown): boolean {
     return true;
 }
 
+/** When a write was first sent, over every time it is sent again under its mutation ID. */
+export interface QuestWriteAge {
+    firstAt?: number;
+}
+
+/**
+ * Whether a write is too old to go again by itself. By the clock on the wall,
+ * as the computer may have slept meanwhile.
+ */
+export const questWriteLate = ({ firstAt }: QuestWriteAge): boolean =>
+    firstAt !== undefined && Date.now() - firstAt >= RESEND_MS;
+
 /**
  * Sends one write until it is answered, under one mutation ID, and gives up
- * after a while. A refusal ends it at once.
+ * after a while. A refusal ends it at once. One that got no answer at all may
+ * have been carried out, so it is not given up: the same ID has the server
+ * answer it without doing it twice, until it is too old for that. Dropping it
+ * by `signal` ends it at once, also in the middle of a try.
  */
-export async function questWrite<T>(signal: AbortSignal, send: () => Promise<T>): Promise<T> {
-    for (let attempt = 1; ; attempt += 1) {
-        try {
-            return await send();
-        } catch (error) {
-            if (signal.aborted || attempt >= ATTEMPTS || !retriable(error)) throw error;
-            await new Promise<void>((resolve) => {
-                const finish = (): void => {
-                    clearTimeout(timer);
-                    signal.removeEventListener("abort", finish);
-                    resolve();
-                };
-                const timer = setTimeout(finish, 1_000 * 2 ** (attempt - 1));
-                signal.addEventListener("abort", finish, { once: true });
-            });
-            if (signal.aborted) throw error;
+export async function questWrite<T>(
+    signal: AbortSignal,
+    send: () => Promise<T>,
+    age: QuestWriteAge = {},
+): Promise<T> {
+    let failures = 0;
+    /** Some try got no answer. */
+    let unsure = false;
+    let drop!: () => void;
+    const dropped = new Promise<never>((_, reject) => {
+        drop = () => reject(signal.reason);
+    });
+    // Nobody may be waiting for it at the moment.
+    dropped.catch(() => undefined);
+    signal.throwIfAborted();
+    signal.addEventListener("abort", drop, { once: true });
+    try {
+        for (;;) {
+            let wait = 1_000;
+            try {
+                age.firstAt ??= Date.now();
+                return await Promise.race([send(), dropped]);
+            } catch (error) {
+                if (questRequestSilent(error)) unsure = true;
+                else {
+                    failures += 1;
+                    wait = Math.min(1_000 * 2 ** (failures - 1), RETRY_LAST_MS);
+                }
+                if (signal.aborted || (failures >= ATTEMPTS && !unsure) || !retriable(error))
+                    throw error;
+                await Promise.race([new Promise((resolve) => setTimeout(resolve, wait)), dropped]);
+                if (questWriteLate(age)) throw error;
+            }
         }
+    } finally {
+        signal.removeEventListener("abort", drop);
     }
 }
 
@@ -206,7 +246,8 @@ export function questEditsCreate(deps: {
             job.edit = { ...job.edit, started: true };
             pendingSet(jobs);
         }
-        void questWrite(life.signal, () => job.send(job.id, job.edit))
+        const signal = AbortSignal.any([life.signal, job.own.signal]);
+        void questWrite(signal, () => job.send(job.id, job.edit))
             .then(
                 (nodes) => {
                     if (life.signal.aborted || !jobs.includes(job)) return;
@@ -274,7 +315,7 @@ export function questEditsCreate(deps: {
                 pump();
             });
     };
-    const add = (job: Omit<Job, "id" | "started">): void => {
+    const add = (job: Omit<Job, "id" | "started" | "own">): void => {
         if (life.signal.aborted) return;
         const last = jobs.at(-1);
         const edit = job.edit;
@@ -292,7 +333,11 @@ export function questEditsCreate(deps: {
                 change: questNodeChangeMerge(last.edit.change, edit.change),
             };
             pendingSet(jobs);
-        } else pendingSet([...jobs, { ...job, id: deps.idCreate(), started: false }]);
+        } else
+            pendingSet([
+                ...jobs,
+                { ...job, id: deps.idCreate(), started: false, own: new AbortController() },
+            ]);
         changed();
         pump();
     };
@@ -405,7 +450,9 @@ export function questEditsCreate(deps: {
             changed();
         },
         questForget(questId) {
-            pendingSet(jobs.filter((job) => idOf(job.edit.questId) !== questId));
+            const gone = jobs.filter((job) => idOf(job.edit.questId) === questId);
+            pendingSet(jobs.filter((job) => !gone.includes(job)));
+            for (const job of gone) job.own.abort();
             failures = failures.filter((failure) => idOf(failure.questId) !== questId);
             changed();
         },

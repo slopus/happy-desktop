@@ -8,6 +8,7 @@ import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { entitiesSettle } from "../happyAgentConnection/projection.js";
 import { UserError } from "../types.js";
+import { questRequestSilent } from "./questRequest.js";
 import { happyAgentQuestsFlagRead, questsPageRead, type HappyAgentQuest } from "./questRead.js";
 import { t } from "happy-desktop-i18n";
 
@@ -99,15 +100,17 @@ export function happyAgentQuestsStoreCreate(deps: {
         const own = new AbortController();
         reading = own;
         again = false;
+        let silent = false;
         void read(own.signal)
             .catch((error: unknown) => {
                 if (own.signal.aborted) return;
+                silent = questRequestSilent(error);
                 state.setState({ loading: false, error: happyAgentUserError(error) });
             })
             .finally(() => {
                 if (reading !== own) return;
                 reading = undefined;
-                if (again) load();
+                if (again || silent) load();
             });
     };
     const start = (): void => {
