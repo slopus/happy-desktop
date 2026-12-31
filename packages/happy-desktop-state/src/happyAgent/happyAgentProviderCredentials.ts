@@ -126,6 +126,8 @@ export interface HappyAgentCustomProviderDefinition {
     /** Whether GPT image requests may go to the endpoint; never for Anthropic Messages. */
     readonly supportsImages: boolean;
     readonly models: readonly HappyAgentCustomProviderModel[];
+    /** It has headers, a session header or replayed reasoning, none of which a save here sends. */
+    readonly setUpElsewhere?: true;
     /** What a save sends back as `If-Match`; absent where the server doesn't say. */
     readonly version?: string;
 }
@@ -138,7 +140,13 @@ export interface HappyAgentCustomProviderDefinition {
  */
 export type HappyAgentCustomProviderInput = Omit<
     HappyAgentCustomProviderDefinition,
-    "providerId" | "supportsImages" | "baseUrl" | "tunnelRoute" | "keySaved" | "version"
+    | "providerId"
+    | "supportsImages"
+    | "baseUrl"
+    | "tunnelRoute"
+    | "keySaved"
+    | "setUpElsewhere"
+    | "version"
 > &
     (
         | {
@@ -435,6 +443,11 @@ function customProviderRead(value: unknown): HappyAgentCustomProviderDefinition 
                 },
             ];
         }),
+        ...(typeof provider.sessionHeader === "string" ||
+        typeof provider.reasoningReplay === "string" ||
+        (Array.isArray(provider.headerNames) && provider.headerNames.length > 0)
+            ? { setUpElsewhere: true }
+            : {}),
         ...(typeof provider.version === "string" ? { version: provider.version } : {}),
     };
 }

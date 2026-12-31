@@ -251,6 +251,9 @@ function providerTaken(id: string, cause?: UserError, scope?: HappyAgentCloudSco
     );
 }
 
+/** What the server stores for a model saved without a context window. */
+const CONTEXT_WINDOW_DEFAULT = 128_000;
+
 function apiKeyOf(input: HappyAgentCustomProviderInput): string | undefined {
     return "baseUrl" in input ? input.apiKey : undefined;
 }
@@ -258,8 +261,8 @@ function apiKeyOf(input: HappyAgentCustomProviderInput): string | undefined {
 /**
  * Whether what is stored is what a create sent, as far as it can be read back.
  * Of a key only whether there is one can be; one sent and not there, or there
- * and not sent, makes it another provider. The server fills in a context
- * window left out.
+ * and not sent, makes it another provider. What was left out is compared with
+ * what the server puts in its place.
  */
 function providerMatches(
     stored: HappyAgentCustomProviderDefinition,
@@ -271,11 +274,12 @@ function providerMatches(
             ? stored.tunnelRoute === null &&
               path(stored.baseUrl ?? "") === path(sent.baseUrl) &&
               stored.keySaved === (sent.apiKey !== undefined) &&
-              (sent.supportsImages === undefined || stored.supportsImages === sent.supportsImages)
+              stored.supportsImages === (sent.supportsImages ?? false)
             : stored.tunnelRoute?.secretId === sent.tunnelRoute.secretId &&
               path(stored.tunnelRoute.path) === path(sent.tunnelRoute.path);
     return (
         where &&
+        stored.setUpElsewhere === undefined &&
         stored.name === sent.name.trim() &&
         stored.protocol === sent.protocol &&
         stored.promptCacheKey === sent.promptCacheKey &&
@@ -286,7 +290,7 @@ function providerMatches(
                 kept !== undefined &&
                 kept.id === model.id &&
                 kept.name === model.name &&
-                (model.contextWindow === null || kept.contextWindow === model.contextWindow) &&
+                kept.contextWindow === (model.contextWindow ?? CONTEXT_WINDOW_DEFAULT) &&
                 kept.inputTypes.includes("image") === model.inputTypes.includes("image") &&
                 kept.efforts.length === model.efforts.length &&
                 kept.efforts.every((effort) => model.efforts.includes(effort))

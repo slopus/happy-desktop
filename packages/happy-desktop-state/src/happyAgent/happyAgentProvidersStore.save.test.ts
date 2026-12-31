@@ -245,6 +245,9 @@ it("after a lost answer, another provider under that ID is left alone", async ()
         { ...PUBLIC, name: "Theirs", apiKey: "sk-theirs" },
         // The same but for the key, which was never saved.
         { ...PUBLIC },
+        // Set up in ways the form never sends.
+        { ...KEYED, sessionHeader: "x-session" },
+        { ...KEYED, headerNames: ["x-team"] },
     ]) {
         const server = await serverOpen({ empty: true });
         server.providers.customProviderCreateOpen("team");
@@ -275,4 +278,36 @@ it("a personal provider changed since its lost answer is left alone, and the nex
     await vi.waitFor(() => expect(server.editor()).toBeUndefined());
     expect(server.stored.get(first!)?.name).toBe("Changed");
     expect(server.stored.size).toBe(2);
+});
+
+it("a context window left out is found again only as the server's own", async () => {
+    const sent = { ...KEYED, models: [{ ...PUBLIC.models[0], contextWindow: null }] };
+    for (const [contextWindow, ours] of [
+        [128_000, true],
+        [32_768, false],
+    ] as const) {
+        const server = await serverOpen({ empty: true });
+        server.providers.customProviderCreateOpen("team");
+        server.lose = true;
+        server.providers.customProviderSave("acme", sent);
+        await server.saved();
+        server.put("acme", { ...KEYED, models: [{ ...PUBLIC.models[0], contextWindow }] });
+        server.providers.customProviderSave("acme", sent);
+        await server.saved();
+        if (ours) expect(server.editor()).toBeUndefined();
+        else expect(server.editor()?.error?.message).toContain(TAKEN);
+    }
+});
+
+it("a provider removed meanwhile is not made again by saving", async () => {
+    const server = await serverOpen();
+    await server.edit();
+    server.stored.delete("acme");
+    for (const _press of [1, 2]) {
+        server.providers.customProviderSave("acme", { ...PUBLIC, name: "Mine" });
+        await server.saved();
+        expect(server.editor()?.error).toBeDefined();
+    }
+    expect(server.stored.size).toBe(0);
+    expect(server.writes).toHaveLength(1);
 });
