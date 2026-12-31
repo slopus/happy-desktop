@@ -24,6 +24,8 @@ import {
     questMomentNow,
     questTurnedAway,
     questWriteLate,
+    questWriteLateWatch,
+    type QuestMoment,
 } from "./questSameWrite.js";
 
 /** How often one edit is sent before it is given up; the waits between double from a second. */
@@ -67,7 +69,10 @@ export interface QuestNodesKnown {
  */
 export interface QuestWriteFailure {
     readonly error: UserError;
-    /** The server may have done it. `retry` is false while it cannot be sent again, or is being sent. */
+    /**
+     * The server may have done it. `retry` is false while it is being sent again, and for good
+     * once it is too old for that: the reader can only let go of it, and make another.
+     */
     readonly unconfirmed?: { readonly retry: boolean };
 }
 
@@ -164,7 +169,7 @@ export interface QuestEdits {
     heard(hint: QuestHint): void;
     /** The reader lost a quest: what they changed there goes with it. */
     questForget(questId: string): void;
-    /** Sends one that was never answered again, as the same request. */
+    /** Sends one that was never answered again, as the same request, unless it is too old by now. */
     failureRetry(id: string): void;
     failureDismiss(id: string): void;
     /** The server's ID of a node made here, once it has one. */
@@ -208,9 +213,16 @@ function retriable(error: unknown): boolean {
  * after a while. A refusal ends it at once. One given up may have been carried
  * out, unless every try was turned away: its sender says so. Dropping it by
  * `signal` ends it at once, also in the middle of a try.
+ *
+ * `first` is when it was first sent, if that was before now: one too old is
+ * never sent again. `send` is given what to call once a part of it is done for
+ * good, as with a file: what is left counts anew.
  */
-export async function questWrite<T>(signal: AbortSignal, send: () => Promise<T>): Promise<T> {
-    const first = questMomentNow();
+export async function questWrite<T>(
+    signal: AbortSignal,
+    send: (moved: () => void) => Promise<T>,
+    first: QuestMoment = questMomentNow(),
+): Promise<T> {
     let failures = 0;
     let silences = 0;
     let drop!: () => void;
@@ -219,13 +231,19 @@ export async function questWrite<T>(signal: AbortSignal, send: () => Promise<T>)
     });
     // Nobody may be waiting for it at the moment.
     dropped.catch(() => undefined);
+    const moved = (): void => {
+        failures = 0;
+        silences = 0;
+        first = questMomentNow();
+    };
     signal.throwIfAborted();
+    if (questWriteLate(first)) throw questUnconfirmed();
     signal.addEventListener("abort", drop, { once: true });
     try {
         for (;;) {
             let wait = 1_000;
             try {
-                return await Promise.race([send(), dropped]);
+                return await Promise.race([send(moved), dropped]);
             } catch (error) {
                 if (questRequestSilent(error)) silences += 1;
                 else {
@@ -258,10 +276,14 @@ export const questWriteDoubted = (error: unknown): boolean =>
 
 /** What is known of one change over every time it is sent, also when the reader sends it again. */
 export interface QuestTries {
-    first?: ReturnType<typeof questMomentNow>;
+    first?: QuestMoment;
     /** Some try of it may have been carried out. */
     unsure?: boolean;
 }
+
+/** Whether one is too old to be sent again, however it is asked for. */
+export const questTriesLate = ({ first }: QuestTries): boolean =>
+    first !== undefined && questWriteLate(first);
 
 /**
  * Sends one change of the reader's as `questWrite` does; `send` makes the very
@@ -276,14 +298,18 @@ export async function questChangeWrite<T>(
 ): Promise<T> {
     const first = (tries.first ??= questMomentNow());
     try {
-        return await questWrite(signal, async () => {
-            try {
-                return await send();
-            } catch (error) {
-                if (!questTurnedAway(error)) tries.unsure = true;
-                throw error;
-            }
-        });
+        return await questWrite(
+            signal,
+            async () => {
+                try {
+                    return await send();
+                } catch (error) {
+                    if (!questTurnedAway(error)) tries.unsure = true;
+                    throw error;
+                }
+            },
+            first,
+        );
     } catch (error) {
         const gone = error instanceof HappyCloudRequestRefusal && error.status === 404;
         // The server may have forgotten one that old, and says nothing of it then.
@@ -439,8 +465,9 @@ export function questEditsCreate(deps: {
             job.id = deps.idCreate();
             job.edit = { ...edit, change: left };
             delete job.request;
-            job.tries = {};
-            const retry = job.read === true;
+            // It is as old as what it is left of: others may have changed the same since.
+            job.tries = job.tries.first ? { first: job.tries.first } : {};
+            const retry = job.read === true && !questTriesLate(job.tries);
             failures = failures.map((failure) =>
                 failure.id === id ? { ...failure, id: job.id, unconfirmed: { retry } } : failure,
             );
@@ -481,7 +508,9 @@ export function questEditsCreate(deps: {
                 const nodes = page ? [...page.quests, ...page.missions, ...page.tasks] : [];
                 const node = nodes.find((other) => other.id === idOf(now.nodeId));
                 failures = failures.map((failure) =>
-                    failure.id === job.id ? { ...failure, unconfirmed: { retry: true } } : failure,
+                    failure.id === job.id
+                        ? { ...failure, unconfirmed: { retry: !questTriesLate(job.tries) } }
+                        : failure,
                 );
                 pendingSet(jobs);
                 // Its row goes to where the server has it, which moves nothing else.
@@ -495,6 +524,13 @@ export function questEditsCreate(deps: {
                 if (!signal.aborted && jobs.includes(job)) changed(drop(job, questRefusal(error)));
             },
         );
+    };
+    /** One set aside is too old to be sent again: it is not offered any more. */
+    const lateSay = (job: Job): void => {
+        const failure = failures.find((other) => other.id === job.id);
+        if (!job.aside || !failure?.unconfirmed?.retry) return;
+        failurePut({ ...failure, unconfirmed: { retry: false } });
+        changed();
     };
     /** The oldest that is not set aside, and needs nothing the server may not have. */
     const nextOf = (): Job | undefined => {
@@ -550,14 +586,20 @@ export function questEditsCreate(deps: {
                             title: job.title,
                             error: refusal,
                             questId: idOf(edit.questId),
-                            ...(aside ? { unconfirmed: { retry: true } } : {}),
+                            ...(aside
+                                ? { unconfirmed: { retry: !questTriesLate(job.tries) } }
+                                : {}),
                         });
                     if (aside) {
                         job.aside = true;
                         for (const later of jobs.slice(jobs.indexOf(job) + 1))
                             if (later.edit.kind === "change")
                                 overtake(later.edit.nodeId, later.edit.change);
-                        if (jobs.includes(job)) truthRead(job);
+                        if (jobs.includes(job)) {
+                            truthRead(job);
+                            if (job.tries.first)
+                                questWriteLateWatch(job.tries.first, signal, () => lateSay(job));
+                        }
                     }
                     changed(undone);
                 },
@@ -732,6 +774,12 @@ export function questEditsCreate(deps: {
             const job = jobs.find((other) => other.id === id);
             const failure = failures.find((other) => other.id === id);
             if (!job?.aside || !failure?.unconfirmed?.retry) return;
+            if (questTriesLate(job.tries)) {
+                // What the server has is all there is to say of it now.
+                lateSay(job);
+                truthRead(job);
+                return;
+            }
             job.reading?.abort();
             delete job.aside;
             if (job.edit.kind === "create" && job.read)

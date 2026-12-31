@@ -10,12 +10,14 @@ import type { QuestAccess } from "./questAccess.js";
 import {
     questChangeWrite,
     questRefusal,
+    questTriesLate,
     questUnconfirmed,
     questWriteDoubted,
     type QuestEdits,
     type QuestTries,
     type QuestWriteFailure,
 } from "./questEdits.js";
+import { questWriteLateWatch } from "./questSameWrite.js";
 import { questFollowCreate, questSubscribers } from "./questFollow.js";
 import { questViewRead, questWireOf } from "./questNodeRead.js";
 import type {
@@ -320,6 +322,16 @@ export function questViewStoreCreate(deps: {
         workflowItemId: null,
         failure: null,
     };
+    /** Those too old to be sent again, with what was only to go after them. */
+    const lateNow = (): readonly Sending[] =>
+        doubted.reduce<readonly Sending[]>(
+            (late, one) =>
+                questTriesLate(one.tries) ||
+                (!one.send && late.some(({ change }) => changesMeet(change, one.change)))
+                    ? [...late, one]
+                    : late,
+            [],
+        );
     const shown = (): Held | null =>
         held &&
         [...doubted.filter((one) => !one.read), ...queue].reduce(
@@ -330,7 +342,10 @@ export function questViewStoreCreate(deps: {
         refusal
             ? { error: refusal }
             : doubted.length > 0
-              ? { error: questUnconfirmed(), unconfirmed: { retry: true } }
+              ? {
+                    error: questUnconfirmed(),
+                    unconfirmed: { retry: lateNow().length === 0 },
+                }
               : null;
     const publish = (next: Partial<QuestViewSnapshot> = {}): void => {
         const now = shown();
@@ -439,18 +454,21 @@ export function questViewStoreCreate(deps: {
     /**
      * Sets one aside that nobody knows the outcome of, until the server is read.
      * The queue goes on, but for what changes a part of the same: that would be
-     * undone if the first went after it.
+     * undone if the first went after it, which one too old never does.
      */
     const setAside = (own: Sending): void => {
         // What a read asked for before this says is not of it.
         clock += 1;
         if (!queue.some(({ change }) => changeCovers(change, own.change))) {
             const aside = [own];
+            const late = questTriesLate(own.tries);
             for (const later of queue)
-                if (aside.some(({ change }) => changesMeet(change, later.change)))
+                if (!late && aside.some(({ change }) => changesMeet(change, later.change)))
                     aside.push(later);
             queue = queue.filter((later) => !aside.includes(later));
             doubted = [...doubted, ...aside];
+            if (own.tries.first && !late)
+                questWriteLateWatch(own.tries.first, writes.signal, () => publish());
         }
         follow.readNow();
     };
@@ -525,10 +543,12 @@ export function questViewStoreCreate(deps: {
     const changeAdd = (change: Change): void => {
         if (!held) return;
         doubted = doubted.filter((one) => !changeCovers(change, one.change));
-        // One it changes a part of goes first, as it was made first.
+        // One it changes a part of goes first, as it was made first, unless it never goes again.
         const before: Sending[] = [];
+        const late = lateNow();
         for (const one of [...doubted].reverse())
             if (
+                !late.includes(one) &&
                 [change, ...before.map((other) => other.change)].some((other) =>
                     changesMeet(one.change, other),
                 )
@@ -622,13 +642,19 @@ export function questViewStoreCreate(deps: {
         },
         workflowItemUpdate: (workflowItemId) => changeAdd({ workflowItemId }),
         failureRetry() {
-            takeUp(doubted);
+            const late = lateNow();
+            if (late.length > 0) {
+                clock += 1;
+                follow.readNow();
+            }
+            takeUp(doubted.filter((one) => !late.includes(one)));
             publish();
             pump();
         },
         failureDismiss() {
+            const late = lateNow();
             if (refusal) refusal = null;
-            else doubted = [];
+            else doubted = late.length > 0 ? doubted.filter((one) => !late.includes(one)) : [];
             publish();
         },
         [Symbol.dispose]() {

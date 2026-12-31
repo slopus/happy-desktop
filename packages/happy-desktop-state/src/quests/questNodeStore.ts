@@ -10,6 +10,8 @@ import type { QuestAccess } from "./questAccess.js";
 import {
     questChangeWrite,
     questRefusal,
+    questTriesLate,
+    questUnconfirmed,
     questWriteDoubted,
     type QuestEditFailure,
     type QuestEdits,
@@ -18,6 +20,7 @@ import {
 } from "./questEdits.js";
 import { questFollowCreate, questSubscribers } from "./questFollow.js";
 import { questReadTurn, type QuestGrantSight } from "./questGrantSight.js";
+import { questWriteLateWatch } from "./questSameWrite.js";
 import { questNodeChanged, type QuestNodeChange } from "./questNodeChanges.js";
 import { questGrantsHere } from "./questGrantsStore.js";
 import { questNodeDetailRead, questWireOf } from "./questNodeRead.js";
@@ -80,7 +83,11 @@ export function questNodeStoreCreate(deps: {
     let clock = 0;
     let sightStop: (() => void) | undefined;
     /** The change of its workflow nobody knows the outcome of. */
-    let workflowDoubted: { readonly on: boolean; readonly again: () => void } | null = null;
+    let workflowDoubted: {
+        readonly on: boolean;
+        readonly again: () => void;
+        readonly tries: QuestTries;
+    } | null = null;
     let snapshot: QuestNodeSnapshot = {
         phase: "loading",
         detail: null,
@@ -261,16 +268,24 @@ export function questNodeStoreCreate(deps: {
                     publish({ workflowChanging: false, workflowFailure: { error: refusal } });
                     return;
                 }
-                workflowDoubted = { on, again: () => workflowRun(on, send, signal, tries) };
-                publish({
-                    workflowChanging: false,
-                    workflowFailure: { error: refusal, unconfirmed: { retry: true } },
-                });
+                const own = { on, again: () => workflowRun(on, send, signal, tries), tries };
+                workflowDoubted = own;
+                publish({ workflowChanging: false });
+                workflowDoubtSay();
+                if (tries.first)
+                    questWriteLateWatch(tries.first, signal, () => {
+                        if (workflowDoubted === own) workflowDoubtSay();
+                    });
                 // Only a read that begins after this says what came of it.
                 clock += 1;
                 follow.readNow();
             },
         );
+    };
+    const workflowDoubtSay = (): void => {
+        if (!workflowDoubted) return;
+        const retry = !questTriesLate(workflowDoubted.tries);
+        publish({ workflowFailure: { error: questUnconfirmed(), unconfirmed: { retry } } });
     };
 
     return {
@@ -304,7 +319,16 @@ export function questNodeStoreCreate(deps: {
                 );
                 return null;
             }),
-        workflowRetry: () => workflowDoubted?.again(),
+        workflowRetry() {
+            if (!workflowDoubted) return;
+            if (!questTriesLate(workflowDoubted.tries)) {
+                workflowDoubted.again();
+                return;
+            }
+            workflowDoubtSay();
+            clock += 1;
+            follow.readNow();
+        },
         workflowFailureDismiss() {
             workflowDoubted = null;
             publish({ workflowFailure: null });

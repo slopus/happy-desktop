@@ -12,6 +12,7 @@ import type { QuestAccess } from "./questAccess.js";
 import {
     questChangeWrite,
     questRefusal,
+    questTriesLate,
     questUnconfirmed,
     questWriteDoubted,
     type QuestEdits,
@@ -23,6 +24,7 @@ import { questAccessConcerns, questAuthorJudged, questPartConcerns } from "./que
 import { questSubscribers } from "./questFollow.js";
 import { questArtifactsPageRead } from "./questNodeRead.js";
 import { questArtifactKey, type QuestArtifact, type QuestArtifactName } from "./questNodeTypes.js";
+import { questWriteLateWatch } from "./questSameWrite.js";
 import { questPagesCreate, type QuestList } from "./questPages.js";
 
 export interface QuestArtifactsSnapshot extends QuestList<QuestArtifact> {
@@ -45,6 +47,7 @@ interface QuestLinkDoubted {
     readonly artifact: QuestArtifactChoice;
     readonly on: boolean;
     readonly again: () => void;
+    readonly tries: QuestTries;
     /** The list was read since, so it shows as that has it. */
     readonly read: boolean;
 }
@@ -143,10 +146,14 @@ export function questArtifactsStoreCreate(deps: {
     /** Sets one aside that nobody knows the outcome of: it shows as asked until the list is read. */
     const setAside = (one: QuestLinkDoubted): void => {
         doubted = [...doubted, one];
+        if (one.tries.first) questWriteLateWatch(one.tries.first, writes.signal, changed);
         changed();
         deps.taskArtifacts.changed();
         pages.reread();
     };
+    /** The one that is said, as its name is the reader's to see. */
+    const doubtSaid = (): QuestLinkDoubted | undefined =>
+        doubted.find(({ artifact }) => taskArtifactsShown([artifact]).length > 0);
     const link = (
         own: QuestLinking,
         send: () => Promise<unknown>,
@@ -176,7 +183,7 @@ export function questArtifactsStoreCreate(deps: {
                         overtake(questArtifactKey(artifact));
                         link({ ...now, taken: null }, send, signal, tries);
                     };
-                    setAside({ artifact: now.artifact, on: true, again, read: false });
+                    setAside({ artifact: now.artifact, on: true, again, tries, read: false });
                     return;
                 }
                 changed();
@@ -211,7 +218,7 @@ export function questArtifactsStoreCreate(deps: {
                         overtake(key);
                         unlink(artifact, send, signal, tries);
                     };
-                    setAside({ artifact, on: false, again, read: false });
+                    setAside({ artifact, on: false, again, tries, read: false });
                     return;
                 }
                 changed();
@@ -302,7 +309,7 @@ export function questArtifactsStoreCreate(deps: {
                 ...unlinking,
                 ...unread.flatMap(({ artifact, on }) => (on ? [] : [questArtifactKey(artifact)])),
             ]);
-            const [unsure] = taskArtifactsShown(doubted.map(({ artifact }) => artifact));
+            const unsure = doubtSaid();
             snapshot = {
                 ...list,
                 items:
@@ -318,9 +325,9 @@ export function questArtifactsStoreCreate(deps: {
                         ? { title: refused.title, error: failure.error }
                         : unsure
                           ? {
-                                title: unsure.title,
+                                title: unsure.artifact.title,
                                 error: questUnconfirmed(),
-                                unconfirmed: { retry: true },
+                                unconfirmed: { retry: !questTriesLate(unsure.tries) },
                             }
                           : null,
             };
@@ -338,7 +345,8 @@ export function questArtifactsStoreCreate(deps: {
             if (linking.some((one) => questArtifactKey(one.artifact) === key)) return;
             const before = doubted.find((one) => one.on && questArtifactKey(one.artifact) === key);
             failure = null;
-            if (before) {
+            // One too old is not sent again: this is a new one.
+            if (before && !questTriesLate(before.tries)) {
                 before.again();
                 return;
             }
@@ -358,7 +366,8 @@ export function questArtifactsStoreCreate(deps: {
             if (unlinking.includes(key)) return;
             const before = doubted.find((one) => !one.on && questArtifactKey(one.artifact) === key);
             failure = null;
-            if (before) {
+            // One too old is not sent again: this is a new one.
+            if (before && !questTriesLate(before.tries)) {
                 before.again();
                 return;
             }
@@ -373,10 +382,20 @@ export function questArtifactsStoreCreate(deps: {
                 signal,
             );
         },
-        failureRetry: () => doubted[0]?.again(),
+        failureRetry() {
+            const one = doubtSaid();
+            if (!one) return;
+            if (!questTriesLate(one.tries)) {
+                one.again();
+                return;
+            }
+            changed();
+            pages.reread();
+        },
         failureDismiss() {
+            const one = doubtSaid();
             if (failure) failure = null;
-            else doubted = doubted.slice(1);
+            else doubted = doubted.filter((other) => other !== one);
             changed();
         },
         [Symbol.dispose]() {

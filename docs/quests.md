@@ -59,15 +59,28 @@ view settings do not offer to switch off the last one.
   so the request is made once, as its turn comes, and never again from what is
   held by then. It ends with an answer, a refusal, or the loss of its quest or its
   connection, which also abort the request. After three tries that got silence, or
-  five that failed, it is given up, and only the reader sends it again. So it is
-  after 12 hours, as the server knows an ID again for a day. The clock on the wall
-  and the steady one both count, as the computer may have slept and its clock may
-  have been set.
+  five that failed, it is given up, and only the reader sends it again.
+- **A request that is too old never goes out again, by itself or because the reader
+  says so.** The server knows an ID for a day and would do it a second time after.
+  So 12 hours after the first try it is `late`, for good. The clock on the wall and
+  the steady one both count, as the computer may have slept, and one set back counts
+  as too old. `questWriteLate` is asked at the reader's click and again before every
+  try, also of one that waited its turn. An offer on the screen goes within a minute.
+    - A change (of a node or the view, a new quest, mission or task, a link, a
+      workflow, an edited post or comment): the server is read again, the notice
+      still says it could not be confirmed, and offers only to dismiss it. Asked for
+      anew, it is another request.
+    - An update, a post or a comment: Edit puts all of it back in its composer, and
+      Discard drops it. A file that was there for that long is asked about, and goes
+      up again if the server let go of it.
+    - A grant given or taken back: only to dismiss, also when it was refused, as it
+      could undo what somebody did about it since.
 - `questSameWrite.ts` keeps that for each update, post and comment. The server
   looks the ID up before it judges a request, so once a try is in doubt, only an
   answer or a refusal of the request itself says what became of it. Until then the
   outbox calls it `unconfirmed`: it can be sent again as it was or let go of, and
-  not be edited or sent without some part, which could post it twice.
+  not be edited or sent without some part, which could post it twice. Once it is
+  `late` it can be edited, as it never goes out any more.
 - **A change given up in doubt is never said to be refused, nor undone as if it
   had never been made.** `questChangeWrite` rejects it as unconfirmed when a try
   may have been carried out and nothing the server said since tells. That holds
@@ -89,6 +102,12 @@ view settings do not offer to switch off the last one.
       one gets no answer, until it is given up. That can take about two minutes.
     - An edit the server has already is taken as made, also when somebody else made
       the same one.
+    - A try that was given up can still reach the server late, held by a proxy or a
+      slow line, and be the first of its request to arrive. If a newer change of the
+      same was saved by then, the older value comes back, on the server and on the
+      screen. Giving a silent try up after about two minutes, so that the others can
+      go on, makes that likelier than waiting for hours did. Only the server could
+      prevent it, by refusing a change that was made from an older state.
     - After Allow or a take back, a node's own list of grants shows its old row for
       as long as its own read keeps failing. It is read again until it is answered.
 - `questFollow.ts` turns `quests.changed` into reads. The event is a hint: it

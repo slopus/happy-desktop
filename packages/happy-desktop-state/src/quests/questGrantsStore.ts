@@ -31,6 +31,7 @@ import {
     questMomentNow,
     questTurnedAway,
     questWriteLate,
+    questWriteLateWatch,
 } from "./questSameWrite.js";
 
 /** The most one request answers. */
@@ -290,7 +291,10 @@ export interface QuestGrantChange {
     readonly error: UserError | null;
     /** The server may have done it: what is read next decides. */
     readonly unconfirmed: boolean;
-    /** The very same may be asked for again: it still is what the reader said yes to. */
+    /**
+     * The very same may be asked for again: it still is what the reader said yes to, and not so
+     * long ago that it could undo what was done about it since.
+     */
     readonly retry: boolean;
 }
 
@@ -497,7 +501,7 @@ export function questGrantsStoreCreate(deps: {
             node: job.node,
             error,
             unconfirmed: error !== null && unsure,
-            retry: error !== null && same,
+            retry: error !== null && same && !questWriteLate(job.first),
         };
     };
     /** What was listed, with each agent by its name now. */
@@ -627,14 +631,18 @@ export function questGrantsStoreCreate(deps: {
 
     const run = (job: GrantJob): void => {
         const { signal } = job.own;
-        void questWrite(signal, async () => {
-            try {
-                return await job.send();
-            } catch (error) {
-                if (!questTurnedAway(error)) job.unsure = true;
-                throw error;
-            }
-        }).then(
+        void questWrite(
+            signal,
+            async () => {
+                try {
+                    return await job.send();
+                } catch (error) {
+                    if (!questTurnedAway(error)) job.unsure = true;
+                    throw error;
+                }
+            },
+            job.first,
+        ).then(
             () => {
                 if (signal.aborted) return;
                 // What it did may have been undone since: only a read from here on tells.
@@ -652,6 +660,7 @@ export function questGrantsStoreCreate(deps: {
                           QUEST_UNCONFIRMED,
                       )
                     : questRefusal(error);
+                questWriteLateWatch(job.first, signal, publish);
                 publish();
                 held.touched();
                 held.follow.readNow();
@@ -753,7 +762,14 @@ export function questGrantsStoreCreate(deps: {
         },
         changeRetry(id) {
             const job = jobs.find((one) => one.id === id);
-            if (!job || !changeOf(job)?.retry) return;
+            if (!job || job.error === null) return;
+            if (!changeOf(job)?.retry) {
+                // It may have been offered until now: what the server has decides.
+                publish();
+                held.touched();
+                held.follow.readNow();
+                return;
+            }
             job.error = null;
             publish();
             run(job);

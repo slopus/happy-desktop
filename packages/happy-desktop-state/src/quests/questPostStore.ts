@@ -11,6 +11,7 @@ import { questNeedsAsk } from "./questBoardStore.js";
 import {
     questChangeWrite,
     questRefusal,
+    questTriesLate,
     questUnconfirmed,
     questWrite,
     questWriteDoubted,
@@ -18,6 +19,7 @@ import {
     type QuestWriteFailure,
 } from "./questEdits.js";
 import { questPartConcerns } from "./questFeedStore.js";
+import { questWriteLateWatch } from "./questSameWrite.js";
 import { questFollowCreate, questSubscribers } from "./questFollow.js";
 import {
     questCommentRead,
@@ -384,6 +386,7 @@ export function questPostStoreCreate(deps: {
                 if (state.phase === "gone") return;
                 if (questWriteDoubted(error)) {
                     doubted = [...doubted, { own, read: false }];
+                    if (tries.first) questWriteLateWatch(tries.first, signal, changed);
                     // Only a read that begins after this says what came of it.
                     clock += 1;
                     follow.readNow();
@@ -443,8 +446,11 @@ export function questPostStoreCreate(deps: {
                 ...shown,
                 failure: refusal
                     ? { error: refusal }
-                    : doubted.length > 0
-                      ? { error: questUnconfirmed(), unconfirmed: { retry: true } }
+                    : doubted[0]
+                      ? {
+                            error: questUnconfirmed(),
+                            unconfirmed: { retry: !questTriesLate(doubted[0].own.tries) },
+                        }
                       : null,
                 post: shownPost,
                 comments: shownComments,
@@ -594,6 +600,12 @@ export function questPostStoreCreate(deps: {
         failureRetry() {
             const [first] = doubted;
             if (!first) return;
+            if (questTriesLate(first.own.tries)) {
+                clock += 1;
+                follow.readNow();
+                changed();
+                return;
+            }
             doubted = doubted.slice(1);
             run(first.own);
         },
