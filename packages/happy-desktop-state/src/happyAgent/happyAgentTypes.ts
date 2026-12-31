@@ -809,6 +809,8 @@ export interface HappyAgentBackgroundProcess {
     readonly status: "running" | "exited";
     /** Absent while running, and after a kill that produced no code. */
     readonly exitCode?: number;
+    /** Its computer's connection was lost, so whether and how it finished is unknown. */
+    readonly lost?: true;
     readonly startedAt?: number;
     readonly endedAt?: number;
 }

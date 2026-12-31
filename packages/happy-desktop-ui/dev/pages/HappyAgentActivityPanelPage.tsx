@@ -151,6 +151,15 @@ const exitedProcesses: readonly HappyAgentBackgroundProcess[] = [
         startedAt: NOW - 400_000,
         endedAt: NOW - 300_000,
     },
+    {
+        id: 6,
+        command: "pnpm build",
+        cwd: "/repo",
+        status: "exited",
+        lost: true,
+        startedAt: NOW - 220_000,
+        endedAt: NOW - 90_000,
+    },
 ];
 
 /** What the chat changed and published, as the side panel's Activity tab leads with it. */
@@ -263,7 +272,7 @@ export function HappyAgentActivityPanelPage() {
                 number="01b"
                 stage="surface"
             >
-                <div style={{ width: "560px" }}>
+                <div data-screen="finished-records" style={{ width: "560px" }}>
                     <HappyAgentActivityPanel
                         backgroundProcesses={exitedProcesses}
                         now={NOW}

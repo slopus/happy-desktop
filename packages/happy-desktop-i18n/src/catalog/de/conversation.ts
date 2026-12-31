@@ -57,6 +57,9 @@ export default translation<"de", typeof en>()({
         running: "läuft",
         ended: "beendet",
         exit: "Exit {code}",
+        resultUnknown: "Ergebnis unbekannt",
+        resultUnknownDetail:
+            "Die Verbindung zum Computer wurde unterbrochen. Der Befehl wurde möglicherweise abgeschlossen, vielleicht aber auch nicht.",
         goal: "Ziel",
         goalLabel: "Ziel {objective}, {status}",
         taskLabel: "Aufgabe {task}, {status}",

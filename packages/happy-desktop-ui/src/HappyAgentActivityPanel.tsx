@@ -133,6 +133,7 @@ function newestFirst<T>(items: readonly T[], at: (item: T) => number): readonly 
 function processOutcome(process: HappyAgentBackgroundProcess): string {
     const words = t().conversation.activityPanel;
     if (process.status === "running") return words.running;
+    if (process.lost) return words.resultUnknown;
     return process.exitCode === undefined
         ? words.ended
         : words.exit({ code: String(process.exitCode) });
@@ -281,6 +282,14 @@ function BackgroundProcessRow(props: {
                 }
                 verb={words.terminal}
             />
+            {process.lost ? (
+                <p
+                    className="happy-agent-activity__process-note"
+                    data-happy-desktop-ui="happy-agent-activity-process-note"
+                >
+                    {words.resultUnknownDetail}
+                </p>
+            ) : null}
         </li>
     );
 }

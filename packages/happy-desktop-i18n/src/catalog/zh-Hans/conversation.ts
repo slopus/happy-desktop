@@ -56,6 +56,8 @@ export default translation<"zh-Hans", typeof en>()({
         running: "运行中",
         ended: "已结束",
         exit: "退出码 {code}",
+        resultUnknown: "结果未知",
+        resultUnknownDetail: "与电脑的连接已中断。该命令可能已完成，也可能未完成。",
         goal: "目标",
         goalLabel: "目标 {objective}，{status}",
         taskLabel: "任务 {task}，{status}",

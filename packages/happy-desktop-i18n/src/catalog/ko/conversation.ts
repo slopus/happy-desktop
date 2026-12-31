@@ -54,6 +54,9 @@ export default translation<"ko", typeof en>()({
         running: "실행 중",
         ended: "종료됨",
         exit: "종료 코드 {code}",
+        resultUnknown: "결과를 알 수 없음",
+        resultUnknownDetail:
+            "컴퓨터 연결이 중단됐어요. 명령어가 끝났을 수도 있고 끝나지 않았을 수도 있어요.",
         goal: "목표",
         goalLabel: "목표 {objective}, {status}",
         taskLabel: "작업 {task}, {status}",

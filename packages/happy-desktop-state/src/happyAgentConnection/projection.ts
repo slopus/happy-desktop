@@ -419,6 +419,10 @@ export function projectSession(input: SessionProjectionInput): SessionState {
             cwd: workspacePath(workspace),
             status: process.status,
             ...(process.exitCode === null ? {} : { exitCode: process.exitCode }),
+            // One running again, or with its code after all, has nothing unknown about it.
+            ...(process.lost === true && process.status === "exited" && process.exitCode === null
+                ? { lost: true as const }
+                : {}),
             startedAt: process.startedAt,
             ...(process.endedAt === null ? {} : { endedAt: process.endedAt }),
         })),

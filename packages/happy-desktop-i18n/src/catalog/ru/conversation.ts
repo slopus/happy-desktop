@@ -79,6 +79,9 @@ export default translation<"ru", typeof en>()({
         running: "выполняется",
         ended: "завершено",
         exit: "код выхода {code}",
+        resultUnknown: "Результат неизвестен",
+        resultUnknownDetail:
+            "Соединение с компьютером прервалось. Команда могла завершиться, а могла и не завершиться.",
         goal: "Цель",
         goalLabel: "Цель {objective}, {status}",
         taskLabel: "Задача {task}, {status}",

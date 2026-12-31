@@ -162,6 +162,16 @@
     list-style: none;
 }
 
+/* Under a terminal whose result nobody knows: in the row's own ink, starting
+   where its label does, past the 20px mark lane and its gap. */
+.happy-agent-activity__process-note {
+    margin: 0;
+    padding: 0 var(--happy-panel-row-padding) 4px calc(var(--happy-panel-row-padding) + 28px);
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
 @container (max-width: 300px) {
     .happy-agent-activity[data-placement="panel"] .happy-agent-activity__section {
         gap: 4px;

@@ -74,6 +74,9 @@ export default translation<"ca", typeof en>()({
         running: "en execució",
         ended: "finalitzat",
         exit: "sortida {code}",
+        resultUnknown: "Resultat desconegut",
+        resultUnknownDetail:
+            "S'ha interromput la connexió amb l'ordinador. Pot ser que l'ordre hagi acabat o pot ser que no.",
         goal: "Objectiu",
         goalLabel: "Objectiu {objective}, {status}",
         taskLabel: "Tasca {task}, {status}",

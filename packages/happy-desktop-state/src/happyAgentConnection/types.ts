@@ -790,6 +790,8 @@ export interface SessionState {
         status: "running" | "exited";
         /** Absent while running, and after a kill that produced no code. */
         exitCode?: number;
+        /** Exited as far as anyone can tell, with a result that can't be recovered. */
+        lost?: true;
         startedAt?: number;
         endedAt?: number;
     }[];

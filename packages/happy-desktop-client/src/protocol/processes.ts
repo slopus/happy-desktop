@@ -19,6 +19,12 @@ export interface BackgroundProcess {
     status: "running" | "exited";
     /** `null` while running, and after a kill that produced no code. */
     exitCode: number | null;
+    /**
+     * The connection to its computer was lost before its exit code came back, so
+     * nobody knows how it ended. It may turn out to be running still. Absent is
+     * false, as from a server that never says.
+     */
+    lost?: boolean;
     version: ResourceVersion;
     startedAt: Timestamp;
     endedAt: Timestamp | null;

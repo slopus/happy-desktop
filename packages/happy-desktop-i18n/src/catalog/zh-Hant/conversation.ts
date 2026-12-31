@@ -56,6 +56,8 @@ export default translation<"zh-Hant", typeof en>()({
         running: "執行中",
         ended: "已結束",
         exit: "結束代碼 {code}",
+        resultUnknown: "結果不明",
+        resultUnknownDetail: "與電腦的連線已中斷。該指令可能已完成，也可能未完成。",
         goal: "目標",
         goalLabel: "目標 {objective}，{status}",
         taskLabel: "任務 {task}，{status}",

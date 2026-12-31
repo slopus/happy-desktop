@@ -56,6 +56,9 @@ export default translation<"ja", typeof en>()({
         running: "実行中",
         ended: "終了",
         exit: "終了コード {code}",
+        resultUnknown: "結果不明",
+        resultUnknownDetail:
+            "コンピュータへの接続が中断されました。コマンドが完了したかどうかはわかりません。",
         goal: "目標",
         goalLabel: "目標：{objective}、{status}",
         taskLabel: "タスク：{task}、{status}",

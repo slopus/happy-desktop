@@ -331,6 +331,7 @@ function transcriptBackgroundProcessesProject(
         cwd: process.cwd,
         status: process.status,
         ...(process.exitCode === undefined ? {} : { exitCode: process.exitCode }),
+        ...(process.lost ? { lost: true as const } : {}),
         ...(process.startedAt === undefined ? {} : { startedAt: process.startedAt }),
         ...(process.endedAt === undefined ? {} : { endedAt: process.endedAt }),
     }));
