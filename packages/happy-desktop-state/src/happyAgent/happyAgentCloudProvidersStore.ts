@@ -223,6 +223,8 @@ export interface HappyAgentCloudProvidersStore {
     pluginProviderRemove(): void;
     get(): HappyAgentCloudProvidersSnapshot;
     subscribe(listener: () => void): () => void;
+    /** Recheck key health, which can change without a configuration event. */
+    credentialHealthRefresh(): void;
     /** The model picker and usage meters need the connections alone, without editor permissions or sign-ins. */
     connectionsSubscribe(listener: () => void): () => void;
     /**
@@ -640,14 +642,17 @@ export function happyAgentCloudProvidersStoreCreate(
     /** Whether the newest read asked for members, so a manager learned late reads again. */
     let membersAsked = false;
 
+    let reading: number | undefined;
     const listRead = (): void => {
         if (disposed) return;
         const ticket = ++generation;
+        reading = ticket;
         const members = membersWanted();
         membersAsked = members;
         deps.onListRead?.();
         void deps.api.providersRead(members ? { members: true } : undefined).then(
             ({ connections, pluginProviders = [], capabilities: said, members: read }) => {
+                if (reading === ticket) reading = undefined;
                 if (disposed || ticket !== generation) return;
                 listRetry.reset();
                 capabilities = said;
@@ -684,6 +689,7 @@ export function happyAgentCloudProvidersStoreCreate(
                 if (membersWanted() && !membersAsked) listRead();
             },
             (error: unknown) => {
+                if (reading === ticket) reading = undefined;
                 if (disposed || ticket !== generation) return;
                 if (readers > 0) listRetry.failed(error);
                 // A failed refresh keeps what was read; only the first read shows the error.
@@ -1508,6 +1514,10 @@ export function happyAgentCloudProvidersStoreCreate(
         get: () => store.getState(),
         subscribe: (listener) => subscribe(listener, true),
         connectionsSubscribe: (listener) => subscribe(listener, false),
+        credentialHealthRefresh() {
+            if (editors && reading === undefined && !store.getState().credentialsSaving.size)
+                listRead();
+        },
         addOpen(options) {
             if (disposed) return;
             if (
@@ -2187,6 +2197,7 @@ export const happyAgentCloudProvidersStoreNoop: HappyAgentCloudProvidersStore = 
     get: () => INERT_SNAPSHOT,
     subscribe: () => () => undefined,
     connectionsSubscribe: () => () => undefined,
+    credentialHealthRefresh: () => undefined,
     addOpen: () => undefined,
     credentialAddOpen: () => undefined,
     credentialReauthStart: () => undefined,

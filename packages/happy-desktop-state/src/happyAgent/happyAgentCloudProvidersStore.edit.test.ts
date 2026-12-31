@@ -811,3 +811,23 @@ it("reads and sends whether a key's endpoint makes images", async () => {
         { supportsImages: false },
     ]);
 });
+
+it("keeps only recognized categories and valid times for recent provider errors", async () => {
+    const key = TEAM.credentials![0]!;
+    const credentials = [
+        { ...key, lastErrorAt: 70, lastErrorKind: "network" },
+        { ...key, id: "other", lastErrorAt: 80, lastErrorKind: "untrusted error text" },
+        { ...key, id: "bad", lastErrorAt: 1e20 },
+        { ...key, id: "old" },
+    ];
+    const api = happyAgentCloudProvidersApiCreate(async () => ({
+        providers: [{ ...TEAM, credentials }],
+    }));
+    const { connections } = await api.providersRead();
+    expect(connections[0]?.credentials).toMatchObject([
+        { lastErrorAt: 70, lastErrorKind: "network" },
+        { lastErrorAt: 80, lastErrorKind: null },
+        { lastErrorAt: null, lastErrorKind: null },
+        { lastErrorAt: null, lastErrorKind: null },
+    ]);
+});

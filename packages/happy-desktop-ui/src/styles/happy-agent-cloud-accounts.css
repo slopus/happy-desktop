@@ -416,3 +416,48 @@
     overflow-wrap: anywhere;
     color: var(--text);
 }
+
+/* Keys share the two-line row but have no subscription windows. Leave the
+   trailing edge clear of the edit and reorder controls. */
+.happy-agent-cloud-account__row[data-key] {
+    display: flex;
+    padding-inline-end: clamp(6px, 100cqw - 460px, 72px);
+}
+
+.happy-agent-cloud-account__row[data-key] .happy-agent-cloud-account__name-cell {
+    flex: 0 0 clamp(84px, 100% - 270px, 45%);
+}
+
+.happy-agent-cloud-account__health {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-agent-cloud-account__key-status {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
+    white-space: nowrap;
+}
+
+.happy-agent-cloud-account__key-status[data-tone="critical"] {
+    color: var(--text-destructive);
+}
+
+.happy-agent-cloud-account__key-status[data-tone="off"] {
+    color: var(--text-secondary);
+}
+
+.happy-agent-cloud-account__key-status[data-tone="warning"] {
+    color: color-mix(in srgb, var(--box-warning-text) 60%, var(--text));
+}
+
+.happy-agent-cloud-account__key-status[data-tone="ready"] {
+    color: var(--diff-success);
+}
+
+.happy-agent-cloud-accounts__header .happy-agent-provider-list__line-text {
+    white-space: normal;
+}
