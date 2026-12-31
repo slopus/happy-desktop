@@ -132,8 +132,9 @@ hidden and only the IDs are kept. They come back with the first answer that name
 them, of this route or of the list they are in. An open viewer, a link card, an
 agent's name and a search hit ask their own route instead, and go only when that
 does not confirm them. What the reader is writing keeps their words and a chip
-that says "Artifact". An update with an artifact nobody can confirm is not sent;
-it says why, and can be tried again. While the app has no connection at all,
+that says "Artifact". An update with an artifact nobody can confirm is not sent:
+it waits, and goes by itself once the artifact is confirmed, or says that it was
+refused and can be tried again. While the app has no connection at all,
 everything stays as it was, and is asked about as soon as there is one.
 
 **Whether the server has the route** is never learned from a refusal. It has it
