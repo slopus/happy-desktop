@@ -30,6 +30,7 @@ import {
 } from "./keyboardShortcut";
 import { Tooltip } from "./Tooltip";
 import { WindowOverlayHostContext } from "./WindowOverlay";
+import { windowCaptionShellRef } from "./windowCaption";
 export type AppShellProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     children: ReactNode;
     sidebar?: ReactNode;
@@ -51,6 +52,13 @@ export type AppShellProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
      * sidebar toggle and headings sit at the window's ordinary 12px inset.
      */
     windowTrafficLights?: boolean;
+    /**
+     * The host draws Windows' caption buttons over the window's top-right
+     * corner. The workspace's card then starts under a strip of the window's
+     * ground across the top, which holds the caption buttons and the sidebar's
+     * controls, so no page ever lies under them.
+     */
+    windowCaptionStrip?: boolean;
     /** Compact, shared title/tab band, with sidebar controls at its leading edge. */
     navigationChrome?: "integrated";
     /** Create control beside the sidebar toggle in the integrated header. */
@@ -292,6 +300,7 @@ export function AppShell(props: AppShellProps) {
         "windowControls",
         "windowFullScreen",
         "windowTrafficLights",
+        "windowCaptionStrip",
         "navigationChrome",
         "sidebarCollapsedAction",
         "sidebarOwnsCreate",
@@ -666,6 +675,9 @@ export function AppShell(props: AppShellProps) {
                         ? ""
                         : undefined
                 }
+                data-window-caption-strip={
+                    local.windowControls && local.windowCaptionStrip ? "" : undefined
+                }
                 data-connection-rail={local.connectionRail ? "" : undefined}
                 onContextMenu={(event) => {
                     rest.onContextMenu?.(event);
@@ -691,6 +703,7 @@ export function AppShell(props: AppShellProps) {
                         aria-hidden="true"
                         className="happy-desktop-app-shell__title-band"
                         data-happy-desktop-ui="app-shell-title-band"
+                        ref={windowCaptionShellRef}
                     />
                 ) : null}
                 {local.windowControls ? (

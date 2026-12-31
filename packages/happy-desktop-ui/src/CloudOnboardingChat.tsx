@@ -29,7 +29,7 @@ import { TextField } from "./TextField";
 import type { ThemeMode } from "./ThemeScope";
 import type { ThemeCrossfadeFrom } from "./themeCrossfade";
 import { WindowDragRegion } from "./TitleBar";
-import { useWindowCaptionTrailing } from "./windowCaption";
+import { useWindowCaptionTrailing, windowCaptionCoverRef } from "./windowCaption";
 
 /** One message of the onboarding chat. */
 export interface CloudOnboardingChatMessage {
@@ -893,6 +893,7 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                 data-backdrop="sky"
                 data-happy-desktop-ui="cloud-onboarding-chat"
                 data-testid="cloud-onboarding-chat"
+                ref={windowCaptionCoverRef}
             >
                 <OnboardingSky appearance={props.appearance} />
                 <WindowDragRegion />

@@ -12,7 +12,7 @@ import { SetupRestartCorner } from "./SetupRestart";
 import { Spinner } from "./Spinner";
 import type { ThemeMode } from "./ThemeScope";
 import { WindowDragRegion } from "./TitleBar";
-import { useWindowCaptionTrailing } from "./windowCaption";
+import { useWindowCaptionTrailing, windowCaptionCoverRef } from "./windowCaption";
 
 /** Keep the workspace mounted while first-run draft preparation finishes. */
 export function SetupHandoff(props: {
@@ -330,6 +330,7 @@ export function SetupPage(props: SetupPageProps) {
             data-stack={local.placement === "stack" ? "" : undefined}
             data-art={topArt ? "" : undefined}
             data-caption={captionTrailing ? "trailing" : undefined}
+            ref={windowCaptionCoverRef}
             style={local.style}
         >
             {local.backdrop ? <OnboardingSky appearance={local.backdrop.appearance} /> : null}

@@ -48,6 +48,9 @@ export interface DesktopSignInLosses {
     subscribe(listener: () => void): () => void;
 }
 
+/** What the Windows caption buttons stand on: the app's chrome, or a full-window page. */
+export type DesktopCaptionGround = "chrome" | "page";
+
 /** Appearance source the Electron shell applies to every local renderer and guest. */
 export type DesktopAppearanceMode = "custom" | "dark" | "light" | "midnight" | "system";
 /** One image the system clipboard holds as data of its own rather than as a file. */
@@ -1347,6 +1350,12 @@ export interface HappyDesktopBridge {
      */
     appearanceSet(mode: DesktopAppearanceMode): void;
     /**
+     * What this window shows under the Windows caption buttons: `chrome` gives
+     * them the app's own ground, `page` lets the page show through. No effect
+     * elsewhere. Absent from shells older than this field.
+     */
+    windowCaptionGroundSet?(ground: DesktopCaptionGround): void;
+    /**
      * Where a file the reader dropped, picked, or pasted actually lives on this
      * machine, when it lives anywhere. A file the browser only holds in memory —
      * a pasted screenshot — has no path and answers undefined.
@@ -1685,6 +1694,8 @@ export const desktopIpc = {
     callMicrophoneSettingsOpen: "happy:call:microphone-settings-open",
     /** Renderer → main only: the appearance source inherited by local web contents. */
     appearanceSet: "happy:appearance:set",
+    /** Renderer → main only: what the caption buttons stand on. */
+    windowCaptionGroundSet: "happy:window:caption-ground-set",
     clipboardImagesRead: "happy:clipboard:images-read",
     browserNetworkResolve: "happy:browser:network-resolve",
     browserNetworkProfileOpen: "happy:browser:network-profile-open",

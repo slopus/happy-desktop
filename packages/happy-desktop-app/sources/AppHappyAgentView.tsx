@@ -10858,6 +10858,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                                                         windowTrafficLights={
                                                                                             windowState.trafficLights
                                                                                         }
+                                                                                        windowCaptionStrip={
+                                                                                            windowState.captionStrip
+                                                                                        }
                                                                                         connectionRail={
                                                                                             windowState.connectionRail
                                                                                         }

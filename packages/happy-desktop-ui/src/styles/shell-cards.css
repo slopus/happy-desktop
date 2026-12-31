@@ -52,7 +52,9 @@
 
 /* Folded, the card itself starts the gap in from the window's edge, so its
    tabs start that much less into it to stay past the controls' lane. */
-.happy-desktop-app-shell[data-sidebar-travel][data-sidebar-collapsed]
+.happy-desktop-app-shell[data-sidebar-travel][data-sidebar-collapsed]:not(
+        [data-window-caption-strip]
+    )
     > .happy-desktop-app-shell__body
     .happy-desktop-app-shell__main
     [data-app-shell-pane="workspace"]
@@ -115,6 +117,14 @@
 
 .happy-desktop-app-shell__sidebar[data-collapsed] ~ .happy-desktop-app-shell__workspace {
     --happy-shell-card-lead: var(--happy-shell-card-gap);
+}
+
+/* Under Windows' caption buttons the cards start below the strip they stand
+   in, the window's title band, rather than one gap from the window's top. The
+   sidebar's controls stay in that strip, folded or not, so nothing in a card
+   keeps a lane clear for them. */
+.happy-desktop-app-shell[data-window-caption-strip] .happy-desktop-app-shell__workspace {
+    margin-top: var(--happy-window-controls-height);
 }
 
 /* A window with no sidebar shows the card alone, as beside a folded one, with

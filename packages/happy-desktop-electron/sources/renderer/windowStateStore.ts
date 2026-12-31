@@ -14,14 +14,28 @@ import type { HappyAgentDirectoryStore } from "./happyAgentDirectoryStore";
  * bridge.
  */
 export function trafficLightsPlatform(): boolean {
+    return platformName().startsWith("mac");
+}
+
+/** Whether this window is on Windows, whose host draws caption buttons over its top-right corner. */
+export function captionButtonsPlatform(): boolean {
+    return platformName().startsWith("win");
+}
+
+function platformName(): string {
     const platform =
         (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData
             ?.platform ?? navigator.platform;
-    return platform.toLowerCase().startsWith("mac");
+    return platform.toLowerCase();
 }
 
-function windowSnapshot(fullScreen: boolean, macOS: boolean): HappyAgentWindowSnapshot {
-    return { fullScreen, trafficLights: macOS && !fullScreen, connectionRail: false };
+function windowSnapshot(fullScreen: boolean): HappyAgentWindowSnapshot {
+    return {
+        fullScreen,
+        trafficLights: trafficLightsPlatform() && !fullScreen,
+        captionStrip: captionButtonsPlatform(),
+        connectionRail: false,
+    };
 }
 
 /**
@@ -129,14 +143,13 @@ function fullScreenRemember(fullScreen: boolean): void {
  * lights that are not there.
  */
 export function windowStateStoreCreate(bridge: HappyDesktopBridge): HappyAgentWindowStore {
-    const macOS = trafficLightsPlatform();
-    let snapshot: HappyAgentWindowSnapshot = windowSnapshot(fullScreenRemembered(), macOS);
+    let snapshot: HappyAgentWindowSnapshot = windowSnapshot(fullScreenRemembered());
     let bridgeUnsubscribe: (() => void) | undefined;
     let eventReceived = false;
     const listeners = new Set<() => void>();
     const publish = (next: DesktopWindowState) => {
         if (snapshot.fullScreen === next.fullScreen) return;
-        snapshot = windowSnapshot(next.fullScreen, macOS);
+        snapshot = windowSnapshot(next.fullScreen);
         fullScreenRemember(next.fullScreen);
         for (const listener of listeners) listener();
     };

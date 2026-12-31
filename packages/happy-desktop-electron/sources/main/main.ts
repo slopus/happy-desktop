@@ -349,13 +349,14 @@ function errorMessage(error: unknown): string {
 
 /*
  * The window's own paint, drawn before and around the renderer: the grouped
- * background, and on Windows the caption overlay's header colours. These match
+ * background, and on Windows the caption buttons' colours: the ground the
+ * sidebar stands on (`--happy-shell-ground`) and `--header-tint`. These match
  * happy-desktop-ui/src/theme.css for each built-in palette.
  */
 const windowPaletteColors = {
-    light: { background: "#f5f5f5", header: "#ffffff", symbol: "#18171c" },
-    dark: { background: "#1e1e1e", header: "#212121", symbol: "#ffffff" },
-    midnight: { background: "#0b0b0b", header: "#121212", symbol: "#ececec" },
+    light: { background: "#f5f5f5", caption: "#fafafa", symbol: "#18171c" },
+    dark: { background: "#1e1e1e", caption: "#1a1a1a", symbol: "#ffffff" },
+    midnight: { background: "#0b0b0b", caption: "#050505", symbol: "#ececec" },
 } as const;
 
 /** The selection the window last published. Chromium only ever hears its scheme. */
@@ -376,7 +377,7 @@ function appearanceApply(mode: DesktopAppearanceMode): void {
     windowAppearanceApply();
 }
 
-function windowColors(): { background: string; header: string; symbol: string } {
+function windowColors(): { background: string; caption: string; symbol: string } {
     const palette =
         appearanceMode === "system"
             ? nativeTheme.shouldUseDarkColors
@@ -393,7 +394,7 @@ function windowColors(): { background: string; header: string; symbol: string } 
         value !== undefined && (value.length === 4 || value.length === 7) ? value : undefined;
     return {
         background: opaque(colors["groupped-background"]) ?? base.background,
-        header: opaque(colors["header-background"]) ?? base.header,
+        caption: opaque(colors["groupped-background"]) ?? base.caption,
         symbol: opaque(colors["header-tint"]) ?? base.symbol,
     };
 }
@@ -422,21 +423,33 @@ function platformWindowChrome(): Electron.BrowserWindowConstructorOptions {
         : process.platform === "win32"
           ? {
                 titleBarStyle: "hidden",
-                titleBarOverlay: windowsTitleBarOverlay(),
+                titleBarOverlay: windowsTitleBarOverlay(false),
             }
           : {};
 }
 
-function windowsTitleBarOverlay(): Electron.TitleBarOverlay {
+/**
+ * The windows showing the app itself, whose caption buttons take its chrome's
+ * colour. In any other the buttons are clear: the splash and the onboarding
+ * sky paint the whole window, and show through them.
+ */
+const captionChromeWindows = new WeakSet<BrowserWindow>();
+
+function windowsTitleBarOverlay(chrome: boolean): Electron.TitleBarOverlay {
     const colors = windowColors();
-    return { height: titleBarHeight, color: colors.header, symbolColor: colors.symbol };
+    return {
+        height: titleBarHeight,
+        color: chrome ? colors.caption : "#00000000",
+        symbolColor: colors.symbol,
+    };
 }
 
 function windowAppearanceApply(): void {
     for (const window of BrowserWindow.getAllWindows()) {
         if (window.isDestroyed()) continue;
         window.setBackgroundColor(windowBackgroundColor());
-        if (process.platform === "win32") window.setTitleBarOverlay(windowsTitleBarOverlay());
+        if (process.platform === "win32")
+            window.setTitleBarOverlay(windowsTitleBarOverlay(captionChromeWindows.has(window)));
     }
 }
 
@@ -3429,6 +3442,15 @@ void app
             )
                 return;
             appearanceApply(raw);
+        });
+        // Each app window says what its own caption buttons stand on.
+        ipcMain.on(desktopIpc.windowCaptionGroundSet, (event, raw: unknown) => {
+            if (process.platform !== "win32" || (raw !== "chrome" && raw !== "page")) return;
+            const window = appWindows().find((shown) => shown.webContents === event.sender);
+            if (!window) return;
+            if (raw === "chrome") captionChromeWindows.add(window);
+            else captionChromeWindows.delete(window);
+            window.setTitleBarOverlay(windowsTitleBarOverlay(raw === "chrome"));
         });
         // One-way: the window states what is waiting and the shell marks the
         // icon. Only the window this shell is currently presenting may do so, so

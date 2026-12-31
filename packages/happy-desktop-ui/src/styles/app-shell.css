@@ -334,7 +334,9 @@
     padding-left: 0;
 }
 
-.happy-desktop-app-shell[data-sidebar-travel][data-sidebar-collapsed]
+.happy-desktop-app-shell[data-sidebar-travel][data-sidebar-collapsed]:not(
+        [data-window-caption-strip]
+    )
     > .happy-desktop-app-shell__body
     .happy-desktop-app-shell__main
     [data-app-shell-pane="workspace"]
@@ -346,7 +348,9 @@
 /* Without a strip, a lone tab's header row stands in the same band: its name
    starts past the controls and their hairline by the row's own 12px, as a
    lone tab's name starts 12px into a pane with nothing over it. */
-.happy-desktop-app-shell[data-sidebar-travel][data-sidebar-collapsed]
+.happy-desktop-app-shell[data-sidebar-travel][data-sidebar-collapsed]:not(
+        [data-window-caption-strip]
+    )
     > .happy-desktop-app-shell__body
     .happy-desktop-app-shell__main
     [data-app-shell-pane="workspace"]
@@ -743,14 +747,18 @@
 
 /* Same reservation on whichever strip heads the workspace once the sidebar is
    hidden and the traffic lights plus the floating toggle sit over it. */
-.happy-desktop-app-shell[data-window-controls][data-sidebar-collapsed]
+.happy-desktop-app-shell[data-window-controls][data-sidebar-collapsed]:not(
+        [data-window-caption-strip]
+    )
     [data-app-shell-pane="workspace"]
     > .happy-tabbed-pane:first-child
     .happy-tabbed-pane__bar {
     padding-left: calc(var(--happy-desktop-app-shell-chrome-inset) + 44px);
 }
 
-.happy-desktop-app-shell[data-window-controls][data-sidebar-collapsed]
+.happy-desktop-app-shell[data-window-controls][data-sidebar-collapsed]:not(
+        [data-window-caption-strip]
+    )
     [data-app-shell-pane="workspace"]
     > .happy-tabbed-pane:first-child
     > .happy-tabbed-pane__body
@@ -761,7 +769,9 @@
 /* A titled header's centred name never slides under the lights and the
    window's own controls beside them; under a tab strip the viewer's header is
    a toolbar, which the lights never reach. */
-.happy-desktop-app-shell[data-window-controls][data-sidebar-collapsed]
+.happy-desktop-app-shell[data-window-controls][data-sidebar-collapsed]:not(
+        [data-window-caption-strip]
+    )
     .happy-panel-header[data-titled] {
     padding-left: calc(var(--happy-desktop-app-shell-chrome-inset) + 44px);
 }
@@ -770,11 +780,16 @@
    starts past the lights and the floating toggle as a titled header's does.
    The chosen vault's header beside the column is nowhere near the lights and
    keeps its own inset. */
-.happy-desktop-app-shell[data-window-controls][data-sidebar-collapsed] .happy-files__column-header {
+.happy-desktop-app-shell[data-window-controls][data-sidebar-collapsed]:not(
+        [data-window-caption-strip]
+    )
+    .happy-files__column-header {
     padding-left: calc(var(--happy-desktop-app-shell-chrome-inset) + 44px);
 }
 
-.happy-desktop-app-shell[data-window-controls][data-sidebar-collapsed]
+.happy-desktop-app-shell[data-window-controls][data-sidebar-collapsed]:not(
+        [data-window-caption-strip]
+    )
     .happy-files__main
     .happy-panel-header[data-titled] {
     padding-left: 16px;
@@ -1067,7 +1082,8 @@
  * this large: once it has been read, every element added and every inline style
  * written anywhere inside restyles the whole window.
  */
-.happy-desktop-app-shell__main
+.happy-desktop-app-shell:not([data-window-caption-strip])
+    .happy-desktop-app-shell__main
     > .happy-desktop-app-shell__sidebar-controls[data-collapsed][data-header-pill] {
     align-items: flex-start;
     gap: 8px;
@@ -1075,7 +1091,8 @@
     padding-left: calc(var(--happy-integrated-leading-inset) - var(--happy-header-pill-inset));
 }
 
-.happy-desktop-app-shell__main
+.happy-desktop-app-shell:not([data-window-caption-strip])
+    .happy-desktop-app-shell__main
     > .happy-desktop-app-shell__sidebar-controls[data-collapsed][data-header-pill]
     > :is(.happy-desktop-app-shell__sidebar-pill, .happy-desktop-app-shell__history) {
     box-sizing: border-box;
@@ -1089,14 +1106,16 @@
 }
 
 /* Their shadow, as a capsule HeaderPill has one (header-pill.css). */
-.happy-desktop-app-shell__main
+.happy-desktop-app-shell:not([data-window-caption-strip])
+    .happy-desktop-app-shell__main
     > .happy-desktop-app-shell__sidebar-controls[data-collapsed][data-header-pill]
     > :is(.happy-desktop-app-shell__sidebar-pill, .happy-desktop-app-shell__history) {
     position: relative;
     isolation: isolate;
 }
 
-.happy-desktop-app-shell__main
+.happy-desktop-app-shell:not([data-window-caption-strip])
+    .happy-desktop-app-shell__main
     > .happy-desktop-app-shell__sidebar-controls[data-collapsed][data-header-pill]
     > :is(.happy-desktop-app-shell__sidebar-pill, .happy-desktop-app-shell__history)::before {
     position: absolute;
@@ -1109,7 +1128,8 @@
     pointer-events: none;
 }
 
-.happy-desktop-app-shell__main
+.happy-desktop-app-shell:not([data-window-caption-strip])
+    .happy-desktop-app-shell__main
     > .happy-desktop-app-shell__sidebar-controls[data-collapsed][data-header-pill]
     > :is(.happy-desktop-app-shell__sidebar-pill, .happy-desktop-app-shell__history)
     button {
@@ -1119,14 +1139,16 @@
 }
 
 /* The toggle alone, with no new-work action: a circle, the toggle its face. */
-.happy-desktop-app-shell__main
+.happy-desktop-app-shell:not([data-window-caption-strip])
+    .happy-desktop-app-shell__main
     > .happy-desktop-app-shell__sidebar-controls[data-collapsed][data-header-pill]
     > .happy-desktop-app-shell__sidebar-pill:not(:has(> :nth-child(2))) {
     width: var(--happy-header-pill-size);
     padding: 0;
 }
 
-.happy-desktop-app-shell__main
+.happy-desktop-app-shell:not([data-window-caption-strip])
+    .happy-desktop-app-shell__main
     > .happy-desktop-app-shell__sidebar-controls[data-collapsed][data-header-pill]
     > .happy-desktop-app-shell__sidebar-pill:not(:has(> :nth-child(2)))
     .happy-desktop-app-shell__sidebar-toggle {

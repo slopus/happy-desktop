@@ -229,7 +229,7 @@
 .happy-welcome-screen__menu {
     position: absolute;
     z-index: 3;
-    top: 12px;
+    top: calc(12px + var(--happy-window-caption-drop, 0px));
     right: 16px;
     display: flex;
     gap: 4px;

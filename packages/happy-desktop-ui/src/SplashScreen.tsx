@@ -1,3 +1,4 @@
+import { windowCaptionCoverRef } from "./windowCaption";
 import { t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import { type CSSProperties } from "react";
@@ -60,6 +61,7 @@ export function SplashScreen(props: SplashScreenProps) {
             className={["happy-splash-screen", local.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="splash-screen"
             data-testid={local["data-testid"]}
+            ref={windowCaptionCoverRef}
             style={local.style}
         >
             <WindowDragRegion />

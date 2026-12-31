@@ -241,6 +241,7 @@ const bridge: HappyDesktopBridge = {
     doNotTrack: process.argv.includes(doNotTrackArgument),
     debugMetricsEnabled,
     appearanceSet: (mode) => ipcRenderer.send(desktopIpc.appearanceSet, mode),
+    windowCaptionGroundSet: (ground) => ipcRenderer.send(desktopIpc.windowCaptionGroundSet, ground),
     attachmentSourcePath(file: File) {
         // Chromium hands the renderer a `File` that hides where it came from,
         // and asking is the only way back to the path. A file that never had

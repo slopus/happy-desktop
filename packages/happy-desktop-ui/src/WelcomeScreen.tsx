@@ -1,3 +1,4 @@
+import { windowCaptionCoverRef } from "./windowCaption";
 import { t } from "happy-desktop-i18n";
 import { partitionComponentProps } from "./componentProps";
 import { useState, type CSSProperties, type ReactNode } from "react";
@@ -244,6 +245,7 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
                       // Esc closes it wherever focus is, as the Cloud sheet does.
                       ref: (element: HTMLDivElement | null) => {
                           if (!element) return;
+                          const captionRelease = windowCaptionCoverRef(element);
                           const document = element.ownerDocument;
                           const keyDown = (event: KeyboardEvent) => {
                               if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -251,10 +253,13 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
                               onClose();
                           };
                           document.addEventListener("keydown", keyDown);
-                          return () => document.removeEventListener("keydown", keyDown);
+                          return () => {
+                              captionRelease?.();
+                              document.removeEventListener("keydown", keyDown);
+                          };
                       },
                   }
-                : {})}
+                : { ref: windowCaptionCoverRef })}
         >
             {/* The window has no native title bar behind this screen, so the
                 screen itself has to provide somewhere to pick the window up.

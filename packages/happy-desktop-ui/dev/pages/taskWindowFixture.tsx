@@ -52,6 +52,9 @@ export function TaskWindow(props: {
     readonly tabs: TabItem[];
     readonly front: string;
     readonly side?: number;
+    /** On Windows: no traffic lights, and the caption buttons' strip across the top. */
+    readonly windows?: boolean;
+    readonly sidebarCollapsed?: boolean;
     readonly children: ReactNode;
 }) {
     return (
@@ -71,7 +74,10 @@ export function TaskWindow(props: {
             }
             sidebarCollapsedLayout="overlay"
             sidebarCollapsible
+            sidebarDefaultCollapsed={props.sidebarCollapsed}
+            windowCaptionStrip={props.windows}
             windowControls
+            windowTrafficLights={!props.windows}
         >
             <TaskLayout
                 controlsAppearance="capsule"

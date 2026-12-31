@@ -21,7 +21,7 @@
 .happy-cloud-server-access__corner {
     position: absolute;
     z-index: 3;
-    top: 12px;
+    top: calc(12px + var(--happy-window-caption-drop, 0px));
     right: 16px;
     display: flex;
     -webkit-app-region: no-drag;

@@ -1580,6 +1580,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         windowControls: props.platform === "desktop",
         windowFullScreen: windowState.fullScreen,
         windowTrafficLights: windowState.trafficLights,
+        windowCaptionStrip: windowState.captionStrip,
         connectionRail: windowState.connectionRail,
         sidebarWidth: props.sidebarVisibility?.get().width,
         // A page this reader lacks opens General instead, on none of its settings.

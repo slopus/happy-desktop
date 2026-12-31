@@ -14,6 +14,13 @@ export interface HappyAgentWindowSnapshot {
      */
     readonly trafficLights: boolean;
     /**
+     * Windows draws its caption buttons over the window's top-right corner, so
+     * the surface keeps a strip of the window's ground across the top for them.
+     * True in full screen too, where the strip still holds the sidebar's
+     * controls and nothing below it moves.
+     */
+    readonly captionStrip: boolean;
+    /**
      * A connection rail stands between the window's left edge and this surface.
      * The rail owns the top-left corner, so the surface neither clears a lane
      * for the native controls nor heads itself with the product mark. It is
@@ -30,6 +37,7 @@ export interface HappyAgentWindowStore {
 const windowed: HappyAgentWindowSnapshot = {
     fullScreen: false,
     trafficLights: true,
+    captionStrip: false,
     connectionRail: false,
 };
 

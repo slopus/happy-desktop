@@ -131,3 +131,16 @@
     position: fixed;
     z-index: var(--happy-z-overlay);
 }
+
+/* That one reaches the window's top, so its buttons stand under the caption
+   buttons, and its header's controls end before them. */
+.happy-peek-sheet[data-cover="window"] .happy-peek-sheet__actions {
+    top: calc(var(--happy-peek-sheet-inset) + var(--happy-window-caption-drop));
+}
+
+.happy-peek-sheet[data-cover="window"] .happy-peek-sheet__sheet {
+    --happy-pane-header-end-lane: max(
+        0px,
+        var(--happy-window-caption-right) - var(--happy-peek-sheet-lane)
+    );
+}

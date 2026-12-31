@@ -153,6 +153,9 @@ import {
     type CloudWebServer,
     OnboardingMore,
     WelcomeScreen,
+    windowCaptionGroundGet,
+    windowCaptionGroundSubscribe,
+    type WindowCaptionGround,
     WindowZoomProvider,
     ZoomIndicator,
     ConnectionShell,
@@ -260,6 +263,7 @@ import {
 import {
     surfaceWindowStateStoreCreate,
     windowStateStoreCreate,
+    captionButtonsPlatform,
     trafficLightsPlatform,
 } from "./windowStateStore";
 import { DesktopBrowserView, type DesktopAppLinkTake } from "./desktopBrowserView";
@@ -2543,9 +2547,33 @@ document.documentElement.style.setProperty(
 );
 /* Off macOS there are no lights to follow, so the sidebar's controls come down
    by the cards' own 8px gap, level with the tabs in the card beside them. The
-   gap zooms with the page, so unlike the lights' shift it is not divided. */
+   gap zooms with the page, so unlike the lights' shift it is not divided.
+   On Windows the card starts under the caption strip instead, and the controls
+   stand in that strip, level with the caption buttons. */
 if (bridge && !trafficLightsPlatform())
-    document.documentElement.style.setProperty("--happy-window-controls-top", "8px");
+    document.documentElement.style.setProperty(
+        "--happy-window-controls-top",
+        captionButtonsPlatform() ? "0px" : "8px",
+    );
+
+/* The Windows caption buttons take the app's chrome colour over the app and are
+   clear over a page that paints the whole window. Told once a frame at most, so
+   one screen giving way to the next is one change. */
+if (bridge?.windowCaptionGroundSet) {
+    const report = bridge.windowCaptionGroundSet;
+    let sent: WindowCaptionGround = "page";
+    let frame: number | undefined;
+    report(sent);
+    windowCaptionGroundSubscribe(() => {
+        frame ??= requestAnimationFrame(() => {
+            frame = undefined;
+            const ground = windowCaptionGroundGet();
+            if (ground === sent) return;
+            sent = ground;
+            report(ground);
+        });
+    });
+}
 
 function DesktopZoomIndicator(): ReactNode {
     const asks = useSyncExternalStore(zoomSubscribe, () => zoomAsks);

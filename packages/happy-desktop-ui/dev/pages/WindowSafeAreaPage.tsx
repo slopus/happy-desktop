@@ -8,6 +8,7 @@ import {
     type HappyAgentSettingsCategory,
 } from "../../src/pages/settings/HappyAgentSettingsShell";
 import { ComponentPage, Specimen } from "../kit";
+import { TaskWindow, taskTabs } from "./taskWindowFixture";
 
 export const componentNumber = "P-018";
 
@@ -173,6 +174,61 @@ function Settings(props: { readonly rail: boolean; readonly width: number }) {
     );
 }
 
+/** Fixture-only stand-in for the three 46 × 40 caption buttons Windows draws. */
+function CaptionButtons() {
+    const cell: CSSProperties = {
+        alignItems: "center",
+        display: "flex",
+        fontStyle: "normal",
+        height: "40px",
+        justifyContent: "center",
+        width: "46px",
+    };
+    return (
+        <span
+            aria-hidden="true"
+            style={{
+                background: "var(--happy-shell-ground)",
+                color: "var(--header-tint)",
+                display: "flex",
+                pointerEvents: "none",
+                position: "absolute",
+                right: 0,
+                top: 0,
+                zIndex: 2000,
+            }}
+        >
+            <i style={cell}>&#x2500;</i>
+            <i style={cell}>&#x25A1;</i>
+            <i style={cell}>&#x2715;</i>
+        </span>
+    );
+}
+
+/** A whole window on Windows, as the desktop renderer sets its chrome there. */
+function WindowsWindow(props: { readonly children: ReactNode; readonly screen: string }) {
+    return (
+        <div
+            data-screen={props.screen}
+            style={
+                {
+                    "--happy-window-caption-right": "138px",
+                    "--happy-window-controls-top": "0px",
+                    border: "1px solid var(--divider)",
+                    display: "flex",
+                    height: 640,
+                    overflow: "hidden",
+                    position: "relative",
+                    width: 1100,
+                } as CSSProperties
+            }
+        >
+            {props.children}
+            <CaptionButtons />
+        </div>
+    );
+}
+
 /** Scrolls the sidebar list under its header once mounted, as a reader would. */
 function scrolledRef(element: HTMLDivElement | null) {
     const viewport = element?.querySelector(".happy-sidebar__body-viewport");
@@ -275,6 +331,48 @@ export function WindowSafeAreaPage() {
                         <Workspace fullScreen={false} rail={false} />
                     </Corner>
                 </div>
+            </Specimen>
+            <Specimen
+                detail="On Windows the caption buttons stand in a strip of the window's ground with the sidebar's controls; every card starts under it."
+                label="Windows caption strip"
+                number="05"
+                stage="surface"
+            >
+                <WindowsWindow screen="10-windows-settings">
+                    <ConnectionShell
+                        items={connections}
+                        onSelect={noop}
+                        selectedId="local"
+                        windowControls
+                    >
+                        <ConnectionSurface active>
+                            <HappyAgentSettingsShell
+                                activeCategoryId="mobile-access"
+                                categories={categories}
+                                connectionRail
+                                description="This Happy Agent's connection to Happy Mobile"
+                                onCategorySelect={noop}
+                                onClose={noop}
+                                title="Mobile access"
+                                windowCaptionStrip
+                                windowControls
+                                windowTrafficLights={false}
+                            >
+                                <p>Settings body.</p>
+                            </HappyAgentSettingsShell>
+                        </ConnectionSurface>
+                    </ConnectionShell>
+                </WindowsWindow>
+                <WindowsWindow screen="11-windows-task">
+                    <TaskWindow front="files" side={400} tabs={taskTabs()} windows>
+                        <p style={{ padding: 16 }}>Files.</p>
+                    </TaskWindow>
+                </WindowsWindow>
+                <WindowsWindow screen="12-windows-task-folded">
+                    <TaskWindow front="files" side={400} sidebarCollapsed tabs={taskTabs()} windows>
+                        <p style={{ padding: 16 }}>Files.</p>
+                    </TaskWindow>
+                </WindowsWindow>
             </Specimen>
         </ComponentPage>
     );
