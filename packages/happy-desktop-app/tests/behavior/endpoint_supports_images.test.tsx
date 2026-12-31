@@ -54,11 +54,11 @@ function settingsOpen(capabilities: object, protocol = "openai_responses") {
                             key("k-vendor", "openai", {
                                 state: "cooling",
                                 reason: "usage_limit",
-                                spend30d: { usd: 12, partial: true },
                             }),
                             key("k-claude", "anthropic", {
                                 baseUrl: ENDPOINT,
                                 lastErrorAt: 1234567890,
+                                lastErrorKind: "network",
                             }),
                         ],
                     },
@@ -290,14 +290,9 @@ it("shows provider key health on Settings rows and counts it in the team summary
     try {
         await opened.ready();
         expect(opened.view.getByText("Out of quota")).toBeDefined();
+        expect(opened.view.getByText("Network error")).toBeDefined();
         expect(
-            opened.view.getByText("Partial · $12.00 through Happy · last 30 days", {
-                selector: `[data-happy-desktop-ui="happy-agent-cloud-account-spend"]`,
-            }),
-        ).toBeDefined();
-        expect(opened.view.getByText(/^Recent error · /)).toBeDefined();
-        expect(
-            opened.view.getByText(/Ready \(1\) · Out of quota \(1\) · Recent error \(1\)/),
+            opened.view.getByText(/Ready \(1\) · Out of quota \(1\) · Network error \(1\)/),
         ).toBeDefined();
         expect(opened.writes).toEqual([]);
     } finally {

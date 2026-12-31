@@ -53,9 +53,8 @@ type CredentialFixture = HappyAgentAiProviderCredentialRow & {
     readonly state: HappyAgentCloudAccount["state"];
     readonly coolingUntil?: number;
     readonly reason?: string;
-    readonly lastUsedAt?: number;
     readonly lastErrorAt?: number;
-    readonly spend30d?: HappyAgentCloudAccount["spend30d"];
+    readonly lastErrorKind?: HappyAgentCloudAccount["lastErrorKind"];
     /** It signs in, so it can sign in again. */
     readonly reauth?: boolean;
 };
@@ -80,8 +79,6 @@ const aiProviderFixtures: readonly AiProviderFixture[] = [
         credentials: [
             {
                 id: "c1",
-                lastUsedAt: NOW - 180_000,
-                spend30d: { usd: 127.32, partial: false },
                 label: "Anthropic API key",
                 plan: "API key",
                 meta: "Anthropic · API key",
@@ -114,7 +111,27 @@ const aiProviderFixtures: readonly AiProviderFixture[] = [
                         label: "Production",
                         state: "cooling",
                         reason: "usage_limit",
-                        spend30d: { usd: 72, partial: true },
+                    },
+                    {
+                        id: "network",
+                        label: "Network",
+                        state: "ready",
+                        lastErrorAt: NOW - 60_000,
+                        lastErrorKind: "network",
+                    },
+                    {
+                        id: "temporary",
+                        label: "Lab",
+                        state: "ready",
+                        lastErrorAt: NOW - 120_000,
+                        lastErrorKind: "transient",
+                    },
+                    {
+                        id: "response",
+                        label: "Proxy",
+                        state: "ready",
+                        lastErrorAt: NOW - 180_000,
+                        lastErrorKind: "invalid_response",
                     },
                     { id: "gateway", label: "Gateway", state: "ready", lastErrorAt: NOW - 60_000 },
                     { id: "legacy", label: "Legacy", state: "invalid" },
@@ -351,9 +368,8 @@ function accountOf(credential: CredentialFixture): HappyAgentCloudAccount {
                   : "signIn",
         state: credential.state,
         reason: credential.reason ?? null,
-        lastUsedAt: credential.lastUsedAt ?? null,
         lastErrorAt: credential.lastErrorAt ?? null,
-        spend30d: credential.spend30d ?? null,
+        lastErrorKind: credential.lastErrorKind ?? null,
         enabled: credential.enabled,
         ...(credential.coolingUntil === undefined ? {} : { coolingUntil: credential.coolingUntil }),
         metered: false,

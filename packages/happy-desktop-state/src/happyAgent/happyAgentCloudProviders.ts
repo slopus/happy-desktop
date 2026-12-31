@@ -39,12 +39,9 @@ export interface HappyAgentCloudCredential {
     readonly reason: string | null;
     /** Epoch milliseconds until which a cooling credential is set aside. */
     readonly coolingUntil: number | null;
-    /** Epoch milliseconds, when reported by the server. */
-    readonly lastUsedAt?: number | null;
-    /** The most recent upstream error the server still considers recent. */
+    /** The server reports a recent error only by time and a safe category. */
     readonly lastErrorAt?: number | null;
-    /** Reported USD through Happy over the last 30 days. Missing means unknown. */
-    readonly spend30d?: { readonly usd: number; readonly partial: boolean } | null;
+    readonly lastErrorKind?: "network" | "transient" | "invalid_response" | null;
     /** When the server may use it, as the server stores it; carried over unread when it is rekeyed. */
     readonly usage?: unknown;
     /** The endpoint it sends requests to, such as a proxy; the vendor's own API when absent. */
@@ -496,7 +493,7 @@ function credentialRead(value: unknown): HappyAgentCloudCredential | undefined {
         !STATES.has(entry.state)
     )
         return undefined;
-    const spend = recordOf(entry.spend30d);
+    const errorKind = entry.lastErrorKind;
     return {
         id: entry.id,
         vendor: entry.vendor,
@@ -506,14 +503,10 @@ function credentialRead(value: unknown): HappyAgentCloudCredential | undefined {
         state: entry.state as HappyAgentCloudCredentialState,
         reason: typeof entry.reason === "string" ? entry.reason : null,
         coolingUntil: timestamp(entry.coolingUntil),
-        lastUsedAt: timestamp(entry.lastUsedAt),
         lastErrorAt: timestamp(entry.lastErrorAt),
-        spend30d:
-            typeof spend?.usd === "number" &&
-            Number.isFinite(spend.usd) &&
-            spend.usd >= 0 &&
-            typeof spend.partial === "boolean"
-                ? { usd: spend.usd, partial: spend.partial }
+        lastErrorKind:
+            errorKind === "network" || errorKind === "transient" || errorKind === "invalid_response"
+                ? errorKind
                 : null,
         ...(entry.usage === undefined ? {} : { usage: entry.usage }),
         ...(entry.type === "imported_oauth" ? { imported: importedRead(entry) } : {}),

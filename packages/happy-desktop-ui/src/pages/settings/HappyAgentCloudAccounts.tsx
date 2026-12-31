@@ -1,5 +1,5 @@
-import type { HappyAgentPluginImage } from "happy-desktop-state";
-import { formatCurrency, formatPercent, t } from "happy-desktop-i18n";
+import type { HappyAgentCloudCredential, HappyAgentPluginImage } from "happy-desktop-state";
+import { formatPercent, t } from "happy-desktop-i18n";
 import { useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
@@ -81,9 +81,8 @@ export interface HappyAgentCloudAccount {
     /** When a cooling account is tried again. */
     readonly coolingUntil?: number | null;
     readonly reason?: string | null;
-    readonly lastUsedAt?: number | null;
     readonly lastErrorAt?: number | null;
-    readonly spend30d?: { readonly usd: number; readonly partial: boolean } | null;
+    readonly lastErrorKind?: HappyAgentCloudCredential["lastErrorKind"];
     /** False for an API key or an account never read: it has no share to show. */
     readonly metered: boolean;
     /** The highest of its windows' used shares; null when not metered. */
@@ -606,26 +605,12 @@ function AccountRow(props: {
         localDaysFrom(now, at, zone) === 0
             ? localClockTime(at, zone)
             : `${localShortDate(at, now, zone)} ${localClockTime(at, zone)}`;
-    const sub = key
-        ? [
-              authLabel(account.auth),
-              account.lastUsedAt != null && words.keyLastUsed({ time: when(account.lastUsedAt) }),
-          ]
-              .filter(Boolean)
-              .join(" · ")
-        : subWords(account, email, zone);
-    const status =
-        health &&
-        [
-            health.text,
-            health.at != null &&
-                (account.state === "cooling"
-                    ? words.keyRetry({ time: when(health.at) })
-                    : when(health.at)),
-        ]
-            .filter(Boolean)
-            .join(" · ");
-    const spend = key && account.spend30d ? keySpend(account.spend30d) : undefined;
+    const statusTime =
+        health?.at == null
+            ? undefined
+            : account.state === "cooling"
+              ? words.keyRetry({ time: when(health.at) })
+              : when(health.at);
     const auth = authLabel(account.auth);
     const menu = accountMenu(account, props.section);
     const columns = props.columns;
@@ -644,9 +629,9 @@ function AccountRow(props: {
                 email,
                 note?.text ?? cloudQuotaSummary(account.windows, props.columns),
                 resetLabel,
-                key ? sub : auth,
-                status,
-                spend,
+                auth,
+                health?.text,
+                statusTime,
             ]
                 .filter(Boolean)
                 .join(", ")}
@@ -697,27 +682,28 @@ function AccountRow(props: {
                     <ClippedText
                         className="happy-agent-cloud-account__sub"
                         part="happy-agent-cloud-account-sub"
-                        text={sub}
+                        text={key ? auth : subWords(account, email, zone)}
                         note={account.note}
                     />
                 </span>
                 {account.saving ? <Spinner size={12} /> : null}
             </span>
-            {health && status ? (
+            {health ? (
                 <span className="happy-agent-cloud-account__health">
                     <span
                         className="happy-agent-cloud-account__key-status"
                         data-happy-desktop-ui="happy-agent-cloud-account-status"
                         data-tone={health.tone}
                     >
-                        {status}
+                        {health.text}
                     </span>
-                    {spend ? (
-                        <ClippedText
+                    {statusTime ? (
+                        <span
                             className="happy-agent-cloud-account__sub"
-                            part="happy-agent-cloud-account-spend"
-                            text={spend}
-                        />
+                            data-happy-desktop-ui="happy-agent-cloud-account-time"
+                        >
+                            {statusTime}
+                        </span>
                     ) : null}
                 </span>
             ) : columns.length === 0 ? null : note ? (
@@ -879,7 +865,7 @@ function accountName(label: string, provider: string): string {
 export function happyAgentCloudKeyStatus(
     key: Pick<
         HappyAgentCloudAccount,
-        "state" | "enabled" | "reason" | "lastErrorAt" | "coolingUntil"
+        "state" | "enabled" | "reason" | "lastErrorAt" | "lastErrorKind" | "coolingUntil"
     >,
 ): {
     readonly text: string;
@@ -900,16 +886,19 @@ export function happyAgentCloudKeyStatus(
             tone: key.reason === "usage_limit" ? "critical" : "warning",
             at: key.coolingUntil ?? undefined,
         };
-    if (key.lastErrorAt != null)
-        return { text: words.keyError, tone: "warning", at: key.lastErrorAt };
+    if (key.lastErrorAt != null) {
+        const labels = {
+            network: words.keyNetwork,
+            transient: words.keyTransient,
+            invalid_response: words.keyInvalidResponse,
+        };
+        return {
+            text: key.lastErrorKind ? labels[key.lastErrorKind] : words.keyError,
+            tone: "warning",
+            at: key.lastErrorAt,
+        };
+    }
     return { text: words.keyReady, tone: "ready" };
-}
-
-function keySpend({ usd, partial }: NonNullable<HappyAgentCloudAccount["spend30d"]>): string {
-    const words = t().settingsAccess.cloudAccounts;
-    const amount =
-        usd > 0 && usd < 0.01 ? `<${formatCurrency(0.01, "USD")}` : formatCurrency(usd, "USD");
-    return [partial && words.keyPartial, words.keySpend({ amount })].filter(Boolean).join(" · ");
 }
 
 /**

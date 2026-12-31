@@ -364,7 +364,7 @@ it("moves the other rows out of the way while one is dragged, and keeps the orde
     expect(orders).toEqual([["jon", "research", "maya", "ci"]]);
 }, 120_000);
 
-it("shows key health, retry times and scoped spend without subscription columns", async () => {
+it("shows key health, retry times and latest errors without subscription columns", async () => {
     const key = (id: string, fields: Partial<HappyAgentCloudAccount>) =>
         account(id, null, { auth: "apiKey", plan: undefined, ...fields });
     const accounts = [
@@ -372,12 +372,15 @@ it("shows key health, retry times and scoped spend without subscription columns"
             state: "cooling",
             reason: "usage_limit",
             lastErrorAt: NOW,
-            spend30d: { usd: 32.9, partial: true },
+            lastErrorKind: "network",
         }),
         key("lab", { state: "cooling", reason: "rate_limited", coolingUntil: NOW + HOUR }),
         key("staging", { state: "invalid", lastErrorAt: NOW }),
         key("spare", { state: "disabled" }),
-        key("daily", { lastUsedAt: NOW, spend30d: { usd: 0, partial: false } }),
+        key("daily", { lastErrorKind: "network" }),
+        key("gateway", { lastErrorAt: NOW - MINUTE, lastErrorKind: "network" }),
+        key("lab2", { lastErrorAt: NOW - 2 * MINUTE, lastErrorKind: "transient" }),
+        key("proxy", { lastErrorAt: NOW - 3 * MINUTE, lastErrorKind: "invalid_response" }),
         key("fallback", { lastErrorAt: NOW - MINUTE }),
         key("unknown", { state: "cooling", reason: "rate_limited" }),
     ];
@@ -390,11 +393,14 @@ it("shows key health, retry times and scoped spend without subscription columns"
     const statuses = ui(view.container, "happy-agent-cloud-account-status");
     expect(statuses.map((cell) => cell.textContent)).toEqual([
         "Out of quota",
-        "Rate limited · Retry 3:40 PM",
+        "Rate limited",
         "Invalid key",
         "Disabled",
         "Ready",
-        "Recent error · 2:39 PM",
+        "Network error",
+        "Temporary provider error",
+        "Invalid response",
+        "Recent error",
         "Rate limited",
     ]);
     for (const cell of statuses) {
@@ -405,10 +411,6 @@ it("shows key health, retry times and scoped spend without subscription columns"
         );
     }
     expect(
-        ui(view.container, "happy-agent-cloud-account-spend").map((cell) => cell.textContent),
-    ).toEqual([
-        "Partial · $32.90 through Happy · last 30 days",
-        "$0.00 through Happy · last 30 days",
-    ]);
-    expect(rowOf(view.container, "daily").textContent).toContain("API key · Last used 2:40 PM");
+        ui(view.container, "happy-agent-cloud-account-time").map((cell) => cell.textContent),
+    ).toEqual(["Retry 3:40 PM", "2:39 PM", "2:38 PM", "2:37 PM", "2:39 PM"]);
 }, 120_000);
