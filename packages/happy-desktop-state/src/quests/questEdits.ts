@@ -293,13 +293,17 @@ export async function questChangeWrite<T>(
     }
 }
 
-/** Reads until there is an answer or a refusal, less often each time, or until it is dropped. */
-export async function questReadUntil<T>(signal: AbortSignal, read: () => Promise<T>): Promise<T> {
+/** Reads until there is an answer or a refusal that `settles`, less often each time, or until it is dropped. */
+export async function questReadUntil<T>(
+    signal: AbortSignal,
+    read: () => Promise<T>,
+    settles: (error: unknown) => boolean = (error) => !retriable(error),
+): Promise<T> {
     for (let wait = 1_000; ; wait = Math.min(wait * 2, READ_LAST_MS)) {
         try {
             return await read();
         } catch (error) {
-            if (signal.aborted || !retriable(error)) throw error;
+            if (signal.aborted || settles(error)) throw error;
         }
         await new Promise((resolve) => setTimeout(resolve, wait));
         signal.throwIfAborted();
@@ -456,8 +460,11 @@ export function questEditsCreate(deps: {
         });
         // A quest that may not be there cannot be asked about: any answer says the server is.
         const path = newQuest ? "v0/quest-settings" : `v0/quests/tree?${query.toString()}`;
-        void questReadUntil(signal, () =>
-            deps.request("GET", path, undefined, undefined, signal),
+        void questReadUntil(
+            signal,
+            () => deps.request("GET", path, undefined, undefined, signal),
+            // Any other refusal says nothing of the change, which stays as it is said to be.
+            (error) => error instanceof HappyCloudRequestRefusal && error.status === 404,
         ).then(
             (answer) => {
                 if (signal.aborted || !jobs.includes(job)) return;

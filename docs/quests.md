@@ -76,7 +76,7 @@ view settings do not offer to switch off the last one.
   offers Try again, which sends the very same request under the same mutation ID.
     - It is set aside, and stays shown as the reader made it until the server is
       read. From then on it shows as the server has it. The store asks for that
-      read itself, until there is an answer. When the server has it so, or an event
+      read itself, until there is an answer or the quest is gone (404). When the server has it so, or an event
       names its mutation ID, it was made, and the notice goes by itself.
     - The queue goes on without it. What needs a node it was to make is not sent and
       not shown: it goes after it once that is there, and goes with it when the
