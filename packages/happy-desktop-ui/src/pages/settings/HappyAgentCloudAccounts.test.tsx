@@ -211,9 +211,9 @@ it("reads each window as what is left, with its reset, and says why a row has no
         const cell = ui(rowOf(view.container, id), "happy-agent-cloud-account-status")[0]!;
         return [cell.textContent, cell.dataset.tone];
     };
-    expect(status("key")).toEqual(["No quota · billed per use", "muted"]);
+    expect(status("key")).toEqual(["Ready", "ready"]);
     expect(status("anna")).toEqual(["Signed out", "critical"]);
-    expect(status("backup")).toEqual(["Paused", "off"]);
+    expect(status("backup")).toEqual(["Disabled", "off"]);
     expect(rowOf(view.container, "backup").hasAttribute("data-paused")).toBe(true);
 }, 120_000);
 
@@ -362,4 +362,53 @@ it("moves the other rows out of the way while one is dragged, and keeps the orde
     await userEvent.dragAndDrop(rowOf(view.container, "maya"), rowOf(view.container, "research"));
     await view.ready();
     expect(orders).toEqual([["jon", "research", "maya", "ci"]]);
+}, 120_000);
+
+it("shows key health, retry times and scoped spend without subscription columns", async () => {
+    const key = (id: string, fields: Partial<HappyAgentCloudAccount>) =>
+        account(id, null, { auth: "apiKey", plan: undefined, ...fields });
+    const accounts = [
+        key("prod", {
+            state: "cooling",
+            reason: "usage_limit",
+            lastErrorAt: NOW,
+            spend30d: { usd: 32.9, partial: true },
+        }),
+        key("lab", { state: "cooling", reason: "rate_limited", coolingUntil: NOW + HOUR }),
+        key("staging", { state: "invalid", lastErrorAt: NOW }),
+        key("spare", { state: "disabled" }),
+        key("daily", { lastUsedAt: NOW, spend30d: { usd: 0, partial: false } }),
+        key("fallback", { lastErrorAt: NOW - MINUTE }),
+        key("unknown", { state: "cooling", reason: "rate_limited" }),
+    ];
+    const view = createRenderer();
+    view.render(
+        () => block({ sections: [section({ name: "OpenAI", accounts, columns: [], pool: null })] }),
+        { width: 720, height: 600, padding: 16 },
+    );
+    await view.ready();
+    const statuses = ui(view.container, "happy-agent-cloud-account-status");
+    expect(statuses.map((cell) => cell.textContent)).toEqual([
+        "Out of quota",
+        "Rate limited · Retry 3:40 PM",
+        "Invalid key",
+        "Disabled",
+        "Ready",
+        "Recent error · 2:39 PM",
+        "Rate limited",
+    ]);
+    for (const cell of statuses) {
+        expect(cell.getBoundingClientRect().height).toBe(18);
+        expect(cell.scrollWidth).toBeLessThanOrEqual(cell.clientWidth);
+        expect(cell.closest("[aria-label]")?.getAttribute("aria-label")).toContain(
+            cell.textContent,
+        );
+    }
+    expect(
+        ui(view.container, "happy-agent-cloud-account-spend").map((cell) => cell.textContent),
+    ).toEqual([
+        "Partial · $32.90 through Happy · last 30 days",
+        "$0.00 through Happy · last 30 days",
+    ]);
+    expect(rowOf(view.container, "daily").textContent).toContain("API key · Last used 2:40 PM");
 }, 120_000);

@@ -811,3 +811,23 @@ it("reads and sends whether a key's endpoint makes images", async () => {
         { supportsImages: false },
     ]);
 });
+
+it("keeps reported key activity and treats missing or malformed spend as unknown", async () => {
+    const key = TEAM.credentials![0]!;
+    const credentials = [
+        { ...key, lastUsedAt: 40, lastErrorAt: 70, spend30d: { usd: 1.23, partial: true } },
+        { ...key, id: "zero", spend30d: { usd: 0, partial: false } },
+        { ...key, id: "bad", lastErrorAt: 1e20, lastUsedAt: "42", spend30d: { usd: 2 } },
+        { ...key, id: "old" },
+    ];
+    const api = happyAgentCloudProvidersApiCreate(async () => ({
+        providers: [{ ...TEAM, credentials }],
+    }));
+    const { connections } = await api.providersRead();
+    expect(connections[0]?.credentials).toMatchObject([
+        { lastUsedAt: 40, lastErrorAt: 70, spend30d: { usd: 1.23, partial: true } },
+        { spend30d: { usd: 0, partial: false } },
+        { lastUsedAt: null, lastErrorAt: null, spend30d: null },
+        { lastUsedAt: null, lastErrorAt: null, spend30d: null },
+    ]);
+});

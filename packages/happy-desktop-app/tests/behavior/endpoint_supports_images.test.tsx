@@ -35,7 +35,9 @@ function key(id: string, vendor: string, more: object = {}) {
 
 function settingsOpen(capabilities: object, protocol = "openai_responses") {
     const writes: { method: string; path: string; body: Record<string, unknown> }[] = [];
+    const providerReads = vi.fn();
     const answer = (method: string, path: string, body: Record<string, unknown>): unknown => {
+        if (path === "v0/cloud/providers") providerReads();
         if (path === "v0/cloud/providers")
             return {
                 providers: [
@@ -49,8 +51,15 @@ function settingsOpen(capabilities: object, protocol = "openai_responses") {
                         credentialCount: 3,
                         credentials: [
                             key("k-own", "openai", { baseUrl: ENDPOINT, supportsImages: false }),
-                            key("k-vendor", "openai"),
-                            key("k-claude", "anthropic", { baseUrl: ENDPOINT }),
+                            key("k-vendor", "openai", {
+                                state: "cooling",
+                                reason: "usage_limit",
+                                spend30d: { usd: 12, partial: true },
+                            }),
+                            key("k-claude", "anthropic", {
+                                baseUrl: ENDPOINT,
+                                lastErrorAt: 1234567890,
+                            }),
                         ],
                     },
                 ],
@@ -137,6 +146,7 @@ function settingsOpen(capabilities: object, protocol = "openai_responses") {
         cloud,
         providers,
         writes,
+        providerReads,
         control,
         ready: () =>
             act(() =>
@@ -273,4 +283,53 @@ it("shows and sends nothing about it to a server that doesn't say it takes it", 
     opened.press("Add provider");
     expect((await opened.put()).body).not.toHaveProperty("supportsImages");
     opened.close();
+});
+
+it("shows provider key health on Settings rows and counts it in the team summary", async () => {
+    const opened = settingsOpen({});
+    try {
+        await opened.ready();
+        expect(opened.view.getByText("Out of quota")).toBeDefined();
+        expect(
+            opened.view.getByText("Partial · $12.00 through Happy · last 30 days", {
+                selector: `[data-happy-desktop-ui="happy-agent-cloud-account-spend"]`,
+            }),
+        ).toBeDefined();
+        expect(opened.view.getByText(/^Recent error · /)).toBeDefined();
+        expect(
+            opened.view.getByText(/Ready \(1\) · Out of quota \(1\) · Recent error \(1\)/),
+        ).toBeDefined();
+        expect(opened.writes).toEqual([]);
+    } finally {
+        opened.close();
+    }
+});
+
+it("refreshes key activity by the minute only while Inference is visible", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const opened = settingsOpen({});
+    try {
+        await opened.ready();
+        opened.providerReads.mockClear();
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(60_000);
+        });
+        expect(opened.providerReads).toHaveBeenCalledTimes(1);
+        visibility.mockReturnValue("hidden");
+        document.dispatchEvent(new Event("visibilitychange"));
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(120_000);
+        });
+        expect(opened.providerReads).toHaveBeenCalledTimes(1);
+        visibility.mockReturnValue("visible");
+        await act(async () => {
+            document.dispatchEvent(new Event("visibilitychange"));
+        });
+        expect(opened.providerReads).toHaveBeenCalledTimes(2);
+    } finally {
+        opened.close();
+        visibility.mockRestore();
+        vi.useRealTimers();
+    }
 });

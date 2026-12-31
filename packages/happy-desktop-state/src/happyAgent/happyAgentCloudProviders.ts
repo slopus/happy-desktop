@@ -39,6 +39,12 @@ export interface HappyAgentCloudCredential {
     readonly reason: string | null;
     /** Epoch milliseconds until which a cooling credential is set aside. */
     readonly coolingUntil: number | null;
+    /** Epoch milliseconds, when reported by the server. */
+    readonly lastUsedAt?: number | null;
+    /** The most recent upstream error the server still considers recent. */
+    readonly lastErrorAt?: number | null;
+    /** Reported USD through Happy over the last 30 days. Missing means unknown. */
+    readonly spend30d?: { readonly usd: number; readonly partial: boolean } | null;
     /** When the server may use it, as the server stores it; carried over unread when it is rekeyed. */
     readonly usage?: unknown;
     /** The endpoint it sends requests to, such as a proxy; the vendor's own API when absent. */
@@ -468,6 +474,10 @@ function importedFromRead(entry: Record<string, unknown>): HappyAgentCloudImport
         : undefined;
 }
 
+function timestamp(value: unknown): number | null {
+    return typeof value === "number" && Number.isFinite(new Date(value).getTime()) ? value : null;
+}
+
 function credentialRead(value: unknown): HappyAgentCloudCredential | undefined {
     const entry = recordOf(value);
     // An imported sign-in is a sign-in, whatever older fields say.
@@ -486,6 +496,7 @@ function credentialRead(value: unknown): HappyAgentCloudCredential | undefined {
         !STATES.has(entry.state)
     )
         return undefined;
+    const spend = recordOf(entry.spend30d);
     return {
         id: entry.id,
         vendor: entry.vendor,
@@ -494,9 +505,15 @@ function credentialRead(value: unknown): HappyAgentCloudCredential | undefined {
         enabled: entry.enabled !== false,
         state: entry.state as HappyAgentCloudCredentialState,
         reason: typeof entry.reason === "string" ? entry.reason : null,
-        coolingUntil:
-            typeof entry.coolingUntil === "number" && Number.isFinite(entry.coolingUntil)
-                ? entry.coolingUntil
+        coolingUntil: timestamp(entry.coolingUntil),
+        lastUsedAt: timestamp(entry.lastUsedAt),
+        lastErrorAt: timestamp(entry.lastErrorAt),
+        spend30d:
+            typeof spend?.usd === "number" &&
+            Number.isFinite(spend.usd) &&
+            spend.usd >= 0 &&
+            typeof spend.partial === "boolean"
+                ? { usd: spend.usd, partial: spend.partial }
                 : null,
         ...(entry.usage === undefined ? {} : { usage: entry.usage }),
         ...(entry.type === "imported_oauth" ? { imported: importedRead(entry) } : {}),

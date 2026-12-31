@@ -190,6 +190,7 @@ import {
     HappyAgentTeamActivitySettings,
     type HappyAgentTeamActivitySettingsProps,
     happyAgentCloudColumns,
+    happyAgentCloudKeyStatus,
     providerAccountName,
     type HappyAgentProviderRow,
     type HappyAgentProviderSignInDialogProps,
@@ -1286,8 +1287,34 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         section === "providers" || section === "usage"
             ? host?.session?.cloudProviders?.()
             : undefined;
+    // Keep the editor subscription across visibility changes so a dialog's
+    // permissions and draft survive. Only the health timer follows visibility.
+    const cloudSubscribe = useCallback(
+        (listener: () => void) => {
+            const release = (cloudProvidersStore ?? happyAgentCloudProvidersStoreNoop).subscribe(
+                listener,
+            );
+            if (!cloudProvidersStore || section !== "providers") return release;
+            const refresh = cloudProvidersStore.credentialHealthRefresh;
+            let timer: number | undefined;
+            const visibilityChange = () => {
+                window.clearInterval(timer);
+                if (document.visibilityState !== "visible") return;
+                refresh();
+                timer = window.setInterval(refresh, 60_000);
+            };
+            visibilityChange();
+            document.addEventListener("visibilitychange", visibilityChange);
+            return () => {
+                window.clearInterval(timer);
+                document.removeEventListener("visibilitychange", visibilityChange);
+                release();
+            };
+        },
+        [cloudProvidersStore, section],
+    );
     const cloudProviders = useSyncExternalStore(
-        (cloudProvidersStore ?? happyAgentCloudProvidersStoreNoop).subscribe,
+        cloudSubscribe,
         (cloudProvidersStore ?? happyAgentCloudProvidersStoreNoop).get,
         (cloudProvidersStore ?? happyAgentCloudProvidersStoreNoop).get,
     );
@@ -3816,6 +3843,10 @@ function cloudAccount(
         enabled: credential.enabled,
         ...(snapshot.credentialsSaving.has(credential.id) ? { saving: true } : {}),
         ...(credential.coolingUntil === null ? {} : { coolingUntil: credential.coolingUntil }),
+        reason: credential.reason,
+        lastUsedAt: credential.lastUsedAt ?? null,
+        lastErrorAt: credential.lastErrorAt ?? null,
+        spend30d: credential.spend30d ?? null,
         metered: read?.metered ?? false,
         utilization: read?.utilization ?? null,
         windows: read?.windows ?? [],
@@ -4007,15 +4038,20 @@ function cloudGroupMeta(
         endpoints,
     );
     const credentials = connections.flatMap((connection) => connection.credentials ?? []);
-    const signedOut = credentials.filter((credential) => credential.state === "invalid").length;
-    const paused = credentials.filter(
-        (credential) =>
-            credential.state !== "invalid" &&
-            (!credential.enabled || credential.state === "disabled"),
-    ).length;
+    const keys = new Map<string, number>();
+    let signedOut = 0;
+    let paused = 0;
+    for (const credential of credentials) {
+        if (credential.kind === "api_key" || credential.kind === "aws_keys") {
+            const { text } = happyAgentCloudKeyStatus(credential);
+            keys.set(text, (keys.get(text) ?? 0) + 1);
+        } else if (credential.state === "invalid") signedOut++;
+        else if (!credential.enabled || credential.state === "disabled") paused++;
+    }
     return [
         whose,
         ...(count === 0 ? [] : [accountsText(count)]),
+        ...Array.from(keys, ([label, total]) => `${label} (${total})`),
         ...(signedOut > 0 ? [t().app.inference.signedOutCount({ count: signedOut })] : []),
         ...(paused > 0 ? [t().app.inference.pausedCount({ count: paused })] : []),
     ].join(" · ");
@@ -4190,11 +4226,13 @@ function providerDialogsProps(
             id: credential.id,
             label: credential.label,
             meta:
-                credential.reason === "signin_missing"
-                    ? t().app.inference.vendorSignedOut({
-                          vendor: cloudVendorName(credential.vendor),
-                      })
-                    : `${cloudVendorName(credential.vendor)} · ${cloudKindName(credential.kind)}`,
+                credential.kind === "api_key" || credential.kind === "aws_keys"
+                    ? `${cloudVendorName(credential.vendor)} · ${cloudKindName(credential.kind)} · ${happyAgentCloudKeyStatus(credential).text}`
+                    : credential.reason === "signin_missing"
+                      ? t().app.inference.vendorSignedOut({
+                            vendor: cloudVendorName(credential.vendor),
+                        })
+                      : `${cloudVendorName(credential.vendor)} · ${cloudKindName(credential.kind)}`,
             ...(happyAgentCloudCredentialReplaceable(credential)
                 ? { replaceWith: credential.kind === "api_key" ? "key" : "token" }
                 : {}),
