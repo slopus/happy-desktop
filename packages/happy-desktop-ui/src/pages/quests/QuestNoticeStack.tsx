@@ -29,7 +29,7 @@ function QuestNoticeColumn(props: { children: ReactNode }) {
             ref={questNoticeRoom}
             role="status"
         >
-            {props.children}
+            <div className="happy-quest-notices__list">{props.children}</div>
         </div>
     );
 }

@@ -28,10 +28,9 @@ export function questNoticeRoom(stack: HTMLElement | null): (() => void) | undef
         room = next;
         whole.style.setProperty("--happy-quest-notices-room", `${String(room)}px`);
     };
-    const observer = new ResizeObserver(([entry]) => {
-        if (!entry) return;
+    const observer = new ResizeObserver(() => {
         // Its own insets stay while there is nothing in it.
-        wanted = entry.contentRect.height === 0 ? 0 : Math.ceil(stack.offsetHeight);
+        wanted = stack.querySelector(".happy-quest-notices__one") ? stack.offsetHeight : 0;
         update();
     });
     observer.observe(stack);

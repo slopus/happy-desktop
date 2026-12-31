@@ -156,24 +156,30 @@
     bottom: 0;
     left: 0;
     z-index: 3;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    box-sizing: border-box;
     max-height: 42%;
-    padding: 12px calc(16px - var(--happy-scrollbar-track));
     overflow-x: hidden;
     overflow-y: auto;
     scrollbar-gutter: stable both-edges;
     pointer-events: none;
 }
 
+.happy-quest-notices__list {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    padding: 12px calc(16px - var(--happy-scrollbar-track));
+}
+
 /* WebKit keeps a gutter only on paper: the notices would stand off the middle. */
 @supports (background: -webkit-named-image(i)) {
     .happy-quest-notices {
-        padding-inline: 16px;
         scrollbar-gutter: auto;
+    }
+
+    .happy-quest-notices__list {
+        padding-inline: 16px;
     }
 }
 
