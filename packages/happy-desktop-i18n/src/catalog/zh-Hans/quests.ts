@@ -190,7 +190,8 @@ export default translation<"zh-Hans", typeof en>()({
         takeBack: "收回",
         takeBackFrom: "收回 {name} 的许可",
         tokens: "它已经持有的令牌最多还会有效五分钟。外部服务已经据此给予的访问权限，会持续到该服务所允许的时间。",
-        hiddenAsk: "要收回你无权查看的智能体的许可，请让这个征程的智能体来做。",
+        hiddenAsk:
+            "要收回你无权查看的智能体的许可，请让这个征程的智能体来做。这会一次性收回该征程、使命或使命任务的所有许可。",
         by: "由 {name} 允许",
         changing: select("kind", { give: "正在允许", take: "正在收回" }),
         refused: select("kind", { give: "未能允许。{reason}", take: "未能收回。{reason}" }),

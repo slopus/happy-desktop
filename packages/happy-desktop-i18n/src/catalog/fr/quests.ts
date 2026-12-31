@@ -224,7 +224,7 @@ export default translation<"fr", typeof en>()({
         takeBackFrom: "Retirer l'autorisation de {name}",
         tokens: "Les jetons qu'il possède déjà restent valides jusqu'à cinq minutes. L'accès qu'un service externe a déjà accordé en échange dure aussi longtemps que ce service le permet.",
         hiddenAsk:
-            "Pour retirer l'autorisation d'un agent que vous ne pouvez pas voir, demandez-le à l'agent de cette quête.",
+            "Pour retirer l'autorisation d'un agent que vous ne pouvez pas voir, demandez-le à l'agent de cette quête. Cela met fin d'un coup à toutes les autorisations de cette quête, mission ou tâche de mission.",
         by: "Autorisé par {name}",
         changing: select("kind", { give: "Autorisation en cours", take: "Retrait en cours" }),
         refused: select("kind", { give: "Non autorisé. {reason}", take: "Non retiré. {reason}" }),

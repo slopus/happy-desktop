@@ -204,7 +204,7 @@ export default translation<"de", typeof en>()({
         takeBackFrom: "{name} die Erlaubnis entziehen",
         tokens: "Tokens, die er schon hat, bleiben noch bis zu fünf Minuten gültig. Zugriff, den ein externer Dienst dafür schon gegeben hat, gilt so lange, wie dieser Dienst es erlaubt.",
         hiddenAsk:
-            "Um die Erlaubnis eines Agenten zurückzunehmen, den du nicht sehen kannst, bitte den Agenten dieser Quest darum.",
+            "Um die Erlaubnis eines Agenten zurückzunehmen, den du nicht sehen kannst, bitte den Agenten dieser Quest darum. Damit enden alle Erlaubnisse für diese Quest, Mission oder Missionsaufgabe auf einmal.",
         by: "Erlaubt von {name}",
         changing: select("kind", { give: "Wird erlaubt", take: "Wird zurückgenommen" }),
         refused: select("kind", {

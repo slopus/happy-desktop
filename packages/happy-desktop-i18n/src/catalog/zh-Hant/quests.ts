@@ -190,7 +190,8 @@ export default translation<"zh-Hant", typeof en>()({
         takeBack: "收回",
         takeBackFrom: "收回 {name} 的許可",
         tokens: "它已經持有的權杖最多還會有效五分鐘。外部服務已經據此給予的存取權限，會持續到該服務所允許的時間。",
-        hiddenAsk: "要收回你無權查看的代理的許可，請讓這個征程的代理來做。",
+        hiddenAsk:
+            "要收回你無權查看的代理的許可，請讓這個征程的代理來做。這會一次性收回該征程、使命或使命任務的所有許可。",
         by: "由 {name} 允許",
         changing: select("kind", { give: "正在允許", take: "正在收回" }),
         refused: select("kind", { give: "未能允許。{reason}", take: "未能收回。{reason}" }),

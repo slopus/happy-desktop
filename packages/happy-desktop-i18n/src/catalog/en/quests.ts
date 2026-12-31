@@ -209,7 +209,8 @@ export default source({
         takeBack: "Take back",
         takeBackFrom: "Take back from {name}",
         tokens: "Tokens it already has stay valid for up to five minutes. Access an outside service has already given in exchange lasts as long as that service allows.",
-        hiddenAsk: "To take back a grant of an agent you can't see, ask this quest's agent.",
+        hiddenAsk:
+            "To take back a grant of an agent you can't see, ask this quest's agent. It ends every grant of that quest, mission or mission task at once.",
         by: "Allowed by {name}",
         changing: select("kind", { give: "Being allowed", take: "Being taken back" }),
         refused: select("kind", {

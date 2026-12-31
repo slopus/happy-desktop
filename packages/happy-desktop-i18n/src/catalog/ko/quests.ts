@@ -194,7 +194,8 @@ export default translation<"ko", typeof en>()({
         takeBack: "회수",
         takeBackFrom: "{name}의 허용 회수",
         tokens: "이미 가지고 있는 토큰은 최대 5분 동안 계속 유효합니다. 외부 서비스가 그 대가로 이미 부여한 접근 권한은 그 서비스가 허용하는 동안 유지됩니다.",
-        hiddenAsk: "볼 수 없는 에이전트의 허용을 취소하려면 이 퀘스트의 에이전트에게 요청하세요.",
+        hiddenAsk:
+            "볼 수 없는 에이전트의 허용을 취소하려면 이 퀘스트의 에이전트에게 요청하세요. 그러면 해당 퀘스트, 미션 또는 미션 작업의 모든 허용이 한꺼번에 취소됩니다.",
         by: "{name}님이 허용",
         changing: select("kind", { give: "허용하는 중", take: "회수하는 중" }),
         refused: select("kind", {
