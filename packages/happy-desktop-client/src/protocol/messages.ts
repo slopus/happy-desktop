@@ -977,6 +977,13 @@ export type ToolPermissionReview =
           reason: string;
       };
 
+/** The command label saved by the invocation that observed exit, even in a summary. */
+export const commandStatusSchema = Type.Object({
+    title: Type.Optional(Type.String()),
+    status: Type.String(),
+});
+export type CommandStatus = Static<typeof commandStatusSchema>;
+
 interface ToolCallBlockBase {
     type: "tool_call";
     /** Happy Agent Base's stable CUID2 identity for this invocation. */
@@ -989,8 +996,8 @@ interface ToolCallBlockBase {
     terminalId?: string;
     /** Raw tool arguments; absent under `omitToolData`. */
     arguments?: Record<string, unknown>;
-    /** Raw tool result; absent under `omitToolData` and until the call finishes. */
-    result?: Record<string, unknown>;
+    /** A compact summary may retain the command label alone. */
+    result?: Record<string, unknown> & { commandStatus?: CommandStatus };
     /** A typed rendering of what the call did, when the daemon produced one. */
     presentation?: ToolPresentation;
 }

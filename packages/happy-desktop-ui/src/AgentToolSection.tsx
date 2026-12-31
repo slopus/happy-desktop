@@ -82,12 +82,14 @@ const SUMMARY = Symbol("summary");
  */
 export function AgentToolSection(props: AgentToolSectionProps) {
     const section = props.section;
-    // A yielded command can keep reporting after its call (or section) finished.
-    // Give the newest reporting command the line without reopening the section.
+    // Only a running invocation can take the line from the latest call. A label
+    // saved on exit stays with its own call, never covering a later one.
     const reporting = section.members
         .filter(
             (member) =>
-                member.activity.kind === "tool" && member.activity.tool.commandStatus !== undefined,
+                member.activity.kind === "tool" &&
+                member.activity.tool.status === "running" &&
+                member.activity.tool.commandStatus !== undefined,
         )
         .at(-1);
     const current = reporting ?? section.members.at(-1)!;

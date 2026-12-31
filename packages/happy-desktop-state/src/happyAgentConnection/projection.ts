@@ -1,5 +1,5 @@
 import { agentArchived, agentArchivedAt } from "./agentArchived.js";
-import type { CommandStatuses } from "./commandStatuses.js";
+import { commandStatusFinal, type CommandStatuses } from "./commandStatuses.js";
 import { happyAgentGenUiActionResultRead } from "../happyAgent/happyAgentGenUiActionResult.js";
 import { happyAgentFormRefRead } from "../happyAgent/happyAgentFormRequest.js";
 import {
@@ -2295,6 +2295,7 @@ function messageElementsProject(
             });
         } else if (block.type === "tool_call") {
             const project = (block: ToolCallBlock): ToolCallElement => {
+                const commandStatus = commandStatusFinal(block);
                 const space =
                     block.status === "completed"
                         ? happyAgentSpaceResultRead(block.name, block.result)
@@ -2336,6 +2337,7 @@ function messageElementsProject(
                     arguments: block.arguments ?? {},
                     argumentsComplete: true,
                     status: projectToolStatus(block.status, runStatus),
+                    ...(commandStatus === undefined ? {} : { commandStatus }),
                     ...(block.result === undefined
                         ? {}
                         : { result: stringify(block.result), resultValue: block.result }),

@@ -762,12 +762,14 @@ export const messageDeltaPayloadSchema = Type.Object({
 /** Streaming text with an absolute prior-text offset. */
 export type MessageDeltaPayload = Static<typeof messageDeltaPayloadSchema>;
 
-/** A command's live label. The original tool call can already have yielded a session. */
+/** A command's live label, addressed to the invocation currently running or polling it. */
 export const commandStatusPayloadSchema = Type.Object({
     agentId: cuid2Schema,
     messageId: cuid2Schema,
     /** The tool_call block ID in that message. */
     callId: Type.String(),
+    /** The command's original description, including when this invocation is a poll. */
+    title: Type.Optional(Type.String()),
     /** Plain text from the process, or null to clear it immediately. */
     status: Nullable(Type.String()),
     expiresAt: timestampSchema,

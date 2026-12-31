@@ -638,7 +638,7 @@ export interface ConversationToolCall {
     readonly toolName: string;
     readonly arguments: ConversationJson;
     readonly status: ConversationActivityStatus;
-    /** Plain process text shown alongside the original description until cleared or expired. */
+    /** Plain process text reported live or saved in the command's final result. */
     readonly commandStatus?: string;
     readonly display?: string;
     /**

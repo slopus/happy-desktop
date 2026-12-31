@@ -1531,15 +1531,21 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             return;
         const entry = sessions.get(payload.agentId);
         if (!entry?.subscribers.size) return;
+        const call = () => {
+            const message = entry.messages.get(payload.messageId)?.message;
+            if (message?.role !== "agent") return undefined;
+            return message.content.find(
+                (block) => block.type === "tool_call" && block.id === payload.callId,
+            );
+        };
+        // During hydration the call may still be on its way. A known yield or exit is final.
+        const held = call();
+        if (payload.status !== null && held?.type === "tool_call" && held.status !== "running")
+            return;
         const statuses = (entry.commandStatuses ??= new CommandStatuses());
         statuses.receive(payload, occurredAt, () => {
-            const message = entry.messages.get(payload.messageId)?.message;
-            if (
-                message?.role === "agent" &&
-                message.content.some(
-                    (block) => block.type === "tool_call" && block.id === payload.callId,
-                )
-            )
+            const current = call();
+            if (current?.type === "tool_call" && current.status === "running")
                 publishDefer(() => publishSession(entry));
         });
     };

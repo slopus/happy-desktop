@@ -1833,16 +1833,20 @@ function toolProject(
     // A plugin call's few words come from its label: a plugin's own
     // `description` argument is the tool's data, such as a new repository's.
     const summary =
-        element.plugin === undefined
-            ? toolSummary(element.name, element.arguments)
-            : element.plugin.description === undefined
-              ? undefined
-              : { text: element.plugin.description, kind: "description" as const };
+        element.commandStatus?.title !== undefined
+            ? { text: element.commandStatus.title, kind: "description" as const }
+            : element.plugin === undefined
+              ? toolSummary(element.name, element.arguments)
+              : element.plugin.description === undefined
+                ? undefined
+                : { text: element.plugin.description, kind: "description" as const };
     const brief = toolBrief(element.name, element.arguments);
     return {
         toolCallId: element.toolCallId,
         toolName: element.name,
-        ...(element.commandStatus === undefined ? {} : { commandStatus: element.commandStatus }),
+        ...(element.commandStatus === undefined
+            ? {}
+            : { commandStatus: element.commandStatus.status }),
         ...(element.details
             ? {
                   details: {
