@@ -183,6 +183,26 @@ export function QuestMissionsBlueprintPage() {
             >
                 <Page create={large} />
             </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="No try to change one was answered, about 15 seconds after the page opens. A later change went through."
+                label="Could not be confirmed"
+                number="11"
+                screen="11-unconfirmed-1200x720"
+                window={WINDOW}
+            >
+                <Page
+                    create={demo((cluster) => {
+                        setTimeout(() => {
+                            cluster.fail("PATCH v0/quest-nodes/planning", 0, "No answer", {
+                                always: true,
+                            });
+                            const tree = cluster.missions.tree();
+                            tree.nodeChange("planning", { title: "Planning" });
+                            tree.nodeChange("launch", { title: "Launch day" });
+                        }, 300);
+                    })}
+                />
+            </FullScreenSpecimen>
         </ComponentPage>
     );
 }

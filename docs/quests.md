@@ -42,8 +42,9 @@ view settings do not offer to switch off the last one.
 
 - `questEdits.ts` owns every edit of a node. An edit shows at once wherever the
   node is drawn, is sent in the order it was made under one mutation ID, and is
-  sent again while the server cannot be reached. A refused one is undone and
-  says why. No other store writes a node.
+  sent again while the server cannot be reached, a few times. A refused one is
+  undone and says why. One nobody can say the outcome of is `unconfirmed`, see
+  below. No other store writes a node.
 - `questOutbox.ts` does the same for what the reader wrote. A refused update,
   post or comment keeps every word.
 - `questRequest.ts` has no request of quests wait for good. It counts silence, 15
@@ -57,17 +58,39 @@ view settings do not offer to switch off the last one.
   and keeps showing as on its way. The server refuses that ID for anything else,
   so the request is made once, as its turn comes, and never again from what is
   held by then. It ends with an answer, a refusal, or the loss of its quest or its
-  connection, which also abort the request. The server knows an ID again for a
-  day, so after 12 hours it is given up, and only the reader sends it again. The
-  clock on the wall and the steady one both count, as the computer may have slept
-  and its clock may have been set.
+  connection, which also abort the request. After three tries that got silence, or
+  five that failed, it is given up, and only the reader sends it again. So it is
+  after 12 hours, as the server knows an ID again for a day. The clock on the wall
+  and the steady one both count, as the computer may have slept and its clock may
+  have been set.
 - `questSameWrite.ts` keeps that for each update, post and comment. The server
   looks the ID up before it judges a request, so once a try is in doubt, only an
   answer or a refusal of the request itself says what became of it. Until then the
   outbox calls it `unconfirmed`: it can be sent again as it was or let go of, and
   not be edited or sent without some part, which could post it twice.
-- A limit of this: the reader's edits and updates go one after another, so all
-  later ones wait while one gets no answer.
+- **A change given up in doubt is never said to be refused, nor undone as if it
+  had never been made.** `questChangeWrite` rejects it as unconfirmed when a try
+  may have been carried out and nothing the server said since tells. That holds
+  for a node, its artifacts, its workflow, a post or comment being edited or
+  deleted, and the view. `QuestFailureNotice` says it could not be confirmed and
+  offers Try again, which sends the very same request under the same mutation ID.
+    - It is set aside, and stays shown as the reader made it until the server is
+      read. From then on it shows as the server has it. The store asks for that
+      read itself, until there is an answer. When the server has it so, or an event
+      names its mutation ID, it was made, and the notice goes by itself.
+    - The queue goes on without it. What needs a node it was to make is not sent and
+      not shown: it goes after it once that is there, and goes with it when the
+      reader dismisses it. In the view, a later change of the same part waits too.
+    - A newer change of the same thing decides over it, so Try again can never put
+      an older value over a newer one. What the newer one leaves of it is another
+      request, with an ID of its own.
+- Known limits:
+    - The reader's edits and updates go one after another, so later ones wait while
+      one gets no answer, until it is given up. That can take about two minutes.
+    - An edit the server has already is taken as made, also when somebody else made
+      the same one.
+    - After Allow or a take back, a node's own list of grants shows its old row for
+      as long as its own read keeps failing. It is read again until it is answered.
 - `questFollow.ts` turns `quests.changed` into reads. The event is a hint: it
   waits for the rest of its burst, one read runs at a time, and a reconnect
   reads again. An event that names no quest means the team's settings changed.
