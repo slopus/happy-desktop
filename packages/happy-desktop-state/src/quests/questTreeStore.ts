@@ -170,6 +170,11 @@ export interface QuestTreeSnapshot {
     readonly teamView: QuestView | null;
     readonly nodeViews: ReadonlyMap<string, QuestView>;
     readonly rows: readonly QuestTreeRow[];
+    /**
+     * Keys of the rows the last refused edit put back, another set for each. The
+     * rows moved for the reader's own act then, not for what others did.
+     */
+    readonly undone: ReadonlySet<string>;
     /** What the rows are listed by. */
     readonly filter: QuestTreeFilter;
     /** The filter's words as they are being typed, which the rows follow in a moment. */
@@ -528,6 +533,8 @@ export function questTreeStoreCreate(deps: {
     const segments = new Map<string, QuestSegment>();
     let segmentsBy: readonly unknown[] = [];
     let holding = false;
+    /** Refused edits' rows, until the rows are listed without them. */
+    let undone: readonly string[] = [];
     let disposed = false;
 
     let snapshot: QuestTreeSnapshot = {
@@ -541,6 +548,7 @@ export function questTreeStoreCreate(deps: {
         teamView: null,
         nodeViews,
         rows: [],
+        undone: new Set(),
         filter,
         filterText,
         filtered: false,
@@ -857,9 +865,12 @@ export function questTreeStoreCreate(deps: {
         const changed = quests !== snapshot.quests || nodeViews !== snapshot.nodeViews;
         const creating = next.creating === undefined ? snapshot.creating : next.creating;
         const listed = holding ? {} : rowsOf(quests, creating);
+        const back = holding || undone.length === 0 ? {} : { undone: new Set(undone) };
+        if (!holding) undone = [];
         publish({
             ...next,
             ...listed,
+            ...back,
             quests,
             teamView,
             nodeViews,
@@ -1144,7 +1155,10 @@ export function questTreeStoreCreate(deps: {
     const concerned = (questId: string): boolean =>
         scope === undefined || edits.idOf(questId) === edits.idOf(scope.questId);
     const editsStop = edits.listen({
-        changed: () => derive(),
+        changed(refused) {
+            if (refused) undone = [...undone, ...refused.map((id) => edits.keyOf(edits.idOf(id)))];
+            derive();
+        },
         settled(edit, nodes) {
             if (!concerned(edit.questId)) return;
             clock += 1;

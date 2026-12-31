@@ -54,8 +54,11 @@ export interface QuestEditFailure {
 }
 
 export interface QuestEditsListener {
-    /** The edits on their way changed, or a failure did. */
-    changed(): void;
+    /**
+     * The edits on their way changed, or a failure did. `undone` are the nodes one
+     * was about that was refused, which are now as if it had never been made.
+     */
+    changed(undone?: readonly string[]): void;
     /** The reader changed a node itself, not with an update. */
     nodeChanged?(nodeId: string, change: QuestNodeChange): void;
     /** One was answered with these nodes, and is no longer on its way. */
@@ -180,8 +183,8 @@ export function questEditsCreate(deps: {
         jobs = next;
         pending = next.map((job) => job.edit);
     };
-    const changed = (): void => {
-        for (const listener of listeners) listener.changed();
+    const changed = (undone?: readonly string[]): void => {
+        for (const listener of listeners) listener.changed(undone);
     };
     /** A node made here that was never made on the server, and all that was done to it since. */
     const dependsOn = (edit: QuestEdit, ids: ReadonlySet<string>): boolean => {
@@ -244,6 +247,13 @@ export function questEditsCreate(deps: {
                         const made = new Set(job.edit.nodes.map((node) => node.id));
                         left = left.filter((other) => !dependsOn(other.edit, made));
                     }
+                    const undone = jobs
+                        .filter((other) => !left.includes(other))
+                        .flatMap(({ edit }) =>
+                            edit.kind === "create"
+                                ? edit.nodes.map((node) => node.id)
+                                : [edit.nodeId],
+                        );
                     pendingSet(left);
                     if (job.failed) job.failed(refusal);
                     else
@@ -256,7 +266,7 @@ export function questEditsCreate(deps: {
                                 questId: idOf(job.edit.questId),
                             },
                         ];
-                    changed();
+                    changed(undone);
                 },
             )
             .finally(() => {

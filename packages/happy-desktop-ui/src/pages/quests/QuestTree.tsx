@@ -89,7 +89,7 @@ export interface QuestTreeProps {
     readonly host: QuestHost;
     readonly tree: Pick<
         QuestTreeSnapshot,
-        "grant" | "rows" | "quests" | "creating" | "renaming" | "filter"
+        "grant" | "rows" | "undone" | "quests" | "creating" | "renaming" | "filter"
     >;
     readonly actions: QuestTreeActions;
     /** Names the tree for assistive technology. */
@@ -457,6 +457,7 @@ export function QuestTree(props: QuestTreeProps) {
                 quests={tree.quests}
                 renaming={tree.renaming}
                 rows={tree.rows}
+                undone={tree.undone}
             />
             {menu && menuRow?.type === "node" ? (
                 <QuestRowMenu
@@ -642,6 +643,7 @@ const sightOf = (top: number, height: number): QuestSight => ({
 });
 
 const FIELDS_NONE: QuestFieldsHeld = new Set();
+const KEYS_NONE: ReadonlySet<string> = new Set();
 
 const rowTranslate = (top: number): string => `translateY(${String(top)}px)`;
 
@@ -649,6 +651,7 @@ const rowTranslate = (top: number): string => `translateY(${String(top)}px)`;
 function QuestTreeList(props: {
     grant: QuestTreeGrant;
     rows: readonly QuestTreeRow[];
+    undone: ReadonlySet<string>;
     quests: ReadonlyMap<string, QuestTreeQuest>;
     host: QuestHost;
     actions: QuestTreeActions;
@@ -693,11 +696,18 @@ function QuestTreeList(props: {
     const stood = useRef<ReadonlyMap<string, number> | undefined>(undefined);
     const settled = useRef<{
         rows: readonly QuestTreeRow[];
+        undone: ReadonlySet<string>;
         filter: QuestTreeFilter;
         openId: string | null;
         /** The rows drawn, in order, and where each was going. */
         drawn: ReadonlyMap<string, number>;
-    }>({ rows: props.rows, filter: props.filter, openId: props.openId, drawn: new Map() });
+    }>({
+        rows: props.rows,
+        undone: props.undone,
+        filter: props.filter,
+        openId: props.openId,
+        drawn: new Map(),
+    });
 
     // A field someone gives its first value may ask for a lane of its own, which
     // moves the others: it waits while the pointer is over the rows.
@@ -828,6 +838,7 @@ function QuestTreeList(props: {
     const othersScroll = (
         port: HTMLDivElement,
         before: readonly QuestTreeRow[],
+        undone: ReadonlySet<string>,
         drop: QuestDropped | undefined,
     ): number => {
         // What others did during a drag comes with its end, so that is told apart below.
@@ -844,10 +855,18 @@ function QuestTreeList(props: {
         const lands =
             typeof drop?.after !== "string" ||
             props.rows.some((row) => isNode(row) && row.node.id === drop.after);
-        const kept = drop ? (lands ? drop.key : undefined) : focusInside.current && activeKey;
+        // A refused edit takes the reader's own rows back past the others, which stay.
+        const back = !drop && undone.size > 0 ? questRowsUnder(was, undone) : undefined;
+        const kept = drop
+            ? lands
+                ? drop.key
+                : undefined
+            : back === undefined && focusInside.current && activeKey;
         const anchor =
             seen.find((row) => row.key === kept && now.has(row.key)) ??
-            seen.find((row) => row.key !== drop?.key && now.has(row.key));
+            seen.find((row) => row.key !== drop?.key && now.has(row.key) && !back?.has(row.key)) ??
+            // They fill the screen.
+            (back && seen.find((row) => now.has(row.key)));
         const place = anchor && now.get(anchor.key);
         if (!anchor || place === undefined) return 0;
         const shift = (place - was.indexOf(anchor)) * QUEST_ROW_PITCH;
@@ -879,6 +898,7 @@ function QuestTreeList(props: {
         const before = settled.current;
         settled.current = {
             rows: props.rows,
+            undone: props.undone,
             filter: props.filter,
             openId: props.openId,
             drawn: new Map(
@@ -933,7 +953,8 @@ function QuestTreeList(props: {
             port.scrollTop = 0;
             return;
         }
-        const by = othersScroll(port, before.rows, drop);
+        const undone = before.undone === props.undone ? KEYS_NONE : props.undone;
+        const by = othersScroll(port, before.rows, undone, drop);
         rowsCarry(list.current, places, seenAt, by);
     });
 
@@ -1359,6 +1380,20 @@ function rowsStand(
             return slot ? [[key, slotSeen(slot)] as const] : [];
         }),
     );
+}
+
+/** The keys of these rows and of every row under them, which goes where they go. */
+function questRowsUnder(
+    rows: readonly QuestTreeRow[],
+    keys: ReadonlySet<string>,
+): ReadonlySet<string> {
+    const under = new Set<string>();
+    let depth = Number.POSITIVE_INFINITY;
+    for (const row of rows) {
+        if (row.depth <= depth) depth = keys.has(row.key) ? row.depth : Number.POSITIVE_INFINITY;
+        if (row.depth >= depth) under.add(row.key);
+    }
+    return under;
 }
 
 /**
