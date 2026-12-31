@@ -114,8 +114,15 @@ export function happyAgentQuestMissionsCreate(deps: {
             taskArtifacts.start();
         },
     };
+    /** While quests are off their page says so, and why an edit found nothing would be old news after. */
+    const refusalsForget = (): void => {
+        if (offered.get() !== false) return;
+        for (const { id, error } of edits.failures())
+            if (error.code === "not_found") edits.failureDismiss(id);
+    };
+    const offeredStop = offered.subscribe(refusalsForget);
     const editsStop = edits.listen({
-        changed: () => undefined,
+        changed: refusalsForget,
         settled(_edit, nodes) {
             // One made here is known to be in its quest before anything is read of it.
             for (const node of nodes) access.nodeKnown(node.id, node.questId);
@@ -268,6 +275,7 @@ export function happyAgentQuestMissionsCreate(deps: {
             stores.clear();
             media.mediaClose();
             editsStop();
+            offeredStop();
             access[Symbol.dispose]();
             edits[Symbol.dispose]();
         },
