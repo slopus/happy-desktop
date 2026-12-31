@@ -14,6 +14,7 @@ const SERVICE_WORDS: Readonly<Record<string, readonly string[]>> = {
     openai: ["ChatGPT", "OpenAI"],
     grok: ["Grok", "xAI"],
     xai: ["Grok", "xAI"],
+    gemini: ["Google Gemini", "Gemini"],
 };
 
 /** A plan alone says nothing about whose account it is. */

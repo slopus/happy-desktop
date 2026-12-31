@@ -3677,6 +3677,7 @@ const CLOUD_VENDOR_NAMES: Readonly<Record<string, string>> = {
     codex: "ChatGPT",
     "claude-code": "Claude",
     grok: "Grok",
+    gemini: "Google Gemini",
     bedrock: "Amazon Bedrock",
 };
 

@@ -380,6 +380,7 @@ const KEY_VENDOR_NAMES: Readonly<Record<HappyAgentCloudKeyVendor, string>> = {
     openai: "OpenAI",
     anthropic: "Anthropic",
     grok: "Grok",
+    gemini: "Google Gemini",
     bedrock: "Amazon Bedrock",
 };
 
@@ -468,6 +469,7 @@ const FLOWS: readonly HappyAgentCloudProviderAddFlow[] = [
     { kind: "claude", setupToken: true },
     { kind: "apiKey", vendor: "anthropic" },
     { kind: "apiKey", vendor: "grok" },
+    { kind: "apiKey", vendor: "gemini" },
     { kind: "apiKey", vendor: "bedrock" },
 ];
 
@@ -507,7 +509,7 @@ function headersClean(
 
 /** Whether a flow adds an API key that may name its own endpoint. */
 function endpointTaken(flow: HappyAgentCloudProviderAddFlow): boolean {
-    return flow.kind === "apiKey" && flow.vendor !== "bedrock";
+    return flow.kind === "apiKey" && flow.vendor !== "bedrock" && flow.vendor !== "gemini";
 }
 
 /** Whether a flow adds an API key whose endpoint may be said to make images: OpenAI's alone. */
@@ -1568,15 +1570,14 @@ export function happyAgentCloudProvidersStoreCreate(
             const connection = detailConnection();
             if (disposed || !detail || detail.phase === "busy" || !connection) return;
             if (!manageable(connection)) return;
+            // A provider that takes none of these ways is offered no other vendor's.
+            const flow = [flowDefault(), ...FLOWS.map(flowOffered)].find((candidate) =>
+                happyAgentCloudProviderAddFlowTaken(connection, candidate),
+            );
+            if (!flow) return;
             signInAbandon();
             createdAbandon();
             detailSet({ connectionId: detail.connectionId, phase: "idle" });
-            const preferred = flowDefault();
-            const flow = happyAgentCloudProviderAddFlowTaken(connection, preferred)
-                ? preferred
-                : (FLOWS.map(flowOffered).find((candidate) =>
-                      happyAgentCloudProviderAddFlowTaken(connection, candidate),
-                  ) ?? preferred);
             addSet({
                 flow,
                 anchor: { connectionId: connection.id },
