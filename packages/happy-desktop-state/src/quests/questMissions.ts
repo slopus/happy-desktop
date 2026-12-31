@@ -17,6 +17,7 @@ import {
     type QuestGrantsStore,
     type QuestAgentsHeld,
 } from "./questGrantsStore.js";
+import { questGrantSightCreate, type QuestGrantSight } from "./questGrantSight.js";
 import { questNodeStoreCreate, type QuestNodeStore } from "./questNodeStore.js";
 import { questPostStoreCreate, type QuestPostStore } from "./questPostStore.js";
 import { questSpendStoreCreate, type QuestSpendStore } from "./questSpendStore.js";
@@ -157,9 +158,25 @@ export function happyAgentQuestMissionsCreate(deps: {
         }
         return store;
     };
+    const sights = new Map<string, QuestGrantSight>();
+    const sightOf = (questId: string): QuestGrantSight => {
+        const id = edits.idOf(questId);
+        let sight = sights.get(id);
+        if (!sight) sights.set(id, (sight = questGrantSightCreate()));
+        return sight;
+    };
     const node = (nodeId: string): QuestNodeStore =>
         storeOf(`node:${nodeId}`, () =>
-            questNodeStoreCreate({ request, sync, endpoint, edits, access, idCreate, nodeId }),
+            questNodeStoreCreate({
+                request,
+                sync,
+                endpoint,
+                edits,
+                access,
+                idCreate,
+                nodeId,
+                sight: sightOf,
+            }),
         );
     const grantAgents = (questId: string): QuestGrantAgentsStore =>
         storeOf(`grantAgents:${questId}`, () =>
@@ -168,6 +185,7 @@ export function happyAgentQuestMissionsCreate(deps: {
                 sync,
                 access,
                 questId: () => edits.idOf(questId),
+                sight: sightOf(questId),
                 ...(deps.agentsHeld ? { agentsHeld: deps.agentsHeld } : {}),
             }),
         );
@@ -278,6 +296,7 @@ export function happyAgentQuestMissionsCreate(deps: {
                     idOf: edits.idOf,
                     questId: () => edits.idOf(questId),
                     agents: grantAgents(questId),
+                    sight: sightOf(questId),
                     ...(deps.agentsHeld ? { agentsHeld: deps.agentsHeld } : {}),
                     node,
                 }),

@@ -16,6 +16,7 @@ import {
     type QuestHint,
     type QuestPageHidden,
 } from "./questNodeRead.js";
+import { questReadTurn, type QuestGrantSight } from "./questGrantSight.js";
 import type { QuestNodeStore } from "./questNodeStore.js";
 import type {
     QuestAgent,
@@ -57,8 +58,8 @@ function questWholeCreate<T>(deps: {
     readonly parts: readonly string[];
     readonly read: (answer: unknown) => QuestPageHidden<T> | undefined;
     readonly connected?: (connected: boolean) => void;
-    /** Null once it is not the reader's to see, or not there. */
-    readonly adopted: (list: QuestWhole<T> | null) => void;
+    /** Null once it is not the reader's to see, or not there; `began` is when the read did. */
+    readonly adopted: (list: QuestWhole<T> | null, began: number) => void;
     readonly failed: (error: UserError) => void;
 }): { readonly follow: QuestFollow; touched(): void } {
     let clock = 0;
@@ -69,9 +70,10 @@ function questWholeCreate<T>(deps: {
             (hint.questId === null || hint.questId === deps.questId()) &&
             (hint.parts === null || deps.parts.some((part) => hint.parts?.has(part))),
         async read(signal) {
+            const began = questReadTurn();
             // It came with the update of a server that has none: there is nothing to ask for.
             if (!questGrantsHere(deps.sync)) {
-                deps.adopted(null);
+                deps.adopted(null, began);
                 return "done";
             }
             const at = clock;
@@ -104,7 +106,7 @@ function questWholeCreate<T>(deps: {
             } catch (error) {
                 if (signal.aborted) return "done";
                 if (error instanceof HappyCloudRequestRefusal && error.status === 404) {
-                    deps.adopted(null);
+                    deps.adopted(null, began);
                     deps.access.check(questId);
                     return "done";
                 }
@@ -116,7 +118,7 @@ function questWholeCreate<T>(deps: {
                 follow.readSoon();
                 return "done";
             }
-            deps.adopted({ items, hidden });
+            deps.adopted({ items, hidden }, began);
             return "done";
         },
     });
@@ -172,7 +174,9 @@ export function questGrantAgentsStoreCreate(deps: {
     readonly access: QuestAccess;
     readonly questId: () => string;
     readonly agentsHeld?: QuestAgentsHeld;
+    readonly sight: QuestGrantSight;
 }): QuestGrantAgentsStore {
+    const { sight } = deps;
     let members: readonly QuestAgent[] | null = null;
     /** Which list named each agent last: one it leaves out since is not the reader's to name. */
     const named = new Map<string, "member" | "subtask">();
@@ -183,7 +187,7 @@ export function questGrantAgentsStoreCreate(deps: {
         const titles = deps.agentsHeld?.titles(new Set(members?.map(({ agentId }) => agentId)));
         const agents = new Map<string, QuestGrantCandidate>();
         for (const { agentId, title } of below ?? [])
-            agents.set(agentId, { agentId, title, subtask: true });
+            if (!sight.lost(agentId)) agents.set(agentId, { agentId, title, subtask: true });
         for (const { agentId, title } of members ?? [])
             if (agentId !== questId)
                 agents.set(agentId, {
@@ -208,10 +212,24 @@ export function questGrantAgentsStoreCreate(deps: {
         parts: ["members", "access"],
         read: questMembersPageRead,
         failed: derive,
-        adopted(list) {
+        adopted(list, began) {
+            if (list) sight.membersRead(new Set(list.items.map(({ agentId }) => agentId)), began);
             members = list?.items ?? null;
+            lostCut();
             derive(null);
         },
+    });
+    /** Lets go of those a newer list leaves out, and asks again: they may be there still. */
+    const lostCut = (): void => {
+        const left = members?.filter(({ agentId }) => !sight.lost(agentId));
+        if (!members || !left || left.length === members.length) return;
+        members = left;
+        held.touched();
+        held.follow.readNow();
+    };
+    const sightStop = sight.subscribe(() => {
+        lostCut();
+        derive();
     });
     let heldStop: (() => void) | undefined;
     const subscribers = questSubscribers(
@@ -245,6 +263,7 @@ export function questGrantAgentsStoreCreate(deps: {
             const { agents, whole } = snapshot;
             const found = agents?.find((one) => one.agentId === agentId);
             if (found) return found;
+            if (sight.lost(agentId)) return null;
             const read =
                 named.get(agentId) === "member"
                     ? members !== null
@@ -253,6 +272,7 @@ export function questGrantAgentsStoreCreate(deps: {
             return whole || (read && agents !== null) ? null : undefined;
         },
         [Symbol.dispose]() {
+            sightStop();
             holdStop();
             subscribers.dispose();
         },
@@ -418,10 +438,13 @@ export function questGrantsStoreCreate(deps: {
     readonly questId: () => string;
     readonly agents: QuestGrantAgentsStore;
     readonly agentsHeld?: QuestAgentsHeld;
+    readonly sight: QuestGrantSight;
     readonly node: GrantNodes;
 }): QuestGrantsStore {
+    const { sight } = deps;
     /** As the server listed them last. */
     let listed: QuestGrants | null = null;
+    let listedBegan = 0;
     let jobs: readonly GrantJob[] = [];
     let snapshot: QuestGrantsSnapshot = { grants: null, error: null, offline: false, changes: [] };
     /** What the changes name, followed while they are shown. */
@@ -440,6 +463,10 @@ export function questGrantsStoreCreate(deps: {
     /** The agent by its name now; null when the server does not name it to the reader, undefined while nobody knows. */
     const agentNow = (job: GrantJob): QuestGrantAgent | null | undefined => {
         const { agentId, kind } = job;
+        if (sight.lost(agentId)) {
+            job.title = null;
+            return null;
+        }
         const { grants } = snapshot;
         const granted = grants?.given.find((grant) => grant.agent.agentId === agentId)?.agent;
         const agent = granted ?? deps.agents.agentOf(agentId);
@@ -476,12 +503,13 @@ export function questGrantsStoreCreate(deps: {
     /** What was listed, with each agent by its name now. */
     const grantsNow = (): QuestGrants | null => {
         const held = deps.agentsHeld;
-        if (!held || !listed || listed.given.length === 0) return listed;
-        const titles = held.titles(new Set(listed.given.map(({ agent }) => agent.agentId)));
+        const seen = listed && sight.seen(listed, listedBegan);
+        if (!held || !seen || seen.given.length === 0) return seen;
+        const titles = held.titles(new Set(seen.given.map(({ agent }) => agent.agentId)));
         const below = held.subtasks(deps.questId()) ?? [];
         return {
-            ...listed,
-            given: listed.given.map((grant) => {
+            ...seen,
+            given: seen.given.map((grant) => {
                 const { agentId, title: was } = grant.agent;
                 const title =
                     titles.get(agentId) ??
@@ -492,6 +520,14 @@ export function questGrantsStoreCreate(deps: {
         };
     };
     const publish = (next: Partial<Pick<QuestGrantsSnapshot, "error" | "offline">> = {}): void => {
+        sight.changesSet(
+            jobs.map(({ agentId, error, kind, nodeId }) => ({
+                agentId,
+                kind,
+                nodeId: deps.idOf(nodeId),
+                going: error === null,
+            })),
+        );
         const before = snapshot;
         const grants = grantsNow();
         snapshot = {
@@ -527,7 +563,7 @@ export function questGrantsStoreCreate(deps: {
         read: questGrantsPageRead,
         connected: (connected) => publish({ offline: !connected }),
         failed: (error) => publish({ error }),
-        adopted(list) {
+        adopted(list, began) {
             if (!list) {
                 jobsDrop(() => true);
                 listed = null;
@@ -545,8 +581,15 @@ export function questGrantsStoreCreate(deps: {
                 return !there && next.hidden === 0;
             });
             listed = next;
+            listedBegan = began;
+            sight.grantsRead("", next, began);
             publish({ error: null });
         },
+    });
+    const sightStop = sight.subscribe(() => {
+        // One it names was left out by another list: only a later read of this one tells.
+        if (listed && sight.seen(listed, listedBegan) !== listed) held.follow.readSoon();
+        publish();
     });
     let heldStop: (() => void) | undefined;
     const subscribers = questSubscribers(
@@ -568,7 +611,10 @@ export function questGrantsStoreCreate(deps: {
         followed: subscribers.active,
         forget(gone) {
             held.touched();
-            if (gone) jobsDrop(() => true);
+            if (gone) {
+                jobsDrop(() => true);
+                sight.clear();
+            }
             // Access may have changed: they are named again once the server does.
             for (const job of jobs) job.title = null;
             listed = null;
@@ -719,6 +765,7 @@ export function questGrantsStoreCreate(deps: {
         },
         [Symbol.dispose]() {
             jobsDrop(() => true);
+            sightStop();
             holdStop();
             subscribers.dispose();
             followsTurn();

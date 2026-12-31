@@ -262,6 +262,11 @@ joining and working on something give none. The server's side is happy-cluster's
 - A renamed task is told of as a task, not as a change of its quest, so names
   come from the connection's tasks (`QuestAgentsHeld`) where it holds them. Which
   agents may be named is only ever the server's lists to say.
+- Three lists name the agents: a node's own grants, all of the quest's, and who is
+  in the quest. Each is read on its own, so one may still name an agent another
+  has left out since. `questGrantSight.ts` settles that for the whole quest: from
+  then on nothing names that agent that was not asked for after it was left out,
+  and the other lists are read again. Where it is unclear, less is shown.
 - An agent the server stops naming loses its name and ID in changes and in the
   open question too, and such a change can only be dismissed. Changes go
   altogether when the reader does not own the quest.

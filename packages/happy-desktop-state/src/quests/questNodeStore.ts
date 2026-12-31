@@ -9,6 +9,7 @@ import { UserError } from "../types.js";
 import type { QuestAccess } from "./questAccess.js";
 import { questRefusal, questWrite, type QuestEditFailure, type QuestEdits } from "./questEdits.js";
 import { questFollowCreate, questSubscribers } from "./questFollow.js";
+import { questReadTurn, type QuestGrantSight } from "./questGrantSight.js";
 import { questNodeChanged, type QuestNodeChange } from "./questNodeChanges.js";
 import { questGrantsHere } from "./questGrantsStore.js";
 import { questNodeDetailRead, questWireOf } from "./questNodeRead.js";
@@ -53,6 +54,8 @@ export function questNodeStoreCreate(deps: {
     readonly access: QuestAccess;
     readonly idCreate: () => string;
     readonly nodeId: string;
+    /** Which agents of a quest the reader may see named in its grants. */
+    readonly sight: (questId: string) => QuestGrantSight;
 }): QuestNodeStore {
     const { access, edits } = deps;
     const id = (): string => edits.idOf(deps.nodeId);
@@ -61,7 +64,9 @@ export function questNodeStoreCreate(deps: {
     let writes = new AbortController();
     /** As the server last answered. */
     let held: QuestNodeDetail | null = null;
+    let heldBegan = 0;
     let clock = 0;
+    let sightStop: (() => void) | undefined;
     let snapshot: QuestNodeSnapshot = {
         phase: "loading",
         detail: null,
@@ -98,7 +103,8 @@ export function questNodeStoreCreate(deps: {
                   title: titles.get(parent.id) ?? parent.title,
               }))
             : held.path;
-        const next = { ...held, node, path };
+        const grants = held.grants && deps.sight(held.node.questId).seen(held.grants, heldBegan);
+        const next = { ...held, node, path, grants };
         return snapshot.detail && deepEqual(snapshot.detail, next) ? snapshot.detail : next;
     };
     const derive = (next: Partial<QuestNodeSnapshot> = {}): void =>
@@ -129,6 +135,7 @@ export function questNodeStoreCreate(deps: {
             hint.questId === null || questId() === null || hint.questId === questId(),
         connected: (connected) => publish({ offline: !connected }),
         async read(signal) {
+            const began = questReadTurn();
             const at = clock;
             const mark = access.mark();
             let answer: unknown;
@@ -166,10 +173,23 @@ export function questNodeStoreCreate(deps: {
             if (detail.canGrant === false) access.ownerLost(detail.node.questId);
             // An answer that does not say who may grant leaves it as it was last said.
             held = { ...detail, canGrant: detail.canGrant ?? held?.canGrant ?? false };
+            heldBegan = began;
+            if (detail.grants) {
+                const sight = deps.sight(detail.node.questId);
+                sightStop ??= sight.subscribe(sightChanged);
+                sight.grantsRead(detail.node.id, detail.grants, began);
+            }
             derive({ phase: "ready", error: null });
             return "done";
         },
     });
+    const sightChanged = (): void => {
+        const grants = held?.grants;
+        if (!held || !grants) return;
+        // One it names was left out by another list: only a later read of this one tells.
+        if (deps.sight(held.node.questId).seen(grants, heldBegan) !== grants) follow.readSoon();
+        derive();
+    };
     const subscribers = questSubscribers(follow, access);
     const holdStop = access.hold({
         questId,
@@ -247,6 +267,7 @@ export function questNodeStoreCreate(deps: {
         workflowFailureDismiss: () => publish({ workflowFailure: null }),
         failureDismiss: (failureId) => edits.failureDismiss(failureId),
         [Symbol.dispose]() {
+            sightStop?.();
             writes.abort();
             editsStop();
             holdStop();
