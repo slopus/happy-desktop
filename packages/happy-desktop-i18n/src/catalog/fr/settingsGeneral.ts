@@ -639,6 +639,72 @@ export default translation<"fr", typeof en>()({
         thisModel: "ce modèle",
         addModel: "Ajouter un modèle",
     },
+    tunnelEndpoint: {
+        where: "Où se trouve le serveur de modèles",
+        publicAddress: "Adresse publique",
+        throughTunnel: "Via un tunnel",
+        throughHint:
+            "Pour un serveur sur un réseau privé, comme Ollama, vLLM ou LM Studio. Happy le joint via un tunnel qui tourne dans ce réseau.",
+        keyDeleted:
+            "L’enregistrement supprime la clé de l’adresse publique. La clé de ce serveur appartient à son point de terminaison.",
+        endpoint: "Point de terminaison",
+        noEndpoints: "Aucun point de terminaison",
+        addEndpoint: "Ajouter un point de terminaison",
+        modelsOff: "Les modèles ne peuvent pas l’utiliser.",
+        modelsOffManaged:
+            "Les modèles ne peuvent pas l’utiliser. Les personnes qui le gèrent peuvent les autoriser.",
+        personalOnly: "Personnel, donc inutilisable par un fournisseur d’équipe.",
+        teamOnlyNote:
+            "Un fournisseur d’équipe a besoin d’un point de terminaison d’équipe. Les points personnels ne peuvent pas être choisis, pour que personne ne partage sa propre machine par accident.",
+        cannotUse: "Vous ne pouvez pas l’utiliser.",
+        noTunnelsAdd:
+            "Un tunnel est un petit programme, happy-tunnel, qui tourne dans votre réseau et le relie à ce serveur. Ajoutez-en un sur la machine du serveur de modèles, ou sur une machine qui le joint.",
+        noTunnelsAsk:
+            "Un tunnel relie un réseau privé à ce serveur. Demandez à une personne qui gère les tunnels de ce serveur d’en ajouter un.",
+        addEndpointTitle: "Ajouter un point de terminaison à {tunnel}",
+        address: "Adresse",
+        addressHint:
+            "Où la machine du tunnel joint le serveur de modèles. Ollama utilise en général le port 11434, vLLM le 8000 et LM Studio le 1234.",
+        unclearTitle: "Le tunnel n’autorise peut-être pas cette adresse",
+        unclear:
+            "Sa machine autorise {rules}. Vous pouvez quand même ajouter le point de terminaison. Si le test est refusé, ajoutez l’adresse aux règles de cette machine.",
+        unclearNoRules:
+            "Sa machine n’a pas signalé ce qu’elle autorise. Vous pouvez quand même ajouter le point de terminaison ; le test dira s’il est refusé.",
+        keyHint:
+            "Facultatif, envoyé comme jeton bearer. Au moins 16 caractères : Happy ne pourrait pas retirer une clé plus courte des réponses de façon sûre.",
+        ownerMe:
+            "Ce point de terminaison est réservé à votre usage, et uniquement pour des modèles.",
+        ownerTeam:
+            "Ce point de terminaison appartient à l’équipe, et seuls les modèles peuvent l’utiliser.",
+        waiting: "En attente de la connexion du tunnel…",
+        joined: "Connexion établie : {name}.",
+        path: "Chemin de l’API",
+        pathHint: "Ce qui suit l’adresse. Ollama, vLLM et LM Studio utilisent /v1.",
+        pathInvalid:
+            "Le chemin de l’API ne peut contenir ni ?, ni #, ni %, ni //, ni segments faits seulement de points.",
+        pick: "Choisissez le point de terminaison derrière lequel se trouve le serveur de modèles.",
+        unavailableTitle: "Point de terminaison indisponible",
+        unavailable:
+            "Le point de terminaison ou son tunnel a été retiré, ou vous ne pouvez plus l’utiliser. Choisissez-en un autre.",
+        modelsOffTitle: "Les modèles ne peuvent pas utiliser ce point de terminaison",
+        modelsOffPicked:
+            "Le fournisseur ne peut pas répondre tant que les modèles ne sont pas autorisés ou qu’un autre point de terminaison n’est pas choisi.",
+        contextNote:
+            "Le serveur n’indique pas la taille du contexte de ces modèles. Saisissez celle avec laquelle il les exécute : si elle est trop grande, les longues conversations échouent.",
+        contextMissing: "Saisissez la fenêtre de contexte de {id} en tokens.",
+        testConnection: "Tester la connexion",
+        testHint: "Envoie une courte requête à {model}.",
+        testUnsaved: "Enregistrez vos modifications pour les tester.",
+        testing: "Test de la connexion…",
+        testingNote:
+            "Enregistrement effectué : {name}. Happy envoie une courte requête à {model}, ce qui peut prendre jusqu’à 90 secondes pendant que le serveur charge le modèle.",
+        passed: "Connexion réussie",
+        passedNote: "{model} a répondu.",
+        failed: "Le test a échoué",
+        failedNote:
+            "Enregistrement effectué : {name}. Vous pouvez revenir modifier le fournisseur, ou relancer le test plus tard.",
+        backToProvider: "Retour au fournisseur",
+    },
     providerAdd: {
         awsKeys: "Clés d’accès AWS",
         awsKeysDetail: "Un ID de clé d’accès et son secret",

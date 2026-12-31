@@ -143,6 +143,7 @@ export default translation<"pl", typeof en>()({
     },
     secretUse: {
         egress: "Proxy sieciowe",
+        inference: "Modele",
         mcp: "Serwery MCP",
         environment: "Środowisko",
         otp: "Kody 2FA",
@@ -693,6 +694,14 @@ export default translation<"pl", typeof en>()({
         ownerMe: "Tylko ja",
         ownerTeamHint:
             "Widzą go wszyscy na serwerze. Agenci używają go tylko przez nadanie dostępu.",
+        usedBy: select("used", {
+            commands: "Używany przez polecenia agentów",
+            models: "Używany przez modele",
+            both: "Używany przez polecenia agentów i modele",
+        }),
+        allowModels: "Zezwól modelom",
+        stopModels: "Zablokuj modelom",
+        modelsNotChanged: "Nie zmieniono",
     },
     repositories: {
         unavailable: "Repozytoria niedostępne",

@@ -602,6 +602,67 @@ export default translation<"ko", typeof en>()({
         thisModel: "이 모델",
         addModel: "모델 추가",
     },
+    tunnelEndpoint: {
+        where: "모델 서버 위치",
+        publicAddress: "공개 주소",
+        throughTunnel: "터널 사용",
+        throughHint:
+            "Ollama, vLLM, LM Studio처럼 사설 네트워크에 있는 서버에 사용해요. Happy는 그 네트워크 안에서 실행되는 터널로 연결해요.",
+        keyDeleted:
+            "저장하면 공개 주소에 저장된 키가 삭제돼요. 이 서버의 키는 엔드포인트에 속해요.",
+        endpoint: "엔드포인트",
+        noEndpoints: "아직 엔드포인트가 없어요",
+        addEndpoint: "엔드포인트 추가",
+        modelsOff: "모델이 사용할 수 없어요.",
+        modelsOffManaged: "모델이 사용할 수 없어요. 관리하는 사람이 허용할 수 있어요.",
+        personalOnly: "개인용이라 팀 제공업체에서 사용할 수 없어요.",
+        teamOnlyNote:
+            "팀 제공업체에는 팀 엔드포인트가 필요해요. 실수로 자기 컴퓨터를 공유하지 않도록 개인용은 선택할 수 없어요.",
+        cannotUse: "사용할 수 없어요.",
+        noTunnelsAdd:
+            "터널은 네트워크 안에서 실행되며 이 서버에 연결하는 작은 프로그램 happy-tunnel이에요. 모델 서버가 있는 머신이나 그 서버에 접근할 수 있는 머신에 추가하세요.",
+        noTunnelsAsk:
+            "터널은 사설 네트워크를 이 서버에 연결해요. 이 서버의 터널을 관리하는 사람에게 추가를 요청하세요.",
+        addEndpointTitle: "{tunnel}에 엔드포인트 추가",
+        address: "주소",
+        addressHint:
+            "터널 머신에서 모델 서버에 접근하는 주소예요. 보통 Ollama는 11434, vLLM은 8000, LM Studio는 1234 포트를 사용해요.",
+        unclearTitle: "터널이 이 주소를 허용하지 않을 수 있어요",
+        unclear:
+            "이 머신은 {rules} 접근을 허용해요. 그래도 엔드포인트를 추가할 수 있어요. 테스트가 거부되면 그 머신의 규칙에 주소를 추가하세요.",
+        unclearNoRules:
+            "이 머신이 허용하는 항목을 보고하지 않았어요. 그래도 엔드포인트를 추가할 수 있고, 거부되면 테스트에서 알려 줘요.",
+        keyHint:
+            "선택 사항이며 Bearer 토큰으로 보내요. 16자 이상이어야 해요. 더 짧은 키는 Happy가 응답에서 안전하게 제거할 수 없어요.",
+        ownerMe: "이 엔드포인트는 나만, 모델에만 사용할 수 있어요.",
+        ownerTeam: "이 엔드포인트는 팀 소유이며 모델만 사용할 수 있어요.",
+        waiting: "터널 연결을 기다리는 중…",
+        joined: "{name} 연결됨",
+        path: "API 경로",
+        pathHint: "주소 뒤에 오는 부분이에요. Ollama, vLLM, LM Studio는 /v1을 사용해요.",
+        pathInvalid: "API 경로에는 ?, #, %, // 또는 점으로만 된 구간을 쓸 수 없어요.",
+        pick: "모델 서버로 연결되는 엔드포인트를 선택하세요.",
+        unavailableTitle: "엔드포인트를 사용할 수 없음",
+        unavailable:
+            "엔드포인트나 터널이 삭제됐거나 더 이상 사용할 수 없어요. 다른 엔드포인트를 선택하세요.",
+        modelsOffTitle: "모델이 이 엔드포인트를 사용할 수 없어요",
+        modelsOffPicked:
+            "모델을 허용하거나 다른 엔드포인트를 선택할 때까지 제공업체가 응답할 수 없어요.",
+        contextNote:
+            "서버가 이 모델들의 컨텍스트 크기를 알려 주지 않아요. 서버에서 실행하는 값을 입력하세요. 너무 크면 긴 대화가 실패해요.",
+        contextMissing: "{id}의 컨텍스트 윈도우를 토큰 수로 입력하세요.",
+        testConnection: "연결 테스트",
+        testHint: "{model}에 짧은 요청을 한 번 보내요.",
+        testUnsaved: "테스트하려면 변경 사항을 저장하세요.",
+        testing: "연결 테스트 중…",
+        testingNote:
+            "{name} 저장됨. Happy가 {model}에 짧은 요청을 보내고 있어요. 서버가 모델을 불러오는 동안 최대 90초가 걸릴 수 있어요.",
+        passed: "연결됨",
+        passedNote: "{model}에서 응답했어요.",
+        failed: "테스트 실패",
+        failedNote: "{name} 저장됨. 돌아가서 변경하거나 나중에 다시 테스트할 수 있어요.",
+        backToProvider: "제공업체로 돌아가기",
+    },
     providerAdd: {
         awsKeys: "AWS 액세스 키",
         awsKeysDetail: "액세스 키 ID와 비밀 키",

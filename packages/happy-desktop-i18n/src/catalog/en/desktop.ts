@@ -861,6 +861,14 @@ export default source({
         revokedOrHidden: "{name} was revoked, or is no longer shown to you.",
         alreadyRevoked: "{name} was already revoked, or is no longer shown to you.",
         alreadyRemoved: "{name} was already removed.",
+        endpointNameEmpty: "Give the endpoint a name.",
+        addressFormat:
+            "Enter the address as the tunnel's machine reaches it, such as http://127.0.0.1:11434.",
+        keyShort:
+            "Keys shorter than 16 characters cannot be used, because Happy could not safely remove them from replies.",
+        keyCharacters: "The key uses up to 4,096 printable ASCII characters other than [ and ].",
+        noEndpoint: "The server didn't say which endpoint it added.",
+        endpointChanged: "The endpoint was changed in the meantime. Try again.",
     },
     configChanges: {
         effortNone: "None",
@@ -1117,6 +1125,7 @@ export default source({
         noModelList: "The server answered with no model list.",
         serverAnswered: "The server answered {status}.",
         noDeviceList: "The server answered with no device list.",
+        customTestFailed: "The model server didn't answer the test request.",
     },
     serviceTier: {
         fast: "Fast",

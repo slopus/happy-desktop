@@ -2,6 +2,11 @@ import type { HappyAgentCloudScope } from "./happyAgentCloudProviders.js";
 import type { DaemonConfig } from "happy-desktop-client";
 import { UserError } from "../types.js";
 import { happyAgentNetworkFailed, HAPPY_AGENT_NETWORK_FAILURE_CODES } from "./happyAgentSupport.js";
+import {
+    happyAgentTunnelUpstreamRead,
+    type HappyAgentTunnelStatus,
+    type HappyAgentTunnelUpstream,
+} from "./happyAgentTunnelAddress.js";
 import { t } from "happy-desktop-i18n";
 
 /**
@@ -77,11 +82,42 @@ export interface HappyAgentCustomProviderModel {
     readonly efforts: readonly HappyAgentCustomProviderEffort[];
 }
 
+/** The tunnel endpoint a custom provider goes through, as a save names it. */
+export interface HappyAgentCustomProviderTunnelRouteInput {
+    /** The endpoint secret, as `GET /v0/tunnels` lists it. */
+    readonly secretId: string;
+    /** The API's base path on the model server, such as `/v1`, or empty. */
+    readonly path: string;
+}
+
+/**
+ * The tunnel endpoint a custom provider goes through, as stored. `models_off`
+ * is an endpoint that doesn't allow models; `unavailable` one that was
+ * removed, or that the reader may not see. Being offline is the tunnel's state.
+ */
+export type HappyAgentCustomProviderTunnelRoute = HappyAgentCustomProviderTunnelRouteInput &
+    (
+        | {
+              readonly status: "ready" | "models_off";
+              readonly name: string;
+              readonly upstream: HappyAgentTunnelUpstream;
+              readonly tunnel: {
+                  readonly id: string;
+                  readonly name: string;
+                  readonly status: HappyAgentTunnelStatus;
+              };
+          }
+        | { readonly status: "unavailable" }
+    );
+
 /** A custom provider as the server stores it, which an edit sends back whole. */
 export interface HappyAgentCustomProviderDefinition {
     readonly providerId: string;
     readonly name: string;
-    readonly baseUrl: string;
+    /** Null for a provider that goes through a tunnel. */
+    readonly baseUrl: string | null;
+    /** Null for a provider at a public address. */
+    readonly tunnelRoute: HappyAgentCustomProviderTunnelRoute | null;
     readonly protocol: HappyAgentCustomProviderProtocol;
     /** Sends a stable prompt cache key, for endpoints that route cache hits by it. */
     readonly promptCacheKey: boolean;
@@ -91,17 +127,25 @@ export interface HappyAgentCustomProviderDefinition {
 }
 
 /**
- * What saving a custom provider sends. `apiKey` replaces its key; left out,
- * the key it has stays. A key is never read back. `supportsImages` left out
- * stays too, as a server before it refuses the field.
+ * What saving a custom provider sends: the public address it is at, or the
+ * tunnel endpoint it goes through, whose key is the endpoint's own. `apiKey`
+ * replaces its key; left out, the key it has stays. A key is never read back.
+ * `supportsImages` left out stays too, as a server before it refuses the field.
  */
 export type HappyAgentCustomProviderInput = Omit<
     HappyAgentCustomProviderDefinition,
-    "providerId" | "supportsImages"
-> & {
-    readonly supportsImages?: boolean;
-    readonly apiKey?: string;
-};
+    "providerId" | "supportsImages" | "baseUrl" | "tunnelRoute"
+> &
+    (
+        | {
+              readonly baseUrl: string;
+              /** Null moves a provider that went through a tunnel to `baseUrl`. */
+              readonly tunnelRoute?: null;
+              readonly supportsImages?: boolean;
+              readonly apiKey?: string;
+          }
+        | { readonly tunnelRoute: HappyAgentCustomProviderTunnelRouteInput }
+    );
 
 /** One model an endpoint lists at `GET /models`, as Happy Cloud reports it. */
 export interface HappyAgentCustomProviderListedModel {
@@ -116,7 +160,29 @@ export type HappyAgentCustomProviderModelsFailureKind =
     | "unauthorized"
     | "not_found"
     | "unreachable"
-    | "invalid";
+    | "invalid"
+    | HappyAgentCustomProviderTunnelFailureKind;
+
+/** Why a request through a tunnel failed, besides what any endpoint may answer. */
+export type HappyAgentCustomProviderTunnelFailureKind =
+    | "tunnel_offline"
+    | "tunnel_not_allowed"
+    | "tunnel_upstream_unreachable"
+    | "tunnel_upstream_tls"
+    | "tunnel_unavailable"
+    | "tunnel_route_unavailable"
+    | "tunnel_route_refused"
+    | "tunnel_redirect"
+    | "tunnel_interrupted"
+    | "model_not_found"
+    | "timeout"
+    | "failed";
+
+/** What one real request through a saved custom provider came back with. */
+export type HappyAgentCustomProviderVerification =
+    | { readonly passed: true; /** The model that answered. */ readonly modelId: string | null }
+    /** `message` is the server's own sentence, which only a provider through a tunnel has. */
+    | { readonly passed: false; readonly message: string | null };
 
 /**
  * What an endpoint answered when asked for its models: the list, sorted, or
@@ -136,7 +202,8 @@ export type HappyAgentCustomProviderModelsAnswer =
  */
 export type HappyAgentCustomProviderModelsQuery =
     | { readonly baseUrl: string; readonly apiKey?: string }
-    | { readonly providerId: string; readonly baseUrl?: string; readonly apiKey?: string };
+    | { readonly providerId: string; readonly baseUrl?: string; readonly apiKey?: string }
+    | { readonly tunnelRoute: HappyAgentCustomProviderTunnelRouteInput };
 
 /**
  * The Happy Cloud routes for a provider's team keys. The transport is the
@@ -166,9 +233,13 @@ export interface HappyAgentProviderCredentialsApi {
     customProviderRemove(scope: HappyAgentCloudScope, providerId: string): Promise<void>;
     /**
      * Runs one real request through a custom provider with its key. Only
-     * one that passes counts as connected; the server says nothing more.
+     * one that passes counts as connected. Through a tunnel it may take 90
+     * seconds, while the server loads the model.
      */
-    customProviderVerify(scope: HappyAgentCloudScope, providerId: string): Promise<boolean>;
+    customProviderVerify(
+        scope: HappyAgentCloudScope,
+        providerId: string,
+    ): Promise<HappyAgentCustomProviderVerification>;
     /** Asks an endpoint for the models it serves, through Happy Cloud. */
     customProviderModelsRead(
         scope: HappyAgentCloudScope,
@@ -280,13 +351,44 @@ export function happyAgentCustomProvidersProject(
     return projected;
 }
 
+/** Null for a provider at a public address, undefined for a route that can't be read. */
+function tunnelRouteRead(value: unknown): HappyAgentCustomProviderTunnelRoute | null | undefined {
+    if (value === undefined || value === null) return null;
+    if (typeof value !== "object") return undefined;
+    const route = value as Record<string, unknown>;
+    if (typeof route.secretId !== "string" || typeof route.path !== "string") return undefined;
+    const named = { secretId: route.secretId, path: route.path };
+    if (route.status === "unavailable") return { ...named, status: "unavailable" };
+    const upstream = happyAgentTunnelUpstreamRead(route.upstream);
+    const tunnel = (route.tunnel ?? {}) as Record<string, unknown>;
+    if (
+        (route.status !== "ready" && route.status !== "models_off") ||
+        typeof route.name !== "string" ||
+        !upstream ||
+        typeof tunnel.id !== "string" ||
+        typeof tunnel.name !== "string" ||
+        (tunnel.status !== "online" && tunnel.status !== "offline")
+    )
+        return undefined;
+    return {
+        ...named,
+        status: route.status,
+        name: route.name,
+        upstream,
+        tunnel: { id: tunnel.id, name: tunnel.name, status: tunnel.status },
+    };
+}
+
 function customProviderRead(value: unknown): HappyAgentCustomProviderDefinition {
     const provider = (value ?? {}) as Record<string, unknown>;
     const protocol = protocolOf(provider.protocol);
+    const tunnelRoute = tunnelRouteRead(provider.tunnelRoute);
+    const baseUrl = typeof provider.baseUrl === "string" ? provider.baseUrl : null;
     if (
         typeof provider.providerId !== "string" ||
         typeof provider.name !== "string" ||
-        typeof provider.baseUrl !== "string" ||
+        tunnelRoute === undefined ||
+        (tunnelRoute === null && baseUrl === null) ||
         !protocol ||
         !Array.isArray(provider.models)
     )
@@ -294,7 +396,9 @@ function customProviderRead(value: unknown): HappyAgentCustomProviderDefinition 
     return {
         providerId: provider.providerId,
         name: provider.name,
-        baseUrl: provider.baseUrl,
+        // Whatever a provider through a tunnel says, it has no address of its own to show.
+        baseUrl: tunnelRoute === null ? baseUrl : null,
+        tunnelRoute,
         protocol,
         promptCacheKey: provider.promptCacheKey === true,
         supportsImages: provider.supportsImages === true,
@@ -319,12 +423,36 @@ function customProviderRead(value: unknown): HappyAgentCustomProviderDefinition 
     };
 }
 
-const MODELS_FAILURE_KINDS: ReadonlySet<string> = new Set([
-    "unauthorized",
-    "not_found",
-    "unreachable",
-    "invalid",
-]);
+const MODELS_FAILURE_KINDS: ReadonlySet<string> =
+    new Set<HappyAgentCustomProviderModelsFailureKind>([
+        "unauthorized",
+        "not_found",
+        "unreachable",
+        "invalid",
+        "tunnel_offline",
+        "tunnel_not_allowed",
+        "tunnel_upstream_unreachable",
+        "tunnel_upstream_tls",
+        "tunnel_unavailable",
+        "tunnel_route_unavailable",
+        "tunnel_route_refused",
+        "tunnel_redirect",
+        "tunnel_interrupted",
+        "model_not_found",
+        "timeout",
+        "failed",
+    ]);
+
+function customProviderVerificationRead(value: unknown): HappyAgentCustomProviderVerification {
+    const answer = (value ?? {}) as Record<string, unknown>;
+    if (answer.status === "passed")
+        return {
+            passed: true,
+            modelId: typeof answer.modelId === "string" ? answer.modelId : null,
+        };
+    const error = (answer.error ?? {}) as Record<string, unknown>;
+    return { passed: false, message: typeof error.message === "string" ? error.message : null };
+}
 
 function customProviderModelsAnswerRead(value: unknown): HappyAgentCustomProviderModelsAnswer {
     const answer = (value ?? {}) as Record<string, unknown>;
@@ -560,12 +688,24 @@ export function happyAgentProviderCredentialsApiCreate(options: {
             customProviderRead(
                 await send("PUT", provider(scope, providerId), {
                     name: input.name,
-                    baseUrl: input.baseUrl,
+                    // A provider through a tunnel has no address and no key of its own.
+                    ...("baseUrl" in input
+                        ? {
+                              baseUrl: input.baseUrl,
+                              ...(input.tunnelRoute === null ? { tunnelRoute: null } : {}),
+                              ...(input.supportsImages === undefined
+                                  ? {}
+                                  : { supportsImages: input.supportsImages }),
+                              ...(input.apiKey ? { apiKey: input.apiKey } : {}),
+                          }
+                        : {
+                              tunnelRoute: {
+                                  secretId: input.tunnelRoute.secretId,
+                                  path: input.tunnelRoute.path,
+                              },
+                          }),
                     protocol: input.protocol,
                     promptCacheKey: input.promptCacheKey,
-                    ...(input.supportsImages === undefined
-                        ? {}
-                        : { supportsImages: input.supportsImages }),
                     models: input.models.map((model) => ({
                         id: model.id,
                         name: model.name,
@@ -575,24 +715,32 @@ export function happyAgentProviderCredentialsApiCreate(options: {
                         inputTypes: model.inputTypes,
                         efforts: model.efforts,
                     })),
-                    ...(input.apiKey ? { apiKey: input.apiKey } : {}),
                 }),
             ),
         customProviderRemove: (scope, providerId) =>
             unit(send("DELETE", provider(scope, providerId))),
-        customProviderVerify: async (scope, providerId) => {
-            const answer = (await send("POST", `${provider(scope, providerId)}/verify`, {
-                level: "inference",
-            })) as { readonly status?: unknown } | undefined;
-            return answer?.status === "passed";
-        },
+        customProviderVerify: async (scope, providerId) =>
+            customProviderVerificationRead(
+                await send("POST", `${provider(scope, providerId)}/verify`, { level: "inference" }),
+            ),
         customProviderModelsRead: async (scope, query) =>
             customProviderModelsAnswerRead(
-                await send("POST", `${routes[scope]}/models`, {
-                    ...("providerId" in query ? { providerId: query.providerId } : {}),
-                    ...(query.baseUrl === undefined ? {} : { baseUrl: query.baseUrl }),
-                    ...(query.apiKey === undefined ? {} : { apiKey: query.apiKey }),
-                }),
+                await send(
+                    "POST",
+                    `${routes[scope]}/models`,
+                    "tunnelRoute" in query
+                        ? {
+                              tunnelRoute: {
+                                  secretId: query.tunnelRoute.secretId,
+                                  path: query.tunnelRoute.path,
+                              },
+                          }
+                        : {
+                              ...("providerId" in query ? { providerId: query.providerId } : {}),
+                              ...(query.baseUrl === undefined ? {} : { baseUrl: query.baseUrl }),
+                              ...(query.apiKey === undefined ? {} : { apiKey: query.apiKey }),
+                          },
+                ),
             ),
         permissionsRead: async () => {
             const answer = (await send("GET", "v0/permissions")) as

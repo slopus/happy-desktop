@@ -139,6 +139,7 @@ export default translation<"ru", typeof en>()({
     },
     secretUse: {
         egress: "Сетевой прокси",
+        inference: "Модели",
         mcp: "MCP-серверы",
         environment: "Окружение",
         otp: "Коды 2FA",
@@ -691,6 +692,14 @@ export default translation<"ru", typeof en>()({
         ownerMe: "Только я",
         ownerTeamHint:
             "Его видят все на сервере. Агенты используют его только через выдачу доступа.",
+        usedBy: select("used", {
+            commands: "Используется командами агентов",
+            models: "Используется моделями",
+            both: "Используется командами агентов и моделями",
+        }),
+        allowModels: "Разрешить моделям",
+        stopModels: "Запретить моделям",
+        modelsNotChanged: "Не изменено",
     },
     repositories: {
         unavailable: "Репозитории недоступны",

@@ -826,6 +826,12 @@ export default translation<"zh-Hant", typeof en>()({
         revokedOrHidden: "{name} 已被撤銷，或已不再向你顯示。",
         alreadyRevoked: "{name} 已被撤銷，或已不再向你顯示。",
         alreadyRemoved: "{name} 已被移除。",
+        endpointNameEmpty: "請為端點命名。",
+        addressFormat: "請輸入通道機器連線的位址，例如 http://127.0.0.1:11434。",
+        keyShort: "無法使用少於 16 個字元的金鑰，因為 Happy 無法安全地將其從回覆中移除。",
+        keyCharacters: "金鑰最多 4,096 個可列印 ASCII 字元，不能包含 [ 和 ]。",
+        noEndpoint: "伺服器未說明新增了哪個端點。",
+        endpointChanged: "端點在此期間已變更。請再試一次。",
     },
     configChanges: {
         effortNone: "無",
@@ -1068,6 +1074,7 @@ export default translation<"zh-Hant", typeof en>()({
         noModelList: "伺服器未傳回模型清單。",
         serverAnswered: "伺服器傳回了 {status}。",
         noDeviceList: "伺服器未傳回裝置清單。",
+        customTestFailed: "模型伺服器沒有回應測試請求。",
     },
     serviceTier: {
         fast: "快速",

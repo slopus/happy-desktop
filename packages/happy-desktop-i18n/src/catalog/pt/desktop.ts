@@ -897,6 +897,14 @@ export default translation<"pt", typeof en>()({
         revokedOrHidden: "{name} foi revogado ou não aparece mais para você.",
         alreadyRevoked: "{name} já foi revogado ou não aparece mais para você.",
         alreadyRemoved: "{name} já foi removido.",
+        endpointNameEmpty: "Dê um nome ao endpoint.",
+        addressFormat:
+            "Digite o endereço como a máquina do túnel o acessa, por exemplo http://127.0.0.1:11434.",
+        keyShort:
+            "Chaves com menos de 16 caracteres não podem ser usadas, porque o Happy não conseguiria removê-las das respostas com segurança.",
+        keyCharacters: "A chave aceita até 4.096 caracteres ASCII imprimíveis, exceto [ e ].",
+        noEndpoint: "O servidor não informou qual endpoint adicionou.",
+        endpointChanged: "O endpoint mudou nesse meio-tempo. Tente de novo.",
     },
     configChanges: {
         effortNone: "Nenhum",
@@ -1161,6 +1169,7 @@ export default translation<"pt", typeof en>()({
         noModelList: "O servidor respondeu sem uma lista de modelos.",
         serverAnswered: "O servidor respondeu {status}.",
         noDeviceList: "O servidor respondeu sem uma lista de dispositivos.",
+        customTestFailed: "O servidor de modelos não respondeu à solicitação de teste.",
     },
     serviceTier: {
         fast: "Rápido",

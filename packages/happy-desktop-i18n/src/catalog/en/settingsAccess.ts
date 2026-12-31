@@ -87,6 +87,7 @@ export default source({
     },
     secretUse: {
         egress: "Network proxy",
+        inference: "Models",
         mcp: "MCP servers",
         environment: "Environment",
         otp: "2FA codes",
@@ -609,6 +610,14 @@ export default source({
         ownerTeam: "Server",
         ownerMe: "Only me",
         ownerTeamHint: "Everyone on the server can see it. Agents use it only through a grant.",
+        usedBy: select("used", {
+            commands: "Used by agents' commands",
+            models: "Used by models",
+            both: "Used by agents' commands and models",
+        }),
+        allowModels: "Allow models",
+        stopModels: "Stop models",
+        modelsNotChanged: "Not changed",
     },
     repositories: {
         unavailable: "Repositories unavailable",

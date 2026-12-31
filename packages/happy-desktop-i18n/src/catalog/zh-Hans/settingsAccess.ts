@@ -88,6 +88,7 @@ export default translation<"zh-Hans", typeof en>()({
     },
     secretUse: {
         egress: "网络代理",
+        inference: "模型",
         mcp: "MCP 服务器",
         environment: "环境变量",
         otp: "2FA 验证码",
@@ -587,6 +588,14 @@ export default translation<"zh-Hans", typeof en>()({
         ownerTeam: "服务器",
         ownerMe: "仅我",
         ownerTeamHint: "服务器上的所有人都可以看到。智能体只能通过授权使用。",
+        usedBy: select("used", {
+            commands: "供智能体的命令使用",
+            models: "供模型使用",
+            both: "供智能体的命令和模型使用",
+        }),
+        allowModels: "允许模型",
+        stopModels: "禁止模型",
+        modelsNotChanged: "未更改",
     },
     repositories: {
         unavailable: "仓库不可用",

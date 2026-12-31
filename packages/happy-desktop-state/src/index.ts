@@ -464,6 +464,7 @@ export * from "./happyAgent/happyAgentFormRequest.js";
 export * from "./happyAgent/happyAgentFormRequestsStore.js";
 export * from "./happyAgent/happyAgentFormRequestsFixtures.js";
 export * from "./happyAgent/happyAgentComputeStore.js";
+export * from "./happyAgent/happyAgentTunnelAddress.js";
 export * from "./happyAgent/happyAgentTunnelsStore.js";
 export * from "./happyAgent/happyAgentSandboxesStore.js";
 export * from "./features/featureAvailabilityStore.js";

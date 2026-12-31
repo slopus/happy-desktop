@@ -88,6 +88,7 @@ export default translation<"ko", typeof en>()({
     },
     secretUse: {
         egress: "네트워크 프록시",
+        inference: "모델",
         mcp: "MCP 서버",
         environment: "환경",
         otp: "2FA 코드",
@@ -610,6 +611,14 @@ export default translation<"ko", typeof en>()({
         ownerMe: "나만",
         ownerTeamHint:
             "서버의 모든 사람이 볼 수 있어요. 에이전트는 권한을 부여받아야만 쓸 수 있어요.",
+        usedBy: select("used", {
+            commands: "에이전트 명령에서 사용",
+            models: "모델에서 사용",
+            both: "에이전트 명령과 모델에서 사용",
+        }),
+        allowModels: "모델 허용",
+        stopModels: "모델 차단",
+        modelsNotChanged: "변경되지 않음",
     },
     repositories: {
         unavailable: "저장소를 불러올 수 없음",

@@ -891,6 +891,13 @@ export default translation<"ja", typeof en>()({
         revokedOrHidden: "{name} は取り消されたか、表示されなくなりました。",
         alreadyRevoked: "{name} はすでに取り消されたか、表示されなくなりました。",
         alreadyRemoved: "{name} はすでに削除されています。",
+        endpointNameEmpty: "エンドポイントに名前を付けてください。",
+        addressFormat:
+            "トンネルのマシンからアクセスできるアドレスを入力してください（例: http://127.0.0.1:11434）。",
+        keyShort: "16文字未満のキーは使用できません。Happy が応答から安全に取り除けないためです。",
+        keyCharacters: "キーには [ と ] を除く印字可能な ASCII 文字を4,096文字まで使用できます。",
+        noEndpoint: "追加されたエンドポイントの情報がサーバーから返されませんでした。",
+        endpointChanged: "エンドポイントがその間に変更されました。もう一度お試しください。",
     },
     configChanges: {
         effortNone: "なし",
@@ -1161,6 +1168,7 @@ export default translation<"ja", typeof en>()({
         noModelList: "サーバーからモデルリストが返されませんでした。",
         serverAnswered: "サーバーの応答：{status}",
         noDeviceList: "サーバーからデバイスリストが返されませんでした。",
+        customTestFailed: "モデルサーバーがテストリクエストに応答しませんでした。",
     },
     serviceTier: {
         fast: "高速",

@@ -1,4 +1,5 @@
 import { t } from "happy-desktop-i18n";
+import { happyAgentTunnelPathNormalize } from "happy-desktop-state";
 import { useState } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
@@ -7,6 +8,7 @@ import { Checkbox } from "../../Checkbox";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
 import { ScrollArea } from "../../Scrollbar";
+import { SegmentedControl } from "../../SegmentedControl";
 import { Select } from "../../Select";
 import { Spinner } from "../../Spinner";
 import { TextField } from "../../TextField";
@@ -16,6 +18,16 @@ import {
     happyAgentProviderHeadersComplete,
     type HappyAgentProviderHeaderRow,
 } from "./HappyAgentProviderConnectionFields";
+import {
+    HappyAgentTunnelEndpointPicker,
+    happyAgentCustomProviderTestStep,
+    happyAgentTunnelEndpointBar,
+    happyAgentTunnelEndpointFind,
+    happyAgentTunnelEndpointStep,
+    type HappyAgentCustomProviderTestView,
+    type HappyAgentTunnelEndpointChoice,
+    type HappyAgentTunnelEndpoints,
+} from "./HappyAgentTunnelEndpointPicker";
 
 /** The wire protocol a team's own provider speaks. */
 export type HappyAgentCustomProviderProtocolId =
@@ -62,7 +74,15 @@ export interface HappyAgentCustomProviderModelValues {
 export interface HappyAgentCustomProviderValues {
     readonly providerId: string;
     readonly name: string;
-    readonly baseUrl: string;
+    /** Null for one that goes through a tunnel, whose address is its endpoint's. */
+    readonly baseUrl: string | null;
+    /** The tunnel endpoint it goes through; absent or null at a public address. */
+    readonly tunnelRoute?:
+        | (HappyAgentTunnelEndpointChoice & {
+              /** The endpoint or its tunnel was removed, or the reader may not see it. */
+              readonly unavailable?: boolean;
+          })
+        | null;
     readonly protocol: HappyAgentCustomProviderProtocolId;
     readonly promptCacheKey: boolean;
     /** Whether GPT image requests may go to the endpoint; absent where it wasn't asked. */
@@ -120,6 +140,17 @@ export interface HappyAgentCustomProviderDialogProps {
      * Editing, an empty key asks with the one the provider has.
      */
     onModelsLoad?: (baseUrl: string, apiKey: string) => void;
+    /** The reader's tunnels; absent where the server's providers can't go through one. */
+    readonly tunnelEndpoints?: HappyAgentTunnelEndpoints;
+    /** Asks for the models behind a tunnel endpoint, with the endpoint's own key. */
+    onTunnelModelsLoad?: (route: HappyAgentTunnelEndpointChoice) => void;
+    /** The list shown is for an address the form no longer names. */
+    onModelsClear?: () => void;
+    /** The request run through the provider saved, shown in place of the form. */
+    readonly test?: HappyAgentCustomProviderTestView;
+    /** Runs one through the provider being edited, as it is saved. */
+    onTest?: () => void;
+    onTestClose?: () => void;
     onSave: (values: HappyAgentCustomProviderValues) => void;
     /**
      * Adds an endpoint that speaks Anthropic Messages as an Anthropic provider
@@ -142,7 +173,12 @@ export interface HappyAgentCustomProviderDialogProps {
  * never read back; editing without one keeps the key the endpoint has.
  */
 export function HappyAgentCustomProviderDialog(props: HappyAgentCustomProviderDialogProps) {
-    const busy = props.saving || props.removing;
+    const adding = props.tunnelEndpoints?.tunnelAdd?.stage;
+    const busy =
+        props.saving ||
+        props.removing ||
+        props.tunnelEndpoints?.endpointAdd?.creating === true ||
+        (adding?.step === "naming" && adding.creating);
     const close = (): void => {
         if (!busy) props.onClose();
     };
@@ -195,6 +231,14 @@ interface ModelDraft {
 }
 
 interface Draft {
+    /** Where the model server is. */
+    readonly where: "public" | "tunnel";
+    /** The tunnel endpoint picked; empty before one is. */
+    readonly secretId: string;
+    /** The API's base path behind it, as typed. */
+    readonly path: string;
+    /** Whether the person picked the protocol, rather than it being the usual one. */
+    readonly protocolChosen: boolean;
     readonly providerId: string;
     /** Whether the ID still follows the name, until the person types their own. */
     readonly providerIdFollows: boolean;
@@ -224,6 +268,9 @@ const FILTER_FROM = 8;
 function askedOf(baseUrl: string, apiKey: string): string {
     return `${baseUrl.trim()}\u0000${apiKey.trim()}`;
 }
+
+/** What Ollama, vLLM and LM Studio all serve their API under. */
+const TUNNEL_PATH = "/v1";
 
 function contextLabel(tokens: number): string {
     const words = t().settingsGeneral.customProvider;
@@ -264,7 +311,12 @@ function draftOf(
             efforts: model.efforts,
         }),
     );
+    const route = values?.tunnelRoute ?? undefined;
     return {
+        where: route ? "tunnel" : "public",
+        secretId: route?.secretId ?? "",
+        path: route?.path ?? TUNNEL_PATH,
+        protocolChosen: values !== undefined,
         providerId: values?.providerId ?? "",
         providerIdFollows: values === undefined,
         name: values?.name ?? "",
@@ -279,7 +331,11 @@ function draftOf(
         confirmingRemove: false,
         // Opening one already asks: an edit with what it stores, a prefill with what it brings.
         ...(values
-            ? { asked: askedOf(values.baseUrl, "") }
+            ? {
+                  asked: route
+                      ? askedOf(route.secretId, route.path)
+                      : askedOf(values.baseUrl ?? "", ""),
+              }
             : prefill
               ? { asked: askedOf(prefill.baseUrl, prefill.apiKey) }
               : {}),
@@ -297,8 +353,13 @@ function valuesOf(
     const name = draft.name.trim();
     if (!name) return words.nameMissing;
     if (!personal && !PROVIDER_ID.test(draft.providerId)) return words.idInvalid;
+    const tunnelled = draft.where === "tunnel";
     const baseUrl = draft.baseUrl.trim();
-    if (!/^https:\/\/\S+$/u.test(baseUrl)) return words.urlInvalid;
+    const path = happyAgentTunnelPathNormalize(draft.path);
+    if (tunnelled) {
+        if (draft.secretId === "") return t().settingsGeneral.tunnelEndpoint.pick;
+        if (path === undefined) return t().settingsGeneral.tunnelEndpoint.pathInvalid;
+    } else if (!/^https:\/\/\S+$/u.test(baseUrl)) return words.urlInvalid;
     if (draft.models.length === 0) return words.modelsMissing;
     if (draft.models.length > LIMIT)
         return words.tooMany({ limit: LIMIT, extra: draft.models.length - LIMIT });
@@ -313,6 +374,9 @@ function valuesOf(
         const contextWindow = window === "" ? null : Number(window);
         if (contextWindow !== null && (!Number.isInteger(contextWindow) || contextWindow <= 0))
             return words.contextInvalid({ id });
+        // Left out, the server takes a size few servers at home run a model with.
+        if (tunnelled && contextWindow === null)
+            return t().settingsGeneral.tunnelEndpoint.contextMissing({ id });
         models.push({
             id,
             name: model.name.trim() || id,
@@ -324,15 +388,16 @@ function valuesOf(
     return {
         providerId: draft.providerId,
         name,
-        baseUrl,
+        baseUrl: tunnelled ? null : baseUrl,
+        tunnelRoute: tunnelled ? { secretId: draft.secretId, path: path ?? "" } : null,
         protocol: draft.protocol,
         promptCacheKey: draft.protocol === "anthropic_messages" ? false : draft.promptCacheKey,
         // Left out for Anthropic Messages, where the server turns it off itself.
-        ...(endpointImages && draft.protocol !== "anthropic_messages"
+        ...(!tunnelled && endpointImages && draft.protocol !== "anthropic_messages"
             ? { supportsImages: draft.supportsImages }
             : {}),
         models,
-        ...(draft.apiKey.trim() ? { apiKey: draft.apiKey.trim() } : {}),
+        ...(!tunnelled && draft.apiKey.trim() ? { apiKey: draft.apiKey.trim() } : {}),
     };
 }
 
@@ -342,6 +407,12 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
     const personal = props.scope === "private";
     const busy = props.saving || props.removing;
     const words = t().settingsGeneral.customProvider;
+    const tunnelWords = t().settingsGeneral.tunnelEndpoint;
+    const endpoints = props.tunnelEndpoints;
+    const tunnelled = draft.where === "tunnel";
+    const storedRoute = props.values?.tunnelRoute ?? undefined;
+    /** The key stored goes with the public address stored; a new address needs its own. */
+    const keyStored = editing && storedRoute === undefined;
     /* A custom Anthropic provider: a name, a URL and a key, and no models to list. */
     const anthropic =
         !editing && props.onAnthropicAdd !== undefined && draft.protocol === "anthropic_messages";
@@ -367,22 +438,67 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
             return;
         }
         const values = valuesOf(draft, props.endpointImages === true, personal);
-        if (typeof values === "string") setDraft({ ...draft, invalid: values });
-        else props.onSave(values);
+        const refused = typeof values === "string" ? values : endpointRefused();
+        if (refused !== undefined) setDraft({ ...draft, invalid: refused });
+        else if (typeof values !== "string")
+            props.onSave({ ...values, providerId: props.providerId ?? values.providerId });
+    };
+    /** Why the endpoint picked can't be saved, as far as the list read says. */
+    const endpointRefused = (): string | undefined => {
+        if (!tunnelled || !endpoints || endpoints.loading || endpoints.error) return undefined;
+        const picked = happyAgentTunnelEndpointFind(endpoints.tunnels, draft.secretId);
+        if (!picked) return tunnelWords.pick;
+        switch (happyAgentTunnelEndpointBar(picked.tunnel, picked.route, !personal)) {
+            case "models":
+                return tunnelWords.modelsOffPicked;
+            case "personal":
+                return tunnelWords.personalOnly;
+            case "use":
+                return tunnelWords.cannotUse;
+            case undefined:
+                return undefined;
+        }
     };
     const message = draft.invalid ?? props.error;
     /* The list can be asked for once the endpoint is named and, for a new
        provider, its key is typed; editing, the stored key stands in. */
-    const listable =
-        props.onModelsLoad !== undefined &&
-        /^https:\/\/\S+$/u.test(draft.baseUrl.trim()) &&
-        (editing || draft.apiKey.trim() !== "");
+    const path = happyAgentTunnelPathNormalize(draft.path);
+    const listable = tunnelled
+        ? props.onTunnelModelsLoad !== undefined && draft.secretId !== "" && path !== undefined
+        : props.onModelsLoad !== undefined &&
+          /^https:\/\/\S+$/u.test(draft.baseUrl.trim()) &&
+          (keyStored || draft.apiKey.trim() !== "");
     const listing = props.endpointModels;
-    const asked = askedOf(draft.baseUrl, draft.apiKey);
+    const asked = tunnelled
+        ? askedOf(draft.secretId, path ?? draft.path)
+        : askedOf(draft.baseUrl, draft.apiKey);
     const modelsLoad = (): void => {
         if (!listable || busy || listing?.status === "loading") return;
         setDraft({ ...draft, asked });
-        props.onModelsLoad?.(draft.baseUrl.trim(), draft.apiKey.trim());
+        if (tunnelled) props.onTunnelModelsLoad?.({ secretId: draft.secretId, path: path ?? "" });
+        else props.onModelsLoad?.(draft.baseUrl.trim(), draft.apiKey.trim());
+    };
+    /** Goes through this endpoint from now on, and asks it for its models at once. */
+    const endpointPick = (secretId: string, typedPath: string): void => {
+        const next = happyAgentTunnelPathNormalize(typedPath);
+        setDraft(({ invalid: _cleared, ...current }) => ({
+            ...current,
+            secretId,
+            path: typedPath,
+            ...(next === undefined ? {} : { asked: askedOf(secretId, next) }),
+        }));
+        if (next !== undefined) props.onTunnelModelsLoad?.({ secretId, path: next });
+    };
+    const whereChange = (where: Draft["where"]): void => {
+        if (where === draft.where) return;
+        const { asked: _asked, invalid: _cleared, ...rest } = draft;
+        // Servers at home speak Chat Completions, and none is offered as Anthropic's.
+        const protocol =
+            where === "tunnel" && (!draft.protocolChosen || draft.protocol === "anthropic_messages")
+                ? "openai_chat"
+                : draft.protocol;
+        setDraft({ ...rest, where, protocol });
+        props.onModelsClear?.();
     };
     /** Asks once both are complete and the person leaves either field with something new. */
     const modelsLoadOnBlur = (): void => {
@@ -419,13 +535,16 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
     const full = draft.models.filter((model) => !modelBlank(model)).length >= LIMIT;
     const protocolOffered = (protocol: HappyAgentCustomProviderProtocolId): boolean =>
         OFFERED.has(protocol) ||
-        (protocol === "anthropic_messages" && !editing && props.onAnthropicAdd !== undefined);
+        (!tunnelled &&
+            protocol === "anthropic_messages" &&
+            !editing &&
+            props.onAnthropicAdd !== undefined);
     const protocolOptions = (
         Object.keys(
             HAPPY_AGENT_CUSTOM_PROVIDER_PROTOCOL_LABELS,
         ) as HappyAgentCustomProviderProtocolId[]
     )
-        .filter((protocol) => !personal || protocolOffered(protocol))
+        .filter((protocol) => (!personal && !tunnelled) || protocolOffered(protocol))
         .map((protocol) => ({
             value: protocol,
             label: protocolOffered(protocol)
@@ -479,6 +598,36 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
             </Button>
         </>
     );
+    const step = props.test
+        ? happyAgentCustomProviderTestStep({
+              test: props.test,
+              name: props.values?.name ?? draft.name.trim(),
+              model: props.values?.models[0]?.id ?? "",
+              onTest: () => props.onTest?.(),
+              onBack: () => props.onTestClose?.(),
+              onClose: props.onClose,
+          })
+        : tunnelled && endpoints
+          ? happyAgentTunnelEndpointStep(endpoints, !personal, (choice) =>
+                // A path typed with the address is the API's; without one the usual stays.
+                endpointPick(choice.secretId, choice.path || draft.path),
+            )
+          : undefined;
+    if (step) return <Modal {...step} frame="anchored" onClose={props.onClose} size="large" />;
+    // The ID is left out: a personal provider's comes from the server, never the form.
+    const savedForm = (form: Draft): string => {
+        const values = valuesOf(form, props.endpointImages === true, personal);
+        return JSON.stringify(
+            typeof values === "string" ? values : { ...values, providerId: undefined },
+        );
+    };
+    /** The test runs what is saved, so what is typed since has to be saved first. */
+    const unsaved = savedForm(draft) !== savedForm(draftOf(props.values, undefined));
+    const contextUnstated =
+        tunnelled &&
+        (listing?.status === "failed" ||
+            (listing?.status === "loaded" &&
+                listed.some((model) => model.contextWindow === undefined)));
     return (
         <Modal
             footer={footer}
@@ -505,15 +654,38 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                         {message}
                     </Banner>
                 ) : null}
+                {endpoints ? (
+                    <Box className="happy-agent-custom-provider__where">
+                        <SegmentedControl
+                            aria-label={tunnelWords.where}
+                            disabled={busy}
+                            onChange={(value) =>
+                                whereChange(value === "tunnel" ? "tunnel" : "public")
+                            }
+                            segments={[
+                                { value: "public", label: tunnelWords.publicAddress },
+                                { value: "tunnel", label: tunnelWords.throughTunnel },
+                            ]}
+                            size="small"
+                            value={draft.where}
+                        />
+                        {tunnelled ? (
+                            <span className="happy-agent-custom-provider__models-note">
+                                {tunnelWords.throughHint}
+                                {keyStored ? ` ${tunnelWords.keyDeleted}` : ""}
+                            </span>
+                        ) : null}
+                    </Box>
+                ) : null}
                 <Box className="happy-agent-custom-provider__pair">
                     <TextField
-                        autoFocus={!editing}
+                        autoFocus={!editing && draft.name === ""}
                         disabled={busy}
                         fullWidth
                         label={t().common.word.name}
                         onValueChange={(name) =>
                             update(
-                                !personal && draft.providerIdFollows
+                                !personal && !editing && draft.providerIdFollows
                                     ? { name, providerId: providerIdFrom(name) }
                                     : { name },
                             )
@@ -535,30 +707,60 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                         />
                     )}
                 </Box>
-                <TextField
-                    disabled={busy}
-                    fullWidth
-                    hint={words.urlHint}
-                    label={words.baseUrl}
-                    onBlur={modelsLoadOnBlur}
-                    onValueChange={(baseUrl) => update({ baseUrl })}
-                    // eslint-disable-next-line happy-i18n/no-raw-text -- an example URL, the same in every language.
-                    placeholder="https://llm.example.com/v1"
-                    value={draft.baseUrl}
-                />
-                <TextField
-                    autoComplete="off"
-                    disabled={busy}
-                    fullWidth
-                    hint={editing ? words.keyKeepHint : words.keyHint}
-                    label={words.apiKey}
-                    onBlur={modelsLoadOnBlur}
-                    onValueChange={(apiKey) => update({ apiKey })}
-                    // eslint-disable-next-line happy-i18n/no-raw-text -- the shape of an API key, the same in every language.
-                    placeholder={editing ? words.unchanged : "sk-…"}
-                    type="password"
-                    value={draft.apiKey}
-                />
+                {tunnelled ? (
+                    <>
+                        {endpoints ? (
+                            <HappyAgentTunnelEndpointPicker
+                                disabled={busy}
+                                endpoints={endpoints}
+                                onPick={(secretId) => endpointPick(secretId, draft.path)}
+                                secretId={draft.secretId}
+                                team={!personal}
+                                unavailable={
+                                    storedRoute?.unavailable === true &&
+                                    storedRoute.secretId === draft.secretId
+                                }
+                            />
+                        ) : null}
+                        <TextField
+                            disabled={busy}
+                            fullWidth
+                            hint={tunnelWords.pathHint}
+                            label={tunnelWords.path}
+                            onBlur={modelsLoadOnBlur}
+                            onValueChange={(value) => update({ path: value })}
+                            placeholder={TUNNEL_PATH}
+                            value={draft.path}
+                        />
+                    </>
+                ) : (
+                    <>
+                        <TextField
+                            disabled={busy}
+                            fullWidth
+                            hint={words.urlHint}
+                            label={words.baseUrl}
+                            onBlur={modelsLoadOnBlur}
+                            onValueChange={(baseUrl) => update({ baseUrl })}
+                            // eslint-disable-next-line happy-i18n/no-raw-text -- an example URL, the same in every language.
+                            placeholder="https://llm.example.com/v1"
+                            value={draft.baseUrl}
+                        />
+                        <TextField
+                            autoComplete="off"
+                            disabled={busy}
+                            fullWidth
+                            hint={keyStored ? words.keyKeepHint : words.keyHint}
+                            label={words.apiKey}
+                            onBlur={modelsLoadOnBlur}
+                            onValueChange={(apiKey) => update({ apiKey })}
+                            // eslint-disable-next-line happy-i18n/no-raw-text -- the shape of an API key, the same in every language.
+                            placeholder={keyStored ? words.unchanged : "sk-…"}
+                            type="password"
+                            value={draft.apiKey}
+                        />
+                    </>
+                )}
                 <Select
                     disabled={busy}
                     fullWidth
@@ -571,7 +773,10 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                     }
                     label={words.protocol}
                     onValueChange={(protocol) =>
-                        update({ protocol: protocol as HappyAgentCustomProviderProtocolId })
+                        update({
+                            protocol: protocol as HappyAgentCustomProviderProtocolId,
+                            protocolChosen: true,
+                        })
                     }
                     options={protocolOptions}
                     value={draft.protocol}
@@ -591,7 +796,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                         onChange={(promptCacheKey) => update({ promptCacheKey })}
                     />
                 )}
-                {props.endpointImages && draft.protocol !== "anthropic_messages" ? (
+                {!tunnelled && props.endpointImages && draft.protocol !== "anthropic_messages" ? (
                     <HappyAgentProviderSupportsImages
                         checked={draft.supportsImages}
                         disabled={busy}
@@ -609,7 +814,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                                     {words.modelsNote}
                                 </span>
                             </Box>
-                            {props.onModelsLoad ? (
+                            {(tunnelled ? props.onTunnelModelsLoad : props.onModelsLoad) ? (
                                 <Button
                                     disabled={
                                         !listable ||
@@ -714,6 +919,11 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                                     </span>
                                 ) : null}
                             </Box>
+                        ) : null}
+                        {contextUnstated ? (
+                            <span className="happy-agent-custom-provider__models-note">
+                                {tunnelWords.contextNote}
+                            </span>
                         ) : null}
                         <Box
                             className="happy-agent-custom-provider__table"
@@ -848,6 +1058,26 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                         </Box>
                     </Box>
                 )}
+                {storedRoute && props.onTest ? (
+                    <Box className="happy-agent-custom-provider__test">
+                        <Button
+                            disabled={busy || unsaved}
+                            icon="play"
+                            onClick={props.onTest}
+                            size="small"
+                            variant="secondary"
+                        >
+                            {tunnelWords.testConnection}
+                        </Button>
+                        <span className="happy-agent-custom-provider__models-note">
+                            {unsaved
+                                ? tunnelWords.testUnsaved
+                                : tunnelWords.testHint({
+                                      model: props.values?.models[0]?.id ?? "",
+                                  })}
+                        </span>
+                    </Box>
+                ) : null}
             </Box>
         </Modal>
     );

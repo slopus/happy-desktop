@@ -895,6 +895,14 @@ export default translation<"ru", typeof en>()({
         revokedOrHidden: "{name}: доступ отозван или больше не показывается вам.",
         alreadyRevoked: "{name}: доступ уже отозван или больше не показывается вам.",
         alreadyRemoved: "{name}: уже удалено.",
+        endpointNameEmpty: "Укажите название эндпоинта.",
+        addressFormat:
+            "Введите адрес так, как его видит машина туннеля, например http://127.0.0.1:11434.",
+        keyShort:
+            "Ключи короче 16 символов использовать нельзя: Happy не сможет надёжно удалять их из ответов.",
+        keyCharacters: "Ключ может содержать до 4096 печатных символов ASCII, кроме [ и ].",
+        noEndpoint: "Сервер не сообщил, какой эндпоинт добавлен.",
+        endpointChanged: "За это время эндпоинт изменился. Попробуйте ещё раз.",
     },
     configChanges: {
         effortNone: "Нет",
@@ -1158,6 +1166,7 @@ export default translation<"ru", typeof en>()({
         noModelList: "Сервер не вернул список моделей.",
         serverAnswered: "Ответ сервера: {status}.",
         noDeviceList: "Сервер не вернул список устройств.",
+        customTestFailed: "Сервер моделей не ответил на проверочный запрос.",
     },
     serviceTier: {
         fast: "Быстрый",

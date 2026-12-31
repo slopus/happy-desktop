@@ -642,6 +642,69 @@ export default translation<"ca", typeof en>()({
         thisModel: "aquest model",
         addModel: "Afegeix un model",
     },
+    tunnelEndpoint: {
+        where: "On és el servidor de models",
+        publicAddress: "Adreça pública",
+        throughTunnel: "A través d'un túnel",
+        throughHint:
+            "Per a un servidor en una xarxa privada, com Ollama, vLLM o LM Studio. Happy hi arriba a través d'un túnel que s'executa dins d'aquella xarxa.",
+        keyDeleted:
+            "En desar s'elimina la clau de l'adreça pública. La clau d'aquest servidor pertany al seu punt d'accés.",
+        endpoint: "Punt d'accés",
+        noEndpoints: "Encara no hi ha punts d'accés",
+        addEndpoint: "Afegeix un punt d'accés",
+        modelsOff: "Els models no el poden fer servir.",
+        modelsOffManaged: "Els models no el poden fer servir. Qui el gestiona els pot permetre.",
+        personalOnly: "És personal, de manera que un proveïdor de l'equip no el pot fer servir.",
+        teamOnlyNote:
+            "Un proveïdor de l'equip necessita un punt d'accés de l'equip. Els personals no es poden triar, perquè ningú no comparteixi la seva màquina per accident.",
+        cannotUse: "No el pots fer servir.",
+        noTunnelsAdd:
+            "Un túnel és un petit programa, happy-tunnel, que s'executa dins de la teva xarxa i la connecta amb aquest servidor. Afegeix-ne un a la màquina del servidor de models o en una que hi arribi.",
+        noTunnelsAsk:
+            "Un túnel connecta una xarxa privada amb aquest servidor. Demana a algú que gestioni els túnels d'aquest servidor que n'afegeixi un.",
+        addEndpointTitle: "Afegeix un punt d'accés a {tunnel}",
+        address: "Adreça",
+        addressHint:
+            "On la màquina del túnel troba el servidor de models. Ollama sol fer servir el port 11434, vLLM el 8000 i LM Studio el 1234.",
+        unclearTitle: "Pot ser que el túnel no permeti aquesta adreça",
+        unclear:
+            "La seva màquina permet {rules}. Tot i així pots afegir el punt d'accés. Si la prova es rebutja, afegeix l'adreça a les regles d'aquella màquina.",
+        unclearNoRules:
+            "La seva màquina no ha informat de què permet. Tot i així pots afegir el punt d'accés, i la prova dirà si es rebutja.",
+        keyHint:
+            "Opcional; s'envia com a testimoni bearer. Com a mínim 16 caràcters: Happy no podria treure de les respostes una clau més curta de manera segura.",
+        ownerMe: "Només tu pots fer servir aquest punt d'accés, i només per a models.",
+        ownerTeam: "Aquest punt d'accés és de l'equip i només el poden fer servir els models.",
+        waiting: "S'està esperant que el túnel es connecti…",
+        joined: "Connexió establerta: {name}.",
+        path: "Camí de l'API",
+        pathHint: "El que segueix l'adreça. Ollama, vLLM i LM Studio fan servir /v1.",
+        pathInvalid:
+            "El camí de l'API no pot contenir ?, #, %, // ni trams formats només per punts.",
+        pick: "Tria el punt d'accés darrere del qual hi ha el servidor de models.",
+        unavailableTitle: "Punt d'accés no disponible",
+        unavailable:
+            "El punt d'accés o el seu túnel s'ha eliminat, o ja no el pots fer servir. Tria'n un altre.",
+        modelsOffTitle: "Els models no poden fer servir aquest punt d'accés",
+        modelsOffPicked:
+            "El proveïdor no pot respondre fins que es permetin els models o es triï un altre punt d'accés.",
+        contextNote:
+            "El servidor no indica quant context admeten aquests models. Introdueix el valor amb què els executa: si és massa gran, les converses llargues fallen.",
+        contextMissing: "Introdueix la finestra de context de {id} en tokens.",
+        testConnection: "Prova la connexió",
+        testHint: "Envia una petició curta a {model}.",
+        testUnsaved: "Desa els canvis per provar-los.",
+        testing: "S'està provant la connexió…",
+        testingNote:
+            "{name}: s'ha desat. Happy està enviant una petició curta a {model}, que pot trigar fins a 90 segons mentre el servidor carrega el model.",
+        passed: "Connexió correcta",
+        passedNote: "{model} ha respost.",
+        failed: "La prova ha fallat",
+        failedNote:
+            "{name}: s'ha desat. Pots tornar enrere per canviar-lo o tornar-lo a provar més tard.",
+        backToProvider: "Torna al proveïdor",
+    },
     providerAdd: {
         awsKeys: "Claus d'accés d'AWS",
         awsKeysDetail: "Un ID de clau d'accés i el seu secret",

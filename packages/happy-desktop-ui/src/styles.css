@@ -185,6 +185,7 @@
 @import "./styles/happy-agent-secret-settings.css";
 @import "./styles/happy-agent-cluster-secret-settings.css";
 @import "./styles/happy-agent-tunnels-settings.css";
+@import "./styles/happy-agent-tunnel-picker.css";
 @import "./styles/happy-agent-devices-settings.css";
 @import "./styles/happy-agent-teams-settings.css";
 @import "./styles/happy-agent-skills-settings.css";

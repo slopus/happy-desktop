@@ -1185,6 +1185,8 @@ export interface AppHappyAgentSetup {
     readonly payments?: () => import("happy-desktop-state").HappyAgentPaymentsStore | undefined;
     /** The team's own providers, which onboarding's AI step adds a custom one to. */
     readonly providers?: () => import("happy-desktop-state").HappyAgentProvidersStore;
+    /** A Happy Cloud server's tunnels, which a custom provider may go through. */
+    readonly tunnels?: () => import("happy-desktop-state").HappyAgentTunnelsStore | undefined;
 }
 
 export interface AppHappyAgentSession {

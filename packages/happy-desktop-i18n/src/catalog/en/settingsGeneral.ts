@@ -607,6 +607,67 @@ export default source({
         thisModel: "this model",
         addModel: "Add model",
     },
+    tunnelEndpoint: {
+        where: "Where the model server is",
+        publicAddress: "Public address",
+        throughTunnel: "Through a tunnel",
+        throughHint:
+            "For a server on a private network, such as Ollama, vLLM or LM Studio. Happy reaches it through a tunnel running inside that network.",
+        keyDeleted:
+            "Saving deletes the key stored for the public address. A key for this server belongs to its endpoint.",
+        endpoint: "Endpoint",
+        noEndpoints: "No endpoints yet",
+        addEndpoint: "Add endpoint",
+        modelsOff: "Models may not use it.",
+        modelsOffManaged: "Models may not use it. Whoever manages it can allow them.",
+        personalOnly: "Personal, so a team provider can't use it.",
+        teamOnlyNote:
+            "A team provider needs a team endpoint. Personal ones can't be picked, so nobody shares their own machine by accident.",
+        cannotUse: "You can't use it.",
+        noTunnelsAdd:
+            "A tunnel is a small program, happy-tunnel, that runs inside your network and connects it to this server. Add one on the machine with the model server, or on one that reaches it.",
+        noTunnelsAsk:
+            "A tunnel connects a private network to this server. Ask someone who manages this server's tunnels to add one.",
+        addEndpointTitle: "Add an endpoint to {tunnel}",
+        address: "Address",
+        addressHint:
+            "Where the tunnel's machine reaches the model server. Ollama usually listens on port 11434, vLLM on 8000 and LM Studio on 1234.",
+        unclearTitle: "The tunnel may not allow this address",
+        unclear:
+            "Its machine allows {rules}. You can still add the endpoint. If the test is refused, add the address to the rules on that machine.",
+        unclearNoRules:
+            "Its machine hasn't reported what it allows. You can still add the endpoint, and the test says if it is refused.",
+        keyHint:
+            "Optional, and sent as a bearer token. At least 16 characters: Happy could not safely remove a shorter key from replies.",
+        ownerMe: "Only you can use this endpoint, and only for models.",
+        ownerTeam: "This endpoint belongs to the team, and only models can use it.",
+        waiting: "Waiting for the tunnel to connect…",
+        joined: "{name} is connected.",
+        path: "API path",
+        pathHint: "What follows the address. Ollama, vLLM and LM Studio use /v1.",
+        pathInvalid: "The API path can't contain ?, #, %, // or dots alone between slashes.",
+        pick: "Pick the endpoint the model server is behind.",
+        unavailableTitle: "Endpoint unavailable",
+        unavailable:
+            "The endpoint or its tunnel was removed, or you can no longer use it. Pick another one.",
+        modelsOffTitle: "Models may not use this endpoint",
+        modelsOffPicked:
+            "The provider can't answer until models are allowed, or another endpoint is picked.",
+        contextNote:
+            "The server doesn't say how much context these models take. Enter what it runs each one with: a number that is too large makes long conversations fail.",
+        contextMissing: "Enter the context window of {id} in tokens.",
+        testConnection: "Test connection",
+        testHint: "Sends one short request to {model}.",
+        testUnsaved: "Save your changes to test them.",
+        testing: "Testing the connection…",
+        testingNote:
+            "{name} is saved. Happy is sending one short request to {model}, which can take up to 90 seconds while the server loads the model.",
+        passed: "Connected",
+        passedNote: "{model} answered.",
+        failed: "The test failed",
+        failedNote: "{name} is saved, so you can go back to change it, or test it again later.",
+        backToProvider: "Back to the provider",
+    },
     providerAdd: {
         awsKeys: "AWS access keys",
         awsKeysDetail: "An access key ID and its secret",

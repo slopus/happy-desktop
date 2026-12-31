@@ -1,4 +1,5 @@
 import { t } from "happy-desktop-i18n";
+import type { ReactNode } from "react";
 import type { HappyAgentPolicy } from "happy-desktop-state";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
@@ -28,6 +29,16 @@ export interface HappyAgentTunnelRouteRow {
     readonly upstream: string;
     /** Whether the proxy adds a header credential. */
     readonly credential: boolean;
+    /** Whose it is; absent where the server doesn't say. */
+    readonly owner?: HappyAgentClusterSecretOwner;
+    /** Whether agents' commands may use it; absent, as `models` is, on a server from before models could. */
+    readonly commands?: boolean;
+    /** Whether custom model providers may go through it. */
+    readonly models?: boolean;
+    /** Whether the reader may change it, such as who uses it. */
+    readonly manage?: boolean;
+    /** Whether the reader may use it. */
+    readonly use?: boolean;
 }
 
 /** One tunnel, as the list shows it. */
@@ -70,9 +81,14 @@ export interface HappyAgentTunnelsSettingsProps {
     /** Opens a route's endpoint secret in Settings › Secrets. */
     onRouteOpen: (secretId: string) => void;
     onRouteRemove: (tunnelId: string, secretId: string) => void;
+    /** The route whose use by models is being changed, or why that was refused. */
+    readonly modelsChange?: { readonly secretId: string; readonly error?: string };
+    /** Lets models use a route, or no longer. */
+    onRouteModelsChange?: (tunnelId: string, secretId: string, models: boolean) => void;
 }
 
-function HappyAgentTunnelStatus(props: { readonly status: HappyAgentTunnelRow["status"] }) {
+/** Whether a tunnel is connected, a dot and its word. */
+export function HappyAgentTunnelStatus(props: { readonly status: HappyAgentTunnelRow["status"] }) {
     return (
         <span className="happy-agent-tunnels__status" data-status={props.status}>
             <span className="happy-agent-tunnels__dot" />
@@ -85,11 +101,25 @@ function HappyAgentTunnelRoute(props: {
     readonly tunnelId: string;
     readonly route: HappyAgentTunnelRouteRow;
     readonly removable: boolean;
+    readonly modelsSaving: boolean;
     onOpen: (secretId: string) => void;
     onRemove: (tunnelId: string, secretId: string) => void;
+    onModelsChange?: ((tunnelId: string, secretId: string, models: boolean) => void) | undefined;
 }) {
     const words = t().settingsAccess.tunnels;
     const route = props.route;
+    const credential = route.credential
+        ? words.routeWithCredential({ name: route.name })
+        : words.routeNoCredential({ name: route.name });
+    const used =
+        route.models === undefined
+            ? undefined
+            : route.models
+              ? words.usedBy({ used: route.commands ? "both" : "models" })
+              : words.usedBy({ used: "commands" });
+    // A route only models use has no other use to fall back to: it is removed instead.
+    const changeable =
+        route.models !== undefined && route.manage === true && !(route.models && !route.commands);
     return (
         <Box className="happy-agent-tunnels__route" data-happy-desktop-ui="tunnel-route">
             <span className="happy-agent-tunnels__text">
@@ -109,12 +139,22 @@ function HappyAgentTunnelRoute(props: {
                     </code>
                 </span>
                 <span className="happy-agent-tunnels__meta">
-                    {route.credential
-                        ? words.routeWithCredential({ name: route.name })
-                        : words.routeNoCredential({ name: route.name })}
+                    {[credential, used].filter(Boolean).join(" · ")}
                 </span>
             </span>
             <span className="happy-agent-tunnels__row-actions">
+                {changeable && props.onModelsChange ? (
+                    <Button
+                        loading={props.modelsSaving}
+                        onClick={() =>
+                            props.onModelsChange?.(props.tunnelId, route.secretId, !route.models)
+                        }
+                        size="small"
+                        variant="ghost"
+                    >
+                        {route.models ? words.stopModels : words.allowModels}
+                    </Button>
+                ) : null}
                 <Button onClick={() => props.onOpen(route.secretId)} size="small" variant="ghost">
                     {words.secret}
                 </Button>
@@ -140,6 +180,9 @@ function HappyAgentTunnelCard(props: {
     onRouteAdd: (tunnelId: string) => void;
     onRouteOpen: (secretId: string) => void;
     onRouteRemove: (tunnelId: string, secretId: string) => void;
+    /** The route whose use by models is being changed. */
+    readonly modelsSaving: string | undefined;
+    onRouteModelsChange: HappyAgentTunnelsSettingsProps["onRouteModelsChange"];
 }) {
     const words = t().settingsAccess.tunnels;
     const tunnel = props.tunnel;
@@ -201,6 +244,8 @@ function HappyAgentTunnelCard(props: {
                     tunnel.routes.map((route) => (
                         <HappyAgentTunnelRoute
                             key={route.secretId}
+                            modelsSaving={props.modelsSaving === route.secretId}
+                            onModelsChange={props.onRouteModelsChange}
                             onOpen={props.onRouteOpen}
                             onRemove={props.onRouteRemove}
                             removable={tunnel.manage}
@@ -269,11 +314,22 @@ export function HappyAgentTunnelsSettings(props: HappyAgentTunnelsSettingsProps)
     return (
         <>
             {props.actionNotice ? <Banner tone="info">{props.actionNotice}</Banner> : null}
+            {props.modelsChange?.error ? (
+                <Banner title={words.modelsNotChanged} tone="danger">
+                    {props.modelsChange.error}
+                </Banner>
+            ) : null}
             <HappyAgentSettingsSection description={words.introduction} rows="cards">
                 {props.policies ? <HappyAgentPolicySection policies={props.policies} /> : null}
                 {props.tunnels.map((tunnel) => (
                     <HappyAgentTunnelCard
                         key={tunnel.id}
+                        modelsSaving={
+                            props.modelsChange?.error === undefined
+                                ? props.modelsChange?.secretId
+                                : undefined
+                        }
+                        onRouteModelsChange={props.onRouteModelsChange}
                         onRemove={props.onTunnelRemove}
                         onRename={props.onTunnelRename}
                         onRouteAdd={props.onRouteAdd}
@@ -348,6 +404,72 @@ function HappyAgentTunnelCommand(props: {
     );
 }
 
+/** The add-tunnel steps' content, for its own dialog or a step of another. */
+export function HappyAgentTunnelAddFields(props: {
+    readonly stage: HappyAgentTunnelAddStage;
+    /** Under the join command: what happens once it is run. */
+    readonly after: ReactNode;
+    onNameChange: (value: string) => void;
+    onCreate: () => void;
+}) {
+    const words = t().settingsAccess.tunnels;
+    const stage = props.stage;
+    const busy = stage.step === "naming" && stage.creating;
+    return (
+        <Box className="happy-agent-tunnels__form" data-happy-desktop-ui="tunnel-add">
+            {stage.step === "command" ? (
+                <>
+                    <p className="happy-agent-tunnels__note">
+                        {stage.name === ""
+                            ? words.joinNoteUnnamed({ expires: stage.expires })
+                            : words.joinNote({ name: stage.name, expires: stage.expires })}
+                    </p>
+                    {stage.windowsCommand === null ? (
+                        <HappyAgentTunnelCommand
+                            copyLabel={words.copyJoinCommand}
+                            label={words.command}
+                            text={stage.command}
+                        />
+                    ) : (
+                        <>
+                            <HappyAgentTunnelCommand
+                                copyLabel={words.copyUnixCommand}
+                                label={words.unix}
+                                text={stage.command}
+                            />
+                            <HappyAgentTunnelCommand
+                                copyLabel={words.copyWindowsCommand}
+                                label={words.windows}
+                                text={stage.windowsCommand}
+                            />
+                        </>
+                    )}
+                    {props.after}
+                </>
+            ) : (
+                <>
+                    {stage.error ? (
+                        <Banner tone="danger" title={words.noJoinCommand}>
+                            {stage.error}
+                        </Banner>
+                    ) : null}
+                    <TextField
+                        autoFocus
+                        disabled={busy}
+                        fullWidth
+                        hint={words.nameHint}
+                        label={t().common.word.name}
+                        onSubmit={props.onCreate}
+                        onValueChange={props.onNameChange}
+                        placeholder={words.namePlaceholder}
+                        value={stage.name}
+                    />
+                </>
+            )}
+        </Box>
+    );
+}
+
 /** Adds a tunnel: an optional name, then the command that installs and joins `happy-tunnel`. */
 export function HappyAgentTunnelAddDialog(props: HappyAgentTunnelAddDialogProps) {
     const words = t().settingsAccess.tunnels;
@@ -373,57 +495,12 @@ export function HappyAgentTunnelAddDialog(props: HappyAgentTunnelAddDialogProps)
                 size="medium"
                 title={words.addTitle}
             >
-                <Box className="happy-agent-tunnels__form" data-happy-desktop-ui="tunnel-add">
-                    {stage.step === "command" ? (
-                        <>
-                            <p className="happy-agent-tunnels__note">
-                                {stage.name === ""
-                                    ? words.joinNoteUnnamed({ expires: stage.expires })
-                                    : words.joinNote({ name: stage.name, expires: stage.expires })}
-                            </p>
-                            {stage.windowsCommand === null ? (
-                                <HappyAgentTunnelCommand
-                                    copyLabel={words.copyJoinCommand}
-                                    label={words.command}
-                                    text={stage.command}
-                                />
-                            ) : (
-                                <>
-                                    <HappyAgentTunnelCommand
-                                        copyLabel={words.copyUnixCommand}
-                                        label={words.unix}
-                                        text={stage.command}
-                                    />
-                                    <HappyAgentTunnelCommand
-                                        copyLabel={words.copyWindowsCommand}
-                                        label={words.windows}
-                                        text={stage.windowsCommand}
-                                    />
-                                </>
-                            )}
-                            <p className="happy-agent-tunnels__note">{words.afterJoin}</p>
-                        </>
-                    ) : (
-                        <>
-                            {stage.error ? (
-                                <Banner tone="danger" title={words.noJoinCommand}>
-                                    {stage.error}
-                                </Banner>
-                            ) : null}
-                            <TextField
-                                autoFocus
-                                disabled={busy}
-                                fullWidth
-                                hint={words.nameHint}
-                                label={t().common.word.name}
-                                onSubmit={props.onCreate}
-                                onValueChange={props.onNameChange}
-                                placeholder={words.namePlaceholder}
-                                value={stage.name}
-                            />
-                        </>
-                    )}
-                </Box>
+                <HappyAgentTunnelAddFields
+                    after={<p className="happy-agent-tunnels__note">{words.afterJoin}</p>}
+                    onCreate={props.onCreate}
+                    onNameChange={props.onNameChange}
+                    stage={stage}
+                />
             </Modal>
         </ModalOverlay>
     );

@@ -612,6 +612,67 @@ export default translation<"ja", typeof en>()({
         thisModel: "このモデル",
         addModel: "モデルを追加",
     },
+    tunnelEndpoint: {
+        where: "モデルサーバーの場所",
+        publicAddress: "公開アドレス",
+        throughTunnel: "トンネル経由",
+        throughHint:
+            "Ollama、vLLM、LM Studio など、プライベートネットワーク内のサーバー向けです。Happy はそのネットワーク内で動作するトンネルを通じて接続します。",
+        keyDeleted:
+            "保存すると、公開アドレス用に保存されたキーは削除されます。このサーバーのキーはエンドポイントに属します。",
+        endpoint: "エンドポイント",
+        noEndpoints: "エンドポイントはまだありません",
+        addEndpoint: "エンドポイントを追加",
+        modelsOff: "モデルは使用できません。",
+        modelsOffManaged: "モデルは使用できません。管理者が許可できます。",
+        personalOnly: "個人用のため、チームのプロバイダでは使用できません。",
+        teamOnlyNote:
+            "チームのプロバイダにはチームのエンドポイントが必要です。自分のマシンを誤って共有しないよう、個人用のものは選択できません。",
+        cannotUse: "使用できません。",
+        noTunnelsAdd:
+            "トンネルとは、ネットワーク内で動作してこのサーバーにつなぐ小さなプログラム happy-tunnel です。モデルサーバーのあるマシン、またはそこにアクセスできるマシンに追加してください。",
+        noTunnelsAsk:
+            "トンネルはプライベートネットワークをこのサーバーにつなぎます。このサーバーのトンネルの管理者に追加を依頼してください。",
+        addEndpointTitle: "{tunnel} にエンドポイントを追加",
+        address: "アドレス",
+        addressHint:
+            "トンネルのマシンからモデルサーバーにアクセスするアドレスです。通常、Ollama はポート 11434、vLLM は 8000、LM Studio は 1234 を使用します。",
+        unclearTitle: "トンネルがこのアドレスを許可していない可能性があります",
+        unclear:
+            "このマシンは {rules} を許可しています。エンドポイントは追加できます。テストが拒否された場合は、そのマシンのルールにアドレスを追加してください。",
+        unclearNoRules:
+            "このマシンは許可する内容を報告していません。エンドポイントは追加でき、拒否された場合はテストで確認できます。",
+        keyHint:
+            "任意。Bearer トークンとして送信されます。16文字以上: 短いキーは Happy が応答から安全に取り除けません。",
+        ownerMe: "このエンドポイントを使用できるのは自分だけで、用途はモデルに限られます。",
+        ownerTeam: "このエンドポイントはチームのもので、モデルだけが使用できます。",
+        waiting: "トンネルの接続を待っています…",
+        joined: "{name} が接続されました。",
+        path: "API パス",
+        pathHint: "アドレスに続く部分です。Ollama、vLLM、LM Studio は /v1 を使用します。",
+        pathInvalid: "API パスに ?、#、%、//、およびドットだけの区切りは使用できません。",
+        pick: "モデルサーバーにつながるエンドポイントを選択してください。",
+        unavailableTitle: "エンドポイントを使用できません",
+        unavailable:
+            "エンドポイントまたはそのトンネルが削除されたか、使用できなくなりました。別のものを選択してください。",
+        modelsOffTitle: "モデルはこのエンドポイントを使用できません",
+        modelsOffPicked:
+            "モデルを許可するか別のエンドポイントを選択するまで、プロバイダは応答できません。",
+        contextNote:
+            "サーバーはこれらのモデルのコンテキストの大きさを示していません。サーバーでの実行時の値を入力してください。大きすぎると、長い会話が失敗します。",
+        contextMissing: "{id} のコンテキストウインドウをトークン数で入力してください。",
+        testConnection: "接続をテスト",
+        testHint: "{model} に短いリクエストを1回送信します。",
+        testUnsaved: "テストするには変更を保存してください。",
+        testing: "接続をテストしています…",
+        testingNote:
+            "{name} を保存しました。Happy が {model} に短いリクエストを送信しています。サーバーがモデルを読み込む間、最大90秒かかることがあります。",
+        passed: "接続できました",
+        passedNote: "{model} が応答しました。",
+        failed: "テストに失敗しました",
+        failedNote: "{name} は保存されています。戻って変更するか、後でもう一度テストできます。",
+        backToProvider: "プロバイダに戻る",
+    },
     providerAdd: {
         awsKeys: "AWS アクセスキー",
         awsKeysDetail: "アクセスキー ID とそのシークレット",

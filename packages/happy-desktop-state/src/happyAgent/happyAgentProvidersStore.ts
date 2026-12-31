@@ -8,7 +8,9 @@ import {
     type HappyAgentCustomProviderDefinition,
     type HappyAgentCustomProviderInput,
     type HappyAgentCustomProviderListedModel,
+    type HappyAgentCustomProviderModelsQuery,
     type HappyAgentCustomProvider,
+    type HappyAgentCustomProviderTunnelRouteInput,
     type HappyAgentProviderCredentialInput,
     type HappyAgentProviderCredentials,
     type HappyAgentProviderCredentialsApi,
@@ -56,7 +58,20 @@ export interface HappyAgentCustomProviderEditor {
      * typed for a vendor's API key. Held in memory only, until it closes.
      */
     readonly prefill?: HappyAgentCustomProviderPrefill;
+    /**
+     * The request run through the saved provider, which the dialog shows in
+     * place of the form until it is closed.
+     */
+    readonly test?: HappyAgentCustomProviderTest;
 }
+
+/** One request through the open dialog's saved provider. */
+export type HappyAgentCustomProviderTest =
+    /** It may take 90 seconds, while the server loads the model. */
+    | { readonly status: "testing" }
+    /** `modelId` is the server's own name for the model that answered. */
+    | { readonly status: "passed"; readonly modelId: string | null }
+    | { readonly status: "failed"; readonly message: string };
 
 /** What a new provider's form starts with. */
 export interface HappyAgentCustomProviderPrefill {
@@ -86,6 +101,8 @@ export interface HappyAgentProvidersSnapshot {
     /** Why the last enablement change was refused. Cleared by the next attempt. */
     readonly saveError?: UserError;
     readonly customScopes: Readonly<Record<HappyAgentCloudScope, boolean>>;
+    /** Whether this server's custom providers may go through a Happy tunnel. */
+    readonly tunnelProviders: boolean;
     readonly customProviderEditor?: HappyAgentCustomProviderEditor;
     /** The account whose details are open, by id. */
     readonly providerDetail?: { readonly providerId: string };
@@ -137,7 +154,10 @@ export interface HappyAgentProvidersStore {
     /** Opens the dialog for a custom provider and reads what it stores. */
     customProviderEditOpen(providerId: string): void;
     customProviderEditorClose(): void;
-    /** Creates or replaces the provider; the dialog closes once the server accepts. */
+    /**
+     * Creates or replaces the provider. The dialog closes once the server
+     * accepts; one that goes through a tunnel stays open on its test.
+     */
     customProviderSave(providerId: string, input: HappyAgentCustomProviderInput): void;
     /** Removes the provider being edited; the dialog closes once the server accepts. */
     customProviderRemove(providerId: string): void;
@@ -147,6 +167,14 @@ export interface HappyAgentProvidersStore {
      * replaces an older one.
      */
     customProviderModelsLoad(baseUrl: string, apiKey: string): void;
+    /** The same through a tunnel endpoint, whose own key it is asked with. */
+    customProviderTunnelModelsLoad(route: HappyAgentCustomProviderTunnelRouteInput): void;
+    /** Forgets the model list read for an endpoint the form no longer names. */
+    customProviderModelsClear(): void;
+    /** Sends one request through the provider being edited, as it is saved. */
+    customProviderTest(): void;
+    /** Goes back from the test to the form; an answer still out is not shown. */
+    customProviderTestClose(): void;
     [Symbol.dispose](): void;
 }
 
@@ -166,6 +194,7 @@ const EMPTY: HappyAgentProvidersSnapshot = {
     providers: [],
     loading: true,
     customScopes: { team: false, private: false },
+    tunnelProviders: false,
 };
 
 /**
@@ -174,6 +203,12 @@ const EMPTY: HappyAgentProvidersSnapshot = {
  * stops the moment nobody is.
  */
 const PROVIDERS_POLL_INTERVAL_MS = 4_000;
+
+/** A model as its server names it, from the `provider/model` ID a check answers with. */
+function modelNameOf(providerId: string, modelId: string | null): string | null {
+    const prefix = `${providerId}/`;
+    return modelId?.startsWith(prefix) ? modelId.slice(prefix.length) : modelId;
+}
 
 export function happyAgentProvidersStoreCreate(
     deps: HappyAgentProvidersStoreDeps,
@@ -244,7 +279,15 @@ export function happyAgentProvidersStoreCreate(
         const current = store.getState();
         const providers = referencesPreserve(current.providers, catalog.providers.map(entryOf));
         const { error: _cleared, ...rest } = current;
-        store.setState({ ...rest, providers, loading: false }, true);
+        store.setState(
+            {
+                ...rest,
+                providers,
+                loading: false,
+                tunnelProviders: config.tunnelProviders === true,
+            },
+            true,
+        );
         deps.catalogChanged?.(catalog);
     };
 
@@ -375,6 +418,8 @@ export function happyAgentProvidersStoreCreate(
         api: HappyAgentProviderCredentialsApi,
         scope: HappyAgentCloudScope,
         providerId: string,
+        /** Told how it went, unless a newer check took over. */
+        settled: (test: HappyAgentCustomProviderTest) => void = () => undefined,
     ) => {
         const checkSet = (check: HappyAgentCustomProviderCheck) => {
             const checks = new Map(store.getState().customProviderChecks);
@@ -385,13 +430,24 @@ export function happyAgentProvidersStoreCreate(
         customCheckAttempts.set(providerId, attempt);
         checkSet("checking");
         void api.customProviderVerify(scope, providerId).then(
-            (passed) => {
+            (answer) => {
                 if (disposed || customCheckAttempts.get(providerId) !== attempt) return;
-                checkSet(passed ? "passed" : "failed");
+                checkSet(answer.passed ? "passed" : "failed");
+                settled(
+                    answer.passed
+                        ? { status: "passed", modelId: modelNameOf(providerId, answer.modelId) }
+                        : {
+                              status: "failed",
+                              message:
+                                  answer.message ??
+                                  t().desktop.providerCredentials.customTestFailed,
+                          },
+                );
             },
-            () => {
+            (error: unknown) => {
                 if (disposed || customCheckAttempts.get(providerId) !== attempt) return;
                 checkSet("failed");
+                settled({ status: "failed", message: happyAgentUserError(error).message });
             },
         );
     };
@@ -418,12 +474,27 @@ export function happyAgentProvidersStoreCreate(
         return { ...rest, ...change };
     };
 
+    /** Tests the provider the open dialog has saved, and shows how it goes there. */
+    const editorTest = (
+        api: HappyAgentProviderCredentialsApi,
+        scope: HappyAgentCloudScope,
+        providerId: string,
+    ): void => {
+        const testing: HappyAgentCustomProviderTest = { status: "testing" };
+        editorUpdate(providerId, (editor) => editorClean(editor, { test: testing }));
+        customProviderCheck(api, scope, providerId, (test) =>
+            // Gone back to the form, or closed: only the list says how it went.
+            editorUpdate(providerId, (editor) =>
+                editor.test === testing ? { ...editor, test } : editor,
+            ),
+        );
+    };
+
     /** Reads the open dialog's model list; a newer read wins. */
     let modelsAttempt = 0;
     const modelsLoad = (
         providerId: string | undefined,
-        baseUrl: string | undefined,
-        apiKey: string,
+        query: HappyAgentCustomProviderModelsQuery,
     ): void => {
         const api = deps.credentials;
         const editor = store.getState().customProviderEditor;
@@ -434,28 +505,29 @@ export function happyAgentProvidersStoreCreate(
             editorUpdate(providerId, (editor) => ({ ...editor, modelList }));
         };
         settled({ status: "loading" });
+        void api.customProviderModelsRead(editor.scope, query).then(
+            (answer) =>
+                settled(
+                    answer.ok
+                        ? { status: "loaded", models: answer.models }
+                        : { status: "failed", message: answer.message },
+                ),
+            (error: unknown) =>
+                settled({ status: "failed", message: happyAgentUserError(error).message }),
+        );
+    };
+    /** Asks a public endpoint with the key typed, or the one a saved provider has. */
+    const publicQuery = (
+        providerId: string | undefined,
+        baseUrl: string,
+        apiKey: string,
+    ): HappyAgentCustomProviderModelsQuery => {
         const key = apiKey.trim();
-        void api
-            .customProviderModelsRead(
-                editor.scope,
-                providerId === undefined
-                    ? { baseUrl: baseUrl ?? "", ...(key ? { apiKey: key } : {}) }
-                    : {
-                          providerId,
-                          ...(baseUrl === undefined ? {} : { baseUrl }),
-                          ...(key ? { apiKey: key } : {}),
-                      },
-            )
-            .then(
-                (answer) =>
-                    settled(
-                        answer.ok
-                            ? { status: "loaded", models: answer.models }
-                            : { status: "failed", message: answer.message },
-                    ),
-                (error: unknown) =>
-                    settled({ status: "failed", message: happyAgentUserError(error).message }),
-            );
+        return {
+            ...(providerId === undefined ? {} : { providerId }),
+            baseUrl: baseUrl.trim(),
+            ...(key ? { apiKey: key } : {}),
+        };
     };
 
     return {
@@ -568,7 +640,8 @@ export function happyAgentProvidersStoreCreate(
                 },
                 false,
             );
-            if (prefill) modelsLoad(undefined, prefill.baseUrl.trim(), prefill.apiKey);
+            if (prefill)
+                modelsLoad(undefined, publicQuery(undefined, prefill.baseUrl, prefill.apiKey));
         },
         customProviderEditOpen(providerId) {
             const api = deps.credentials;
@@ -599,9 +672,14 @@ export function happyAgentProvidersStoreCreate(
                     editorUpdate(providerId, (editor) =>
                         editorClean(editor, { definition, loading: false }),
                     );
-                    // Its stored endpoint and key say what it serves, to pick more from.
-                    if (store.getState().customProviderEditor?.providerId === providerId)
-                        modelsLoad(providerId, undefined, "");
+                    // Its stored endpoint and key say what it serves, to pick more from; a
+                    // tunnel endpoint that can't be used now has nothing to say.
+                    if (
+                        store.getState().customProviderEditor?.providerId === providerId &&
+                        (definition.tunnelRoute === null ||
+                            definition.tunnelRoute.status === "ready")
+                    )
+                        modelsLoad(providerId, { providerId });
                 },
                 (error: unknown) =>
                     editorUpdate(providerId, (editor) => ({
@@ -630,18 +708,27 @@ export function happyAgentProvidersStoreCreate(
                 return;
             if (
                 editor.scope === "private" &&
-                (input.protocol === "anthropic_messages" || input.supportsImages !== undefined)
+                (input.protocol === "anthropic_messages" ||
+                    ("baseUrl" in input && input.supportsImages !== undefined))
             )
                 return;
             const id = editor.providerId ?? editor.privateId ?? providerId;
             const key = editor.providerId;
             editorUpdate(key, (current) => editorClean(current, { saving: true }));
             void api.customProviderSave(editor.scope, id, input).then(
-                () => {
-                    editorUpdate(key, () => undefined);
+                (definition) => {
+                    const tested = definition.tunnelRoute !== null;
+                    // Saved, the new provider's form goes on as its edit, so a test that
+                    // fails is fixed where it was typed.
+                    editorUpdate(key, (current) =>
+                        tested
+                            ? editorClean(current, { providerId: id, definition, saving: false })
+                            : undefined,
+                    );
                     if (disposed) return;
                     reread();
-                    customProviderCheck(api, editor.scope, id);
+                    if (tested) editorTest(api, editor.scope, id);
+                    else customProviderCheck(api, editor.scope, id);
                 },
                 (error: unknown) =>
                     editorUpdate(key, (current) => ({
@@ -673,7 +760,33 @@ export function happyAgentProvidersStoreCreate(
         customProviderModelsLoad(baseUrl, apiKey) {
             const editor = store.getState().customProviderEditor;
             if (disposed || !editor || editor.loading || editor.saving || editor.removing) return;
-            modelsLoad(editor.providerId, baseUrl.trim(), apiKey);
+            // The stored key goes with a provider at a public address alone.
+            const stored = editor.definition?.tunnelRoute ? undefined : editor.providerId;
+            modelsLoad(editor.providerId, publicQuery(stored, baseUrl, apiKey));
+        },
+        customProviderTunnelModelsLoad(tunnelRoute) {
+            const editor = store.getState().customProviderEditor;
+            if (disposed || !editor || editor.loading || editor.saving || editor.removing) return;
+            modelsLoad(editor.providerId, { tunnelRoute });
+        },
+        customProviderModelsClear() {
+            const editor = store.getState().customProviderEditor;
+            if (disposed || !editor?.modelList) return;
+            modelsAttempt += 1;
+            editorUpdate(editor.providerId, ({ modelList: _cleared, ...rest }) => rest);
+        },
+        customProviderTest() {
+            const api = deps.credentials;
+            const editor = store.getState().customProviderEditor;
+            if (disposed || !api || !editor?.providerId || !editor.definition) return;
+            if (editor.saving || editor.removing || editor.test?.status === "testing") return;
+            if (!allowed(editor.scope)) return;
+            editorTest(api, editor.scope, editor.providerId);
+        },
+        customProviderTestClose() {
+            const editor = store.getState().customProviderEditor;
+            if (disposed || !editor?.test) return;
+            editorUpdate(editor.providerId, ({ test: _closed, ...rest }) => rest);
         },
         [Symbol.dispose]() {
             if (disposed) return;
@@ -691,6 +804,7 @@ const INERT_SNAPSHOT: HappyAgentProvidersSnapshot = {
     providers: [],
     loading: false,
     customScopes: { team: false, private: false },
+    tunnelProviders: false,
 };
 
 /**
@@ -713,5 +827,9 @@ export const happyAgentProvidersStoreNoop: HappyAgentProvidersStore = {
     customProviderSave: () => undefined,
     customProviderRemove: () => undefined,
     customProviderModelsLoad: () => undefined,
+    customProviderTunnelModelsLoad: () => undefined,
+    customProviderModelsClear: () => undefined,
+    customProviderTest: () => undefined,
+    customProviderTestClose: () => undefined,
     [Symbol.dispose]: () => undefined,
 };

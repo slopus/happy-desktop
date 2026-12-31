@@ -19,7 +19,14 @@ export type HappyAgentClusterSecretOwner = "me" | "team";
  * through a grant or a share.
  */
 export type HappyAgentClusterSecretScope = "global" | "agent";
-export type HappyAgentClusterSecretUse = "egress" | "git" | "ssh" | "mcp" | "environment" | "otp";
+export type HappyAgentClusterSecretUse =
+    | "egress"
+    | "inference"
+    | "git"
+    | "ssh"
+    | "mcp"
+    | "environment"
+    | "otp";
 export type HappyAgentClusterGitOperation = "read" | "write";
 export type HappyAgentClusterGitMethod = "ssh_key" | "password" | "token";
 /** How a 2FA secret's codes are made. */
@@ -118,7 +125,7 @@ export type HappyAgentClusterSecretCreateInput = {
               targets: { host: string; pathPrefixes?: string[] }[];
               algorithm: { kind: "headers"; headers: { name: string; prefix?: string }[] };
           };
-          readonly uses: ("egress" | "mcp")[];
+          readonly uses: ("egress" | "inference" | "mcp")[];
           readonly material: Record<string, string>;
       }
     | {
@@ -377,6 +384,9 @@ export const HAPPY_AGENT_CLUSTER_SECRET_TYPE_TEXT: Record<
 export const HAPPY_AGENT_CLUSTER_SECRET_USE_TEXT: Record<HappyAgentClusterSecretUse, string> = {
     get egress() {
         return t().settingsAccess.secretUse.egress;
+    },
+    get inference() {
+        return t().settingsAccess.secretUse.inference;
     },
     git: "Git",
     ssh: "SSH",

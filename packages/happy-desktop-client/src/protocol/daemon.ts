@@ -616,6 +616,13 @@ export const providerConfigSchema = Type.Object({
     /** Happy Cloud custom endpoints state their ownership and wire protocol. */
     scope: Type.Optional(Type.Union([Type.Literal("private"), Type.Literal("team")])),
     protocol: Type.Optional(Type.String()),
+    /**
+     * The tunnel endpoint a Happy Cloud custom provider goes through: the endpoint secret, and the
+     * API's base path on the model server. Null or absent for any other provider.
+     */
+    tunnelRoute: Type.Optional(
+        Type.Union([Type.Object({ secretId: Type.String(), path: Type.String() }), Type.Null()]),
+    ),
     name: Type.Optional(Type.String({ minLength: 1, maxLength: 256, pattern: "\\S" })),
     /** Whether the account is on and may be routed to. It never includes `hidden`. */
     enabled: Type.Boolean(),
@@ -683,6 +690,8 @@ export type WorkspaceConfig = Static<typeof workspaceConfigSchema>;
 export const daemonConfigSchema = Type.Object({
     /** Only Happy Cloud servers with private endpoint routes advertise this. */
     privateCustomProviders: Type.Optional(Type.Boolean()),
+    /** Only Happy Cloud servers whose custom providers may go through a tunnel advertise this. */
+    tunnelProviders: Type.Optional(Type.Boolean()),
     /** Public endpoint shared by ordinary API and mobile clients. */
     api: Type.Optional(apiConfigSchema),
     /** Installation name and avatar. Absent on older compatible daemons. */

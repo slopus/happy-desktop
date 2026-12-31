@@ -88,6 +88,7 @@ export default translation<"zh-Hant", typeof en>()({
     },
     secretUse: {
         egress: "網路 Proxy",
+        inference: "模型",
         mcp: "MCP 伺服器",
         environment: "環境變數",
         otp: "2FA 驗證碼",
@@ -587,6 +588,14 @@ export default translation<"zh-Hant", typeof en>()({
         ownerTeam: "伺服器",
         ownerMe: "僅我",
         ownerTeamHint: "伺服器上的所有人都可以看到。代理程式只能透過授權使用。",
+        usedBy: select("used", {
+            commands: "供代理程式的指令使用",
+            models: "供模型使用",
+            both: "供代理程式的指令和模型使用",
+        }),
+        allowModels: "允許模型",
+        stopModels: "禁止模型",
+        modelsNotChanged: "未變更",
     },
     repositories: {
         unavailable: "存放庫不可用",

@@ -920,6 +920,14 @@ export default translation<"ca", typeof en>()({
         revokedOrHidden: "{name}: s'ha revocat o ja no és visible per a tu.",
         alreadyRevoked: "{name}: ja s'havia revocat o ja no és visible per a tu.",
         alreadyRemoved: "{name}: ja s'havia eliminat.",
+        endpointNameEmpty: "Posa un nom al punt d'accés.",
+        addressFormat:
+            "Introdueix l'adreça tal com hi arriba la màquina del túnel, per exemple http://127.0.0.1:11434.",
+        keyShort:
+            "No es poden fer servir claus de menys de 16 caràcters, perquè Happy no les podria treure de les respostes de manera segura.",
+        keyCharacters: "La clau admet fins a 4.096 caràcters ASCII imprimibles, excepte [ i ].",
+        noEndpoint: "El servidor no ha indicat quin punt d'accés ha afegit.",
+        endpointChanged: "El punt d'accés ha canviat mentrestant. Torna-ho a provar.",
     },
     configChanges: {
         effortNone: "Cap",
@@ -1186,6 +1194,7 @@ export default translation<"ca", typeof en>()({
         noModelList: "El servidor ha respost sense cap llista de models.",
         serverAnswered: "El servidor ha respost {status}.",
         noDeviceList: "El servidor ha respost sense cap llista de dispositius.",
+        customTestFailed: "El servidor de models no ha respost a la petició de prova.",
     },
     serviceTier: {
         fast: "Ràpid",

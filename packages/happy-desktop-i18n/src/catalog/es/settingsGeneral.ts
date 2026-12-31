@@ -633,6 +633,68 @@ export default translation<"es", typeof en>()({
         thisModel: "este modelo",
         addModel: "Añadir modelo",
     },
+    tunnelEndpoint: {
+        where: "Dónde está el servidor de modelos",
+        publicAddress: "Dirección pública",
+        throughTunnel: "A través de un túnel",
+        throughHint:
+            "Para un servidor en una red privada, como Ollama, vLLM o LM Studio. Happy llega a él a través de un túnel que se ejecuta dentro de esa red.",
+        keyDeleted:
+            "Al guardar se elimina la clave de la dirección pública. La clave de este servidor pertenece a su endpoint.",
+        endpoint: "Endpoint",
+        noEndpoints: "Aún no hay endpoints",
+        addEndpoint: "Añadir endpoint",
+        modelsOff: "Los modelos no pueden usarlo.",
+        modelsOffManaged: "Los modelos no pueden usarlo. Quien lo gestiona puede permitirlos.",
+        personalOnly: "Es personal, así que un proveedor del equipo no puede usarlo.",
+        teamOnlyNote:
+            "Un proveedor del equipo necesita un endpoint del equipo. Los personales no se pueden elegir, para que nadie comparta su propia máquina por accidente.",
+        cannotUse: "No puedes usarlo.",
+        noTunnelsAdd:
+            "Un túnel es un pequeño programa, happy-tunnel, que se ejecuta dentro de tu red y la conecta con este servidor. Añade uno en la máquina del servidor de modelos o en una que llegue a él.",
+        noTunnelsAsk:
+            "Un túnel conecta una red privada con este servidor. Pide a alguien que gestione los túneles de este servidor que añada uno.",
+        addEndpointTitle: "Añadir un endpoint a {tunnel}",
+        address: "Dirección",
+        addressHint:
+            "Donde la máquina del túnel llega al servidor de modelos. Ollama suele usar el puerto 11434, vLLM el 8000 y LM Studio el 1234.",
+        unclearTitle: "Puede que el túnel no permita esta dirección",
+        unclear:
+            "Su máquina permite {rules}. Aun así puedes añadir el endpoint. Si la prueba se rechaza, añade la dirección a las reglas de esa máquina.",
+        unclearNoRules:
+            "Su máquina no ha informado de qué permite. Aun así puedes añadir el endpoint, y la prueba dirá si se rechaza.",
+        keyHint:
+            "Opcional; se envía como token bearer. Al menos 16 caracteres: Happy no podría eliminar de las respuestas una clave más corta de forma segura.",
+        ownerMe: "Solo tú puedes usar este endpoint, y solo para modelos.",
+        ownerTeam: "Este endpoint es del equipo y solo pueden usarlo los modelos.",
+        waiting: "Esperando a que el túnel se conecte…",
+        joined: "{name} tiene conexión.",
+        path: "Ruta de la API",
+        pathHint: "Lo que sigue a la dirección. Ollama, vLLM y LM Studio usan /v1.",
+        pathInvalid:
+            "La ruta de la API no puede contener ?, #, %, // ni tramos formados solo por puntos.",
+        pick: "Elige el endpoint detrás del cual está el servidor de modelos.",
+        unavailableTitle: "Endpoint no disponible",
+        unavailable: "El endpoint o su túnel se quitó, o ya no puedes usarlo. Elige otro.",
+        modelsOffTitle: "Los modelos no pueden usar este endpoint",
+        modelsOffPicked:
+            "El proveedor no puede responder hasta que se permitan los modelos o se elija otro endpoint.",
+        contextNote:
+            "El servidor no indica cuánto contexto admiten estos modelos. Introduce el valor con el que los ejecuta: si es demasiado grande, las conversaciones largas fallan.",
+        contextMissing: "Introduce la ventana de contexto de {id} en tokens.",
+        testConnection: "Probar conexión",
+        testHint: "Envía una solicitud breve a {model}.",
+        testUnsaved: "Guarda los cambios para probarlos.",
+        testing: "Probando la conexión…",
+        testingNote:
+            "{name} se ha guardado. Happy está enviando una solicitud breve a {model}, que puede tardar hasta 90 segundos mientras el servidor carga el modelo.",
+        passed: "Conexión correcta",
+        passedNote: "{model} respondió.",
+        failed: "La prueba falló",
+        failedNote:
+            "{name} se ha guardado, así que puedes volver para cambiarlo o probarlo de nuevo más tarde.",
+        backToProvider: "Volver al proveedor",
+    },
     providerAdd: {
         awsKeys: "Claves de acceso de AWS",
         awsKeysDetail: "Un ID de clave de acceso y su secreto",

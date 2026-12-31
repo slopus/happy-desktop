@@ -28,6 +28,7 @@ import {
     HAPPY_AGENT_CLUSTER_SECRET_TYPE_TEXT,
     HAPPY_AGENT_CLUSTER_SECRET_TYPES,
     HAPPY_AGENT_CLUSTER_SECRET_USE_TEXT,
+    type HappyAgentClusterSecretUse,
     happyAgentClusterSecretCreateErrors,
     happyAgentClusterSecretCreateInput,
     happyAgentClusterSecretDraftCreate,
@@ -463,6 +464,8 @@ interface ShapeFieldsProps {
     readonly valueSlot?: ReactNode;
     /** The targets belong to a tunnel and can't change here. */
     readonly fixedTargets?: boolean;
+    /** What the secret changed is already for; a new endpoint is for agents' commands. */
+    readonly uses?: readonly HappyAgentClusterSecretUse[];
 }
 
 /** The metadata and value fields of one type's form, for adding a secret or changing one. */
@@ -615,7 +618,9 @@ function ShapeFields(props: ShapeFieldsProps) {
                     <UsesField
                         change={props.change?.(field.usedBy)}
                         disabled={disabled}
-                        fixed="egress"
+                        fixed={(["egress", "inference"] as const).filter(
+                            (use) => props.uses?.includes(use) ?? use === "egress",
+                        )}
                         mcp={shape.mcp}
                         onMcpChange={(mcp) =>
                             props.onChange({ ...draft, shape: { ...shape, mcp } })
@@ -804,7 +809,7 @@ function ShapeFields(props: ShapeFieldsProps) {
                     <UsesField
                         change={props.change?.(field.usedBy)}
                         disabled={disabled}
-                        fixed="environment"
+                        fixed={["environment"]}
                         mcp={shape.mcp}
                         onMcpChange={(mcp) =>
                             props.onChange({ ...draft, shape: { ...shape, mcp } })
@@ -985,7 +990,7 @@ function UsesField(props: {
     /** How who uses it changes, when it does. */
     readonly change?: HappyAgentClusterSecretFieldChange;
     readonly disabled: boolean;
-    readonly fixed: "egress" | "environment";
+    readonly fixed: readonly ("egress" | "inference" | "environment")[];
     readonly mcp: boolean;
     onMcpChange(mcp: boolean): void;
 }) {
@@ -996,11 +1001,14 @@ function UsesField(props: {
                 <Modified change={props.change} />
             </legend>
             <Box className="happy-agent-cluster-secret-form__checks">
-                <Checkbox
-                    checked
-                    disabled
-                    label={HAPPY_AGENT_CLUSTER_SECRET_USE_TEXT[props.fixed]}
-                />
+                {props.fixed.map((use) => (
+                    <Checkbox
+                        checked
+                        disabled
+                        key={use}
+                        label={HAPPY_AGENT_CLUSTER_SECRET_USE_TEXT[use]}
+                    />
+                ))}
                 <Checkbox
                     checked={props.mcp}
                     disabled={props.disabled}
@@ -1690,6 +1698,7 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                                 draft={form}
                                 errors={errors}
                                 fixedTargets={routed}
+                                uses={secret.uses}
                                 onChange={edit}
                                 onSubmit={save}
                                 valueSlot={

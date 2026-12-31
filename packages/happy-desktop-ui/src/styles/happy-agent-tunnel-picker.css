@@ -1,0 +1,181 @@
+/* ---- Picking a tunnel endpoint for a custom provider --------------------- */
+
+.happy-agent-tunnel-picker,
+.happy-agent-tunnel-picker__step {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+.happy-agent-tunnel-picker__step {
+    gap: 16px;
+}
+
+.happy-agent-tunnel-picker__heading,
+.happy-agent-tunnel-picker__text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.happy-agent-tunnel-picker__title,
+.happy-agent-tunnel-picker__tunnel-name {
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+}
+
+.happy-agent-tunnel-picker__note {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-agent-tunnel-picker__note[data-tone="danger"] {
+    color: var(--text-destructive);
+}
+
+.happy-agent-tunnel-picker__pending {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+/* The status is as wide as its words here, rather than a column. */
+.happy-agent-tunnel-picker__head > .happy-agent-tunnels__status,
+.happy-agent-tunnel-picker__pending > .happy-agent-tunnels__status {
+    width: auto;
+}
+
+/* An unfilled frame, no card inside the card; hairlines split its tunnels. */
+.happy-agent-tunnel-picker__frame {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid var(--divider);
+    border-radius: 12px;
+}
+
+.happy-agent-tunnel-picker__empty {
+    gap: 8px;
+    padding: 15px;
+}
+
+.happy-agent-tunnel-picker__tunnel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    padding: 15px;
+}
+
+.happy-agent-tunnel-picker__tunnel:not(:last-child) {
+    border-bottom: 1px solid var(--divider);
+}
+
+.happy-agent-tunnel-picker__head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.happy-agent-tunnel-picker__head > .happy-agent-tunnel-picker__note {
+    flex: none;
+}
+
+.happy-agent-tunnel-picker__tunnel-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-agent-tunnel-picker__row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    min-height: 32px;
+}
+
+.happy-agent-tunnel-picker__row > .happy-button {
+    flex: none;
+}
+
+.happy-agent-tunnel-picker__choice {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+    cursor: pointer;
+}
+
+.happy-agent-tunnel-picker__choice[data-disabled] {
+    cursor: default;
+}
+
+.happy-agent-tunnel-picker__choice[data-disabled] .happy-agent-tunnel-picker__name {
+    color: var(--text-secondary);
+}
+
+.happy-agent-tunnel-picker__radio {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 1px;
+    accent-color: var(--radio-active);
+}
+
+.happy-agent-tunnel-picker__line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 8px;
+    min-width: 0;
+}
+
+.happy-agent-tunnel-picker__name,
+.happy-agent-tunnel-picker__upstream {
+    max-width: 100%;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 13px;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-agent-tunnel-picker__upstream {
+    color: var(--text-secondary);
+    font-family: var(--happy-font-mono);
+    font-size: 12px;
+}
+
+.happy-agent-tunnel-picker__add {
+    display: flex;
+}
+
+.happy-agent-custom-provider__where,
+.happy-agent-custom-provider__test {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.happy-agent-custom-provider__test {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+}

@@ -1,5 +1,8 @@
 import { formatDate, t } from "happy-desktop-i18n";
 import {
+    happyAgentTunnelRouteModels,
+    happyAgentTunnelUpstreamText,
+    type HappyAgentClusterSecretOwner,
     type HappyAgentPoliciesSnapshot,
     type HappyAgentTunnel,
     type HappyAgentTunnelAdd,
@@ -14,6 +17,7 @@ import {
     HappyAgentTunnelRouteRemoveDialog,
     HappyAgentTunnelsSettings,
     type HappyAgentTunnelAddStage,
+    type HappyAgentTunnelEndpoints,
     type HappyAgentTunnelRow,
 } from "happy-desktop-ui";
 
@@ -54,6 +58,10 @@ export function AppTunnelsSettings(props: {
                 onTunnelAdd={() => store.tunnelAddOpen()}
                 onTunnelRemove={(tunnelId) => store.tunnelRemoveOpen(tunnelId)}
                 onTunnelRename={(tunnelId) => store.tunnelRenameOpen(tunnelId)}
+                {...modelsChangeProps(snapshot)}
+                onRouteModelsChange={(tunnelId, secretId, models) =>
+                    void store.routeModelsUpdate(tunnelId, secretId, models)
+                }
                 routes={snapshot.routeOwners.length > 0}
                 tunnels={snapshot.tunnels.map((tunnel) => tunnelRow(tunnel))}
             />
@@ -118,6 +126,69 @@ export function AppTunnelsSettings(props: {
     );
 }
 
+function modelsChangeProps(
+    snapshot: HappyAgentTunnelsSnapshot,
+): Pick<HappyAgentTunnelEndpoints, "modelsChange"> {
+    const change = snapshot.routeModelsChange;
+    if (!change) return {};
+    return {
+        modelsChange: {
+            secretId: change.secretId,
+            ...(change.step === "failed" ? { error: change.error.message } : {}),
+        },
+    };
+}
+
+/** The reader's tunnels as the custom provider dialog picks an endpoint from them. */
+export function appTunnelEndpoints(
+    snapshot: HappyAgentTunnelsSnapshot,
+    store: HappyAgentTunnelsStore,
+    /** Whose a new endpoint is: the provider's own scope. */
+    owner: HappyAgentClusterSecretOwner,
+): HappyAgentTunnelEndpoints {
+    const add = snapshot.modelRouteAdd;
+    const tunnelAdd = snapshot.tunnelAdd;
+    return {
+        loading: snapshot.loading,
+        ...(snapshot.error ? { error: snapshot.error.message } : {}),
+        tunnels: snapshot.tunnels.map((tunnel) => tunnelRow(tunnel)),
+        tunnelsAddable: snapshot.access === "manage",
+        endpointsAddable: snapshot.routeOwners.includes(owner),
+        ...modelsChangeProps(snapshot),
+        ...(add
+            ? {
+                  endpointAdd: {
+                      tunnelId: add.tunnelId,
+                      ...add.draft,
+                      creating: add.step === "creating",
+                      ...(add.step === "failed" ? { error: add.error.message } : {}),
+                  },
+              }
+            : {}),
+        ...(tunnelAdd
+            ? {
+                  tunnelAdd: {
+                      stage: addStage(tunnelAdd),
+                      ...(tunnelAdd.step === "shown" && tunnelAdd.joined
+                          ? { joined: tunnelAdd.joined }
+                          : {}),
+                  },
+              }
+            : {}),
+        onModelsAllow: (tunnelId, secretId) => store.routeModelsUpdate(tunnelId, secretId, true),
+        onEndpointAdd: (tunnelId) => store.modelRouteAddOpen(tunnelId, owner),
+        onEndpointAddClose: () => store.modelRouteAddClose(),
+        onEndpointNameChange: (value) => store.modelRouteAddNameUpdate(value),
+        onEndpointAddressChange: (value) => store.modelRouteAddAddressUpdate(value),
+        onEndpointKeyChange: (value) => store.modelRouteAddKeyUpdate(value),
+        onEndpointCreate: () => store.modelRouteCreate(),
+        onTunnelAdd: () => store.tunnelAddOpen(),
+        onTunnelAddClose: () => store.tunnelAddClose(),
+        onTunnelNameChange: (value) => store.tunnelAddNameUpdate(value),
+        onTunnelCreate: () => store.joinTokenCreate(),
+    };
+}
+
 function addStage(add: HappyAgentTunnelAdd): HappyAgentTunnelAddStage {
     switch (add.step) {
         case "shown":
@@ -173,15 +244,20 @@ function tunnelRow(tunnel: HappyAgentTunnel): HappyAgentTunnelRow {
             secretId: route.secretId,
             name: route.name,
             host: route.host,
-            upstream: `${route.upstream.scheme}://${hostText(route.upstream.host)}:${String(route.upstream.port)}`,
+            upstream: happyAgentTunnelUpstreamText(route.upstream),
             credential: route.credential,
+            ...(route.owner ? { owner: route.owner } : {}),
+            // A server from before models could go through a tunnel says none of this.
+            ...(route.uses
+                ? {
+                      commands: route.uses.includes("egress"),
+                      models: happyAgentTunnelRouteModels(route),
+                      manage: route.access.manage,
+                      use: route.access.use,
+                  }
+                : {}),
         })),
     };
-}
-
-/** An IPv6 literal is bracketed when a port follows it. */
-function hostText(host: string): string {
-    return host.includes(":") ? `[${host}]` : host;
 }
 
 function seenText(at: number | null): string {

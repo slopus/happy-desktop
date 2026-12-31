@@ -1139,6 +1139,7 @@ export function happyAgentConnectionOpen(input: {
                         plugins: () => configObserved("plugins", client.plugins()),
                         payments: () => configObserved("payments", client.payments()),
                         providers: () => configObserved("providers", client.providers()),
+                        tunnels: () => configObserved("tunnels", client.tunnels()),
                     }
                   : {}),
           }

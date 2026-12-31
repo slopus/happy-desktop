@@ -640,6 +640,70 @@ export default translation<"pl", typeof en>()({
         thisModel: "ten model",
         addModel: "Dodaj model",
     },
+    tunnelEndpoint: {
+        where: "Gdzie jest serwer modeli",
+        publicAddress: "Adres publiczny",
+        throughTunnel: "Przez tunel",
+        throughHint:
+            "Dla serwera w sieci prywatnej, takiego jak Ollama, vLLM lub LM Studio. Happy łączy się z nim przez tunel działający w tej sieci.",
+        keyDeleted:
+            "Zapisanie usuwa klucz adresu publicznego. Klucz tego serwera należy do jego punktu końcowego.",
+        endpoint: "Punkt końcowy",
+        noEndpoints: "Brak punktów końcowych",
+        addEndpoint: "Dodaj punkt końcowy",
+        modelsOff: "Modele nie mogą go używać.",
+        modelsOffManaged:
+            "Modele nie mogą go używać. Może im na to zezwolić osoba, która nim zarządza.",
+        personalOnly: "Osobisty, więc dostawca zespołu nie może go używać.",
+        teamOnlyNote:
+            "Dostawca zespołu potrzebuje punktu końcowego zespołu. Osobistych nie można wybrać, aby nikt przypadkiem nie udostępnił własnej maszyny.",
+        cannotUse: "Nie możesz go używać.",
+        noTunnelsAdd:
+            "Tunel to mały program, happy-tunnel, który działa w Twojej sieci i łączy ją z tym serwerem. Dodaj go na maszynie z serwerem modeli albo na takiej, która ma do niego dostęp.",
+        noTunnelsAsk:
+            "Tunel łączy sieć prywatną z tym serwerem. Poproś osobę zarządzającą tunelami tego serwera o dodanie tunelu.",
+        addEndpointTitle: "Dodaj punkt końcowy do {tunnel}",
+        address: "Adres",
+        addressHint:
+            "Pod tym adresem maszyna tunelu łączy się z serwerem modeli. Ollama zwykle używa portu 11434, vLLM 8000, a LM Studio 1234.",
+        unclearTitle: "Tunel może nie zezwalać na ten adres",
+        unclear:
+            "Jego maszyna zezwala na: {rules}. Nadal możesz dodać punkt końcowy. Jeśli test zostanie odrzucony, dodaj adres do reguł na tej maszynie.",
+        unclearNoRules:
+            "Jego maszyna nie zgłosiła, na co zezwala. Nadal możesz dodać punkt końcowy, a test pokaże, czy jest odrzucany.",
+        keyHint:
+            "Opcjonalny, wysyłany jako token bearer. Co najmniej 16 znaków: Happy nie może bezpiecznie usuwać krótszego klucza z odpowiedzi.",
+        ownerMe: "Tylko Ty możesz używać tego punktu końcowego, i tylko do modeli.",
+        ownerTeam: "Ten punkt końcowy należy do zespołu i mogą go używać tylko modele.",
+        waiting: "Oczekiwanie na połączenie tunelu…",
+        joined: "Połączono: {name}.",
+        path: "Ścieżka API",
+        pathHint: "To, co następuje po adresie. Ollama, vLLM i LM Studio używają /v1.",
+        pathInvalid:
+            "Ścieżka API nie może zawierać ?, #, %, // ani części złożonych z samych kropek.",
+        pick: "Wybierz punkt końcowy, za którym jest serwer modeli.",
+        unavailableTitle: "Punkt końcowy niedostępny",
+        unavailable:
+            "Punkt końcowy lub jego tunel został usunięty albo nie możesz go już używać. Wybierz inny.",
+        modelsOffTitle: "Modele nie mogą używać tego punktu końcowego",
+        modelsOffPicked:
+            "Dostawca nie może odpowiadać, dopóki modele nie dostaną zezwolenia lub nie zostanie wybrany inny punkt końcowy.",
+        contextNote:
+            "Serwer nie podaje, ile kontekstu przyjmują te modele. Wpisz wartość, z jaką je uruchamia: przy zbyt dużej długie rozmowy kończą się błędem.",
+        contextMissing: "Podaj okno kontekstu {id} w tokenach.",
+        testConnection: "Testuj połączenie",
+        testHint: "Wysyła jedno krótkie żądanie do {model}.",
+        testUnsaved: "Zapisz zmiany, aby je przetestować.",
+        testing: "Testowanie połączenia…",
+        testingNote:
+            "{name}: zapisano. Happy wysyła krótkie żądanie do {model}, co może potrwać do 90 sekund, gdy serwer ładuje model.",
+        passed: "Połączono",
+        passedNote: "{model}: jest odpowiedź.",
+        failed: "Test nie powiódł się",
+        failedNote:
+            "{name}: zapisano. Możesz wrócić, aby wprowadzić zmiany, lub powtórzyć test później.",
+        backToProvider: "Wróć do dostawcy",
+    },
     providerAdd: {
         awsKeys: "Klucze dostępu AWS",
         awsKeysDetail: "Identyfikator klucza dostępu i jego klucz tajny",

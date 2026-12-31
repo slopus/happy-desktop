@@ -825,6 +825,12 @@ export default translation<"zh-Hans", typeof en>()({
         revokedOrHidden: "{name} 已被撤销，或已不再向你显示。",
         alreadyRevoked: "{name} 已被撤销，或已不再向你显示。",
         alreadyRemoved: "{name} 已被移除。",
+        endpointNameEmpty: "请为端点命名。",
+        addressFormat: "请输入隧道机器访问的地址，例如 http://127.0.0.1:11434。",
+        keyShort: "无法使用少于 16 个字符的密钥，因为 Happy 无法安全地将其从回复中移除。",
+        keyCharacters: "密钥最多 4,096 个可打印 ASCII 字符，不能包含 [ 和 ]。",
+        noEndpoint: "服务器未说明添加了哪个端点。",
+        endpointChanged: "端点在此期间已被更改。请重试。",
     },
     configChanges: {
         effortNone: "无",
@@ -1065,6 +1071,7 @@ export default translation<"zh-Hans", typeof en>()({
         noModelList: "服务器未返回模型列表。",
         serverAnswered: "服务器返回了 {status}。",
         noDeviceList: "服务器未返回设备列表。",
+        customTestFailed: "模型服务器没有响应测试请求。",
     },
     serviceTier: {
         fast: "快速",

@@ -627,6 +627,69 @@ export default translation<"de", typeof en>()({
         thisModel: "dieses Modell",
         addModel: "Modell hinzufügen",
     },
+    tunnelEndpoint: {
+        where: "Wo der Modellserver ist",
+        publicAddress: "Öffentliche Adresse",
+        throughTunnel: "Über einen Tunnel",
+        throughHint:
+            "Für einen Server in einem privaten Netzwerk, etwa Ollama, vLLM oder LM Studio. Happy erreicht ihn über einen Tunnel, der in diesem Netzwerk läuft.",
+        keyDeleted:
+            "Beim Speichern wird der Schlüssel der öffentlichen Adresse gelöscht. Ein Schlüssel für diesen Server gehört zu seinem Endpunkt.",
+        endpoint: "Endpunkt",
+        noEndpoints: "Noch keine Endpunkte",
+        addEndpoint: "Endpunkt hinzufügen",
+        modelsOff: "Modelle dürfen ihn nicht nutzen.",
+        modelsOffManaged: "Modelle dürfen ihn nicht nutzen. Wer ihn verwaltet, kann sie erlauben.",
+        personalOnly: "Persönlich, daher für einen Team-Anbieter nicht nutzbar.",
+        teamOnlyNote:
+            "Ein Team-Anbieter braucht einen Team-Endpunkt. Persönliche sind nicht wählbar, damit niemand versehentlich den eigenen Computer teilt.",
+        cannotUse: "Du kannst ihn nicht nutzen.",
+        noTunnelsAdd:
+            "Ein Tunnel ist ein kleines Programm, happy-tunnel, das in deinem Netzwerk läuft und es mit diesem Server verbindet. Füge einen auf dem Computer mit dem Modellserver hinzu oder auf einem, der ihn erreicht.",
+        noTunnelsAsk:
+            "Ein Tunnel verbindet ein privates Netzwerk mit diesem Server. Bitte jemanden, der die Tunnel dieses Servers verwaltet, einen hinzuzufügen.",
+        addEndpointTitle: "Endpunkt zu {tunnel} hinzufügen",
+        address: "Adresse",
+        addressHint:
+            "Unter dieser Adresse erreicht die Tunnel-Maschine den Modellserver. Ollama nutzt meist Port 11434, vLLM 8000 und LM Studio 1234.",
+        unclearTitle: "Der Tunnel erlaubt diese Adresse vielleicht nicht",
+        unclear:
+            "Seine Maschine erlaubt {rules}. Du kannst den Endpunkt trotzdem hinzufügen. Wird der Test abgelehnt, ergänze die Adresse in den Regeln auf dieser Maschine.",
+        unclearNoRules:
+            "Seine Maschine hat nicht gemeldet, was sie erlaubt. Du kannst den Endpunkt trotzdem hinzufügen; der Test zeigt, ob er abgelehnt wird.",
+        keyHint:
+            "Optional, wird als Bearer-Token gesendet. Mindestens 16 Zeichen: Einen kürzeren Schlüssel könnte Happy nicht sicher aus Antworten entfernen.",
+        ownerMe: "Nur du kannst diesen Endpunkt nutzen, und nur für Modelle.",
+        ownerTeam: "Dieser Endpunkt gehört dem Team, und nur Modelle können ihn nutzen.",
+        waiting: "Warten, bis sich der Tunnel verbindet…",
+        joined: "{name} ist verbunden.",
+        path: "API-Pfad",
+        pathHint: "Was auf die Adresse folgt. Ollama, vLLM und LM Studio nutzen /v1.",
+        pathInvalid:
+            "Der API-Pfad darf weder ?, #, %, // noch nur aus Punkten bestehende Abschnitte enthalten.",
+        pick: "Wähle den Endpunkt, hinter dem der Modellserver steht.",
+        unavailableTitle: "Endpunkt nicht verfügbar",
+        unavailable:
+            "Der Endpunkt oder sein Tunnel wurde entfernt, oder du kannst ihn nicht mehr nutzen. Wähle einen anderen.",
+        modelsOffTitle: "Modelle dürfen diesen Endpunkt nicht nutzen",
+        modelsOffPicked:
+            "Der Anbieter kann erst antworten, wenn Modelle erlaubt sind oder ein anderer Endpunkt gewählt ist.",
+        contextNote:
+            "Der Server gibt nicht an, wie viel Kontext diese Modelle fassen. Trage ein, womit er sie ausführt: Bei einer zu großen Zahl schlagen lange Unterhaltungen fehl.",
+        contextMissing: "Gib das Kontextfenster von {id} in Tokens ein.",
+        testConnection: "Verbindung testen",
+        testHint: "Sendet eine kurze Anfrage an {model}.",
+        testUnsaved: "Speichere deine Änderungen, um sie zu testen.",
+        testing: "Verbindung wird getestet…",
+        testingNote:
+            "{name} ist gespeichert. Happy sendet eine kurze Anfrage an {model}. Das kann bis zu 90 Sekunden dauern, während der Server das Modell lädt.",
+        passed: "Verbunden",
+        passedNote: "{model} hat geantwortet.",
+        failed: "Der Test ist fehlgeschlagen",
+        failedNote:
+            "{name} ist gespeichert. Du kannst zurückgehen und den Anbieter ändern oder später erneut testen.",
+        backToProvider: "Zurück zum Anbieter",
+    },
     providerAdd: {
         awsKeys: "AWS-Zugriffsschlüssel",
         awsKeysDetail: "Eine Zugriffsschlüssel-ID und der zugehörige geheime Schlüssel",

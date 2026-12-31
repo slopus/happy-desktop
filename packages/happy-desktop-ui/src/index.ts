@@ -1750,6 +1750,12 @@ export {
     type HappyAgentCustomProviderValues,
 } from "./pages/settings/HappyAgentCustomProviderDialog";
 export {
+    type HappyAgentCustomProviderTestView,
+    type HappyAgentTunnelEndpointAddView,
+    type HappyAgentTunnelEndpointChoice,
+    type HappyAgentTunnelEndpoints,
+} from "./pages/settings/HappyAgentTunnelEndpointPicker";
+export {
     HappyAgentDangerSettings,
     type HappyAgentDangerSettingsProps,
 } from "./pages/settings/HappyAgentDangerSettings";

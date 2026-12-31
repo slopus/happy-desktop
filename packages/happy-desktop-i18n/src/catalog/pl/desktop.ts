@@ -898,6 +898,14 @@ export default translation<"pl", typeof en>()({
         revokedOrHidden: "{name}: cofnięto albo nie jest już widoczne dla Ciebie.",
         alreadyRevoked: "{name}: już cofnięto albo nie jest już widoczne dla Ciebie.",
         alreadyRemoved: "{name}: już usunięto.",
+        endpointNameEmpty: "Nadaj punktowi końcowemu nazwę.",
+        addressFormat:
+            "Podaj adres tak, jak widzi go maszyna tunelu, na przykład http://127.0.0.1:11434.",
+        keyShort:
+            "Nie można używać kluczy krótszych niż 16 znaków, bo Happy nie może bezpiecznie usuwać ich z odpowiedzi.",
+        keyCharacters: "Klucz może mieć do 4096 drukowalnych znaków ASCII, z wyjątkiem [ i ].",
+        noEndpoint: "Serwer nie podał, który punkt końcowy dodał.",
+        endpointChanged: "Punkt końcowy zmienił się w międzyczasie. Spróbuj ponownie.",
     },
     configChanges: {
         effortNone: "Brak",
@@ -1158,6 +1166,7 @@ export default translation<"pl", typeof en>()({
         noModelList: "Serwer nie zwrócił listy modeli.",
         serverAnswered: "Serwer odpowiedział: {status}.",
         noDeviceList: "Serwer nie zwrócił listy urządzeń.",
+        customTestFailed: "Serwer modeli nie odpowiedział na żądanie testowe.",
     },
     serviceTier: {
         fast: "Szybki",

@@ -105,6 +105,7 @@ export default translation<"ca", typeof en>()({
     },
     secretUse: {
         egress: "Servidor intermediari de xarxa",
+        inference: "Models",
         mcp: "Servidors MCP",
         environment: "Entorn",
         otp: "Codis 2FA",
@@ -658,6 +659,14 @@ export default translation<"ca", typeof en>()({
         ownerMe: "Només jo",
         ownerTeamHint:
             "Tothom al servidor el pot veure. Els agents només el fan servir mitjançant una concessió.",
+        usedBy: select("used", {
+            commands: "El fan servir les ordres dels agents",
+            models: "El fan servir els models",
+            both: "El fan servir les ordres dels agents i els models",
+        }),
+        allowModels: "Permet models",
+        stopModels: "Bloca models",
+        modelsNotChanged: "Sense canvis",
     },
     repositories: {
         unavailable: "Els repositoris no estan disponibles",

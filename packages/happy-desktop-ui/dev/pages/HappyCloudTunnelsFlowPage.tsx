@@ -21,7 +21,8 @@ export const componentNumber = "P-066";
 const noop = () => undefined;
 
 /**
- * An office network's tunnel with two routes, one with a credential, and a
+ * An office network's tunnel with four routes, for agents' commands, for models
+ * and for both, and one from a server that doesn't say; a
  * staging tunnel that is offline and has none yet.
  */
 const tunnels: readonly HappyAgentTunnelRow[] = [
@@ -38,6 +39,32 @@ const tunnels: readonly HappyAgentTunnelRow[] = [
                 host: "grafana.internal",
                 upstream: "http://10.20.0.5:3000",
                 credential: false,
+                commands: true,
+                models: false,
+                manage: true,
+                use: true,
+            },
+            {
+                secretId: "s3",
+                name: "Shared vLLM",
+                host: "shared-vllm.tunnel",
+                upstream: "http://10.20.0.9:8000",
+                credential: true,
+                commands: true,
+                models: true,
+                manage: true,
+                use: true,
+            },
+            {
+                secretId: "s4",
+                name: "Ollama",
+                host: "ollama.tunnel",
+                upstream: "http://127.0.0.1:11434",
+                credential: false,
+                commands: false,
+                models: true,
+                manage: true,
+                use: true,
             },
             {
                 secretId: "s2",
@@ -67,6 +94,7 @@ const tunnels: readonly HappyAgentTunnelRow[] = [
 const viewed: readonly HappyAgentTunnelRow[] = tunnels.map((tunnel) => ({
     ...tunnel,
     manage: false,
+    routes: tunnel.routes.map((route) => (route.manage ? { ...route, manage: false } : route)),
     use: tunnel.id === "t1",
 }));
 
@@ -110,6 +138,7 @@ function List(props: Partial<HappyAgentTunnelsSettingsProps>) {
             add
             loading={false}
             onRouteAdd={noop}
+            onRouteModelsChange={noop}
             onRouteOpen={noop}
             onRouteRemove={noop}
             onTunnelAdd={noop}
@@ -256,6 +285,18 @@ export function HappyCloudTunnelsFlowPage() {
                     onClose={noop}
                     onConfirm={noop}
                     removing={false}
+                />
+            </Screen>
+            <Screen
+                detail="letting models use a route was refused"
+                number="12"
+                screen="12-models-refused"
+            >
+                <List
+                    modelsChange={{
+                        secretId: "s1",
+                        error: "The endpoint was changed in the meantime. Try again.",
+                    }}
                 />
             </Screen>
         </ComponentPage>

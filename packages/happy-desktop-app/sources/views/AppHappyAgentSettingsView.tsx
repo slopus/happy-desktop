@@ -86,6 +86,7 @@ import {
     happyAgentSkillsStoreNone,
     happyAgentComputeStoreNoop,
     happyAgentTunnelsStoreNoop,
+    type HappyAgentTunnelsStore,
     happyAgentSandboxesStoreNoop,
     happyCloudDevicesStoreNoop,
     type HappyAgentComputeSnapshot,
@@ -218,7 +219,7 @@ import { AppOnboardingSettings } from "./AppOnboardingSettings";
 import { AppSkillsSettings, appSkillsHeading } from "./AppSkillsSettings";
 import { AppPaymentsSettings, useBillingSnapshot } from "./AppPaymentsSettings";
 import { AppComputeSettings } from "./AppComputeSettings";
-import { AppTunnelsSettings } from "./AppTunnelsSettings";
+import { appTunnelEndpoints, AppTunnelsSettings } from "./AppTunnelsSettings";
 import { AppDevicesSettings } from "./AppDevicesSettings";
 import { AppTeamsSettings, appTeamsHeading } from "./AppTeamsSettings";
 import { AppPoliciesSettings } from "./AppPoliciesSettings";
@@ -2162,10 +2163,16 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                                   cloudProvidersStore,
                                                   providers,
                                                   (scope) => {
-                                                      if (happyAgentOnline())
-                                                          providersStore.customProviderCreateOpen(
-                                                              scope,
-                                                          );
+                                                      if (!happyAgentOnline()) return;
+                                                      // One that may be a person's own machine is
+                                                      // theirs, unless added in the team's group.
+                                                      const own =
+                                                          to === undefined &&
+                                                          providers.tunnelProviders &&
+                                                          providers.customScopes.private;
+                                                      providersStore.customProviderCreateOpen(
+                                                          own ? "private" : scope,
+                                                      );
                                                   },
                                                   to,
                                               ),
@@ -2351,6 +2358,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         )}
                         snapshot={providers}
                         store={providersStore}
+                        tunnels={tunnelsStore}
                     />
                 </>
             ) : section === "plugins" ? (
@@ -4340,8 +4348,21 @@ export function AppCustomProviderDialog(props: {
     readonly onAnthropicAdd?: HappyAgentCustomProviderDialogProps["onAnthropicAdd"] | undefined;
     /** Whether this server lets an endpoint be said to make images. */
     readonly endpointImages: boolean;
+    /** The server's tunnels, which a provider may go through where the server says so. */
+    readonly tunnels: HappyAgentTunnelsStore | undefined;
 }) {
     const { snapshot: providers, store: providersStore } = props;
+    const editor = providers.customProviderEditor;
+    // Read, and followed through their events, only while the dialog can show them.
+    const tunnelsStore =
+        editor && (providers.tunnelProviders || editor.definition?.tunnelRoute)
+            ? props.tunnels
+            : undefined;
+    const tunnels = useSyncExternalStore(
+        (tunnelsStore ?? happyAgentTunnelsStoreNoop).subscribe,
+        (tunnelsStore ?? happyAgentTunnelsStoreNoop).get,
+        (tunnelsStore ?? happyAgentTunnelsStoreNoop).get,
+    );
     if (!providers.customProviderEditor) return null;
     const team = providers.customProviderEditor.scope === "team";
     return (
@@ -4349,19 +4370,43 @@ export function AppCustomProviderDialog(props: {
             {...customProviderDialogValues(providers.customProviderEditor)}
             {...(props.onAnthropicAdd ? { onAnthropicAdd: props.onAnthropicAdd } : {})}
             endpointImages={team && props.endpointImages}
-            onClose={() => providersStore.customProviderEditorClose()}
+            {...(tunnelsStore
+                ? {
+                      tunnelEndpoints: appTunnelEndpoints(
+                          tunnels,
+                          tunnelsStore,
+                          team ? "team" : "me",
+                      ),
+                  }
+                : {})}
+            onTunnelModelsLoad={(route) => providersStore.customProviderTunnelModelsLoad(route)}
+            onModelsClear={() => providersStore.customProviderModelsClear()}
+            onTest={() => providersStore.customProviderTest()}
+            onTestClose={() => providersStore.customProviderTestClose()}
+            onClose={() => {
+                tunnelsStore?.modelRouteAddClose();
+                tunnelsStore?.tunnelAddClose();
+                providersStore.customProviderEditorClose();
+            }}
             onModelsLoad={(baseUrl, apiKey) =>
                 providersStore.customProviderModelsLoad(baseUrl, apiKey)
             }
             onSave={(values) =>
                 providersStore.customProviderSave(values.providerId, {
                     name: values.name,
-                    baseUrl: values.baseUrl,
+                    ...(values.tunnelRoute
+                        ? { tunnelRoute: values.tunnelRoute }
+                        : {
+                              baseUrl: values.baseUrl ?? "",
+                              // Said only to move one that went through a tunnel.
+                              ...(editor?.definition?.tunnelRoute ? { tunnelRoute: null } : {}),
+                              ...(values.supportsImages === undefined
+                                  ? {}
+                                  : { supportsImages: values.supportsImages }),
+                              ...(values.apiKey ? { apiKey: values.apiKey } : {}),
+                          }),
                     protocol: values.protocol,
                     promptCacheKey: values.promptCacheKey,
-                    ...(values.supportsImages === undefined
-                        ? {}
-                        : { supportsImages: values.supportsImages }),
                     models: values.models.map((model) => ({
                         id: model.id,
                         name: model.name,
@@ -4369,7 +4414,6 @@ export function AppCustomProviderDialog(props: {
                         inputTypes: model.images ? ["text", "image"] : ["text"],
                         efforts: model.efforts,
                     })),
-                    ...(values.apiKey ? { apiKey: values.apiKey } : {}),
                 })
             }
             {...(providers.customProviderEditor.providerId === undefined
@@ -4399,12 +4443,18 @@ function customProviderDialogValues(
         ...(editor.error ? { error: editor.error.message } : {}),
         ...(editor.prefill ? { prefill: editor.prefill } : {}),
         ...(editor.modelList ? { endpointModels: editor.modelList } : {}),
+        ...(editor.test ? { test: editor.test } : {}),
         ...(definition
             ? {
                   values: {
                       providerId: definition.providerId,
                       name: definition.name,
                       baseUrl: definition.baseUrl,
+                      tunnelRoute: definition.tunnelRoute && {
+                          secretId: definition.tunnelRoute.secretId,
+                          path: definition.tunnelRoute.path,
+                          unavailable: definition.tunnelRoute.status === "unavailable",
+                      },
                       protocol: definition.protocol,
                       promptCacheKey: definition.promptCacheKey,
                       supportsImages: definition.supportsImages,

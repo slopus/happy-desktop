@@ -88,6 +88,7 @@ export default translation<"ja", typeof en>()({
     },
     secretUse: {
         egress: "ネットワークプロキシ",
+        inference: "モデル",
         mcp: "MCP サーバー",
         environment: "環境変数",
         otp: "2FA コード",
@@ -625,6 +626,14 @@ export default translation<"ja", typeof en>()({
         ownerMe: "自分のみ",
         ownerTeamHint:
             "サーバーの全員が閲覧できます。エージェントは付与された場合にのみ使用できます。",
+        usedBy: select("used", {
+            commands: "エージェントのコマンドが使用",
+            models: "モデルが使用",
+            both: "エージェントのコマンドとモデルが使用",
+        }),
+        allowModels: "モデルを許可",
+        stopModels: "モデルを禁止",
+        modelsNotChanged: "変更されませんでした",
     },
     repositories: {
         unavailable: "リポジトリを利用できません",

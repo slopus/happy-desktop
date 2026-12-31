@@ -935,6 +935,14 @@ export default translation<"fr", typeof en>()({
         revokedOrHidden: "{name} a été révoqué, ou ne vous est plus visible.",
         alreadyRevoked: "{name} a déjà été révoqué, ou ne vous est plus visible.",
         alreadyRemoved: "{name} a déjà été retiré.",
+        endpointNameEmpty: "Donnez un nom au point de terminaison.",
+        addressFormat:
+            "Saisissez l’adresse telle que la machine du tunnel la joint, par exemple http://127.0.0.1:11434.",
+        keyShort:
+            "Les clés de moins de 16 caractères ne peuvent pas être utilisées, car Happy ne pourrait pas les retirer des réponses de façon sûre.",
+        keyCharacters: "La clé compte au plus 4 096 caractères ASCII imprimables, hors [ et ].",
+        noEndpoint: "Le serveur n’a pas indiqué quel point de terminaison il a ajouté.",
+        endpointChanged: "Le point de terminaison a été modifié entre-temps. Réessayez.",
     },
     configChanges: {
         effortNone: "Aucun",
@@ -1213,6 +1221,7 @@ export default translation<"fr", typeof en>()({
         noModelList: "Le serveur a répondu sans liste de modèles.",
         serverAnswered: "Le serveur a répondu {status}.",
         noDeviceList: "Le serveur a répondu sans liste d’appareils.",
+        customTestFailed: "Le serveur de modèles n’a pas répondu à la requête de test.",
     },
     serviceTier: {
         fast: "Rapide",

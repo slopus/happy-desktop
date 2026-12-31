@@ -135,6 +135,8 @@ const environmentPublicInputSchema = Type.Object({
 
 export const clusterSecretUseSchema = Type.Union([
     Type.Literal("egress"),
+    /** A tunnel endpoint that custom model providers may go through. */
+    Type.Literal("inference"),
     Type.Literal("git"),
     Type.Literal("ssh"),
     Type.Literal("mcp"),
@@ -142,7 +144,9 @@ export const clusterSecretUseSchema = Type.Union([
 ]);
 export type ClusterSecretUse = Static<typeof clusterSecretUseSchema>;
 
-const endpointUsesSchema = Type.Array(Type.Union([Type.Literal("egress"), Type.Literal("mcp")]));
+const endpointUsesSchema = Type.Array(
+    Type.Union([Type.Literal("egress"), Type.Literal("inference"), Type.Literal("mcp")]),
+);
 const sshKeyUsesSchema = Type.Array(Type.Literal("ssh"));
 const gitCredentialUsesSchema = Type.Array(Type.Literal("git"));
 const environmentUsesSchema = Type.Array(

@@ -869,6 +869,13 @@ export default translation<"ko", typeof en>()({
         revokedOrHidden: "{name}이(가) 취소되었거나 더 이상 표시되지 않아요.",
         alreadyRevoked: "{name}은(는) 이미 취소되었거나 더 이상 표시되지 않아요.",
         alreadyRemoved: "{name}은(는) 이미 삭제되었어요.",
+        endpointNameEmpty: "엔드포인트 이름을 입력하세요.",
+        addressFormat: "터널 머신에서 접근하는 주소를 입력하세요. 예: http://127.0.0.1:11434",
+        keyShort:
+            "16자보다 짧은 키는 사용할 수 없어요. Happy가 응답에서 안전하게 제거할 수 없기 때문이에요.",
+        keyCharacters: "키에는 [ 와 ] 를 제외한 인쇄 가능한 ASCII 문자를 4,096자까지 쓸 수 있어요.",
+        noEndpoint: "서버가 추가된 엔드포인트를 알려 주지 않았어요.",
+        endpointChanged: "그사이 엔드포인트가 변경됐어요. 다시 시도하세요.",
     },
     configChanges: {
         effortNone: "없음",
@@ -1127,6 +1134,7 @@ export default translation<"ko", typeof en>()({
         noModelList: "서버가 모델 목록 없이 응답했어요.",
         serverAnswered: "서버 응답: {status}",
         noDeviceList: "서버가 기기 목록 없이 응답했어요.",
+        customTestFailed: "모델 서버가 테스트 요청에 응답하지 않았어요.",
     },
     serviceTier: {
         fast: "빠름",
