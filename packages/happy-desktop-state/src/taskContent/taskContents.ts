@@ -323,6 +323,9 @@ export function happyAgentTaskContentsCreate(deps: {
             judged(verdicts) {
                 for (const agentId of taskArtifactsGone(verdicts)) viewers.get(agentId)?.lost();
             },
+            withheld(agentIds) {
+                for (const agentId of agentIds) viewers.get(agentId)?.confirm();
+            },
             returned(agentIds) {
                 for (const agentId of agentIds) viewers.get(agentId)?.reread();
             },

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { happyAgentAgentTitlesStoreCreate } from "../happyAgent/happyAgentAgentTitlesStore.js";
 import {
     fakeQuestClusterCreate,
     type FakeQuestCluster,
@@ -745,4 +746,172 @@ it("shows it where it was once the reader may read it again", async () => {
     expect(feed.get().items[0]).toBe(first);
     expect(feed.get().items[220]?.artifacts[0]?.title).toBe(ROADMAP.title);
     expect(artifacts.get().items.map((item) => item.title)).toEqual([BUDGET.title, ROADMAP.title]);
+});
+
+/** A feed with a linked artifact and an update the reader has not sent that names it too. */
+const written = async () => {
+    const { missions } = await start({
+        taskArtifacts: TASKS,
+        feed: [
+            {
+                id: "f1",
+                nodeId: "design",
+                kind: "update",
+                at: 1,
+                by: ANN,
+                text: "Words",
+                artifacts: [linked(ROADMAP)],
+            },
+        ],
+    });
+    const feed = missions.feed("design");
+    const all = watched();
+    shown(missions.node("design"));
+    await pass();
+    feed.draftTextUpdate("My words");
+    feed.draftArtifactAdd(ROADMAP);
+    await pass();
+    expect(feed.get().items[0]?.artifacts).toMatchObject([ROADMAP]);
+    return { missions, feed, all };
+};
+const CHECK = "GET v0/task-artifacts";
+
+it("asks again after the check was refused once, and takes away what went since", async () => {
+    const { feed, all } = await written();
+    for (const status of [404, 405, 501]) {
+        cluster.fail(CHECK, status, "There is nothing here.");
+        await pass(12_000);
+        // Nothing is hidden for one refusal, and it was asked again.
+        expect(feed.get().draft.artifacts).toEqual([ROADMAP]);
+        expect(feed.get().items[0]?.artifacts).toMatchObject([ROADMAP]);
+    }
+    cluster.fail(CHECK, 404, "There is nothing here.");
+    cluster.emit({ questId: "launch", parts: ["access"] });
+    await pass(300);
+    cluster.taskReadable("road", false);
+    await pass(3_000);
+    expect(all.now()).not.toContain(ROADMAP.title);
+    expect(feed.get()).toMatchObject({ draft: { text: "My words", artifacts: [] } });
+    // It comes back in what the server names, once the reader may read it again.
+    cluster.taskReadable("road", true);
+    await pass(5_000);
+    expect(feed.get().items[0]?.artifacts).toMatchObject([ROADMAP]);
+});
+
+it("hides what no answer confirms for a minute, and shows it again once one does", async () => {
+    const { missions, feed, all } = await written();
+    const node = missions.node("design").get().detail?.node;
+    if (!node) throw new Error("The mission was not read.");
+    // Its updates cannot be read either, so nothing at all says that it is still theirs.
+    cluster.fail(CHECK, 404, "There is nothing here.", { always: true });
+    cluster.fail("GET v0/quest-nodes/design/feed", 503, "Not now.", { always: true });
+    cluster.emit({ questId: "launch", parts: ["access"] });
+    await pass(50_000);
+    expect(all.now()).toContain(ROADMAP.title);
+    await pass(20_000);
+    expect(all.now()).not.toContain(ROADMAP.title);
+    // Their words stay, and that something was chosen, by its ID alone.
+    expect(feed.get().items[0]).toMatchObject({ text: "Words", artifacts: [] });
+    expect(feed.get().draft).toMatchObject({
+        text: "My words",
+        artifacts: [{ kind: "task", artifactId: "road", title: "Artifact" }],
+    });
+    // It is not sent while nobody can say whether it may be, and is asked about ever less often.
+    feed.draftSubmit(node);
+    await pass(60_000);
+    expect(asked("POST v0/quest-nodes/design/updates")).toBe(0);
+    expect(feed.get().sending).toMatchObject([{ draft: { text: "My words" } }]);
+    expect(feed.get().sending[0]?.error).not.toBeNull();
+    const before = asked(CHECK);
+    await pass(300_000);
+    expect(asked(CHECK) - before).toBeLessThan(30);
+    expect(all.now()).not.toContain(ROADMAP.title);
+
+    cluster.fail(CHECK, 404, "There is nothing here.");
+    cluster.fail("GET v0/quest-nodes/design/feed", 503, "Not now.");
+    await pass(70_000);
+    expect(feed.get().items[0]?.artifacts).toMatchObject([ROADMAP]);
+    expect(feed.get().sending[0]?.draft.artifacts).toEqual([ROADMAP]);
+    feed.sendingRetry(feed.get().sending[0]?.id ?? "");
+    await pass();
+    expect(feed.get().sending).toEqual([]);
+    expect(feed.get().items[0]).toMatchObject({ text: "My words", artifacts: [ROADMAP] });
+});
+
+it("shows no task's artifact while the server has them turned off", async () => {
+    const { missions, feed, all } = await written();
+    const offers = missions.artifactOffers();
+    stops.push(offers.subscribe(() => undefined));
+    await pass();
+    cluster.taskArtifactsTurn(false);
+    expect(all.now()).not.toContain(ROADMAP.title);
+    expect(feed.get().draft).toMatchObject({ text: "My words", artifacts: [] });
+    expect([...offers.get()].sort()).toEqual(["money", "road"]);
+    const before = asked(CHECK);
+    all.seen.length = 0;
+    cluster.feedAdd({ nodeId: "design", kind: "update", text: "News" });
+    cluster.emit({});
+    await pass(120_000);
+    expect(asked(CHECK)).toBe(before);
+    expect(all.seen.join()).not.toContain(ROADMAP.title);
+
+    cluster.taskReadable("money", false);
+    cluster.taskArtifactsTurn(true);
+    await pass(5_000);
+    expect(feed.get().draft).toMatchObject({ text: "My words", artifacts: [ROADMAP] });
+    expect(feed.get().items.at(-1)?.artifacts).toMatchObject([ROADMAP]);
+    expect([...offers.get()]).toEqual(["money"]);
+});
+
+it("brings nothing back from an answer older than more losses than it remembers", async () => {
+    const { feed, all } = await written();
+    feed.draftArtifactRemove(ROADMAP);
+    const release = cluster.answerHold("GET v0/quest-nodes/design/feed");
+    cluster.feedAdd({ nodeId: "design", kind: "update", text: "News" });
+    await pass();
+    cluster.taskReadable("road", false);
+    await pass();
+    expect(all.now()).not.toContain(ROADMAP.title);
+    // Many more go, so that it is among those forgotten.
+    cluster.taskArtifacts.lost(Array.from({ length: 300 }, (_, at) => `gone${String(at)}`));
+    all.seen.length = 0;
+    release();
+    await pass(20_000);
+    expect(feed.get().items).toHaveLength(2);
+    expect(all.seen.join()).not.toContain(ROADMAP.title);
+    expect(all.now()).not.toContain(ROADMAP.title);
+    // Given back, it is shown again though it was forgotten.
+    cluster.taskReadable("road", true);
+    await pass(5_000);
+    expect(feed.get().items.at(-1)?.artifacts).toMatchObject([ROADMAP]);
+});
+
+it("reads a name again that was answered before more losses than it remembers", async () => {
+    await start();
+    let answer: () => void = () => undefined;
+    let asks = 0;
+    const titles = happyAgentAgentTitlesStoreCreate({
+        client: {
+            async getAgent(id) {
+                if (id !== "road") return new Promise(() => undefined);
+                asks += 1;
+                if (asks > 1) throw new Error("It is not yours to read.");
+                await new Promise<void>((resolve) => {
+                    answer = resolve;
+                });
+                return { agent: { title: ROADMAP.title }, taskId: "t" } as never;
+            },
+        },
+    });
+    const seen: string[] = [];
+    titles.subscribe(() => void seen.push(JSON.stringify([...titles.get()])));
+    const others = Array.from({ length: 300 }, (_, at) => `gone${String(at)}`);
+    titles.request(["road", ...others]);
+    // They went one after another, while the first of the answers was on its way.
+    for (const id of ["road", ...others]) titles.taskArtifacts.judged(new Map([[id, null]]));
+    answer();
+    await pass();
+    expect(asks).toBe(2);
+    expect(seen.join()).not.toContain(ROADMAP.title);
+    titles[Symbol.dispose]();
 });

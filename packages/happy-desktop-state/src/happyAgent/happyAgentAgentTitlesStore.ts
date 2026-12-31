@@ -105,11 +105,13 @@ export function happyAgentAgentTitlesStoreCreate(deps: {
         snapshot = next;
         for (const listener of listeners) listener();
     };
-    const agentRead = (agentId: string): Promise<void> => {
+    /** `strict` lets go of its name when nothing says that the reader may read it. */
+    const agentRead = (agentId: string, strict = false): Promise<void> => {
         const mark = losses.mark();
         return deps.client.getAgent(agentId, { signal: reads.signal }).then(
             ({ agent, taskId }) => {
                 if (losses.since(mark, agentId)) return;
+                if (losses.outdated(mark)) return agentRead(agentId, strict);
                 agentSet(agentId, {
                     type: "ready",
                     title: agent.title?.trim() ?? "",
@@ -121,7 +123,8 @@ export function happyAgentAgentTitlesStoreCreate(deps: {
             },
             (error: unknown) => {
                 if (losses.since(mark, agentId)) return;
-                if (noAccess(error)) agentSet(agentId, { type: "private" });
+                if (noAccess(error) || (strict && snapshot.get(agentId)?.type === "ready"))
+                    agentSet(agentId, { type: "private" });
                 else if (notFound(error)) agentSet(agentId, { type: "missing" });
                 else wanted.delete(agentId);
             },
@@ -180,6 +183,15 @@ export function happyAgentAgentTitlesStoreCreate(deps: {
                     losses.lost(agentId);
                     agentSet(agentId, { type: "private" });
                 }
+            },
+            withheld(agentIds) {
+                void (async () => {
+                    for (const [agentId, { type }] of snapshot) {
+                        if (reads.signal.aborted) return;
+                        if (type === "ready" && agentIds.has(agentId))
+                            await agentRead(agentId, true);
+                    }
+                })();
             },
             returned(agentIds) {
                 for (const agentId of agentIds)

@@ -408,6 +408,8 @@ export function happyAgentArtifactViewerStoreCreate(
 ): HappyAgentArtifactViewerStore & {
     /** Private input: the open artifact is not the reader's to read any more. */
     lost(): void;
+    /** Private input: nothing else can say whether it still is. Lets go of it unless its own route does. */
+    confirm(): void;
     /** Private input: it may be again. */
     reread(): void;
 } {
@@ -1112,6 +1114,14 @@ export function happyAgentArtifactViewerStoreCreate(
         lost() {
             if (!disposed && openId() !== undefined && snapshot.artifact.type !== "missing")
                 missing();
+        },
+        confirm() {
+            const id = openId();
+            if (disposed || id === undefined || snapshot.artifact.type === "missing") return;
+            const signal = opened.signal;
+            deps.client.getArtifact(id, { signal }).catch(() => {
+                if (!signal.aborted) missing();
+            });
         },
         reread() {
             if (!disposed) reconcile();

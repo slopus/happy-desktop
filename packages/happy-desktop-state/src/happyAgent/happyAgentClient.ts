@@ -13,7 +13,10 @@ import {
     type HappyAgentEntityAvatarsStore,
 } from "./happyAgentEntityAvatarsStore.js";
 import { UserError } from "../types.js";
-import { taskContentKindsRead } from "../taskContent/taskContentRead.js";
+import {
+    happyAgentTaskContentConfigRead,
+    taskContentKindsRead,
+} from "../taskContent/taskContentRead.js";
 import type { HappyAgentProviderCredentialsApi } from "./happyAgentProviderCredentials.js";
 import type {
     TerminalColorScheme,
@@ -1593,6 +1596,20 @@ export function happyAgentWorkspaceClientCreate(
         const access = (taskArtifacts = taskArtifactAccessCreate({
             request,
             sync: deps.connection.sync,
+            route: {
+                get() {
+                    const health = deps.connection.sync.health();
+                    const config = deps.connection.config();
+                    if (!health) return undefined;
+                    // The same servers that have quests' missions have the route.
+                    if (!happyAgentHealthCapability(health, "questMissions")) return "absent";
+                    if (!config) return undefined;
+                    const { shown } = happyAgentTaskContentConfigRead({ config });
+                    return shown.includes("artifact") ? "on" : "off";
+                },
+                subscribe: deps.connection.configSubscribe,
+                check: () => deps.connection.configCheck?.(),
+            },
             ...(deps.viewersActivity ? { activity: deps.viewersActivity } : {}),
         }));
         const directory = deps.connection.taskAccess;
@@ -1603,6 +1620,8 @@ export function happyAgentWorkspaceClientCreate(
                     const gone = taskArtifactsGone(verdicts);
                     if (gone.length > 0) directory.gone(new Set(gone));
                 },
+                // Its rows are the reader's own tasks, which their own events and reads keep right.
+                withheld: () => undefined,
             });
         // Each of these is made when first asked for, which may be later than this.
         for (const holder of [
@@ -1616,6 +1635,7 @@ export function happyAgentWorkspaceClientCreate(
                 held: () => holder()?.held?.() ?? [],
                 named: () => holder()?.named?.() ?? [],
                 judged: (verdicts) => holder()?.judged(verdicts),
+                withheld: (agentIds, why) => holder()?.withheld(agentIds, why),
                 returned: (agentIds) => holder()?.returned?.(agentIds),
             });
         return access;

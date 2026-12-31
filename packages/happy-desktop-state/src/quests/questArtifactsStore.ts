@@ -3,6 +3,8 @@ import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import {
     taskArtifactAgents,
     taskArtifactsJudged,
+    taskArtifactsShown,
+    taskArtifactsWithheld,
     type TaskArtifactAccess,
 } from "../taskContent/taskArtifactAccess.js";
 import type { UserError } from "../types.js";
@@ -23,6 +25,8 @@ export interface QuestArtifactsSnapshot extends QuestList<QuestArtifact> {
 
 /** One the reader is linking. */
 interface QuestLinking {
+    /** Of the request that links it. */
+    readonly mutationId: string;
     readonly artifact: QuestArtifactChoice;
     /** Once the server took it, how many reads had started: the first after them has its row. */
     readonly taken: number | null;
@@ -102,19 +106,36 @@ export function questArtifactsStoreCreate(deps: {
             ...linking.map(({ artifact }) => artifact),
             ...(failure ? [failure.artifact] : []),
         ]);
+    /** Changes, or drops, what the reader's own acts name. */
+    const ownChange = (
+        change: (own: readonly QuestArtifactChoice[]) => readonly QuestArtifactChoice[],
+    ): void => {
+        const next = linking.flatMap((one) => {
+            const [artifact] = change([one.artifact]);
+            if (artifact === one.artifact) return [one];
+            return artifact === undefined ? [] : [{ ...one, artifact }];
+        });
+        const [refused] = failure ? change([failure.artifact]) : [];
+        if (
+            next.length === linking.length &&
+            next.every((one, index) => one === linking[index]) &&
+            refused === failure?.artifact
+        )
+            return;
+        linking = next;
+        failure = failure && refused ? { ...failure, artifact: refused } : null;
+        changed();
+    };
     const artifactsStop = deps.taskArtifacts.hold({
         held: () => [...pages.artifacts(), ...loose()],
         loose: () => (subscribers.active() ? loose() : []),
         judged(verdicts) {
             pages.judged(verdicts);
-            const gone = (artifact: QuestArtifactName): boolean =>
-                artifact.kind === "task" && verdicts.get(artifact.artifactId) === null;
-            const left = linking.filter(({ artifact }) => !gone(artifact));
-            const refused = failure && gone(failure.artifact) ? null : failure;
-            if (left.length === linking.length && refused === failure) return;
-            linking = left;
-            failure = refused;
-            changed();
+            ownChange((own) => taskArtifactsJudged(own, verdicts));
+        },
+        withheld(agentIds, why) {
+            pages.withheld(agentIds);
+            ownChange((own) => taskArtifactsWithheld(own, agentIds, why));
         },
         returned: pages.returned,
     });
@@ -125,8 +146,9 @@ export function questArtifactsStoreCreate(deps: {
             .catch(() => new Set<string>());
         if (gone.size > 0 || life.signal.aborted) return;
         failure = { artifact, error: questRefusal(error) };
-        changed();
+        // Its name goes first when it is hidden at the moment.
         deps.taskArtifacts.changed();
+        changed();
     };
     const holdStop = deps.access.hold({
         questId: deps.questId,
@@ -147,16 +169,17 @@ export function questArtifactsStoreCreate(deps: {
             if (snapshot) return snapshot;
             const list = pages.get();
             const known = new Set(list.items.map(questArtifactKey));
+            const [refused] = failure ? taskArtifactsShown([failure.artifact]) : [];
             snapshot = {
                 ...list,
                 items:
                     unlinking.length === 0
                         ? list.items
                         : list.items.filter((item) => !unlinking.includes(questArtifactKey(item))),
-                linking: linking.flatMap(({ artifact }) =>
-                    known.has(questArtifactKey(artifact)) ? [] : [artifact],
+                linking: taskArtifactsShown(linking.map(({ artifact }) => artifact)).filter(
+                    (artifact) => !known.has(questArtifactKey(artifact)),
                 ),
-                failure: failure && { title: failure.artifact.title, error: failure.error },
+                failure: failure && refused ? { title: refused.title, error: failure.error } : null,
             };
             return snapshot;
         },
@@ -171,8 +194,7 @@ export function questArtifactsStoreCreate(deps: {
             const key = questArtifactKey(artifact);
             if (linking.some((one) => questArtifactKey(one.artifact) === key)) return;
             const mutationId = deps.idCreate();
-            const own: QuestLinking = { artifact, taken: null };
-            linking = [own, ...linking];
+            linking = [{ mutationId, artifact, taken: null }, ...linking];
             failure = null;
             changed();
             deps.taskArtifacts.changed();
@@ -182,14 +204,17 @@ export function questArtifactsStoreCreate(deps: {
                 () => {
                     // It is the list's to show from the next read on, or not to show.
                     const taken = pages.started();
-                    linking = linking.map((one) => (one === own ? { ...one, taken } : one));
+                    linking = linking.map((one) =>
+                        one.mutationId === mutationId ? { ...one, taken } : one,
+                    );
                     pages.follow.readNow();
                 },
                 (error: unknown) => {
-                    if (life.signal.aborted || !linking.includes(own)) return;
+                    const own = linking.find((one) => one.mutationId === mutationId);
+                    if (life.signal.aborted || !own) return;
                     linking = linking.filter((one) => one !== own);
                     changed();
-                    void refused(artifact, error);
+                    void refused(own.artifact, error);
                 },
             );
         },

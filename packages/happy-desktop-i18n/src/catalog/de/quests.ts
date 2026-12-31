@@ -339,6 +339,8 @@ export default translation<"de", typeof en>()({
             other: "Wird noch {count}-mal verwendet. Wechsle dort zuerst zu einem anderen Status.",
         }),
         stale: "Jemand hat es zuerst geändert. Versuch es noch einmal.",
+        artifactUnchecked:
+            "Ein Artefakt darin konnte nicht geprüft werden, daher wurde nichts gesendet. Versuch es noch einmal.",
         gone: "Es wurde gelöscht, oder du kannst es nicht mehr sehen.",
     },
     unreadable:

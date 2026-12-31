@@ -370,6 +370,8 @@ export default translation<"ca", typeof en>()({
             other: "Encara s'usa en {count} llocs. Canvia'ls abans a un altre estat.",
         }),
         stale: "Algú ho ha canviat abans. Torna-ho a provar.",
+        artifactUnchecked:
+            "No s’ha pogut comprovar un artefacte de l’actualització, així que no s’ha enviat res. Torna-ho a provar.",
         gone: "S'ha suprimit o ja no ho pots veure.",
     },
     unreadable:

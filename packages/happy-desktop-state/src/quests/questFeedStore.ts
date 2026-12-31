@@ -6,9 +6,13 @@ import {
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import {
     taskArtifactAgents,
+    taskArtifactRouteMissing,
     taskArtifactsJudged,
+    taskArtifactsShown,
+    taskArtifactsWithheld,
     type TaskArtifactAccess,
     type TaskArtifactVerdicts,
+    type TaskArtifactWithheld,
 } from "../taskContent/taskArtifactAccess.js";
 import { UserError } from "../types.js";
 import type { QuestAccess } from "./questAccess.js";
@@ -47,6 +51,8 @@ import {
 /** An artifact chosen to be linked, and what it is called. */
 export interface QuestArtifactChoice extends QuestArtifactName {
     readonly title: string;
+    /** Its name is hidden until the server confirms it, for this reason: `title` says nothing of it. */
+    readonly withheld?: TaskArtifactWithheld;
 }
 
 /** What the reader is writing: words, field changes, artifacts and files, any of them. */
@@ -100,6 +106,12 @@ const updateEmpty = (update: QuestUpdateDraft): boolean =>
     Object.keys(update.change).length === 0 &&
     update.artifacts.length === 0 &&
     update.files.length === 0;
+
+/** The update as its writer sees it: without artifacts that may not show at all now. */
+function updateShown(update: QuestUpdateDraft): QuestUpdateDraft {
+    const artifacts = taskArtifactsShown(update.artifacts);
+    return artifacts === update.artifacts ? update : { ...update, artifacts };
+}
 
 /** Both, each artifact once. */
 const questArtifactsJoin = (
@@ -236,20 +248,29 @@ export function questFeedStoreCreate(deps: {
         [draft, ...outbox.get().map((one) => one.draft)].flatMap((one) =>
             taskArtifactAgents(one.artifacts),
         );
+    const unsentChange = (
+        change: (artifacts: readonly QuestArtifactChoice[]) => readonly QuestArtifactChoice[],
+    ): void => {
+        const artifacts = change(draft.artifacts);
+        if (artifacts !== draft.artifacts) draftSet({ artifacts });
+        // What they wrote with it stays; one that only linked it has nothing left to send.
+        outbox.draftsChange((sent) => {
+            const left = change(sent.artifacts);
+            if (left === sent.artifacts) return sent;
+            const next = { ...sent, artifacts: left };
+            return updateEmpty(next) ? null : next;
+        });
+    };
     const artifactsStop = deps.taskArtifacts.hold({
         held: () => [...pages.artifacts(), ...unsent()],
         loose: () => (subscribers.active() ? unsent() : []),
         judged(verdicts) {
             pages.judged(verdicts);
-            const artifacts = taskArtifactsJudged(draft.artifacts, verdicts);
-            if (artifacts !== draft.artifacts) draftSet({ artifacts });
-            // What they wrote with it stays; one that only linked it has nothing left to send.
-            outbox.draftsChange((sent) => {
-                const left = taskArtifactsJudged(sent.artifacts, verdicts);
-                if (left === sent.artifacts) return sent;
-                const next = { ...sent, artifacts: left };
-                return updateEmpty(next) ? null : next;
-            });
+            unsentChange((artifacts) => taskArtifactsJudged(artifacts, verdicts));
+        },
+        withheld(agentIds, why) {
+            pages.withheld(agentIds);
+            unsentChange((artifacts) => taskArtifactsWithheld(artifacts, agentIds, why));
         },
         returned: pages.returned,
     });
@@ -272,15 +293,20 @@ export function questFeedStoreCreate(deps: {
         changed();
     };
     const sendable = (): boolean =>
-        questDraftFilesReady(files.get()) && !updateEmpty({ ...draft, files: files.get() });
+        questDraftFilesReady(files.get()) &&
+        !updateEmpty(updateShown({ ...draft, files: files.get() }));
 
     return {
         get: () =>
             (snapshot ??= {
                 ...pages.get(),
-                draft: { ...draft, files: files.get() },
+                draft: updateShown({ ...draft, files: files.get() }),
                 sendable: sendable(),
-                sending: outbox.get(),
+                sending: outbox.get().flatMap((one) => {
+                    const shown = updateShown(one.draft);
+                    if (shown === one.draft) return [one];
+                    return updateEmpty(shown) ? [] : [{ ...one, draft: shown }];
+                }),
             }),
         subscribe(listener) {
             const stop = subscribers.subscribe(listener);
@@ -315,10 +341,22 @@ export function questFeedStoreCreate(deps: {
                 // Whatever of it is not the reader's to link any more is left out of it.
                 const linked = (): readonly string[] =>
                     taskArtifactAgents(current()?.artifacts ?? []);
-                await deps.taskArtifacts.check(linked()).catch(() => undefined);
-                const now = current();
+                let unchecked: unknown;
+                await deps.taskArtifacts.check(linked()).catch((error: unknown) => {
+                    unchecked = error;
+                });
+                const left = current();
                 // It linked that alone, so nothing is left to say.
-                if (!now) return [];
+                if (!left) return [];
+                const now = updateShown(left);
+                // Nothing is sent that names what nobody can say about, nor nothing at all.
+                if (
+                    unchecked !== undefined &&
+                    (updateEmpty(now) || now.artifacts.some((one) => one.withheld))
+                )
+                    throw taskArtifactRouteMissing(unchecked)
+                        ? new UserError(t().quests.refusal.artifactUnchecked)
+                        : unchecked;
                 const text = now.text.trim();
                 const mark = deps.taskArtifacts.mark();
                 let answered: unknown;

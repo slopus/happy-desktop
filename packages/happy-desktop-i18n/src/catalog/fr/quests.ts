@@ -373,6 +373,8 @@ export default translation<"fr", typeof en>()({
             other: "Encore utilisé {count} fois. Changez d’abord de statut à ces endroits.",
         }),
         stale: "Quelqu’un l’a modifié avant vous. Réessayez.",
+        artifactUnchecked:
+            "Un artefact de la mise à jour n’a pas pu être vérifié, rien n’a donc été envoyé. Réessayez.",
         gone: "L’élément a été supprimé, ou vous ne pouvez plus le voir.",
     },
     unreadable:

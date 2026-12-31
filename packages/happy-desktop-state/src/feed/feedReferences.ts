@@ -263,6 +263,7 @@ export function happyAgentFeedReferencesCreate(
             noop,
         );
         if (signal.aborted || losses.since(mark, agentId)) return;
+        if (losses.outdated(mark)) return agentReadNow(agentId, signal);
         if (response?.taskId) agentTasks.set(agentId, response.taskId);
         const title = response?.agent.title?.trim();
         publish({
@@ -554,6 +555,32 @@ export function happyAgentFeedReferencesCreate(
                         ...gone.map((id): [string, typeof MISSING] => [id, MISSING]),
                     ]),
                 });
+            },
+            withheld(agentIds) {
+                const signal = following?.signal;
+                const names = [...snapshot.agents].flatMap(([id, agent]) =>
+                    agentIds.has(id) && agent.type === "ready" ? [id] : [],
+                );
+                if (disposed || names.length === 0) return;
+                // Nobody looks: they are read again when somebody does.
+                if (signal === undefined) {
+                    snapshot = {
+                        ...snapshot,
+                        agents: new Map([...snapshot.agents].filter(([id]) => !names.includes(id))),
+                    };
+                    return;
+                }
+                void (async () => {
+                    for (const id of names) {
+                        const readable = await client.getAgent(id, { signal }).then(
+                            () => true,
+                            () => false,
+                        );
+                        if (signal.aborted) return;
+                        if (!readable && snapshot.agents.get(id)?.type === "ready")
+                            publish({ agents: mapSet(snapshot.agents, id, MISSING) });
+                    }
+                })();
             },
             returned(agentIds) {
                 const signal = following?.signal;

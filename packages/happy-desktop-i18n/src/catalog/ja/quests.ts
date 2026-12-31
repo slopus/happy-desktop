@@ -325,6 +325,8 @@ export default translation<"ja", typeof en>()({
             other: "まだ {count} 件で使われています。先に別のステータスに変更してください。",
         }),
         stale: "ほかの人が先に変更しました。もう一度お試しください。",
+        artifactUnchecked:
+            "更新に含まれるアーティファクトを確認できなかったため、何も送信されませんでした。もう一度お試しください。",
         gone: "削除されたか、閲覧できなくなりました。",
     },
     unreadable:

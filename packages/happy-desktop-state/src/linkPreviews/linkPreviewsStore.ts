@@ -394,7 +394,8 @@ export function linkPreviewsStoreCreate(input: {
         for (const observer of observers) observer();
         if (state.status === "happy") input.agentsNamed?.();
     };
-    const load = (url: string, retried: boolean): Promise<void> => {
+    /** `strict` lets go of what it says of a conversation when it gives no answer. */
+    const load = (url: string, retried: boolean, strict = false): Promise<void> => {
         const mark = losses.mark();
         return input
             .request(
@@ -406,9 +407,11 @@ export function linkPreviewsStoreCreate(input: {
             )
             .then(
                 (value) => {
+                    const agentId = linkAgent(url);
+                    if (agentId !== undefined && losses.outdated(mark))
+                        return load(url, retried, strict);
                     failures.delete(url);
                     const state = stateRead(url, value, input.origin);
-                    const agentId = linkAgent(url);
                     // Written while its conversation was still the reader's to see.
                     const late = agentId !== undefined && losses.since(mark, agentId);
                     publish(
@@ -417,8 +420,11 @@ export function linkPreviewsStoreCreate(input: {
                     );
                 },
                 () => {
+                    const held = snapshot.get(url);
+                    if (strict && held?.status === "happy" && !disposed)
+                        publish(url, linkLost(url, held.preview));
                     // A message read may have brought it meanwhile; that stands.
-                    if (snapshot.get(url)?.status !== "loading") return;
+                    if (held?.status !== "loading") return;
                     // Quietly nothing: the card is an extra, never an error.
                     failures.set(url, { at: Date.now(), retried });
                     publish(url, { status: "none" });
@@ -512,6 +518,22 @@ export function linkPreviewsStoreCreate(input: {
                 input.reads?.agentsLost?.(gone);
                 if (!readsTake(linksLost(snapshot, gone))) return;
                 for (const observer of observers) observer();
+            },
+            withheld(agentIds) {
+                if (disposed) return;
+                void (async () => {
+                    for (const [url, state] of snapshot) {
+                        if (disposed) return;
+                        const agentId = linkAgent(url);
+                        if (
+                            agentId !== undefined &&
+                            agentIds.has(agentId) &&
+                            state.status === "happy" &&
+                            state.preview.access
+                        )
+                            await load(url, true, true);
+                    }
+                })();
             },
             returned(agentIds) {
                 if (disposed) return;

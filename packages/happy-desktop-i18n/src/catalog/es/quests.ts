@@ -370,6 +370,8 @@ export default translation<"es", typeof en>()({
             other: "Aún se usa en {count} sitios. Cámbialos antes a otro estado.",
         }),
         stale: "Alguien lo cambió antes. Inténtalo de nuevo.",
+        artifactUnchecked:
+            "No se pudo comprobar un artefacto de la actualización, así que no se envió nada. Inténtalo de nuevo.",
         gone: "Se eliminó o ya no puedes verlo.",
     },
     unreadable: "El servidor envió algo que esta app no puede leer. Quizá ayude actualizar Happy.",

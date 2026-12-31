@@ -597,6 +597,11 @@ export function happyAgentSearchStoreCreate(deps: HappyAgentSearchDeps): HappyAg
         search(deps, query, scope, own.signal).then(
             (response) => {
                 if (own.signal.aborted) return;
+                // It may name one that went and is forgotten by now.
+                if (losses.outdated(mark)) {
+                    ask(query, scope);
+                    return;
+                }
                 request = undefined;
                 const photos = new Map(
                     (deps.team?.().members ?? []).map((member) => [member.id, member.imageUrl]),
@@ -622,6 +627,11 @@ export function happyAgentSearchStoreCreate(deps: HappyAgentSearchDeps): HappyAg
                 set({ status: "failed", query, scope });
             },
         );
+    };
+
+    const reread = (): void => {
+        if (disposed || snapshot.status !== "ready" || request !== undefined) return;
+        ask(snapshot.query, snapshot.scope);
     };
 
     return {
@@ -653,10 +663,7 @@ export function happyAgentSearchStoreCreate(deps: HappyAgentSearchDeps): HappyAg
             set({ status: "searching", query, scope });
             timer = setTimeout(() => ask(query, scope), DEBOUNCE_MS);
         },
-        reread() {
-            if (disposed || snapshot.status !== "ready" || request !== undefined) return;
-            ask(snapshot.query, snapshot.scope);
-        },
+        reread,
         taskArtifacts: {
             held: () =>
                 snapshot.status !== "ready"
@@ -673,6 +680,14 @@ export function happyAgentSearchStoreCreate(deps: HappyAgentSearchDeps): HappyAg
                 if (snapshot.status !== "ready") return;
                 const hits = snapshot.hits.filter((hit) => !gone.has(hitAgent(hit) ?? ""));
                 if (hits.length < snapshot.hits.length) set({ ...snapshot, hits });
+            },
+            // A search answers with what the reader may read; one that fails has no hits.
+            withheld(agentIds) {
+                if (
+                    snapshot.status === "ready" &&
+                    snapshot.hits.some((hit) => agentIds.has(hitAgent(hit) ?? ""))
+                )
+                    reread();
             },
         },
         [Symbol.dispose]() {

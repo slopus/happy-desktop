@@ -321,6 +321,7 @@ export default translation<"zh-Hans", typeof en>()({
             other: "仍有 {count} 项在使用。请先将它们改为其他状态。",
         }),
         stale: "有人先做了更改。请重试。",
+        artifactUnchecked: "无法检查其中的制品，因此未发送任何内容。请重试。",
         gone: "它已被删除，或你无法再查看。",
     },
     unreadable: "服务器发送了此应用无法读取的内容。更新 Happy 也许能解决。",

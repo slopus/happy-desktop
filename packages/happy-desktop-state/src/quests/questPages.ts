@@ -5,9 +5,10 @@ import {
 } from "../happyAgent/happyAgentProviderCredentials.js";
 import { deepEqual, happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
-import type {
-    TaskArtifactAccess,
-    TaskArtifactVerdicts,
+import {
+    taskArtifactsNone,
+    type TaskArtifactAccess,
+    type TaskArtifactVerdicts,
 } from "../taskContent/taskArtifactAccess.js";
 import { UserError } from "../types.js";
 import type { QuestAccess } from "./questAccess.js";
@@ -63,6 +64,8 @@ export interface QuestPages<T> {
     artifacts(): Iterable<string>;
     /** Lets go of the artifacts that are gone, on every page, and names the others as they are now. */
     judged(verdicts: TaskArtifactVerdicts): void;
+    /** Takes these out until they are `returned`. */
+    withheld(agentIds: ReadonlySet<string>): void;
     /** Reads the whole list again if one of these had been taken out of it. */
     returned(agentIds: ReadonlySet<string>): void;
 }
@@ -185,9 +188,7 @@ export function questPagesCreate<T>(deps: {
     const itemsRead = (items: readonly T[], mark: number): readonly T[] => {
         if (!artifacts) return items;
         const gone = artifacts.access.goneSince(mark, items.flatMap(artifacts.of));
-        return gone.size === 0
-            ? items
-            : itemsJudged(items, new Map([...gone].map((id) => [id, null])));
+        return gone.size === 0 ? items : itemsJudged(items, taskArtifactsNone(gone));
     };
     const artifactsMark = (): number => artifacts?.access.mark() ?? 0;
     const pageGet = async (
@@ -343,6 +344,14 @@ export function questPagesCreate<T>(deps: {
             });
     };
 
+    const judged = (verdicts: TaskArtifactVerdicts): void => {
+        const items = itemsJudged(state.items, verdicts);
+        if (items === state.items) return;
+        // A read on its way goes by where the others were.
+        if (items.length !== state.items.length) clock += 1;
+        set({ items });
+    };
+
     return {
         get: () => state,
         follow: {
@@ -363,13 +372,8 @@ export function questPagesCreate<T>(deps: {
         forget,
         started: () => started,
         artifacts: () => (artifacts ? state.items.flatMap(artifacts.of) : []),
-        judged(verdicts) {
-            const items = itemsJudged(state.items, verdicts);
-            if (items === state.items) return;
-            // A read on its way goes by where the others were.
-            if (items.length !== state.items.length) clock += 1;
-            set({ items });
-        },
+        judged,
+        withheld: (agentIds) => judged(taskArtifactsNone(agentIds)),
         returned(agentIds) {
             let some = false;
             for (const id of agentIds) if (missing.delete(id)) some = true;

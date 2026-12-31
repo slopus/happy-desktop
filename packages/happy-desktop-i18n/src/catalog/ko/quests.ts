@@ -325,6 +325,8 @@ export default translation<"ko", typeof en>()({
             other: "아직 {count}개 항목에서 사용 중입니다. 먼저 다른 상태로 바꾸세요.",
         }),
         stale: "다른 사람이 먼저 변경했습니다. 다시 시도하세요.",
+        artifactUnchecked:
+            "업데이트에 있는 아티팩트를 확인할 수 없어 아무것도 보내지 않았습니다. 다시 시도하세요.",
         gone: "삭제되었거나 더 이상 볼 수 없습니다.",
     },
     unreadable:

@@ -109,6 +109,8 @@ export interface FakeQuestCluster {
     readonly taskReadable: (agentId: string, on: boolean) => void;
     /** Takes a task's artifact off a node, as somebody else would. */
     readonly taskArtifactUnlink: (nodeId: string, agentId: string) => void;
+    /** Turns tasks' artifacts off or on, and tells of it as the server's config does. */
+    readonly taskArtifactsTurn: (on: boolean) => void;
     /**
      * Does what the next request that starts with `start` asks and keeps its
      * answer until the function returned is called; with `lost`, the answer
@@ -950,6 +952,7 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
         const body = given instanceof Blob ? {} : of(given);
         const parts = path.split("/").map(decodeURIComponent);
         if (path === "v0/quests/tree") return treeRead(query);
+        if (path === "v0/task-artifacts" && !taskArtifactsOn) refuse(404, "There is nothing here.");
         if (path === "v0/task-artifacts")
             return {
                 taskArtifacts: (query.get("agentIds") ?? "").split(",").flatMap((agentId) => {
@@ -1039,6 +1042,7 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
         return refuse(404, "Not found.", "not_found");
     };
 
+    let taskArtifactsOn = true;
     /** Answers held back, and those already given by mutation. */
     const held: { start: string; released: Promise<void>; lost: boolean }[] = [];
     const done = new Map<string, Promise<unknown>>();
@@ -1108,7 +1112,20 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
             }
         },
     };
-    const taskArtifacts = taskArtifactAccessCreate({ request, sync });
+    const routeListeners = new Set<() => void>();
+    const taskArtifacts = taskArtifactAccessCreate({
+        request,
+        sync,
+        route: {
+            get: () => (taskArtifactsOn ? "on" : "off"),
+            subscribe(listener) {
+                routeListeners.add(listener);
+                return () => routeListeners.delete(listener);
+            },
+            // The config is read again, and says what it said.
+            check: () => setTimeout(() => routeListeners.forEach((listener) => listener()), 10),
+        },
+    });
     return {
         request,
         sync,
@@ -1175,6 +1192,10 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
                 (one) => one.nodeId !== nodeId || taskAgentOf(one) !== agentId,
             );
             changed(nodeGet(nodeId), ["feed", "access"]);
+        },
+        taskArtifactsTurn(on) {
+            taskArtifactsOn = on;
+            for (const listener of routeListeners) listener();
         },
         answerHold(start, lost) {
             let release: () => void = () => undefined;

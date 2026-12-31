@@ -339,6 +339,8 @@ export default source({
             other: "Still used by {count}. Move them to another status first.",
         }),
         stale: "Someone changed it first. Try again.",
+        artifactUnchecked:
+            "An artifact in it could not be checked, so nothing was sent. Try again.",
         gone: "It was deleted, or you can no longer see it.",
     },
     unreadable: "The server sent something this app can't read. Updating Happy may help.",

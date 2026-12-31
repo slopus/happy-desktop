@@ -370,6 +370,8 @@ export default translation<"it", typeof en>()({
             other: "È ancora usato in {count} punti. Passa prima a un altro stato.",
         }),
         stale: "Qualcuno l’ha modificato prima. Riprova.",
+        artifactUnchecked:
+            "Non è stato possibile verificare un artefatto dell’aggiornamento, quindi non è stato inviato nulla. Riprova.",
         gone: "È stato eliminato oppure non puoi più vederlo.",
     },
     unreadable:

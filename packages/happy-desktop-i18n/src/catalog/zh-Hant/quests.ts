@@ -321,6 +321,7 @@ export default translation<"zh-Hant", typeof en>()({
             other: "仍有 {count} 項在使用。請先將它們改為其他狀態。",
         }),
         stale: "有人先做了變更。請重試。",
+        artifactUnchecked: "無法檢查其中的製品，因此未傳送任何內容。請重試。",
         gone: "它已被刪除，或你無法再查看。",
     },
     unreadable: "伺服器傳送了此應用程式無法讀取的內容。更新 Happy 也許能解決。",

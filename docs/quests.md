@@ -104,12 +104,11 @@ only named the artifact goes with it. Nothing says that something went.
 
 One object does this for the whole connection,
 `happy-desktop-state/src/taskContent/taskArtifactAccess.ts`. A store that holds
-names of tasks' artifacts registers with `hold`, and lets go in `judged`. Do not
-add a check of your own to a store.
+names of tasks' artifacts registers with `hold`, lets go in `judged`, and hides
+in `withheld`. Do not add a check of your own to a store.
 
 It asks `GET /v0/task-artifacts?agentIds=`, up to a hundred at a time, for all
-holders together. What the answer leaves out is dropped. A failed request says
-nothing and drops nothing. It asks:
+holders together. What the answer leaves out is dropped. It asks:
 
 - when `quests.changed` has the part `access`, or names no quest;
 - after a reconnect;
@@ -121,13 +120,37 @@ refused update, a refused link, and the picker. Those are asked about when they
 come on screen, when the reader comes back to the window, and every 5 seconds
 while they stay there; every 15 seconds in a window that is not in use, which can
 be in sight all the same. So **such a title can stay on screen for up to about 5
-seconds, or 15 in a window in the background,** after the task went private, and
-longer while the server cannot be reached.
+seconds, or 15 in a window in the background,** after the task went private.
 Nothing is asked when nothing of the kind is on screen.
 
-Only IDs of what was dropped are remembered, never titles. An answer that was on
-its way when access went cannot bring a title back. When access is given back,
-the lists read themselves again.
+**A request that failed drops nothing, and never ends the asking,** whatever its
+status. The next one follows after 1 second and then ever later, up to 30 (for
+what no quest names: every 5, then every 30), and at once with the next news, a
+change of the config, or a new connection. **After 60 seconds without an answer**
+since access was in doubt, or since the first failed request, the titles are
+hidden and only the IDs are kept. They come back with the first answer that names
+them, of this route or of the list they are in. An open viewer, a link card, an
+agent's name and a search hit ask their own route instead, and go only when that
+does not confirm them. What the reader is writing keeps their words and a chip
+that says "Artifact". An update with an artifact nobody can confirm is not sent;
+it says why, and can be tried again. While the app has no connection at all,
+everything stays as it was, and is asked about as soon as there is one.
+
+**Whether the server has the route** is never learned from a refusal. It has it
+when health says `capabilities.questMissions`; without that nothing is asked and
+nothing hidden. It is on when the config's `featureFlags` have `task_artifacts`.
+While that is off no task's artifact shows at all, and what the reader wrote is
+kept; all of it is asked about when the flag comes back. A `404` has the config
+read again, and so do a reconnect and coming back to the window, as a flag
+changed in the server's database sends no event. **A window nobody touches can
+therefore show quests, or tasks' artifacts, that were turned off that way until
+one of these happens.**
+
+Only IDs of what was dropped are remembered, never titles, for the last 200. An
+answer that was on its way when access went cannot bring a title back. One that
+started before a loss that is forgotten by now proves nothing: what it names is
+asked about before it shows, or it is read again. When access is given back, the
+lists read themselves again.
 
 A long list is read again in one request, of up to 200 entries, whatever is
 loaded. All of it is read only when any page may have changed: when an artifact
