@@ -414,6 +414,10 @@ export function happyAgentTunnelEndpointStep(
                     <span className="happy-agent-tunnel-picker__note">
                         {endpointAdd.owner === "team" ? words.ownerTeam : words.ownerMe}
                     </span>
+                    {/* The tunnel is shared whoever may use the endpoint. */}
+                    <span className="happy-agent-tunnel-picker__note">
+                        {tunnelWords.accessDefault}
+                    </span>
                     {/* Last, so it moves no field as the address is typed. */}
                     {tunnel && addressUnclear(tunnel, endpointAdd.address) ? (
                         <Banner title={words.unclearTitle} tone="warning">
