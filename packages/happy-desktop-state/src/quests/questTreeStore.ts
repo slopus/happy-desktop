@@ -781,6 +781,19 @@ export function questTreeStoreCreate(deps: {
                 },
             );
             const shown = parts.filter(({ branch: { match, below } }) => match || below);
+            // One left out is kept as this filter found it, and without a place, so
+            // that it is listed anew once it shows.
+            for (const { quest, same, branch: one } of parts)
+                if (!same && !one.match && !one.below)
+                    segments.set(quest.quest.id, {
+                        quest,
+                        branch: one,
+                        open: [],
+                        writing: false,
+                        position: 0,
+                        setSize: 0,
+                        rows: [],
+                    });
             for (const part of parts) matches += part.branch.matches;
             createAdd((row) => rows.push(row), "quest", null, 0);
             shown.forEach(({ quest, old, same, branch: one }, index) => {
