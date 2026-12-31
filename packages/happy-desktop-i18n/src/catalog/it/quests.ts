@@ -224,7 +224,7 @@ export default translation<"it", typeof en>()({
         takeBackFrom: "Revoca il permesso a {name}",
         tokens: "I token che ha già restano validi per un massimo di cinque minuti. L'accesso che un servizio esterno ha già concesso in cambio dura finché quel servizio lo consente.",
         hiddenAsk:
-            "Per ritirare il permesso di un agente che non puoi vedere, chiedi all'agente di questa missione.",
+            "Per ritirare il permesso di un agente che non puoi vedere, chiedi all'agente di questa missione. Questo revoca in una volta tutti i permessi di quella missione, tappa o task.",
         by: "Consentito da {name}",
         changing: select("kind", { give: "Permesso in corso", take: "Revoca in corso" }),
         refused: select("kind", {

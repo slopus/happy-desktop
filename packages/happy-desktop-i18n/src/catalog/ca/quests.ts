@@ -224,7 +224,7 @@ export default translation<"ca", typeof en>()({
         takeBackFrom: "Retira el permís a {name}",
         tokens: "Els tokens que ja té continuen sent vàlids fins a cinc minuts. L'accés que un servei extern ja ha donat a canvi dura tant com aquest servei permeti.",
         hiddenAsk:
-            "Per retirar el permís d'un agent que no pots veure, demana-ho a l'agent d'aquesta missió.",
+            "Per retirar el permís d'un agent que no pots veure, demana-ho a l'agent d'aquesta missió. Això retira de cop tots els permisos d'aquella missió, etapa o tasca.",
         by: "Permès per {name}",
         changing: select("kind", { give: "S'està permetent", take: "S'està retirant" }),
         refused: select("kind", {

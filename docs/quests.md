@@ -249,7 +249,8 @@ joining and working on something give none. The server's side is happy-cluster's
   change on its way, sent again as the very same request. When its tries end with
   no answer it is `unconfirmed`, and the next read decides.
 - Grants of agents the reader can't see are a count without IDs. They can't be
-  taken back here, which the owner is told, with whom to ask.
+  taken back here. The owner is told to ask the quest's agent, which ends every
+  grant of that node at once.
 - A quest lists the grants of all that is in it; a mission or a task lists its own.
 - "Copy for a trust rule" gives the exact subject. The one that names the quest
   too is recommended, and is built from the path the server answered, not from a

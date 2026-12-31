@@ -231,7 +231,7 @@ export default translation<"pl", typeof en>()({
         takeBackFrom: "Cofnij zgodę dla: {name}",
         tokens: "Tokeny, które już ma, pozostają ważne jeszcze przez maksymalnie pięć minut. Dostęp, który usługa zewnętrzna już za nie przyznała, trwa tak długo, jak ta usługa na to pozwala.",
         hiddenAsk:
-            "Aby cofnąć pozwolenie agenta, którego nie widzisz, poproś o to agenta tej misji.",
+            "Aby cofnąć pozwolenie agenta, którego nie widzisz, poproś o to agenta tej misji. Spowoduje to cofnięcie naraz wszystkich pozwoleń dotyczących tej misji, etapu lub zadania.",
         by: "Zgoda od: {name}",
         changing: select("kind", { give: "Udzielanie zgody", take: "Cofanie zgody" }),
         refused: select("kind", {
