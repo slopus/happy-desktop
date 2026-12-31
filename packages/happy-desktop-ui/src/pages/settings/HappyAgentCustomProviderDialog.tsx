@@ -414,6 +414,13 @@ function messageShow(node: HTMLDivElement | null): void {
 
 function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps) {
     const [draft, setDraft] = useState<Draft>(() => draftOf(props.values, props.prefill));
+    const [wasSaving, setWasSaving] = useState(props.saving);
+    if (wasSaving !== props.saving) {
+        setWasSaving(props.saving);
+        // Saved through a tunnel, the form goes on; what was typed for a public address goes.
+        if (!props.saving && props.error === undefined && props.values?.tunnelRoute)
+            setDraft({ ...draft, apiKey: "", headers: [] });
+    }
     const editing = props.providerId !== undefined;
     const personal = props.scope === "private";
     const busy = props.saving || props.removing;

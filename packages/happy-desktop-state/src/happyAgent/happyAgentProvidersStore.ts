@@ -60,7 +60,8 @@ export interface HappyAgentCustomProviderEditor {
     readonly modelList?: HappyAgentCustomProviderModelList;
     /**
      * What a new provider's form starts with, such as the endpoint and key
-     * typed for a vendor's API key. Held in memory only, until it closes.
+     * typed for a vendor's API key. Held in memory only, until it is saved or
+     * the dialog closes.
      */
     readonly prefill?: HappyAgentCustomProviderPrefill;
     /**
@@ -807,11 +808,12 @@ export function happyAgentProvidersStoreCreate(
                     const tested = definition.tunnelRoute !== null;
                     // Saved, the new provider's form goes on as its edit, so a test that
                     // fails is fixed where it was typed.
-                    editorUpdate(key, (current) =>
-                        tested
-                            ? editorClean(current, { providerId: id, definition, saving: false })
-                            : undefined,
-                    );
+                    editorUpdate(key, (current) => {
+                        if (!tested) return undefined;
+                        // Stored, or of no use through a tunnel: a key it began with goes.
+                        const { prefill: _begun, ...kept } = current;
+                        return editorClean(kept, { providerId: id, definition, saving: false });
+                    });
                     if (disposed) return;
                     reread();
                     if (tested) editorTest(api, editor.scope, id, editorUpdate);
