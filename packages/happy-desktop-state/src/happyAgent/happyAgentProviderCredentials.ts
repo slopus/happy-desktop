@@ -290,7 +290,7 @@ function credentialRead(value: unknown): HappyAgentProviderCredential | undefine
 /**
  * Reads the team keys Happy Cloud adds to each provider in `/v0/config`, by
  * provider. A provider without `credentialList` belongs to a Happy Agent and
- * has none.
+ * has none; neither does one that goes through a tunnel.
  */
 export function happyAgentProviderCredentialsProject(
     config: DaemonConfig,
@@ -302,6 +302,8 @@ export function happyAgentProviderCredentialsProject(
             readonly source?: unknown;
         };
         if (provider.scope === "private" || !Array.isArray(extra.credentialList)) continue;
+        // One through a tunnel uses the key of its endpoint, and takes none here.
+        if (provider.tunnelRoute) continue;
         const source =
             extra.source === "tenant" || extra.source === "operator" ? extra.source : null;
         projected.set(providerId, {

@@ -708,7 +708,8 @@ function providerHint(provider: HappyAgentProviderRow): string | undefined {
             protocol: HAPPY_AGENT_CUSTOM_PROVIDER_PROTOCOL_LABELS[provider.custom.protocol],
         });
     if (provider.keys?.addable && provider.keys.source === null) return words.addServerKey;
-    if (provider.keys) return undefined;
+    // A custom provider is a server's, so what a machine must do is not about it.
+    if (provider.keys || provider.custom) return undefined;
     // An account that can sign in here says how under its name instead.
     if (provider.status === "not_authenticated" && provider.signIn?.methods.length)
         return undefined;
