@@ -252,7 +252,11 @@ it("moves to the other scope's default when the scope changes", async () => {
         to: "private",
         destination: { kind: "existing", connectionId: "private" },
     });
-    // Bedrock is kept for the team whatever was picked.
+    // Bedrock is kept for the team only: picked for the person's own account, nothing moves.
+    const before = store.get().add;
+    store.addFlowSelect({ kind: "apiKey", vendor: "bedrock" });
+    expect(store.get().add).toEqual(before);
+    store.addScopeUpdate("team");
     store.addFlowSelect({ kind: "apiKey", vendor: "bedrock" });
     expect(store.get().add).toMatchObject({
         to: "team",
@@ -265,14 +269,22 @@ it("moves to the other scope's default when the scope changes", async () => {
 
 it("offers only the ways this server and role can add", async () => {
     const store = await storeRead(apiCreate().api);
-    store.addOpen();
-    // No Claude sign-in or setup token here; Bedrock for those who manage the team's.
-    expect(happyAgentCloudProviderAddFlows(store.get())).toEqual([
+    // No Claude sign-in or setup token here.
+    const own = [
         { kind: "chatgpt" },
         { kind: "apiKey", vendor: "openai" },
         { kind: "apiKey", vendor: "anthropic" },
         { kind: "apiKey", vendor: "grok" },
         { kind: "apiKey", vendor: "gemini" },
+    ];
+    // Opened for the person's own account, which takes no Bedrock key.
+    store.addOpen();
+    expect(store.get().add?.to).toBe("private");
+    expect(happyAgentCloudProviderAddFlows(store.get())).toEqual(own);
+    // Bedrock for those who manage the team's.
+    store.addOpen({ to: "team" });
+    expect(happyAgentCloudProviderAddFlows(store.get())).toEqual([
+        ...own,
         { kind: "apiKey", vendor: "bedrock" },
     ]);
     store[Symbol.dispose]();
