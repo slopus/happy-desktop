@@ -5,7 +5,7 @@ import {
     type FakeQuestCluster,
     type FakeQuestSeed,
 } from "../testing/fakeQuestCluster.js";
-import { QUEST_UPDATE_CUT } from "./questFeedStore.js";
+import { QUEST_UPDATE_CUT, QUEST_UPDATE_OVERTAKEN } from "./questFeedStore.js";
 import { questOptionValue, questValuesEdited, questValueToggle } from "./questFieldEdits.js";
 import type { QuestTreeSnapshot } from "./questTreeStore.js";
 
@@ -902,6 +902,180 @@ it("drops a waiting update with the quest", async () => {
     answers();
     await pass(60_000);
     expect(asked(UPDATE)).toBe(0);
+});
+
+/* ---- The order of updates --------------------------------------------------- */
+
+/** The words of each entry made since, in the order the server took them. */
+const posted = (nodeId = "design"): readonly string[] =>
+    cluster.missions
+        .feed(nodeId)
+        .get()
+        .items.filter((item) => item.kind === "update" && item.id.startsWith("feed-"))
+        .map((item) => item.text)
+        .reverse();
+/** An update with an artifact that waits for its check, which answers from now on. */
+const first = async () => {
+    const { missions } = await start({ taskArtifacts: TASKS });
+    const feed = missions.feed("design");
+    shown(feed);
+    shown(missions.node("design"));
+    shown(missions.node("logo"));
+    await pass();
+    const submit = (text: string, title: string, artifact = true): void => {
+        const node = missions.node("design").get().detail?.node;
+        if (!node) throw new Error("The mission was not read.");
+        feed.draftTextUpdate(text);
+        feed.draftChangeUpdate({ title });
+        if (artifact) feed.draftArtifactAdd(ROADMAP);
+        feed.draftSubmit(node);
+    };
+    cluster.fail(CHECK, 503, "Not now.", { always: true });
+    submit("A", "Title A");
+    await pass(12_000);
+    expect(asked(UPDATE)).toBe(0);
+    expect(feed.get().sending).toMatchObject([{ waiting: true, draft: { text: "A" } }]);
+    const answers = (): void => cluster.fail(CHECK, 503, "Not now.");
+    return { missions, feed, submit, answers };
+};
+
+it("sends updates of a node in the order they were submitted, whichever is confirmed first", async () => {
+    const { feed, submit, answers } = await first();
+    // The next check that is asked for works, and it is the one of the second.
+    answers();
+    submit("B", "Title B");
+    submit("C", "Title C", false);
+    await pass(100);
+    expect(asked(UPDATE)).toBe(0);
+    expect(feed.get().sending.map((one) => one.behind ?? false)).toEqual([false, true, true]);
+    await pass(60_000);
+    expect(feed.get().sending).toEqual([]);
+    expect(posted()).toEqual(["A", "B", "C"]);
+    expect(asked(UPDATE)).toBe(3);
+    expect(cluster.node("design")?.title).toBe("Title C");
+});
+
+it("keeps their order when the first is still being checked as the second is submitted", async () => {
+    const { feed, submit, answers } = await first();
+    answers();
+    const release = cluster.answerHold(CHECK);
+    feed.sendingRetry(feed.get().sending[0]?.id ?? "");
+    submit("B", "Title B");
+    await pass(100);
+    cluster.taskArtifactsTurn(false);
+    release();
+    await pass(1_000);
+    expect(feed.get().sending).toMatchObject([
+        { waiting: true, draft: { text: "A" } },
+        { behind: true, draft: { text: "B" } },
+    ]);
+    cluster.taskArtifactsTurn(true);
+    await pass(60_000);
+    expect(posted()).toEqual(["A", "B"]);
+    expect(cluster.node("design")?.title).toBe("Title B");
+});
+
+it.each(["discarded", "taken back", "refused"] as const)(
+    "sends the next one once the first is %s",
+    async (how) => {
+        const { feed, submit, answers } = await first();
+        submit("B", "Title B", false);
+        await pass(1_000);
+        expect(asked(UPDATE)).toBe(0);
+        const id = feed.get().sending[0]?.id ?? "";
+        if (how === "discarded") feed.sendingDiscard(id);
+        else if (how === "taken back") feed.sendingRestore(id);
+        else {
+            cluster.fail(UPDATE, 422, "No.");
+            answers();
+        }
+        await pass(60_000);
+        expect(posted()).toEqual(["B"]);
+        expect(cluster.node("design")?.title).toBe("Title B");
+        if (how === "taken back")
+            expect(feed.get().draft).toMatchObject({ text: "A", change: { title: "Title A" } });
+        if (how !== "refused") {
+            expect(feed.get().sending).toEqual([]);
+            return;
+        }
+        // Tried again, it would put its older title over the newer one.
+        expect(feed.get().sending).toMatchObject([{ draft: { text: "A" } }]);
+        feed.sendingRetry(id);
+        await pass();
+        expect(feed.get().sending).toMatchObject([{ error: { code: QUEST_UPDATE_OVERTAKEN } }]);
+        expect(cluster.node("design")?.title).toBe("Title B");
+    },
+);
+
+it("holds back no update of another node", async () => {
+    const { missions, feed } = await first();
+    const other = missions.feed("logo");
+    const node = missions.node("logo").get().detail?.node;
+    if (!node) throw new Error("The task was not read.");
+    other.draftChangeUpdate({ title: "Logo B" });
+    other.draftSubmit(node);
+    await pass(1_000);
+    expect(other.get().sending).toEqual([]);
+    expect(cluster.node("logo")?.title).toBe("Logo B");
+    expect(feed.get().sending).toMatchObject([{ waiting: true, draft: { text: "A" } }]);
+});
+
+it("lets an edit of the node go ahead of a waiting update, which then never undoes it", async () => {
+    const { missions, feed, answers } = await first();
+    missions.node("design").nodeChange({ title: "Mine, later" });
+    await pass(1_000);
+    expect(cluster.node("design")?.title).toBe("Mine, later");
+    expect(feed.get().sending).toMatchObject([
+        {
+            error: { code: QUEST_UPDATE_OVERTAKEN },
+            draft: { text: "A", change: { title: "Title A" }, artifacts: [{ artifactId: "road" }] },
+        },
+    ]);
+    expect(feed.get().sending[0]?.waiting).toBeUndefined();
+    answers();
+    await pass(60_000);
+    const id = feed.get().sending[0]?.id ?? "";
+    feed.sendingRetry(id);
+    await pass();
+    expect(asked(UPDATE)).toBe(0);
+    // The rest of it goes once its writer says so.
+    feed.sendingChangesRemove(id);
+    await pass(10_000);
+    expect(feed.get().sending).toEqual([]);
+    expect(feed.get().items[0]).toMatchObject({ text: "A", artifacts: [ROADMAP] });
+    expect(cluster.node("design")?.title).toBe("Mine, later");
+});
+
+it("stops an update whose check failed after the node was edited meanwhile", async () => {
+    const { missions, feed, answers } = await first();
+    answers();
+    const release = cluster.answerHold(CHECK);
+    feed.sendingRetry(feed.get().sending[0]?.id ?? "");
+    await pass(100);
+    missions.node("design").nodeChange({ title: "Mine, later" });
+    cluster.taskArtifactsTurn(false);
+    release();
+    await pass(1_000);
+    cluster.taskArtifactsTurn(true);
+    await pass(60_000);
+    expect(asked(UPDATE)).toBe(0);
+    expect(cluster.node("design")?.title).toBe("Mine, later");
+    expect(feed.get().sending).toMatchObject([{ error: { code: QUEST_UPDATE_OVERTAKEN } }]);
+});
+
+it("keeps a waiting update waiting when something else of the node is edited", async () => {
+    const { missions, feed, answers } = await first();
+    missions.node("design").nodeChange({ fields: { "quest/priority": "high" } });
+    await pass(1_000);
+    expect(feed.get().sending).toMatchObject([{ waiting: true }]);
+    answers();
+    await pass(60_000);
+    // The edit has an entry of its own, without words.
+    expect(posted()).toEqual(["", "A"]);
+    expect(cluster.node("design")).toMatchObject({
+        title: "Title A",
+        fields: { "quest/priority": "high" },
+    });
 });
 
 it("asks again after the check was refused once, and takes away what went since", async () => {

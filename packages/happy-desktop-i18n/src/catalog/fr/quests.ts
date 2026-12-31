@@ -212,6 +212,7 @@ export default translation<"fr", typeof en>()({
             many: "Publier sans les artefacts",
             other: "Publier sans les artefacts",
         }),
+        postWithoutChange: "Publier sans la modification",
         notPosted: "Non publié. {reason}",
         edit: "Modifier",
         discard: "Abandonner",
@@ -381,6 +382,9 @@ export default translation<"fr", typeof en>()({
         artifactUnchecked:
             "Un artefact de la mise à jour ne peut pas être vérifié pour le moment. Elle sera publiée dès que possible.",
         artifactGone: "Vous ne pouvez plus voir un artefact de la mise à jour.",
+        updateBehind: "Elle sera publiée après votre mise à jour précédente.",
+        updateOvertaken:
+            "Vous avez de nouveau modifié le même champ depuis, et cette mise à jour rétablirait l’ancienne valeur.",
         gone: "L’élément a été supprimé, ou vous ne pouvez plus le voir.",
     },
     unreadable:

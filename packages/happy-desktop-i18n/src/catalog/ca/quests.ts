@@ -212,6 +212,7 @@ export default translation<"ca", typeof en>()({
             many: "Publica sense els artefactes",
             other: "Publica sense els artefactes",
         }),
+        postWithoutChange: "Publica sense el canvi",
         notPosted: "No s'ha publicat. {reason}",
         edit: "Edita",
         discard: "Descarta",
@@ -378,6 +379,9 @@ export default translation<"ca", typeof en>()({
         artifactUnchecked:
             "Ara no es pot comprovar un artefacte de l’actualització. Es publicarà tan bon punt es pugui.",
         artifactGone: "Ja no pots veure un artefacte de l’actualització.",
+        updateBehind: "Es publicarà després de la teva actualització anterior.",
+        updateOvertaken:
+            "Des de llavors has tornat a canviar el mateix camp, i aquesta actualització hi tornaria a posar el valor antic.",
         gone: "S'ha suprimit o ja no ho pots veure.",
     },
     unreadable:

@@ -219,6 +219,7 @@ export default translation<"pl", typeof en>()({
             many: "Opublikuj bez artefaktów",
             other: "Opublikuj bez artefaktów",
         }),
+        postWithoutChange: "Opublikuj bez zmiany",
         notPosted: "Nie opublikowano. {reason}",
         edit: "Edytuj",
         discard: "Odrzuć",
@@ -387,6 +388,9 @@ export default translation<"pl", typeof en>()({
         artifactUnchecked:
             "Nie można teraz sprawdzić artefaktu w aktualizacji. Zostanie opublikowana, gdy tylko się to uda.",
         artifactGone: "Nie widzisz już artefaktu z tej aktualizacji.",
+        updateBehind: "Zostanie opublikowana po Twojej wcześniejszej aktualizacji.",
+        updateOvertaken:
+            "Od tego czasu to samo pole zostało przez Ciebie zmienione, a ta aktualizacja przywróciłaby starą wartość.",
         gone: "Usunięto to albo nie masz już dostępu.",
     },
     unreadable:

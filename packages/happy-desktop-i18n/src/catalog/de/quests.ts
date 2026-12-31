@@ -191,6 +191,7 @@ export default translation<"de", typeof en>()({
             one: "Ohne das Artefakt posten",
             other: "Ohne die Artefakte posten",
         }),
+        postWithoutChange: "Ohne die Änderung posten",
         notPosted: "Nicht gepostet. {reason}",
         edit: "Bearbeiten",
         discard: "Verwerfen",
@@ -346,6 +347,9 @@ export default translation<"de", typeof en>()({
         artifactUnchecked:
             "Ein Artefakt darin kann gerade nicht geprüft werden. Es wird gepostet, sobald das klappt.",
         artifactGone: "Ein Artefakt darin kannst du nicht mehr sehen.",
+        updateBehind: "Es wird nach deinem früheren Update gepostet.",
+        updateOvertaken:
+            "Du hast dasselbe Feld seitdem erneut geändert, und dieses Update würde den alten Wert zurücksetzen.",
         gone: "Es wurde gelöscht, oder du kannst es nicht mehr sehen.",
     },
     unreadable:

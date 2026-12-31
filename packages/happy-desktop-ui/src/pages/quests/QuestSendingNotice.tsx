@@ -9,8 +9,8 @@ import { Spinner } from "../../Spinner";
  */
 export function QuestSendingNotice(props: {
     sent: Pick<QuestSending<unknown>, "id" | "error" | "waiting">;
-    /** Sends it without the artifacts it waits for, or has lost. */
-    without?: { readonly count: number; readonly onPost: () => void };
+    /** Sends the rest of it, without what keeps it back; null when there is no rest. */
+    without?: { readonly label: string; readonly onPost: () => void } | null;
     actions: {
         readonly sendingRetry: (id: string) => void;
         readonly sendingRestore: (id: string) => void;
@@ -40,9 +40,9 @@ export function QuestSendingNotice(props: {
             <span className="happy-quest-sending__acts">
                 {without ? (
                     <Button onClick={without.onPost} size="small" variant="secondary">
-                        {words.postWithout({ count: without.count })}
+                        {without.label}
                     </Button>
-                ) : sent.waiting ? null : (
+                ) : sent.waiting || without === null ? null : (
                     <Button
                         onClick={() => actions.sendingRetry(sent.id)}
                         size="small"

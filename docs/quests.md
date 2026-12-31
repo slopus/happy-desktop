@@ -145,6 +145,17 @@ without the artifact, edit it or discard it meanwhile. Once the artifact is
 confirmed to be gone its chip goes, and the rest stays until the reader says what
 becomes of it. Losing the quest drops all of it.
 
+**Updates of one node go in the order they were submitted.** A later one waits
+while an earlier one of that node waits or is being sent. It goes once the earlier
+one is posted, discarded, taken back to edit or refused. Updates of other nodes do
+not wait for it.
+
+**An edit of the node itself never waits for an update.** It goes at once. A
+waiting update that changes the same field then stops, as it would put the older
+value over the newer one: it says so, and the reader posts it without that change,
+edits it or discards it. The same holds for a refused update once a later one that
+changes the same field was sent.
+
 **Whether the server has the route** is never learned from a refusal. It has it
 when health says `capabilities.questMissions`; without that nothing is asked and
 nothing hidden. It is on when the config's `featureFlags` have `task_artifacts`.

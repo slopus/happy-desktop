@@ -178,6 +178,7 @@ export default translation<"ja", typeof en>()({
         older: "以前のものを表示",
         unreadable: "更新を読み込めませんでした。",
         postWithout: plural({ other: "アーティファクトなしで投稿" }),
+        postWithoutChange: "変更なしで投稿",
         notPosted: "投稿されませんでした。{reason}",
         edit: "編集",
         discard: "破棄",
@@ -329,6 +330,9 @@ export default translation<"ja", typeof en>()({
         artifactUnchecked:
             "更新に含まれるアーティファクトを今は確認できません。確認でき次第、投稿されます。",
         artifactGone: "更新に含まれるアーティファクトは表示できなくなりました。",
+        updateBehind: "前の更新のあとに投稿されます。",
+        updateOvertaken:
+            "その後同じフィールドを変更したため、この更新を投稿すると古い値に戻ります。",
         gone: "削除されたか、閲覧できなくなりました。",
     },
     unreadable:

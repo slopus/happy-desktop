@@ -18,7 +18,9 @@ import type { QuestEdits } from "./questEdits.js";
 import { questSubscribers } from "./questFollow.js";
 import {
     questNodeChangeMerge,
+    questNodeChangeNames,
     questNodeChangeWire,
+    questNodeChangeWithout,
     type QuestNodeChange,
 } from "./questNodeChanges.js";
 import {
@@ -59,6 +61,8 @@ export interface QuestUpdateDraft {
     readonly change: QuestNodeChange;
     readonly artifacts: readonly QuestArtifactChoice[];
     readonly files: readonly QuestDraftFile[];
+    /** What of its change the reader has changed again since they sent it, by name. */
+    readonly overtaken?: ReadonlySet<string>;
 }
 
 export interface QuestFeedSnapshot extends QuestList<QuestFeedItem> {
@@ -88,6 +92,8 @@ export interface QuestFeedStore {
     sendingRetry(id: string): void;
     /** Takes the artifacts a waiting one waits for out of it, and sends the rest. */
     sendingArtifactsRemove(id: string): void;
+    /** Sends an overtaken one without what was changed again since. */
+    sendingChangesRemove(id: string): void;
     /** Puts a refused update back in the composer, before what is there. */
     sendingRestore(id: string): void;
     sendingDiscard(id: string): void;
@@ -113,10 +119,20 @@ const UNCONFIRMED = "artifact_unconfirmed";
 /** Something in it is not its writer's to link any more, so they decide what becomes of the rest. */
 export const QUEST_UPDATE_CUT = "artifact_gone";
 
+/** The reader changed what it changes again, so it would put an older value over a newer one. */
+export const QUEST_UPDATE_OVERTAKEN = "update_overtaken";
+
 /** The update without the tasks' artifacts in it, or null when nothing else is. */
 export function questUpdateWithout(update: QuestUpdateDraft): QuestUpdateDraft | null {
     const rest = { ...update, artifacts: update.artifacts.filter((one) => one.kind !== "task") };
     return updateEmpty(rest) ? null : rest;
+}
+
+/** The update without what the reader has changed again since, or null when nothing else is in it. */
+export function questUpdateWithoutOvertaken(update: QuestUpdateDraft): QuestUpdateDraft | null {
+    const { overtaken, ...rest } = update;
+    const left = { ...rest, change: questNodeChangeWithout(rest.change, overtaken ?? new Set()) };
+    return updateEmpty(left) ? null : left;
 }
 
 /** Both, each artifact once. */
@@ -231,6 +247,11 @@ export function questFeedStoreCreate(deps: {
         idCreate: deps.idCreate,
         changed,
         waits: (error) => error.code === UNCONFIRMED,
+        behind: () => new UserError(t().quests.refusal.updateBehind, "update_behind"),
+        stops: (update) =>
+            update.overtaken
+                ? new UserError(t().quests.refusal.updateOvertaken, QUEST_UPDATE_OVERTAKEN)
+                : null,
         // It is asked about until there is an answer, whether anybody looks or not.
         waiting: () => deps.taskArtifacts.changed(),
         done: (sent) => files.release(sent.files),
@@ -313,6 +334,28 @@ export function questFeedStoreCreate(deps: {
             pages.forget(gone);
         },
     });
+    /**
+     * A newer change of the node goes ahead of the updates not sent yet. Those
+     * that change the same must not undo it later unseen: they stop, and say so.
+     */
+    const overtake = (change: QuestNodeChange, concerns: (id: string) => boolean): void => {
+        const newer = questNodeChangeNames(change);
+        outbox.draftsChange((sent, id) => {
+            if (!concerns(id)) return sent;
+            const both = [...questNodeChangeNames(sent.change)].filter((name) => newer.has(name));
+            return both.every((name) => sent.overtaken?.has(name))
+                ? sent
+                : { ...sent, overtaken: new Set([...(sent.overtaken ?? []), ...both]) };
+        });
+    };
+    const editsStop = deps.edits.listen({
+        changed: () => undefined,
+        settled: () => undefined,
+        nodeChanged(nodeId, change) {
+            if (deps.edits.idOf(nodeId) === deps.edits.idOf(deps.nodeId))
+                overtake(change, () => true);
+        },
+    });
     const draftSet = (next: Partial<typeof draft>): void => {
         draft = { ...draft, ...next };
         changed();
@@ -358,6 +401,13 @@ export function questFeedStoreCreate(deps: {
                 mutationId: string,
                 current: () => QuestUpdateDraft | undefined,
             ): Promise<readonly QuestNode[]> => {
+                const begun = current();
+                if (begun) {
+                    // Those before it that are still here were refused, and are older from now on.
+                    const all = outbox.get().map((one) => one.id);
+                    const older = new Set(all.slice(0, all.indexOf(mutationId)));
+                    overtake(begun.change, (id) => older.has(id));
+                }
                 // It goes just as its writer sent it, or not at all. What is hidden of it
                 // is hidden from their eyes alone.
                 const confirm = (): Promise<unknown> =>
@@ -411,11 +461,11 @@ export function questFeedStoreCreate(deps: {
             // Its changes show on the node at once, and go in order with the reader's others.
             outbox.add(
                 sent,
-                (mutationId, _signal, current) =>
+                (mutationId, _signal, current, { change }) =>
                     new Promise((resolve, reject) => {
                         deps.edits.nodeChangeThrough(
                             node,
-                            sent.change,
+                            change,
                             async () => {
                                 const nodes = await send(mutationId, current);
                                 resolve();
@@ -433,6 +483,11 @@ export function questFeedStoreCreate(deps: {
             const without = rest && questUpdateWithout(rest.draft);
             if (without) outbox.retry(id, without);
         },
+        sendingChangesRemove(id) {
+            const one = outbox.get().find((sending) => sending.id === id);
+            const without = one?.draft.overtaken && questUpdateWithoutOvertaken(one.draft);
+            if (without) outbox.retry(id, without);
+        },
         sendingRestore(id) {
             const taken = outbox.take(id);
             if (!taken) return;
@@ -447,6 +502,7 @@ export function questFeedStoreCreate(deps: {
         sendingDiscard: outbox.discard,
         [Symbol.dispose]() {
             holdStop();
+            editsStop();
             artifactsStop();
             outbox[Symbol.dispose]();
             files[Symbol.dispose]();

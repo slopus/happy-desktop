@@ -37,6 +37,35 @@ export function questNodeChangeMerge(
         : merged;
 }
 
+/** What a change writes, by name. A status decides whom and what the node waits for too. */
+export function questNodeChangeNames(change: QuestNodeChange): ReadonlySet<string> {
+    const { fields, ...own } = change;
+    return new Set([
+        ...Object.keys(own),
+        ...(change.status === undefined ? [] : ["blockedOn", "blockedReason"]),
+        ...Object.keys(fields ?? {}).map((name) => `fields/${name}`),
+    ]);
+}
+
+/** A change without what is named, and without what goes with it. */
+export function questNodeChangeWithout(
+    change: QuestNodeChange,
+    names: ReadonlySet<string>,
+): QuestNodeChange {
+    const waits = ["status", "blockedOn", "blockedReason"];
+    const status = change.status !== undefined && waits.some((name) => names.has(name));
+    const { fields, ...own } = change;
+    const left = Object.entries(fields ?? {}).filter(([name]) => !names.has(`fields/${name}`));
+    return {
+        ...(Object.fromEntries(
+            Object.entries(own).filter(
+                ([name]) => !names.has(name) && !(status && waits.includes(name)),
+            ),
+        ) as Omit<QuestNodeChange, "fields">),
+        ...(left.length === 0 ? {} : { fields: Object.fromEntries(left) }),
+    };
+}
+
 /** `node` as the server will answer it once `change` is made; its place is the tree's to change. */
 export function questNodeChanged(node: QuestNode, change: QuestNodeChange): QuestNode {
     const status = change.status;

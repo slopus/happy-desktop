@@ -1,5 +1,7 @@
 import {
     QUEST_UPDATE_CUT,
+    QUEST_UPDATE_OVERTAKEN,
+    questUpdateWithoutOvertaken,
     questNodeChanged,
     questNodeChangeMerge,
     questArtifactKey,
@@ -319,6 +321,43 @@ function QuestChangePicker(
     );
 }
 
+/** What of an update can go without what keeps it back; null when nothing can. */
+function updateRest(
+    { draft, error, id, waiting, behind }: QuestSending<QuestUpdateDraft>,
+    actions: Pick<
+        QuestFeedActions,
+        "sendingRetry" | "sendingArtifactsRemove" | "sendingChangesRemove"
+    >,
+): { readonly label: string; readonly onPost: () => void } | null | undefined {
+    const words = t().quests.feed;
+    if (behind) return null;
+    if (waiting) {
+        const count = draft.artifacts.filter((one) => one.kind === "task").length;
+        return questUpdateWithout(draft)
+            ? {
+                  label: words.postWithout({ count }),
+                  onPost: () => actions.sendingArtifactsRemove(id),
+              }
+            : null;
+    }
+    switch (error?.code) {
+        case QUEST_UPDATE_CUT:
+            return {
+                label: words.postWithout({ count: 1 }),
+                onPost: () => actions.sendingRetry(id),
+            };
+        case QUEST_UPDATE_OVERTAKEN:
+            return questUpdateWithoutOvertaken(draft)
+                ? {
+                      label: words.postWithoutChange,
+                      onPost: () => actions.sendingChangesRemove(id),
+                  }
+                : null;
+        default:
+            return undefined;
+    }
+}
+
 /** An update on its way, or refused, with every word of it. */
 function QuestSentUpdate(props: {
     host: QuestHost;
@@ -326,26 +365,18 @@ function QuestSentUpdate(props: {
     sent: QuestSending<QuestUpdateDraft>;
     actions: Pick<
         QuestFeedActions,
-        "sendingRetry" | "sendingArtifactsRemove" | "sendingRestore" | "sendingDiscard"
+        | "sendingRetry"
+        | "sendingArtifactsRemove"
+        | "sendingChangesRemove"
+        | "sendingRestore"
+        | "sendingDiscard"
     >;
 }) {
     const { actions, detail, host, sent } = props;
     const { draft } = sent;
     const view = detail.view[detail.node.kind];
     const changed = view.fields.filter((field) => questChangeHas(draft.change, field));
-    const { artifacts } = draft;
-    const without = sent.waiting
-        ? questUpdateWithout(draft)
-            ? {
-                  without: {
-                      count: artifacts.filter((one) => one.kind === "task").length,
-                      onPost: () => actions.sendingArtifactsRemove(sent.id),
-                  },
-              }
-            : {}
-        : sent.error?.code === QUEST_UPDATE_CUT
-          ? { without: { count: 1, onPost: () => actions.sendingRetry(sent.id) } }
-          : {};
+    const without = updateRest(sent, actions);
     return (
         <div className="happy-quest-update" data-sending="">
             <span className="happy-quest-update__face">
@@ -363,7 +394,7 @@ function QuestSentUpdate(props: {
                 )}
             </span>
             <div className="happy-quest-update__body">
-                <QuestSendingNotice actions={actions} sent={sent} {...without} />
+                <QuestSendingNotice actions={actions} sent={sent} without={without} />
                 <QuestMarkdown host={host} text={draft.text} />
                 {changed.length === 0 ? null : (
                     <p className="happy-quest-update__changes">

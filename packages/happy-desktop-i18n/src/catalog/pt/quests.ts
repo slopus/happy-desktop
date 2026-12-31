@@ -211,6 +211,7 @@ export default translation<"pt", typeof en>()({
             many: "Publicar sem os artefatos",
             other: "Publicar sem os artefatos",
         }),
+        postWithoutChange: "Publicar sem a alteração",
         notPosted: "Não publicado. {reason}",
         edit: "Editar",
         discard: "Descartar",
@@ -378,6 +379,9 @@ export default translation<"pt", typeof en>()({
         artifactUnchecked:
             "Não é possível verificar um artefato na atualização agora. Ela será publicada assim que der.",
         artifactGone: "Você não pode mais ver um artefato da atualização.",
+        updateBehind: "Ela será publicada depois da sua atualização anterior.",
+        updateOvertaken:
+            "Você alterou o mesmo campo de novo desde então, e esta atualização traria o valor antigo de volta.",
         gone: "Foi excluído, ou você não pode mais ver.",
     },
     unreadable:

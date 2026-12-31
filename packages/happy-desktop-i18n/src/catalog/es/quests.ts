@@ -211,6 +211,7 @@ export default translation<"es", typeof en>()({
             many: "Publicar sin los artefactos",
             other: "Publicar sin los artefactos",
         }),
+        postWithoutChange: "Publicar sin el cambio",
         notPosted: "No se publicó. {reason}",
         edit: "Editar",
         discard: "Descartar",
@@ -378,6 +379,9 @@ export default translation<"es", typeof en>()({
         artifactUnchecked:
             "Ahora no se puede comprobar un artefacto de la actualización. Se publicará en cuanto se pueda.",
         artifactGone: "Ya no puedes ver un artefacto de la actualización.",
+        updateBehind: "Se publicará después de tu actualización anterior.",
+        updateOvertaken:
+            "Desde entonces has vuelto a cambiar el mismo campo, y esta actualización recuperaría el valor antiguo.",
         gone: "Se eliminó o ya no puedes verlo.",
     },
     unreadable: "El servidor envió algo que esta app no puede leer. Quizá ayude actualizar Happy.",

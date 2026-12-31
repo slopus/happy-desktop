@@ -56,6 +56,8 @@ export interface QuestEditFailure {
 export interface QuestEditsListener {
     /** The edits on their way changed, or a failure did. */
     changed(): void;
+    /** The reader changed a node itself, not with an update. */
+    nodeChanged?(nodeId: string, change: QuestNodeChange): void;
     /** One was answered with these nodes, and is no longer on its way. */
     settled(edit: QuestEdit, nodes: readonly QuestNode[]): void;
 }
@@ -310,6 +312,8 @@ export function questEditsCreate(deps: {
             return () => listeners.delete(listener);
         },
         nodeChange(node, change) {
+            // Said first: nothing older may go after it.
+            for (const listener of listeners) listener.nodeChanged?.(node.id, change);
             add({
                 edit: { kind: "change", questId: node.questId, nodeId: node.id, change },
                 title: node.title,

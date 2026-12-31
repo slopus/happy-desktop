@@ -179,6 +179,7 @@ export default translation<"ko", typeof en>()({
         older: "이전 항목 보기",
         unreadable: "업데이트를 읽을 수 없습니다.",
         postWithout: plural({ other: "아티팩트 없이 게시" }),
+        postWithoutChange: "변경 없이 게시",
         notPosted: "게시되지 않았습니다. {reason}",
         edit: "편집",
         discard: "버리기",
@@ -329,6 +330,9 @@ export default translation<"ko", typeof en>()({
         artifactUnchecked:
             "업데이트에 있는 아티팩트를 지금 확인할 수 없습니다. 확인되는 대로 게시됩니다.",
         artifactGone: "업데이트에 있는 아티팩트를 더 이상 볼 수 없습니다.",
+        updateBehind: "이전 업데이트 다음에 게시됩니다.",
+        updateOvertaken:
+            "그 후 같은 필드를 다시 변경했으므로, 이 업데이트를 게시하면 이전 값으로 돌아갑니다.",
         gone: "삭제되었거나 더 이상 볼 수 없습니다.",
     },
     unreadable:

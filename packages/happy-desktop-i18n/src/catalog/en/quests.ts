@@ -196,6 +196,7 @@ export default source({
             one: "Post without the artifact",
             other: "Post without the artifacts",
         }),
+        postWithoutChange: "Post without the change",
         notPosted: "Not posted. {reason}",
         edit: "Edit",
         discard: "Discard",
@@ -346,6 +347,9 @@ export default source({
         artifactUnchecked:
             "An artifact in it can’t be checked right now. It is posted as soon as that works.",
         artifactGone: "An artifact in it is no longer yours to see.",
+        updateBehind: "It is posted after your earlier update.",
+        updateOvertaken:
+            "You have changed the same field since, and it would put the older value back.",
         gone: "It was deleted, or you can no longer see it.",
     },
     unreadable: "The server sent something this app can't read. Updating Happy may help.",
