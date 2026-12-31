@@ -517,6 +517,7 @@ export function HappyAgentTunnelAddFields(props: {
                             ? words.joinNoteUnnamed({ expires: stage.expires })
                             : words.joinNote({ name: stage.name, expires: stage.expires })}
                     </p>
+                    <Banner tone="warning">{words.joinSecret}</Banner>
                     {stage.windowsCommand === null ? (
                         <HappyAgentTunnelCommand
                             copyLabel={words.copyJoinCommand}

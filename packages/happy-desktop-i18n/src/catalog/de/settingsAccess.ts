@@ -601,6 +601,7 @@ export default translation<"de", typeof en>()({
             "Führe das auf einem Computer im Netzwerk aus, das der Tunnel erreicht. Es verbindet {name} mit diesem Server und hält die Verbindung. Der Befehl funktioniert einmal. {expires}.",
         joinNoteUnnamed:
             "Führe das auf einem Computer im Netzwerk aus, das der Tunnel erreicht. Es verbindet den Tunnel mit diesem Server und hält die Verbindung. Der Befehl funktioniert einmal. {expires}.",
+        joinSecret: "Halte diesen Befehl geheim. Wer ihn zuerst ausführt, fügt den Tunnel hinzu.",
         copyJoinCommand: "Beitrittsbefehl kopieren",
         command: "Befehl",
         copyUnixCommand: "Befehl für Linux und macOS kopieren",

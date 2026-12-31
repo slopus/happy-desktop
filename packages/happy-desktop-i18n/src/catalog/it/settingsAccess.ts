@@ -614,6 +614,7 @@ export default translation<"it", typeof en>()({
             "Eseguilo su una macchina all’interno della rete raggiunta dal tunnel. Collega {name} a questo server e lo mantiene connesso. Il comando funziona una sola volta. {expires}.",
         joinNoteUnnamed:
             "Eseguilo su una macchina all’interno della rete raggiunta dal tunnel. Collega il tunnel a questo server e lo mantiene connesso. Il comando funziona una sola volta. {expires}.",
+        joinSecret: "Tieni segreto questo comando. Chi lo esegue per primo aggiunge il tunnel.",
         copyJoinCommand: "Copia comando di collegamento",
         command: "Comando",
         copyUnixCommand: "Copia comando per Linux e macOS",

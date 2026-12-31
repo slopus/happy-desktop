@@ -553,6 +553,7 @@ export default translation<"zh-Hans", typeof en>()({
             "请在隧道所连网络内的一台机器上运行此命令。它会将 {name} 加入此服务器并保持连接。该命令只能使用一次。{expires}。",
         joinNoteUnnamed:
             "请在隧道所连网络内的一台机器上运行此命令。它会将隧道加入此服务器并保持连接。该命令只能使用一次。{expires}。",
+        joinSecret: "请对此命令保密。谁先运行它，谁就会添加隧道。",
         copyJoinCommand: "复制加入命令",
         command: "命令",
         copyUnixCommand: "复制 Linux 和 macOS 命令",

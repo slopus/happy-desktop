@@ -573,6 +573,7 @@ export default source({
             "Run this on a machine inside the network the tunnel reaches. It joins {name} to this server and keeps it connected. The command works once. {expires}.",
         joinNoteUnnamed:
             "Run this on a machine inside the network the tunnel reaches. It joins the tunnel to this server and keeps it connected. The command works once. {expires}.",
+        joinSecret: "Keep this command secret. Whoever runs it first adds the tunnel.",
         copyJoinCommand: "Copy join command",
         command: "Command",
         copyUnixCommand: "Copy Linux and macOS command",

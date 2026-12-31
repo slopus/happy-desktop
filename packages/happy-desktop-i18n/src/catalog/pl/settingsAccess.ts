@@ -655,6 +655,7 @@ export default translation<"pl", typeof en>()({
             "Uruchom to na maszynie w sieci, do której prowadzi tunel. Polecenie dołącza {name} do tego serwera i utrzymuje połączenie. Polecenie działa raz. {expires}.",
         joinNoteUnnamed:
             "Uruchom to na maszynie w sieci, do której prowadzi tunel. Polecenie dołącza tunel do tego serwera i utrzymuje połączenie. Polecenie działa raz. {expires}.",
+        joinSecret: "Nie ujawniaj tego polecenia. Tunel dodaje ten, kto uruchomi je pierwszy.",
         copyJoinCommand: "Kopiuj polecenie dołączenia",
         command: "Polecenie",
         copyUnixCommand: "Kopiuj polecenie dla Linux i macOS",

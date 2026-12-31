@@ -620,6 +620,7 @@ export default translation<"ca", typeof en>()({
             "Executa això en una màquina dins de la xarxa a la qual arriba el túnel. Uneix {name} a aquest servidor i el manté connectat. L'ordre funciona una sola vegada. {expires}.",
         joinNoteUnnamed:
             "Executa això en una màquina dins de la xarxa a la qual arriba el túnel. Uneix el túnel a aquest servidor i el manté connectat. L'ordre funciona una sola vegada. {expires}.",
+        joinSecret: "Mantén aquesta ordre en secret. Qui l'executi primer afegeix el túnel.",
         copyJoinCommand: "Copia l'ordre d'unió",
         command: "Ordre",
         copyUnixCommand: "Copia l'ordre per a Linux i macOS",

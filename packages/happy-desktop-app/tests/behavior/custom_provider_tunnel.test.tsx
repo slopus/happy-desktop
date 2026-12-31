@@ -9,6 +9,7 @@ import {
 } from "happy-desktop-state";
 import { fakeHappyAgentDaemonCreate } from "happy-desktop-state/testing";
 import { AppCustomProviderDialog } from "../../sources/views/AppHappyAgentSettingsView";
+import { AppTunnelsSettings } from "../../sources/views/AppTunnelsSettings";
 
 /* The custom provider dialog over the real stores and routes, for a provider
  * that goes through a tunnel. */
@@ -220,4 +221,36 @@ it("each tunnel says its machine and who added it, or only what the server says"
     await dialog.open();
     await dialog.until(() => expect(dialog.text()).not.toContain("Added by"));
     expect(dialog.text()).toContain("Machine studio.lan");
+});
+
+it("a join command says to keep it secret, wherever it is shown", async () => {
+    const secret = "Keep this command secret. Whoever runs it first adds the tunnel.";
+    const dialog = await dialogOpen();
+    dialog.press("Add tunnel");
+    expect(dialog.text()).not.toContain(secret);
+    dialog.press("Create join command");
+    await dialog.until(() => expect(dialog.tunnels.get().tunnelAdd?.step).toBe("shown"));
+    expect(dialog.text()).toContain(secret);
+    act(() => dialog.providers.customProviderEditorClose());
+    expect(dialog.text()).not.toContain(secret);
+    dialog.view.unmount();
+
+    // Settings › Tunnels has a dialog of its own for it.
+    const { tunnels } = dialog;
+    function Settings() {
+        const snapshot = useSyncExternalStore(tunnels.subscribe, tunnels.get);
+        return (
+            <AppTunnelsSettings
+                onSecretOpen={() => undefined}
+                policies={{ policies: [] } as never}
+                snapshot={snapshot}
+                store={tunnels}
+            />
+        );
+    }
+    const settings = render(<Settings />);
+    act(() => tunnels.tunnelAddOpen());
+    act(() => tunnels.joinTokenCreate());
+    await dialog.until(() => expect(tunnels.get().tunnelAdd?.step).toBe("shown"));
+    expect(settings.baseElement.textContent).toContain(secret);
 });

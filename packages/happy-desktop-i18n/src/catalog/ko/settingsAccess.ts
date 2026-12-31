@@ -573,6 +573,7 @@ export default translation<"ko", typeof en>()({
             "터널이 연결할 네트워크 안의 머신에서 이 명령어를 실행하세요. {name}을(를) 이 서버에 참여시키고 연결을 유지해요. 명령어는 한 번만 작동해요. {expires}.",
         joinNoteUnnamed:
             "터널이 연결할 네트워크 안의 머신에서 이 명령어를 실행하세요. 터널을 이 서버에 참여시키고 연결을 유지해요. 명령어는 한 번만 작동해요. {expires}.",
+        joinSecret: "이 명령어를 비밀로 유지하세요. 가장 먼저 실행한 사람이 터널을 추가하게 돼요.",
         copyJoinCommand: "참여 명령어 복사",
         command: "명령어",
         copyUnixCommand: "Linux 및 macOS 명령어 복사",

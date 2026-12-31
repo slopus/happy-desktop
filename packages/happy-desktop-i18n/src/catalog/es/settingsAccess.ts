@@ -617,6 +617,7 @@ export default translation<"es", typeof en>()({
             "Ejecútalo en una máquina dentro de la red a la que llega el túnel. Une {name} a este servidor y lo mantiene conectado. El comando funciona una sola vez. {expires}.",
         joinNoteUnnamed:
             "Ejecútalo en una máquina dentro de la red a la que llega el túnel. Une el túnel a este servidor y lo mantiene conectado. El comando funciona una sola vez. {expires}.",
+        joinSecret: "Mantén este comando en secreto. Quien lo ejecute primero añade el túnel.",
         copyJoinCommand: "Copiar comando de unión",
         command: "Comando",
         copyUnixCommand: "Copiar comando de Linux y macOS",

@@ -587,6 +587,8 @@ export default translation<"ja", typeof en>()({
             "トンネルの接続先ネットワーク内のマシンで、これを実行してください。{name} をこのサーバーに参加させ、接続を維持します。コマンドは1回だけ使用できます。{expires}。",
         joinNoteUnnamed:
             "トンネルの接続先ネットワーク内のマシンで、これを実行してください。トンネルをこのサーバーに参加させ、接続を維持します。コマンドは1回だけ使用できます。{expires}。",
+        joinSecret:
+            "このコマンドは秘密にしてください。最初に実行した人がトンネルを追加することになります。",
         copyJoinCommand: "参加コマンドをコピー",
         command: "コマンド",
         copyUnixCommand: "Linux と macOS のコマンドをコピー",

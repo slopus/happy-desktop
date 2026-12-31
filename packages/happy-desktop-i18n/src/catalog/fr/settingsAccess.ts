@@ -635,6 +635,8 @@ export default translation<"fr", typeof en>()({
             "Exécutez-la sur une machine du réseau que le tunnel atteint. Elle rattache {name} à ce serveur et maintient la connexion. La commande ne fonctionne qu’une fois. {expires}.",
         joinNoteUnnamed:
             "Exécutez-la sur une machine du réseau que le tunnel atteint. Elle rattache le tunnel à ce serveur et maintient la connexion. La commande ne fonctionne qu’une fois. {expires}.",
+        joinSecret:
+            "Gardez cette commande secrète. La première personne qui l’exécute ajoute le tunnel.",
         copyJoinCommand: "Copier la commande de rattachement",
         command: "Commande",
         copyUnixCommand: "Copier la commande Linux et macOS",

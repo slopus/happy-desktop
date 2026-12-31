@@ -553,6 +553,7 @@ export default translation<"zh-Hant", typeof en>()({
             "請在通道所連網路內的一台機器上執行此指令。它會將 {name} 加入此伺服器並保持連線。該指令只能使用一次。{expires}。",
         joinNoteUnnamed:
             "請在通道所連網路內的一台機器上執行此指令。它會將通道加入此伺服器並保持連線。該指令只能使用一次。{expires}。",
+        joinSecret: "請對此指令保密。誰先執行它，誰就會新增通道。",
         copyJoinCommand: "複製加入指令",
         command: "指令",
         copyUnixCommand: "複製 Linux 和 macOS 指令",
