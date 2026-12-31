@@ -643,6 +643,9 @@ export default translation<"fr", typeof en>()({
         windows: "Windows (PowerShell)",
         afterJoin:
             "Le tunnel apparaît dans Réglages › Tunnels dès qu’il est rattaché. Ajoutez-y un point de terminaison pour chaque service que les agents ou les modèles doivent atteindre.",
+        accessDefault:
+            "Par défaut, tous les membres de ce serveur et leurs agents peuvent utiliser et gérer ce tunnel. Les règles d’accès de ce serveur peuvent en décider autrement.",
+        openPolicies: "Ouvrir les règles d’accès",
         noJoinCommand: "Aucune commande de rattachement",
         nameHint: "Facultatif. Sans nom, le tunnel prend le nom de sa machine.",
         namePlaceholder: "Réseau du bureau",

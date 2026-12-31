@@ -561,6 +561,9 @@ export default translation<"zh-Hans", typeof en>()({
         windows: "Windows（PowerShell）",
         afterJoin:
             "隧道加入后会立即出现在“设置 › 隧道”中。请在那里为智能体或模型需要访问的每个服务添加端点。",
+        accessDefault:
+            "默认情况下，此服务器的所有成员及其智能体都可以使用和管理此隧道。此服务器的策略可以更改这一点。",
+        openPolicies: "打开策略",
         noJoinCommand: "没有加入命令",
         nameHint: "可选。若不填写，隧道将以其所在机器命名。",
         namePlaceholder: "办公室网络",

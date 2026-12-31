@@ -623,6 +623,9 @@ export default translation<"pt", typeof en>()({
         windows: "Windows (PowerShell)",
         afterJoin:
             "O túnel aparece em Configurações › Túneis assim que se conecta. Adicione ali um endpoint para cada serviço que os agentes ou os modelos devem alcançar.",
+        accessDefault:
+            "Por padrão, todos os membros deste servidor e seus agentes podem usar e gerenciar este túnel. As políticas deste servidor podem mudar isso.",
+        openPolicies: "Abrir Políticas",
         noJoinCommand: "Sem comando de conexão",
         nameHint: "Opcional. Sem nome, o túnel recebe o nome da máquina.",
         namePlaceholder: "Rede do escritório",

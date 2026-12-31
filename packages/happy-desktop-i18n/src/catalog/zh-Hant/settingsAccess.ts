@@ -561,6 +561,9 @@ export default translation<"zh-Hant", typeof en>()({
         windows: "Windows（PowerShell）",
         afterJoin:
             "通道加入後會立即出現在「設定 › 通道」中。請在那裡為代理程式或模型需要存取的每個服務新增端點。",
+        accessDefault:
+            "預設情況下，此伺服器的所有成員及其代理程式都可以使用和管理此通道。此伺服器的原則可以變更這一點。",
+        openPolicies: "開啟原則",
         noJoinCommand: "沒有加入指令",
         nameHint: "可選。若不填寫，通道將以其所在機器命名。",
         namePlaceholder: "辦公室網路",

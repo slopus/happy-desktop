@@ -29,8 +29,10 @@ export function AppTunnelsSettings(props: {
     readonly policies: HappyAgentPoliciesSnapshot;
     /** Opens a route's endpoint secret in Settings › Secrets. */
     readonly onSecretOpen: (secretId: string) => void;
+    /** Opens Settings › Policies; absent where the reader has no such page. */
+    readonly onPoliciesOpen?: () => void;
 }) {
-    const { snapshot, store } = props;
+    const { snapshot, store, onPoliciesOpen } = props;
     const add = snapshot.tunnelAdd;
     const rename = snapshot.tunnelRename;
     const removal = snapshot.tunnelRemoval;
@@ -70,6 +72,15 @@ export function AppTunnelsSettings(props: {
                     onClose={() => store.tunnelAddClose()}
                     onCreate={() => store.joinTokenCreate()}
                     onNameChange={(value) => store.tunnelAddNameUpdate(value)}
+                    {...(onPoliciesOpen
+                        ? {
+                              onPoliciesOpen: () => {
+                                  // Left open, it would stand over the next dialog with tunnels.
+                                  store.tunnelAddClose();
+                                  onPoliciesOpen();
+                              },
+                          }
+                        : {})}
                     stage={addStage(add)}
                 />
             ) : null}

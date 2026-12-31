@@ -581,6 +581,9 @@ export default translation<"ko", typeof en>()({
         windows: "Windows(PowerShell)",
         afterJoin:
             "터널이 참여하는 즉시 설정 › 터널에 표시돼요. 에이전트나 모델이 접근해야 하는 서비스마다 그곳에서 엔드포인트를 추가하세요.",
+        accessDefault:
+            "기본적으로 이 서버의 모든 멤버와 멤버의 에이전트가 이 터널을 사용하고 관리할 수 있어요. 이 서버의 정책에 따라 달라질 수 있어요.",
+        openPolicies: "정책 열기",
         noJoinCommand: "참여 명령어 없음",
         nameHint: "선택 사항이에요. 없으면 터널 이름이 머신 이름으로 정해져요.",
         namePlaceholder: "사무실 네트워크",

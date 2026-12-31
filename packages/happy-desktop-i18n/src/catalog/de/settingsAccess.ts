@@ -609,6 +609,9 @@ export default translation<"de", typeof en>()({
         windows: "Windows (PowerShell)",
         afterJoin:
             "Der Tunnel erscheint unter Einstellungen › Tunnel, sobald er beitritt. Füge dort einen Endpunkt für jeden Dienst hinzu, den Agenten oder Modelle erreichen sollen.",
+        accessDefault:
+            "Standardmäßig können alle Mitglieder dieses Servers und ihre Agenten diesen Tunnel verwenden und verwalten. Die Richtlinien dieses Servers können das ändern.",
+        openPolicies: "Richtlinien öffnen",
         noJoinCommand: "Kein Beitrittsbefehl",
         nameHint: "Optional. Ohne Namen wird der Tunnel nach seinem Computer benannt.",
         namePlaceholder: "Büronetzwerk",

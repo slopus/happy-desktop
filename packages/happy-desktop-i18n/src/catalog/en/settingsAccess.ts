@@ -581,6 +581,9 @@ export default source({
         windows: "Windows (PowerShell)",
         afterJoin:
             "The tunnel appears in Settings › Tunnels as soon as it joins. Add an endpoint there for each service agents or models should reach.",
+        accessDefault:
+            "By default, every member of this server and their agents can use and manage this tunnel. This server's policies can change that.",
+        openPolicies: "Open Policies",
         noJoinCommand: "No join command",
         nameHint: "Optional. Without one, the tunnel is named after its machine.",
         namePlaceholder: "Office network",

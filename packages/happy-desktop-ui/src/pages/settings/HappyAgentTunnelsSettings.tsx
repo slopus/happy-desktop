@@ -380,6 +380,8 @@ export interface HappyAgentTunnelAddDialogProps {
     onNameChange: (value: string) => void;
     onCreate: () => void;
     onClose: () => void;
+    /** Leaves for the server's policies; absent where the reader has no such page. */
+    onPoliciesOpen?: () => void;
 }
 
 function HappyAgentTunnelCommand(props: {
@@ -411,6 +413,8 @@ export function HappyAgentTunnelAddFields(props: {
     readonly after: ReactNode;
     onNameChange: (value: string) => void;
     onCreate: () => void;
+    /** Absent where opening the policies would lose what is typed around these fields. */
+    onPoliciesOpen?: (() => void) | undefined;
 }) {
     const words = t().settingsAccess.tunnels;
     const stage = props.stage;
@@ -464,6 +468,22 @@ export function HappyAgentTunnelAddFields(props: {
                         placeholder={words.namePlaceholder}
                         value={stage.name}
                     />
+                    <Box
+                        className="happy-agent-tunnels__access"
+                        data-happy-desktop-ui="tunnel-access-default"
+                    >
+                        <p className="happy-agent-tunnels__note">{words.accessDefault}</p>
+                        {props.onPoliciesOpen ? (
+                            <Button
+                                disabled={busy}
+                                onClick={props.onPoliciesOpen}
+                                size="small"
+                                variant="secondary"
+                            >
+                                {words.openPolicies}
+                            </Button>
+                        ) : null}
+                    </Box>
                 </>
             )}
         </Box>
@@ -499,6 +519,7 @@ export function HappyAgentTunnelAddDialog(props: HappyAgentTunnelAddDialogProps)
                     after={<p className="happy-agent-tunnels__note">{words.afterJoin}</p>}
                     onCreate={props.onCreate}
                     onNameChange={props.onNameChange}
+                    onPoliciesOpen={props.onPoliciesOpen}
                     stage={stage}
                 />
             </Modal>

@@ -622,6 +622,9 @@ export default translation<"it", typeof en>()({
         windows: "Windows (PowerShell)",
         afterJoin:
             "Il tunnel compare in Impostazioni › Tunnel non appena si collega. Aggiungi lì un endpoint per ogni servizio che gli agenti o i modelli devono raggiungere.",
+        accessDefault:
+            "Per impostazione predefinita, tutti i membri di questo server e i loro agenti possono usare e gestire questo tunnel. I criteri di questo server possono cambiarlo.",
+        openPolicies: "Apri Criteri",
         noJoinCommand: "Nessun comando di collegamento",
         nameHint: "Facoltativo. Senza, il tunnel prende il nome della sua macchina.",
         namePlaceholder: "Rete dell’ufficio",

@@ -2488,6 +2488,9 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                 ? props.onClusterSecretOpen(secretId)
                                 : props.onCategorySelect("secrets")
                         }
+                        {...(policiesStore
+                            ? { onPoliciesOpen: () => props.onCategorySelect("policies") }
+                            : {})}
                         policies={policies}
                         snapshot={tunnels}
                         store={tunnelsShown}

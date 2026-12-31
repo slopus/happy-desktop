@@ -628,6 +628,9 @@ export default translation<"ca", typeof en>()({
         windows: "Windows (PowerShell)",
         afterJoin:
             "El túnel apareix a Configuració › Túnels tan bon punt s'uneix. Afegeix-hi un punt d'accés per a cada servei al qual hagin d'arribar els agents o els models.",
+        accessDefault:
+            "Per defecte, tots els membres d'aquest servidor i els seus agents poden fer servir i gestionar aquest túnel. Les polítiques d'aquest servidor ho poden canviar.",
+        openPolicies: "Obre Polítiques",
         noJoinCommand: "No hi ha ordre d'unió",
         nameHint: "Opcional. Sense nom, el túnel pren el nom de la seva màquina.",
         namePlaceholder: "Xarxa de l'oficina",

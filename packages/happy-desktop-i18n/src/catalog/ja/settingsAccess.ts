@@ -595,6 +595,9 @@ export default translation<"ja", typeof en>()({
         windows: "Windows（PowerShell）",
         afterJoin:
             "トンネルは参加するとすぐに「設定 › トンネル」に表示されます。エージェントやモデルがアクセスするサービスごとに、そこでエンドポイントを追加してください。",
+        accessDefault:
+            "デフォルトでは、このサーバーのすべてのメンバーとそのエージェントが、このトンネルを使用および管理できます。これはこのサーバーのポリシーで変更できます。",
+        openPolicies: "ポリシーを開く",
         noJoinCommand: "参加コマンドがありません",
         nameHint: "任意。指定しない場合、トンネルにはマシンの名前が付けられます。",
         namePlaceholder: "オフィスのネットワーク",

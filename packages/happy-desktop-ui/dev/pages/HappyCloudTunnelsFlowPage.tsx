@@ -217,6 +217,7 @@ export function HappyCloudTunnelsFlowPage() {
                     onClose={noop}
                     onCreate={noop}
                     onNameChange={noop}
+                    onPoliciesOpen={noop}
                     stage={{ step: "naming", name: "Office network", creating: false }}
                 />
             </Screen>

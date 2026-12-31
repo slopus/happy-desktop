@@ -663,6 +663,9 @@ export default translation<"pl", typeof en>()({
         windows: "Windows (PowerShell)",
         afterJoin:
             "Tunel pojawi się w Ustawienia › Tunele zaraz po dołączeniu. Dodaj tam punkt końcowy dla każdej usługi, do której mają docierać agenci lub modele.",
+        accessDefault:
+            "Domyślnie wszyscy członkowie tego serwera i ich agenci mogą używać tego tunelu i nim zarządzać. Zasady tego serwera mogą to zmienić.",
+        openPolicies: "Otwórz Zasady",
         noJoinCommand: "Brak polecenia dołączenia",
         nameHint: "Opcjonalnie. Bez nazwy tunel otrzyma nazwę swojej maszyny.",
         namePlaceholder: "Sieć biurowa",
