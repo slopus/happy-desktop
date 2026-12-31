@@ -88,6 +88,9 @@
 }
 
 .happy-file-change-diff__viewport {
+    /* ScrollArea leaves the scrolling to its owner; without this a long file
+       is clipped at the top of the pane and cannot be scrolled. */
+    overflow: auto;
     padding: 12px;
 }
 
