@@ -56,7 +56,7 @@ export default source({
         running: "running",
         ended: "ended",
         exit: "exit {code}",
-        resultUnknown: "Result unknown",
+        resultUnknown: "result unknown",
         resultUnknownDetail:
             "The connection to the computer was interrupted. The command may or may not have finished.",
         goal: "Goal",

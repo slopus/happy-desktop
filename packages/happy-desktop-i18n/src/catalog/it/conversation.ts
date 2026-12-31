@@ -70,7 +70,7 @@ export default translation<"it", typeof en>()({
         running: "in esecuzione",
         ended: "terminato",
         exit: "uscita {code}",
-        resultUnknown: "Risultato sconosciuto",
+        resultUnknown: "risultato sconosciuto",
         resultUnknownDetail:
             "La connessione al computer si è interrotta. Il comando potrebbe essere terminato oppure no.",
         goal: "Obiettivo",

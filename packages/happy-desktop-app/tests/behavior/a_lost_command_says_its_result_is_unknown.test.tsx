@@ -33,8 +33,8 @@ afterEach(cleanup);
 
 it("says the result is unknown, and follows the command back to running", () => {
     const view = render(panel({ ...EXITED, lost: true }));
-    expect(rowText(view.container)).toBe(`Terminalpnpm buildResult unknown·/repo${DETAIL}`);
-    expect(view.getByRole("group", { name: "Terminal pnpm build, Result unknown" })).toBeTruthy();
+    expect(rowText(view.container)).toBe(`Terminalpnpm buildresult unknown·/repo${DETAIL}`);
+    expect(view.getByRole("group", { name: "Terminal pnpm build, result unknown" })).toBeTruthy();
 
     view.rerender(panel({ ...EXITED, status: "running" }));
     expect(rowText(view.container)).toBe("Terminalpnpm buildrunning·/repoStop");

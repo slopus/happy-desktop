@@ -79,7 +79,7 @@ export default translation<"pl", typeof en>()({
         running: "działa",
         ended: "zakończono",
         exit: "kod wyjścia {code}",
-        resultUnknown: "Wynik nieznany",
+        resultUnknown: "wynik nieznany",
         resultUnknownDetail:
             "Połączenie z komputerem zostało przerwane. Polecenie mogło się zakończyć, ale nie musiało.",
         goal: "Cel",

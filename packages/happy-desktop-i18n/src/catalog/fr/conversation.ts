@@ -74,7 +74,7 @@ export default translation<"fr", typeof en>()({
         running: "en cours",
         ended: "terminé",
         exit: "code de sortie {code}",
-        resultUnknown: "Résultat inconnu",
+        resultUnknown: "résultat inconnu",
         resultUnknownDetail:
             "La connexion à l’ordinateur a été interrompue. La commande est peut-être terminée, ou peut-être pas.",
         goal: "Objectif",

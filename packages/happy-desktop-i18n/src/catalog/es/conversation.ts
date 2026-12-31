@@ -74,7 +74,7 @@ export default translation<"es", typeof en>()({
         running: "en ejecución",
         ended: "finalizado",
         exit: "salida {code}",
-        resultUnknown: "Resultado desconocido",
+        resultUnknown: "resultado desconocido",
         resultUnknownDetail:
             "Se interrumpió la conexión con el ordenador. Puede que el comando haya terminado o puede que no.",
         goal: "Objetivo",
