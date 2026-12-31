@@ -1581,6 +1581,8 @@ export function happyAgentWorkspaceClientCreate(
     let sandboxesStore: HappyAgentSandboxesStore | undefined;
     let questsStore: HappyAgentQuestsStore | undefined;
     let questMissions: HappyAgentQuestMissions | undefined;
+    /** Whether the server's config last said that quests are on; undefined until it said so. */
+    let questsOn: boolean | undefined;
     let taskArtifacts: TaskArtifactAccess | undefined;
     /**
      * Whether the artifacts of tasks named anywhere on this connection are still the reader's
@@ -1652,6 +1654,8 @@ export function happyAgentWorkspaceClientCreate(
               if (disposed || !deps.viewersActivity?.active()) return;
               activityInboxStore?.taskAccessChanged(null);
               feed?.listedCheck();
+              // A change to it can come without an event.
+              deps.connection.configCheck?.();
           })
         : undefined;
     let linksStore: HappyAgentLinksStore | undefined;
@@ -2748,9 +2752,9 @@ export function happyAgentWorkspaceClientCreate(
                 offered: {
                     get() {
                         const config = deps.connection.config();
-                        return config === undefined
-                            ? undefined
-                            : taskContentKindsRead({ config }).includes("quest");
+                        // While it is read again, what it last said stands.
+                        if (config) questsOn = taskContentKindsRead({ config }).includes("quest");
+                        return questsOn;
                     },
                     subscribe: deps.connection.configSubscribe,
                     check: () => deps.connection.configCheck?.(),
