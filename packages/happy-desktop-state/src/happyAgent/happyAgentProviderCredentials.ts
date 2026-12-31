@@ -126,6 +126,8 @@ export interface HappyAgentCustomProviderDefinition {
     /** Whether GPT image requests may go to the endpoint; never for Anthropic Messages. */
     readonly supportsImages: boolean;
     readonly models: readonly HappyAgentCustomProviderModel[];
+    /** What a save sends back as `If-Match`; absent where the server doesn't say. */
+    readonly version?: string;
 }
 
 /**
@@ -136,7 +138,7 @@ export interface HappyAgentCustomProviderDefinition {
  */
 export type HappyAgentCustomProviderInput = Omit<
     HappyAgentCustomProviderDefinition,
-    "providerId" | "supportsImages" | "baseUrl" | "tunnelRoute" | "keySaved"
+    "providerId" | "supportsImages" | "baseUrl" | "tunnelRoute" | "keySaved" | "version"
 > &
     (
         | {
@@ -226,11 +228,15 @@ export interface HappyAgentProviderCredentialsApi {
         scope: HappyAgentCloudScope,
         providerId: string,
     ): Promise<HappyAgentCustomProviderDefinition>;
-    /** Creates or replaces a custom provider. */
+    /**
+     * Creates or replaces a custom provider. With the `version` it was read at,
+     * the server refuses with `conflict` once it has changed since.
+     */
     customProviderSave(
         scope: HappyAgentCloudScope,
         providerId: string,
         input: HappyAgentCustomProviderInput,
+        version?: string,
     ): Promise<HappyAgentCustomProviderDefinition>;
     customProviderRemove(scope: HappyAgentCloudScope, providerId: string): Promise<void>;
     /**
@@ -425,6 +431,7 @@ function customProviderRead(value: unknown): HappyAgentCustomProviderDefinition 
                 },
             ];
         }),
+        ...(typeof provider.version === "string" ? { version: provider.version } : {}),
     };
 }
 
@@ -671,6 +678,9 @@ export function happyAgentProviderCredentialsApiCreate(options: {
     const unit = async (pending: Promise<unknown>): Promise<void> => {
         await pending;
     };
+    /** Replaces what is there only while it is still at `version`, where that is known. */
+    const put = (path: string, version: string | undefined, body: unknown): Promise<unknown> =>
+        send("PUT", path, body, version === undefined ? undefined : { "if-match": `"${version}"` });
     return {
         credentialAdd: (providerId, input) =>
             unit(
@@ -689,9 +699,9 @@ export function happyAgentProviderCredentialsApiCreate(options: {
             unit(send("DELETE", `${credentials(providerId)}/${encodeURIComponent(credentialId)}`)),
         customProviderRead: async (scope, providerId) =>
             customProviderRead(await send("GET", provider(scope, providerId))),
-        customProviderSave: async (scope, providerId, input) =>
+        customProviderSave: async (scope, providerId, input, version) =>
             customProviderRead(
-                await send("PUT", provider(scope, providerId), {
+                await put(provider(scope, providerId), version, {
                     name: input.name,
                     // A provider through a tunnel has no address and no key of its own.
                     ...("baseUrl" in input

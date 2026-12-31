@@ -803,7 +803,8 @@ export function happyAgentProvidersStoreCreate(
                 editorConflictRead(api, editor.scope, key, editor.conflict, editorUpdate);
                 return;
             }
-            void api.customProviderSave(editor.scope, id, input).then(
+            // What is stored is replaced only as the form knows it.
+            void api.customProviderSave(editor.scope, id, input, editor.definition?.version).then(
                 (definition) => {
                     const tested = definition.tunnelRoute !== null;
                     // Saved, the new provider's form goes on as its edit, so a test that
