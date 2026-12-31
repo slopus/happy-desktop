@@ -519,15 +519,12 @@ export function questGrantsStoreCreate(deps: {
             }),
         };
     };
-    const publish = (next: Partial<Pick<QuestGrantsSnapshot, "error" | "offline">> = {}): void => {
+    const sightTurn = (): void =>
         sight.changesSet(
-            jobs.map(({ agentId, error, kind, nodeId }) => ({
-                agentId,
-                kind,
-                nodeId: deps.idOf(nodeId),
-                going: error === null,
-            })),
+            jobs.map(({ agentId, kind, nodeId }) => ({ agentId, kind, nodeId: deps.idOf(nodeId) })),
         );
+    const publish = (next: Partial<Pick<QuestGrantsSnapshot, "error" | "offline">> = {}): void => {
+        sightTurn();
         const before = snapshot;
         const grants = grantsNow();
         snapshot = {
@@ -582,6 +579,8 @@ export function questGrantsStoreCreate(deps: {
             });
             listed = next;
             listedBegan = began;
+            // One that is over is why its agent is not listed: nothing was hidden by it.
+            sightTurn();
             sight.grantsRead("", next, began);
             publish({ error: null });
         },

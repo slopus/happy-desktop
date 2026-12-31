@@ -17,8 +17,6 @@ export interface QuestGrantSightChange {
     readonly agentId: string;
     readonly nodeId: string;
     readonly kind: "give" | "take";
-    /** On its way, with nothing said against it: what goes missing may be its doing. */
-    readonly going: boolean;
 }
 
 /**
@@ -72,13 +70,18 @@ export function questGrantSightCreate(): QuestGrantSight {
             if ((lost.get(id) ?? Infinity) < began) changed = lost.delete(id) || changed;
         return changed;
     };
-    /** The agents of changes that one list leaves out, and may only hide. */
+    /**
+     * The agents of changes that one list leaves out, and may only hide. One taken
+     * back was listed, so any hidden one may be it: as many hidden as before says
+     * nothing, as one may end while another is hidden. One being given is not
+     * listed yet, and is meant only where more are hidden than before.
+     */
     const hiding = (source: string, { hidden, named }: Said, more: boolean): readonly string[] =>
-        changes.flatMap(({ agentId, going, kind, nodeId }) =>
+        changes.flatMap(({ agentId, kind, nodeId }) =>
             hidden > 0 &&
             (source === "" || source === nodeId) &&
             !named.has(agentId) &&
-            (more || (kind === "take" && !going))
+            (more || kind === "take")
                 ? [agentId]
                 : [],
         );
@@ -117,7 +120,7 @@ export function questGrantSightCreate(): QuestGrantSight {
         },
         changesSet(next) {
             changes = next;
-            // One refused was not what left its agent out.
+            // What was listed before may have left out the agent of a new one already.
             let changed = false;
             for (const [source, now] of said)
                 changed = lose(hiding(source, now, false), now.ended) || changed;
