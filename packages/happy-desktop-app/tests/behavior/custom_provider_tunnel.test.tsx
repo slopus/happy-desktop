@@ -285,3 +285,42 @@ it("a taken ID keeps everything typed, and asks for another", async () => {
         body: { name: "Acme", apiKey: "sk-typed-by-the-person" },
     });
 });
+
+it("a save through a tunnel empties the key typed for a public address", async () => {
+    const dialog = await dialogOpen();
+    dialog.type("Name", "Home");
+    dialog.where("Public address");
+    dialog.type("API key", "sk-typed-by-the-person");
+    dialog.where("Through a tunnel");
+    dialog.pick(/Ollama/);
+    await dialog.until(() => expect(dialog.editor()?.modelList?.status).toBe("loaded"));
+    fireEvent.click(dialog.view.getByRole("checkbox", { name: "qwen-3" }));
+    dialog.press("Add provider");
+    await dialog.until(() => expect(dialog.editor()?.test?.status).toBe("passed"));
+    act(() => dialog.providers.customProviderTestClose());
+    dialog.where("Public address");
+    expect(dialog.field("API key").value).toBe("");
+});
+
+it("an endpoint made after leaving the dialog is not picked in the next one", async () => {
+    const dialog = await dialogOpen();
+    fireEvent.click(dialog.view.getByRole("button", { name: "Add endpoint" }));
+    dialog.type("Name", "Late");
+    dialog.type("Address", "http://127.0.0.1:8000");
+    const answered = dialog.gate();
+    dialog.press("Add endpoint");
+    expect(dialog.tunnels.get().modelRouteAdd?.step).toBe("creating");
+    // Left by a link, as nothing in the dialog closes it meanwhile.
+    dialog.leave();
+    expect(dialog.editor()).toBeUndefined();
+    dialog.return();
+    await dialog.open();
+    dialog.server.tunnels[0]!.routes.push(route("made", "Late", ["inference"]));
+    dialog.server.writes.length = 0;
+    await answered();
+    expect(dialog.tunnels.get().modelRouteAdd).toBeUndefined();
+    for (const choice of dialog.view.getAllByRole("radio"))
+        expect((choice as HTMLInputElement).checked).toBe(false);
+    // Nor is it asked for its models.
+    expect(dialog.server.writes).toEqual([]);
+});

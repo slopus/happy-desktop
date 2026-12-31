@@ -26,22 +26,30 @@ async function commandShown(
     const server = {
         tunnels: [tunnel("old", "me", "offline")],
         join: { status: "waiting", tunnelId: null } as unknown,
+        /** What an earlier command answers, in place of `join`. */
+        joins: {} as Record<string, unknown>,
         refusal: undefined as Error | undefined,
+        /** What a question about a command waits for before it is answered. */
+        gate: undefined as Promise<void> | undefined,
         asked: 0,
+        made: 0,
     };
     let hint = (): void => undefined;
     const request: HappyCloudRequest = async (method, path) => {
         if (method === "POST")
             return {
-                ...(options.older ? {} : { id: "j1" }),
+                ...(options.older ? {} : { id: `j${++server.made}` }),
                 commands: { unix: "join" },
                 expiresAt: Date.now() + 3_600_000,
             };
         if (path === "v0/tunnels") return { access: "manage", tunnels: server.tunnels };
-        if (path === "v0/tunnels/join-tokens/j1") {
+        if (path.startsWith("v0/tunnels/join-tokens/")) {
             server.asked += 1;
+            // Decided when it is asked, however late it arrives.
+            const answer = server.joins[path.split("/").at(-1)!] ?? server.join;
+            if (server.gate) await server.gate;
             if (server.refusal) throw server.refusal;
-            return server.join;
+            return answer;
         }
         return { granted: [] };
     };
@@ -161,4 +169,43 @@ it("expiry is asked about by itself, and another command can be made then", asyn
     store.joinTokenCreate();
     await vi.advanceTimersByTimeAsync(20);
     expect(match()).toEqual({ state: "waiting" });
+});
+
+it("an answer about an earlier command says nothing of the one shown after reopening", async () => {
+    vi.useFakeTimers();
+    const { changed, match, server, store } = await commandShown();
+    let answered = (): void => undefined;
+    server.gate = new Promise((resolve) => (answered = resolve));
+    server.join = { status: "joined", tunnelId: "first" };
+    server.tunnels = [...server.tunnels, tunnel("first", "me")];
+    const asked = server.asked;
+    await changed();
+    expect(server.asked).toBe(asked + 1);
+    store.tunnelAddClose();
+    server.gate = undefined;
+    server.join = { status: "waiting", tunnelId: null };
+    store.tunnelAddOpen();
+    store.joinTokenCreate();
+    await vi.advanceTimersByTimeAsync(20);
+    answered();
+    await vi.advanceTimersByTimeAsync(20);
+    expect(match()).toEqual({ state: "waiting" });
+});
+
+it("of two commands made in a row, each shows its own tunnel", async () => {
+    vi.useFakeTimers();
+    const { changed, match, server, store } = await commandShown();
+    store.tunnelAddClose();
+    store.tunnelAddOpen();
+    store.joinTokenCreate();
+    await vi.advanceTimersByTimeAsync(20);
+    // The first one is run after the second was made, and connects first.
+    server.joins = { j1: { status: "joined", tunnelId: "first" } };
+    server.tunnels = [...server.tunnels, tunnel("first", "me")];
+    await changed();
+    expect(match()).toEqual({ state: "waiting" });
+    server.joins = { ...server.joins, j2: { status: "joined", tunnelId: "second" } };
+    server.tunnels = [...server.tunnels, tunnel("second", "me")];
+    await changed();
+    expect(match()).toMatchObject({ state: "online", tunnel: { tunnelId: "second" } });
 });
