@@ -55,9 +55,13 @@ export function questRequestCreate(deps: {
     /** How often in a row each request got no answer. */
     const unanswered = new Map<string, number>();
     const waiting = new Set<Waiting>();
+    /** All on their way, those too whose silence says nothing. */
+    const open = new Set<AbortController>();
+    let disposed = false;
 
     const once: HappyCloudRequest = async (method, path, body, headers, signal, progress) => {
         signal?.throwIfAborted();
+        if (disposed) throw new DOMException("The connection was let go of.", "AbortError");
         const key = `${method} ${path}`;
         const times = unanswered.get(key) ?? 0;
         const upload = body instanceof Blob;
@@ -87,6 +91,7 @@ export function questRequestCreate(deps: {
         };
         // How far a file got is not told, so its silence says nothing.
         if (!upload) waiting.add(one);
+        open.add(own);
         heard();
         try {
             const answer = await Promise.race([
@@ -105,6 +110,9 @@ export function questRequestCreate(deps: {
                 stopped,
             ]);
             unanswered.delete(key);
+            // The answer began and broke off: the write is done, but nobody knows what came of it.
+            if (answer === undefined && method !== "GET")
+                throw new UserError(happyAgentNetworkFailed(), "offline");
             return answer;
         } catch (error) {
             // Refused is answered too.
@@ -113,6 +121,7 @@ export function questRequestCreate(deps: {
         } finally {
             clearTimeout(timer);
             waiting.delete(one);
+            open.delete(own);
             signal?.removeEventListener("abort", stop);
         }
     };
@@ -146,6 +155,11 @@ export function questRequestCreate(deps: {
                 }
             }
         },
-        [Symbol.dispose]: follow.stop,
+        [Symbol.dispose]() {
+            disposed = true;
+            follow.stop();
+            for (const own of open)
+                own.abort(new DOMException("The connection was let go of.", "AbortError"));
+        },
     };
 }

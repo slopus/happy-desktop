@@ -14,12 +14,11 @@ import {
 import { questNodeRead, questWireOf, type QuestHint } from "./questNodeRead.js";
 import type { QuestNode } from "./questNodeTypes.js";
 import { questRequestSilent } from "./questRequest.js";
+import { questMomentNow, questWriteLate } from "./questSameWrite.js";
 
 /** How often one edit is sent before it is undone; the waits between double from a second. */
 const ATTEMPTS = 5;
 const RETRY_LAST_MS = 8_000;
-/** The server knows a mutation ID again for a day. This is well before it forgets one. */
-const RESEND_MS = 12 * 60 * 60 * 1_000;
 
 /** One edit the reader made that the server has not answered yet. */
 export type QuestEdit =
@@ -76,7 +75,15 @@ interface Job {
     started: boolean;
     /** Ends its sending, once the reader lost its quest. */
     readonly own: AbortController;
-    readonly send: (mutationId: string, edit: QuestEdit) => Promise<readonly QuestNode[]>;
+    /**
+     * Makes its request once, as its turn comes: what it answers sends that same
+     * one, however often it is tried.
+     */
+    readonly begin: (
+        mutationId: string,
+        edit: QuestEdit,
+        signal: AbortSignal,
+    ) => () => Promise<readonly QuestNode[]>;
     /** Takes a failure itself, such as a composer that gives the words back. */
     readonly failed?: (error: UserError) => void;
 }
@@ -92,7 +99,7 @@ export interface QuestEdits {
     nodeChangeThrough(
         node: QuestNode,
         change: QuestNodeChange,
-        send: (mutationId: string) => Promise<readonly QuestNode[]>,
+        send: (signal: AbortSignal) => Promise<readonly QuestNode[]>,
         failed: (error: UserError) => void,
     ): void;
     /** `known` are the quests there are, and the nodes in the quest for the other two. */
@@ -140,18 +147,6 @@ function retriable(error: unknown): boolean {
     return true;
 }
 
-/** When a write was first sent, over every time it is sent again under its mutation ID. */
-export interface QuestWriteAge {
-    firstAt?: number;
-}
-
-/**
- * Whether a write is too old to go again by itself. By the clock on the wall,
- * as the computer may have slept meanwhile.
- */
-export const questWriteLate = ({ firstAt }: QuestWriteAge): boolean =>
-    firstAt !== undefined && Date.now() - firstAt >= RESEND_MS;
-
 /**
  * Sends one write until it is answered, under one mutation ID, and gives up
  * after a while. A refusal ends it at once. One that got no answer at all may
@@ -159,11 +154,8 @@ export const questWriteLate = ({ firstAt }: QuestWriteAge): boolean =>
  * answer it without doing it twice, until it is too old for that. Dropping it
  * by `signal` ends it at once, also in the middle of a try.
  */
-export async function questWrite<T>(
-    signal: AbortSignal,
-    send: () => Promise<T>,
-    age: QuestWriteAge = {},
-): Promise<T> {
+export async function questWrite<T>(signal: AbortSignal, send: () => Promise<T>): Promise<T> {
+    const first = questMomentNow();
     let failures = 0;
     /** Some try got no answer. */
     let unsure = false;
@@ -179,7 +171,6 @@ export async function questWrite<T>(
         for (;;) {
             let wait = 1_000;
             try {
-                age.firstAt ??= Date.now();
                 return await Promise.race([send(), dropped]);
             } catch (error) {
                 if (questRequestSilent(error)) unsure = true;
@@ -190,7 +181,7 @@ export async function questWrite<T>(
                 if (signal.aborted || (failures >= ATTEMPTS && !unsure) || !retriable(error))
                     throw error;
                 await Promise.race([new Promise((resolve) => setTimeout(resolve, wait)), dropped]);
-                if (questWriteLate(age)) throw error;
+                if (questWriteLate(first)) throw error;
             }
         }
     } finally {
@@ -247,7 +238,8 @@ export function questEditsCreate(deps: {
             pendingSet(jobs);
         }
         const signal = AbortSignal.any([life.signal, job.own.signal]);
-        void questWrite(signal, () => job.send(job.id, job.edit))
+        let send: (() => Promise<readonly QuestNode[]>) | undefined;
+        void questWrite(signal, async () => (send ??= job.begin(job.id, job.edit, signal))())
             .then(
                 (nodes) => {
                     if (life.signal.aborted || !jobs.includes(job)) return;
@@ -346,17 +338,14 @@ export function questEditsCreate(deps: {
         if (!node) throw new UserError(t().quests.unreadable);
         return node;
     };
-    const changeSend = async (
-        mutationId: string,
-        edit: QuestEdit,
-    ): Promise<readonly QuestNode[]> => {
-        if (edit.kind !== "change") return [];
-        const answer = await deps.request(
-            "PATCH",
-            `v0/quest-nodes/${encodeURIComponent(idOf(edit.nodeId))}`,
-            { ...questNodeChangeWire(edit.change, idOf), mutationId },
-        );
-        return [nodeOf(questWireOf(answer)?.node)];
+    const changeBegin: Job["begin"] = (mutationId, edit, signal) => {
+        if (edit.kind !== "change") return () => Promise.resolve([]);
+        const path = `v0/quest-nodes/${encodeURIComponent(idOf(edit.nodeId))}`;
+        const body = { ...questNodeChangeWire(edit.change, idOf), mutationId };
+        return async () => {
+            const answer = await deps.request("PATCH", path, body, undefined, signal);
+            return [nodeOf(questWireOf(answer)?.node)];
+        };
     };
 
     return {
@@ -372,14 +361,14 @@ export function questEditsCreate(deps: {
             add({
                 edit: { kind: "change", questId: node.questId, nodeId: node.id, change },
                 title: node.title,
-                send: changeSend,
+                begin: changeBegin,
             });
         },
         nodeChangeThrough(node, change, send, failed) {
             add({
                 edit: { kind: "change", questId: node.questId, nodeId: node.id, change },
                 title: node.title,
-                send,
+                begin: (_mutationId, _edit, signal) => () => send(signal),
                 failed,
             });
         },
@@ -387,11 +376,14 @@ export function questEditsCreate(deps: {
             add({
                 edit: { kind: "create", questId: node.id, nodes: [node], after: null, known },
                 title: node.title,
-                async send(mutationId) {
-                    const answer = await deps.request("POST", "v0/quests", {
-                        title: node.title,
-                        mutationId,
-                    });
+                begin: (mutationId, _edit, signal) => async () => {
+                    const answer = await deps.request(
+                        "POST",
+                        "v0/quests",
+                        { title: node.title, mutationId },
+                        undefined,
+                        signal,
+                    );
                     return [nodeOf(questWireOf(answer)?.node)];
                 },
             });
@@ -400,13 +392,13 @@ export function questEditsCreate(deps: {
             add({
                 edit: { kind: "create", questId: node.questId, nodes: [node], known },
                 title: node.title,
-                async send(mutationId) {
-                    const answer = await deps.request(
-                        "POST",
-                        `v0/quests/${encodeURIComponent(idOf(node.questId))}/missions`,
-                        { title: node.title, mutationId },
-                    );
-                    return [nodeOf(questWireOf(answer)?.node)];
+                begin(mutationId, _edit, signal) {
+                    const path = `v0/quests/${encodeURIComponent(idOf(node.questId))}/missions`;
+                    const body = { title: node.title, mutationId };
+                    return async () => {
+                        const answer = await deps.request("POST", path, body, undefined, signal);
+                        return [nodeOf(questWireOf(answer)?.node)];
+                    };
                 },
             });
         },
@@ -417,15 +409,18 @@ export function questEditsCreate(deps: {
             add({
                 edit: { kind: "create", questId: first.questId, nodes, known },
                 title: first.title,
-                async send(mutationId) {
-                    const answer = await deps.request(
-                        "POST",
-                        `v0/quest-nodes/${encodeURIComponent(idOf(missionId))}/tasks`,
-                        { tasks: nodes.map((node) => ({ title: node.title })), mutationId },
-                    );
-                    const tasks = questWireOf(answer)?.tasks;
-                    if (!Array.isArray(tasks)) throw new UserError(t().quests.unreadable);
-                    return tasks.map(nodeOf);
+                begin(mutationId, _edit, signal) {
+                    const path = `v0/quest-nodes/${encodeURIComponent(idOf(missionId))}/tasks`;
+                    const body = {
+                        tasks: nodes.map((node) => ({ title: node.title })),
+                        mutationId,
+                    };
+                    return async () => {
+                        const answer = await deps.request("POST", path, body, undefined, signal);
+                        const tasks = questWireOf(answer)?.tasks;
+                        if (!Array.isArray(tasks)) throw new UserError(t().quests.unreadable);
+                        return tasks.map(nodeOf);
+                    };
                 },
             });
         },

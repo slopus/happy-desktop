@@ -347,6 +347,8 @@ export default source({
         artifactUnchecked:
             "An artifact in it can’t be checked right now. It is posted as soon as that works.",
         artifactGone: "An artifact in it is no longer yours to see.",
+        unconfirmed:
+            "Could not be confirmed. The server did not answer, so it may already be posted.",
         updateBehind: "It is posted after your earlier update.",
         updateOvertaken:
             "You have changed the same field since, and it would put the older value back.",

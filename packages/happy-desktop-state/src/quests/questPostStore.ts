@@ -8,7 +8,7 @@ import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
 import type { QuestAccess } from "./questAccess.js";
 import { questNeedsAsk } from "./questBoardStore.js";
-import { questRefusal, questWrite, type QuestWriteAge } from "./questEdits.js";
+import { questRefusal, questWrite } from "./questEdits.js";
 import { questPartConcerns } from "./questFeedStore.js";
 import { questFollowCreate, questSubscribers } from "./questFollow.js";
 import {
@@ -193,6 +193,7 @@ export function questPostStoreCreate(deps: {
         };
     };
     const outbox = questOutboxCreate<QuestReplySent>({
+        request: deps.request,
         idCreate: deps.idCreate,
         changed,
         done: (sent) => replies.get(sent.parentId ?? POST)?.files.release(sent.files),
@@ -286,7 +287,7 @@ export function questPostStoreCreate(deps: {
     const change = (
         commentId: string | null,
         overlay: Overlay,
-        send: (mutationId: string) => Promise<unknown>,
+        send: (mutationId: string, signal: AbortSignal) => Promise<unknown>,
         refused?: () => void,
     ): void => {
         const mutationId = deps.idCreate();
@@ -295,7 +296,7 @@ export function questPostStoreCreate(deps: {
         state = { ...state, failure: null };
         changed();
         const { signal } = writes;
-        void questWrite(signal, () => send(mutationId)).then(
+        void questWrite(signal, () => send(mutationId, signal)).then(
             (answer) => {
                 if (signal.aborted || post === null) return;
                 clock += 1;
@@ -331,14 +332,24 @@ export function questPostStoreCreate(deps: {
         change(
             commentId,
             overlay,
-            (mutationId) => deps.request("PATCH", targetPath(commentId), { ...body, mutationId }),
+            (mutationId, signal) =>
+                deps.request(
+                    "PATCH",
+                    targetPath(commentId),
+                    { ...body, mutationId },
+                    undefined,
+                    signal,
+                ),
             refused,
         );
     const remove = (commentId: string | null): void =>
-        change(commentId, { deleted: true }, (mutationId) =>
+        change(commentId, { deleted: true }, (mutationId, signal) =>
             deps.request(
                 "DELETE",
                 `${targetPath(commentId)}?mutationId=${encodeURIComponent(mutationId)}`,
+                undefined,
+                undefined,
+                signal,
             ),
         );
 
@@ -410,13 +421,12 @@ export function questPostStoreCreate(deps: {
             reply.text = "";
             reply.needs = null;
             reply.open = commentId === null;
-            const age: QuestWriteAge = {};
-            outbox.add(sent, (mutationId, signal) =>
-                questWrite(
-                    signal,
-                    async () => {
-                        const answer = questWireOf(
-                            await deps.request("POST", `${path}/comments`, {
+            outbox.add(sent, ({ write, signal }) =>
+                questWrite(signal, async () => {
+                    const answer = questWireOf(
+                        await write.send(signal, () => ({
+                            path: `${path}/comments`,
+                            body: {
                                 ...(sent.parentId === null ? {} : { parentId: sent.parentId }),
                                 text: sent.text,
                                 ...(sent.files.length === 0
@@ -427,34 +437,29 @@ export function questPostStoreCreate(deps: {
                                           ),
                                       }),
                                 ...(sent.needs === null ? {} : { needs: sent.needs }),
-                                mutationId,
-                            }),
-                        );
-                        const comment = questCommentRead(answer?.comment);
-                        if (!comment) throw new UserError(t().quests.unreadable);
-                        const resolved = new Set(
-                            Array.isArray(answer?.resolved) ? (answer.resolved as unknown[]) : [],
-                        );
-                        const answeredNow = {
-                            resolvedAt: comment.createdAt,
-                            resolvedBy: comment.by,
-                        };
-                        // Said to someone who may not see it any more.
-                        if (post === null) return;
-                        clock += 1;
-                        if (resolved.has(post.id)) post = { ...post, ...answeredNow };
-                        comments = [
-                            ...comments
-                                .filter((held) => held.id !== comment.id)
-                                .map((held) =>
-                                    resolved.has(held.id) ? { ...held, ...answeredNow } : held,
-                                ),
-                            comment,
-                        ];
-                        follow.readSoon();
-                    },
-                    age,
-                ),
+                            },
+                        })),
+                    );
+                    const comment = questCommentRead(answer?.comment);
+                    // Unread, it is posted all the same, and shows once the post is read.
+                    follow.readSoon();
+                    // Said to someone who may not see it any more.
+                    if (post === null || !comment) return;
+                    const resolved = new Set(
+                        Array.isArray(answer?.resolved) ? (answer.resolved as unknown[]) : [],
+                    );
+                    const answeredNow = { resolvedAt: comment.createdAt, resolvedBy: comment.by };
+                    clock += 1;
+                    if (resolved.has(post.id)) post = { ...post, ...answeredNow };
+                    comments = [
+                        ...comments
+                            .filter((held) => held.id !== comment.id)
+                            .map((held) =>
+                                resolved.has(held.id) ? { ...held, ...answeredNow } : held,
+                            ),
+                        comment,
+                    ];
+                }),
             );
         },
         sendingRetry: outbox.retry,

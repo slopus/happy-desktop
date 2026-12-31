@@ -1,14 +1,15 @@
-import type { QuestSending } from "happy-desktop-state";
+import { QUEST_UNCONFIRMED, type QuestSending } from "happy-desktop-state";
 import { t } from "happy-desktop-i18n";
 import { Button } from "../../Button";
 import { Spinner } from "../../Spinner";
 
 /**
- * Over something being sent: that it is on its way, what it waits for, or why
- * it was refused, and what to do with it.
+ * Over something being sent: that it is on its way, what it waits for, why it
+ * was refused, or that nobody can say, and what to do with it. What may be
+ * there already is not to be written again: it is sent as it was, or let go of.
  */
 export function QuestSendingNotice(props: {
-    sent: Pick<QuestSending<unknown>, "id" | "error" | "waiting">;
+    sent: Pick<QuestSending<unknown>, "id" | "error" | "waiting" | "unconfirmed">;
     /** Sends the rest of it, without what keeps it back; null when there is no rest. */
     without?: { readonly label: string; readonly onPost: () => void } | null;
     actions: {
@@ -26,16 +27,26 @@ export function QuestSendingNotice(props: {
                 {words.posting}
             </p>
         );
+    const refused = !sent.waiting && !sent.unconfirmed;
     return (
         <div
             className="happy-quest-sending"
-            {...(sent.waiting ? { "data-waiting": "" } : { "data-failed": "" })}
+            {...(refused ? { "data-failed": "" } : { "data-waiting": "" })}
             role={sent.waiting ? "status" : "alert"}
         >
             <span className="happy-quest-sending__reason">
-                {sent.waiting
-                    ? sent.error.message
-                    : words.notPosted({ reason: sent.error.message })}
+                {sent.unconfirmed ? (
+                    <>
+                        <span>{t().quests.refusal.unconfirmed}</span>
+                        {sent.error.code === QUEST_UNCONFIRMED ? null : (
+                            <span>{sent.error.message}</span>
+                        )}
+                    </>
+                ) : refused ? (
+                    words.notPosted({ reason: sent.error.message })
+                ) : (
+                    sent.error.message
+                )}
             </span>
             <span className="happy-quest-sending__acts">
                 {without ? (
@@ -51,13 +62,15 @@ export function QuestSendingNotice(props: {
                         {t().common.action.tryAgain}
                     </Button>
                 )}
-                <Button
-                    onClick={() => actions.sendingRestore(sent.id)}
-                    size="small"
-                    variant="ghost"
-                >
-                    {words.edit}
-                </Button>
+                {sent.unconfirmed ? null : (
+                    <Button
+                        onClick={() => actions.sendingRestore(sent.id)}
+                        size="small"
+                        variant="ghost"
+                    >
+                        {words.edit}
+                    </Button>
+                )}
                 <Button
                     onClick={() => actions.sendingDiscard(sent.id)}
                     size="small"

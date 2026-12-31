@@ -330,6 +330,8 @@ export default translation<"ja", typeof en>()({
         artifactUnchecked:
             "更新に含まれるアーティファクトを今は確認できません。確認でき次第、投稿されます。",
         artifactGone: "更新に含まれるアーティファクトは表示できなくなりました。",
+        unconfirmed:
+            "確認できませんでした。サーバーから応答がなかったため、すでに投稿されている可能性があります。",
         updateBehind: "前の更新のあとに投稿されます。",
         updateOvertaken:
             "その後同じフィールドを変更したため、この更新を投稿すると古い値に戻ります。",

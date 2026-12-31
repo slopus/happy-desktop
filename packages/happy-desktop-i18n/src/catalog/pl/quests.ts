@@ -388,6 +388,8 @@ export default translation<"pl", typeof en>()({
         artifactUnchecked:
             "Nie można teraz sprawdzić artefaktu w aktualizacji. Zostanie opublikowana, gdy tylko się to uda.",
         artifactGone: "Nie widzisz już artefaktu z tej aktualizacji.",
+        unconfirmed:
+            "Nie udało się potwierdzić. Serwer nie odpowiedział, więc może to już być opublikowane.",
         updateBehind: "Zostanie opublikowana po Twojej wcześniejszej aktualizacji.",
         updateOvertaken:
             "Od tego czasu to samo pole zostało przez Ciebie zmienione, a ta aktualizacja przywróciłaby starą wartość.",

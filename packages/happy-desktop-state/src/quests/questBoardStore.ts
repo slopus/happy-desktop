@@ -3,7 +3,7 @@ import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredenti
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
 import type { QuestAccess } from "./questAccess.js";
-import { questWrite, type QuestEdits, type QuestWriteAge } from "./questEdits.js";
+import { questWrite, type QuestEdits } from "./questEdits.js";
 import { questAccessConcerns, questPartConcerns } from "./questFeedStore.js";
 import { questSubscribers } from "./questFollow.js";
 import { questPostRead, questPostsPageRead, questWireOf } from "./questNodeRead.js";
@@ -88,6 +88,7 @@ export function questBoardStoreCreate(deps: {
         changed,
     });
     const outbox = questOutboxCreate<QuestPostDraft>({
+        request: deps.request,
         idCreate: deps.idCreate,
         changed,
         done: (sent) => files.release(sent.files),
@@ -191,15 +192,14 @@ export function questBoardStoreCreate(deps: {
             const sent: QuestPostDraft = { ...draft, files: files.take() };
             draft = DRAFT_NONE;
             composing = false;
-            const age: QuestWriteAge = {};
-            outbox.add(sent, (mutationId, signal) =>
-                questWrite(
-                    signal,
-                    async () => {
+            outbox.add(sent, ({ write, signal }) =>
+                questWrite(signal, async () => {
+                    const answered = await write.send(signal, () => {
                         const text = sent.text.trim();
                         const needs = questNeedsAsk(sent.needs);
-                        const answer = questWireOf(
-                            await deps.request("POST", path(), {
+                        return {
+                            path: path(),
+                            body: {
                                 title: sent.title.trim(),
                                 ...(text === "" ? {} : { text }),
                                 ...(sent.files.length === 0
@@ -210,16 +210,14 @@ export function questBoardStoreCreate(deps: {
                                           ),
                                       }),
                                 ...(needs === null ? {} : { needs }),
-                                mutationId,
-                            }),
-                        );
-                        const post = questPostRead(answer?.post);
-                        if (!post) throw new UserError(t().quests.unreadable);
-                        listOf("all").put(post, 0);
-                        if (filter !== "all") listOf(filter).follow.readSoon();
-                    },
-                    age,
-                ),
+                            },
+                        };
+                    });
+                    const post = questPostRead(questWireOf(answered)?.post);
+                    // Unread, it is posted all the same, and shows once the list is read.
+                    if (post) listOf("all").put(post, 0);
+                    if (!post || filter !== "all") listOf(filter).follow.readSoon();
+                }),
             );
         },
         sendingRetry: outbox.retry,

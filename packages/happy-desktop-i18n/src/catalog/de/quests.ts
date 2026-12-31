@@ -347,6 +347,8 @@ export default translation<"de", typeof en>()({
         artifactUnchecked:
             "Ein Artefakt darin kann gerade nicht geprüft werden. Es wird gepostet, sobald das klappt.",
         artifactGone: "Ein Artefakt darin kannst du nicht mehr sehen.",
+        unconfirmed:
+            "Nicht bestätigt. Der Server hat nicht geantwortet, daher ist es vielleicht schon gepostet.",
         updateBehind: "Es wird nach deinem früheren Update gepostet.",
         updateOvertaken:
             "Du hast dasselbe Feld seitdem erneut geändert, und dieses Update würde den alten Wert zurücksetzen.",

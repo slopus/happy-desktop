@@ -325,6 +325,7 @@ export default translation<"zh-Hans", typeof en>()({
         stale: "有人先做了更改。请重试。",
         artifactUnchecked: "目前无法检查其中的制品。检查成功后会自动发布。",
         artifactGone: "你已无法查看其中的制品。",
+        unconfirmed: "无法确认。服务器没有响应，内容可能已经发布。",
         updateBehind: "将在你之前的更新之后发布。",
         updateOvertaken: "此后你又更改了同一字段，发布此更新会恢复旧值。",
         gone: "它已被删除，或你无法再查看。",

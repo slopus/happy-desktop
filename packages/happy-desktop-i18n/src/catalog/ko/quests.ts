@@ -330,6 +330,7 @@ export default translation<"ko", typeof en>()({
         artifactUnchecked:
             "업데이트에 있는 아티팩트를 지금 확인할 수 없습니다. 확인되는 대로 게시됩니다.",
         artifactGone: "업데이트에 있는 아티팩트를 더 이상 볼 수 없습니다.",
+        unconfirmed: "확인할 수 없습니다. 서버가 응답하지 않아 이미 게시되었을 수 있습니다.",
         updateBehind: "이전 업데이트 다음에 게시됩니다.",
         updateOvertaken:
             "그 후 같은 필드를 다시 변경했으므로, 이 업데이트를 게시하면 이전 값으로 돌아갑니다.",

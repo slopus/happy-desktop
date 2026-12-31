@@ -382,6 +382,8 @@ export default translation<"fr", typeof en>()({
         artifactUnchecked:
             "Un artefact de la mise à jour ne peut pas être vérifié pour le moment. Elle sera publiée dès que possible.",
         artifactGone: "Vous ne pouvez plus voir un artefact de la mise à jour.",
+        unconfirmed:
+            "Impossible à confirmer. Le serveur n’a pas répondu, c’est donc peut-être déjà publié.",
         updateBehind: "Elle sera publiée après votre mise à jour précédente.",
         updateOvertaken:
             "Vous avez de nouveau modifié le même champ depuis, et cette mise à jour rétablirait l’ancienne valeur.",
