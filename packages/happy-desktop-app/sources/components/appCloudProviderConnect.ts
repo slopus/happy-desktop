@@ -510,7 +510,8 @@ export function appCloudDiscovered(
 /**
  * Each provider with the accounts the reader may see, the
  * reader's own and the team's. Bedrock's keys can only be the team's, so it
- * is offered only to a reader who may add for the team.
+ * is offered only to a reader who may add for the team; Gemini only while the
+ * server takes its keys.
  */
 export function appCloudProviderRows(
     providers: HappyAgentCloudProvidersSnapshot | undefined,
@@ -639,7 +640,7 @@ export function appCloudProviderRows(
                   )
             : []),
         row("xai"),
-        row("gemini"),
+        ...(providers?.geminiApiKey ? [row("gemini")] : []),
         ...((to === "team" && providers?.teamAllowed) || (verified && bedrock.accounts.length > 0)
             ? [bedrock]
             : []),
@@ -731,7 +732,7 @@ export function appCloudProviderDialogProps(
     const customName =
         providers.endpoints && add.destination.kind === "new" ? add.destination.name : undefined;
     return {
-        ...(customName === undefined
+        ...(customName === undefined && (opened.provider !== "gemini" || providers.geminiApiKey)
             ? {
                   onAddAnother: () =>
                       providerOpen(
