@@ -709,6 +709,12 @@ button.happy-quest-worker:focus-visible {
     gap: 16px;
 }
 
+/* What is asked is read whole, however narrow the window or long the language. */
+.happy-quest-grant-modal .happy-modal__title {
+    overflow-wrap: break-word;
+    white-space: normal;
+}
+
 .happy-quest-grant-ask__names {
     display: flex;
     flex-direction: column;
