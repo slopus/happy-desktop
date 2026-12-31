@@ -877,7 +877,7 @@ export default translation<"ru", typeof en>()({
     },
     tunnels: {
         nameEmpty: select("what", {
-            route: "Дайте маршруту название.",
+            route: "Дайте эндпоинту название.",
             tunnel: "Дайте туннелю название.",
         }),
         nameTooLong: "Название — не более {max} символов.",

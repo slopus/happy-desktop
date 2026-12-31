@@ -548,21 +548,21 @@ export default source({
     tunnels: {
         status: select("status", { online: "Online", offline: "Offline" }),
         introduction:
-            "A tunnel is a small program, happy-tunnel, running inside another network that dials out to this server. Add as many routes to a tunnel as you need: each one lets agents reach an HTTP service in that network by its own name.",
+            "A tunnel is a small program, happy-tunnel, running inside another network that dials out to this server. Add as many endpoints to a tunnel as you need: each one lets agents or models reach an HTTP service in that network.",
         introductionReadOnly:
-            "A tunnel is a small program, happy-tunnel, running inside another network that dials out to this server. Add as many routes to a tunnel as you need: each one lets agents reach an HTTP service in that network by its own name. Your role can't add one.",
+            "A tunnel is a small program, happy-tunnel, running inside another network that dials out to this server. Add as many endpoints to a tunnel as you need: each one lets agents or models reach an HTTP service in that network. Your role can't add a tunnel.",
         routeTo: "to",
         routeWithCredential: "{name} · Adds a header credential",
         routeNoCredential: "{name} · No credential",
         secret: "Secret",
         notReported: "Not reported yet",
-        cannotUse: "You can't use its routes",
+        cannotUse: "You can't use its endpoints",
         revoke: "Revoke",
         allows: "Allows",
         noAllowRules: "No allow rules reported",
         noRoutes:
-            "No routes yet. Add one for each HTTP service agents should reach through this tunnel.",
-        addRoute: "Add route",
+            "No endpoints yet. Add one for each HTTP service agents or models should reach through this tunnel.",
+        addRoute: "Add endpoint",
         unavailable: "Tunnels unavailable",
         reading: "Reading the tunnels…",
         addTunnel: "Add tunnel",
@@ -580,7 +580,7 @@ export default source({
         copyWindowsCommand: "Copy Windows command",
         windows: "Windows (PowerShell)",
         afterJoin:
-            "The tunnel appears in Settings › Tunnels as soon as it joins. Add a route there for each service agents should reach.",
+            "The tunnel appears in Settings › Tunnels as soon as it joins. Add an endpoint there for each service agents or models should reach.",
         noJoinCommand: "No join command",
         nameHint: "Optional. Without one, the tunnel is named after its machine.",
         namePlaceholder: "Office network",
@@ -589,16 +589,16 @@ export default source({
         notRemoved: "Not removed",
         revokeTunnel: "Revoke tunnel",
         revokeNote:
-            "It is disconnected right away and can't join again; its routes stop working. To use that machine again, add a new tunnel with a new join command.",
+            "It is disconnected right away and can't join again; its endpoints stop working. To use that machine again, add a new tunnel with a new join command.",
         revokeConfirm: "Revoke {name}?",
-        removeRoute: "Remove route",
+        removeRoute: "Remove endpoint",
         removeRouteNote:
-            "Its endpoint secret is deleted, and agents can no longer reach this host through the tunnel.",
+            "Its secret is deleted, and nothing can reach this service through the tunnel anymore.",
         removeConfirm: "Remove {name}?",
-        addRouteTitle: "Add a route to {tunnel}",
+        addRouteTitle: "Add an endpoint to {tunnel}",
         notAdded: "Not added",
         hostHint:
-            "The exact DNS name agents' commands use for this service, such as grafana.internal. Each route on the tunnel has its own.",
+            "The exact DNS name agents' commands use for this service, such as grafana.internal. Each endpoint on the tunnel has its own.",
         host: "Host agents use",
         upstreamHint:
             "Where the tunnel machine sends the requests. Its allow rules must permit it.",

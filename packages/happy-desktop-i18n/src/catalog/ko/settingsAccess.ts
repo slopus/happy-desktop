@@ -548,21 +548,21 @@ export default translation<"ko", typeof en>()({
     tunnels: {
         status: select("status", { online: "온라인", offline: "오프라인" }),
         introduction:
-            "터널은 다른 네트워크 안에서 실행되며 이 서버로 연결하는 작은 프로그램 happy-tunnel이에요. 터널에 라우트를 원하는 만큼 추가하세요. 라우트마다 에이전트가 해당 네트워크의 HTTP 서비스에 고유한 이름으로 접근할 수 있어요.",
+            "터널은 다른 네트워크 안에서 실행되며 이 서버로 연결하는 작은 프로그램 happy-tunnel이에요. 터널에 엔드포인트를 원하는 만큼 추가하세요. 엔드포인트마다 에이전트나 모델이 해당 네트워크의 HTTP 서비스에 접근할 수 있어요.",
         introductionReadOnly:
-            "터널은 다른 네트워크 안에서 실행되며 이 서버로 연결하는 작은 프로그램 happy-tunnel이에요. 터널에 라우트를 원하는 만큼 추가할 수 있어요. 라우트마다 에이전트가 해당 네트워크의 HTTP 서비스에 고유한 이름으로 접근할 수 있어요. 내 역할로는 터널을 추가할 수 없어요.",
+            "터널은 다른 네트워크 안에서 실행되며 이 서버로 연결하는 작은 프로그램 happy-tunnel이에요. 터널에 엔드포인트를 원하는 만큼 추가하세요. 엔드포인트마다 에이전트나 모델이 해당 네트워크의 HTTP 서비스에 접근할 수 있어요. 내 역할로는 터널을 추가할 수 없어요.",
         routeTo: "→",
         routeWithCredential: "{name} · 헤더 자격 증명 추가",
         routeNoCredential: "{name} · 자격 증명 없음",
         secret: "시크릿",
         notReported: "아직 보고 안 됨",
-        cannotUse: "이 터널의 라우트를 사용할 수 없어요",
+        cannotUse: "이 터널의 엔드포인트를 사용할 수 없어요",
         revoke: "해지",
         allows: "허용",
         noAllowRules: "보고된 허용 규칙 없음",
         noRoutes:
-            "아직 라우트가 없어요. 에이전트가 이 터널로 접근해야 하는 HTTP 서비스마다 라우트를 하나씩 추가하세요.",
-        addRoute: "라우트 추가",
+            "아직 엔드포인트가 없어요. 에이전트나 모델이 이 터널로 접근해야 하는 HTTP 서비스마다 엔드포인트를 하나씩 추가하세요.",
+        addRoute: "엔드포인트 추가",
         unavailable: "터널을 불러올 수 없음",
         reading: "터널 읽는 중…",
         addTunnel: "터널 추가",
@@ -580,7 +580,7 @@ export default translation<"ko", typeof en>()({
         copyWindowsCommand: "Windows 명령어 복사",
         windows: "Windows(PowerShell)",
         afterJoin:
-            "터널이 참여하는 즉시 설정 › 터널에 표시돼요. 에이전트가 접근해야 하는 서비스마다 그곳에서 라우트를 추가하세요.",
+            "터널이 참여하는 즉시 설정 › 터널에 표시돼요. 에이전트나 모델이 접근해야 하는 서비스마다 그곳에서 엔드포인트를 추가하세요.",
         noJoinCommand: "참여 명령어 없음",
         nameHint: "선택 사항이에요. 없으면 터널 이름이 머신 이름으로 정해져요.",
         namePlaceholder: "사무실 네트워크",
@@ -589,16 +589,15 @@ export default translation<"ko", typeof en>()({
         notRemoved: "제거 안 됨",
         revokeTunnel: "터널 해지",
         revokeNote:
-            "즉시 연결이 끊기고 다시 참여할 수 없으며 라우트도 작동을 멈춰요. 그 머신을 다시 쓰려면 새 참여 명령어로 터널을 새로 추가하세요.",
+            "즉시 연결이 끊기고 다시 참여할 수 없으며 엔드포인트도 작동을 멈춰요. 그 머신을 다시 쓰려면 새 참여 명령어로 터널을 새로 추가하세요.",
         revokeConfirm: "{name}을(를) 해지할까요?",
-        removeRoute: "라우트 제거",
-        removeRouteNote:
-            "엔드포인트 시크릿이 삭제되고, 에이전트는 더 이상 이 터널로 이 호스트에 접근할 수 없어요.",
+        removeRoute: "엔드포인트 제거",
+        removeRouteNote: "시크릿이 삭제되고, 더 이상 이 터널로 이 서비스에 접근할 수 없어요.",
         removeConfirm: "{name}을(를) 제거할까요?",
-        addRouteTitle: "{tunnel}에 라우트 추가",
+        addRouteTitle: "{tunnel}에 엔드포인트 추가",
         notAdded: "추가 안 됨",
         hostHint:
-            "에이전트의 명령어가 이 서비스에 쓰는 정확한 DNS 이름이에요(예: grafana.internal). 터널의 라우트마다 고유한 이름이 있어요.",
+            "에이전트의 명령어가 이 서비스에 쓰는 정확한 DNS 이름이에요(예: grafana.internal). 터널의 엔드포인트마다 고유한 이름이 있어요.",
         host: "에이전트가 쓰는 호스트",
         upstreamHint:
             "터널 머신이 요청을 보내는 곳이에요. 터널 머신의 허용 규칙에서 이 주소를 허용해야 해요.",

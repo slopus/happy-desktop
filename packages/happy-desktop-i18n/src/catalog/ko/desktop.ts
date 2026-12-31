@@ -852,7 +852,7 @@ export default translation<"ko", typeof en>()({
     },
     tunnels: {
         nameEmpty: select("what", {
-            route: "경로 이름을 입력하세요.",
+            route: "엔드포인트 이름을 입력하세요.",
             tunnel: "터널 이름을 입력하세요.",
         }),
         nameTooLong: "이름은 {max}자 이하로 입력하세요.",

@@ -592,21 +592,21 @@ export default translation<"es", typeof en>()({
     tunnels: {
         status: select("status", { online: "En línea", offline: "Sin conexión" }),
         introduction:
-            "Un túnel es un pequeño programa, happy-tunnel, que se ejecuta dentro de otra red y se conecta a este servidor. Añade a un túnel tantas rutas como necesites: cada una permite a los agentes llegar a un servicio HTTP de esa red por su propio nombre.",
+            "Un túnel es un pequeño programa, happy-tunnel, que se ejecuta dentro de otra red y se conecta a este servidor. Añade a un túnel tantos endpoints como necesites: cada uno permite a los agentes o a los modelos llegar a un servicio HTTP de esa red.",
         introductionReadOnly:
-            "Un túnel es un pequeño programa, happy-tunnel, que se ejecuta dentro de otra red y se conecta a este servidor. Añade a un túnel tantas rutas como necesites: cada una permite a los agentes llegar a un servicio HTTP de esa red por su propio nombre. Tu rol no puede añadir uno.",
+            "Un túnel es un pequeño programa, happy-tunnel, que se ejecuta dentro de otra red y se conecta a este servidor. Añade a un túnel tantos endpoints como necesites: cada uno permite a los agentes o a los modelos llegar a un servicio HTTP de esa red. Tu rol no puede añadir un túnel.",
         routeTo: "a",
         routeWithCredential: "{name} · Añade una credencial en un encabezado",
         routeNoCredential: "{name} · Sin credencial",
         secret: "Secreto",
         notReported: "Aún no informado",
-        cannotUse: "No puedes usar sus rutas",
+        cannotUse: "No puedes usar sus endpoints",
         revoke: "Revocar",
         allows: "Permite",
         noAllowRules: "No se han informado reglas de permiso",
         noRoutes:
-            "Aún no hay rutas. Añade una por cada servicio HTTP al que deban llegar los agentes a través de este túnel.",
-        addRoute: "Añadir ruta",
+            "Aún no hay endpoints. Añade uno por cada servicio HTTP al que deban llegar los agentes o los modelos a través de este túnel.",
+        addRoute: "Añadir endpoint",
         unavailable: "Túneles no disponibles",
         reading: "Leyendo los túneles…",
         addTunnel: "Añadir túnel",
@@ -624,7 +624,7 @@ export default translation<"es", typeof en>()({
         copyWindowsCommand: "Copiar comando de Windows",
         windows: "Windows (PowerShell)",
         afterJoin:
-            "El túnel aparece en Ajustes › Túneles en cuanto se une. Añade allí una ruta por cada servicio al que deban llegar los agentes.",
+            "El túnel aparece en Ajustes › Túneles en cuanto se une. Añade allí un endpoint por cada servicio al que deban llegar los agentes o los modelos.",
         noJoinCommand: "Sin comando de unión",
         nameHint: "Opcional. Sin nombre, el túnel toma el de su máquina.",
         namePlaceholder: "Red de la oficina",
@@ -633,16 +633,16 @@ export default translation<"es", typeof en>()({
         notRemoved: "No quitado",
         revokeTunnel: "Revocar túnel",
         revokeNote:
-            "Se desconecta de inmediato y no puede volver a unirse; sus rutas dejan de funcionar. Para volver a usar esa máquina, añade un túnel nuevo con un nuevo comando de unión.",
+            "Se desconecta de inmediato y no puede volver a unirse; sus endpoints dejan de funcionar. Para volver a usar esa máquina, añade un túnel nuevo con un nuevo comando de unión.",
         revokeConfirm: "¿Revocar {name}?",
-        removeRoute: "Quitar ruta",
+        removeRoute: "Quitar endpoint",
         removeRouteNote:
-            "Su secreto de endpoint se elimina y los agentes ya no pueden llegar a este host a través del túnel.",
+            "Su secreto se elimina y ya nada puede llegar a este servicio a través del túnel.",
         removeConfirm: "¿Quitar {name}?",
-        addRouteTitle: "Añadir una ruta a {tunnel}",
+        addRouteTitle: "Añadir un endpoint a {tunnel}",
         notAdded: "No añadida",
         hostHint:
-            "El nombre DNS exacto que usan los comandos de los agentes para este servicio, como grafana.internal. Cada ruta del túnel tiene el suyo.",
+            "El nombre DNS exacto que usan los comandos de los agentes para este servicio, como grafana.internal. Cada endpoint del túnel tiene el suyo.",
         host: "Host que usan los agentes",
         upstreamHint:
             "Adónde envía las solicitudes la máquina del túnel. Sus reglas de permiso deben admitirlo.",

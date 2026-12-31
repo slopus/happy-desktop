@@ -576,21 +576,21 @@ export default translation<"de", typeof en>()({
     tunnels: {
         status: select("status", { online: "Online", offline: "Offline" }),
         introduction:
-            "Ein Tunnel ist ein kleines Programm, happy-tunnel, das in einem anderen Netzwerk läuft und sich von dort aus mit diesem Server verbindet. Füge einem Tunnel so viele Routen hinzu, wie du brauchst: Jede lässt Agenten einen HTTP-Dienst in diesem Netzwerk unter einem eigenen Namen erreichen.",
+            "Ein Tunnel ist ein kleines Programm, happy-tunnel, das in einem anderen Netzwerk läuft und sich von dort aus mit diesem Server verbindet. Füge einem Tunnel so viele Endpunkte hinzu, wie du brauchst: Jeder lässt Agenten oder Modelle einen HTTP-Dienst in diesem Netzwerk erreichen.",
         introductionReadOnly:
-            "Ein Tunnel ist ein kleines Programm, happy-tunnel, das in einem anderen Netzwerk läuft und sich von dort aus mit diesem Server verbindet. Füge einem Tunnel so viele Routen hinzu, wie du brauchst: Jede lässt Agenten einen HTTP-Dienst in diesem Netzwerk unter einem eigenen Namen erreichen. Deine Rolle kann keinen hinzufügen.",
+            "Ein Tunnel ist ein kleines Programm, happy-tunnel, das in einem anderen Netzwerk läuft und sich von dort aus mit diesem Server verbindet. Füge einem Tunnel so viele Endpunkte hinzu, wie du brauchst: Jeder lässt Agenten oder Modelle einen HTTP-Dienst in diesem Netzwerk erreichen. Deine Rolle kann keinen Tunnel hinzufügen.",
         routeTo: "zu",
         routeWithCredential: "{name} · Fügt Zugangsdaten als Header hinzu",
         routeNoCredential: "{name} · Keine Zugangsdaten",
         secret: "Secret",
         notReported: "Noch nicht gemeldet",
-        cannotUse: "Du kannst seine Routen nicht nutzen",
+        cannotUse: "Du kannst seine Endpunkte nicht nutzen",
         revoke: "Widerrufen",
         allows: "Erlaubt",
         noAllowRules: "Keine Erlaubnisregeln gemeldet",
         noRoutes:
-            "Noch keine Routen. Füge eine für jeden HTTP-Dienst hinzu, den Agenten über diesen Tunnel erreichen sollen.",
-        addRoute: "Route hinzufügen",
+            "Noch keine Endpunkte. Füge einen für jeden HTTP-Dienst hinzu, den Agenten oder Modelle über diesen Tunnel erreichen sollen.",
+        addRoute: "Endpunkt hinzufügen",
         unavailable: "Tunnel nicht verfügbar",
         reading: "Tunnel werden geladen…",
         addTunnel: "Tunnel hinzufügen",
@@ -608,7 +608,7 @@ export default translation<"de", typeof en>()({
         copyWindowsCommand: "Befehl für Windows kopieren",
         windows: "Windows (PowerShell)",
         afterJoin:
-            "Der Tunnel erscheint unter Einstellungen › Tunnel, sobald er beitritt. Füge dort eine Route für jeden Dienst hinzu, den Agenten erreichen sollen.",
+            "Der Tunnel erscheint unter Einstellungen › Tunnel, sobald er beitritt. Füge dort einen Endpunkt für jeden Dienst hinzu, den Agenten oder Modelle erreichen sollen.",
         noJoinCommand: "Kein Beitrittsbefehl",
         nameHint: "Optional. Ohne Namen wird der Tunnel nach seinem Computer benannt.",
         namePlaceholder: "Büronetzwerk",
@@ -617,16 +617,16 @@ export default translation<"de", typeof en>()({
         notRemoved: "Nicht entfernt",
         revokeTunnel: "Tunnel widerrufen",
         revokeNote:
-            "Er wird sofort getrennt und kann nicht erneut beitreten; seine Routen funktionieren nicht mehr. Um diesen Computer wieder zu nutzen, füge einen neuen Tunnel mit einem neuen Beitrittsbefehl hinzu.",
+            "Er wird sofort getrennt und kann nicht erneut beitreten; seine Endpunkte funktionieren nicht mehr. Um diesen Computer wieder zu nutzen, füge einen neuen Tunnel mit einem neuen Beitrittsbefehl hinzu.",
         revokeConfirm: "{name} widerrufen?",
-        removeRoute: "Route entfernen",
+        removeRoute: "Endpunkt entfernen",
         removeRouteNote:
-            "Das zugehörige Endpunkt-Secret wird gelöscht, und Agenten können diesen Host nicht mehr über den Tunnel erreichen.",
+            "Das zugehörige Secret wird gelöscht, und nichts kann diesen Dienst mehr über den Tunnel erreichen.",
         removeConfirm: "{name} entfernen?",
-        addRouteTitle: "Route zu {tunnel} hinzufügen",
+        addRouteTitle: "Endpunkt zu {tunnel} hinzufügen",
         notAdded: "Nicht hinzugefügt",
         hostHint:
-            "Der genaue DNS-Name, den die Befehle der Agenten für diesen Dienst verwenden, z. B. grafana.internal. Jede Route des Tunnels hat ihren eigenen.",
+            "Der genaue DNS-Name, den die Befehle der Agenten für diesen Dienst verwenden, z. B. grafana.internal. Jeder Endpunkt des Tunnels hat seinen eigenen.",
         host: "Host für Agenten",
         upstreamHint:
             "Wohin der Tunnel-Computer die Anfragen sendet. Seine Erlaubnisregeln müssen das zulassen.",

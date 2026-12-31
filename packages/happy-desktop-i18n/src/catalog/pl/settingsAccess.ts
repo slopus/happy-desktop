@@ -630,21 +630,21 @@ export default translation<"pl", typeof en>()({
     tunnels: {
         status: select("status", { online: "Online", offline: "Offline" }),
         introduction:
-            "Tunel to mały program, happy-tunnel, działający w innej sieci i łączący się z tym serwerem. Dodaj do tunelu tyle tras, ile potrzebujesz: każda pozwala agentom docierać do usługi HTTP w tej sieci pod jej własną nazwą.",
+            "Tunel to mały program, happy-tunnel, działający w innej sieci i łączący się z tym serwerem. Dodaj do tunelu tyle punktów końcowych, ile potrzebujesz: każdy pozwala agentom lub modelom docierać do usługi HTTP w tej sieci.",
         introductionReadOnly:
-            "Tunel to mały program, happy-tunnel, działający w innej sieci i łączący się z tym serwerem. Dodaj do tunelu tyle tras, ile potrzebujesz: każda pozwala agentom docierać do usługi HTTP w tej sieci pod jej własną nazwą. Twoja rola nie pozwala dodać tunelu.",
+            "Tunel to mały program, happy-tunnel, działający w innej sieci i łączący się z tym serwerem. Dodaj do tunelu tyle punktów końcowych, ile potrzebujesz: każdy pozwala agentom lub modelom docierać do usługi HTTP w tej sieci. Twoja rola nie pozwala dodać tunelu.",
         routeTo: "do",
         routeWithCredential: "{name} · Dodaje poświadczenie w nagłówku",
         routeNoCredential: "{name} · Bez poświadczeń",
         secret: "Sekret",
         notReported: "Jeszcze nie zgłoszono",
-        cannotUse: "Nie możesz używać jego tras",
+        cannotUse: "Nie możesz używać jego punktów końcowych",
         revoke: "Unieważnij",
         allows: "Zezwala",
         noAllowRules: "Nie zgłoszono reguł zezwalających",
         noRoutes:
-            "Brak tras. Dodaj po jednej dla każdej usługi HTTP, do której agenci mają docierać przez ten tunel.",
-        addRoute: "Dodaj trasę",
+            "Brak punktów końcowych. Dodaj po jednym dla każdej usługi HTTP, do której agenci lub modele mają docierać przez ten tunel.",
+        addRoute: "Dodaj punkt końcowy",
         unavailable: "Tunele niedostępne",
         reading: "Odczytywanie tuneli…",
         addTunnel: "Dodaj tunel",
@@ -662,7 +662,7 @@ export default translation<"pl", typeof en>()({
         copyWindowsCommand: "Kopiuj polecenie dla Windows",
         windows: "Windows (PowerShell)",
         afterJoin:
-            "Tunel pojawi się w Ustawienia › Tunele zaraz po dołączeniu. Dodaj tam trasę dla każdej usługi, do której mają docierać agenci.",
+            "Tunel pojawi się w Ustawienia › Tunele zaraz po dołączeniu. Dodaj tam punkt końcowy dla każdej usługi, do której mają docierać agenci lub modele.",
         noJoinCommand: "Brak polecenia dołączenia",
         nameHint: "Opcjonalnie. Bez nazwy tunel otrzyma nazwę swojej maszyny.",
         namePlaceholder: "Sieć biurowa",
@@ -671,16 +671,16 @@ export default translation<"pl", typeof en>()({
         notRemoved: "Nie usunięto",
         revokeTunnel: "Unieważnij tunel",
         revokeNote:
-            "Zostaje natychmiast rozłączony i nie może dołączyć ponownie; jego trasy przestają działać. Aby znów użyć tej maszyny, dodaj nowy tunel z nowym poleceniem dołączenia.",
+            "Zostaje natychmiast rozłączony i nie może dołączyć ponownie; jego punkty końcowe przestają działać. Aby znów użyć tej maszyny, dodaj nowy tunel z nowym poleceniem dołączenia.",
         revokeConfirm: "Unieważnić {name}?",
-        removeRoute: "Usuń trasę",
+        removeRoute: "Usuń punkt końcowy",
         removeRouteNote:
-            "Jej sekret endpointu zostaje usunięty, a agenci nie mogą już docierać do tego hosta przez tunel.",
+            "Jego sekret zostaje usunięty i nic nie może już docierać do tej usługi przez tunel.",
         removeConfirm: "Usunąć {name}?",
-        addRouteTitle: "Dodaj trasę do {tunnel}",
+        addRouteTitle: "Dodaj punkt końcowy do {tunnel}",
         notAdded: "Nie dodano",
         hostHint:
-            "Dokładna nazwa DNS, której polecenia agentów używają dla tej usługi, np. grafana.internal. Każda trasa tunelu ma własną.",
+            "Dokładna nazwa DNS, której polecenia agentów używają dla tej usługi, np. grafana.internal. Każdy punkt końcowy tunelu ma własną.",
         host: "Host używany przez agentów",
         upstreamHint:
             "Dokąd maszyna tunelu wysyła żądania. Muszą na to pozwalać jej reguły zezwalające.",

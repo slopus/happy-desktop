@@ -610,21 +610,21 @@ export default translation<"fr", typeof en>()({
     tunnels: {
         status: select("status", { online: "En ligne", offline: "Hors ligne" }),
         introduction:
-            "Un tunnel est un petit programme, happy-tunnel, qui tourne dans un autre réseau et se connecte à ce serveur. Ajoutez autant de routes que nécessaire à un tunnel\u00a0: chacune permet aux agents d’atteindre un service HTTP de ce réseau par son propre nom.",
+            "Un tunnel est un petit programme, happy-tunnel, qui tourne dans un autre réseau et se connecte à ce serveur. Ajoutez autant de points de terminaison que nécessaire à un tunnel\u00a0: chacun permet aux agents ou aux modèles d’atteindre un service HTTP de ce réseau.",
         introductionReadOnly:
-            "Un tunnel est un petit programme, happy-tunnel, qui tourne dans un autre réseau et se connecte à ce serveur. Ajoutez autant de routes que nécessaire à un tunnel\u00a0: chacune permet aux agents d’atteindre un service HTTP de ce réseau par son propre nom. Votre rôle ne permet pas d’en ajouter.",
+            "Un tunnel est un petit programme, happy-tunnel, qui tourne dans un autre réseau et se connecte à ce serveur. Ajoutez autant de points de terminaison que nécessaire à un tunnel\u00a0: chacun permet aux agents ou aux modèles d’atteindre un service HTTP de ce réseau. Votre rôle ne permet pas d’ajouter un tunnel.",
         routeTo: "vers",
         routeWithCredential: "{name} · Ajoute un en-tête d’identification",
         routeNoCredential: "{name} · Sans identifiants",
         secret: "Secret",
         notReported: "Pas encore signalé",
-        cannotUse: "Vous ne pouvez pas utiliser ses routes",
+        cannotUse: "Vous ne pouvez pas utiliser ses points de terminaison",
         revoke: "Révoquer",
         allows: "Autorise",
         noAllowRules: "Aucune règle d’autorisation signalée",
         noRoutes:
-            "Aucune route pour l’instant. Ajoutez-en une pour chaque service HTTP que les agents doivent atteindre via ce tunnel.",
-        addRoute: "Ajouter une route",
+            "Aucun point de terminaison pour l’instant. Ajoutez-en un pour chaque service HTTP que les agents ou les modèles doivent atteindre via ce tunnel.",
+        addRoute: "Ajouter un point de terminaison",
         unavailable: "Tunnels indisponibles",
         reading: "Lecture des tunnels…",
         addTunnel: "Ajouter un tunnel",
@@ -642,7 +642,7 @@ export default translation<"fr", typeof en>()({
         copyWindowsCommand: "Copier la commande Windows",
         windows: "Windows (PowerShell)",
         afterJoin:
-            "Le tunnel apparaît dans Réglages › Tunnels dès qu’il est rattaché. Ajoutez-y une route pour chaque service que les agents doivent atteindre.",
+            "Le tunnel apparaît dans Réglages › Tunnels dès qu’il est rattaché. Ajoutez-y un point de terminaison pour chaque service que les agents ou les modèles doivent atteindre.",
         noJoinCommand: "Aucune commande de rattachement",
         nameHint: "Facultatif. Sans nom, le tunnel prend le nom de sa machine.",
         namePlaceholder: "Réseau du bureau",
@@ -651,16 +651,16 @@ export default translation<"fr", typeof en>()({
         notRemoved: "Non retiré",
         revokeTunnel: "Révoquer le tunnel",
         revokeNote:
-            "Il est déconnecté immédiatement et ne peut plus être rattaché\u00a0; ses routes cessent de fonctionner. Pour réutiliser cette machine, ajoutez un nouveau tunnel avec une nouvelle commande de rattachement.",
+            "Il est déconnecté immédiatement et ne peut plus être rattaché\u00a0; ses points de terminaison cessent de fonctionner. Pour réutiliser cette machine, ajoutez un nouveau tunnel avec une nouvelle commande de rattachement.",
         revokeConfirm: "Révoquer {name}\u00a0?",
-        removeRoute: "Retirer la route",
+        removeRoute: "Retirer le point de terminaison",
         removeRouteNote:
-            "Son secret de point de terminaison est supprimé, et les agents ne peuvent plus atteindre cet hôte via le tunnel.",
+            "Son secret est supprimé, et plus rien ne peut atteindre ce service via le tunnel.",
         removeConfirm: "Retirer {name}\u00a0?",
-        addRouteTitle: "Ajouter une route à {tunnel}",
+        addRouteTitle: "Ajouter un point de terminaison à {tunnel}",
         notAdded: "Non ajoutée",
         hostHint:
-            "Le nom DNS exact qu’utilisent les commandes des agents pour ce service, par exemple grafana.internal. Chaque route du tunnel a le sien.",
+            "Le nom DNS exact qu’utilisent les commandes des agents pour ce service, par exemple grafana.internal. Chaque point de terminaison du tunnel a le sien.",
         host: "Hôte utilisé par les agents",
         upstreamHint:
             "Là où la machine du tunnel envoie les requêtes. Ses règles d’autorisation doivent le permettre.",

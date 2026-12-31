@@ -195,7 +195,7 @@ export function HappyCloudTunnelsFlowPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="A Happy Cloud server's tunnels: each happy-tunnel machine that dials out from another network, whether it is connected, its own allow rules and its routes, adding one with a one-time join command, renaming and revoking it, and adding and removing routes."
+            summary="A Happy Cloud server's tunnels: each happy-tunnel machine that dials out from another network, whether it is connected, its own allow rules and its endpoints, adding one with a one-time join command, renaming and revoking it, and adding and removing endpoints."
             title="Happy Cloud tunnels flow"
             width={WINDOWS[0].width + 96}
         >
@@ -205,7 +205,7 @@ export function HappyCloudTunnelsFlowPage() {
             <Screen detail="no tunnels, for a viewer" number="02" screen="02-empty-viewer">
                 <List add={false} tunnels={[]} />
             </Screen>
-            <Screen detail="tunnels and their routes" number="03" screen="03-list">
+            <Screen detail="tunnels and their endpoints" number="03" screen="03-list">
                 <List />
             </Screen>
             <Screen detail="tunnels, for a viewer" number="04" screen="04-viewer">
@@ -254,12 +254,12 @@ export function HappyCloudTunnelsFlowPage() {
                     removing={false}
                 />
             </Screen>
-            <Screen detail="adding a route without a credential" number="09" screen="09-route">
+            <Screen detail="adding an endpoint without a credential" number="09" screen="09-route">
                 <List />
                 <RouteAdd />
             </Screen>
             <Screen
-                detail="adding a route with a header credential"
+                detail="adding an endpoint with a header credential"
                 number="10"
                 screen="10-route-credential"
             >
@@ -277,7 +277,7 @@ export function HappyCloudTunnelsFlowPage() {
                     owners={["me"]}
                 />
             </Screen>
-            <Screen detail="removing a route" number="11" screen="11-route-remove">
+            <Screen detail="removing an endpoint" number="11" screen="11-route-remove">
                 <List />
                 <HappyAgentTunnelRouteRemoveDialog
                     error="Happy couldn't connect. Check your internet connection and try again."
@@ -288,7 +288,7 @@ export function HappyCloudTunnelsFlowPage() {
                 />
             </Screen>
             <Screen
-                detail="letting models use a route was refused"
+                detail="letting models use an endpoint was refused"
                 number="12"
                 screen="12-models-refused"
             >

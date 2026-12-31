@@ -595,21 +595,21 @@ export default translation<"ca", typeof en>()({
     tunnels: {
         status: select("status", { online: "En línia", offline: "Fora de línia" }),
         introduction:
-            "Un túnel és un petit programa, happy-tunnel, que s'executa dins d'una altra xarxa i es connecta a aquest servidor. Afegeix al túnel tantes rutes com necessitis: cadascuna permet als agents arribar a un servei HTTP d'aquella xarxa pel seu propi nom.",
+            "Un túnel és un petit programa, happy-tunnel, que s'executa dins d'una altra xarxa i es connecta a aquest servidor. Afegeix al túnel tants punts d'accés com necessitis: cadascun permet als agents o als models arribar a un servei HTTP d'aquella xarxa.",
         introductionReadOnly:
-            "Un túnel és un petit programa, happy-tunnel, que s'executa dins d'una altra xarxa i es connecta a aquest servidor. Afegeix al túnel tantes rutes com necessitis: cadascuna permet als agents arribar a un servei HTTP d'aquella xarxa pel seu propi nom. El teu rol no en pot afegir cap.",
+            "Un túnel és un petit programa, happy-tunnel, que s'executa dins d'una altra xarxa i es connecta a aquest servidor. Afegeix al túnel tants punts d'accés com necessitis: cadascun permet als agents o als models arribar a un servei HTTP d'aquella xarxa. El teu rol no pot afegir cap túnel.",
         routeTo: "cap a",
         routeWithCredential: "{name} · Afegeix una credencial a la capçalera",
         routeNoCredential: "{name} · Sense credencial",
         secret: "Secret",
         notReported: "Encara no s'ha informat",
-        cannotUse: "No pots fer servir les seves rutes",
+        cannotUse: "No pots fer servir els seus punts d'accés",
         revoke: "Revoca",
         allows: "Permet",
         noAllowRules: "No s'ha informat de cap regla de permís",
         noRoutes:
-            "Encara no hi ha rutes. Afegeix-ne una per a cada servei HTTP al qual els agents hagin d'arribar a través d'aquest túnel.",
-        addRoute: "Afegeix una ruta",
+            "Encara no hi ha punts d'accés. Afegeix-ne un per a cada servei HTTP al qual els agents o els models hagin d'arribar a través d'aquest túnel.",
+        addRoute: "Afegeix un punt d'accés",
         unavailable: "Els túnels no estan disponibles",
         reading: "S'estan llegint els túnels…",
         addTunnel: "Afegeix un túnel",
@@ -627,7 +627,7 @@ export default translation<"ca", typeof en>()({
         copyWindowsCommand: "Copia l'ordre per a Windows",
         windows: "Windows (PowerShell)",
         afterJoin:
-            "El túnel apareix a Configuració › Túnels tan bon punt s'uneix. Afegeix-hi una ruta per a cada servei al qual hagin d'arribar els agents.",
+            "El túnel apareix a Configuració › Túnels tan bon punt s'uneix. Afegeix-hi un punt d'accés per a cada servei al qual hagin d'arribar els agents o els models.",
         noJoinCommand: "No hi ha ordre d'unió",
         nameHint: "Opcional. Sense nom, el túnel pren el nom de la seva màquina.",
         namePlaceholder: "Xarxa de l'oficina",
@@ -636,16 +636,16 @@ export default translation<"ca", typeof en>()({
         notRemoved: "No s'ha eliminat",
         revokeTunnel: "Revoca el túnel",
         revokeNote:
-            "Es desconnecta immediatament i no es pot tornar a unir; les seves rutes deixen de funcionar. Per tornar a fer servir aquella màquina, afegeix un túnel nou amb una ordre d'unió nova.",
+            "Es desconnecta immediatament i no es pot tornar a unir; els seus punts d'accés deixen de funcionar. Per tornar a fer servir aquella màquina, afegeix un túnel nou amb una ordre d'unió nova.",
         revokeConfirm: "Vols revocar {name}?",
-        removeRoute: "Elimina la ruta",
+        removeRoute: "Elimina el punt d'accés",
         removeRouteNote:
-            "S'elimina el seu secret d'endpoint, i els agents ja no poden arribar a aquest host a través del túnel.",
+            "S'elimina el seu secret, i ja res no pot arribar a aquest servei a través del túnel.",
         removeConfirm: "Vols eliminar {name}?",
-        addRouteTitle: "Afegeix una ruta a {tunnel}",
+        addRouteTitle: "Afegeix un punt d'accés a {tunnel}",
         notAdded: "No s'ha afegit",
         hostHint:
-            "El nom DNS exacte que fan servir les ordres dels agents per a aquest servei, com ara grafana.internal. Cada ruta del túnel té el seu.",
+            "El nom DNS exacte que fan servir les ordres dels agents per a aquest servei, com ara grafana.internal. Cada punt d'accés del túnel té el seu.",
         host: "Host que fan servir els agents",
         upstreamHint:
             "On envia les sol·licituds la màquina del túnel. Les seves regles de permís ho han de permetre.",

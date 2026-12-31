@@ -843,7 +843,7 @@ export default source({
     },
     tunnels: {
         nameEmpty: select("what", {
-            route: "Give the route a name.",
+            route: "Give the endpoint a name.",
             tunnel: "Give the tunnel a name.",
         }),
         nameTooLong: "Keep the name to {max} characters or fewer.",

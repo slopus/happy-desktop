@@ -589,21 +589,21 @@ export default translation<"it", typeof en>()({
     tunnels: {
         status: select("status", { online: "Online", offline: "Offline" }),
         introduction:
-            "Un tunnel è un piccolo programma, happy-tunnel, eseguito all’interno di un’altra rete, che si collega a questo server. Aggiungi a un tunnel tutti i percorsi che ti servono: ognuno permette agli agenti di raggiungere un servizio HTTP in quella rete con il suo nome.",
+            "Un tunnel è un piccolo programma, happy-tunnel, eseguito all’interno di un’altra rete, che si collega a questo server. Aggiungi a un tunnel tutti gli endpoint che ti servono: ognuno permette agli agenti o ai modelli di raggiungere un servizio HTTP in quella rete.",
         introductionReadOnly:
-            "Un tunnel è un piccolo programma, happy-tunnel, eseguito all’interno di un’altra rete, che si collega a questo server. Aggiungi a un tunnel tutti i percorsi che ti servono: ognuno permette agli agenti di raggiungere un servizio HTTP in quella rete con il suo nome. Il tuo ruolo non può aggiungerne uno.",
+            "Un tunnel è un piccolo programma, happy-tunnel, eseguito all’interno di un’altra rete, che si collega a questo server. Aggiungi a un tunnel tutti gli endpoint che ti servono: ognuno permette agli agenti o ai modelli di raggiungere un servizio HTTP in quella rete. Il tuo ruolo non può aggiungere un tunnel.",
         routeTo: "verso",
         routeWithCredential: "{name} · Aggiunge una credenziale nell’intestazione",
         routeNoCredential: "{name} · Nessuna credenziale",
         secret: "Segreto",
         notReported: "Non ancora comunicato",
-        cannotUse: "Non puoi usare i suoi percorsi",
+        cannotUse: "Non puoi usare i suoi endpoint",
         revoke: "Revoca",
         allows: "Consente",
         noAllowRules: "Nessuna regola di autorizzazione comunicata",
         noRoutes:
-            "Ancora nessun percorso. Aggiungine uno per ogni servizio HTTP che gli agenti devono raggiungere tramite questo tunnel.",
-        addRoute: "Aggiungi percorso",
+            "Ancora nessun endpoint. Aggiungine uno per ogni servizio HTTP che gli agenti o i modelli devono raggiungere tramite questo tunnel.",
+        addRoute: "Aggiungi endpoint",
         unavailable: "Tunnel non disponibili",
         reading: "Lettura dei tunnel…",
         addTunnel: "Aggiungi tunnel",
@@ -621,7 +621,7 @@ export default translation<"it", typeof en>()({
         copyWindowsCommand: "Copia comando per Windows",
         windows: "Windows (PowerShell)",
         afterJoin:
-            "Il tunnel compare in Impostazioni › Tunnel non appena si collega. Aggiungi lì un percorso per ogni servizio che gli agenti devono raggiungere.",
+            "Il tunnel compare in Impostazioni › Tunnel non appena si collega. Aggiungi lì un endpoint per ogni servizio che gli agenti o i modelli devono raggiungere.",
         noJoinCommand: "Nessun comando di collegamento",
         nameHint: "Facoltativo. Senza, il tunnel prende il nome della sua macchina.",
         namePlaceholder: "Rete dell’ufficio",
@@ -630,16 +630,16 @@ export default translation<"it", typeof en>()({
         notRemoved: "Non rimosso",
         revokeTunnel: "Revoca tunnel",
         revokeNote:
-            "Viene disconnesso subito e non può ricollegarsi; i suoi percorsi smettono di funzionare. Per usare di nuovo quella macchina, aggiungi un nuovo tunnel con un nuovo comando di collegamento.",
+            "Viene disconnesso subito e non può ricollegarsi; i suoi endpoint smettono di funzionare. Per usare di nuovo quella macchina, aggiungi un nuovo tunnel con un nuovo comando di collegamento.",
         revokeConfirm: "Revocare {name}?",
-        removeRoute: "Rimuovi percorso",
+        removeRoute: "Rimuovi endpoint",
         removeRouteNote:
-            "Il suo segreto endpoint viene eliminato e gli agenti non possono più raggiungere questo host tramite il tunnel.",
+            "Il suo segreto viene eliminato e nulla può più raggiungere questo servizio tramite il tunnel.",
         removeConfirm: "Rimuovere {name}?",
-        addRouteTitle: "Aggiungi un percorso a {tunnel}",
+        addRouteTitle: "Aggiungi un endpoint a {tunnel}",
         notAdded: "Non aggiunto",
         hostHint:
-            "Il nome DNS esatto che i comandi degli agenti usano per questo servizio, ad esempio grafana.internal. Ogni percorso del tunnel ha il suo.",
+            "Il nome DNS esatto che i comandi degli agenti usano per questo servizio, ad esempio grafana.internal. Ogni endpoint del tunnel ha il suo.",
         host: "Host usato dagli agenti",
         upstreamHint:
             "Dove la macchina del tunnel invia le richieste. Le sue regole di autorizzazione devono consentirlo.",

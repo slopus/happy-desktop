@@ -890,7 +890,7 @@ export default translation<"es", typeof en>()({
     },
     tunnels: {
         nameEmpty: select("what", {
-            route: "Ponle un nombre a la ruta.",
+            route: "Ponle un nombre al endpoint.",
             tunnel: "Ponle un nombre al túnel.",
         }),
         nameTooLong: "El nombre puede tener como máximo {max} caracteres.",

@@ -809,7 +809,7 @@ export default translation<"zh-Hans", typeof en>()({
     },
     tunnels: {
         nameEmpty: select("what", {
-            route: "请为路由命名。",
+            route: "请为端点命名。",
             tunnel: "请为隧道命名。",
         }),
         nameTooLong: "名称不能超过 {max} 个字符。",

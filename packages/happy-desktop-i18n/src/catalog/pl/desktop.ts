@@ -880,7 +880,7 @@ export default translation<"pl", typeof en>()({
     },
     tunnels: {
         nameEmpty: select("what", {
-            route: "Nadaj trasie nazwę.",
+            route: "Nadaj punktowi końcowemu nazwę.",
             tunnel: "Nadaj tunelowi nazwę.",
         }),
         nameTooLong: "Nazwa może mieć najwyżej {max} znaków.",

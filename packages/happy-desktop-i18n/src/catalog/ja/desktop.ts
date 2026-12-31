@@ -874,7 +874,7 @@ export default translation<"ja", typeof en>()({
     },
     tunnels: {
         nameEmpty: select("what", {
-            route: "ルートに名前を付けてください。",
+            route: "エンドポイントに名前を付けてください。",
             tunnel: "トンネルに名前を付けてください。",
         }),
         nameTooLong: "名前は {max} 文字以内にしてください。",
