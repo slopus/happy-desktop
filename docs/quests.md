@@ -50,7 +50,11 @@ view settings do not offer to switch off the last one.
   waits for the rest of its burst, one read runs at a time, and a reconnect
   reads again. An event that names no quest means the team's settings changed.
 - Another person's change never moves the row the reader is on. The tree
-  corrects its scroll in the same commit. During a drag, rows are held.
+  corrects its scroll in the same commit, except in the one commit that the
+  reader's own act causes. During a drag, rows are held, and what others did
+  meanwhile comes with the drop: the scroll is corrected by what differs from the
+  rows as they were drawn. A row that moves glides from where it was seen, also
+  when the list is scrolled or React puts it back in another order.
 - Notices lie over the foot of the page or the window and never push rows down.
 
 ## The tree
