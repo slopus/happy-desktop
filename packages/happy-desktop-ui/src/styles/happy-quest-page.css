@@ -148,24 +148,39 @@
 
 /* ---- Notices -------------------------------------------------------------- */
 
-/* Over the foot of what they are about, which keeps its place under them. */
+/* Over the foot of what they are about, which keeps its place under them. They
+   never take all of it: more of them, or longer ones, scroll in their own part. */
 .happy-quest-notices {
     position: absolute;
     right: 0;
-    bottom: 12px;
+    bottom: 0;
     left: 0;
     z-index: 3;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 8px;
-    padding: 0 16px;
+    box-sizing: border-box;
+    max-height: 42%;
+    padding: 12px calc(16px - var(--happy-scrollbar-track));
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-gutter: stable both-edges;
     pointer-events: none;
+}
+
+/* WebKit keeps a gutter only on paper: the notices would stand off the middle. */
+@supports (background: -webkit-named-image(i)) {
+    .happy-quest-notices {
+        padding-inline: 16px;
+        scrollbar-gutter: auto;
+    }
 }
 
 /* The tint of a banner lets what is behind it through, so it stands on a ground of its own. */
 .happy-quest-notices__one {
     display: flex;
+    flex: none;
     flex-direction: column;
     max-width: min(100%, 640px);
     border-radius: var(--happy-radius-md);
@@ -179,11 +194,15 @@
     display: contents;
 }
 
-/* The last row and the last line can be read clear of them. Found as what
-   follows them, not with `:has()` from what holds both: one there had every row
-   the tree draws restyle the whole window. */
-.happy-quest-notices:has(.happy-quest-notices__one)
-    ~ *
-    :is(.happy-quest-tree__content, .happy-quest-pane__content) {
-    padding-bottom: 96px;
+/* The last row and the last line can be scrolled clear of them. The room, which
+   questNoticeRoom.ts measures, comes after the content, not in it: a part that
+   fills its pane would move for it. */
+:is(.happy-quest-tree__viewport, .happy-quest-pane__viewport) {
+    scroll-padding-bottom: var(--happy-quest-notices-room, 0px);
+}
+
+:is(.happy-quest-tree__viewport, .happy-quest-pane__viewport)::after {
+    display: block;
+    height: var(--happy-quest-notices-room, 0px);
+    content: "";
 }

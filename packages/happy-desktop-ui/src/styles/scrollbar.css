@@ -153,7 +153,9 @@
     .happy-scroll-area__viewport:is(
         .happy-agent-desk__body-viewport,
         .happy-sidebar__body-viewport,
-        .happy-message-list__viewport
+        .happy-message-list__viewport,
+        .happy-quest-pane__viewport,
+        .happy-quest-tree__viewport
     ) {
         overflow-y: scroll;
     }

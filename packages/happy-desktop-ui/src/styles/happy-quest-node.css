@@ -135,6 +135,12 @@
     overflow-y: auto;
 }
 
+/* At least the pane, and as high as it needs in a lower one. */
+.happy-quest-nothing .happy-empty-state[data-size="panel"] {
+    height: auto;
+    min-height: 100%;
+}
+
 .happy-quest-pane__content {
     display: flex;
     flex-direction: column;

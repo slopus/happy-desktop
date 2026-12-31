@@ -3,6 +3,7 @@ import { t } from "happy-desktop-i18n";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Banner, type BannerProps } from "../../Banner";
+import { questNoticeRoom } from "./questNoticeRoom";
 
 /** Where notices go that stand in somebody else's stack: `null` while that is on its way. */
 const Stack = createContext<HTMLElement | null | undefined>(undefined);
@@ -10,8 +11,9 @@ const Stack = createContext<HTMLElement | null | undefined>(undefined);
 /**
  * QuestNoticeStack — what went wrong or may be out of date, over the foot of
  * what it is about: neither its coming nor its going moves anything under it.
- * It is put before what it lies over, which makes room for it by that. Inside a
- * `QuestNoticeFrame` they join its stack, so that none lies over another.
+ * What it lies over leaves room for it past its end (`questNoticeRoom`), so it
+ * stands there while it is empty too. Inside a `QuestNoticeFrame` notices join
+ * its stack, so that none lies over another.
  */
 export function QuestNoticeStack(props: { children: ReactNode }) {
     const stack = useContext(Stack);
@@ -24,6 +26,7 @@ function QuestNoticeColumn(props: { children: ReactNode }) {
         <div
             className="happy-quest-notices"
             data-happy-desktop-ui="quest-notice-stack"
+            ref={questNoticeRoom}
             role="status"
         >
             {props.children}

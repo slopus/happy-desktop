@@ -116,7 +116,11 @@ view settings do not offer to switch off the last one.
     - After Allow or a take back, a node's own list of grants shows its old row for
       as long as its own read keeps failing. It is read again until it is answered.
 - A node and the tab that is open put what they have to say in one stack
-  (`QuestNoticeFrame`), so that no notice lies over another one's buttons.
+  (`QuestNoticeFrame`), so that no notice lies over another one's buttons. What
+  they lie over has as much room past its end as they take (`questNoticeRoom.ts`),
+  so its last row can be scrolled clear of them. The room is after the content and
+  moves none of it, and goes only once the reader has scrolled out of it. The stack
+  takes 42% of the height at most and scrolls beyond that.
 - `questFollow.ts` turns `quests.changed` into reads. The event is a hint: it
   waits for the rest of its burst, one read runs at a time, and a reconnect
   reads again. An event that names no quest means the team's settings changed.
