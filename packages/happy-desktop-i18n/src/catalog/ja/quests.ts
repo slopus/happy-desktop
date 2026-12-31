@@ -30,6 +30,8 @@ export default translation<"ja", typeof en>()({
         noTasks: "タスクはまだありません",
         offline: "接続されていません。最後に読み込んだ内容です。変更は再接続後に送信されます。",
         changeUndone: "「{title}」の変更は元に戻されました。{reason}",
+        changeUnconfirmed:
+            "「{title}」の変更を確認できませんでした。サーバーから応答がなかったため、すでに保存されている可能性があります。",
         moved: "{title} を {count} 件中 {position} 番目に移動しました",
         reorderHint: "Alt と上下の矢印キーで行を移動できます",
     },
@@ -410,6 +412,8 @@ export default translation<"ja", typeof en>()({
         artifactGone: "更新に含まれるアーティファクトは表示できなくなりました。",
         unconfirmed:
             "確認できませんでした。サーバーから応答がなかったため、すでに投稿されている可能性があります。",
+        changeUnconfirmed:
+            "確認できませんでした。サーバーから応答がなかったため、変更はすでに保存されている可能性があります。",
         updateBehind: "前の更新のあとに投稿されます。",
         updateOvertaken:
             "その後同じフィールドを変更したため、この更新を投稿すると古い値に戻ります。",

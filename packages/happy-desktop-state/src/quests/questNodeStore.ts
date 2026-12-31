@@ -7,7 +7,15 @@ import { deepEqual, happyAgentUserError } from "../happyAgent/happyAgentSupport.
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
 import type { QuestAccess } from "./questAccess.js";
-import { questRefusal, questWrite, type QuestEditFailure, type QuestEdits } from "./questEdits.js";
+import {
+    questChangeWrite,
+    questRefusal,
+    questWriteDoubted,
+    type QuestEditFailure,
+    type QuestEdits,
+    type QuestTries,
+    type QuestWriteFailure,
+} from "./questEdits.js";
 import { questFollowCreate, questSubscribers } from "./questFollow.js";
 import { questReadTurn, type QuestGrantSight } from "./questGrantSight.js";
 import { questNodeChanged, type QuestNodeChange } from "./questNodeChanges.js";
@@ -28,7 +36,7 @@ export interface QuestNodeSnapshot {
     readonly failures: readonly QuestEditFailure[];
     /** Its workflow document is being made or taken out of use. */
     readonly workflowChanging: boolean;
-    readonly workflowFailure: UserError | null;
+    readonly workflowFailure: QuestWriteFailure | null;
 }
 
 /** One quest's, mission's or task's page. Subscribing reads and follows it. */
@@ -41,7 +49,11 @@ export interface QuestNodeStore {
     workflowStart(): void;
     /** Takes its workflow document out of use; its text is kept. */
     workflowStop(): void;
+    /** Sends one that could not be confirmed again. */
+    workflowRetry(): void;
     workflowFailureDismiss(): void;
+    /** Sends one that could not be confirmed again. */
+    failureRetry(id: string): void;
     failureDismiss(id: string): void;
     [Symbol.dispose](): void;
 }
@@ -67,6 +79,8 @@ export function questNodeStoreCreate(deps: {
     let heldBegan = 0;
     let clock = 0;
     let sightStop: (() => void) | undefined;
+    /** The change of its workflow nobody knows the outcome of. */
+    let workflowDoubted: { readonly on: boolean; readonly again: () => void } | null = null;
     let snapshot: QuestNodeSnapshot = {
         phase: "loading",
         detail: null,
@@ -119,6 +133,7 @@ export function questNodeStoreCreate(deps: {
             writes.abort();
             writes = new AbortController();
         }
+        workflowDoubted = null;
         publish({
             phase,
             detail: null,
@@ -179,7 +194,10 @@ export function questNodeStoreCreate(deps: {
                 sightStop ??= sight.subscribe(sightChanged);
                 sight.grantsRead(detail.node.id, detail.grants, began);
             }
-            derive({ phase: "ready", error: null });
+            // As the server has it: it was done, whatever became of the answer.
+            const done = workflowDoubted?.on === (held.workflowDocumentId !== null);
+            if (done) workflowDoubted = null;
+            derive({ phase: "ready", error: null, ...(done ? { workflowFailure: null } : {}) });
             return "done";
         },
     });
@@ -210,15 +228,25 @@ export function questNodeStoreCreate(deps: {
         },
     });
     const workflow = (
+        on: boolean,
         send: (path: string, mutationId: string, signal: AbortSignal) => Promise<string | null>,
     ): void => {
         if (snapshot.workflowChanging) return;
         const mutationId = deps.idCreate();
-        publish({ workflowChanging: true, workflowFailure: null });
         const { signal } = writes;
         // The same request each time, whatever the node is called by then.
         const own = `${path()}/workflow`;
-        void questWrite(signal, () => send(own, mutationId, signal)).then(
+        workflowRun(on, () => send(own, mutationId, signal), signal);
+    };
+    const workflowRun = (
+        on: boolean,
+        send: () => Promise<string | null>,
+        signal: AbortSignal,
+        tries: QuestTries = {},
+    ): void => {
+        workflowDoubted = null;
+        publish({ workflowChanging: true, workflowFailure: null });
+        void questChangeWrite(signal, send, tries).then(
             (workflowDocumentId) => {
                 if (signal.aborted) return;
                 clock += 1;
@@ -227,8 +255,20 @@ export function questNodeStoreCreate(deps: {
                 follow.readSoon();
             },
             (error: unknown) => {
-                if (!signal.aborted)
-                    publish({ workflowChanging: false, workflowFailure: questRefusal(error) });
+                if (signal.aborted) return;
+                const refusal = questRefusal(error);
+                if (!questWriteDoubted(error)) {
+                    publish({ workflowChanging: false, workflowFailure: { error: refusal } });
+                    return;
+                }
+                workflowDoubted = { on, again: () => workflowRun(on, send, signal, tries) };
+                publish({
+                    workflowChanging: false,
+                    workflowFailure: { error: refusal, unconfirmed: { retry: true } },
+                });
+                // Only a read that begins after this says what came of it.
+                clock += 1;
+                follow.readNow();
             },
         );
     };
@@ -245,7 +285,7 @@ export function questNodeStoreCreate(deps: {
             if (held) edits.nodeChange(edited()?.node ?? held.node, change);
         },
         workflowStart: () =>
-            workflow(async (own, mutationId, signal) => {
+            workflow(true, async (own, mutationId, signal) => {
                 const answer = questWireOf(
                     await deps.request("PUT", own, { mutationId }, undefined, signal),
                 );
@@ -254,7 +294,7 @@ export function questNodeStoreCreate(deps: {
                 return documentId;
             }),
         workflowStop: () =>
-            workflow(async (own, mutationId, signal) => {
+            workflow(false, async (own, mutationId, signal) => {
                 await deps.request(
                     "DELETE",
                     `${own}?mutationId=${encodeURIComponent(mutationId)}`,
@@ -264,7 +304,12 @@ export function questNodeStoreCreate(deps: {
                 );
                 return null;
             }),
-        workflowFailureDismiss: () => publish({ workflowFailure: null }),
+        workflowRetry: () => workflowDoubted?.again(),
+        workflowFailureDismiss() {
+            workflowDoubted = null;
+            publish({ workflowFailure: null });
+        },
+        failureRetry: (failureId) => edits.failureRetry(failureId),
         failureDismiss: (failureId) => edits.failureDismiss(failureId),
         [Symbol.dispose]() {
             sightStop?.();

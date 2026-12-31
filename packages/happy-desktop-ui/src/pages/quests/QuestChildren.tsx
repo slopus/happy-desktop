@@ -58,6 +58,7 @@ export function QuestChildren(props: {
                 // Its page says so, for this and all else on it.
                 offline={false}
                 onDismiss={actions.failureDismiss}
+                onFailureRetry={actions.failureRetry}
                 onRetry={actions.treeRetry}
             />
             {none ? (

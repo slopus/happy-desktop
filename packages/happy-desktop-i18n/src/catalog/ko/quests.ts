@@ -31,6 +31,8 @@ export default translation<"ko", typeof en>()({
         offline:
             "연결되어 있지 않습니다. 마지막으로 읽은 내용이며, 변경 사항은 다시 연결되면 전송됩니다.",
         changeUndone: "“{title}” 변경이 취소되었습니다. {reason}",
+        changeUnconfirmed:
+            "“{title}” 변경을 확인할 수 없습니다. 서버가 응답하지 않아 이미 저장되었을 수 있습니다.",
         moved: "{title}: {count}개 중 {position}번째로 이동했습니다",
         reorderHint: "Alt와 위아래 화살표로 행을 옮길 수 있습니다",
     },
@@ -401,6 +403,8 @@ export default translation<"ko", typeof en>()({
             "업데이트에 있는 아티팩트를 지금 확인할 수 없습니다. 확인되는 대로 게시됩니다.",
         artifactGone: "업데이트에 있는 아티팩트를 더 이상 볼 수 없습니다.",
         unconfirmed: "확인할 수 없습니다. 서버가 응답하지 않아 이미 게시되었을 수 있습니다.",
+        changeUnconfirmed:
+            "확인할 수 없습니다. 서버가 응답하지 않아 변경이 이미 저장되었을 수 있습니다.",
         updateBehind: "이전 업데이트 다음에 게시됩니다.",
         updateOvertaken:
             "그 후 같은 필드를 다시 변경했으므로, 이 업데이트를 게시하면 이전 값으로 돌아갑니다.",

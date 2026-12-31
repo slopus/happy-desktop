@@ -34,6 +34,8 @@ export default source({
         offline:
             "Not connected. This is what was last read, and your changes are sent once you're back.",
         changeUndone: "“{title}” was changed back. {reason}",
+        changeUnconfirmed:
+            "The change to “{title}” could not be confirmed. The server did not answer, so it may already be saved.",
         moved: "{title} moved to place {position} of {count}",
         reorderHint: "Alt with the up and down arrows moves a row",
     },
@@ -431,6 +433,8 @@ export default source({
         artifactGone: "An artifact in it is no longer yours to see.",
         unconfirmed:
             "Could not be confirmed. The server did not answer, so it may already be posted.",
+        changeUnconfirmed:
+            "Could not be confirmed. The server did not answer, so the change may already be saved.",
         updateBehind: "It is posted after your earlier update.",
         updateOvertaken:
             "You have changed the same field since, and it would put the older value back.",

@@ -39,6 +39,8 @@ export default translation<"fr", typeof en>()({
         offline:
             "Hors connexion. Voici ce qui a été lu en dernier ; vos modifications seront envoyées à votre retour.",
         changeUndone: "« {title} » a été rétabli. {reason}",
+        changeUnconfirmed:
+            "La modification de « {title} » n’a pas pu être confirmée. Le serveur n’a pas répondu, elle est donc peut-être déjà enregistrée.",
         moved: "{title} est maintenant en position {position} sur {count}",
         reorderHint: "Alt avec les flèches haut et bas déplace une ligne",
     },
@@ -466,6 +468,8 @@ export default translation<"fr", typeof en>()({
         artifactGone: "Vous ne pouvez plus voir un artefact de la mise à jour.",
         unconfirmed:
             "Impossible à confirmer. Le serveur n’a pas répondu, c’est donc peut-être déjà publié.",
+        changeUnconfirmed:
+            "Impossible à confirmer. Le serveur n’a pas répondu, la modification est donc peut-être déjà enregistrée.",
         updateBehind: "Elle sera publiée après votre mise à jour précédente.",
         updateOvertaken:
             "Vous avez de nouveau modifié le même champ depuis, et cette mise à jour rétablirait l’ancienne valeur.",

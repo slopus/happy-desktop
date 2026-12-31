@@ -22,7 +22,7 @@ import { SegmentedControl } from "../../SegmentedControl";
 import { Select } from "../../Select";
 import { Switch } from "../../Switch";
 import { TextField } from "../../TextField";
-import { QuestNotice } from "./QuestNoticeStack";
+import { QuestFailureNotice } from "./QuestNoticeStack";
 import { QuestPane } from "./QuestNodeView";
 import { QuestStatusGlyph } from "./questPresentation";
 
@@ -137,9 +137,12 @@ export function QuestViewSettings(props: {
             }
             notice={
                 settings.failure ? (
-                    <QuestNotice onDismiss={actions.failureDismiss} tone="danger">
-                        {words.changeUndone({ reason: settings.failure.message })}
-                    </QuestNotice>
+                    <QuestFailureNotice
+                        failure={settings.failure}
+                        onDismiss={actions.failureDismiss}
+                        onRetry={actions.failureRetry}
+                        undone={words.changeUndone({ reason: settings.failure.error.message })}
+                    />
                 ) : null
             }
         >

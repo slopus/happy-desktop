@@ -39,6 +39,8 @@ export default translation<"it", typeof en>()({
         offline:
             "Non connesso. Vedi l’ultima versione letta; le tue modifiche verranno inviate al ritorno della connessione.",
         changeUndone: "La modifica a “{title}” è stata annullata. {reason}",
+        changeUnconfirmed:
+            "Non è stato possibile confermare la modifica a “{title}”. Il server non ha risposto, quindi potrebbe essere già salvata.",
         moved: "{title} è ora in posizione {position} di {count}",
         reorderHint: "Alt con le frecce su e giù sposta una riga",
     },
@@ -466,6 +468,8 @@ export default translation<"it", typeof en>()({
         artifactGone: "Non puoi più vedere un artefatto dell’aggiornamento.",
         unconfirmed:
             "Non è stato possibile confermare. Il server non ha risposto, quindi potrebbe essere già pubblicato.",
+        changeUnconfirmed:
+            "Non è stato possibile confermare. Il server non ha risposto, quindi la modifica potrebbe essere già salvata.",
         updateBehind: "Verrà pubblicato dopo il tuo aggiornamento precedente.",
         updateOvertaken:
             "Da allora hai modificato di nuovo lo stesso campo e questo aggiornamento ripristinerebbe il vecchio valore.",

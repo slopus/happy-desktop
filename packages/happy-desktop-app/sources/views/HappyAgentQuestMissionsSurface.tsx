@@ -805,6 +805,7 @@ function Workflow(props: PartProps) {
             failure={node.workflowFailure}
             kind={detail.node.kind}
             onFailureDismiss={store.workflowFailureDismiss}
+            onFailureRetry={store.workflowRetry}
             onStart={store.workflowStart}
             onStop={store.workflowStop}
             {...(workflowItemId !== null && title && handbook
@@ -1002,6 +1003,7 @@ function NodeDialog(props: {
             {...(props.onBack ? { onBack: props.onBack } : {})}
             onClose={window.onClose}
             onFailureDismiss={store.failureDismiss}
+            onFailureRetry={store.failureRetry}
             onNodeOpen={(name: QuestNodeName) => window.onPlaceShow(nodeName(questId, name.id))}
             onPostLeave={postLeave}
             onRetry={store.nodeRetry}
@@ -1114,6 +1116,7 @@ export function HappyAgentQuestTab(props: {
                     failures={node.failures}
                     offline={node.offline}
                     onDismiss={store.failureDismiss}
+                    onFailureRetry={store.failureRetry}
                     onRetry={store.nodeRetry}
                 />
             }

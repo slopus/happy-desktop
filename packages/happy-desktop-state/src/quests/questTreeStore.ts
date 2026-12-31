@@ -231,6 +231,8 @@ export interface QuestTreeStore {
     renameClose(): void;
     /** Keeps every row where it is while the reader drags one, until a quest is lost. */
     rowsHoldUpdate(on: boolean): void;
+    /** Sends one that could not be confirmed again. */
+    failureRetry(id: string): void;
     failureDismiss(id: string): void;
     [Symbol.dispose](): void;
 }
@@ -1155,6 +1157,11 @@ export function questTreeStoreCreate(deps: {
     const concerned = (questId: string): boolean =>
         scope === undefined || edits.idOf(questId) === edits.idOf(scope.questId);
     const editsStop = edits.listen({
+        doubted(questId) {
+            if (questId === null) dirtyAll = true;
+            else if (concerned(questId)) dirty.add(edits.idOf(questId));
+            follow.readSoon();
+        },
         changed(refused) {
             if (refused) undone = [...undone, ...refused.map((id) => edits.keyOf(edits.idOf(id)))];
             derive();
@@ -1472,6 +1479,7 @@ export function questTreeStoreCreate(deps: {
             holding = on;
             if (!on) derive();
         },
+        failureRetry: (id) => edits.failureRetry(id),
         failureDismiss: (id) => edits.failureDismiss(id),
         [Symbol.dispose]() {
             if (disposed) return;

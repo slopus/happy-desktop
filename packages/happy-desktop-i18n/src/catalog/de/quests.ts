@@ -31,6 +31,8 @@ export default translation<"de", typeof en>()({
         offline:
             "Nicht verbunden. Du siehst den zuletzt gelesenen Stand. Deine Änderungen werden gesendet, sobald du wieder verbunden bist.",
         changeUndone: "„{title}“ wurde zurückgesetzt. {reason}",
+        changeUnconfirmed:
+            "Die Änderung an „{title}“ ist nicht bestätigt. Der Server hat nicht geantwortet, daher ist sie vielleicht schon gespeichert.",
         moved: "{title} steht jetzt an Stelle {position} von {count}",
         reorderHint: "Alt mit Pfeil nach oben oder unten verschiebt eine Zeile",
     },
@@ -433,6 +435,8 @@ export default translation<"de", typeof en>()({
         artifactGone: "Ein Artefakt darin kannst du nicht mehr sehen.",
         unconfirmed:
             "Nicht bestätigt. Der Server hat nicht geantwortet, daher ist es vielleicht schon gepostet.",
+        changeUnconfirmed:
+            "Nicht bestätigt. Der Server hat nicht geantwortet, daher ist die Änderung vielleicht schon gespeichert.",
         updateBehind: "Es wird nach deinem früheren Update gepostet.",
         updateOvertaken:
             "Du hast dasselbe Feld seitdem erneut geändert, und dieses Update würde den alten Wert zurücksetzen.",

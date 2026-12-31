@@ -41,6 +41,8 @@ export default translation<"pl", typeof en>()({
         offline:
             "Brak połączenia. Widzisz ostatnio odczytane dane, a Twoje zmiany zostaną wysłane, gdy połączenie wróci.",
         changeUndone: "Cofnięto zmianę w „{title}”. {reason}",
+        changeUnconfirmed:
+            "Nie udało się potwierdzić zmiany w „{title}”. Serwer nie odpowiedział, więc może być już zapisana.",
         moved: "{title} jest teraz na miejscu {position} z {count}",
         reorderHint: "Alt ze strzałką w górę lub w dół przenosi wiersz",
     },
@@ -476,6 +478,8 @@ export default translation<"pl", typeof en>()({
         artifactGone: "Nie widzisz już artefaktu z tej aktualizacji.",
         unconfirmed:
             "Nie udało się potwierdzić. Serwer nie odpowiedział, więc może to już być opublikowane.",
+        changeUnconfirmed:
+            "Nie udało się potwierdzić. Serwer nie odpowiedział, więc zmiana może być już zapisana.",
         updateBehind: "Zostanie opublikowana po Twojej wcześniejszej aktualizacji.",
         updateOvertaken:
             "Od tego czasu to samo pole zostało przez Ciebie zmienione, a ta aktualizacja przywróciłaby starą wartość.",

@@ -39,6 +39,8 @@ export default translation<"es", typeof en>()({
         offline:
             "Sin conexión. Esto es lo último que se leyó, y tus cambios se enviarán cuando vuelvas.",
         changeUndone: "Se deshizo el cambio en «{title}». {reason}",
+        changeUnconfirmed:
+            "No se pudo confirmar el cambio en «{title}». El servidor no respondió, así que puede que ya esté guardado.",
         moved: "{title} está ahora en el puesto {position} de {count}",
         reorderHint: "Alt con las flechas arriba y abajo mueve una fila",
     },
@@ -462,6 +464,8 @@ export default translation<"es", typeof en>()({
         artifactGone: "Ya no puedes ver un artefacto de la actualización.",
         unconfirmed:
             "No se pudo confirmar. El servidor no respondió, así que puede que ya esté publicado.",
+        changeUnconfirmed:
+            "No se pudo confirmar. El servidor no respondió, así que puede que el cambio ya esté guardado.",
         updateBehind: "Se publicará después de tu actualización anterior.",
         updateOvertaken:
             "Desde entonces has vuelto a cambiar el mismo campo, y esta actualización recuperaría el valor antiguo.",

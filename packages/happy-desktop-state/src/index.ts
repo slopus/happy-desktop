@@ -347,7 +347,7 @@ export {
     questValuesEdited,
     questValueToggle,
 } from "./quests/questFieldEdits.js";
-export type { QuestEditFailure } from "./quests/questEdits.js";
+export type { QuestEditFailure, QuestWriteFailure } from "./quests/questEdits.js";
 export type { QuestDraftFile } from "./quests/questUploads.js";
 export type { QuestSending } from "./quests/questOutbox.js";
 export { QUEST_UNCONFIRMED } from "./quests/questSameWrite.js";

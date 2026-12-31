@@ -1,3 +1,5 @@
+import type { QuestWriteFailure } from "happy-desktop-state";
+import { t } from "happy-desktop-i18n";
 import type { ReactNode } from "react";
 import { Banner, type BannerProps } from "../../Banner";
 
@@ -28,5 +30,37 @@ export function QuestNotice(
                 {children}
             </Banner>
         </div>
+    );
+}
+
+/**
+ * A change of the reader's that was undone, as `undone` says, or that nobody
+ * knows the outcome of. That one is not called undone, and can be sent again.
+ */
+export function QuestFailureNotice(props: {
+    failure: QuestWriteFailure;
+    undone: string;
+    /** What says that it could not be confirmed, where its own words are not enough. */
+    unconfirmed?: string;
+    onRetry: () => void;
+    onDismiss: () => void;
+}) {
+    const { failure, onDismiss } = props;
+    if (!failure.unconfirmed)
+        return (
+            <QuestNotice onDismiss={onDismiss} tone="danger">
+                {props.undone}
+            </QuestNotice>
+        );
+    return (
+        <QuestNotice
+            {...(failure.unconfirmed.retry
+                ? { action: { label: t().common.action.tryAgain, onClick: props.onRetry } }
+                : {})}
+            onDismiss={onDismiss}
+            tone="warning"
+        >
+            {props.unconfirmed ?? failure.error.message}
+        </QuestNotice>
     );
 }

@@ -16,7 +16,7 @@ import { Spinner } from "../../Spinner";
 import { QuestAuthorLine, QuestNodeLink, QuestTime } from "./QuestContent";
 import { QuestOlder, type QuestArtifactPick } from "./QuestFeed";
 import { QuestPane } from "./QuestNodeView";
-import { QuestNotice } from "./QuestNoticeStack";
+import { QuestFailureNotice } from "./QuestNoticeStack";
 import { questNodeTitle, type QuestHost } from "./questPresentation";
 
 /** What the list does to its store; the store itself fits. */
@@ -75,12 +75,16 @@ export function QuestArtifacts(props: {
             }
             notice={
                 failure ? (
-                    <QuestNotice onDismiss={actions.failureDismiss} tone="danger">
-                        {words.changeUndone({
+                    <QuestFailureNotice
+                        failure={failure}
+                        onDismiss={actions.failureDismiss}
+                        onRetry={actions.failureRetry}
+                        unconfirmed={t().quests.tree.changeUnconfirmed({ title: failure.title })}
+                        undone={words.changeUndone({
                             title: failure.title,
                             reason: failure.error.message,
                         })}
-                    </QuestNotice>
+                    />
                 ) : null
             }
         >

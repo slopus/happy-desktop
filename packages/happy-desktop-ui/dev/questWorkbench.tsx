@@ -328,6 +328,7 @@ function Workflow(props: { cluster: FakeQuestCluster; detail: QuestNodeDetail })
             failure={node.workflowFailure}
             kind={detail.node.kind}
             onFailureDismiss={store.workflowFailureDismiss}
+            onFailureRetry={store.workflowRetry}
             onStart={store.workflowStart}
             onStop={store.workflowStop}
             teamPage={{ title: "How quests work here", onOpen: () => undefined }}
@@ -439,6 +440,7 @@ export function QuestModalSpecimen(props: {
             node={node}
             onClose={props.onClose}
             onFailureDismiss={store.failureDismiss}
+            onFailureRetry={store.failureRetry}
             onNodeOpen={(name: QuestNodeName) =>
                 open({ questId: entry.questId ?? "", nodeId: name.id })
             }

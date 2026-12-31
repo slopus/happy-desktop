@@ -9,7 +9,15 @@ import {
 } from "../taskContent/taskArtifactAccess.js";
 import type { UserError } from "../types.js";
 import type { QuestAccess } from "./questAccess.js";
-import { questRefusal, questWrite, type QuestEdits } from "./questEdits.js";
+import {
+    questChangeWrite,
+    questRefusal,
+    questUnconfirmed,
+    questWriteDoubted,
+    type QuestEdits,
+    type QuestTries,
+    type QuestWriteFailure,
+} from "./questEdits.js";
 import type { QuestArtifactChoice } from "./questFeedStore.js";
 import { questAccessConcerns, questAuthorJudged, questPartConcerns } from "./questFeedStore.js";
 import { questSubscribers } from "./questFollow.js";
@@ -20,7 +28,7 @@ import { questPagesCreate, type QuestList } from "./questPages.js";
 export interface QuestArtifactsSnapshot extends QuestList<QuestArtifact> {
     /** Being linked, shown first until the server answers. */
     readonly linking: readonly QuestArtifactChoice[];
-    readonly failure: { readonly title: string; readonly error: UserError } | null;
+    readonly failure: (QuestWriteFailure & { readonly title: string }) | null;
 }
 
 /** One the reader is linking. */
@@ -32,6 +40,15 @@ interface QuestLinking {
     readonly taken: number | null;
 }
 
+/** One linked or unlinked without anybody knowing what came of it. */
+interface QuestLinkDoubted {
+    readonly artifact: QuestArtifactChoice;
+    readonly on: boolean;
+    readonly again: () => void;
+    /** The list was read since, so it shows as that has it. */
+    readonly read: boolean;
+}
+
 /** The artifacts of one node and of everything below it. */
 export interface QuestArtifactsStore {
     get(): QuestArtifactsSnapshot;
@@ -41,6 +58,8 @@ export interface QuestArtifactsStore {
     artifactLink(artifact: QuestArtifactChoice): void;
     /** Takes it off the node it is linked to. The artifact itself stays. */
     artifactUnlink(artifact: QuestArtifact): void;
+    /** Sends the one that could not be confirmed again. */
+    failureRetry(): void;
     failureDismiss(): void;
     [Symbol.dispose](): void;
 }
@@ -65,6 +84,8 @@ export function questArtifactsStoreCreate(deps: {
     let unlinking: readonly string[] = [];
     let failure: { readonly artifact: QuestArtifactChoice; readonly error: UserError } | null =
         null;
+    /** Oldest first; one is said at a time. */
+    let doubted: readonly QuestLinkDoubted[] = [];
     let snapshot: QuestArtifactsSnapshot | undefined;
     const changed = (): void => {
         snapshot = undefined;
@@ -94,8 +115,15 @@ export function questArtifactsStoreCreate(deps: {
         },
         adopted(started) {
             const left = linking.filter(({ taken }) => taken === null || started <= taken);
-            if (left.length === linking.length) return;
+            if (left.length === linking.length && doubted.length === 0) return;
             linking = left;
+            // As the list has it: it was done, whatever became of the answer.
+            const there = new Set(pages.get().items.map(questArtifactKey));
+            doubted = doubted.flatMap((one) =>
+                there.has(questArtifactKey(one.artifact)) === one.on
+                    ? []
+                    : [{ ...one, read: true }],
+            );
             changed();
         },
         changed,
@@ -106,7 +134,91 @@ export function questArtifactsStoreCreate(deps: {
         taskArtifactAgents([
             ...linking.map(({ artifact }) => artifact),
             ...(failure ? [failure.artifact] : []),
+            ...doubted.map(({ artifact }) => artifact),
         ]);
+    /** What is asked of one now is what counts, whatever became of what was asked before. */
+    const overtake = (key: string): void => {
+        doubted = doubted.filter((one) => questArtifactKey(one.artifact) !== key);
+    };
+    /** Sets one aside that nobody knows the outcome of: it shows as asked until the list is read. */
+    const setAside = (one: QuestLinkDoubted): void => {
+        doubted = [...doubted, one];
+        changed();
+        deps.taskArtifacts.changed();
+        pages.reread();
+    };
+    const link = (
+        own: QuestLinking,
+        send: () => Promise<unknown>,
+        signal: AbortSignal,
+        tries: QuestTries = {},
+    ): void => {
+        const { artifact, mutationId } = own;
+        linking = [own, ...linking];
+        changed();
+        deps.taskArtifacts.changed();
+        void questChangeWrite(signal, send, tries).then(
+            () => {
+                if (signal.aborted) return;
+                // It is the list's to show from the next read on, or not to show.
+                const taken = pages.started();
+                linking = linking.map((one) =>
+                    one.mutationId === mutationId ? { ...one, taken } : one,
+                );
+                pages.follow.readNow();
+            },
+            (error: unknown) => {
+                const now = linking.find((one) => one.mutationId === mutationId);
+                if (signal.aborted || !now) return;
+                linking = linking.filter((one) => one !== now);
+                if (questWriteDoubted(error)) {
+                    const again = (): void => {
+                        overtake(questArtifactKey(artifact));
+                        link({ ...now, taken: null }, send, signal, tries);
+                    };
+                    setAside({ artifact: now.artifact, on: true, again, read: false });
+                    return;
+                }
+                changed();
+                void refused(now.artifact, error);
+            },
+        );
+    };
+    const unlink = (
+        artifact: QuestArtifactChoice,
+        send: () => Promise<unknown>,
+        signal: AbortSignal,
+        tries: QuestTries = {},
+    ): void => {
+        const key = questArtifactKey(artifact);
+        unlinking = [...unlinking, key];
+        changed();
+        const over = (): void => {
+            unlinking = unlinking.filter((one) => one !== key);
+        };
+        void questChangeWrite(signal, send, tries).then(
+            () => {
+                if (signal.aborted) return;
+                pages.remove(key);
+                over();
+                changed();
+            },
+            (error: unknown) => {
+                if (signal.aborted || !unlinking.includes(key)) return;
+                over();
+                if (questWriteDoubted(error)) {
+                    const again = (): void => {
+                        overtake(key);
+                        unlink(artifact, send, signal, tries);
+                    };
+                    setAside({ artifact, on: false, again, read: false });
+                    return;
+                }
+                changed();
+                void refused(artifact, error);
+            },
+        );
+    };
     /** Changes, or drops, what the reader's own acts name. */
     const ownChange = (
         change: (own: readonly QuestArtifactChoice[]) => readonly QuestArtifactChoice[],
@@ -116,14 +228,22 @@ export function questArtifactsStoreCreate(deps: {
             if (artifact === one.artifact) return [one];
             return artifact === undefined ? [] : [{ ...one, artifact }];
         });
+        const aside = doubted.flatMap((one) => {
+            const [artifact] = change([one.artifact]);
+            if (artifact === one.artifact) return [one];
+            return artifact === undefined ? [] : [{ ...one, artifact }];
+        });
         const [refused] = failure ? change([failure.artifact]) : [];
         if (
             next.length === linking.length &&
             next.every((one, index) => one === linking[index]) &&
+            aside.length === doubted.length &&
+            aside.every((one, index) => one === doubted[index]) &&
             refused === failure?.artifact
         )
             return;
         linking = next;
+        doubted = aside;
         failure = failure && refused ? { ...failure, artifact: refused } : null;
         changed();
     };
@@ -161,6 +281,7 @@ export function questArtifactsStoreCreate(deps: {
             linking = [];
             unlinking = [];
             failure = null;
+            doubted = [];
             snapshot = undefined;
             if (gone) {
                 writes.abort();
@@ -176,16 +297,32 @@ export function questArtifactsStoreCreate(deps: {
             const list = pages.get();
             const known = new Set(list.items.map(questArtifactKey));
             const [refused] = failure ? taskArtifactsShown([failure.artifact]) : [];
+            const unread = doubted.filter((one) => !one.read);
+            const hidden = new Set([
+                ...unlinking,
+                ...unread.flatMap(({ artifact, on }) => (on ? [] : [questArtifactKey(artifact)])),
+            ]);
+            const [unsure] = taskArtifactsShown(doubted.map(({ artifact }) => artifact));
             snapshot = {
                 ...list,
                 items:
-                    unlinking.length === 0
+                    hidden.size === 0
                         ? list.items
-                        : list.items.filter((item) => !unlinking.includes(questArtifactKey(item))),
-                linking: taskArtifactsShown(linking.map(({ artifact }) => artifact)).filter(
-                    (artifact) => !known.has(questArtifactKey(artifact)),
-                ),
-                failure: failure && refused ? { title: refused.title, error: failure.error } : null,
+                        : list.items.filter((item) => !hidden.has(questArtifactKey(item))),
+                linking: taskArtifactsShown([
+                    ...unread.flatMap(({ artifact, on }) => (on ? [artifact] : [])),
+                    ...linking.map(({ artifact }) => artifact),
+                ]).filter((artifact) => !known.has(questArtifactKey(artifact))),
+                failure:
+                    failure && refused
+                        ? { title: refused.title, error: failure.error }
+                        : unsure
+                          ? {
+                                title: unsure.title,
+                                error: questUnconfirmed(),
+                                unconfirmed: { retry: true },
+                            }
+                          : null,
             };
             return snapshot;
         },
@@ -199,65 +336,47 @@ export function questArtifactsStoreCreate(deps: {
         artifactLink(artifact) {
             const key = questArtifactKey(artifact);
             if (linking.some((one) => questArtifactKey(one.artifact) === key)) return;
-            const mutationId = deps.idCreate();
-            linking = [{ mutationId, artifact, taken: null }, ...linking];
+            const before = doubted.find((one) => one.on && questArtifactKey(one.artifact) === key);
             failure = null;
-            changed();
-            deps.taskArtifacts.changed();
+            if (before) {
+                before.again();
+                return;
+            }
+            overtake(key);
+            const mutationId = deps.idCreate();
             const { signal } = writes;
             // The same request each time, whatever the node is called by then.
             const path = linkPath(deps.nodeId, artifact);
-            void questWrite(signal, () =>
-                deps.request("PUT", path, { mutationId }, undefined, signal),
-            ).then(
-                () => {
-                    if (signal.aborted) return;
-                    // It is the list's to show from the next read on, or not to show.
-                    const taken = pages.started();
-                    linking = linking.map((one) =>
-                        one.mutationId === mutationId ? { ...one, taken } : one,
-                    );
-                    pages.follow.readNow();
-                },
-                (error: unknown) => {
-                    const own = linking.find((one) => one.mutationId === mutationId);
-                    if (signal.aborted || !own) return;
-                    linking = linking.filter((one) => one !== own);
-                    changed();
-                    void refused(own.artifact, error);
-                },
+            link(
+                { mutationId, artifact, taken: null },
+                () => deps.request("PUT", path, { mutationId }, undefined, signal),
+                signal,
             );
         },
         artifactUnlink(artifact) {
             const key = questArtifactKey(artifact);
             if (unlinking.includes(key)) return;
-            const mutationId = deps.idCreate();
-            unlinking = [...unlinking, key];
-            linking = linking.filter((one) => questArtifactKey(one.artifact) !== key);
+            const before = doubted.find((one) => !one.on && questArtifactKey(one.artifact) === key);
             failure = null;
-            changed();
+            if (before) {
+                before.again();
+                return;
+            }
+            overtake(key);
+            linking = linking.filter((one) => questArtifactKey(one.artifact) !== key);
+            const mutationId = deps.idCreate();
             const { signal } = writes;
             const path = `${linkPath(artifact.node.id, artifact)}?mutationId=${encodeURIComponent(mutationId)}`;
-            void questWrite(signal, () =>
-                deps.request("DELETE", path, undefined, undefined, signal),
-            )
-                .then(
-                    () => {
-                        if (!signal.aborted) pages.remove(key);
-                    },
-                    (error: unknown) => {
-                        if (!signal.aborted && unlinking.includes(key))
-                            void refused(artifact, error);
-                    },
-                )
-                .finally(() => {
-                    if (signal.aborted) return;
-                    unlinking = unlinking.filter((one) => one !== key);
-                    changed();
-                });
+            unlink(
+                artifact,
+                () => deps.request("DELETE", path, undefined, undefined, signal),
+                signal,
+            );
         },
+        failureRetry: () => doubted[0]?.again(),
         failureDismiss() {
-            failure = null;
+            if (failure) failure = null;
+            else doubted = doubted.slice(1);
             changed();
         },
         [Symbol.dispose]() {

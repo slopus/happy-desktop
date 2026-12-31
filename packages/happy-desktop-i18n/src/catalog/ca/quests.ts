@@ -39,6 +39,8 @@ export default translation<"ca", typeof en>()({
         offline:
             "Sense connexió. Això és l'últim que s'ha llegit, i els teus canvis s'enviaran quan tornis.",
         changeUndone: "S'ha desfet el canvi a «{title}». {reason}",
+        changeUnconfirmed:
+            "No s'ha pogut confirmar el canvi a «{title}». El servidor no ha respost, així que potser ja s'ha desat.",
         moved: "{title} és ara a la posició {position} de {count}",
         reorderHint: "Alt amb les fletxes amunt i avall mou una fila",
     },
@@ -464,6 +466,8 @@ export default translation<"ca", typeof en>()({
         artifactGone: "Ja no pots veure un artefacte de l’actualització.",
         unconfirmed:
             "No s'ha pogut confirmar. El servidor no ha respost, així que potser ja està publicat.",
+        changeUnconfirmed:
+            "No s'ha pogut confirmar. El servidor no ha respost, així que potser el canvi ja s'ha desat.",
         updateBehind: "Es publicarà després de la teva actualització anterior.",
         updateOvertaken:
             "Des de llavors has tornat a canviar el mateix camp, i aquesta actualització hi tornaria a posar el valor antic.",
