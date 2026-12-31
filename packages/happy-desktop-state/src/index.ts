@@ -438,6 +438,7 @@ export * from "./happyAgent/happyAgentThisComputer.js";
 export * from "./happyAgent/happyAgentPhonePairing.js";
 export * from "./happyAgent/happyAgentCloudProviders.js";
 export * from "./happyAgent/happyAgentCloudProvidersStore.js";
+export * from "./happyAgent/happyAgentEndpointServer.js";
 export * from "./happyAgent/happyAgentCloudUsage.js";
 export * from "./happyAgent/happyAgentCloudUsageStore.js";
 export * from "./happyAgent/happyAgentProviderAddLink.js";

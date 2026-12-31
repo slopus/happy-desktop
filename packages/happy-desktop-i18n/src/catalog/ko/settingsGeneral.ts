@@ -485,6 +485,7 @@ export default translation<"ko", typeof en>()({
             "{vendor} API를 지원하는 프록시나 게이트웨이예요. {vendor}에 직접 연결하려면 비워 두세요.",
         endpoint: "엔드포인트",
         token: "토큰",
+        keyAgain: "다른 서버예요. 이 서버에서 사용하려면 키를 다시 입력하세요.",
         sendsHeaders: "{names}을(를) 보내요. 값은 숨겨져요.",
         replaceHeaders: "헤더 바꾸기",
         supportsImages: "이미지 지원",

@@ -467,6 +467,7 @@ export default translation<"zh-Hans", typeof en>()({
         endpointHint: "支持 {vendor} API 的代理或网关。留空则直接使用 {vendor}。",
         endpoint: "端点",
         token: "令牌",
+        keyAgain: "这是另一台服务器。请重新输入密钥，以便在该服务器上使用。",
         sendsHeaders: "发送 {names}；值已隐藏。",
         replaceHeaders: "替换请求头",
         supportsImages: "支持图像",

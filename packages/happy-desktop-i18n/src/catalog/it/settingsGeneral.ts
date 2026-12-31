@@ -515,6 +515,7 @@ export default translation<"it", typeof en>()({
             "Un proxy o gateway compatibile con l’API di {vendor}. Lascia vuoto per usare direttamente {vendor}.",
         endpoint: "Endpoint",
         token: "Token",
+        keyAgain: "Questo è un altro server. Inserisci di nuovo la chiave per usarla lì.",
         sendsHeaders: "Invia {names}; valori nascosti.",
         replaceHeaders: "Sostituisci header",
         supportsImages: "Supporta le immagini",

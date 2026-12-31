@@ -523,6 +523,7 @@ export default translation<"ca", typeof en>()({
             "Un servidor intermediari o passarel·la compatible amb l'API de {vendor}. Deixa-ho buit per fer servir {vendor} directament.",
         endpoint: "Punt d'accés",
         token: "Token",
+        keyAgain: "Aquest és un altre servidor. Torna a introduir la clau per fer-la servir allà.",
         sendsHeaders: "Envia {names}; valors ocults.",
         replaceHeaders: "Substitueix les capçaleres",
         supportsImages: "Admet imatges",

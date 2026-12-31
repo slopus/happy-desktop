@@ -340,8 +340,9 @@ export interface HappyAgentCloudProvidersStore {
      * Points the open token at `baseUrl` with `auth`, or back at the vendor's
      * own API when it is empty. `headers` replaces the stored ones and they
      * are kept when it is absent; `secret` replaces the key, as a token that
-     * took none needs one. `supportsImages` says whether an OpenAI key's
-     * endpoint makes images, and stays as it is when absent.
+     * took none, or one whose address changes to another server, needs one.
+     * `supportsImages` says whether an OpenAI key's endpoint makes images, and
+     * stays as it is when absent.
      */
     credentialConnectionSave(change: {
         readonly baseUrl: string;
@@ -2125,7 +2126,7 @@ export function happyAgentCloudProvidersStoreCreate(
                                   connection.id,
                                   credential.id,
                                   baseUrl === ""
-                                      ? { baseUrl: null }
+                                      ? { baseUrl: null, ...(secret === "" ? {} : { secret }) }
                                       : {
                                             // Sent alone it checks nothing: the key goes where it went.
                                             ...(same

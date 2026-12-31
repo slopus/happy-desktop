@@ -88,6 +88,8 @@ export interface HappyAgentCustomProviderDefinition {
     /** Whether GPT image requests may go to the endpoint; never for Anthropic Messages. */
     readonly supportsImages: boolean;
     readonly models: readonly HappyAgentCustomProviderModel[];
+    /** Whether the server holds a key for it. Never the key itself. */
+    readonly keySaved: boolean;
 }
 
 /**
@@ -97,7 +99,7 @@ export interface HappyAgentCustomProviderDefinition {
  */
 export type HappyAgentCustomProviderInput = Omit<
     HappyAgentCustomProviderDefinition,
-    "providerId" | "supportsImages"
+    "providerId" | "supportsImages" | "keySaved"
 > & {
     readonly supportsImages?: boolean;
     readonly apiKey?: string;
@@ -298,6 +300,7 @@ function customProviderRead(value: unknown): HappyAgentCustomProviderDefinition 
         protocol,
         promptCacheKey: provider.promptCacheKey === true,
         supportsImages: provider.supportsImages === true,
+        keySaved: provider.credentials === "available",
         models: provider.models.flatMap((entry: unknown) => {
             const model = (entry ?? {}) as Record<string, unknown>;
             if (typeof model.id !== "string") return [];

@@ -1,4 +1,5 @@
 import { t } from "happy-desktop-i18n";
+import { happyAgentEndpointServerSame } from "happy-desktop-state";
 import { useState } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
@@ -104,6 +105,8 @@ export interface HappyAgentCustomProviderDialogProps {
     readonly providerId?: string;
     /** What the server stores for the provider being edited, once read. */
     readonly values?: HappyAgentCustomProviderValues;
+    /** Whether the provider being edited has a key; a base URL on another server asks for it again. */
+    readonly keySaved?: boolean;
     /** Whether this server lets an OpenAI-compatible endpoint be said to make images. */
     readonly endpointImages?: boolean;
     readonly loading: boolean;
@@ -117,7 +120,8 @@ export interface HappyAgentCustomProviderDialogProps {
     readonly endpointModels?: HappyAgentCustomProviderEndpointModels;
     /**
      * Asks the endpoint for its models with the base URL and key typed.
-     * Editing, an empty key asks with the one the provider has.
+     * Editing, an empty key asks with the one the provider has; a base URL on
+     * another server waits for a key.
      */
     onModelsLoad?: (baseUrl: string, apiKey: string) => void;
     onSave: (values: HappyAgentCustomProviderValues) => void;
@@ -139,7 +143,8 @@ export interface HappyAgentCustomProviderDialogProps {
 /**
  * Adds or edits a provider of the team's own: an endpoint that speaks a known
  * protocol, the models it serves, and the key it takes. A key is sent once and
- * never read back; editing without one keeps the key the endpoint has.
+ * never read back; editing without one keeps the key the endpoint has, until
+ * the base URL names another server, which asks for it again.
  */
 export function HappyAgentCustomProviderDialog(props: HappyAgentCustomProviderDialogProps) {
     const busy = props.saving || props.removing;
@@ -292,6 +297,7 @@ function valuesOf(
     draft: Draft,
     endpointImages: boolean,
     personal: boolean,
+    keyAgain: boolean,
 ): HappyAgentCustomProviderValues | string {
     const words = t().settingsGeneral.customProvider;
     const name = draft.name.trim();
@@ -299,6 +305,8 @@ function valuesOf(
     if (!personal && !PROVIDER_ID.test(draft.providerId)) return words.idInvalid;
     const baseUrl = draft.baseUrl.trim();
     if (!/^https:\/\/\S+$/u.test(baseUrl)) return words.urlInvalid;
+    if (keyAgain && draft.apiKey.trim() === "")
+        return t().settingsGeneral.connectionFields.keyAgain;
     if (draft.models.length === 0) return words.modelsMissing;
     if (draft.models.length > LIMIT)
         return words.tooMany({ limit: LIMIT, extra: draft.models.length - LIMIT });
@@ -342,6 +350,10 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
     const personal = props.scope === "private";
     const busy = props.saving || props.removing;
     const words = t().settingsGeneral.customProvider;
+    const moved =
+        props.values !== undefined &&
+        !happyAgentEndpointServerSame(props.values.baseUrl, draft.baseUrl);
+    const keyAgain = moved && props.keySaved === true;
     /* A custom Anthropic provider: a name, a URL and a key, and no models to list. */
     const anthropic =
         !editing && props.onAnthropicAdd !== undefined && draft.protocol === "anthropic_messages";
@@ -366,17 +378,17 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                 props.onAnthropicAdd?.(name, baseUrl, draft.apiKey.trim(), draft.headers);
             return;
         }
-        const values = valuesOf(draft, props.endpointImages === true, personal);
+        const values = valuesOf(draft, props.endpointImages === true, personal, keyAgain);
         if (typeof values === "string") setDraft({ ...draft, invalid: values });
         else props.onSave(values);
     };
     const message = draft.invalid ?? props.error;
     /* The list can be asked for once the endpoint is named and, for a new
-       provider, its key is typed; editing, the stored key stands in. */
+       provider or another server, its key is typed; otherwise the stored key stands in. */
     const listable =
         props.onModelsLoad !== undefined &&
         /^https:\/\/\S+$/u.test(draft.baseUrl.trim()) &&
-        (editing || draft.apiKey.trim() !== "");
+        ((editing && !moved) || draft.apiKey.trim() !== "");
     const listing = props.endpointModels;
     const asked = askedOf(draft.baseUrl, draft.apiKey);
     const modelsLoad = (): void => {
@@ -550,12 +562,18 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                     autoComplete="off"
                     disabled={busy}
                     fullWidth
-                    hint={editing ? words.keyKeepHint : words.keyHint}
+                    hint={
+                        keyAgain
+                            ? t().settingsGeneral.connectionFields.keyAgain
+                            : editing
+                              ? words.keyKeepHint
+                              : words.keyHint
+                    }
                     label={words.apiKey}
                     onBlur={modelsLoadOnBlur}
                     onValueChange={(apiKey) => update({ apiKey })}
                     // eslint-disable-next-line happy-i18n/no-raw-text -- the shape of an API key, the same in every language.
-                    placeholder={editing ? words.unchanged : "sk-…"}
+                    placeholder={editing && !keyAgain ? words.unchanged : "sk-…"}
                     type="password"
                     value={draft.apiKey}
                 />

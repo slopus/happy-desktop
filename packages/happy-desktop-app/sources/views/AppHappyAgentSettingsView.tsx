@@ -4401,6 +4401,7 @@ function customProviderDialogValues(
         ...(editor.modelList ? { endpointModels: editor.modelList } : {}),
         ...(definition
             ? {
+                  keySaved: definition.keySaved,
                   values: {
                       providerId: definition.providerId,
                       name: definition.name,

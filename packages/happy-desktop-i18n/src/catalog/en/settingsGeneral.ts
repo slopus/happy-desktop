@@ -493,6 +493,7 @@ export default source({
             "A proxy or gateway that speaks {vendor}’s API. Leave empty for {vendor} itself.",
         endpoint: "Endpoint",
         token: "Token",
+        keyAgain: "This is a different server. Enter the key again to use it there.",
         sendsHeaders: "Sends {names}; values hidden.",
         replaceHeaders: "Replace headers",
         supportsImages: "Supports images",

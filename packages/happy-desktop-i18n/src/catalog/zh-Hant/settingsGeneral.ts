@@ -468,6 +468,7 @@ export default translation<"zh-Hant", typeof en>()({
         endpointHint: "支援 {vendor} API 的代理程式伺服器或閘道。留空則直接使用 {vendor}。",
         endpoint: "端點",
         token: "權杖",
+        keyAgain: "這是另一台伺服器。請重新輸入金鑰，以便在該伺服器上使用。",
         sendsHeaders: "傳送 {names}；值已隱藏。",
         replaceHeaders: "取代標頭",
         supportsImages: "支援影像",

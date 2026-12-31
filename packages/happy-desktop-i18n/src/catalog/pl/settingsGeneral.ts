@@ -522,6 +522,7 @@ export default translation<"pl", typeof en>()({
             "Serwer proxy lub brama obsługująca API {vendor}. Puste pole oznacza bezpośrednie połączenie z {vendor}.",
         endpoint: "Punkt końcowy",
         token: "Token",
+        keyAgain: "To inny serwer. Wpisz klucz ponownie, aby go tam używać.",
         sendsHeaders: "Wysyła {names}; wartości ukryte.",
         replaceHeaders: "Zastąp nagłówki",
         supportsImages: "Obsługuje obrazy",

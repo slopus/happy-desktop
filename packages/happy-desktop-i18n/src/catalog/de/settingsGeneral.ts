@@ -509,6 +509,8 @@ export default translation<"de", typeof en>()({
             "Ein Proxy oder Gateway, der die API von {vendor} spricht. Leer lassen, um {vendor} direkt zu nutzen.",
         endpoint: "Endpunkt",
         token: "Token",
+        keyAgain:
+            "Das ist ein anderer Server. Gib den Schlüssel erneut ein, um ihn dort zu verwenden.",
         sendsHeaders: "Sendet {names}; Werte verborgen.",
         replaceHeaders: "Header ersetzen",
         supportsImages: "Unterstützt Bilder",

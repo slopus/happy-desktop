@@ -525,6 +525,7 @@ export default translation<"ru", typeof en>()({
             "Прокси или шлюз с поддержкой API {vendor}. Оставьте пустым, чтобы подключаться к {vendor} напрямую.",
         endpoint: "Эндпоинт",
         token: "Токен",
+        keyAgain: "Это другой сервер. Введите ключ ещё раз, чтобы использовать его там.",
         sendsHeaders: "Отправляет {names}; значения скрыты.",
         replaceHeaders: "Заменить заголовки",
         supportsImages: "Поддерживает изображения",

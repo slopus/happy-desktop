@@ -496,6 +496,7 @@ export default translation<"ja", typeof en>()({
             "{vendor}の API に対応したプロキシまたはゲートウェイ。{vendor}を直接使う場合は空欄のままにします。",
         endpoint: "エンドポイント",
         token: "トークン",
+        keyAgain: "これは別のサーバーです。そこで使うには、キーをもう一度入力してください。",
         sendsHeaders: "{names}を送信します。値は非表示です。",
         replaceHeaders: "ヘッダを置き換える",
         supportsImages: "画像に対応",
