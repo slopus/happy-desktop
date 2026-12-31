@@ -1355,7 +1355,7 @@ export default translation<"pt", typeof en>()({
         handbookDetail: "Como o trabalho é feito aqui",
         memoryDetail: "O que sua equipe sabe",
         filesDetail: "Todos os cofres em um só lugar",
-        questsDetail: "Criadas pelos seus agentes",
+        questsDetail: "Metas em conjunto",
         writeMessage: "Escreva uma mensagem",
         messageTo: "Mensagem para {target}",
         in: "Em",

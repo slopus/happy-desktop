@@ -1362,7 +1362,7 @@ export default translation<"it", typeof en>()({
         handbookDetail: "Come si lavora qui",
         memoryDetail: "Ciò che sa il tuo team",
         filesDetail: "Tutti i vault, in un unico posto",
-        questsDetail: "Create dai tuoi agenti",
+        questsDetail: "Obiettivi condivisi",
         writeMessage: "Scrivi un messaggio",
         messageTo: "Messaggio a {target}",
         in: "In",

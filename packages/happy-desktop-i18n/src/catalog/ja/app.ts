@@ -1272,7 +1272,7 @@ export default translation<"ja", typeof en>()({
         handbookDetail: "ここでの仕事の進め方",
         memoryDetail: "チームが知っていること",
         filesDetail: "すべてのボールトをひとつの場所に",
-        questsDetail: "エージェントが作成",
+        questsDetail: "みんなで目標を達成",
         writeMessage: "メッセージを書く",
         messageTo: "{target}へのメッセージ",
         in: "投稿先",

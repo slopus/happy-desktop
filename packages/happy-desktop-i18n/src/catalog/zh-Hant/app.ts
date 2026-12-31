@@ -1232,7 +1232,7 @@ export default translation<"zh-Hant", typeof en>()({
         handbookDetail: "這裡的工作方式",
         memoryDetail: "團隊所知道的",
         filesDetail: "所有保險庫，集中一處",
-        questsDetail: "由你的代理建立",
+        questsDetail: "共同完成目標",
         writeMessage: "寫一則訊息",
         messageTo: "傳訊息給 {target}",
         in: "發佈到",

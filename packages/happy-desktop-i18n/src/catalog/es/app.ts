@@ -1370,7 +1370,7 @@ export default translation<"es", typeof en>()({
         handbookDetail: "Cómo se trabaja aquí",
         memoryDetail: "Lo que sabe tu equipo",
         filesDetail: "Todas las bóvedas, en un solo lugar",
-        questsDetail: "Creadas por tus agentes",
+        questsDetail: "Objetivos en equipo",
         writeMessage: "Escribe un mensaje",
         messageTo: "Mensaje a {target}",
         in: "En",

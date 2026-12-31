@@ -1260,7 +1260,7 @@ export default source({
         handbookDetail: "How work is done here",
         memoryDetail: "What your team knows",
         filesDetail: "Every vault, in one place",
-        questsDetail: "Made by your agents",
+        questsDetail: "Reach goals together",
         writeMessage: "Write a message",
         messageTo: "Message {target}",
         in: "In",

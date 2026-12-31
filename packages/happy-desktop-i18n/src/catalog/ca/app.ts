@@ -1372,7 +1372,7 @@ export default translation<"ca", typeof en>()({
         handbookDetail: "Com es treballa aquí",
         memoryDetail: "El que sap el teu equip",
         filesDetail: "Tots els cofres, en un sol lloc",
-        questsDetail: "Creades pels teus agents",
+        questsDetail: "Objectius en equip",
         writeMessage: "Escriu un missatge",
         messageTo: "Missatge a {target}",
         in: "A",

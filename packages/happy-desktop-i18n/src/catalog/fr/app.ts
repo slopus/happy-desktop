@@ -1388,7 +1388,7 @@ export default translation<"fr", typeof en>()({
         handbookDetail: "Comment on travaille ici",
         memoryDetail: "Ce que sait votre équipe",
         filesDetail: "Tous les coffres, au même endroit",
-        questsDetail: "Créées par vos agents",
+        questsDetail: "Objectifs partagés",
         writeMessage: "Écrire un message",
         messageTo: "Message à {target}",
         in: "Dans",

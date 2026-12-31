@@ -1229,7 +1229,7 @@ export default translation<"zh-Hans", typeof en>()({
         handbookDetail: "这里的工作方式",
         memoryDetail: "团队所知道的",
         filesDetail: "所有保险库，集中一处",
-        questsDetail: "由你的智能体创建",
+        questsDetail: "共同完成目标",
         writeMessage: "写一条消息",
         messageTo: "发消息给 {target}",
         in: "发布到",

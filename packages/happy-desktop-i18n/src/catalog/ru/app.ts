@@ -1416,7 +1416,7 @@ export default translation<"ru", typeof en>()({
         handbookDetail: "Как здесь работают",
         memoryDetail: "Что знает ваша команда",
         filesDetail: "Все хранилища в одном месте",
-        questsDetail: "Созданы вашими агентами",
+        questsDetail: "Общие цели",
         writeMessage: "Напишите сообщение",
         messageTo: "Сообщение: {target}",
         in: "В",

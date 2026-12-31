@@ -1252,7 +1252,7 @@ export default translation<"ko", typeof en>()({
         handbookDetail: "여기서 일하는 방식",
         memoryDetail: "팀이 알고 있는 것",
         filesDetail: "모든 보관함을 한곳에서",
-        questsDetail: "에이전트가 만든 퀘스트",
+        questsDetail: "함께 이루는 목표",
         writeMessage: "메시지 쓰기",
         messageTo: "{target}에게 메시지",
         in: "게시할 곳",

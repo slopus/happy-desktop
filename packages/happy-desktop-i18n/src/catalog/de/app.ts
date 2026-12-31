@@ -1311,7 +1311,7 @@ export default translation<"de", typeof en>()({
         handbookDetail: "Wie hier gearbeitet wird",
         memoryDetail: "Was dein Team weiß",
         filesDetail: "Alle Tresore an einem Ort",
-        questsDetail: "Von deinen Agenten angelegt",
+        questsDetail: "Gemeinsame Ziele",
         writeMessage: "Nachricht schreiben",
         messageTo: "Nachricht an {target}",
         in: "In",

@@ -1409,7 +1409,7 @@ export default translation<"pl", typeof en>()({
         handbookDetail: "Jak tu pracujemy",
         memoryDetail: "Co wie Twój zespół",
         filesDetail: "Wszystkie sejfy w jednym miejscu",
-        questsDetail: "Tworzone przez Twoich agentów",
+        questsDetail: "Wspólne cele",
         writeMessage: "Napisz wiadomość",
         messageTo: "Wiadomość: {target}",
         in: "W",
