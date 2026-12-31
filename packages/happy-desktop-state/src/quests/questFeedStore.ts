@@ -3,7 +3,6 @@ import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
 } from "../happyAgent/happyAgentProviderCredentials.js";
-import { happyAgentNetworkFailed } from "../happyAgent/happyAgentSupport.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import {
     taskArtifactAgents,
@@ -15,7 +14,7 @@ import {
 } from "../taskContent/taskArtifactAccess.js";
 import { UserError } from "../types.js";
 import type { QuestAccess } from "./questAccess.js";
-import { questWriteLate, type QuestEdits, type QuestWriteAge } from "./questEdits.js";
+import type { QuestEdits } from "./questEdits.js";
 import { questSubscribers } from "./questFollow.js";
 import {
     questNodeChangeMerge,
@@ -42,6 +41,7 @@ import {
 } from "./questNodeTypes.js";
 import { questOutboxCreate, type QuestSending } from "./questOutbox.js";
 import { questPagesCreate, type QuestList } from "./questPages.js";
+import type { QuestSameWrite } from "./questSameWrite.js";
 import {
     questDraftAttachments,
     questDraftFilesCreate,
@@ -246,6 +246,7 @@ export function questFeedStoreCreate(deps: {
         changed,
     });
     const outbox = questOutboxCreate<QuestUpdateDraft>({
+        request: deps.request,
         idCreate: deps.idCreate,
         changed,
         waits: (error) => error.code === UNCONFIRMED,
@@ -258,8 +259,6 @@ export function questFeedStoreCreate(deps: {
         waiting: () => deps.taskArtifacts.changed(),
         done: (sent) => files.release(sent.files),
     });
-    /** Those the reader said to send again themself, however old: once for each time they say so. */
-    const askedAgain = new Set<string>();
     const pages = questPagesCreate<QuestFeedItem>({
         request: deps.request,
         sync: deps.sync,
@@ -401,17 +400,18 @@ export function questFeedStoreCreate(deps: {
             if (!sendable()) return;
             const sent: QuestUpdateDraft = { ...draft, files: files.take() };
             draft = DRAFT_NONE;
-            const age: QuestWriteAge = {};
             const send = async (
-                mutationId: string,
+                id: string,
+                write: QuestSameWrite,
+                signal: AbortSignal,
                 current: () => QuestUpdateDraft | undefined,
             ): Promise<readonly QuestNode[]> => {
                 const begun = current();
                 if (begun) {
                     // Those before it that are still here were refused, and are older from now on.
                     const all = outbox.get().map((one) => one.id);
-                    const older = new Set(all.slice(0, all.indexOf(mutationId)));
-                    overtake(begun.change, (id) => older.has(id));
+                    const older = new Set(all.slice(0, all.indexOf(id)));
+                    overtake(begun.change, (one) => older.has(one));
                 }
                 // It goes just as its writer sent it, or not at all. What is hidden of it
                 // is hidden from their eyes alone.
@@ -425,38 +425,39 @@ export function questFeedStoreCreate(deps: {
                                 error,
                             );
                         });
-                await confirm();
+                // Of one it may have already, the server alone says so.
+                if (!write.unsure()) await confirm();
                 const now = current();
                 // It linked that alone, and that is gone, so nothing is left to say.
                 if (!now) return [];
                 const text = now.text.trim();
                 const mark = deps.taskArtifacts.mark();
-                // Taken whether needed or not: one word of the reader's is for one time.
-                const again = askedAgain.delete(mutationId);
-                // The server may have done it, and have forgotten that by now.
-                if (questWriteLate(age) && !again)
-                    throw new UserError(happyAgentNetworkFailed(), "unanswered");
-                age.firstAt ??= Date.now();
                 let answered: unknown;
                 try {
-                    answered = await deps.request("POST", `${path()}/updates`, {
-                        ...(text === "" ? {} : { text }),
-                        ...(Object.keys(now.change).length === 0
-                            ? {}
-                            : { changes: questNodeChangeWire(now.change, deps.edits.idOf) }),
-                        ...artifactsWire(now.artifacts),
-                        ...(now.files.length === 0
-                            ? {}
-                            : {
-                                  attachmentIds: questDraftAttachments(now.files).map(
-                                      (file) => file.id,
-                                  ),
-                              }),
-                        mutationId,
-                    });
+                    answered = await write.send(signal, () => ({
+                        path: `${path()}/updates`,
+                        body: {
+                            ...(text === "" ? {} : { text }),
+                            ...(Object.keys(now.change).length === 0
+                                ? {}
+                                : { changes: questNodeChangeWire(now.change, deps.edits.idOf) }),
+                            ...artifactsWire(now.artifacts),
+                            ...(now.files.length === 0
+                                ? {}
+                                : {
+                                      attachmentIds: questDraftAttachments(now.files).map(
+                                          (file) => file.id,
+                                      ),
+                                  }),
+                        },
+                    }));
                 } catch (error) {
                     // Access can go between the two; nothing of a refused update is done.
-                    if (error instanceof HappyCloudRequestRefusal && error.status === 400) {
+                    if (
+                        error instanceof HappyCloudRequestRefusal &&
+                        error.status === 400 &&
+                        !write.unsure()
+                    ) {
                         await confirm();
                         if (!current()) return [];
                     }
@@ -465,20 +466,29 @@ export function questFeedStoreCreate(deps: {
                 const answer = questWireOf(answered);
                 const item = questFeedItemRead(answer?.item);
                 const after = questNodeRead(deps.endpoint, answer?.node);
-                if (!item || !after) throw new UserError(t().quests.unreadable);
+                if (!item || !after) {
+                    // It is posted all the same, and shows once the list is read.
+                    pages.follow.readSoon();
+                    return [];
+                }
                 pages.put(item, mark);
                 return [after];
             };
             // Its changes show on the node at once, and go in order with the reader's others.
             outbox.add(
                 sent,
-                (mutationId, _signal, current, { change }) =>
+                ({ id, write, signal, current, draft: { change } }) =>
                     new Promise((resolve, reject) => {
                         deps.edits.nodeChangeThrough(
                             node,
                             change,
-                            async () => {
-                                const nodes = await send(mutationId, current);
+                            async (own) => {
+                                const nodes = await send(
+                                    id,
+                                    write,
+                                    AbortSignal.any([signal, own]),
+                                    current,
+                                );
                                 resolve();
                                 return nodes;
                             },
@@ -489,21 +499,18 @@ export function questFeedStoreCreate(deps: {
             deps.taskArtifacts.changed();
         },
         sendingRetry(id) {
-            askedAgain.add(id);
             outbox.retry(id);
         },
         sendingArtifactsRemove(id) {
             const rest = waiting().find((one) => one.id === id);
             const without = rest && questUpdateWithout(rest.draft);
             if (!without) return;
-            askedAgain.add(id);
             outbox.retry(id, without);
         },
         sendingChangesRemove(id) {
             const one = outbox.get().find((sending) => sending.id === id);
             const without = one?.draft.overtaken && questUpdateWithoutOvertaken(one.draft);
             if (!without) return;
-            askedAgain.add(id);
             outbox.retry(id, without);
         },
         sendingRestore(id) {

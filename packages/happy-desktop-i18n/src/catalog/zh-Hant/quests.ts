@@ -325,6 +325,7 @@ export default translation<"zh-Hant", typeof en>()({
         stale: "有人先做了變更。請重試。",
         artifactUnchecked: "目前無法檢查其中的製品。檢查成功後會自動發布。",
         artifactGone: "你已無法檢視其中的製品。",
+        unconfirmed: "無法確認。伺服器沒有回應，內容可能已經發布。",
         updateBehind: "將在你先前的更新之後發布。",
         updateOvertaken: "此後你又變更了同一欄位，發布此更新會還原舊值。",
         gone: "它已被刪除，或你無法再查看。",

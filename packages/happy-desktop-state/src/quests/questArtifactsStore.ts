@@ -205,10 +205,13 @@ export function questArtifactsStoreCreate(deps: {
             changed();
             deps.taskArtifacts.changed();
             const { signal } = writes;
+            // The same request each time, whatever the node is called by then.
+            const path = linkPath(deps.nodeId, artifact);
             void questWrite(signal, () =>
-                deps.request("PUT", linkPath(deps.nodeId, artifact), { mutationId }),
+                deps.request("PUT", path, { mutationId }, undefined, signal),
             ).then(
                 () => {
+                    if (signal.aborted) return;
                     // It is the list's to show from the next read on, or not to show.
                     const taken = pages.started();
                     linking = linking.map((one) =>
@@ -234,14 +237,14 @@ export function questArtifactsStoreCreate(deps: {
             failure = null;
             changed();
             const { signal } = writes;
+            const path = `${linkPath(artifact.node.id, artifact)}?mutationId=${encodeURIComponent(mutationId)}`;
             void questWrite(signal, () =>
-                deps.request(
-                    "DELETE",
-                    `${linkPath(artifact.node.id, artifact)}?mutationId=${encodeURIComponent(mutationId)}`,
-                ),
+                deps.request("DELETE", path, undefined, undefined, signal),
             )
                 .then(
-                    () => pages.remove(key),
+                    () => {
+                        if (!signal.aborted) pages.remove(key);
+                    },
                     (error: unknown) => {
                         if (!signal.aborted && unlinking.includes(key))
                             void refused(artifact, error);

@@ -350,6 +350,7 @@ export {
 export type { QuestEditFailure } from "./quests/questEdits.js";
 export type { QuestDraftFile } from "./quests/questUploads.js";
 export type { QuestSending } from "./quests/questOutbox.js";
+export { QUEST_UNCONFIRMED } from "./quests/questSameWrite.js";
 export type { QuestList } from "./quests/questPages.js";
 export * from "./quests/questTreeStore.js";
 export type { QuestNodeSnapshot, QuestNodeStore } from "./quests/questNodeStore.js";

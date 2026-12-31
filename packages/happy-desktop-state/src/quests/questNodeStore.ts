@@ -186,12 +186,16 @@ export function questNodeStoreCreate(deps: {
             derive();
         },
     });
-    const workflow = (send: (mutationId: string) => Promise<string | null>): void => {
+    const workflow = (
+        send: (path: string, mutationId: string, signal: AbortSignal) => Promise<string | null>,
+    ): void => {
         if (snapshot.workflowChanging) return;
         const mutationId = deps.idCreate();
         publish({ workflowChanging: true, workflowFailure: null });
         const { signal } = writes;
-        void questWrite(signal, () => send(mutationId)).then(
+        // The same request each time, whatever the node is called by then.
+        const own = `${path()}/workflow`;
+        void questWrite(signal, () => send(own, mutationId, signal)).then(
             (workflowDocumentId) => {
                 if (signal.aborted) return;
                 clock += 1;
@@ -218,19 +222,22 @@ export function questNodeStoreCreate(deps: {
             if (held) edits.nodeChange(edited()?.node ?? held.node, change);
         },
         workflowStart: () =>
-            workflow(async (mutationId) => {
+            workflow(async (own, mutationId, signal) => {
                 const answer = questWireOf(
-                    await deps.request("PUT", `${path()}/workflow`, { mutationId }),
+                    await deps.request("PUT", own, { mutationId }, undefined, signal),
                 );
                 const documentId = answer?.workflowDocumentId;
                 if (typeof documentId !== "string") throw new UserError(t().quests.unreadable);
                 return documentId;
             }),
         workflowStop: () =>
-            workflow(async (mutationId) => {
+            workflow(async (own, mutationId, signal) => {
                 await deps.request(
                     "DELETE",
-                    `${path()}/workflow?mutationId=${encodeURIComponent(mutationId)}`,
+                    `${own}?mutationId=${encodeURIComponent(mutationId)}`,
+                    undefined,
+                    undefined,
+                    signal,
                 );
                 return null;
             }),

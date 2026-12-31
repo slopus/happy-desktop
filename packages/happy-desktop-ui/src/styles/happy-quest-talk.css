@@ -361,6 +361,10 @@
     color: var(--text-destructive);
 }
 
+.happy-quest-sending__reason > span + span {
+    display: block;
+}
+
 .happy-quest-sending__acts {
     display: flex;
     gap: 4px;

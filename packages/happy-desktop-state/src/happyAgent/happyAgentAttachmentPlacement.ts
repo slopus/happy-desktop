@@ -255,10 +255,13 @@ async function attachmentChunksPut(
     const total = attachment.size;
     const put = async (body: Blob, range: string) =>
         uploadAnswerRead(
-            await cloudRequest("PUT", path, body, {
-                "content-type": attachment.mediaType,
-                "content-range": range,
-            }),
+            await cloudRequest(
+                "PUT",
+                path,
+                body,
+                { "content-type": attachment.mediaType, "content-range": range },
+                signal,
+            ),
         );
     let answer = await put(new Blob(), `bytes */${String(total)}`);
     while (!("attachment" in answer)) {

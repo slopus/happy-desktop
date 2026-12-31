@@ -336,13 +336,15 @@ function QuestChangePicker(
 
 /** What of an update can go without what keeps it back; null when nothing can. */
 function updateRest(
-    { draft, error, id, waiting, behind }: QuestSending<QuestUpdateDraft>,
+    { draft, error, id, waiting, behind, unconfirmed }: QuestSending<QuestUpdateDraft>,
     actions: Pick<
         QuestFeedActions,
         "sendingRetry" | "sendingArtifactsRemove" | "sendingChangesRemove"
     >,
 ): { readonly label: string; readonly onPost: () => void } | null | undefined {
     const words = t().quests.feed;
+    // It may be posted already, with all of it.
+    if (unconfirmed) return undefined;
     if (behind) return null;
     if (waiting) {
         const count = draft.artifacts.filter((one) => one.kind === "task").length;

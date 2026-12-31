@@ -1,5 +1,8 @@
-import type { UserError } from "../types.js";
+import { t } from "happy-desktop-i18n";
+import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredentials.js";
+import { UserError } from "../types.js";
 import { questRefusal } from "./questEdits.js";
+import { QUEST_UNCONFIRMED, questSameWriteCreate, type QuestSameWrite } from "./questSameWrite.js";
 
 /**
  * Something the reader wrote, on its way to the server. It shows where it will
@@ -16,29 +19,37 @@ export interface QuestSending<Draft> {
     readonly waiting?: true;
     /** What it waits for is only the one before it. */
     readonly behind?: true;
+    /**
+     * No answer came, so the server may have it. Until that is known it can only
+     * be sent again as it was, or be let go of.
+     */
+    readonly unconfirmed?: true;
 }
 
-type QuestSend<Draft> = (
-    mutationId: string,
-    signal: AbortSignal,
-    current: () => Draft | undefined,
-    draft: Draft,
-) => Promise<void>;
+type QuestSend<Draft> = (own: {
+    readonly id: string;
+    readonly write: QuestSameWrite;
+    readonly signal: AbortSignal;
+    readonly current: () => Draft | undefined;
+    readonly draft: Draft;
+}) => Promise<void>;
 
 export interface QuestOutbox<Draft> {
     get(): readonly QuestSending<Draft>[];
     /**
-     * `send` tries until it is answered, with one mutation ID, which a later
-     * retry keeps. It is given the draft as the try starts. `current` is the
+     * `send` tries until it is answered, with the one `write`, which a later
+     * retry keeps. `draft` is as the try starts, and `current` is the
      * draft as it stands, or undefined once it has been dropped. It throws when
      * the draft is not what its writer sent any more: then it waits for them to
-     * say what becomes of the rest. The first call says that its turn has come,
+     * say what becomes of the rest, unless the server may have it already: that
+     * goes on as it was sent. The first call says that its turn has come,
      * and throws too while one before it is still to be sent.
      */
     add(draft: Draft, send: QuestSend<Draft>): void;
     /**
      * Changes each draft held, and drops those that are left with nothing.
-     * One that `stop` gives a reason for is not sent again by itself.
+     * One that `stop` gives a reason for is not sent again by itself, once it
+     * is known that the server does not have it.
      */
     draftsChange(
         change: (draft: Draft, id: string) => Draft | null,
@@ -46,7 +57,7 @@ export interface QuestOutbox<Draft> {
     ): void;
     /** Sends a refused or waiting one again, first changed by its writer when `draft` is given. */
     retry(id: string, draft?: Draft): void;
-    /** Takes a refused one out, answering its words. */
+    /** Takes a refused one out, answering its words; never one the server may have. */
     take(id: string): Draft | undefined;
     /** Drops a refused one with all it holds. */
     discard(id: string): void;
@@ -56,6 +67,7 @@ export interface QuestOutbox<Draft> {
 }
 
 export function questOutboxCreate<Draft>(deps: {
+    readonly request: HappyCloudRequest;
     readonly idCreate: () => string;
     readonly changed: () => void;
     /** Whether this says that it has to wait, and is no refusal. */
@@ -73,7 +85,10 @@ export function questOutboxCreate<Draft>(deps: {
     readonly done?: (draft: Draft) => void;
 }): QuestOutbox<Draft> {
     let life = new AbortController();
-    const sends = new Map<string, QuestSend<Draft>>();
+    const sends = new Map<
+        string,
+        { readonly send: QuestSend<Draft>; readonly write: QuestSameWrite }
+    >();
     /** Why those on their way must not go on by themselves. */
     const stops = new Map<string, UserError>();
     let held: readonly QuestSending<Draft>[] = [];
@@ -90,7 +105,18 @@ export function questOutboxCreate<Draft>(deps: {
                 held.findIndex((one) => one.id === id),
             )
             .some((one) => one.waiting || (!waiting && one.error === null));
-    const put = (id: string, change: Pick<QuestSending<Draft>, "error" | "waiting" | "behind">) =>
+    /** Whether the server may have it as it was sent, so nothing else of it can go or be written. */
+    const unsure = (id: string): boolean => sends.get(id)?.write.unsure() === true;
+    const unconfirmed = (draft: Draft): Pick<QuestSending<Draft>, "error" | "unconfirmed"> => ({
+        // What would keep it from going is said with it: sent again, it goes all the same.
+        error:
+            deps.stops?.(draft) ?? new UserError(t().quests.refusal.unconfirmed, QUEST_UNCONFIRMED),
+        unconfirmed: true,
+    });
+    const put = (
+        id: string,
+        change: Pick<QuestSending<Draft>, "error" | "waiting" | "behind" | "unconfirmed">,
+    ) =>
         set(
             held.map((one) =>
                 one.id === id ? { id, draft: one.draft, at: one.at, ...change } : one,
@@ -99,6 +125,11 @@ export function questOutboxCreate<Draft>(deps: {
     /** Sends it now, or has it wait for the one before it or for its writer. */
     const go = (id: string): void => {
         const one = held.find((sending) => sending.id === id);
+        if (unsure(id)) {
+            put(id, { error: null });
+            run(id);
+            return;
+        }
         const stop = one && deps.stops?.(one.draft);
         if (stop) {
             put(id, { error: stop });
@@ -118,14 +149,16 @@ export function questOutboxCreate<Draft>(deps: {
         if (one && !blocked(one.id)) go(one.id);
     };
     const run = (id: string): void => {
-        const send = sends.get(id);
+        const sender = sends.get(id);
         const own = held.find((one) => one.id === id);
-        if (!send || !own) return;
+        if (!sender || !own) return;
+        const { write } = sender;
         const { signal } = life;
         let begun = false;
         /** Its turn came while one before it was still to be sent. */
         let early = false;
         const current = (): Draft | undefined => {
+            if (write.unsure()) return held.find((one) => one.id === id)?.draft;
             const stop = stops.get(id);
             if (stop) throw stop;
             const one = held.find((sending) => sending.id === id);
@@ -136,7 +169,7 @@ export function questOutboxCreate<Draft>(deps: {
             begun = true;
             return one?.draft;
         };
-        void send(id, signal, current, own.draft).then(
+        void sender.send({ id, write, signal, current, draft: own.draft }).then(
             () => {
                 if (signal.aborted) return;
                 const sent = held.find((one) => one.id === id);
@@ -150,6 +183,11 @@ export function questOutboxCreate<Draft>(deps: {
                 if (signal.aborted) return;
                 const one = held.find((sending) => sending.id === id);
                 if (!one) return;
+                if (write.unsure()) {
+                    put(id, unconfirmed(one.draft));
+                    next();
+                    return;
+                }
                 const refused = stops.get(id) ?? questRefusal(error);
                 stops.delete(id);
                 const waits = deps.waits?.(refused) === true;
@@ -167,6 +205,7 @@ export function questOutboxCreate<Draft>(deps: {
     const take = (id: string): Draft | undefined => {
         const one = held.find((sending) => sending.id === id);
         if (!one || one.error === null) return undefined;
+        stops.delete(id);
         sends.delete(id);
         set(held.filter((other) => other !== one));
         next();
@@ -182,7 +221,7 @@ export function questOutboxCreate<Draft>(deps: {
         get: () => held,
         add(draft, send) {
             const id = deps.idCreate();
-            sends.set(id, send);
+            sends.set(id, { send, write: questSameWriteCreate(deps) });
             set([...held, { id, draft, at: Date.now(), error: null }]);
             go(id);
         },
@@ -197,6 +236,16 @@ export function questOutboxCreate<Draft>(deps: {
                         // One on its way went before whatever came of it since, and one
                         // refused says so when it is tried again.
                         (one.waiting ? (deps.stops?.(draft) ?? null) : null);
+                    if (unsure(one.id)) {
+                        if (why !== null) stops.set(one.id, why);
+                        return [
+                            {
+                                ...one,
+                                draft,
+                                ...(one.error === null ? {} : unconfirmed(draft)),
+                            },
+                        ];
+                    }
                     if (why === null) return [{ ...one, draft }];
                     // One on its way says so itself, where it stops.
                     if (one.error === null) {
@@ -219,10 +268,16 @@ export function questOutboxCreate<Draft>(deps: {
         retry(id, draft) {
             const one = held.find((sending) => sending.id === id);
             if (!one || one.error === null) return;
+            if (unsure(id)) {
+                // Only as it was sent, whatever is asked for.
+                sends.get(id)?.write.askAgain();
+                go(id);
+                return;
+            }
             if (draft) held = held.map((other) => (other === one ? { ...one, draft } : other));
             go(id);
         },
-        take,
+        take: (id) => (unsure(id) ? undefined : take(id)),
         discard(id) {
             const draft = take(id);
             if (draft !== undefined) deps.done?.(draft);

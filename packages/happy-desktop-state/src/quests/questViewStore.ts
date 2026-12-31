@@ -366,10 +366,12 @@ export function questViewStoreCreate(deps: {
         sending = true;
         const mutationId = deps.idCreate();
         const { signal } = writes;
+        // The same request each time, whatever the node is called by then.
+        const path = deps.nodeId === undefined ? "v0/quest-settings" : `${nodePath()}/view`;
         void questWrite(signal, () =>
             deps.request(
                 "PATCH",
-                deps.nodeId === undefined ? "v0/quest-settings" : `${nodePath()}/view`,
+                path,
                 {
                     ...(change.patch === undefined ? {} : { view: change.patch }),
                     ...(change.workflowItemId === undefined
@@ -377,6 +379,8 @@ export function questViewStoreCreate(deps: {
                         : { workflowItemId: change.workflowItemId }),
                     mutationId,
                 },
+                undefined,
+                signal,
             ),
         )
             .then(

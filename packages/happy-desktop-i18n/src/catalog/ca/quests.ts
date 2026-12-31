@@ -379,6 +379,8 @@ export default translation<"ca", typeof en>()({
         artifactUnchecked:
             "Ara no es pot comprovar un artefacte de l’actualització. Es publicarà tan bon punt es pugui.",
         artifactGone: "Ja no pots veure un artefacte de l’actualització.",
+        unconfirmed:
+            "No s'ha pogut confirmar. El servidor no ha respost, així que potser ja està publicat.",
         updateBehind: "Es publicarà després de la teva actualització anterior.",
         updateOvertaken:
             "Des de llavors has tornat a canviar el mateix camp, i aquesta actualització hi tornaria a posar el valor antic.",
