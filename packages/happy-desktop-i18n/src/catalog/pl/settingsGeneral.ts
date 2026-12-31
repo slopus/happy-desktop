@@ -647,7 +647,9 @@ export default translation<"pl", typeof en>()({
         throughHint:
             "Dla serwera w sieci prywatnej, takiego jak Ollama, vLLM lub LM Studio. Happy łączy się z nim przez tunel działający w tej sieci.",
         keyDeleted:
-            "Zapisanie usuwa klucz adresu publicznego. Klucz tego serwera należy do jego punktu końcowego.",
+            "Zapisany klucz tego dostawcy zostanie usunięty. Punkt końcowy tunelu używa własnego klucza, jeśli go ma.",
+        keyNotCopied:
+            "Wpisz klucz API, jeśli ten serwer go wymaga. Klucz punktu końcowego tunelu nie jest kopiowany.",
         endpoint: "Punkt końcowy",
         noEndpoints: "Brak punktów końcowych",
         addEndpoint: "Dodaj punkt końcowy",

@@ -136,6 +136,14 @@ const values: HappyAgentCustomProviderValues = {
     models: [{ ...model, id: "qwen3:8b", name: "Qwen3 8B", contextWindow: 32768 }],
 };
 
+/** The same provider at a public address, with a key of its own. */
+const publicValues: HappyAgentCustomProviderValues = {
+    ...values,
+    baseUrl: "https://llm.example.com/v1",
+    tunnelRoute: null,
+    keySaved: true,
+};
+
 /** A new provider with nothing filled in but where its server is. */
 const blank: HappyAgentCustomProviderValues = {
     ...values,
@@ -404,6 +412,22 @@ export function HappyCloudTunnelProvidersFlowPage() {
                     ...values,
                     tunnelRoute: { secretId: "gone", path: "/v1", unavailable: true },
                 }}
+            />
+            <Screen
+                {...editing}
+                detail="editing one at a public address; choosing the tunnel says its key goes"
+                endpointModels={listed}
+                number="20"
+                screen="20-edit-public"
+                values={publicValues}
+            />
+            <Screen
+                {...editing}
+                detail="somebody else changed it before it was saved"
+                endpointModels={listed}
+                error="Someone else changed this provider. Open it again to see their changes."
+                number="21"
+                screen="21-edit-conflict"
             />
         </ComponentPage>
     );

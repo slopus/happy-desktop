@@ -640,7 +640,9 @@ export default translation<"es", typeof en>()({
         throughHint:
             "Para un servidor en una red privada, como Ollama, vLLM o LM Studio. Happy llega a él a través de un túnel que se ejecuta dentro de esa red.",
         keyDeleted:
-            "Al guardar se elimina la clave de la dirección pública. La clave de este servidor pertenece a su endpoint.",
+            "Se eliminará la clave guardada de este proveedor. Un endpoint de túnel usa su propia clave, si la tiene.",
+        keyNotCopied:
+            "Introduce una clave de API si este servidor la necesita. La clave del endpoint del túnel no se copia.",
         endpoint: "Endpoint",
         noEndpoints: "Aún no hay endpoints",
         addEndpoint: "Añadir endpoint",

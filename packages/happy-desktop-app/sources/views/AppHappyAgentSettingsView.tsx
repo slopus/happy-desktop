@@ -4455,6 +4455,7 @@ function customProviderDialogValues(
                           path: definition.tunnelRoute.path,
                           unavailable: definition.tunnelRoute.status === "unavailable",
                       },
+                      keySaved: definition.keySaved,
                       protocol: definition.protocol,
                       promptCacheKey: definition.promptCacheKey,
                       supportsImages: definition.supportsImages,

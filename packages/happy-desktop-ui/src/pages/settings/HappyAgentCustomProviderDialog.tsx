@@ -83,6 +83,8 @@ export interface HappyAgentCustomProviderValues {
               readonly unavailable?: boolean;
           })
         | null;
+    /** Whether it has a key saved; taken as yes where it isn't said. */
+    readonly keySaved?: boolean;
     readonly protocol: HappyAgentCustomProviderProtocolId;
     readonly promptCacheKey: boolean;
     /** Whether GPT image requests may go to the endpoint; absent where it wasn't asked. */
@@ -413,6 +415,8 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
     const storedRoute = props.values?.tunnelRoute ?? undefined;
     /** The key stored goes with the public address stored; a new address needs its own. */
     const keyStored = editing && storedRoute === undefined;
+    /** Being moved from a tunnel to a public address, whose key is typed here if it needs one. */
+    const leavingTunnel = editing && storedRoute !== undefined && !tunnelled;
     /* A custom Anthropic provider: a name, a URL and a key, and no models to list. */
     const anthropic =
         !editing && props.onAnthropicAdd !== undefined && draft.protocol === "anthropic_messages";
@@ -467,7 +471,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
         ? props.onTunnelModelsLoad !== undefined && draft.secretId !== "" && path !== undefined
         : props.onModelsLoad !== undefined &&
           /^https:\/\/\S+$/u.test(draft.baseUrl.trim()) &&
-          (keyStored || draft.apiKey.trim() !== "");
+          (keyStored || leavingTunnel || draft.apiKey.trim() !== "");
     const listing = props.endpointModels;
     const asked = tunnelled
         ? askedOf(draft.secretId, path ?? draft.path)
@@ -497,11 +501,19 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
             where === "tunnel" && (!draft.protocolChosen || draft.protocol === "anthropic_messages")
                 ? "openai_chat"
                 : draft.protocol;
-        setDraft({ ...rest, where, protocol });
+        setDraft({
+            ...rest,
+            where,
+            protocol,
+            // The key field starts empty.
+            ...(where === "public" && storedRoute ? { apiKey: "" } : {}),
+        });
         props.onModelsClear?.();
     };
     /** Asks once both are complete and the person leaves either field with something new. */
     const modelsLoadOnBlur = (): void => {
+        // Left empty, the key may still be on its way: only the button asks without one.
+        if (leavingTunnel && draft.apiKey.trim() === "") return;
         if (!anthropic && draft.asked !== asked) modelsLoad();
     };
     const listed = listing?.status === "loaded" ? listing.models : [];
@@ -672,8 +684,10 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                         {tunnelled ? (
                             <span className="happy-agent-custom-provider__models-note">
                                 {tunnelWords.throughHint}
-                                {keyStored ? ` ${tunnelWords.keyDeleted}` : ""}
                             </span>
+                        ) : null}
+                        {tunnelled && keyStored && props.values?.keySaved !== false ? (
+                            <Banner tone="warning">{tunnelWords.keyDeleted}</Banner>
                         ) : null}
                     </Box>
                 ) : null}
@@ -750,7 +764,13 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                             autoComplete="off"
                             disabled={busy}
                             fullWidth
-                            hint={keyStored ? words.keyKeepHint : words.keyHint}
+                            hint={
+                                leavingTunnel
+                                    ? tunnelWords.keyNotCopied
+                                    : keyStored
+                                      ? words.keyKeepHint
+                                      : words.keyHint
+                            }
                             label={words.apiKey}
                             onBlur={modelsLoadOnBlur}
                             onValueChange={(apiKey) => update({ apiKey })}

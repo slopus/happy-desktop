@@ -646,7 +646,9 @@ export default translation<"fr", typeof en>()({
         throughHint:
             "Pour un serveur sur un réseau privé, comme Ollama, vLLM ou LM Studio. Happy le joint via un tunnel qui tourne dans ce réseau.",
         keyDeleted:
-            "L’enregistrement supprime la clé de l’adresse publique. La clé de ce serveur appartient à son point de terminaison.",
+            "La clé enregistrée de ce fournisseur sera supprimée. Un point de terminaison de tunnel utilise sa propre clé, s’il en a une.",
+        keyNotCopied:
+            "Saisissez une clé d’API si ce serveur en demande une. La clé du point de terminaison du tunnel n’est pas copiée.",
         endpoint: "Point de terminaison",
         noEndpoints: "Aucun point de terminaison",
         addEndpoint: "Ajouter un point de terminaison",

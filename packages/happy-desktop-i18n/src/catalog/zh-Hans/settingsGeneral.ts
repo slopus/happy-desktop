@@ -577,7 +577,8 @@ export default translation<"zh-Hans", typeof en>()({
         throughTunnel: "通过隧道",
         throughHint:
             "适用于专用网络中的服务器，例如 Ollama、vLLM 或 LM Studio。Happy 通过在该网络中运行的隧道访问它。",
-        keyDeleted: "保存后会删除为公开地址存储的密钥。此服务器的密钥属于其端点。",
+        keyDeleted: "此提供商已保存的密钥将被删除。隧道端点使用自己的密钥（如果有）。",
+        keyNotCopied: "如果此服务器需要 API 密钥，请输入。隧道端点的密钥不会被复制。",
         endpoint: "端点",
         noEndpoints: "还没有端点",
         addEndpoint: "添加端点",

@@ -609,7 +609,9 @@ export default translation<"ko", typeof en>()({
         throughHint:
             "Ollama, vLLM, LM Studio처럼 사설 네트워크에 있는 서버에 사용해요. Happy는 그 네트워크 안에서 실행되는 터널로 연결해요.",
         keyDeleted:
-            "저장하면 공개 주소에 저장된 키가 삭제돼요. 이 서버의 키는 엔드포인트에 속해요.",
+            "이 제공업체에 저장된 키가 삭제돼요. 터널 엔드포인트는 자체 키가 있으면 그 키를 사용해요.",
+        keyNotCopied:
+            "이 서버에 API 키가 필요하면 입력하세요. 터널 엔드포인트의 키는 복사되지 않아요.",
         endpoint: "엔드포인트",
         noEndpoints: "아직 엔드포인트가 없어요",
         addEndpoint: "엔드포인트 추가",

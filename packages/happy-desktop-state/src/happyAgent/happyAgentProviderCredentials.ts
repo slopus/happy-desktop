@@ -118,6 +118,8 @@ export interface HappyAgentCustomProviderDefinition {
     readonly baseUrl: string | null;
     /** Null for a provider at a public address. */
     readonly tunnelRoute: HappyAgentCustomProviderTunnelRoute | null;
+    /** Whether it has a key of its own saved. */
+    readonly keySaved: boolean;
     readonly protocol: HappyAgentCustomProviderProtocol;
     /** Sends a stable prompt cache key, for endpoints that route cache hits by it. */
     readonly promptCacheKey: boolean;
@@ -134,7 +136,7 @@ export interface HappyAgentCustomProviderDefinition {
  */
 export type HappyAgentCustomProviderInput = Omit<
     HappyAgentCustomProviderDefinition,
-    "providerId" | "supportsImages" | "baseUrl" | "tunnelRoute"
+    "providerId" | "supportsImages" | "baseUrl" | "tunnelRoute" | "keySaved"
 > &
     (
         | {
@@ -399,6 +401,7 @@ function customProviderRead(value: unknown): HappyAgentCustomProviderDefinition 
         // Whatever a provider through a tunnel says, it has no address of its own to show.
         baseUrl: tunnelRoute === null ? baseUrl : null,
         tunnelRoute,
+        keySaved: tunnelRoute === null && provider.credentials !== "missing",
         protocol,
         promptCacheKey: provider.promptCacheKey === true,
         supportsImages: provider.supportsImages === true,
