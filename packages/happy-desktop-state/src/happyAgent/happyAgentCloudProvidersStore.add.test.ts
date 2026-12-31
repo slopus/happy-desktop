@@ -279,6 +279,7 @@ it("offers only the ways this server, role and scope can add", async () => {
         { kind: "apiKey", vendor: "openai" },
         { kind: "apiKey", vendor: "anthropic" },
         { kind: "apiKey", vendor: "grok" },
+        { kind: "apiKey", vendor: "gemini" },
     ];
     store.addOpen({ to: "private" });
     expect(happyAgentCloudProviderAddFlows(store.get())).toEqual(personal);

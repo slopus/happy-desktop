@@ -43,6 +43,7 @@ export function happyAgentProviderAddLinkParse(
             vendor !== "openai" &&
             vendor !== "anthropic" &&
             vendor !== "grok" &&
+            vendor !== "gemini" &&
             vendor !== "bedrock"
         )
             return undefined;

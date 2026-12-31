@@ -253,6 +253,7 @@ function teamDefaultOf(flow: HappyAgentProviderAddFlow): { id: string; name: str
                 openai: "OpenAI",
                 anthropic: "Anthropic",
                 grok: "Grok",
+                gemini: "Google Gemini",
                 bedrock: "Amazon Bedrock",
             }[flow.vendor],
         };
@@ -267,6 +268,7 @@ const FLOWS: readonly HappyAgentProviderAddFlow[] = [
     { kind: "claude", setupToken: true },
     { kind: "apiKey", vendor: "anthropic" },
     { kind: "apiKey", vendor: "grok" },
+    { kind: "apiKey", vendor: "gemini" },
     { kind: "apiKey", vendor: "bedrock" },
 ];
 

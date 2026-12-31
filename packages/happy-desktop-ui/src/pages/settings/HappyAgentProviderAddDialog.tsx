@@ -25,7 +25,7 @@ import {
 } from "./HappyAgentProviderConnectionFields";
 
 /** The vendors an API key is added for by hand; Bedrock also takes AWS access keys. */
-export type HappyAgentProviderKeyVendor = "openai" | "anthropic" | "grok" | "bedrock";
+export type HappyAgentProviderKeyVendor = "openai" | "anthropic" | "grok" | "gemini" | "bedrock";
 
 /** One way of adding a token: a vendor's API key, a ChatGPT or Claude sign-in, or a setup token. */
 export type HappyAgentProviderAddFlow =
@@ -166,7 +166,7 @@ export interface HappyAgentProviderTokenDialogProps extends HappyAgentProviderAd
     onClose: () => void;
 }
 
-type FamilyId = "chatgpt" | "claude" | "grok" | "bedrock";
+type FamilyId = "chatgpt" | "claude" | "grok" | "gemini" | "bedrock";
 
 const FAMILIES: readonly {
     readonly id: FamilyId;
@@ -176,6 +176,11 @@ const FAMILIES: readonly {
     { id: "chatgpt", name: "ChatGPT", tile: { mark: "openai", tone: "green", size: "small" } },
     { id: "claude", name: "Claude", tile: { mark: "claude", tone: "orange", size: "small" } },
     { id: "grok", name: "Grok", tile: { mark: "grok", tone: "gray", size: "small" } },
+    {
+        id: "gemini",
+        name: "Google Gemini",
+        tile: { mark: "gemini", tone: "blue", size: "small" },
+    },
     {
         id: "bedrock",
         name: "Amazon Bedrock",
@@ -187,15 +192,20 @@ const VENDOR_NAMES: Record<HappyAgentProviderKeyVendor, string> = {
     openai: "OpenAI",
     anthropic: "Anthropic",
     grok: "xAI",
+    gemini: "Google Gemini",
     bedrock: "Amazon Bedrock",
 };
 
-const KEY_PLACEHOLDERS: Record<HappyAgentProviderKeyVendor, string> = {
-    openai: "sk-…",
-    anthropic: "sk-ant-…",
-    grok: "xai-…",
-    bedrock: "ABSK…",
-};
+function keyPlaceholders(): Record<HappyAgentProviderKeyVendor, string> {
+    return {
+        openai: "sk-…",
+        anthropic: "sk-ant-…",
+        grok: "xai-…",
+        // Google documents no shape for its keys, so none is hinted.
+        gemini: t().onboarding.providerDialog.keyPaste,
+        bedrock: "ABSK…",
+    };
+}
 
 function familyOf(flow: HappyAgentProviderAddFlow): FamilyId {
     if (flow.kind === "chatgpt") return "chatgpt";
@@ -215,28 +225,27 @@ function methodOf(flow: HappyAgentProviderAddFlow): Method {
 
 /** A way's radio: what it is, and what it runs on. */
 function methodWords(
-    family: FamilyId,
-    method: Method,
+    way: HappyAgentProviderAddFlow | "aws",
     endpoints: boolean,
 ): { readonly title: string; readonly detail: string } {
     const words = t().settingsGeneral.providerAdd;
-    if (method === "aws") return { title: words.awsKeys, detail: words.awsKeysDetail };
-    if (family === "bedrock") return { title: words.apiKey, detail: words.bedrockKeyDetail };
-    if (method === "sign-in")
-        return family === "chatgpt"
-            ? { title: words.chatgptPlan, detail: words.chatgptPlanDetail }
+    if (way === "aws") return { title: words.awsKeys, detail: words.awsKeysDetail };
+    if (way.kind === "chatgpt")
+        return { title: words.chatgptPlan, detail: words.chatgptPlanDetail };
+    if (way.kind === "claude")
+        return way.setupToken
+            ? { title: words.setupToken, detail: words.setupTokenDetail }
             : { title: words.claudePlan, detail: words.claudePlanDetail };
-    if (method === "setup-token")
-        return { title: words.setupToken, detail: words.setupTokenDetail };
-    const vendor = family === "chatgpt" ? "OpenAI" : family === "claude" ? "Anthropic" : "xAI";
-    return endpoints
+    if (way.vendor === "bedrock") return { title: words.apiKey, detail: words.bedrockKeyDetail };
+    const vendor = VENDOR_NAMES[way.vendor];
+    return endpoints && way.vendor !== "gemini"
         ? { title: words.endpointKey, detail: words.endpointKeyDetail({ vendor }) }
         : { title: words.apiKey, detail: words.keyDetail({ vendor }) };
 }
 
 /** Each vendor whose API keys may name an endpoint of their own, and how it signs its own API's requests. */
 export const HAPPY_AGENT_PROVIDER_ENDPOINT_VENDORS: Record<
-    Exclude<HappyAgentProviderKeyVendor, "bedrock">,
+    Exclude<HappyAgentProviderKeyVendor, "bedrock" | "gemini">,
     HappyAgentProviderEndpointVendor
 > = {
     openai: { name: "OpenAI", official: "https://api.openai.com/v1", signs: "bearer" },
@@ -326,7 +335,7 @@ function useProviderAddForm(
         props.flows.some((offered) => familyOf(offered) === each.id),
     );
     const ways = props.flows.filter((offered) => familyOf(offered) === family);
-    const methods: Method[] = ways.map(methodOf);
+    const methods: (HappyAgentProviderAddFlow | "aws")[] = [...ways];
     if (flow.kind === "apiKey" && flow.vendor === "bedrock") methods.push("aws");
     const method: Method = draft.aws ? "aws" : methodOf(flow);
     const words = t().settingsGeneral.providerAdd;
@@ -374,8 +383,9 @@ function useProviderAddForm(
                     data-happy-desktop-ui="happy-agent-provider-add-methods"
                     role="radiogroup"
                 >
-                    {methods.map((value) => {
-                        const labels = methodWords(family, value, props.endpoints);
+                    {methods.map((way) => {
+                        const value: Method = way === "aws" ? "aws" : methodOf(way);
+                        const labels = methodWords(way, props.endpoints);
                         return (
                             <button
                                 aria-checked={value === method}
@@ -384,16 +394,12 @@ function useProviderAddForm(
                                 disabled={busy}
                                 key={value}
                                 onClick={() => {
-                                    if (value === "aws") {
+                                    if (way === "aws") {
                                         update({ aws: true, secret: "" });
                                         return;
                                     }
                                     if (draft.aws) update({ aws: false });
-                                    const picked = ways.find(
-                                        (offered) => methodOf(offered) === value,
-                                    );
-                                    if (picked && flowKey(picked) !== key)
-                                        props.onFlowSelect(picked);
+                                    if (flowKey(way) !== key) props.onFlowSelect(way);
                                 }}
                                 role="radio"
                                 type="button"
@@ -420,7 +426,11 @@ function useProviderAddForm(
 
     const signIn = flow.kind === "chatgpt" || (flow.kind === "claude" && !flow.setupToken);
     const endpointVendor =
-        props.endpoints && flow.kind === "apiKey" && flow.vendor !== "bedrock" && !draft.aws
+        props.endpoints &&
+        flow.kind === "apiKey" &&
+        flow.vendor !== "bedrock" &&
+        flow.vendor !== "gemini" &&
+        !draft.aws
             ? HAPPY_AGENT_PROVIDER_ENDPOINT_VENDORS[flow.vendor]
             : undefined;
     // Auth and headers belong to an endpoint of the key's own, such as a proxy.
@@ -515,7 +525,7 @@ function useProviderAddForm(
                             }
                             onSubmit={keySubmit}
                             onValueChange={(secret) => update({ secret })}
-                            placeholder={custom ? "" : KEY_PLACEHOLDERS[flow.vendor]}
+                            placeholder={custom ? "" : keyPlaceholders()[flow.vendor]}
                             type="password"
                             value={draft.secret}
                         />
