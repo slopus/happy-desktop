@@ -16,13 +16,15 @@ export const componentNumber = "P-077";
 const WINDOW = { width: 1200, height: 880 } as const;
 const NARROW = { width: 640, height: 720 } as const;
 
-const demo = (then?: (cluster: FakeQuestCluster) => void) => (): FakeQuestCluster => {
-    const cluster = fakeQuestClusterCreate(questSeedFixture);
-    for (const scope of [{ questId: "relaunch" }] as const)
-        questTreeOpen(cluster.missions.children(scope), ["pages", "launch"]);
-    then?.(cluster);
-    return cluster;
-};
+const demo =
+    (then?: (cluster: FakeQuestCluster) => void, seed = questSeedFixture) =>
+    (): FakeQuestCluster => {
+        const cluster = fakeQuestClusterCreate(seed);
+        for (const scope of [{ questId: "relaunch" }] as const)
+            questTreeOpen(cluster.missions.children(scope), ["pages", "launch"]);
+        then?.(cluster);
+        return cluster;
+    };
 const at = (
     nodeId: string,
     section: QuestSpecimenEntry["section"] = "overview",
@@ -82,6 +84,20 @@ const manyValues = (cluster: FakeQuestCluster): void => {
             ...cluster.node("pricing")?.fields,
             ...Object.fromEntries(added.map(([predicate, , , , value]) => [predicate, value])),
         },
+    });
+};
+
+const grantChanges = (cluster: FakeQuestCluster): void => {
+    const grants = cluster.missions.grants("relaunch");
+    const node = { id: "pages", kind: "mission", title: "New landing pages" } as const;
+    const stop = grants.subscribe(() => {
+        const given = grants.get().grants?.given.find((one) => one.node.id === "pages");
+        if (!given) return;
+        stop();
+        cluster.fail("PUT", 409, "This agent is no longer in the quest.");
+        grants.grantGive(node, { agentId: "writer", title: "Launch writer" }, "");
+        cluster.fail("DELETE", 0, "No answer", { always: true });
+        grants.grantTakeBack(given);
     });
 };
 
@@ -362,6 +378,36 @@ export function QuestNodeBlueprintPage() {
                 number="24"
             >
                 <QuestModalStill create={demo(manyValues)} entry={at("pricing")} />
+            </Screen>
+            <Screen
+                detail="Who may prove a mission to outside services: one being taken back, and one that was refused."
+                label="Proving it to outside services"
+                name="grants"
+                number="25"
+            >
+                <QuestModalStill create={demo(grantChanges)} entry={at("pages")} />
+            </Screen>
+            <Screen
+                detail="The reader does not own the quest: they see who may, and may copy what to trust."
+                label="Grants of someone else's quest"
+                name="grants-read"
+                number="26"
+            >
+                <QuestModalStill
+                    create={demo(undefined, { ...questSeedFixture, viewerId: "maya" })}
+                    entry={at("relaunch")}
+                />
+            </Screen>
+            <Screen
+                detail="A server whose tokens name no quest: nothing of grants is there."
+                label="Without grants"
+                name="grants-none"
+                number="27"
+            >
+                <QuestModalStill
+                    create={demo(undefined, { ...questSeedFixture, tokensOff: true })}
+                    entry={at("relaunch")}
+                />
             </Screen>
         </ComponentPage>
     );

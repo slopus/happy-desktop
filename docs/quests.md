@@ -227,6 +227,34 @@ except `inbox.updated` and `feed.item.removed` from a server that sends them. Fo
 an older one, Activity is asked again when it is opened, when the reader comes
 back to the window and after a reconnect.
 
+## Who may prove it to outside services
+
+An agent's OIDC tokens may name a quest, a mission or a mission task, so that an
+outside service can trust just that. Which agents may is a **grant**, and the
+overview lists them (`QuestGrants.tsx`, `questGrantsStore.ts`). Assigning,
+joining and working on something give none. The server's side is happy-cluster's
+`docs/oidc.md`.
+
+- It needs `capabilities.questGrants` beside `questMissions`. Without it
+  `QuestNodeDetail.grants` is null, nothing is asked for, the updates leave the
+  entries of grants out, and no part of this is drawn.
+- **Only `QuestGrantDialog` gives one.** It names the agent and the node and shows
+  the server contract's warning word for word (`quests.grants.warning`, English).
+  Do not give one from anywhere else, and offer no client tool for it.
+- Offered are the tasks in the quest and, for a mission or a task, the direct
+  subtasks of the quest's agent. Those prove the quest itself without a grant.
+- `canGrant` is the owner's alone, and only the read of the node itself has it:
+  `questNodeStore` keeps the last one when another answer lacks it.
+- Nothing is shown as given before the server says so. A give or a take back is a
+  change on its way, sent again as the very same request. When its tries end with
+  no answer it is `unconfirmed`, and the next read decides.
+- Grants of agents the reader can't see are a count without IDs. They can't be
+  taken back here, which the owner is told, with whom to ask.
+- A quest lists the grants of all that is in it; a mission or a task lists its own.
+- "Copy for a trust rule" gives the exact subject. The one that names the quest
+  too is recommended, and is built from the path the server answered, not from a
+  move still on its way.
+
 ## Costs
 
 A cost with `costComplete: false` is only the part that was reported, and is

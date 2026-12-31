@@ -16,6 +16,7 @@ import {
     questFieldsIn,
     type QuestEntityPick,
 } from "./QuestFields";
+import { QuestGrants, type QuestGrantsView } from "./QuestGrants";
 import { QuestPane } from "./QuestNodeView";
 import {
     QUEST_PROGRESS_PARTS,
@@ -45,12 +46,14 @@ export interface QuestOverviewProps {
     /** Opens the questions that ask the reader. */
     readonly onNeedsOpen: () => void;
     readonly spendOpen?: boolean;
+    /** Who may prove it to outside services; absent where the server has none of that. */
+    readonly grants?: QuestGrantsView;
 }
 
 /**
  * QuestOverview — a node at a glance: its title and its description beside
- * every field its view shows, how far it is, who works on it, and for a quest
- * what it spent. Everything here is changed where it stands.
+ * every field its view shows, how far it is, who works on it, who may prove it
+ * to outside services, and for a quest what it spent. Everything here is changed where it stands.
  */
 export function QuestOverview(props: QuestOverviewProps) {
     const { detail, host } = props;
@@ -123,6 +126,15 @@ export function QuestOverview(props: QuestOverviewProps) {
                         ))}
                     </dl>
                     <QuestWorkers host={host} workers={node.workers} />
+                    {props.grants ? (
+                        <QuestGrants
+                            {...props.grants}
+                            detail={detail}
+                            host={host}
+                            // What is being asked for one node is never given for another.
+                            key={node.id}
+                        />
+                    ) : null}
                     {props.spend ? (
                         <QuestSpendSummary
                             defaultOpen={props.spendOpen === true}

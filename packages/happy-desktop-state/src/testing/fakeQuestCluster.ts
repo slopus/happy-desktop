@@ -75,6 +75,12 @@ export interface FakeQuestSeed {
     readonly workflows?: readonly string[];
     /** The titles of the artifacts that tasks hold, by their agents. */
     readonly taskArtifacts?: Readonly<Record<string, string>>;
+    /** The agent tasks in a quest, by it, each as `workers` name them. */
+    readonly members?: Readonly<Record<string, readonly Json[]>>;
+    /** Who may prove what to outside services: by `agentId` and `nodeId`, the oldest first. */
+    readonly grants?: readonly Json[];
+    /** This server issues no tokens, so it has no grants. */
+    readonly tokensOff?: true;
 }
 
 export interface FakeQuestCluster {
@@ -208,6 +214,7 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
     const nodes = new Map<string, FakeQuestNode>();
     const feed: Json[] = [...(seed.feed ?? [])];
     let artifacts: Json[] = [...(seed.artifacts ?? [])];
+    let grants: Json[] = [...(seed.grants ?? [])];
     /** Agents whose tasks are another's alone. */
     const hiddenTasks = new Set<string>();
     const taskAgentOf = (artifact: Json): string | undefined => {
@@ -645,6 +652,70 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
         };
     };
 
+    /** Those that pass, as the server lists them: one with no agent counts one that is hidden. */
+    const grantsWire = (which: (grant: Json) => boolean): Json[] => {
+        const some = grants.filter(which);
+        const hiddenOnes = some.filter((grant) => grant.agentId === undefined).length;
+        return [
+            ...some.flatMap(({ agentId, nodeId, by, at, reason }) =>
+                agentId === undefined
+                    ? []
+                    : [
+                          {
+                              agent: {
+                                  running: false,
+                                  taskId: agentId,
+                                  title: agentId,
+                                  ...Object.values(seed.members ?? {})
+                                      .flat()
+                                      .find((one) => one.agentId === agentId),
+                                  agentId,
+                                  note: null,
+                                  since: at,
+                              },
+                              node: nameOf(String(nodeId)),
+                              by: by ?? me,
+                              at,
+                              reason: reason ?? null,
+                          },
+                      ],
+            ),
+            ...(hiddenOnes === 0 ? [] : [{ hidden: hiddenOnes }]),
+        ];
+    };
+    const grantRoute = (method: string, questId: string, parts: string[], body: Json): Json => {
+        const quest = nodeGet(questId);
+        if (parts.length === 0)
+            return { grants: grantsWire(({ nodeId }) => within(questId).has(String(nodeId))) };
+        const [agentId = "", nodeId = ""] = parts;
+        const node = nodeGet(nodeId);
+        if (quest.ownerUserId !== seed.viewerId)
+            return refuse(
+                403,
+                "Only the quest's owner, in person, and the quest's own agent give and take back grants.",
+            );
+        const own = (grant: Json) => grant.agentId === agentId && grant.nodeId === nodeId;
+        const known = grants.find(own);
+        const said = (action: string, reason: unknown): void => {
+            const [entry] = grantsWire(own);
+            feedPut({
+                nodeId,
+                kind: "grant",
+                grant: { agent: entry?.agent, action, cause: null, reason: reason ?? null },
+            });
+        };
+        if (method === "DELETE") {
+            if (known) said("taken_back", known.reason);
+            grants = grants.filter((grant) => !own(grant));
+        } else if (!known) {
+            if (node.archived) refuse(409, `\`${nodeId}\` is archived.`, "conflict");
+            grants = [...grants, { agentId, nodeId, at: now(), reason: body.reason ?? null }];
+            said("given", body.reason);
+        }
+        changed(node, ["members", "feed"]);
+        return method === "DELETE" ? {} : { grant: grantsWire(own)[0] };
+    };
+
     /* ---- Requests ----------------------------------------------------------- */
 
     const page = (list: readonly Json[], query: URLSearchParams) => {
@@ -725,6 +796,10 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
                         ...(node.kind === "quest" ? [] : [nameOf(node.questId)]),
                         ...(node.missionId === null ? [] : [nameOf(node.missionId)]),
                     ],
+                    grants: grantsWire(({ nodeId }) => nodeId === node.id),
+                    canGrant:
+                        seed.tokensOff !== true &&
+                        nodes.get(node.questId)?.ownerUserId === seed.viewerId,
                     documentId: node.id,
                     workflowDocumentId: workflows.has(node.id) ? `${node.id}:workflow` : null,
                     view: viewResolve(node.id),
@@ -996,6 +1071,10 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
             };
         }
         if (parts[1] === "quests" && parts[3] === "spend") return { spend: seed.spend ?? {} };
+        if (parts[1] === "quests" && parts[3] === "members")
+            return { members: seed.members?.[nodeGet(parts[2] ?? "").id] ?? [], next: null };
+        if (parts[1] === "quests" && parts[3] === "grants")
+            return grantRoute(method, parts[2] ?? "", parts.slice(4), body);
         if (parts[1] === "quests" && parts[3] === "missions") {
             const quest = nodeGet(parts[2] ?? "");
             const mission = nodePut(
@@ -1086,9 +1165,9 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
     };
     const sync: HappyAgentSync = {
         health: () =>
-            ({ capabilities: { questMissions: true } }) as unknown as ReturnType<
-                HappyAgentSync["health"]
-            >,
+            ({
+                capabilities: { questMissions: true, questGrants: seed.tokensOff !== true },
+            }) as unknown as ReturnType<HappyAgentSync["health"]>,
         async *follow({ signal }) {
             const queue: HappyAgentSyncInput[] = [
                 { kind: "bootstrap" } as unknown as HappyAgentSyncInput,

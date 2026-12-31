@@ -52,6 +52,7 @@ import {
     type MessageHandbookPages,
     type QuestArtifactPick,
     type QuestEntityPick,
+    type QuestGrantPick,
     type QuestHost,
     type QuestPredicatePick,
 } from "happy-desktop-ui";
@@ -378,6 +379,67 @@ function ArtifactPicker(props: { window: QuestWindow; pick: QuestArtifactPick })
     );
 }
 
+/**
+ * Whom a quest's owner may let prove it to outside services: the tasks in it,
+ * and the direct subtasks of its agent, which are no members. The quest's own
+ * agent always can, and what is below any of these is covered with it. The
+ * quest itself is proved by its agent's subtasks without being let to.
+ */
+function GrantAgentPicker(props: {
+    window: QuestWindow;
+    node: QuestNodeName & { readonly questId: string };
+    pick: QuestGrantPick;
+}) {
+    const { node, pick, window } = props;
+    const { questId } = node;
+    const { workspace } = window.session;
+    const { error, members } = useStore(window.missions.members(questId));
+    const listGet = () => workspace.get().list;
+    // Subscribed to by this, the workspace holds every task the reader may read.
+    const list = useSyncExternalStore(
+        workspace.taskDirectory?.subscribe ?? workspace.subscribe,
+        listGet,
+        listGet,
+    );
+    const words = t().quests.grants;
+    const quest = [...list.tasks, ...list.taskDirectory].find(
+        (task) => task.conversation.id === questId,
+    );
+    const offers = new Map(
+        [
+            ...(members ?? []).map(({ agentId, title }) => ({ agentId, title, subtask: false })),
+            ...((node.kind === "quest" ? undefined : quest?.subtasks) ?? []).map(
+                ({ conversation }) => ({
+                    agentId: conversation.id,
+                    title: conversation.title,
+                    subtask: true,
+                }),
+            ),
+        ]
+            .filter(({ agentId }) => agentId !== questId && !pick.taken.includes(agentId))
+            .map((one) => [one.agentId, one]),
+    );
+    return (
+        <QuestFindList
+            {...(error ? { error: error.message } : {})}
+            items={[...offers.values()].map(({ agentId, subtask, title }) => ({
+                id: agentId,
+                label: title.trim() || t().quests.workers.agent,
+                icon: "agents",
+                ...(subtask ? { detail: words.subtask } : {}),
+            }))}
+            label={words.agents}
+            loading={members === null}
+            noneLabel={words.noAgents}
+            onChoose={({ id }) => {
+                const agent = offers.get(id);
+                if (agent) pick.onPick({ agentId: agent.agentId, title: agent.title });
+            }}
+            placeholder={words.find}
+        />
+    );
+}
+
 /** Memory's records, for a field that links to one or several. */
 function EntityPicker(props: { graph: HappyAgentMemoryGraphStore; pick: QuestEntityPick }) {
     const { pick } = props;
@@ -594,6 +656,14 @@ function Overview(props: PartProps) {
         spend.get,
         spend.get,
     );
+    const grants = missions.grants(node.questId);
+    // A server without grants says none of a node, and is then asked for none.
+    const granting = detail.grants !== null;
+    const granted = useSyncExternalStore(
+        granting ? grants.subscribe : SUBSCRIBE_NONE,
+        grants.get,
+        grants.get,
+    );
     const { entityPicker } = pickersOf(window);
     return (
         <QuestOverview
@@ -604,6 +674,19 @@ function Overview(props: PartProps) {
                 )
             }
             {...(entityPicker ? { entityPicker } : {})}
+            {...(granting
+                ? {
+                      grants: {
+                          snapshot: granted,
+                          actions: grants,
+                          agentPicker: (pick: QuestGrantPick) => (
+                              <GrantAgentPicker pick={pick} node={node} window={window} />
+                          ),
+                          onNodeOpen: ({ id }: QuestNodeName) =>
+                              window.onPlaceShow(nodeName(node.questId, id)),
+                      },
+                  }
+                : {})}
             host={props.host}
             onChange={(change) => missions.node(node.id).nodeChange(change)}
             onNeedsOpen={() => props.onSectionChange("board")}

@@ -194,6 +194,67 @@ export default translation<"fr", typeof en>()({
         hide: "Masquer le détail",
         unreadable: "Impossible de lire les dépenses.",
     },
+    grants: {
+        title: "Peuvent le prouver à des services externes",
+        note: select("kind", {
+            quest: "L'agent de la quête et tous ceux sous lui le peuvent toujours. Les agents qui peuvent prouver un élément de la quête aussi.",
+            mission:
+                "L'agent de la quête le peut toujours. Les agents qui peuvent prouver une tâche de cette mission aussi.",
+            task: "L'agent de la quête le peut toujours.",
+        }),
+        unreadable: "Impossible de lire qui peut le prouver.",
+        give: "Autoriser un agent à le prouver",
+        agents: "Agents de cette quête",
+        find: "Trouver un agent",
+        noAgents:
+            "Aucun autre agent dans cette quête. Une tâche d'agent doit d'abord la rejoindre.",
+        subtask: "Sous-tâche",
+        ask: select("kind", {
+            quest: "Autoriser cet agent à prouver la quête ?",
+            mission: "Autoriser cet agent à prouver la mission ?",
+            task: "Autoriser cet agent à prouver la tâche ?",
+        }),
+        agent: "Agent",
+        kind: select("kind", { quest: "Quête", mission: "Mission", task: "Tâche" }),
+        warning:
+            "Les services externes qui font confiance à cette quête, mission ou tâche de mission feront alors confiance à cet agent et à tout ce qui est sous lui. Pour une mission ou une tâche de mission, cela inclut ce qui est au-dessus : sa quête et, pour une tâche, sa mission. Faire confiance à une quête, c'est faire confiance, à travers son agent, à tous ceux qui peuvent y écrire.",
+        reason: "Raison (facultatif)",
+        allow: "Autoriser",
+        takeBack: "Retirer",
+        takeBackFrom: "Retirer l'autorisation de {name}",
+        tokens: "Les jetons qu'il possède déjà restent valides jusqu'à cinq minutes. L'accès qu'un service externe a déjà accordé en échange dure aussi longtemps que ce service le permet.",
+        hiddenAsk:
+            "Pour retirer l'autorisation d'un agent que vous ne pouvez pas voir, demandez-le à l'agent de cette quête.",
+        by: "Autorisé par {name}",
+        changing: select("kind", { give: "Autorisation en cours", take: "Retrait en cours" }),
+        refused: select("kind", { give: "Non autorisé. {reason}", take: "Non retiré. {reason}" }),
+        unconfirmed: select("kind", {
+            give: "Non confirmé. Le serveur n'a pas répondu : l'agent est peut-être déjà autorisé.",
+            take: "Non confirmé. Le serveur n'a pas répondu : l'autorisation est peut-être déjà retirée.",
+        }),
+        hidden: plural({
+            one: "{count} agent que vous ne pouvez pas voir",
+            many: "{count} pour des agents que vous ne pouvez pas voir",
+            other: "{count} pour des agents que vous ne pouvez pas voir",
+        }),
+        showAll: "Tout afficher ({count})",
+        showFewer: "Afficher moins",
+        rule: "Copier pour une règle de confiance",
+        ruleAbout:
+            "Un service externe compare ce texte au sujet du jeton de l'agent. Copiez-le tel quel.",
+        recommended: "Recommandé",
+        alone: select("kind", {
+            quest: "Cette quête",
+            mission: "Cette mission seule",
+            task: "Cette tâche seule",
+        }),
+        whole: select("kind", {
+            mission: "Cette mission avec sa quête",
+            task: "Cette tâche avec sa mission et sa quête",
+        }),
+        moves: "Il change si la tâche passe dans une autre mission. Les agents autorisés à prouver la tâche ne le sont alors plus.",
+        copy: "Copier {text}",
+    },
     feed: {
         placeholder: "Publier une nouvelle",
         post: "Publier",
@@ -232,6 +293,19 @@ export default translation<"fr", typeof en>()({
         changed: "{label} : {from} → {to}",
         set: "{label} : {to}",
         cleared: "{label} : effacé",
+        grantGiven: "peut désormais le prouver à des services externes",
+        grantEnded: "ne peut plus le prouver à des services externes",
+        grantTakenBackBy: "Retiré par {name}",
+        grantCause: select("cause", {
+            left: "Cet agent n'est plus dans la quête.",
+            archived:
+                "L'autorisation a pris fin quand l'agent, ou ce qu'il pouvait prouver, a été archivé.",
+            moved: "L'autorisation a pris fin quand la tâche a changé de mission.",
+            owner_changed:
+                "L'autorisation a pris fin car la personne qui l'avait donnée n'est plus propriétaire de la quête.",
+        }),
+        grantReason: "Raison : {reason}",
+        grantReasonThen: "C'était autorisé pour : {reason}",
     },
     artifacts: {
         empty: "Pas encore d’artefacts",

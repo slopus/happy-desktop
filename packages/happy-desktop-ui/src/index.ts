@@ -1451,6 +1451,11 @@ export {
 } from "./pages/quests/QuestFeed";
 export { type QuestEntityPick } from "./pages/quests/QuestFields";
 export { QuestFindList, type QuestFindItem } from "./pages/quests/QuestFindList";
+export type {
+    QuestGrantPick,
+    QuestGrantsActions,
+    QuestGrantsView,
+} from "./pages/quests/QuestGrants";
 export {
     QuestNodeModal,
     type QuestNodeActs,

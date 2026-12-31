@@ -10,6 +10,12 @@ import { questArtifactsStoreCreate, type QuestArtifactsStore } from "./questArti
 import { questBoardStoreCreate, type QuestBoardStore } from "./questBoardStore.js";
 import { questEditsCreate } from "./questEdits.js";
 import { questFeedStoreCreate, type QuestFeedStore } from "./questFeedStore.js";
+import {
+    questGrantsStoreCreate,
+    questMembersStoreCreate,
+    type QuestGrantsStore,
+    type QuestMembersStore,
+} from "./questGrantsStore.js";
 import { questNodeStoreCreate, type QuestNodeStore } from "./questNodeStore.js";
 import { questPostStoreCreate, type QuestPostStore } from "./questPostStore.js";
 import { questSpendStoreCreate, type QuestSpendStore } from "./questSpendStore.js";
@@ -52,6 +58,10 @@ export interface HappyAgentQuestMissions {
     board(nodeId: string): QuestBoardStore;
     post(postId: string): QuestPostStore;
     spend(questId: string): QuestSpendStore;
+    /** Which agents may prove a quest, or something in it, to outside services. */
+    grants(questId: string): QuestGrantsStore;
+    /** The agent tasks in a quest. */
+    members(questId: string): QuestMembersStore;
     /** One layer of how quests are shown; the team's for `null`. */
     view(nodeId: string | null): QuestViewStore;
     /** Which part of each node the quest window shows, while it is open. */
@@ -243,6 +253,26 @@ export function happyAgentQuestMissionsCreate(deps: {
                     access,
                     questId: () => edits.idOf(questId),
                     timeZone: () => new Intl.DateTimeFormat().resolvedOptions().timeZone,
+                }),
+            ),
+        grants: (questId) =>
+            storeOf(`grants:${questId}`, () =>
+                questGrantsStoreCreate({
+                    request,
+                    sync,
+                    access,
+                    idCreate,
+                    idOf: edits.idOf,
+                    questId: () => edits.idOf(questId),
+                }),
+            ),
+        members: (questId) =>
+            storeOf(`members:${questId}`, () =>
+                questMembersStoreCreate({
+                    request,
+                    sync,
+                    access,
+                    questId: () => edits.idOf(questId),
                 }),
             ),
         view: (nodeId) =>
