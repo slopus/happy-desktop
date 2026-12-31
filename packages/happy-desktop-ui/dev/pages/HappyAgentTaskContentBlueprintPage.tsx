@@ -319,11 +319,7 @@ export function HappyAgentTaskContentBlueprintPage() {
                     gone={t().quests.modal.goneTitle}
                     title="Website relaunch"
                 >
-                    <EmptyState
-                        description={t().quests.modal.goneDescription}
-                        icon="folder"
-                        title={t().quests.modal.goneTitle}
-                    />
+                    <EmptyState icon="folder" title={t().quests.modal.goneDescription} />
                 </HappyAgentTaskContentPage>
             </FullScreenSpecimen>
         </ComponentPage>

@@ -174,11 +174,8 @@ export function QuestNodeState(props: {
     return (
         <div className="happy-quest-modal__state">
             {phase === "gone" ? (
-                <EmptyState
-                    description={t().quests.modal.goneDescription}
-                    icon="folder"
-                    title={t().quests.modal.goneTitle}
-                />
+                // The header over it says that it is gone.
+                <EmptyState icon="folder" title={t().quests.modal.goneDescription} />
             ) : error ? (
                 <EmptyState
                     action={{ label: t().common.action.tryAgain, onClick: props.onRetry }}
