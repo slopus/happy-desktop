@@ -313,6 +313,7 @@ export function HappyCloudTunnelProvidersFlowPage() {
                     ...endpoints,
                     endpointAdd: {
                         tunnelId: "t1",
+                        owner: "me",
                         name: "Ollama",
                         address: "http://127.0.0.1:11434/v1",
                         key: "",
@@ -329,6 +330,7 @@ export function HappyCloudTunnelProvidersFlowPage() {
                     ...endpoints,
                     endpointAdd: {
                         tunnelId: "t1",
+                        owner: "me",
                         name: "vLLM",
                         address: "http://10.0.0.5:8000",
                         key: "short-key",

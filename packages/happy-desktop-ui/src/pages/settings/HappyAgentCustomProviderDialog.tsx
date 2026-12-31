@@ -632,7 +632,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
               onClose: props.onClose,
           })
         : tunnelled && endpoints
-          ? happyAgentTunnelEndpointStep(endpoints, !personal, (choice) =>
+          ? happyAgentTunnelEndpointStep(endpoints, (choice) =>
                 // A path typed with the address is the API's; without one the usual stays.
                 endpointPick(choice.secretId, choice.path || draft.path),
             )

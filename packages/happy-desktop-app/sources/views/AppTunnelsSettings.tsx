@@ -157,7 +157,8 @@ export function appTunnelEndpoints(
     /** Whose a new endpoint is: the provider's own scope. */
     owner: HappyAgentClusterSecretOwner,
 ): HappyAgentTunnelEndpoints {
-    const add = snapshot.modelRouteAdd;
+    // One opened for the other owner is not this dialog's to show.
+    const add = snapshot.modelRouteAdd?.owner === owner ? snapshot.modelRouteAdd : undefined;
     const tunnelAdd = snapshot.tunnelAdd;
     return {
         loading: snapshot.loading,
@@ -170,6 +171,7 @@ export function appTunnelEndpoints(
             ? {
                   endpointAdd: {
                       tunnelId: add.tunnelId,
+                      owner: add.owner,
                       ...add.draft,
                       creating: add.step === "creating",
                       ...(add.step === "failed" ? { error: add.error.message } : {}),
@@ -192,7 +194,7 @@ export function appTunnelEndpoints(
         onEndpointNameChange: (value) => store.modelRouteAddNameUpdate(value),
         onEndpointAddressChange: (value) => store.modelRouteAddAddressUpdate(value),
         onEndpointKeyChange: (value) => store.modelRouteAddKeyUpdate(value),
-        onEndpointCreate: () => store.modelRouteCreate(),
+        onEndpointCreate: () => store.modelRouteCreate(owner),
         onTunnelAdd: () => store.tunnelAddOpen(),
         onTunnelAddClose: () => store.tunnelAddClose(),
         onTunnelNameChange: (value) => store.tunnelAddNameUpdate(value),

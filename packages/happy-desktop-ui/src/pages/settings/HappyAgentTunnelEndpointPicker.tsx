@@ -26,6 +26,8 @@ export interface HappyAgentTunnelEndpointChoice {
 /** A new endpoint as typed, while its step is open. */
 export interface HappyAgentTunnelEndpointAddView {
     readonly tunnelId: string;
+    /** Who may use it once it is made: its maker alone, or the team. */
+    readonly owner: "me" | "team";
     readonly name: string;
     readonly address: string;
     readonly key: string;
@@ -341,7 +343,6 @@ function addressUnclear(tunnel: HappyAgentTunnelRow | undefined, address: string
  */
 export function happyAgentTunnelEndpointStep(
     endpoints: HappyAgentTunnelEndpoints,
-    team: boolean,
     onCreated: (choice: HappyAgentTunnelEndpointChoice) => void,
 ): HappyAgentTunnelEndpointStep | undefined {
     const words = t().settingsGeneral.tunnelEndpoint;
@@ -407,7 +408,7 @@ export function happyAgentTunnelEndpointStep(
                         value={endpointAdd.key}
                     />
                     <span className="happy-agent-tunnel-picker__note">
-                        {team ? words.ownerTeam : words.ownerMe}
+                        {endpointAdd.owner === "team" ? words.ownerTeam : words.ownerMe}
                     </span>
                     {/* Last, so it moves no field as the address is typed. */}
                     {tunnel && addressUnclear(tunnel, endpointAdd.address) ? (

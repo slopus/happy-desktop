@@ -4356,6 +4356,12 @@ export function AppCustomProviderDialog(props: {
 }) {
     const { snapshot: providers, store: providersStore } = props;
     const editor = providers.customProviderEditor;
+    // Tells the store the dialog is on screen: it forgets what is typed once this goes.
+    useSyncExternalStore(
+        providersStore.customProviderEditorSubscribe,
+        providersStore.get,
+        providersStore.get,
+    );
     // Read, and followed through their events, only while the dialog can show them.
     const tunnelsStore =
         editor && (providers.tunnelProviders || editor.definition?.tunnelRoute)
@@ -4386,11 +4392,7 @@ export function AppCustomProviderDialog(props: {
             onModelsClear={() => providersStore.customProviderModelsClear()}
             onTest={() => providersStore.customProviderTest()}
             onTestClose={() => providersStore.customProviderTestClose()}
-            onClose={() => {
-                tunnelsStore?.modelRouteAddClose();
-                tunnelsStore?.tunnelAddClose();
-                providersStore.customProviderEditorClose();
-            }}
+            onClose={() => providersStore.customProviderEditorClose()}
             onModelsLoad={(baseUrl, apiKey) =>
                 providersStore.customProviderModelsLoad(baseUrl, apiKey)
             }

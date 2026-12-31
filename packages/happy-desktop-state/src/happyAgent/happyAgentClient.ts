@@ -2518,6 +2518,8 @@ export function happyAgentWorkspaceClientCreate(
                 client: deps.client,
                 catalogChanged: (catalog) => models.catalogChanged(catalog),
                 ...(deps.providerCredentials ? { credentials: deps.providerCredentials } : {}),
+                // An endpoint or a tunnel being added from its dialog goes with it.
+                customProviderEditorClosed: () => tunnelsStore?.providerFormsClose(),
             });
             return providersStore;
         },

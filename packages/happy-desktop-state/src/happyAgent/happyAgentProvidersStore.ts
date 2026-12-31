@@ -160,6 +160,11 @@ export interface HappyAgentProvidersStore {
     customProviderEditOpen(providerId: string): void;
     customProviderEditorClose(): void;
     /**
+     * Subscribes the dialog itself, for as long as it is on screen. As the last
+     * one goes away, however it does, what it held is forgotten.
+     */
+    customProviderEditorSubscribe(listener: () => void): () => void;
+    /**
      * Creates or replaces the provider. The dialog closes once the server
      * accepts; one that goes through a tunnel stays open on its test.
      */
@@ -193,6 +198,8 @@ export interface HappyAgentProvidersStoreDeps {
     readonly catalogChanged?: (catalog: HappyAgentModelCatalog) => void;
     /** Happy Cloud's team key routes; absent on a Happy Agent, which keeps none. */
     readonly credentials?: HappyAgentProviderCredentialsApi;
+    /** The custom provider dialog closed, in whatever way. */
+    readonly customProviderEditorClosed?: () => void;
 }
 
 const EMPTY: HappyAgentProvidersSnapshot = {
@@ -219,6 +226,10 @@ export function happyAgentProvidersStoreCreate(
     deps: HappyAgentProvidersStoreDeps,
 ): HappyAgentProvidersStore {
     const store = createStore<HappyAgentProvidersSnapshot>()(() => EMPTY);
+    store.subscribe((next, previous) => {
+        if (previous.customProviderEditor && !next.customProviderEditor)
+            deps.customProviderEditorClosed?.();
+    });
     const listeners = new Set<() => void>();
     /** Providers whose requested change the daemon has not answered yet. */
     const saving = new Set<string>();
@@ -458,6 +469,25 @@ export function happyAgentProvidersStoreCreate(
     };
     const customCheckAttempts = new Map<string, number>();
 
+    /** Dialogs on screen. */
+    let editorsShown = 0;
+    /** Counts the dialog's openings, so an answer to an earlier one leaves a later one alone. */
+    let editorOpening = 0;
+    /** Closes the dialog, with everything typed into it. */
+    const editorDrop = (): void => {
+        modelsAttempt += 1;
+        editorOpening += 1;
+        const { customProviderEditor: _closed, ...rest } = store.getState();
+        store.setState(rest, true);
+    };
+    /** `editorUpdate` for as long as the dialog open now is. */
+    const editorHere = (): typeof editorUpdate => {
+        const opening = editorOpening;
+        return (providerId, next) => {
+            if (opening === editorOpening) editorUpdate(providerId, next);
+        };
+    };
+
     /** Replaces the open dialog's state, unless it has closed or moved to another provider. */
     const editorUpdate = (
         providerId: string | undefined,
@@ -489,6 +519,7 @@ export function happyAgentProvidersStoreCreate(
         scope: HappyAgentCloudScope,
         providerId: string,
         conflict: UserError,
+        editorUpdate = editorHere(),
     ): void => {
         void api.customProviderRead(scope, providerId).then(
             (definition) =>
@@ -513,6 +544,7 @@ export function happyAgentProvidersStoreCreate(
         api: HappyAgentProviderCredentialsApi,
         scope: HappyAgentCloudScope,
         providerId: string,
+        editorUpdate = editorHere(),
     ): void => {
         const testing: HappyAgentCustomProviderTest = { status: "testing" };
         editorUpdate(providerId, (editor) => editorClean(editor, { test: testing }));
@@ -657,6 +689,7 @@ export function happyAgentProvidersStoreCreate(
             )
                 return;
             modelsAttempt += 1;
+            editorOpening += 1;
             store.setState(
                 {
                     customProviderEditor: {
@@ -689,6 +722,8 @@ export function happyAgentProvidersStoreCreate(
             )
                 return;
             modelsAttempt += 1;
+            editorOpening += 1;
+            const editorUpdate = editorHere();
             store.setState(
                 {
                     customProviderEditor: {
@@ -726,9 +761,22 @@ export function happyAgentProvidersStoreCreate(
         customProviderEditorClose() {
             const editor = store.getState().customProviderEditor;
             if (disposed || !editor || editor.saving || editor.removing) return;
-            modelsAttempt += 1;
-            const { customProviderEditor: _closed, ...rest } = store.getState();
-            store.setState(rest, true);
+            editorDrop();
+        },
+        customProviderEditorSubscribe(listener) {
+            if (disposed) return () => undefined;
+            editorsShown += 1;
+            const unsubscribe = store.subscribe(listener);
+            let released = false;
+            return () => {
+                if (released) return;
+                released = true;
+                unsubscribe();
+                editorsShown -= 1;
+                // A save still out goes on; its answer finds no dialog to show it.
+                if (!disposed && editorsShown === 0 && store.getState().customProviderEditor)
+                    editorDrop();
+            };
         },
         customProviderSave(providerId, input) {
             const api = deps.credentials;
@@ -748,9 +796,10 @@ export function happyAgentProvidersStoreCreate(
                 return;
             const id = editor.providerId ?? editor.privateId ?? providerId;
             const key = editor.providerId;
+            const editorUpdate = editorHere();
             editorUpdate(key, (current) => editorClean(current, { saving: true }));
             if (key !== undefined && editor.conflict) {
-                editorConflictRead(api, editor.scope, key, editor.conflict);
+                editorConflictRead(api, editor.scope, key, editor.conflict, editorUpdate);
                 return;
             }
             void api.customProviderSave(editor.scope, id, input).then(
@@ -765,13 +814,13 @@ export function happyAgentProvidersStoreCreate(
                     );
                     if (disposed) return;
                     reread();
-                    if (tested) editorTest(api, editor.scope, id);
+                    if (tested) editorTest(api, editor.scope, id, editorUpdate);
                     else customProviderCheck(api, editor.scope, id);
                 },
                 (error: unknown) => {
                     const refused = happyAgentUserError(error);
                     if (key !== undefined && refused.code === "conflict")
-                        editorConflictRead(api, editor.scope, key, refused);
+                        editorConflictRead(api, editor.scope, key, refused, editorUpdate);
                     else
                         editorUpdate(key, (current) => ({
                             ...current,
@@ -786,6 +835,7 @@ export function happyAgentProvidersStoreCreate(
             const editor = store.getState().customProviderEditor;
             if (disposed || !api || editor?.providerId !== providerId) return;
             if (editor.saving || editor.removing || !allowed(editor.scope)) return;
+            const editorUpdate = editorHere();
             editorUpdate(providerId, (current) => editorClean(current, { removing: true }));
             void api.customProviderRemove(editor.scope, providerId).then(
                 () => {
@@ -867,6 +917,7 @@ export const happyAgentProvidersStoreNoop: HappyAgentProvidersStore = {
     customProviderCreateOpen: () => undefined,
     customProviderEditOpen: () => undefined,
     customProviderEditorClose: () => undefined,
+    customProviderEditorSubscribe: () => () => undefined,
     customProviderSave: () => undefined,
     customProviderRemove: () => undefined,
     customProviderModelsLoad: () => undefined,

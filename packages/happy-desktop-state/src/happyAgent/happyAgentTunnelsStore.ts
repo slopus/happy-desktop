@@ -297,9 +297,17 @@ export interface HappyAgentTunnelsStore {
     /**
      * Creates the open endpoint, and answers with it and the path typed with
      * its address, empty when none was; undefined when it was refused, which
-     * `modelRouteAdd` then says.
+     * `modelRouteAdd` then says. `owner` is whose the dialog asking is: a form
+     * opened for the other makes nothing and is closed.
      */
-    modelRouteCreate(): Promise<{ readonly secretId: string; readonly path: string } | undefined>;
+    modelRouteCreate(
+        owner: HappyAgentClusterSecretOwner,
+    ): Promise<{ readonly secretId: string; readonly path: string } | undefined>;
+    /**
+     * Forgets what is typed to add an endpoint or a tunnel, as the provider
+     * dialog they were opened from goes away; an answer still out is dropped.
+     */
+    providerFormsClose(): void;
     /**
      * Lets models use a route, or no longer, keeping its other uses. Answers
      * whether it went through; `routeModelsChange` says why not.
@@ -842,7 +850,16 @@ export function happyAgentTunnelsStoreCreate(deps: {
                 released = true;
                 unsubscribe();
                 listeners.delete(listener);
-                if (listeners.size === 0) followStop();
+                if (listeners.size !== 0) return;
+                followStop();
+                // What was typed, keys among it, goes with the last page showing it.
+                const {
+                    tunnelAdd: _tunnel,
+                    routeAdd: _route,
+                    modelRouteAdd: _modelRoute,
+                    ...rest
+                } = store.getState();
+                store.setState(rest, true);
             };
         },
         tunnelAddOpen() {
@@ -1228,9 +1245,18 @@ export function happyAgentTunnelsStoreCreate(deps: {
         modelRouteAddKeyUpdate(value) {
             modelRouteDraftUpdate({ key: value });
         },
-        async modelRouteCreate() {
+        providerFormsClose() {
+            if (disposed) return;
+            const { tunnelAdd: _tunnel, modelRouteAdd: _route, ...rest } = store.getState();
+            if (_tunnel || _route) store.setState(rest, true);
+        },
+        async modelRouteCreate(asking) {
             const add = store.getState().modelRouteAdd;
             if (disposed || !add || add.step === "creating") return undefined;
+            if (add.owner !== asking) {
+                forget("modelRouteAdd");
+                return undefined;
+            }
             const { tunnelId, owner, draft, mutationId } = add;
             const open = { tunnelId, owner, draft, mutationId };
             const request = modelRouteRequest(add);
@@ -1369,6 +1395,7 @@ export const happyAgentTunnelsStoreNoop: HappyAgentTunnelsStore = {
     modelRouteAddAddressUpdate: () => undefined,
     modelRouteAddKeyUpdate: () => undefined,
     modelRouteCreate: () => Promise.resolve(undefined),
+    providerFormsClose: () => undefined,
     routeModelsUpdate: () => Promise.resolve(false),
     [Symbol.dispose]: () => undefined,
 };
