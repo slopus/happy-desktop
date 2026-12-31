@@ -286,6 +286,7 @@ import {
     happyAgentQuestMissionsCreate,
     type HappyAgentQuestMissions,
 } from "../quests/questMissions.js";
+import { questRequestCreate } from "../quests/questRequest.js";
 import type { QuestFoldsPersistence } from "../quests/questTreeStore.js";
 import { happyAgentLinksStoreCreate, type HappyAgentLinksStore } from "../links/linksStore.js";
 import {
@@ -1587,6 +1588,10 @@ export function happyAgentWorkspaceClientCreate(
     /** Whether the server's config last said that quests are on; undefined until it said so. */
     let questsOn: boolean | undefined;
     let taskArtifacts: TaskArtifactAccess | undefined;
+    let questRequests: ReturnType<typeof questRequestCreate> | undefined;
+    /** The quest routes' requests, none of which waits for good. */
+    const questRequestOf = (request: HappyCloudRequest): HappyCloudRequest =>
+        (questRequests ??= questRequestCreate({ request, sync: deps.connection.sync })).request;
     /**
      * Whether the artifacts of tasks named anywhere on this connection are still the reader's
      * to read. It is there once quests are: their news is what says access may have changed.
@@ -1594,7 +1599,7 @@ export function happyAgentWorkspaceClientCreate(
     const taskArtifactsOf = (request: HappyCloudRequest): TaskArtifactAccess => {
         if (taskArtifacts) return taskArtifacts;
         const access = (taskArtifacts = taskArtifactAccessCreate({
-            request,
+            request: questRequestOf(request),
             sync: deps.connection.sync,
             route: {
                 get() {
@@ -2750,7 +2755,7 @@ export function happyAgentWorkspaceClientCreate(
             if (!request) return undefined;
             questsStore ??= happyAgentQuestsStoreCreate({
                 configFollow,
-                request,
+                request: questRequestOf(request),
                 sync: deps.connection.sync,
                 endpoint: deps.client.endpoint,
             });
@@ -2763,7 +2768,7 @@ export function happyAgentWorkspaceClientCreate(
             if (!happyAgentHealthCapability(deps.connection.sync.health(), "questMissions"))
                 return undefined;
             questMissions ??= happyAgentQuestMissionsCreate({
-                request,
+                request: questRequestOf(request),
                 sync: deps.connection.sync,
                 endpoint: deps.client.endpoint,
                 viewerId: () => deps.connection.team().viewerId ?? null,
@@ -3682,6 +3687,7 @@ export function happyAgentWorkspaceClientCreate(
             taskAccessStop?.();
             activityReturnStop?.();
             taskArtifacts?.[Symbol.dispose]();
+            questRequests?.[Symbol.dispose]();
             linksStore?.[Symbol.dispose]();
             linksStore = undefined;
             taskContents?.store[Symbol.dispose]();

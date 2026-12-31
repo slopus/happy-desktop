@@ -55,7 +55,8 @@ export function questArtifactsStoreCreate(deps: {
     readonly nodeId: string;
     readonly questId: () => string | null;
 }): QuestArtifactsStore {
-    const life = new AbortController();
+    /** Holds the writes on their way; another one once the reader lost what they are about. */
+    let writes = new AbortController();
     const nodePath = (nodeId: string): string =>
         `v0/quest-nodes/${encodeURIComponent(deps.edits.idOf(nodeId))}`;
     const linkPath = (nodeId: string, { artifactId, kind }: QuestArtifactName): string =>
@@ -141,10 +142,11 @@ export function questArtifactsStoreCreate(deps: {
     });
     /** Says why a write was refused, and nothing of an artifact that is not the reader's to read. */
     const refused = async (artifact: QuestArtifactChoice, error: unknown): Promise<void> => {
+        const { signal } = writes;
         const gone = await deps.taskArtifacts
             .check(taskArtifactAgents([artifact]))
             .catch(() => new Set<string>());
-        if (gone.size > 0 || life.signal.aborted) return;
+        if (gone.size > 0 || signal.aborted) return;
         failure = { artifact, error: questRefusal(error) };
         // Its name goes first when it is hidden at the moment.
         deps.taskArtifacts.changed();
@@ -160,6 +162,10 @@ export function questArtifactsStoreCreate(deps: {
             unlinking = [];
             failure = null;
             snapshot = undefined;
+            if (gone) {
+                writes.abort();
+                writes = new AbortController();
+            }
             pages.forget(gone);
         },
     });
@@ -198,7 +204,8 @@ export function questArtifactsStoreCreate(deps: {
             failure = null;
             changed();
             deps.taskArtifacts.changed();
-            void questWrite(life.signal, () =>
+            const { signal } = writes;
+            void questWrite(signal, () =>
                 deps.request("PUT", linkPath(deps.nodeId, artifact), { mutationId }),
             ).then(
                 () => {
@@ -211,7 +218,7 @@ export function questArtifactsStoreCreate(deps: {
                 },
                 (error: unknown) => {
                     const own = linking.find((one) => one.mutationId === mutationId);
-                    if (life.signal.aborted || !own) return;
+                    if (signal.aborted || !own) return;
                     linking = linking.filter((one) => one !== own);
                     changed();
                     void refused(own.artifact, error);
@@ -226,7 +233,8 @@ export function questArtifactsStoreCreate(deps: {
             linking = linking.filter((one) => questArtifactKey(one.artifact) !== key);
             failure = null;
             changed();
-            void questWrite(life.signal, () =>
+            const { signal } = writes;
+            void questWrite(signal, () =>
                 deps.request(
                     "DELETE",
                     `${linkPath(artifact.node.id, artifact)}?mutationId=${encodeURIComponent(mutationId)}`,
@@ -235,11 +243,12 @@ export function questArtifactsStoreCreate(deps: {
                 .then(
                     () => pages.remove(key),
                     (error: unknown) => {
-                        if (unlinking.includes(key)) void refused(artifact, error);
+                        if (!signal.aborted && unlinking.includes(key))
+                            void refused(artifact, error);
                     },
                 )
                 .finally(() => {
-                    if (life.signal.aborted) return;
+                    if (signal.aborted) return;
                     unlinking = unlinking.filter((one) => one !== key);
                     changed();
                 });
@@ -249,7 +258,7 @@ export function questArtifactsStoreCreate(deps: {
             changed();
         },
         [Symbol.dispose]() {
-            life.abort();
+            writes.abort();
             holdStop();
             artifactsStop();
             subscribers.dispose();

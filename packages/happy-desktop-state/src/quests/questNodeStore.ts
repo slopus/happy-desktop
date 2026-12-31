@@ -56,7 +56,8 @@ export function questNodeStoreCreate(deps: {
     const { access, edits } = deps;
     const id = (): string => edits.idOf(deps.nodeId);
     const path = (): string => `v0/quest-nodes/${encodeURIComponent(id())}`;
-    const life = new AbortController();
+    /** Holds the writes on their way; another one once the reader lost what they are about. */
+    let writes = new AbortController();
     /** As the server last answered. */
     let held: QuestNodeDetail | null = null;
     let clock = 0;
@@ -107,6 +108,10 @@ export function questNodeStoreCreate(deps: {
     const forget = (phase: "loading" | "gone"): void => {
         held = null;
         clock += 1;
+        if (phase === "gone") {
+            writes.abort();
+            writes = new AbortController();
+        }
         publish({
             phase,
             detail: null,
@@ -185,16 +190,17 @@ export function questNodeStoreCreate(deps: {
         if (snapshot.workflowChanging) return;
         const mutationId = deps.idCreate();
         publish({ workflowChanging: true, workflowFailure: null });
-        void questWrite(life.signal, () => send(mutationId)).then(
+        const { signal } = writes;
+        void questWrite(signal, () => send(mutationId)).then(
             (workflowDocumentId) => {
-                if (life.signal.aborted) return;
+                if (signal.aborted) return;
                 clock += 1;
                 if (held) held = { ...held, workflowDocumentId };
                 derive({ workflowChanging: false });
                 follow.readSoon();
             },
             (error: unknown) => {
-                if (!life.signal.aborted)
+                if (!signal.aborted)
                     publish({ workflowChanging: false, workflowFailure: questRefusal(error) });
             },
         );
@@ -231,7 +237,7 @@ export function questNodeStoreCreate(deps: {
         workflowFailureDismiss: () => publish({ workflowFailure: null }),
         failureDismiss: (failureId) => edits.failureDismiss(failureId),
         [Symbol.dispose]() {
-            life.abort();
+            writes.abort();
             editsStop();
             holdStop();
             subscribers.dispose();
