@@ -1177,6 +1177,12 @@ export default translation<"es", typeof en>()({
     },
     providerCredentials: {
         noProvider: "El servidor respondió sin proveedor.",
+        providerChanged:
+            "Este proveedor ha cambiado desde que lo abriste, así que no se guardó nada. Lo que escribiste sigue aquí; si guardas ahora, sustituye lo que hay guardado.",
+        providerMoved:
+            "Este proveedor pasó al endpoint {endpoint} del túnel {tunnel} después de que lo abrieras, así que no se guardó nada. Lo que escribiste sigue aquí; si guardas ahora, sustituye ese cambio.",
+        providerMovedUnnamed:
+            "Este proveedor pasó a un endpoint de túnel después de que lo abrieras, así que no se guardó nada. Lo que escribiste sigue aquí; si guardas ahora, sustituye ese cambio.",
         noModelList: "El servidor respondió sin lista de modelos.",
         serverAnswered: "El servidor respondió {status}.",
         noDeviceList: "El servidor respondió sin lista de dispositivos.",

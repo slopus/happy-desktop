@@ -1071,6 +1071,12 @@ export default translation<"zh-Hant", typeof en>()({
     },
     providerCredentials: {
         noProvider: "伺服器未傳回供應商。",
+        providerChanged:
+            "你開啟此供應商後，它已被變更，因此未儲存任何內容。你輸入的內容仍在這裡，現在儲存會取代已儲存的內容。",
+        providerMoved:
+            "你開啟此供應商後，它已改為使用通道 {tunnel} 上的端點 {endpoint}，因此未儲存任何內容。你輸入的內容仍在這裡，現在儲存會取代該變更。",
+        providerMovedUnnamed:
+            "你開啟此供應商後，它已改為使用通道端點，因此未儲存任何內容。你輸入的內容仍在這裡，現在儲存會取代該變更。",
         noModelList: "伺服器未傳回模型清單。",
         serverAnswered: "伺服器傳回了 {status}。",
         noDeviceList: "伺服器未傳回裝置清單。",

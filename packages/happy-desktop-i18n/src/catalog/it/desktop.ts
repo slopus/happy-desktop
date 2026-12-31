@@ -1188,6 +1188,12 @@ export default translation<"it", typeof en>()({
     },
     providerCredentials: {
         noProvider: "Il server ha risposto senza un provider.",
+        providerChanged:
+            "Questo provider è cambiato da quando l’hai aperto, quindi non è stato salvato nulla. Ciò che hai scritto è ancora qui: salvando ora sostituisce ciò che è memorizzato.",
+        providerMoved:
+            "Questo provider è passato all’endpoint {endpoint} del tunnel {tunnel} dopo che l’hai aperto, quindi non è stato salvato nulla. Ciò che hai scritto è ancora qui: salvando ora sostituisce questa modifica.",
+        providerMovedUnnamed:
+            "Questo provider è passato a un endpoint di un tunnel dopo che l’hai aperto, quindi non è stato salvato nulla. Ciò che hai scritto è ancora qui: salvando ora sostituisce questa modifica.",
         noModelList: "Il server ha risposto senza un elenco di modelli.",
         serverAnswered: "Il server ha risposto {status}.",
         noDeviceList: "Il server ha risposto senza un elenco di dispositivi.",

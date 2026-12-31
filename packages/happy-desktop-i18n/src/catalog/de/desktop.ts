@@ -1216,6 +1216,12 @@ export default translation<"de", typeof en>()({
     },
     providerCredentials: {
         noProvider: "Der Server hat ohne Anbieter geantwortet.",
+        providerChanged:
+            "Dieser Anbieter wurde geändert, seit du ihn geöffnet hast, daher wurde nichts gespeichert. Deine Eingaben sind noch hier. Wenn du jetzt speicherst, ersetzen sie den gespeicherten Stand.",
+        providerMoved:
+            "Dieser Anbieter wurde auf den Endpunkt {endpoint} am Tunnel {tunnel} umgestellt, nachdem du ihn geöffnet hast, daher wurde nichts gespeichert. Deine Eingaben sind noch hier. Wenn du jetzt speicherst, ersetzen sie das.",
+        providerMovedUnnamed:
+            "Dieser Anbieter wurde auf einen Tunnel-Endpunkt umgestellt, nachdem du ihn geöffnet hast, daher wurde nichts gespeichert. Deine Eingaben sind noch hier. Wenn du jetzt speicherst, ersetzen sie das.",
         noModelList: "Der Server hat ohne Modellliste geantwortet.",
         serverAnswered: "Der Server hat mit {status} geantwortet.",
         noDeviceList: "Der Server hat ohne Geräteliste geantwortet.",

@@ -1218,6 +1218,12 @@ export default translation<"fr", typeof en>()({
     },
     providerCredentials: {
         noProvider: "Le serveur a répondu sans fournisseur.",
+        providerChanged:
+            "Ce fournisseur a changé depuis que vous l’avez ouvert : rien n’a été enregistré. Votre saisie est toujours là ; si vous enregistrez maintenant, elle remplace ce qui est stocké.",
+        providerMoved:
+            "Ce fournisseur est passé au point de terminaison {endpoint} du tunnel {tunnel} après que vous l’avez ouvert : rien n’a été enregistré. Votre saisie est toujours là ; si vous enregistrez maintenant, elle remplace ce changement.",
+        providerMovedUnnamed:
+            "Ce fournisseur est passé à un point de terminaison de tunnel après que vous l’avez ouvert : rien n’a été enregistré. Votre saisie est toujours là ; si vous enregistrez maintenant, elle remplace ce changement.",
         noModelList: "Le serveur a répondu sans liste de modèles.",
         serverAnswered: "Le serveur a répondu {status}.",
         noDeviceList: "Le serveur a répondu sans liste d’appareils.",

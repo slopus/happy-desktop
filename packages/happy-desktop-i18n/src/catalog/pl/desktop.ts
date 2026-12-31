@@ -1163,6 +1163,12 @@ export default translation<"pl", typeof en>()({
     },
     providerCredentials: {
         noProvider: "Serwer nie zwrócił dostawcy.",
+        providerChanged:
+            "Ten dostawca zmienił się od czasu otwarcia formularza, więc nic nie zapisano. Wpisane dane nadal tu są. Zapisanie teraz zastąpi to, co jest na serwerze.",
+        providerMoved:
+            "Tego dostawcę przeniesiono na punkt końcowy {endpoint} tunelu {tunnel} po otwarciu formularza, więc nic nie zapisano. Wpisane dane nadal tu są. Zapisanie teraz zastąpi tę zmianę.",
+        providerMovedUnnamed:
+            "Tego dostawcę przeniesiono na punkt końcowy tunelu po otwarciu formularza, więc nic nie zapisano. Wpisane dane nadal tu są. Zapisanie teraz zastąpi tę zmianę.",
         noModelList: "Serwer nie zwrócił listy modeli.",
         serverAnswered: "Serwer odpowiedział: {status}.",
         noDeviceList: "Serwer nie zwrócił listy urządzeń.",

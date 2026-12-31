@@ -1,7 +1,7 @@
 import type { HappyAgentCloudScope } from "./happyAgentCloudProviders.js";
 import { createStore } from "zustand/vanilla";
 import type { DaemonConfig, HappyAgentClient } from "happy-desktop-client";
-import type { UserError } from "../types.js";
+import { UserError } from "../types.js";
 import {
     happyAgentCustomProvidersProject,
     happyAgentProviderCredentialsProject,
@@ -221,6 +221,19 @@ const PROVIDERS_POLL_INTERVAL_MS = 4_000;
 function modelNameOf(providerId: string, modelId: string | null): string | null {
     const prefix = `${providerId}/`;
     return modelId?.startsWith(prefix) ? modelId.slice(prefix.length) : modelId;
+}
+
+/** What became of a provider between opening its form and saving it. */
+function providerChangeText(
+    before: HappyAgentCustomProviderDefinition | undefined,
+    now: HappyAgentCustomProviderDefinition,
+): string {
+    const words = t().desktop.providerCredentials;
+    const route = now.tunnelRoute;
+    if (route === null || before?.tunnelRoute) return words.providerChanged;
+    return route.status === "unavailable"
+        ? words.providerMovedUnnamed
+        : words.providerMoved({ endpoint: route.name, tunnel: route.tunnel.name });
 }
 
 export function happyAgentProvidersStoreCreate(
@@ -528,7 +541,12 @@ export function happyAgentProvidersStoreCreate(
                     ...current,
                     definition,
                     saving: false,
-                    error: conflict,
+                    // The server's own words ask to load what is loaded by now.
+                    error: new UserError(
+                        providerChangeText(current.definition, definition),
+                        conflict.code,
+                        conflict,
+                    ),
                 })),
             (error: unknown) =>
                 editorUpdate(providerId, (current) => ({
@@ -822,7 +840,11 @@ export function happyAgentProvidersStoreCreate(
                 },
                 (error: unknown) => {
                     const refused = happyAgentUserError(error);
-                    if (key !== undefined && refused.code === "conflict")
+                    // Without its route, a save says it is not known to go through a tunnel.
+                    if (
+                        key !== undefined &&
+                        (refused.code === "conflict" || refused.code === "tunnel_route_required")
+                    )
                         editorConflictRead(api, editor.scope, key, refused, editorUpdate);
                     else
                         editorUpdate(key, (current) => ({

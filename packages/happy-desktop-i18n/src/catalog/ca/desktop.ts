@@ -1191,6 +1191,12 @@ export default translation<"ca", typeof en>()({
     },
     providerCredentials: {
         noProvider: "El servidor ha respost sense cap proveïdor.",
+        providerChanged:
+            "Aquest proveïdor ha canviat des que l'has obert, així que no s'ha desat res. El que has escrit continua aquí; si deses ara, substitueix el que hi ha desat.",
+        providerMoved:
+            "Aquest proveïdor ha passat al punt d'accés {endpoint} del túnel {tunnel} després que l'obrissis, així que no s'ha desat res. El que has escrit continua aquí; si deses ara, substitueix aquest canvi.",
+        providerMovedUnnamed:
+            "Aquest proveïdor ha passat a un punt d'accés d'un túnel després que l'obrissis, així que no s'ha desat res. El que has escrit continua aquí; si deses ara, substitueix aquest canvi.",
         noModelList: "El servidor ha respost sense cap llista de models.",
         serverAnswered: "El servidor ha respost {status}.",
         noDeviceList: "El servidor ha respost sense cap llista de dispositius.",

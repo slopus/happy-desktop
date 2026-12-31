@@ -1068,6 +1068,12 @@ export default translation<"zh-Hans", typeof en>()({
     },
     providerCredentials: {
         noProvider: "服务器未返回提供商。",
+        providerChanged:
+            "你打开此提供商后，它已被更改，因此未保存任何内容。你输入的内容仍在这里，现在保存会替换已存储的内容。",
+        providerMoved:
+            "你打开此提供商后，它已改为使用隧道 {tunnel} 上的端点 {endpoint}，因此未保存任何内容。你输入的内容仍在这里，现在保存会替换该更改。",
+        providerMovedUnnamed:
+            "你打开此提供商后，它已改为使用隧道端点，因此未保存任何内容。你输入的内容仍在这里，现在保存会替换该更改。",
         noModelList: "服务器未返回模型列表。",
         serverAnswered: "服务器返回了 {status}。",
         noDeviceList: "服务器未返回设备列表。",

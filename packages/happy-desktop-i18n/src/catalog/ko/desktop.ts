@@ -1131,6 +1131,12 @@ export default translation<"ko", typeof en>()({
     },
     providerCredentials: {
         noProvider: "서버가 제공업체 없이 응답했어요.",
+        providerChanged:
+            "이 제공업체를 연 뒤에 내용이 바뀌어서 아무것도 저장하지 않았어요. 입력한 내용은 그대로 있어요. 지금 저장하면 저장된 내용을 대체해요.",
+        providerMoved:
+            "이 제공업체를 연 뒤에 터널 {tunnel}의 엔드포인트 {endpoint}(으)로 옮겨져서 아무것도 저장하지 않았어요. 입력한 내용은 그대로 있어요. 지금 저장하면 그 변경을 대체해요.",
+        providerMovedUnnamed:
+            "이 제공업체를 연 뒤에 터널 엔드포인트로 옮겨져서 아무것도 저장하지 않았어요. 입력한 내용은 그대로 있어요. 지금 저장하면 그 변경을 대체해요.",
         noModelList: "서버가 모델 목록 없이 응답했어요.",
         serverAnswered: "서버 응답: {status}",
         noDeviceList: "서버가 기기 목록 없이 응답했어요.",

@@ -32,15 +32,17 @@ async function serverOpen(options: { readonly empty?: boolean } = {}) {
         stored.set(id, next);
         return next;
     };
+    const server = { versioned: true };
     const answer = (id: string): Response => {
         const provider = stored.get(id);
         if (!provider) return Response.json({}, { status: 404 });
-        const { apiKey, ...rest } = provider;
+        const { apiKey, version, ...rest } = provider;
         const route = rest.tunnelRoute as object | null | undefined;
         return Response.json({
             providerId: id,
             credentials: apiKey || route ? "available" : "missing",
             ...rest,
+            ...(server.versioned ? { version } : {}),
             tunnelRoute: route
                 ? {
                       ...route,
@@ -88,6 +90,8 @@ async function serverOpen(options: { readonly empty?: boolean } = {}) {
                 const current = stored.get(id);
                 if (ifMatch !== null && ifMatch !== `"${current?.version}"`)
                     return refuse("conflict");
+                if (current?.tunnelRoute && !("tunnelRoute" in body))
+                    return refuse("tunnel_route_required");
                 put(id, body);
                 return answer(id);
             },
@@ -96,7 +100,7 @@ async function serverOpen(options: { readonly empty?: boolean } = {}) {
     providers.subscribe(() => undefined);
     await vi.waitFor(() => expect(providers.get().customScopes?.team).toBe(true));
     const editor = () => providers.get().customProviderEditor;
-    return {
+    return Object.assign(server, {
         editor,
         providers,
         put,
@@ -109,7 +113,7 @@ async function serverOpen(options: { readonly empty?: boolean } = {}) {
             });
         },
         saved: () => vi.waitFor(() => expect(editor()?.saving).not.toBe(true)),
-    };
+    });
 }
 
 it("a save from an old version stores nothing, and the next one replaces what was read", async () => {
@@ -123,10 +127,38 @@ it("a save from an old version stores nothing, and the next one replaces what wa
     expect(server.stored.get("acme")?.name).toBe("Theirs");
     expect(server.editor()?.definition?.name).toBe("Theirs");
     expect(server.editor()?.error?.code).toBe("conflict");
+    expect(server.editor()?.error?.message).toContain("changed since you opened it");
 
     // Pressed again, now knowing what is there.
     server.providers.customProviderSave("acme", { ...PUBLIC, name: "Mine" });
     await vi.waitFor(() => expect(server.editor()).toBeUndefined());
     expect(server.writes.map((write) => write.ifMatch)).toEqual(['"v1"', '"v2"']);
     expect(server.stored.get("acme")?.name).toBe("Mine");
+});
+
+it("a provider moved to a tunnel meanwhile is read again, and said to be moved", async () => {
+    for (const versioned of [true, false]) {
+        const server = await serverOpen();
+        // One that says no version is guarded by its route alone.
+        server.versioned = versioned;
+        await server.edit();
+        server.put("acme", {
+            ...PUBLIC,
+            baseUrl: null,
+            tunnelRoute: { secretId: "s1", path: "/v1" },
+        });
+        server.providers.customProviderSave("acme", { ...PUBLIC, name: "Mine" });
+        await server.saved();
+        expect(server.stored.get("acme")?.name).toBe("Acme");
+        expect(server.editor()?.definition?.tunnelRoute?.secretId).toBe("s1");
+        expect(server.editor()?.error?.code).toBe(versioned ? "conflict" : "tunnel_route_required");
+        const message = server.editor()?.error?.message ?? "";
+        expect(message).toContain("moved to the endpoint Ollama on the tunnel Home");
+        expect(message).not.toContain("Load it again");
+
+        // The next press is the person's own move back to a public address.
+        server.providers.customProviderSave("acme", { ...PUBLIC, tunnelRoute: null });
+        await vi.waitFor(() => expect(server.editor()).toBeUndefined());
+        expect(server.stored.get("acme")?.tunnelRoute).toBeNull();
+    }
 });

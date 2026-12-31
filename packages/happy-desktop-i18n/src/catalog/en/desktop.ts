@@ -1122,6 +1122,12 @@ export default source({
     },
     providerCredentials: {
         noProvider: "The server answered with no provider.",
+        providerChanged:
+            "This provider has changed since you opened it, so nothing was saved. What you typed is still here, and saving now replaces what is stored.",
+        providerMoved:
+            "This provider was moved to the endpoint {endpoint} on the tunnel {tunnel} after you opened it, so nothing was saved. What you typed is still here, and saving now replaces that.",
+        providerMovedUnnamed:
+            "This provider was moved to a tunnel endpoint after you opened it, so nothing was saved. What you typed is still here, and saving now replaces that.",
         noModelList: "The server answered with no model list.",
         serverAnswered: "The server answered {status}.",
         noDeviceList: "The server answered with no device list.",

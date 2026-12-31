@@ -1165,6 +1165,12 @@ export default translation<"ja", typeof en>()({
     },
     providerCredentials: {
         noProvider: "サーバーからプロバイダーが返されませんでした。",
+        providerChanged:
+            "このプロバイダは開いた後に変更されたため、何も保存されていません。入力した内容は残っています。今保存すると、保存されている内容を置き換えます。",
+        providerMoved:
+            "このプロバイダは開いた後にトンネル {tunnel} のエンドポイント {endpoint} へ移されたため、何も保存されていません。入力した内容は残っています。今保存すると、その変更を置き換えます。",
+        providerMovedUnnamed:
+            "このプロバイダは開いた後にトンネルのエンドポイントへ移されたため、何も保存されていません。入力した内容は残っています。今保存すると、その変更を置き換えます。",
         noModelList: "サーバーからモデルリストが返されませんでした。",
         serverAnswered: "サーバーの応答：{status}",
         noDeviceList: "サーバーからデバイスリストが返されませんでした。",
