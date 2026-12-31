@@ -425,7 +425,7 @@ export function HappyCloudTunnelProvidersFlowPage() {
                 {...editing}
                 detail="somebody else changed it before it was saved"
                 endpointModels={listed}
-                error="Someone else changed this provider. Open it again to see their changes."
+                error="This provider was changed meanwhile; load it again and retry."
                 number="21"
                 screen="21-edit-conflict"
             />

@@ -403,6 +403,15 @@ function valuesOf(
     };
 }
 
+/**
+ * Brings why a save was refused into view as it appears: Save is pressed from
+ * anywhere in a long form, and the message stands at its top. One function for
+ * every render, so that typing under a message never scrolls back to it.
+ */
+function messageShow(node: HTMLDivElement | null): void {
+    node?.scrollIntoView({ block: "nearest" });
+}
+
 function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps) {
     const [draft, setDraft] = useState<Draft>(() => draftOf(props.values, props.prefill));
     const editing = props.providerId !== undefined;
@@ -444,8 +453,11 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
         const values = valuesOf(draft, props.endpointImages === true, personal);
         const refused = typeof values === "string" ? values : endpointRefused();
         if (refused !== undefined) setDraft({ ...draft, invalid: refused });
-        else if (typeof values !== "string")
+        else if (typeof values !== "string") {
+            // What the form said before would hide why the server refuses this one.
+            if (draft.invalid !== undefined) update({});
             props.onSave({ ...values, providerId: props.providerId ?? values.providerId });
+        }
     };
     /** Why the endpoint picked can't be saved, as far as the list read says. */
     const endpointRefused = (): string | undefined => {
@@ -659,12 +671,14 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                 data-happy-desktop-ui="happy-agent-custom-provider"
             >
                 {message ? (
-                    <Banner
-                        tone="danger"
-                        title={editing ? t().common.state.notSaved : words.notAdded}
-                    >
-                        {message}
-                    </Banner>
+                    <div key={message} ref={messageShow}>
+                        <Banner
+                            tone="danger"
+                            title={editing ? t().common.state.notSaved : words.notAdded}
+                        >
+                            {message}
+                        </Banner>
+                    </div>
                 ) : null}
                 {endpoints ? (
                     <Box className="happy-agent-custom-provider__where">

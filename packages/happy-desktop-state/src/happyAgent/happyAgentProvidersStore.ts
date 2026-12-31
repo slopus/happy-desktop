@@ -51,6 +51,11 @@ export interface HappyAgentCustomProviderEditor {
     readonly removing: boolean;
     /** Why reading, saving, or removing was refused. Cleared by the next attempt. */
     readonly error?: UserError;
+    /**
+     * Why a save was refused because someone else changed the provider, while what
+     * it is now could not be read. Saving reads it first, and stores nothing.
+     */
+    readonly conflict?: UserError;
     /** The models the endpoint listed when last asked; absent until asked. */
     readonly modelList?: HappyAgentCustomProviderModelList;
     /**
@@ -474,6 +479,35 @@ export function happyAgentProvidersStoreCreate(
         return { ...rest, ...change };
     };
 
+    /**
+     * Someone else changed the provider while it was being saved, and nothing was
+     * stored. Reads what it is now and shows it together with why, so that saving
+     * what was typed over it is the person's own next press.
+     */
+    const editorConflictRead = (
+        api: HappyAgentProviderCredentialsApi,
+        scope: HappyAgentCloudScope,
+        providerId: string,
+        conflict: UserError,
+    ): void => {
+        void api.customProviderRead(scope, providerId).then(
+            (definition) =>
+                editorUpdate(providerId, ({ conflict: _read, ...current }) => ({
+                    ...current,
+                    definition,
+                    saving: false,
+                    error: conflict,
+                })),
+            (error: unknown) =>
+                editorUpdate(providerId, (current) => ({
+                    ...current,
+                    conflict,
+                    saving: false,
+                    error: happyAgentUserError(error),
+                })),
+        );
+    };
+
     /** Tests the provider the open dialog has saved, and shows how it goes there. */
     const editorTest = (
         api: HappyAgentProviderCredentialsApi,
@@ -715,6 +749,10 @@ export function happyAgentProvidersStoreCreate(
             const id = editor.providerId ?? editor.privateId ?? providerId;
             const key = editor.providerId;
             editorUpdate(key, (current) => editorClean(current, { saving: true }));
+            if (key !== undefined && editor.conflict) {
+                editorConflictRead(api, editor.scope, key, editor.conflict);
+                return;
+            }
             void api.customProviderSave(editor.scope, id, input).then(
                 (definition) => {
                     const tested = definition.tunnelRoute !== null;
@@ -730,12 +768,17 @@ export function happyAgentProvidersStoreCreate(
                     if (tested) editorTest(api, editor.scope, id);
                     else customProviderCheck(api, editor.scope, id);
                 },
-                (error: unknown) =>
-                    editorUpdate(key, (current) => ({
-                        ...current,
-                        saving: false,
-                        error: happyAgentUserError(error),
-                    })),
+                (error: unknown) => {
+                    const refused = happyAgentUserError(error);
+                    if (key !== undefined && refused.code === "conflict")
+                        editorConflictRead(api, editor.scope, key, refused);
+                    else
+                        editorUpdate(key, (current) => ({
+                            ...current,
+                            saving: false,
+                            error: refused,
+                        }));
+                },
             );
         },
         customProviderRemove(providerId) {
