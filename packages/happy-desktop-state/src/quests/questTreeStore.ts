@@ -145,7 +145,18 @@ export interface QuestCreating {
     readonly text: string;
 }
 
+/**
+ * What the rows are drawn by. It is another one each time the reader loses a
+ * quest, and in every store, so rows kept from under an older one, such as those
+ * of a drag, are not theirs to see any more. Nothing else changes it.
+ */
+export interface QuestTreeGrant {
+    /** How often something was lost. */
+    readonly losses: number;
+}
+
 export interface QuestTreeSnapshot {
+    readonly grant: QuestTreeGrant;
     readonly availability: QuestMissionsAvailability;
     /** Until the first quests are in. */
     readonly loading: boolean;
@@ -213,7 +224,7 @@ export interface QuestTreeStore {
     renameTextUpdate(text: string): void;
     renameSubmit(): void;
     renameClose(): void;
-    /** Keeps every row where it is while the reader drags one. */
+    /** Keeps every row where it is while the reader drags one, until a quest is lost. */
     rowsHoldUpdate(on: boolean): void;
     failureDismiss(id: string): void;
     [Symbol.dispose](): void;
@@ -520,6 +531,7 @@ export function questTreeStoreCreate(deps: {
     let disposed = false;
 
     let snapshot: QuestTreeSnapshot = {
+        grant: { losses: 0 },
         availability: questMissionsAvailability(deps.sync, deps.offered),
         loading: true,
         complete: false,
@@ -968,7 +980,7 @@ export function questTreeStoreCreate(deps: {
         for (const id of recount) if (!dirty.has(id)) recount.delete(id);
         // One not listed any more may be archived, or not the reader's to see.
         for (const [id, quest] of held)
-            if (!quests.has(id) && !quest.quest.archived) access.check(id);
+            if (!quests.has(id) && (filter.archived || !quest.quest.archived)) access.check(id);
         held = ordered(quests);
         viewsSet(views);
     };
@@ -1071,6 +1083,11 @@ export function questTreeStoreCreate(deps: {
         if (renaming && access.questOf(renaming.id) === questId)
             snapshot = { ...snapshot, renaming: null };
     };
+    /** The reader lost something: no row is held for a drag, or drawn from before, any longer. */
+    const lostDerive = (next: Partial<QuestTreeSnapshot> = {}): void => {
+        holding = false;
+        derive({ ...next, grant: { losses: snapshot.grant.losses + 1 } });
+    };
     /** Drops everything read, to be read again when next shown. */
     const forget = (): void => {
         held = new Map();
@@ -1082,7 +1099,7 @@ export function questTreeStoreCreate(deps: {
         recount.clear();
         dirtyAll = true;
         clock += 1;
-        derive({ loading: true, complete: false, error: null });
+        lostDerive({ loading: true, complete: false, error: null });
     };
     const holdStop = access.hold({
         questId: () => (scope ? edits.idOf(scope.questId) : null),
@@ -1095,15 +1112,19 @@ export function questTreeStoreCreate(deps: {
         },
         questForget(questId) {
             typingForget(questId);
+            // The rows of one quest are of no other.
+            if (scope) return;
+            // A read that did not list it any more may have taken it out already.
             const quest = held.get(questId);
-            if (!quest) return;
-            held = new Map([...held].filter(([id]) => id !== questId));
-            nodeViews = new Map([...nodeViews].filter(([id]) => !quest.nodes.has(id)));
+            if (quest) {
+                held = new Map([...held].filter(([id]) => id !== questId));
+                nodeViews = new Map([...nodeViews].filter(([id]) => !quest.nodes.has(id)));
+            }
             segments.delete(questId);
             recount.delete(questId);
             dirty.delete(questId);
             answeredAt.delete(questId);
-            derive();
+            lostDerive();
         },
     });
 

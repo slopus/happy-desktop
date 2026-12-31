@@ -5,6 +5,7 @@ import {
     type QuestNodeChange,
     type QuestNodeKind,
     type QuestTreeFilter,
+    type QuestTreeGrant,
     type QuestTreeQuest,
     type QuestTreeRow,
     type QuestTreeSnapshot,
@@ -86,7 +87,10 @@ export type QuestTreeActions = Pick<
 
 export interface QuestTreeProps {
     readonly host: QuestHost;
-    readonly tree: Pick<QuestTreeSnapshot, "rows" | "quests" | "creating" | "renaming" | "filter">;
+    readonly tree: Pick<
+        QuestTreeSnapshot,
+        "grant" | "rows" | "quests" | "creating" | "renaming" | "filter"
+    >;
     readonly actions: QuestTreeActions;
     /** Names the tree for assistive technology. */
     readonly label: string;
@@ -417,8 +421,10 @@ export function QuestTree(props: QuestTreeProps) {
     const { actions, host } = props;
     const late = useDeferredValue(props.tree);
     // A filter answers in the background, so the next key never waits for the
-    // rows of the last one; every other change is drawn at once.
-    const tree = late.filter === props.tree.filter ? props.tree : late;
+    // rows of the last one; every other change is drawn at once, and nothing is
+    // drawn late that the reader has lost since.
+    const tree =
+        late.filter === props.tree.filter || late.grant !== props.tree.grant ? props.tree : late;
     const [menu, setMenu] = useState<QuestMenuAt>();
     const handlers: QuestRowHandlers = {
         fold: actions.nodeFoldUpdate,
@@ -442,6 +448,7 @@ export function QuestTree(props: QuestTreeProps) {
                 data-testid={props["data-testid"]}
                 entityPicker={props.entityPicker}
                 filter={tree.filter}
+                grant={tree.grant}
                 handlers={handlers}
                 host={host}
                 label={props.label}
@@ -602,9 +609,13 @@ interface QuestPress {
     slot: QuestDropSlot | undefined;
     /** Where the held row's top edge is now, from the top of the rows. */
     offset: number;
+    /** What the rows of the drag were drawn by, and how the store lets go of them. */
+    grant: QuestTreeGrant | undefined;
+    rowsRelease: (() => void) | undefined;
 }
 
 interface QuestDragging {
+    readonly grant: QuestTreeGrant;
     readonly drag: QuestDrag;
     readonly slot: QuestDropSlot;
     /** Where the row was as it last crossed into a slot; between slots it moves without a render. */
@@ -636,6 +647,7 @@ const rowTranslate = (top: number): string => `translateY(${String(top)}px)`;
 
 /** The rows' scrolled column: which are drawn, where the keyboard is, and the drag. */
 function QuestTreeList(props: {
+    grant: QuestTreeGrant;
     rows: readonly QuestTreeRow[];
     quests: ReadonlyMap<string, QuestTreeQuest>;
     host: QuestHost;
@@ -662,7 +674,10 @@ function QuestTreeList(props: {
     const [held, setHeld] = useState(() => questFieldsHeld(props.quests, FIELDS_NONE));
     /** The row the keyboard was last on, and where, for when it leaves the tree. */
     const [focused, setFocused] = useState<{ readonly key: string; readonly index: number }>();
-    const [dragging, setDragging] = useState<QuestDragging>();
+    const [dragged, setDragging] = useState<QuestDragging>();
+    // The rows of a drag are a copy, which ends at once with what allowed it.
+    const dragging = dragged?.grant === props.grant ? dragged : undefined;
+    if (dragged && !dragging) setDragging(undefined);
     const [moved, setMoved] = useState("");
     const hintId = useId();
     const press = useRef<QuestPress | undefined>(undefined);
@@ -794,6 +809,10 @@ function QuestTreeList(props: {
             port.removeEventListener("scroll", read);
             observer.disconnect();
             scroller.current = null;
+            const held = press.current;
+            press.current = undefined;
+            if (frame.current !== undefined) cancelAnimationFrame(frame.current);
+            held?.rowsRelease?.();
         };
     }, []);
     const listAttach = useCallback((element: HTMLDivElement | null) => {
@@ -840,6 +859,20 @@ function QuestTreeList(props: {
         scrolled.current = port.scrollTop;
         return scrolled.current - start;
     };
+    const dragStop = (): QuestPress | undefined => {
+        const held = press.current;
+        press.current = undefined;
+        if (frame.current !== undefined) cancelAnimationFrame(frame.current);
+        frame.current = undefined;
+        return held;
+    };
+    /** The reader lost a quest: the drag is over, and nothing of it is sent. */
+    const dragCut = (): void => {
+        const held = dragStop();
+        held?.rowsRelease?.();
+        // The row held goes back to its place, if it is still there.
+        if (held?.drag) dropped.current = { key: held.drag.row.key };
+    };
     // eslint-disable-next-line happy-react/no-layout-effect -- rows placed by offset are outside the browser's own scroll anchoring: what the reader is on is held by correcting the live scroll position in the commit that moves it, and focus a removed row held passes to its neighbour
     useLayoutEffect(() => {
         const port = scroller.current;
@@ -878,6 +911,7 @@ function QuestTreeList(props: {
             if (next) next.focus({ preventScroll: true });
             else pendingFocus.current = activeKey;
         }
+        if (press.current?.drag && press.current.grant !== props.grant) dragCut();
         if (dragging) {
             rowsCarry(list.current, places, seenAt, 0);
             return;
@@ -905,16 +939,13 @@ function QuestTreeList(props: {
 
     /* ---- Dragging --------------------------------------------------------- */
 
-    const dragStop = (): QuestPress | undefined => {
-        const held = press.current;
-        press.current = undefined;
-        if (frame.current !== undefined) cancelAnimationFrame(frame.current);
-        frame.current = undefined;
-        return held;
-    };
     const dragEnd = (keep: boolean): void => {
         const held = dragStop();
         if (!held?.drag) return;
+        if (held.grant !== props.grant) {
+            held.rowsRelease?.();
+            return;
+        }
         const { drag, slot } = held;
         stood.current = rowsStand(list.current, settled.current.drawn);
         const at = drag.rows.indexOf(drag.row);
@@ -931,20 +962,20 @@ function QuestTreeList(props: {
                 after: slot.after,
             });
         }
-        actions.rowsHoldUpdate(false);
+        held.rowsRelease?.();
         setDragging(undefined);
     };
     const dragTo = (): void => {
         const held = press.current;
         const box = list.current?.getBoundingClientRect();
-        if (!held?.drag || !box) return;
+        if (!held?.drag || !held.grant || !box) return;
         const most = (held.drag.rows.length - 1) * QUEST_ROW_PITCH;
         held.offset = Math.min(most, Math.max(0, held.clientY - box.top - held.grab));
         const slot = questDropNearest(held.drag.slots, Math.round(held.offset / QUEST_ROW_PITCH));
         if (slot && slot !== held.slot) {
             held.slot = slot;
             stood.current = rowsStand(list.current, settled.current.drawn);
-            setDragging({ drag: held.drag, slot, offset: held.offset });
+            setDragging({ grant: held.grant, drag: held.drag, slot, offset: held.offset });
         }
         const element = rowElement(held.key)?.parentElement;
         if (element) element.style.transform = rowTranslate(held.offset);
@@ -988,6 +1019,8 @@ function QuestTreeList(props: {
             drag: undefined,
             slot: undefined,
             offset: 0,
+            grant: undefined,
+            rowsRelease: undefined,
         };
     };
     const pointerMove = (event: PointerEvent<HTMLDivElement>): void => {
@@ -1006,6 +1039,8 @@ function QuestTreeList(props: {
             return;
         }
         held.drag = drag;
+        held.grant = props.grant;
+        held.rowsRelease = () => actions.rowsHoldUpdate(false);
         suppressClick.current = true;
         actions.rowsHoldUpdate(true);
         list.current?.setPointerCapture(event.pointerId);

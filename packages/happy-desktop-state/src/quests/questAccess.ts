@@ -3,6 +3,7 @@ import {
     type HappyCloudRequest,
 } from "../happyAgent/happyAgentProviderCredentials.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
+import { questWrite } from "./questEdits.js";
 import { questFollowCreate } from "./questFollow.js";
 import type { QuestHint } from "./questNodeRead.js";
 
@@ -83,14 +84,16 @@ export function questAccessCreate(deps: {
     const check = (questId: string): void => {
         if (life.signal.aborted || checking.has(questId) || lostAt.has(questId)) return;
         checking.add(questId);
-        void deps
-            .request(
+        // Asked again while there is no answer: until then a drag may show it still.
+        void questWrite(life.signal, () =>
+            deps.request(
                 "GET",
                 `v0/quest-nodes/${encodeURIComponent(deps.idOf(questId))}`,
                 undefined,
                 undefined,
                 life.signal,
-            )
+            ),
+        )
             .then(
                 () => undefined,
                 (error: unknown) => {

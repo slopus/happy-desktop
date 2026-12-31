@@ -55,6 +55,11 @@ view settings do not offer to switch off the last one.
   meanwhile comes with the drop: the scroll is corrected by what differs from the
   rows as they were drawn. A row that moves glides from where it was seen, also
   when the list is scrolled or React puts it back in another order.
+- **Access outranks a held row.** When the reader loses any quest, the store lets
+  go of the rows it holds and gives the tree another `grant`. A drag, and a list
+  drawn late for a filter, are valid only under the grant they began with, so they
+  end in the same render: nothing is sent, and the row goes back if it is still
+  there. The store knows a loss from the server's 404, never from missing rows.
 - Notices lie over the foot of the page or the window and never push rows down.
 
 ## The tree
