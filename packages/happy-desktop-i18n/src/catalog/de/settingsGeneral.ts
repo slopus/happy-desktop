@@ -639,6 +639,8 @@ export default translation<"de", typeof en>()({
             "Gib einen API-Schlüssel ein, falls dieser Server einen benötigt. Der Schlüssel des Tunnel-Endpunkts wird nicht übernommen.",
         endpoint: "Endpunkt",
         noEndpoints: "Noch keine Endpunkte",
+        machine: "Computer {hostname}",
+        addedBy: "Hinzugefügt von {name}",
         addEndpoint: "Endpunkt hinzufügen",
         modelsOff: "Modelle dürfen ihn nicht nutzen.",
         modelsOffManaged: "Modelle dürfen ihn nicht nutzen. Wer ihn verwaltet, kann sie erlauben.",

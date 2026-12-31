@@ -646,6 +646,8 @@ export default translation<"it", typeof en>()({
             "Inserisci una chiave API se questo server la richiede. La chiave dell’endpoint del tunnel non viene copiata.",
         endpoint: "Endpoint",
         noEndpoints: "Ancora nessun endpoint",
+        machine: "Macchina {hostname}",
+        addedBy: "Aggiunto da {name}",
         addEndpoint: "Aggiungi endpoint",
         modelsOff: "I modelli non possono usarlo.",
         modelsOffManaged: "I modelli non possono usarlo. Chi lo gestisce può consentirli.",

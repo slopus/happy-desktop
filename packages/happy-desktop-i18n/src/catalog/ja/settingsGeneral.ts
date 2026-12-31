@@ -624,6 +624,8 @@ export default translation<"ja", typeof en>()({
             "このサーバーに API キーが必要な場合は入力してください。トンネルのエンドポイントのキーはコピーされません。",
         endpoint: "エンドポイント",
         noEndpoints: "エンドポイントはまだありません",
+        machine: "マシン：{hostname}",
+        addedBy: "追加した人：{name}",
         addEndpoint: "エンドポイントを追加",
         modelsOff: "モデルは使用できません。",
         modelsOffManaged: "モデルは使用できません。管理者が許可できます。",

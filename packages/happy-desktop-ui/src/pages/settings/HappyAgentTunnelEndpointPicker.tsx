@@ -284,6 +284,23 @@ export function HappyAgentTunnelEndpointPicker(props: HappyAgentTunnelEndpointPi
                                     ) : null}
                                     <HappyAgentTunnelStatus status={tunnel.status} />
                                 </Box>
+                                {tunnel.hostname || tunnel.addedBy ? (
+                                    <span
+                                        className="happy-agent-tunnel-picker__note happy-agent-tunnel-picker__origin"
+                                        data-happy-desktop-ui="tunnel-picker-origin"
+                                    >
+                                        {[
+                                            tunnel.hostname
+                                                ? words.machine({ hostname: tunnel.hostname })
+                                                : undefined,
+                                            tunnel.addedBy
+                                                ? words.addedBy({ name: tunnel.addedBy })
+                                                : undefined,
+                                        ]
+                                            .filter(Boolean)
+                                            .join(" · ")}
+                                    </span>
+                                ) : null}
                                 {tunnel.routes.length === 0 ? (
                                     <span className="happy-agent-tunnel-picker__note">
                                         {words.noEndpoints}

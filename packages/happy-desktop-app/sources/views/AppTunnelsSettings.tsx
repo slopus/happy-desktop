@@ -270,6 +270,8 @@ function tunnelRow(tunnel: HappyAgentTunnel): HappyAgentTunnelRow {
         status: tunnel.status,
         ...(detail ? { detail } : {}),
         ...(seen ? { lastSeen: seen } : {}),
+        ...(info?.hostname ? { hostname: info.hostname } : {}),
+        ...(tunnel.createdBy.name === null ? {} : { addedBy: tunnel.createdBy.name }),
         allow: info?.allow ?? [],
         manage: tunnel.access.manage,
         use: tunnel.access.use,

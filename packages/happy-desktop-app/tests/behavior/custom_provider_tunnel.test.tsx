@@ -211,3 +211,13 @@ it("an answer to Allow models that comes after closing picks nothing in the next
     // Nor is it asked for its models.
     expect(dialog.server.writes).toEqual([]);
 });
+
+it("each tunnel says its machine and who added it, or only what the server says", async () => {
+    const dialog = await dialogOpen();
+    expect(dialog.text()).toContain("Machine studio.lan · Added by Ada");
+    dialog.server.tunnels[0]!.createdBy = { userId: "gone", name: null } as never;
+    act(() => dialog.providers.customProviderEditorClose());
+    await dialog.open();
+    await dialog.until(() => expect(dialog.text()).not.toContain("Added by"));
+    expect(dialog.text()).toContain("Machine studio.lan");
+});

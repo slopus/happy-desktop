@@ -581,6 +581,8 @@ export default translation<"zh-Hans", typeof en>()({
         keyNotCopied: "如果此服务器需要 API 密钥，请输入。隧道端点的密钥不会被复制。",
         endpoint: "端点",
         noEndpoints: "还没有端点",
+        machine: "机器：{hostname}",
+        addedBy: "添加者：{name}",
         addEndpoint: "添加端点",
         modelsOff: "模型无法使用它。",
         modelsOffManaged: "模型无法使用它。管理它的人可以允许模型使用。",

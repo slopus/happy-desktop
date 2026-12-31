@@ -651,6 +651,8 @@ export default translation<"fr", typeof en>()({
             "Saisissez une clé d’API si ce serveur en demande une. La clé du point de terminaison du tunnel n’est pas copiée.",
         endpoint: "Point de terminaison",
         noEndpoints: "Aucun point de terminaison",
+        machine: "Machine {hostname}",
+        addedBy: "Ajouté par {name}",
         addEndpoint: "Ajouter un point de terminaison",
         modelsOff: "Les modèles ne peuvent pas l’utiliser.",
         modelsOffManaged:

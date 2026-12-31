@@ -654,6 +654,8 @@ export default translation<"ru", typeof en>()({
             "Введите API-ключ, если он нужен этому серверу. Ключ эндпоинта туннеля не копируется.",
         endpoint: "Эндпоинт",
         noEndpoints: "Эндпоинтов пока нет",
+        machine: "Машина {hostname}",
+        addedBy: "Кто добавил: {name}",
         addEndpoint: "Добавить эндпоинт",
         modelsOff: "Моделям его использовать нельзя.",
         modelsOffManaged:

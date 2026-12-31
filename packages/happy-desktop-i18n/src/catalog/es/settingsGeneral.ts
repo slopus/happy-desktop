@@ -645,6 +645,8 @@ export default translation<"es", typeof en>()({
             "Introduce una clave de API si este servidor la necesita. La clave del endpoint del túnel no se copia.",
         endpoint: "Endpoint",
         noEndpoints: "Aún no hay endpoints",
+        machine: "Máquina {hostname}",
+        addedBy: "Añadido por {name}",
         addEndpoint: "Añadir endpoint",
         modelsOff: "Los modelos no pueden usarlo.",
         modelsOffManaged: "Los modelos no pueden usarlo. Quien lo gestiona puede permitirlos.",

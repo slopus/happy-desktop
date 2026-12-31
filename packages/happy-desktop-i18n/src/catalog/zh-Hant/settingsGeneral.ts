@@ -582,6 +582,8 @@ export default translation<"zh-Hant", typeof en>()({
         keyNotCopied: "如果此伺服器需要 API 金鑰，請輸入。通道端點的金鑰不會被複製。",
         endpoint: "端點",
         noEndpoints: "還沒有端點",
+        machine: "機器：{hostname}",
+        addedBy: "新增者：{name}",
         addEndpoint: "新增端點",
         modelsOff: "模型無法使用它。",
         modelsOffManaged: "模型無法使用它。管理它的人可以允許模型使用。",

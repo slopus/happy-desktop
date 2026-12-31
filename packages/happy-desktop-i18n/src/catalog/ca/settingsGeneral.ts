@@ -654,6 +654,8 @@ export default translation<"ca", typeof en>()({
             "Introdueix una clau d'API si aquest servidor en necessita. La clau del punt d'accés del túnel no es copia.",
         endpoint: "Punt d'accés",
         noEndpoints: "Encara no hi ha punts d'accés",
+        machine: "Màquina {hostname}",
+        addedBy: "Afegit per {name}",
         addEndpoint: "Afegeix un punt d'accés",
         modelsOff: "Els models no el poden fer servir.",
         modelsOffManaged: "Els models no el poden fer servir. Qui el gestiona els pot permetre.",

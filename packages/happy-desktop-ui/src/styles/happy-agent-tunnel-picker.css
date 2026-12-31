@@ -92,6 +92,12 @@
     flex: none;
 }
 
+/* Under its name, closer than what the tunnel holds. A long name breaks rather than hides. */
+.happy-agent-tunnel-picker__origin {
+    margin-top: -6px;
+    overflow-wrap: anywhere;
+}
+
 .happy-agent-tunnel-picker__tunnel-name {
     flex: 1 1 auto;
     min-width: 0;

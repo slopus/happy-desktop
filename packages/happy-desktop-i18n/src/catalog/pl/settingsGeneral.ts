@@ -652,6 +652,8 @@ export default translation<"pl", typeof en>()({
             "Wpisz klucz API, jeśli ten serwer go wymaga. Klucz punktu końcowego tunelu nie jest kopiowany.",
         endpoint: "Punkt końcowy",
         noEndpoints: "Brak punktów końcowych",
+        machine: "Maszyna {hostname}",
+        addedBy: "Dodane przez: {name}",
         addEndpoint: "Dodaj punkt końcowy",
         modelsOff: "Modele nie mogą go używać.",
         modelsOffManaged:

@@ -619,6 +619,8 @@ export default source({
             "Enter an API key if this server needs one. The tunnel endpoint's key is not copied.",
         endpoint: "Endpoint",
         noEndpoints: "No endpoints yet",
+        machine: "Machine {hostname}",
+        addedBy: "Added by {name}",
         addEndpoint: "Add endpoint",
         modelsOff: "Models may not use it.",
         modelsOffManaged: "Models may not use it. Whoever manages it can allow them.",

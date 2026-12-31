@@ -53,6 +53,10 @@ export interface HappyAgentTunnelRow {
     readonly detail?: string;
     /** Already worded, for example "Last seen 3 min ago"; absent while online. */
     readonly lastSeen?: string;
+    /** What its machine calls itself; absent before it first reports. */
+    readonly hostname?: string;
+    /** Who added it; absent where the server doesn't name them. */
+    readonly addedBy?: string;
     /** The tunnel machine's own allow rules, such as `10.0.0.0/8:443`. */
     readonly allow: readonly string[];
     readonly routes: readonly HappyAgentTunnelRouteRow[];

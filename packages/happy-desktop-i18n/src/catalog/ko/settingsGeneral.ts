@@ -614,6 +614,8 @@ export default translation<"ko", typeof en>()({
             "이 서버에 API 키가 필요하면 입력하세요. 터널 엔드포인트의 키는 복사되지 않아요.",
         endpoint: "엔드포인트",
         noEndpoints: "아직 엔드포인트가 없어요",
+        machine: "머신: {hostname}",
+        addedBy: "추가한 사람: {name}",
         addEndpoint: "엔드포인트 추가",
         modelsOff: "모델이 사용할 수 없어요.",
         modelsOffManaged: "모델이 사용할 수 없어요. 관리하는 사람이 허용할 수 있어요.",
