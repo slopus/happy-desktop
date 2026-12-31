@@ -67,7 +67,8 @@ const SUMMARY = Symbol("summary");
 /**
  * AgentToolSection — one run of tool calls as a single grey transcript line.
  *
- * While the run is going the line is its latest call and nothing else; each
+ * While the run is going the line is its latest call, unless a command is
+ * still reporting progress, in which case that command keeps the line. Each
  * new call comes in the way a reply arrives in the mobile app, a character at
  * a time, and replaces the one before it letter by letter: as each place's
  * turn comes, the character that stood there goes and the new one takes it.
@@ -81,10 +82,19 @@ const SUMMARY = Symbol("summary");
  */
 export function AgentToolSection(props: AgentToolSectionProps) {
     const section = props.section;
-    const latest = section.members.at(-1)!;
+    // A yielded command can keep reporting after its call (or section) finished.
+    // Give the newest reporting command the line without reopening the section.
+    const reporting = section.members
+        .filter(
+            (member) =>
+                member.activity.kind === "tool" && member.activity.tool.commandStatus !== undefined,
+        )
+        .at(-1);
+    const current = reporting ?? section.members.at(-1)!;
     /* What the line shows: a call, by its entry, or the summary. A run of
        one call is never summed up: that call is all there is to say. */
-    const showing = section.live || section.members.length === 1 ? latest.id : SUMMARY;
+    const showing =
+        reporting || section.live || section.members.length === 1 ? current.id : SUMMARY;
     /* What this line showed last, what that replaced, and whether it is at
        rest: drawn already ended, as history is, with nothing arriving since.
        Only a line this component drew can leave, and one first drawn mid-run
@@ -112,7 +122,12 @@ export function AgentToolSection(props: AgentToolSectionProps) {
             : ` · ${elapsedTimeFormat(section.durationMs)}`;
     const runningAt = section.live
         ? section.members
-              .filter((m) => m.activity.kind === "tool" && m.activity.tool.status === "running")
+              .filter(
+                  (m) =>
+                      (!reporting || m === reporting) &&
+                      m.activity.kind === "tool" &&
+                      m.activity.tool.status === "running",
+              )
               .at(-1)?.occurredAt
         : undefined;
     const runningMs =
@@ -149,7 +164,7 @@ export function AgentToolSection(props: AgentToolSectionProps) {
     );
     const items: ReactNode[] = [];
     if (leaving) items.push(call(leaving, "leaving"));
-    if (showing !== SUMMARY) items.push(call(latest, "current"));
+    if (showing !== SUMMARY) items.push(call(current, "current"));
     else
         items.push(
             <div

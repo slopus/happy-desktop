@@ -613,6 +613,7 @@ function toolEqual(left: ConversationToolCall, right: ConversationToolCall): boo
     return (
         left.toolCallId === right.toolCallId &&
         left.toolName === right.toolName &&
+        left.commandStatus === right.commandStatus &&
         left.details?.messageId === right.details?.messageId &&
         left.details?.error === right.details?.error &&
         (left.details?.preview === undefined || right.details?.preview === undefined

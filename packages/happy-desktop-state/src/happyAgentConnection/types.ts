@@ -479,6 +479,8 @@ export interface ToolCallElement extends BaseChatElement {
     arguments: unknown;
     argumentsComplete: boolean;
     status: ToolCallStatus;
+    /** Live process text, independent of the tool invocation's completion. */
+    commandStatus?: string;
     progress?: string;
     result?: string;
     /** The result as the tool returned it, before `result` turned it into text. */

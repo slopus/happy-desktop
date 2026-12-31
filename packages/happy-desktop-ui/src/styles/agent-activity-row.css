@@ -539,6 +539,28 @@
     color: var(--warning);
 }
 
+/* Leave the command's own label at the start, with room for live process text
+   even when the command itself is long. Neither changes the row height. */
+.happy-agent-activity[data-command-status] .happy-agent-activity__text {
+    flex: 0 0 auto;
+    max-width: 45%;
+}
+
+/* This label hugs its text. Only fade real overflow, or the typing fade
+   hides the last word even when the entire description fits. */
+.happy-agent-activity[data-command-status]
+    .happy-agent-activity__text:not([data-fade-start]):not([data-fade-end]) {
+    mask-image: none;
+}
+
+.happy-agent-activity__command-status {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-secondary);
+}
+
 /* A step its producer marked as code keeps the monospace. */
 .happy-agent-activity[data-single-line][data-mono] .happy-agent-activity__text,
 .happy-agent-activity[data-single-line][data-mono] .happy-agent-activity__text .happy-typed-text,

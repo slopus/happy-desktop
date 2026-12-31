@@ -1563,6 +1563,16 @@ function AgentToolActivity(props: {
                     />
                 </ScrollingText>
             ) : null}
+            {tool.commandStatus !== undefined ? (
+                <span
+                    className="happy-agent-activity__command-status"
+                    data-happy-desktop-ui="agent-activity-command-status"
+                    title={tool.commandStatus}
+                >
+                    {"· "}
+                    <bdi>{tool.commandStatus}</bdi>
+                </span>
+            ) : null}
             {hasBody ? (
                 <span aria-hidden="true" className="happy-agent-activity__chevron">
                     <Icon name={expanded ? "chevron-down" : "chevron-right"} size={14} />
@@ -1586,6 +1596,7 @@ function AgentToolActivity(props: {
             data-described={described ? "" : undefined}
             data-spawned={spawned !== undefined ? "" : undefined}
             data-review={tool.review ? "" : undefined}
+            data-command-status={tool.commandStatus === undefined ? undefined : ""}
             data-elevated={elevated ? "" : undefined}
             data-single-line={singleLine ? "" : undefined}
             data-expanded={expanded ? "" : undefined}

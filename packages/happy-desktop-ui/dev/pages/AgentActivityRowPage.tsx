@@ -190,6 +190,20 @@ export function AgentActivityRowPage() {
                         activity={{ kind: "tool", tool: happyAgentRunningTool }}
                         time="10:42 AM"
                     />
+                    <AgentActivityRow
+                        activity={{
+                            kind: "tool",
+                            tool: {
+                                ...happyAgentExecTool,
+                                summary: "Run the test suite",
+                                summaryKind: "description",
+                                commandStatus: "Checking browser layouts · 64%",
+                            },
+                        }}
+                        motion="calm"
+                        singleLine
+                        treatment="focused"
+                    />
                     <AgentActivityRow activity={{ kind: "tool", tool: happyAgentAwaitingTool }} />
                     <AgentActivityRow activity={{ kind: "tool", tool: happyAgentElevatedTool }} />
                     <AgentActivityRow activity={{ kind: "tool", tool: happyAgentFailedTool }} />

@@ -14,6 +14,8 @@ import {
     cloudRequest as cloudRequestBound,
     cloudRetryable,
 } from "./cloudRequest.js";
+import { Value } from "@sinclair/typebox/value";
+import { CommandStatuses } from "./commandStatuses.js";
 import { agentArchived } from "./agentArchived.js";
 import {
     agentCatalogIndexed,
@@ -33,6 +35,7 @@ import {
 import {
     HappyAgentClient,
     HappyAgentApiError,
+    commandStatusPayloadSchema,
     MESSAGE_PARTIAL_GRACE_MS,
     messageStreamRereadDue,
     reduceMessageStream,
@@ -364,6 +367,7 @@ interface SessionEntry {
     id: string;
     store: ChatStore;
     subscribers: Set<SessionSubscriber>;
+    commandStatuses?: CommandStatuses;
     messages: Map<string, TranscriptMessage>;
     /**
      * Messages the server sent that the protocol does not describe, each held
@@ -1457,6 +1461,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             hasMore: entry.hasMore,
             ...(entry.gap === undefined ? {} : { gapAfterRunId: entry.gap.runId }),
             messages: [...entry.messages.values()],
+            ...(entry.commandStatuses ? { commandStatuses: entry.commandStatuses } : {}),
             reactions: sessionReactionsOf(entry),
             ...(entry.reactionFailure === undefined
                 ? {}
@@ -1516,6 +1521,27 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         }
         sessionsUnpublished.delete(entry);
         sessionPublishNow(entry, force || unpublishedForce === true);
+    };
+
+    const commandStatusReceived = ({
+        payload,
+        occurredAt,
+    }: Extract<HappyAgentEvent, { type: "command.status" }>): void => {
+        if (!Value.Check(commandStatusPayloadSchema, payload) || !Number.isSafeInteger(occurredAt))
+            return;
+        const entry = sessions.get(payload.agentId);
+        if (!entry?.subscribers.size) return;
+        const statuses = (entry.commandStatuses ??= new CommandStatuses());
+        statuses.receive(payload, occurredAt, () => {
+            const message = entry.messages.get(payload.messageId)?.message;
+            if (
+                message?.role === "agent" &&
+                message.content.some(
+                    (block) => block.type === "tool_call" && block.id === payload.callId,
+                )
+            )
+                publishDefer(() => publishSession(entry));
+        });
     };
 
     const sessionUnpublishedFlush = (entry: SessionEntry): void => {
@@ -1677,7 +1703,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             source: "connection",
         });
         publishGroups([{ type: "groups_state_changed", state: groupState() }]);
-        for (const entry of sessions.values()) publishSession(entry);
+        for (const entry of sessions.values()) {
+            if (next !== "live") entry.commandStatuses?.clear();
+            publishSession(entry);
+        }
     };
 
     /**
@@ -2886,6 +2915,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
      * through.
      */
     const releaseSession = (entry: SessionEntry): void => {
+        entry.commandStatuses?.clear();
+        delete entry.commandStatuses;
         trimHistory(entry.id);
     };
 
@@ -4465,6 +4496,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             case "message.deleted": {
                 knownUserMessageIds.delete(event.payload.messageId);
                 const entry = sessions.get(event.payload.agentId);
+                entry?.commandStatuses?.forget(event.payload.messageId);
                 entry?.messages.delete(event.payload.messageId);
                 entry?.invalidMessages.delete(event.payload.messageId);
                 reactionsSweep();
@@ -5979,6 +6011,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         // A live document, viewers or client tool frame is for the stores
                         // following it; it has no cursor and is never
                         // journaled, so nothing here moves.
+                    } else if (update.event.type === "command.status") {
+                        // A live label advances the cursor but never enters the replay buffers,
+                        // message history, or debug log. Its lifetime starts on receipt.
+                        commandStatusReceived(update.event);
                     } else {
                         reportDebug({
                             detail: debugDetail(eventDebugOf(update.event)),
@@ -6029,6 +6065,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                                 );
                             }
                         }
+                    }
+                    if (update.kind === "event") {
                         // `updates()` hands its events over in cursor order within the feed.
                         cursor = update.cursor;
                         // A hello alone can be followed by an immediate drop. Only

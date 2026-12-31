@@ -762,6 +762,18 @@ export const messageDeltaPayloadSchema = Type.Object({
 /** Streaming text with an absolute prior-text offset. */
 export type MessageDeltaPayload = Static<typeof messageDeltaPayloadSchema>;
 
+/** A command's live label. The original tool call can already have yielded a session. */
+export const commandStatusPayloadSchema = Type.Object({
+    agentId: cuid2Schema,
+    messageId: cuid2Schema,
+    /** The tool_call block ID in that message. */
+    callId: Type.String(),
+    /** Plain text from the process, or null to clear it immediately. */
+    status: Nullable(Type.String()),
+    expiresAt: timestampSchema,
+});
+export type CommandStatusPayload = Static<typeof commandStatusPayloadSchema>;
+
 /**
  * The whole current copy of a message whose text is still streaming, sent at most every
  * 5 seconds and only after its text grew. It may arrive before, between, or after the deltas it
@@ -952,6 +964,7 @@ export type HappyAgentEvent =
     | EventEnvelope<"message.created", MessageCreatedPayload>
     | EventEnvelope<"message.updated", MessageUpdatedPayload>
     | EventEnvelope<"message.delta", MessageDeltaPayload>
+    | EventEnvelope<"command.status", CommandStatusPayload>
     | EventEnvelope<"message.partial", MessagePartialPayload>
     | EventEnvelope<"message.deleted", MessageDeletedPayload>
     | EventEnvelope<"config.updated", ConfigUpdatedPayload>

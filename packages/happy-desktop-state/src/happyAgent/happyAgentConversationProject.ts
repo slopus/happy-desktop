@@ -1842,6 +1842,7 @@ function toolProject(
     return {
         toolCallId: element.toolCallId,
         toolName: element.name,
+        ...(element.commandStatus === undefined ? {} : { commandStatus: element.commandStatus }),
         ...(element.details
             ? {
                   details: {

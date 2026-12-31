@@ -1,4 +1,5 @@
 import { agentArchived, agentArchivedAt } from "./agentArchived.js";
+import type { CommandStatuses } from "./commandStatuses.js";
 import { happyAgentGenUiActionResultRead } from "../happyAgent/happyAgentGenUiActionResult.js";
 import { happyAgentFormRefRead } from "../happyAgent/happyAgentFormRequest.js";
 import {
@@ -132,6 +133,7 @@ export interface SessionProjectionInput {
     /** The run after which a window read around an older message left a hole. */
     gapAfterRunId?: string;
     messages: readonly TranscriptMessage[];
+    commandStatuses?: Pick<CommandStatuses, "project">;
     /** The reactions on them, by message ID. */
     reactions?: ReadonlyMap<string, readonly SessionReaction[]>;
     /** The last reaction of the reader's that did not go through. */
@@ -609,7 +611,13 @@ export function projectElements(input: SessionProjectionInput): readonly ChatEle
         for (const entry of transcriptOrdered(messages, invalidByRun.get(run.id))) {
             if ("message" in entry)
                 for (const element of projectMessage(entry, run.id, run.status, reader))
-                    push(element);
+                    push(
+                        input.commandStatuses &&
+                            element.kind === "tool_call" &&
+                            entry.message.role === "agent"
+                            ? input.commandStatuses.project(element)
+                            : element,
+                    );
             else push(projectInvalidMessage(entry, run.id, elements, run.startedAt));
         }
         if (run.status === "running" && !runProduced(elements, before, run.id)) {
