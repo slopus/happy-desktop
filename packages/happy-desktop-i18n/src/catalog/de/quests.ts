@@ -187,6 +187,10 @@ export default translation<"de", typeof en>()({
         emptyDescription: "Hier stehen Fortschritt, geänderte Felder, Artefakte und Fragen.",
         older: "Ältere anzeigen",
         unreadable: "Die Updates konnten nicht gelesen werden.",
+        postWithout: plural({
+            one: "Ohne das Artefakt posten",
+            other: "Ohne die Artefakte posten",
+        }),
         notPosted: "Nicht gepostet. {reason}",
         edit: "Bearbeiten",
         discard: "Verwerfen",
@@ -340,7 +344,8 @@ export default translation<"de", typeof en>()({
         }),
         stale: "Jemand hat es zuerst geändert. Versuch es noch einmal.",
         artifactUnchecked:
-            "Ein Artefakt darin konnte nicht geprüft werden, daher wurde nichts gesendet. Versuch es noch einmal.",
+            "Ein Artefakt darin kann gerade nicht geprüft werden. Es wird gepostet, sobald das klappt.",
+        artifactGone: "Ein Artefakt darin kannst du nicht mehr sehen.",
         gone: "Es wurde gelöscht, oder du kannst es nicht mehr sehen.",
     },
     unreadable:

@@ -178,6 +178,7 @@ export default translation<"ko", typeof en>()({
         emptyDescription: "진행 상황, 필드 변경, 아티팩트, 질문이 여기에 표시됩니다.",
         older: "이전 항목 보기",
         unreadable: "업데이트를 읽을 수 없습니다.",
+        postWithout: plural({ other: "아티팩트 없이 게시" }),
         notPosted: "게시되지 않았습니다. {reason}",
         edit: "편집",
         discard: "버리기",
@@ -326,7 +327,8 @@ export default translation<"ko", typeof en>()({
         }),
         stale: "다른 사람이 먼저 변경했습니다. 다시 시도하세요.",
         artifactUnchecked:
-            "업데이트에 있는 아티팩트를 확인할 수 없어 아무것도 보내지 않았습니다. 다시 시도하세요.",
+            "업데이트에 있는 아티팩트를 지금 확인할 수 없습니다. 확인되는 대로 게시됩니다.",
+        artifactGone: "업데이트에 있는 아티팩트를 더 이상 볼 수 없습니다.",
         gone: "삭제되었거나 더 이상 볼 수 없습니다.",
     },
     unreadable:

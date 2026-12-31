@@ -352,11 +352,12 @@
     color: var(--text-secondary);
 }
 
-.happy-quest-sending[data-failed] {
+.happy-quest-sending[data-failed],
+.happy-quest-sending[data-waiting] {
     justify-content: space-between;
 }
 
-.happy-quest-sending__reason {
+.happy-quest-sending[data-failed] .happy-quest-sending__reason {
     color: var(--text-destructive);
 }
 

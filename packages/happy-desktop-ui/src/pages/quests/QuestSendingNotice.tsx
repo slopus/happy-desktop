@@ -3,16 +3,21 @@ import { t } from "happy-desktop-i18n";
 import { Button } from "../../Button";
 import { Spinner } from "../../Spinner";
 
-/** Over something being sent: that it is on its way, or why it was refused and what to do with it. */
+/**
+ * Over something being sent: that it is on its way, what it waits for, or why
+ * it was refused, and what to do with it.
+ */
 export function QuestSendingNotice(props: {
-    sent: Pick<QuestSending<unknown>, "id" | "error">;
+    sent: Pick<QuestSending<unknown>, "id" | "error" | "waiting">;
+    /** Sends it without the artifacts it waits for, or has lost. */
+    without?: { readonly count: number; readonly onPost: () => void };
     actions: {
         readonly sendingRetry: (id: string) => void;
         readonly sendingRestore: (id: string) => void;
         readonly sendingDiscard: (id: string) => void;
     };
 }) {
-    const { actions, sent } = props;
+    const { actions, sent, without } = props;
     const words = t().quests.feed;
     if (!sent.error)
         return (
@@ -22,18 +27,30 @@ export function QuestSendingNotice(props: {
             </p>
         );
     return (
-        <div className="happy-quest-sending" data-failed="" role="alert">
+        <div
+            className="happy-quest-sending"
+            {...(sent.waiting ? { "data-waiting": "" } : { "data-failed": "" })}
+            role={sent.waiting ? "status" : "alert"}
+        >
             <span className="happy-quest-sending__reason">
-                {words.notPosted({ reason: sent.error.message })}
+                {sent.waiting
+                    ? sent.error.message
+                    : words.notPosted({ reason: sent.error.message })}
             </span>
             <span className="happy-quest-sending__acts">
-                <Button
-                    onClick={() => actions.sendingRetry(sent.id)}
-                    size="small"
-                    variant="secondary"
-                >
-                    {t().common.action.tryAgain}
-                </Button>
+                {without ? (
+                    <Button onClick={without.onPost} size="small" variant="secondary">
+                        {words.postWithout({ count: without.count })}
+                    </Button>
+                ) : sent.waiting ? null : (
+                    <Button
+                        onClick={() => actions.sendingRetry(sent.id)}
+                        size="small"
+                        variant="secondary"
+                    >
+                        {t().common.action.tryAgain}
+                    </Button>
+                )}
                 <Button
                     onClick={() => actions.sendingRestore(sent.id)}
                     size="small"

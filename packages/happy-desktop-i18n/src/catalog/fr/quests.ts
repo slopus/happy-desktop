@@ -207,6 +207,11 @@ export default translation<"fr", typeof en>()({
             "L’avancement, les champs modifiés, les artefacts et les questions s’affichent ici.",
         older: "Afficher les plus anciennes",
         unreadable: "Impossible de lire les nouvelles.",
+        postWithout: plural({
+            one: "Publier sans l’artefact",
+            many: "Publier sans les artefacts",
+            other: "Publier sans les artefacts",
+        }),
         notPosted: "Non publié. {reason}",
         edit: "Modifier",
         discard: "Abandonner",
@@ -374,7 +379,8 @@ export default translation<"fr", typeof en>()({
         }),
         stale: "Quelqu’un l’a modifié avant vous. Réessayez.",
         artifactUnchecked:
-            "Un artefact de la mise à jour n’a pas pu être vérifié, rien n’a donc été envoyé. Réessayez.",
+            "Un artefact de la mise à jour ne peut pas être vérifié pour le moment. Elle sera publiée dès que possible.",
+        artifactGone: "Vous ne pouvez plus voir un artefact de la mise à jour.",
         gone: "L’élément a été supprimé, ou vous ne pouvez plus le voir.",
     },
     unreadable:

@@ -206,6 +206,11 @@ export default translation<"es", typeof en>()({
         emptyDescription: "Aquí aparecen el progreso, los cambios, los artefactos y las preguntas.",
         older: "Mostrar anteriores",
         unreadable: "No se pudieron leer las novedades.",
+        postWithout: plural({
+            one: "Publicar sin el artefacto",
+            many: "Publicar sin los artefactos",
+            other: "Publicar sin los artefactos",
+        }),
         notPosted: "No se publicó. {reason}",
         edit: "Editar",
         discard: "Descartar",
@@ -371,7 +376,8 @@ export default translation<"es", typeof en>()({
         }),
         stale: "Alguien lo cambió antes. Inténtalo de nuevo.",
         artifactUnchecked:
-            "No se pudo comprobar un artefacto de la actualización, así que no se envió nada. Inténtalo de nuevo.",
+            "Ahora no se puede comprobar un artefacto de la actualización. Se publicará en cuanto se pueda.",
+        artifactGone: "Ya no puedes ver un artefacto de la actualización.",
         gone: "Se eliminó o ya no puedes verlo.",
     },
     unreadable: "El servidor envió algo que esta app no puede leer. Quizá ayude actualizar Happy.",

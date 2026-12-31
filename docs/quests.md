@@ -100,7 +100,8 @@ The quest stays, and what named the task goes: the artifact on every loaded page
 of the updates and the list, one being linked, one in an unsent or refused
 update, one offered in the picker, an open viewer, link cards, search hits, and
 its place in the sidebar. What the reader wrote stays. An entry or an update that
-only named the artifact goes with it. Nothing says that something went.
+only named the artifact goes with it. Nothing says that something went, except an
+update of the reader's own that they had sent: see below.
 
 One object does this for the whole connection,
 `happy-desktop-state/src/taskContent/taskArtifactAccess.ts`. A store that holds
@@ -121,7 +122,7 @@ come on screen, when the reader comes back to the window, and every 5 seconds
 while they stay there; every 15 seconds in a window that is not in use, which can
 be in sight all the same. So **such a title can stay on screen for up to about 5
 seconds, or 15 in a window in the background,** after the task went private.
-Nothing is asked when nothing of the kind is on screen.
+Nothing is asked when nothing of the kind is on screen, unless an update waits.
 
 **A request that failed drops nothing, and never ends the asking,** whatever its
 status. The next one follows after 1 second and then ever later, up to 30 (for
@@ -132,20 +133,27 @@ hidden and only the IDs are kept. They come back with the first answer that name
 them, of this route or of the list they are in. An open viewer, a link card, an
 agent's name and a search hit ask their own route instead, and go only when that
 does not confirm them. What the reader is writing keeps their words and a chip
-that says "Artifact". An update with an artifact nobody can confirm is not sent:
-it waits, and goes by itself once the artifact is confirmed, or says that it was
-refused and can be tried again. While the app has no connection at all,
-everything stays as it was, and is asked about as soon as there is one.
+that says "Artifact". While the app has no connection at all, everything stays as
+it was, and is asked about as soon as there is one.
+
+**An update is sent exactly as the reader sent it, or not at all.** Hiding is for
+display alone: never take anything out of a draft, a waiting update or its request
+because it may not show. While nobody can confirm an artifact in it, or tasks'
+artifacts are off, the update waits and says so with the chip "Artifact". It goes
+by itself, once, as soon as the artifact is confirmed. The reader can post it
+without the artifact, edit it or discard it meanwhile. Once the artifact is
+confirmed to be gone its chip goes, and the rest stays until the reader says what
+becomes of it. Losing the quest drops all of it.
 
 **Whether the server has the route** is never learned from a refusal. It has it
 when health says `capabilities.questMissions`; without that nothing is asked and
 nothing hidden. It is on when the config's `featureFlags` have `task_artifacts`.
-While that is off no task's artifact shows at all, and what the reader wrote is
-kept; all of it is asked about when the flag comes back. A `404` has the config
-read again, and so do a reconnect and coming back to the window, as a flag
-changed in the server's database sends no event. **A window nobody touches can
-therefore show quests, or tasks' artifacts, that were turned off that way until
-one of these happens.**
+While that is off no task's artifact shows at all, but for the chip "Artifact" in
+what the reader writes; all of it is asked about when the flag comes back. A
+`404` has the config read again, and so do a reconnect and coming back to the
+window, as a flag changed in the server's database sends no event. **A window
+nobody touches can therefore show quests, or tasks' artifacts, that were turned
+off that way until one of these happens.**
 
 Only IDs of what was dropped are remembered, never titles, for the last 200. An
 answer that was on its way when access went cannot bring a title back. One that

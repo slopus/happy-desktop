@@ -1,7 +1,9 @@
 import {
+    QUEST_UPDATE_CUT,
     questNodeChanged,
     questNodeChangeMerge,
     questArtifactKey,
+    questUpdateWithout,
     type QuestArtifactChoice,
     type QuestArtifactName,
     type QuestFeedItem,
@@ -322,12 +324,28 @@ function QuestSentUpdate(props: {
     host: QuestHost;
     detail: QuestNodeDetail;
     sent: QuestSending<QuestUpdateDraft>;
-    actions: Pick<QuestFeedActions, "sendingRetry" | "sendingRestore" | "sendingDiscard">;
+    actions: Pick<
+        QuestFeedActions,
+        "sendingRetry" | "sendingArtifactsRemove" | "sendingRestore" | "sendingDiscard"
+    >;
 }) {
     const { actions, detail, host, sent } = props;
     const { draft } = sent;
     const view = detail.view[detail.node.kind];
     const changed = view.fields.filter((field) => questChangeHas(draft.change, field));
+    const { artifacts } = draft;
+    const without = sent.waiting
+        ? questUpdateWithout(draft)
+            ? {
+                  without: {
+                      count: artifacts.filter((one) => one.kind === "task").length,
+                      onPost: () => actions.sendingArtifactsRemove(sent.id),
+                  },
+              }
+            : {}
+        : sent.error?.code === QUEST_UPDATE_CUT
+          ? { without: { count: 1, onPost: () => actions.sendingRetry(sent.id) } }
+          : {};
     return (
         <div className="happy-quest-update" data-sending="">
             <span className="happy-quest-update__face">
@@ -345,7 +363,7 @@ function QuestSentUpdate(props: {
                 )}
             </span>
             <div className="happy-quest-update__body">
-                <QuestSendingNotice actions={actions} sent={sent} />
+                <QuestSendingNotice actions={actions} sent={sent} {...without} />
                 <QuestMarkdown host={host} text={draft.text} />
                 {changed.length === 0 ? null : (
                     <p className="happy-quest-update__changes">

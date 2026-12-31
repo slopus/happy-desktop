@@ -5,6 +5,7 @@ import {
     type FakeQuestCluster,
     type FakeQuestSeed,
 } from "../testing/fakeQuestCluster.js";
+import { QUEST_UPDATE_CUT } from "./questFeedStore.js";
 import { questOptionValue, questValuesEdited, questValueToggle } from "./questFieldEdits.js";
 import type { QuestTreeSnapshot } from "./questTreeStore.js";
 
@@ -508,6 +509,7 @@ const watched = () => {
         stops.push(store.subscribe(() => void seen.push(now())));
     return { now, seen };
 };
+const UPDATE = "POST v0/quest-nodes/design/updates";
 const asked = (start: string): number =>
     cluster.calls.filter((call) => call.startsWith(start)).length;
 
@@ -614,11 +616,23 @@ it("takes a task made private out of what the reader has not sent, and keeps the
     cluster.fail("POST v0/quest-nodes/design/updates", 500, "Not now.");
     feed.sendingDiscard(feed.get().sending[0]?.id ?? "");
     cluster.taskReadable("money", false);
+    const posts = asked(UPDATE);
     feed.draftSubmit(node);
-    await pass();
-    expect(feed.get()).toMatchObject({ sending: [], draft: { text: "", artifacts: [] } });
-    expect(feed.get().items[0]).toMatchObject({ text: "Draft words", artifacts: [] });
+    await pass(60_000);
     expect(all.now()).not.toContain(BUDGET.title);
+    // The rest is not what they sent, so they say whether it goes.
+    expect(asked(UPDATE)).toBe(posts);
+    expect(feed.get()).toMatchObject({
+        draft: { text: "", artifacts: [] },
+        sending: [
+            { draft: { text: "Draft words", artifacts: [] }, error: { code: QUEST_UPDATE_CUT } },
+        ],
+    });
+    expect(feed.get().sending[0]?.waiting).toBeUndefined();
+    feed.sendingRetry(feed.get().sending[0]?.id ?? "");
+    await pass();
+    expect(feed.get().sending).toEqual([]);
+    expect(feed.get().items[0]).toMatchObject({ text: "Draft words", artifacts: [] });
 });
 
 it("shows an artifact somebody else unlinked no more, whatever page it was on", async () => {
@@ -775,6 +789,120 @@ const written = async () => {
     return { missions, feed, all };
 };
 const CHECK = "GET v0/task-artifacts";
+const NAMELESS = { kind: "task", artifactId: "road", title: "Artifact" };
+
+/** What the reader wrote, sent while nobody can say whether they may link the artifact in it. */
+const waited = async (ms = 70_000) => {
+    const { missions, feed, all } = await written();
+    const node = missions.node("design").get().detail?.node;
+    if (!node) throw new Error("The mission was not read.");
+    cluster.fail(CHECK, 503, "Not now.", { always: true });
+    cluster.emit({ questId: "launch", parts: ["access"] });
+    await pass(ms);
+    feed.draftSubmit(node);
+    await pass();
+    const waits = (): void => {
+        expect(asked(UPDATE)).toBe(0);
+        expect(feed.get().sending).toMatchObject([
+            { waiting: true, draft: { text: "My words", artifacts: [NAMELESS] } },
+        ]);
+        expect(feed.get().sending[0]?.error?.message).not.toContain(ROADMAP.title);
+        expect(all.now()).not.toContain(ROADMAP.title);
+    };
+    /** Lets the check answer again. */
+    const answers = (): void => cluster.fail(CHECK, 503, "Not now.");
+    return { missions, feed, all, node, waits, answers };
+};
+
+it("sends a waiting update as it was written or not at all, whether artifacts are off or on", async () => {
+    const { feed, waits, answers } = await waited();
+    waits();
+    cluster.taskArtifactsTurn(false);
+    answers();
+    await pass(1_000);
+    waits();
+    // Asking for it again changes nothing while they are off.
+    feed.sendingRetry(feed.get().sending[0]?.id ?? "");
+    await pass(120_000);
+    waits();
+    cluster.taskArtifactsTurn(true);
+    await pass(10_000);
+    expect(asked(UPDATE)).toBe(1);
+    expect(feed.get().sending).toEqual([]);
+    expect(feed.get().items[0]).toMatchObject({ text: "My words", artifacts: [ROADMAP] });
+    await pass(120_000);
+    expect(asked(UPDATE)).toBe(1);
+});
+
+it("sends nothing when artifacts go off while the check before it is on its way", async () => {
+    const { missions, feed, all } = await written();
+    const node = missions.node("design").get().detail?.node;
+    if (!node) throw new Error("The mission was not read.");
+    // Nothing else may be asking, so what is held is the check of the update itself.
+    await pass(1_000);
+    const release = cluster.answerHold(CHECK);
+    feed.draftSubmit(node);
+    await pass(100);
+    cluster.taskArtifactsTurn(false);
+    await pass(100);
+    release();
+    await pass(60_000);
+    expect(asked(UPDATE)).toBe(0);
+    expect(all.now()).not.toContain(ROADMAP.title);
+    expect(feed.get().sending).toMatchObject([
+        { waiting: true, draft: { text: "My words", artifacts: [NAMELESS] } },
+    ]);
+    cluster.taskArtifactsTurn(true);
+    await pass(10_000);
+    expect(asked(UPDATE)).toBe(1);
+    expect(feed.get().items[0]).toMatchObject({ text: "My words", artifacts: [ROADMAP] });
+});
+
+it("posts the words alone once the reader takes the artifact it waits for out", async () => {
+    const { feed, waits, answers } = await waited();
+    cluster.taskArtifactsTurn(false);
+    await pass(5_000);
+    waits();
+    feed.sendingArtifactsRemove(feed.get().sending[0]?.id ?? "");
+    await pass();
+    expect(asked(UPDATE)).toBe(1);
+    expect(feed.get().sending).toEqual([]);
+    expect(feed.get().items[0]).toMatchObject({ text: "My words", artifacts: [] });
+    answers();
+    cluster.taskArtifactsTurn(true);
+    await pass(60_000);
+    expect(asked(UPDATE)).toBe(1);
+});
+
+it("lets the reader decide about an update whose artifact turned out to be gone while it waited", async () => {
+    const { feed, all, waits, answers } = await waited();
+    waits();
+    cluster.taskReadable("road", false);
+    answers();
+    await pass(60_000);
+    expect(asked(UPDATE)).toBe(0);
+    expect(all.now()).not.toContain(ROADMAP.title);
+    expect(feed.get().sending).toMatchObject([
+        { draft: { text: "My words", artifacts: [] }, error: { code: QUEST_UPDATE_CUT } },
+    ]);
+    // Even one that comes back stays out, as its name went for good.
+    cluster.taskReadable("road", true);
+    await pass(60_000);
+    expect(asked(UPDATE)).toBe(0);
+    feed.sendingRestore(feed.get().sending[0]?.id ?? "");
+    expect(feed.get()).toMatchObject({ sending: [], draft: { text: "My words", artifacts: [] } });
+});
+
+it("drops a waiting update with the quest", async () => {
+    const { feed, waits, answers } = await waited();
+    waits();
+    cluster.readable("launch", false);
+    await pass();
+    expect(feed.get()).toMatchObject({ sending: [], draft: { text: "", artifacts: [] } });
+    answers();
+    await pass(60_000);
+    expect(asked(UPDATE)).toBe(0);
+});
 
 it("asks again after the check was refused once, and takes away what went since", async () => {
     const { feed, all } = await written();
@@ -819,9 +947,8 @@ it("hides what no answer confirms for a minute, and shows it again once one does
     // It is not sent while nobody can say whether it may be, and is asked about ever less often.
     feed.draftSubmit(node);
     await pass(60_000);
-    expect(asked("POST v0/quest-nodes/design/updates")).toBe(0);
-    expect(feed.get().sending).toMatchObject([{ draft: { text: "My words" } }]);
-    expect(feed.get().sending[0]?.error).not.toBeNull();
+    expect(asked(UPDATE)).toBe(0);
+    expect(feed.get().sending).toMatchObject([{ waiting: true, draft: { text: "My words" } }]);
     const before = asked(CHECK);
     await pass(300_000);
     expect(asked(CHECK) - before).toBeLessThan(30);
@@ -830,11 +957,10 @@ it("hides what no answer confirms for a minute, and shows it again once one does
     cluster.fail(CHECK, 404, "There is nothing here.");
     cluster.fail("GET v0/quest-nodes/design/feed", 503, "Not now.");
     await pass(70_000);
-    expect(feed.get().items[0]?.artifacts).toMatchObject([ROADMAP]);
-    expect(feed.get().sending[0]?.draft.artifacts).toEqual([ROADMAP]);
-    feed.sendingRetry(feed.get().sending[0]?.id ?? "");
-    await pass();
+    // It goes by itself, once, as it was written.
+    expect(asked(UPDATE)).toBe(1);
     expect(feed.get().sending).toEqual([]);
+    expect(feed.get().items[1]?.artifacts).toMatchObject([ROADMAP]);
     expect(feed.get().items[0]).toMatchObject({ text: "My words", artifacts: [ROADMAP] });
 });
 
@@ -845,7 +971,8 @@ it("shows no task's artifact while the server has them turned off", async () => 
     await pass();
     cluster.taskArtifactsTurn(false);
     expect(all.now()).not.toContain(ROADMAP.title);
-    expect(feed.get().draft).toMatchObject({ text: "My words", artifacts: [] });
+    // That something was chosen stays in what they write, without its name.
+    expect(feed.get().draft).toMatchObject({ text: "My words", artifacts: [NAMELESS] });
     expect([...offers.get()].sort()).toEqual(["money", "road"]);
     const before = asked(CHECK);
     all.seen.length = 0;

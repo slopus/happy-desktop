@@ -192,6 +192,10 @@ export default source({
         emptyDescription: "Progress, field changes, artifacts and questions show here.",
         older: "Show older",
         unreadable: "The updates could not be read.",
+        postWithout: plural({
+            one: "Post without the artifact",
+            other: "Post without the artifacts",
+        }),
         notPosted: "Not posted. {reason}",
         edit: "Edit",
         discard: "Discard",
@@ -340,7 +344,8 @@ export default source({
         }),
         stale: "Someone changed it first. Try again.",
         artifactUnchecked:
-            "An artifact in it could not be checked, so nothing was sent. Try again.",
+            "An artifact in it can’t be checked right now. It is posted as soon as that works.",
+        artifactGone: "An artifact in it is no longer yours to see.",
         gone: "It was deleted, or you can no longer see it.",
     },
     unreadable: "The server sent something this app can't read. Updating Happy may help.",

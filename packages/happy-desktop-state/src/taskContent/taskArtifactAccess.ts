@@ -6,7 +6,6 @@ import {
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { questFollowCreate } from "../quests/questFollow.js";
 import { questWireOf } from "../quests/questNodeRead.js";
-import { UserError } from "../types.js";
 import type { HappyAgentViewersActivity } from "../viewers/viewersStore.js";
 
 /** The most artifacts one request asks about. */
@@ -133,7 +132,7 @@ function titlesRead(answer: unknown): ReadonlyMap<string, string> | undefined {
 }
 
 /** Whether a refusal says that the server has no such route now. */
-export const taskArtifactRouteMissing = (error: unknown): boolean =>
+const taskArtifactRouteMissing = (error: unknown): boolean =>
     error instanceof HappyCloudRequestRefusal && [404, 405, 501].includes(error.status);
 
 /** Forgets the oldest losses beyond the most kept, and answers when the last one forgotten was. */
@@ -223,7 +222,8 @@ export function taskArtifactAccessCreate(deps: {
         titles: ReadonlyMap<string, string>,
         sure: ReadonlySet<string>,
         mark: number,
-    ): ReadonlySet<string> => {
+    ): { readonly gone: ReadonlySet<string>; readonly unsure: boolean } => {
+        let unsure = false;
         const verdicts = new Map<string, string | null>();
         const back = new Set<string>();
         const gone = new Set<string>();
@@ -234,6 +234,8 @@ export function taskArtifactAccessCreate(deps: {
                 kinds.set(id, true);
                 // Written before it went, or before something forgotten did.
                 if ((lost ?? 0) > mark || (lost === undefined && mark < forgottenAt)) {
+                    if (lost === undefined) unsure = true;
+                    else gone.add(id);
                     askAgain();
                     continue;
                 }
@@ -254,19 +256,23 @@ export function taskArtifactAccessCreate(deps: {
         forgottenAt = lossesTrim(lostAt, forgottenAt);
         for (const holder of [...holders]) holder.judged(verdicts);
         if (back.size > 0) returned(back);
-        return gone;
+        return { gone, unsure };
     };
     /** Those named that are artifacts, or are yet to be asked about. */
     const named = (): Set<string> =>
         new Set([...union("named")].filter((id) => kinds.get(id) !== false));
     const unasked = (): Set<string> => new Set([...union("named")].filter((id) => !kinds.has(id)));
-    /** `sure` are known to be artifacts, so one left out of the answer is gone. */
+    /**
+     * `sure` are known to be artifacts, so one left out of the answer is gone.
+     * `unsure` says that the answer is too old to speak for all of them.
+     */
     const ask = async (
         ids: ReadonlySet<string>,
         sure: ReadonlySet<string>,
-    ): Promise<ReadonlySet<string>> => {
+    ): Promise<{ readonly gone: ReadonlySet<string>; readonly unsure: boolean }> => {
         const all = [...ids];
         const gone = new Set<string>();
+        let unsure = false;
         for (let from = 0; from < all.length; from += ASKED_MOST) {
             const asked = all.slice(from, from + ASKED_MOST);
             const mark = clock;
@@ -281,9 +287,14 @@ export function taskArtifactAccessCreate(deps: {
             );
             life.signal.throwIfAborted();
             if (!titles) throw new Error("The server named no artifacts.");
-            for (const id of adopt(asked, titles, sure, mark)) gone.add(id);
+            // Turned off while it was on its way: it confirms nothing any more.
+            routeLook();
+            if (route === "off") throw new Error("Tasks' artifacts are turned off.");
+            const answer = adopt(asked, titles, sure, mark);
+            for (const id of answer.gone) gone.add(id);
+            unsure ||= answer.unsure;
         }
-        return gone;
+        return { gone, unsure };
     };
     /** A failure is never the end of asking: at most it says to look whether the server still has this. */
     const failed = (error: unknown): void => {
@@ -423,6 +434,10 @@ export function taskArtifactAccessCreate(deps: {
             (error: unknown) => {
                 asking = false;
                 if (life.signal.aborted) return;
+                if (route !== "on") {
+                    changed();
+                    return;
+                }
                 failed(error);
                 looseDue.start();
                 looseIn(looseWait);
@@ -475,9 +490,11 @@ export function taskArtifactAccessCreate(deps: {
             const ids = new Set(agentIds);
             routeLook();
             if (ids.size === 0 || route === "absent") return new Set();
-            if (route === "off") throw new UserError(t().quests.refusal.artifactUnchecked);
+            if (route === "off") throw new Error("Tasks' artifacts are turned off.");
             try {
-                return await ask(ids, ids);
+                const { gone, unsure } = await ask(ids, ids);
+                if (unsure) throw new Error("The answer was too old.");
+                return gone;
             } catch (error) {
                 failed(error);
                 throw error;

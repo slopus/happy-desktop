@@ -177,6 +177,7 @@ export default translation<"ja", typeof en>()({
         emptyDescription: "進捗、フィールドの変更、アーティファクト、質問がここに表示されます。",
         older: "以前のものを表示",
         unreadable: "更新を読み込めませんでした。",
+        postWithout: plural({ other: "アーティファクトなしで投稿" }),
         notPosted: "投稿されませんでした。{reason}",
         edit: "編集",
         discard: "破棄",
@@ -326,7 +327,8 @@ export default translation<"ja", typeof en>()({
         }),
         stale: "ほかの人が先に変更しました。もう一度お試しください。",
         artifactUnchecked:
-            "更新に含まれるアーティファクトを確認できなかったため、何も送信されませんでした。もう一度お試しください。",
+            "更新に含まれるアーティファクトを今は確認できません。確認でき次第、投稿されます。",
+        artifactGone: "更新に含まれるアーティファクトは表示できなくなりました。",
         gone: "削除されたか、閲覧できなくなりました。",
     },
     unreadable:

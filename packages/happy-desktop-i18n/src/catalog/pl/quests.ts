@@ -213,6 +213,12 @@ export default translation<"pl", typeof en>()({
         emptyDescription: "Tu pojawią się postępy, zmiany pól, artefakty i pytania.",
         older: "Pokaż starsze",
         unreadable: "Nie udało się odczytać aktualności.",
+        postWithout: plural({
+            one: "Opublikuj bez artefaktu",
+            few: "Opublikuj bez artefaktów",
+            many: "Opublikuj bez artefaktów",
+            other: "Opublikuj bez artefaktów",
+        }),
         notPosted: "Nie opublikowano. {reason}",
         edit: "Edytuj",
         discard: "Odrzuć",
@@ -379,7 +385,8 @@ export default translation<"pl", typeof en>()({
         }),
         stale: "Ktoś zmienił to wcześniej. Spróbuj ponownie.",
         artifactUnchecked:
-            "Nie udało się sprawdzić artefaktu w aktualizacji, więc nic nie wysłano. Spróbuj ponownie.",
+            "Nie można teraz sprawdzić artefaktu w aktualizacji. Zostanie opublikowana, gdy tylko się to uda.",
+        artifactGone: "Nie widzisz już artefaktu z tej aktualizacji.",
         gone: "Usunięto to albo nie masz już dostępu.",
     },
     unreadable:

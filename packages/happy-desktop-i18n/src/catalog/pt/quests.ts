@@ -206,6 +206,11 @@ export default translation<"pt", typeof en>()({
         emptyDescription: "Progresso, campos alterados, artefatos e perguntas aparecem aqui.",
         older: "Mostrar anteriores",
         unreadable: "Não foi possível ler as atualizações.",
+        postWithout: plural({
+            one: "Publicar sem o artefato",
+            many: "Publicar sem os artefatos",
+            other: "Publicar sem os artefatos",
+        }),
         notPosted: "Não publicado. {reason}",
         edit: "Editar",
         discard: "Descartar",
@@ -371,7 +376,8 @@ export default translation<"pt", typeof en>()({
         }),
         stale: "Alguém alterou antes. Tente de novo.",
         artifactUnchecked:
-            "Não foi possível verificar um artefato na atualização, por isso nada foi enviado. Tente de novo.",
+            "Não é possível verificar um artefato na atualização agora. Ela será publicada assim que der.",
+        artifactGone: "Você não pode mais ver um artefato da atualização.",
         gone: "Foi excluído, ou você não pode mais ver.",
     },
     unreadable:

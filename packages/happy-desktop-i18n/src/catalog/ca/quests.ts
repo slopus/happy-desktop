@@ -207,6 +207,11 @@ export default translation<"ca", typeof en>()({
             "Aquí es mostren el progrés, els camps canviats, els artefactes i les preguntes.",
         older: "Mostra'n de més antigues",
         unreadable: "No s'han pogut llegir les novetats.",
+        postWithout: plural({
+            one: "Publica sense l’artefacte",
+            many: "Publica sense els artefactes",
+            other: "Publica sense els artefactes",
+        }),
         notPosted: "No s'ha publicat. {reason}",
         edit: "Edita",
         discard: "Descarta",
@@ -371,7 +376,8 @@ export default translation<"ca", typeof en>()({
         }),
         stale: "Algú ho ha canviat abans. Torna-ho a provar.",
         artifactUnchecked:
-            "No s’ha pogut comprovar un artefacte de l’actualització, així que no s’ha enviat res. Torna-ho a provar.",
+            "Ara no es pot comprovar un artefacte de l’actualització. Es publicarà tan bon punt es pugui.",
+        artifactGone: "Ja no pots veure un artefacte de l’actualització.",
         gone: "S'ha suprimit o ja no ho pots veure.",
     },
     unreadable:

@@ -359,6 +359,7 @@ export type {
     QuestFeedStore,
     QuestUpdateDraft,
 } from "./quests/questFeedStore.js";
+export { QUEST_UPDATE_CUT, questUpdateWithout } from "./quests/questFeedStore.js";
 export type { QuestArtifactsSnapshot, QuestArtifactsStore } from "./quests/questArtifactsStore.js";
 export type {
     QuestBoardSnapshot,

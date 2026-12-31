@@ -6,9 +6,7 @@ import {
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import {
     taskArtifactAgents,
-    taskArtifactRouteMissing,
     taskArtifactsJudged,
-    taskArtifactsShown,
     taskArtifactsWithheld,
     type TaskArtifactAccess,
     type TaskArtifactVerdicts,
@@ -86,7 +84,10 @@ export interface QuestFeedStore {
     draftFileRemove(id: string): void;
     /** Posts the draft about `node`, as it stands now. */
     draftSubmit(node: QuestNode): void;
+    /** Sends a refused one again as it stands now. */
     sendingRetry(id: string): void;
+    /** Takes the artifacts a waiting one waits for out of it, and sends the rest. */
+    sendingArtifactsRemove(id: string): void;
     /** Puts a refused update back in the composer, before what is there. */
     sendingRestore(id: string): void;
     sendingDiscard(id: string): void;
@@ -107,10 +108,15 @@ const updateEmpty = (update: QuestUpdateDraft): boolean =>
     update.artifacts.length === 0 &&
     update.files.length === 0;
 
-/** The update as its writer sees it: without artifacts that may not show at all now. */
-function updateShown(update: QuestUpdateDraft): QuestUpdateDraft {
-    const artifacts = taskArtifactsShown(update.artifacts);
-    return artifacts === update.artifacts ? update : { ...update, artifacts };
+/** It waits until the server says whether its writer may link what is in it. */
+const UNCONFIRMED = "artifact_unconfirmed";
+/** Something in it is not its writer's to link any more, so they decide what becomes of the rest. */
+export const QUEST_UPDATE_CUT = "artifact_gone";
+
+/** The update without the tasks' artifacts in it, or null when nothing else is. */
+export function questUpdateWithout(update: QuestUpdateDraft): QuestUpdateDraft | null {
+    const rest = { ...update, artifacts: update.artifacts.filter((one) => one.kind !== "task") };
+    return updateEmpty(rest) ? null : rest;
 }
 
 /** Both, each artifact once. */
@@ -224,6 +230,9 @@ export function questFeedStoreCreate(deps: {
     const outbox = questOutboxCreate<QuestUpdateDraft>({
         idCreate: deps.idCreate,
         changed,
+        waits: (error) => error.code === UNCONFIRMED,
+        // It is asked about until there is an answer, whether anybody looks or not.
+        waiting: () => deps.taskArtifacts.changed(),
         done: (sent) => files.release(sent.files),
     });
     const pages = questPagesCreate<QuestFeedItem>({
@@ -248,25 +257,41 @@ export function questFeedStoreCreate(deps: {
         [draft, ...outbox.get().map((one) => one.draft)].flatMap((one) =>
             taskArtifactAgents(one.artifacts),
         );
+    const waiting = (): readonly QuestSending<QuestUpdateDraft>[] =>
+        outbox.get().filter((one) => one.waiting);
+    /** Changes what is held of the artifacts the reader named: which there are, or only their names. */
     const unsentChange = (
         change: (artifacts: readonly QuestArtifactChoice[]) => readonly QuestArtifactChoice[],
     ): void => {
         const artifacts = change(draft.artifacts);
         if (artifacts !== draft.artifacts) draftSet({ artifacts });
         // What they wrote with it stays; one that only linked it has nothing left to send.
-        outbox.draftsChange((sent) => {
-            const left = change(sent.artifacts);
-            if (left === sent.artifacts) return sent;
-            const next = { ...sent, artifacts: left };
-            return updateEmpty(next) ? null : next;
-        });
+        outbox.draftsChange(
+            (sent) => {
+                const left = change(sent.artifacts);
+                if (left === sent.artifacts) return sent;
+                const next = { ...sent, artifacts: left };
+                return updateEmpty(next) ? null : next;
+            },
+            (before, after) =>
+                before.artifacts.length === after.artifacts.length
+                    ? null
+                    : new UserError(t().quests.refusal.artifactGone, QUEST_UPDATE_CUT),
+        );
     };
     const artifactsStop = deps.taskArtifacts.hold({
         held: () => [...pages.artifacts(), ...unsent()],
-        loose: () => (subscribers.active() ? unsent() : []),
+        loose: () =>
+            subscribers.active()
+                ? unsent()
+                : waiting().flatMap((one) => taskArtifactAgents(one.draft.artifacts)),
         judged(verdicts) {
             pages.judged(verdicts);
             unsentChange((artifacts) => taskArtifactsJudged(artifacts, verdicts));
+            // It asks about all of them itself before it goes.
+            for (const { id, draft: sent } of waiting())
+                if (taskArtifactAgents(sent.artifacts).some((agent) => verdicts.has(agent)))
+                    outbox.retry(id);
         },
         withheld(agentIds, why) {
             pages.withheld(agentIds);
@@ -293,20 +318,15 @@ export function questFeedStoreCreate(deps: {
         changed();
     };
     const sendable = (): boolean =>
-        questDraftFilesReady(files.get()) &&
-        !updateEmpty(updateShown({ ...draft, files: files.get() }));
+        questDraftFilesReady(files.get()) && !updateEmpty({ ...draft, files: files.get() });
 
     return {
         get: () =>
             (snapshot ??= {
                 ...pages.get(),
-                draft: updateShown({ ...draft, files: files.get() }),
+                draft: { ...draft, files: files.get() },
                 sendable: sendable(),
-                sending: outbox.get().flatMap((one) => {
-                    const shown = updateShown(one.draft);
-                    if (shown === one.draft) return [one];
-                    return updateEmpty(shown) ? [] : [{ ...one, draft: shown }];
-                }),
+                sending: outbox.get(),
             }),
         subscribe(listener) {
             const stop = subscribers.subscribe(listener);
@@ -338,25 +358,22 @@ export function questFeedStoreCreate(deps: {
                 mutationId: string,
                 current: () => QuestUpdateDraft | undefined,
             ): Promise<readonly QuestNode[]> => {
-                // Whatever of it is not the reader's to link any more is left out of it.
-                const linked = (): readonly string[] =>
-                    taskArtifactAgents(current()?.artifacts ?? []);
-                let unchecked: unknown;
-                await deps.taskArtifacts.check(linked()).catch((error: unknown) => {
-                    unchecked = error;
-                });
-                const left = current();
-                // It linked that alone, so nothing is left to say.
-                if (!left) return [];
-                const now = updateShown(left);
-                // Nothing is sent that names what nobody can say about, nor nothing at all.
-                if (
-                    unchecked !== undefined &&
-                    (updateEmpty(now) || now.artifacts.some((one) => one.withheld))
-                )
-                    throw taskArtifactRouteMissing(unchecked)
-                        ? new UserError(t().quests.refusal.artifactUnchecked)
-                        : unchecked;
+                // It goes just as its writer sent it, or not at all. What is hidden of it
+                // is hidden from their eyes alone.
+                const confirm = (): Promise<unknown> =>
+                    deps.taskArtifacts
+                        .check(taskArtifactAgents(current()?.artifacts ?? []))
+                        .catch((error: unknown) => {
+                            throw new UserError(
+                                t().quests.refusal.artifactUnchecked,
+                                UNCONFIRMED,
+                                error,
+                            );
+                        });
+                await confirm();
+                const now = current();
+                // It linked that alone, and that is gone, so nothing is left to say.
+                if (!now) return [];
                 const text = now.text.trim();
                 const mark = deps.taskArtifacts.mark();
                 let answered: unknown;
@@ -379,10 +396,8 @@ export function questFeedStoreCreate(deps: {
                 } catch (error) {
                     // Access can go between the two; nothing of a refused update is done.
                     if (error instanceof HappyCloudRequestRefusal && error.status === 400) {
-                        const gone = await deps.taskArtifacts
-                            .check(linked())
-                            .catch(() => new Set<string>());
-                        if (gone.size > 0) return send(mutationId, current);
+                        await confirm();
+                        if (!current()) return [];
                     }
                     throw error;
                 }
@@ -412,7 +427,12 @@ export function questFeedStoreCreate(deps: {
             );
             deps.taskArtifacts.changed();
         },
-        sendingRetry: outbox.retry,
+        sendingRetry: (id) => outbox.retry(id),
+        sendingArtifactsRemove(id) {
+            const rest = waiting().find((one) => one.id === id);
+            const without = rest && questUpdateWithout(rest.draft);
+            if (without) outbox.retry(id, without);
+        },
         sendingRestore(id) {
             const taken = outbox.take(id);
             if (!taken) return;
