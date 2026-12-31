@@ -586,6 +586,48 @@ it("asks a token that took no key for one before it signs again", async () => {
     store[Symbol.dispose]();
 });
 
+it("sends the key typed when a key's address changes server", async () => {
+    const credential = {
+        ...TEAM.credentials![0]!,
+        baseUrl: "https://llm.example.com/v1",
+        auth: "bearer" as const,
+    };
+    const request = vi.fn(
+        async (_method: string, path: string): Promise<unknown> =>
+            path === "v0/cloud/providers"
+                ? {
+                      providers: [{ ...TEAM, credentials: [credential] }],
+                      capabilities: { credentialEndpoints: true },
+                  }
+                : path === "v0/permissions"
+                  ? { granted: ["providers.own", "providers.manage"] }
+                  : {},
+    );
+    const { store } = await storeRead(happyAgentCloudProvidersApiCreate(request));
+    await vi.waitFor(() => expect(store.get().endpoints).toBe(true));
+    const save = async (change: Parameters<typeof store.credentialConnectionSave>[0]) => {
+        store.detailOpen("p-acme");
+        store.credentialConnectionOpen("c-key");
+        store.credentialConnectionSave(change);
+        await vi.waitFor(() => expect(store.get().detail).toEqual(closed("p-acme")));
+        const sent = request.mock.calls.filter(([method]) => method === "PATCH");
+        request.mockClear();
+        return sent.map((call) => (call as readonly unknown[])[2]);
+    };
+    // Another path on the same server goes without one.
+    expect(await save({ baseUrl: "https://llm.example.com/v2", auth: "bearer" })).toEqual([
+        { baseUrl: "https://llm.example.com/v2", auth: "bearer" },
+    ]);
+    expect(
+        await save({ baseUrl: "https://other.example.com/v1", auth: "bearer", secret: "sk-test" }),
+    ).toEqual([{ baseUrl: "https://other.example.com/v1", auth: "bearer", secret: "sk-test" }]);
+    // The vendor's own API is another server too.
+    expect(await save({ baseUrl: "", auth: "bearer", secret: "sk-test" })).toEqual([
+        { baseUrl: null, secret: "sk-test" },
+    ]);
+    store[Symbol.dispose]();
+});
+
 it("opens no connection where the server takes none", async () => {
     const { api } = apiCreate();
     const { store } = await storeRead(api);
