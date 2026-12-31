@@ -10,7 +10,13 @@ import { Spinner } from "./Spinner";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 
 /** The providers Happy Cloud onboarding's AI step offers, in the order it lists them: plans first. */
-export type CloudOnboardingProvider = "chatgpt" | "claude" | "xai" | "bedrock" | "custom";
+export type CloudOnboardingProvider =
+    | "chatgpt"
+    | "claude"
+    | "xai"
+    | "gemini"
+    | "bedrock"
+    | "custom";
 
 /** One connection, or a verified Happy Agent item the person can choose to import. */
 export interface CloudOnboardingProviderAccount {
@@ -55,6 +61,7 @@ function rows(): Readonly<
         chatgpt: { name: "ChatGPT", offer: words.chatGptOffer },
         claude: { name: "Claude", offer: words.claudeOffer },
         xai: { name: "xAI", offer: words.xaiOffer },
+        gemini: { name: "Google Gemini", offer: words.geminiOffer },
         bedrock: { name: "Amazon Bedrock", offer: words.bedrockOffer },
         custom: { name: words.custom, offer: words.customOffer },
     };
@@ -77,6 +84,8 @@ export function CloudOnboardingProviderMark(props: {
             return <AssistantMark name="claude" size={props.size} tone="brand" />;
         case "xai":
             return <AssistantMark name="grok" size={props.size} tone="brand" />;
+        case "gemini":
+            return <AssistantMark name="gemini" size={props.size} tone="brand" />;
         case "bedrock":
             return <Ionicon name="cloud-outline" size={props.size} />;
         case "plugin":

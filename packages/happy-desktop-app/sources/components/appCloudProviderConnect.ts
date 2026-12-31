@@ -46,6 +46,7 @@ const ROW_VENDORS: Readonly<Record<CloudOnboardingProviderDialogProvider, readon
     chatgpt: ["codex", "openai"],
     claude: ["claude-code", "anthropic"],
     xai: ["grok"],
+    gemini: ["gemini"],
     bedrock: ["bedrock"],
 };
 
@@ -64,6 +65,7 @@ function providerWays(
                 "key",
             ];
         case "xai":
+        case "gemini":
         case "bedrock":
             return ["key"];
     }
@@ -80,19 +82,26 @@ function initialWay(
         : providerWays(provider, providers)[0]!;
 }
 
-/** The store's flow for one way of one provider. */
-function providerFlow(
-    provider: CloudOnboardingProviderDialogProvider,
-    way: CloudOnboardingProviderWay,
-): HappyAgentCloudProviderAddFlow {
-    if (way === "plan")
-        return provider === "chatgpt" ? { kind: "chatgpt" } : { kind: "claude", setupToken: false };
-    if (way === "token") return { kind: "claude", setupToken: true };
-    const vendor = (
-        { chatgpt: "openai", claude: "anthropic", xai: "grok", bedrock: "bedrock" } as const
-    )[provider];
-    return { kind: "apiKey", vendor };
-}
+/**
+ * The store's flow for each way of each provider. A way a provider doesn't
+ * have is absent, so it opens nothing rather than another vendor's.
+ */
+const PROVIDER_FLOWS: Readonly<
+    Record<
+        CloudOnboardingProviderDialogProvider,
+        Readonly<Partial<Record<CloudOnboardingProviderWay, HappyAgentCloudProviderAddFlow>>>
+    >
+> = {
+    chatgpt: { plan: { kind: "chatgpt" }, key: { kind: "apiKey", vendor: "openai" } },
+    claude: {
+        plan: { kind: "claude", setupToken: false },
+        token: { kind: "claude", setupToken: true },
+        key: { kind: "apiKey", vendor: "anthropic" },
+    },
+    xai: { key: { kind: "apiKey", vendor: "grok" } },
+    gemini: { key: { kind: "apiKey", vendor: "gemini" } },
+    bedrock: { key: { kind: "apiKey", vendor: "bedrock" } },
+};
 
 /** The provider and way an open flow is. */
 function flowProvider(flow: HappyAgentCloudProviderAddFlow): {
@@ -111,6 +120,7 @@ function flowProvider(flow: HappyAgentCloudProviderAddFlow): {
                         openai: "chatgpt",
                         anthropic: "claude",
                         grok: "xai",
+                        gemini: "gemini",
                         bedrock: "bedrock",
                     } as const
                 )[flow.vendor],
@@ -132,7 +142,9 @@ function providerOpen(
     onboarding: boolean,
     browserOpen?: (url: string) => void,
 ): void {
-    store.addOpen({ flow: providerFlow(provider, way), to });
+    const flow = PROVIDER_FLOWS[provider][way];
+    if (!flow) return;
+    store.addOpen({ flow, to });
     if (
         way === "plan" &&
         (provider !== "chatgpt" || !onboarding || store.get().browserSignIns.has("codex"))
@@ -627,6 +639,7 @@ export function appCloudProviderRows(
                   )
             : []),
         row("xai"),
+        row("gemini"),
         ...((to === "team" && providers?.teamAllowed) || (verified && bedrock.accounts.length > 0)
             ? [bedrock]
             : []),

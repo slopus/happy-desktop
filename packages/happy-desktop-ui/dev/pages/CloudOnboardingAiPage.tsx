@@ -99,7 +99,7 @@ const FOUND: readonly CloudOnboardingDiscoveredItem[] = [
 ];
 
 function rows(accounts: Accounts, found = false): readonly CloudOnboardingProviderRow[] {
-    return (["chatgpt", "claude", "xai", "bedrock", "custom"] as const).map((id) => {
+    return (["chatgpt", "claude", "xai", "gemini", "bedrock", "custom"] as const).map((id) => {
         const mine = found ? FOUND.filter((item) => item.provider === id) : [];
         return {
             id,
@@ -329,6 +329,12 @@ const SHOTS: readonly {
         label: "xAI, its one way",
         accounts: NONE,
         dialog: { provider: "xai", ways: ["key"], way: "key", saveTo: "team", phase: "idle" },
+    },
+    {
+        id: "x10-ai-gemini",
+        label: "Google Gemini, API key",
+        accounts: NONE,
+        dialog: { provider: "gemini", ways: ["key"], way: "key", saveTo: "team", phase: "idle" },
     },
     {
         id: "x07-ai-bedrock",

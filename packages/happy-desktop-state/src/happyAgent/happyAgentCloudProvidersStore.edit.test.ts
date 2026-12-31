@@ -321,6 +321,7 @@ it("adds a token to the open provider and closes the form once it is there", asy
         { kind: "apiKey", vendor: "openai" },
         { kind: "apiKey", vendor: "anthropic" },
         { kind: "apiKey", vendor: "grok" },
+        { kind: "apiKey", vendor: "gemini" },
     ]);
     // The form stays on this provider.
     store.addScopeUpdate("private");
