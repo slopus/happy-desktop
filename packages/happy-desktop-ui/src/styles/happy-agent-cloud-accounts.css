@@ -327,6 +327,7 @@
     opacity: 0;
 }
 
+.happy-agent-cloud-account__actions:has([data-recheck]),
 .happy-agent-cloud-account__row:hover .happy-agent-cloud-account__actions,
 .happy-agent-cloud-account__row:focus-within .happy-agent-cloud-account__actions,
 .happy-agent-cloud-account__row[data-menu-open] .happy-agent-cloud-account__actions,
@@ -380,6 +381,20 @@
 .happy-agent-cloud-section[data-quota="none"] .happy-agent-cloud-table-head,
 .happy-agent-cloud-section[data-quota="none"] .happy-agent-cloud-account__row {
     grid-template-columns: minmax(0, 1fr);
+}
+
+/* A billable check stays visible. Give it its own space so a long name
+   still clips at the button and offers its full text on hover. */
+.happy-agent-cloud-section[data-quota="none"] .happy-agent-cloud-account__row:has([data-recheck]) {
+    grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.happy-agent-cloud-section[data-quota="none"]
+    .happy-agent-cloud-account__actions:has([data-recheck]) {
+    position: static;
+    align-self: center;
+    padding: 0;
+    background: none;
 }
 
 /* A narrow card: narrower windows, each reset told without "resets". */

@@ -752,6 +752,11 @@ export default translation<"de", typeof en>()({
         noQuota: "Kein Kontingent · Abrechnung nach Nutzung",
         noUsage: "Noch keine Nutzung",
         resting: "Ruht",
+        checkNow: "Jetzt prüfen",
+        checkCost:
+            "Happy sendet mit diesem API-Schlüssel eine einzige kleine, kostenpflichtige Testanfrage an Anthropic.",
+        checkPassed: "Prüfung erfolgreich",
+        checkFailed: "Prüfung fehlgeschlagen",
         restingUntil: "Ruht bis {time}",
         resetsColumn: "Resets",
         resetExpires: "bis {date}",

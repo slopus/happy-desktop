@@ -734,6 +734,11 @@ export default translation<"ja", typeof en>()({
         noQuota: "割り当てなし · 従量課金",
         noUsage: "使用状況なし",
         resting: "休止中",
+        checkNow: "今すぐ確認",
+        checkCost:
+            "Happy はこの API キーを使って、課金対象のごく小さなテストリクエストを Anthropic に 1 件送信します。",
+        checkPassed: "確認に成功しました",
+        checkFailed: "確認に失敗しました",
         restingUntil: "{time}まで休止中",
         resetsColumn: "リセット",
         resetExpires: "{date}まで",

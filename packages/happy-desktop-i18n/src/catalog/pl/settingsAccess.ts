@@ -812,6 +812,11 @@ export default translation<"pl", typeof en>()({
         noQuota: "Bez limitu · płatność za użycie",
         noUsage: "Brak użycia",
         resting: "Przerwa",
+        checkNow: "Sprawdź teraz",
+        checkCost:
+            "Happy wyśle do Anthropic jedno małe, płatne zapytanie testowe przy użyciu tego klucza API.",
+        checkPassed: "Weryfikacja powiodła się",
+        checkFailed: "Weryfikacja nie powiodła się",
         restingUntil: "Przerwa do {time}",
         resetsColumn: "Resety",
         resetExpires: "do {date}",

@@ -717,6 +717,11 @@ export default source({
         noQuota: "No quota · billed per use",
         noUsage: "No usage yet",
         resting: "Resting",
+        checkNow: "Check now",
+        checkCost:
+            "Happy will send one tiny, billable test request to Anthropic using this API key.",
+        checkPassed: "Check passed",
+        checkFailed: "Check failed",
         restingUntil: "Resting until {time}",
         resetsColumn: "Resets",
         resetExpires: "expires {date}",

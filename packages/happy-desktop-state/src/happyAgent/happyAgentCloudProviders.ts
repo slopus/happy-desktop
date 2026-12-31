@@ -39,6 +39,8 @@ export interface HappyAgentCloudCredential {
     readonly reason: string | null;
     /** Epoch milliseconds until which a cooling credential is set aside. */
     readonly coolingUntil: number | null;
+    /** The server offers a billable check for this cooling Anthropic API key. */
+    readonly canRecheck?: boolean;
     /** When the server may use it, as the server stores it; carried over unread when it is rekeyed. */
     readonly usage?: unknown;
     /** The endpoint it sends requests to, such as a proxy; the vendor's own API when absent. */
@@ -341,6 +343,10 @@ export interface HappyAgentCloudProvidersApi {
         connectionId: string,
         input: HappyAgentCloudCredentialInput,
     ): Promise<{ readonly duplicate: boolean; readonly credentialId?: string }>;
+    credentialRecheck(
+        connectionId: string,
+        credentialId: string,
+    ): Promise<{ readonly ok: boolean; readonly message: string }>;
     credentialEnabledUpdate(
         connectionId: string,
         credentialId: string,
@@ -498,6 +504,14 @@ function credentialRead(value: unknown): HappyAgentCloudCredential | undefined {
             typeof entry.coolingUntil === "number" && Number.isFinite(entry.coolingUntil)
                 ? entry.coolingUntil
                 : null,
+        ...(entry.canRecheck === true &&
+        entry.vendor === "anthropic" &&
+        kind === "api_key" &&
+        entry.enabled === true &&
+        entry.state === "cooling" &&
+        !entry.baseUrl
+            ? { canRecheck: true }
+            : {}),
         ...(entry.usage === undefined ? {} : { usage: entry.usage }),
         ...(entry.type === "imported_oauth" ? { imported: importedRead(entry) } : {}),
         ...((from) => (from ? { importedFrom: from } : {}))(importedFromRead(entry)),
@@ -752,6 +766,22 @@ export function happyAgentCloudProvidersApiCreate(
                 duplicate: answer?.duplicate === true,
                 ...(typeof credentialId === "string" ? { credentialId } : {}),
             };
+        },
+        credentialRecheck: async (connectionId, credentialId) => {
+            const answer = recordOf(
+                await request(
+                    "POST",
+                    `${credentials(connectionId)}/${encodeURIComponent(credentialId)}/recheck`,
+                    {},
+                ),
+            );
+            if (
+                typeof answer?.ok !== "boolean" ||
+                typeof answer.message !== "string" ||
+                !answer.message.trim()
+            )
+                throw new UserError(t().settingsAccess.cloudAccounts.checkFailed);
+            return { ok: answer.ok, message: answer.message };
         },
         credentialEnabledUpdate: async (connectionId, credentialId, enabled) => {
             await request(

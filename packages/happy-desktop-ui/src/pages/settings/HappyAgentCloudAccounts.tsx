@@ -90,6 +90,7 @@ export interface HappyAgentCloudAccount {
     readonly resets?: { readonly available: number; readonly expiresAt: number | null } | null;
     /** Whether the reader may use one of its resets now. */
     readonly canReset?: boolean;
+    readonly canRecheck?: boolean;
 }
 
 /** One vendor's accounts in a group: a table of their own, with that vendor's windows. */
@@ -125,6 +126,7 @@ export interface HappyAgentCloudSection {
     onAccountEnabledChange?: (accountId: string, enabled: boolean) => void;
     /** Asks to use one of an account's resets, where its `canReset` says the reader may. */
     onAccountReset?: (accountId: string) => void;
+    onAccountRecheck?: (accountId: string) => void;
     /**
      * Keeps the accounts in a new order, dragged into it; absent where they
      * may not be reordered. The order is the list's alone, not which is used first.
@@ -595,7 +597,7 @@ function AccountRow(props: {
     const resetLabel = resets
         ? [words.resetsColumn, resets.available, expiry].filter(Boolean).join(" · ")
         : undefined;
-    const { onAccountReset } = props.section;
+    const { onAccountReset, onAccountRecheck } = props.section;
     const sub = subWords(account, email, zone);
     const auth = authLabel(account.auth);
     const menu = accountMenu(account, props.section);
@@ -704,6 +706,22 @@ function AccountRow(props: {
             ) : null}
             {/* Over the row's right edge while it is hovered or holds focus; what is under them fades. */}
             <span className="happy-agent-cloud-account__actions">
+                {account.canRecheck && onAccountRecheck ? (
+                    <span
+                        {...REORDERING_LIST_STATIC}
+                        className="happy-agent-cloud-account__edit"
+                        data-recheck=""
+                    >
+                        <Button
+                            disabled={account.saving === true}
+                            onClick={() => onAccountRecheck(account.id)}
+                            size="small"
+                            variant="secondary"
+                        >
+                            {words.checkNow}
+                        </Button>
+                    </span>
+                ) : null}
                 {account.canReset === true && onAccountReset ? (
                     <span {...REORDERING_LIST_STATIC} className="happy-agent-cloud-account__edit">
                         <Button

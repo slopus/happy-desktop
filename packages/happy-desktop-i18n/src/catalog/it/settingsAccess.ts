@@ -769,6 +769,11 @@ export default translation<"it", typeof en>()({
         noQuota: "Nessuna quota · addebito a consumo",
         noUsage: "Ancora nessun utilizzo",
         resting: "A riposo",
+        checkNow: "Verifica ora",
+        checkCost:
+            "Happy invierà ad Anthropic una sola piccola richiesta di prova a pagamento con questa chiave API.",
+        checkPassed: "Verifica riuscita",
+        checkFailed: "Verifica non riuscita",
         restingUntil: "A riposo fino a {time}",
         resetsColumn: "Ripristini",
         resetExpires: "scade {date}",

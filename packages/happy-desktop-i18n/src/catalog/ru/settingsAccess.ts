@@ -810,6 +810,11 @@ export default translation<"ru", typeof en>()({
         noQuota: "Без квоты · оплата за использование",
         noUsage: "Использования пока нет",
         resting: "Ожидание",
+        checkNow: "Проверить сейчас",
+        checkCost:
+            "Happy отправит в Anthropic один короткий платный тестовый запрос с этим API-ключом.",
+        checkPassed: "Проверка пройдена",
+        checkFailed: "Проверка не пройдена",
         restingUntil: "Ожидание до {time}",
         resetsColumn: "Сбросы",
         resetExpires: "до {date}",

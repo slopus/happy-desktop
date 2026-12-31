@@ -141,6 +141,11 @@ export type HappyAgentCloudProviderDetailAction =
     | { readonly kind: "label"; readonly credentialId: string }
     | { readonly kind: "secret"; readonly credentialId: string }
     | { readonly kind: "connection"; readonly credentialId: string }
+    | {
+          readonly kind: "recheck";
+          readonly credentialId: string;
+          readonly result?: { readonly ok: boolean; readonly message: string };
+      }
     | { readonly kind: "remove"; readonly credentialId: string };
 
 /** One provider's sheet, while it is open. */
@@ -326,6 +331,8 @@ export interface HappyAgentCloudProvidersStore {
     credentialReplaceOpen(credentialId: string): void;
     /** Asks whether to remove one token. */
     credentialRemoveOpen(credentialId: string): void;
+    credentialRecheckOpen(credentialId: string): void;
+    credentialRecheckConfirm(): void;
     /** Closes the open action without doing it. */
     detailActionCancel(): void;
     connectionNameSave(name: string): void;
@@ -713,6 +720,7 @@ export function happyAgentCloudProvidersStoreCreate(
                     },
                     false,
                 );
+                detailReconcile();
                 if (membersWanted() !== membersAsked && !store.getState().loading) listRead();
                 const add = store.getState().add;
                 if (addAsked) addReconcile();
@@ -1320,6 +1328,18 @@ export function happyAgentCloudProvidersStoreCreate(
         );
     };
 
+    const canRecheck = (credentialId: string): boolean => {
+        const connection = detailConnection();
+        return (
+            !!connection &&
+            manageable(connection) &&
+            !store.getState().credentialsSaving.has(credentialId) &&
+            connection.credentials?.some(
+                (entry) => entry.id === credentialId && entry.canRecheck === true,
+            ) === true
+        );
+    };
+
     /**
      * Keeps the open sheet on what is still listed: an action on a token
      * removed elsewhere closes.
@@ -1331,7 +1351,11 @@ export function happyAgentCloudProvidersStoreCreate(
         const listed = detailConnection()?.credentials?.some(
             (credential) => credential.id === action.credentialId,
         );
-        if (!listed) detailSet({ connectionId: detail.connectionId, phase: "idle" });
+        if (
+            !listed ||
+            (action.kind === "recheck" && !action.result && !canRecheck(action.credentialId))
+        )
+            detailSet({ connectionId: detail.connectionId, phase: "idle" });
     };
 
     /** Opens one action in the sheet, in place of any other that was open. */
@@ -1983,6 +2007,36 @@ export function happyAgentCloudProvidersStoreCreate(
             if (credential && happyAgentCloudCredentialReplaceable(credential))
                 detailActionOpen({ kind: "secret", credentialId });
         },
+        credentialRecheckOpen(credentialId) {
+            if (canRecheck(credentialId)) detailActionOpen({ kind: "recheck", credentialId });
+        },
+        credentialRecheckConfirm() {
+            const { detail } = store.getState();
+            const action = detail?.action;
+            if (
+                disposed ||
+                !detail ||
+                detail.phase === "busy" ||
+                action?.kind !== "recheck" ||
+                action.result ||
+                !canRecheck(action.credentialId)
+            )
+                return;
+            detailSet({ ...detail, phase: "busy" });
+            // The check is billable. Only the list read can be retried automatically.
+            void deps.api
+                .credentialRecheck(detail.connectionId, action.credentialId)
+                .catch((error: unknown) => ({
+                    ok: false,
+                    message: happyAgentUserError(error).message,
+                }))
+                .then((result) => {
+                    if (disposed) return;
+                    if (store.getState().detail?.action === action)
+                        detailSet({ ...detail, action: { ...action, result } });
+                    listRead();
+                });
+        },
         credentialRemoveOpen(credentialId) {
             detailActionOpen({ kind: "remove", credentialId });
         },
@@ -2218,6 +2272,8 @@ export const happyAgentCloudProvidersStoreNoop: HappyAgentCloudProvidersStore = 
     credentialRenameOpen: () => undefined,
     credentialReplaceOpen: () => undefined,
     credentialRemoveOpen: () => undefined,
+    credentialRecheckOpen: () => undefined,
+    credentialRecheckConfirm: () => undefined,
     detailActionCancel: () => undefined,
     connectionNameSave: () => undefined,
     credentialLabelSave: () => undefined,

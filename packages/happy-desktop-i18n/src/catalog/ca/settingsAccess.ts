@@ -775,6 +775,11 @@ export default translation<"ca", typeof en>()({
         noQuota: "Sense quota · facturat per ús",
         noUsage: "Encara no hi ha ús",
         resting: "En repòs",
+        checkNow: "Comprova ara",
+        checkCost:
+            "Happy enviarà una única sol·licitud de prova molt petita a Anthropic amb aquesta clau d’API. Es facturarà.",
+        checkPassed: "Comprovació correcta",
+        checkFailed: "Ha fallat la comprovació",
         restingUntil: "En repòs fins a {time}",
         resetsColumn: "Reinicis",
         resetExpires: "caduca {date}",

@@ -792,6 +792,11 @@ export default translation<"fr", typeof en>()({
         noQuota: "Sans quota · facturé à l’usage",
         noUsage: "Aucune utilisation pour l’instant",
         resting: "En pause",
+        checkNow: "Vérifier maintenant",
+        checkCost:
+            "Happy enverra une seule petite requête de test payante à Anthropic avec cette clé d’API.",
+        checkPassed: "Vérification réussie",
+        checkFailed: "Échec de la vérification",
         restingUntil: "En pause jusqu’à {time}",
         resetsColumn: "Resets",
         resetExpires: "expire {date}",

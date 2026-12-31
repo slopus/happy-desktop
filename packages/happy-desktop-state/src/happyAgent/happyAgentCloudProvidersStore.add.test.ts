@@ -57,6 +57,7 @@ function apiCreate(overrides: Partial<HappyAgentCloudProvidersApi> = {}) {
             calls.push(`add ${connectionId} ${input.vendor} ${input.label}`);
             return { duplicate: false, credentialId: "c-new" };
         }),
+        credentialRecheck: vi.fn(),
         credentialEnabledUpdate: async () => undefined,
         credentialOrderSave: async () => undefined,
         credentialMove: async () => undefined,

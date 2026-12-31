@@ -3814,6 +3814,7 @@ function cloudAccount(
             : {}),
         state: credential.state,
         enabled: credential.enabled,
+        ...(credential.canRecheck ? { canRecheck: true } : {}),
         ...(snapshot.credentialsSaving.has(credential.id) ? { saving: true } : {}),
         ...(credential.coolingUntil === null ? {} : { coolingUntil: credential.coolingUntil }),
         metered: read?.metered ?? false,
@@ -4107,6 +4108,10 @@ function cloudSections(
             ...cloudSectionMove(snapshot, store, connection, editable),
             ...(editable
                 ? {
+                      onAccountRecheck: (accountId: string) => {
+                          open();
+                          store.credentialRecheckOpen(accountId);
+                      },
                       onAccountReset: (accountId: string) =>
                           usageStore.resetOpen(connection.id, accountId),
                       accountMenu: (accountId: string) => {
@@ -4227,6 +4232,7 @@ function providerDialogsProps(
         onCredentialLabelSave: (label) => store.credentialLabelSave(label),
         onCredentialSecretSave: (secret) => store.credentialSecretSave(secret),
         onCredentialConnectionSave: (change) => store.credentialConnectionSave(change),
+        onCredentialRecheck: store.credentialRecheckConfirm,
         onCredentialRemove: (credentialId) => store.credentialRemove(connection.id, credentialId),
     };
 }

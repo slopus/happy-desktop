@@ -38,7 +38,8 @@ export interface HappyAgentAiProviderCredentialRow {
 
 /** The one thing open over an account: its name, secret, connection or removal. */
 export interface HappyAgentAiProviderAction {
-    readonly kind: "label" | "secret" | "connection" | "remove";
+    readonly kind: "label" | "secret" | "connection" | "remove" | "recheck";
+    readonly result?: { readonly ok: boolean; readonly message: string };
     readonly credentialId: string;
 }
 
@@ -63,6 +64,7 @@ export interface HappyAgentAiProviderDialogsProps {
     /** An empty `baseUrl` sends it to the vendor's own API again. */
     onCredentialConnectionSave: (change: HappyAgentProviderConnectionChange) => void;
     onCredentialRemove: (credentialId: string) => void;
+    onCredentialRecheck: () => void;
 }
 
 function actionKey(action: HappyAgentAiProviderAction | undefined): string {
@@ -97,6 +99,7 @@ export function HappyAgentAiProviderDialogs(props: HappyAgentAiProviderDialogsPr
         ? props.credentials.find((entry) => entry.id === add.credentialId)
         : undefined;
     const words = t().settingsGeneral.aiProviderDialogs;
+    const check = t().settingsAccess.cloudAccounts;
     return (
         <>
             {action?.kind === "label" && opened ? (
@@ -166,6 +169,49 @@ export function HappyAgentAiProviderDialogs(props: HappyAgentAiProviderDialogsPr
                     subject={opened.label}
                     vendor={opened.connection.vendor}
                 />
+            ) : action?.kind === "recheck" && opened ? (
+                <ModalOverlay onDismiss={props.onActionCancel}>
+                    <Modal
+                        anchorHeight={236}
+                        busy={busy}
+                        description={opened.label}
+                        footer={
+                            action.result ? (
+                                <Button onClick={props.onActionCancel}>
+                                    {t().common.action.done}
+                                </Button>
+                            ) : (
+                                <>
+                                    <Button
+                                        disabled={busy}
+                                        onClick={props.onActionCancel}
+                                        variant="secondary"
+                                    >
+                                        {t().common.action.cancel}
+                                    </Button>
+                                    <Button loading={busy} onClick={props.onCredentialRecheck}>
+                                        {check.checkNow}
+                                    </Button>
+                                </>
+                            )
+                        }
+                        frame="anchored"
+                        icon="repeat"
+                        onClose={props.onActionCancel}
+                        size="small"
+                        title={
+                            action.result
+                                ? action.result.ok
+                                    ? check.checkPassed
+                                    : check.checkFailed
+                                : check.checkNow
+                        }
+                    >
+                        <div className="happy-agent-cloud-reset__message" role="status">
+                            {action.result?.message ?? check.checkCost}
+                        </div>
+                    </Modal>
+                </ModalOverlay>
             ) : action?.kind === "remove" && opened ? (
                 <ActionDialog
                     busy={busy}

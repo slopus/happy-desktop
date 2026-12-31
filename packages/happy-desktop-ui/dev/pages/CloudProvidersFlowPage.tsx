@@ -52,6 +52,7 @@ type CredentialFixture = HappyAgentAiProviderCredentialRow & {
     readonly enabled: boolean;
     readonly state: HappyAgentCloudAccount["state"];
     readonly coolingUntil?: number;
+    readonly canRecheck?: boolean;
     /** It signs in, so it can sign in again. */
     readonly reauth?: boolean;
 };
@@ -80,7 +81,9 @@ const aiProviderFixtures: readonly AiProviderFixture[] = [
                 plan: "API key",
                 meta: "Anthropic · API key",
                 enabled: true,
-                state: "ready",
+                state: "cooling",
+                canRecheck: true,
+                coolingUntil: Date.UTC(2026, 10, 29, 23, 40),
                 replaceWith: "key",
                 connection: { vendor: ANTHROPIC, auth: "default", headerNames: [] },
             },
@@ -323,6 +326,7 @@ function accountOf(credential: CredentialFixture): HappyAgentCloudAccount {
                   ? "setupToken"
                   : "signIn",
         state: credential.state,
+        ...(credential.canRecheck ? { canRecheck: true } : {}),
         enabled: credential.enabled,
         ...(credential.coolingUntil === undefined ? {} : { coolingUntil: credential.coolingUntil }),
         metered: false,
@@ -380,6 +384,7 @@ function AiProvidersSpecimen(props: {
     readonly empty?: boolean;
     readonly add?: AiProvidersAdd;
     readonly detail?: AiProvidersDetail;
+    readonly busy?: boolean;
     readonly open?: AiProvidersOpen;
     readonly plugin?: HappyAgentPluginProviderDialogProps;
 }) {
@@ -465,6 +470,8 @@ function AiProvidersSpecimen(props: {
                 const credential = fixture.credentials.find((each) => each.id === accountId);
                 return credential ? accountMenuOf(credential) : [];
             },
+            onAccountRecheck: (credentialId) =>
+                detailSet({ id, action: { kind: "recheck", credentialId } }),
             onAccountMenuSelect: (credentialId, item) => {
                 if (item === "rename") detailSet({ id, action: { kind: "label", credentialId } });
                 if (item === "replace") detailSet({ id, action: { kind: "secret", credentialId } });
@@ -547,6 +554,7 @@ function AiProvidersSpecimen(props: {
                               dialogs: {
                                   name: open.row.name,
                                   credentials: open.credentials,
+                                  busy: props.busy === true,
                                   ...(detail.action ? { action: detail.action } : {}),
                                   ...(sheetAdd
                                       ? {
@@ -568,6 +576,12 @@ function AiProvidersSpecimen(props: {
                                   onCredentialLabelSave: () => actionSet(undefined),
                                   onCredentialSecretSave: () => actionSet(undefined),
                                   onCredentialConnectionSave: () => actionSet(undefined),
+                                  onCredentialRecheck: () =>
+                                      actionSet({
+                                          kind: "recheck",
+                                          credentialId: "c1",
+                                          result: { ok: true, message: "The key is ready to use." },
+                                      }),
                                   onCredentialRemove: () => actionSet(undefined),
                               },
                           }
@@ -666,6 +680,42 @@ export function CloudProvidersFlowPage() {
                 step="04-provider"
             >
                 {() => <AiProvidersSpecimen open={{ id: "anthropic", accountId: "c2" }} />}
+            </Screens>
+            <Screens
+                detail="One billable test request, pending"
+                label="Checking a cooling key"
+                step="04-checking-key"
+            >
+                {() => (
+                    <AiProvidersSpecimen
+                        busy
+                        detail={{
+                            id: "anthropic",
+                            action: { kind: "recheck", credentialId: "c1" },
+                        }}
+                    />
+                )}
+            </Screens>
+            <Screens
+                detail="A failed check leaves the key resting"
+                label="Key still unavailable"
+                step="04-check-failed"
+            >
+                {() => (
+                    <AiProvidersSpecimen
+                        detail={{
+                            id: "anthropic",
+                            action: {
+                                kind: "recheck",
+                                credentialId: "c1",
+                                result: {
+                                    ok: false,
+                                    message: "The credit balance is still too low.",
+                                },
+                            },
+                        }}
+                    />
+                )}
             </Screens>
             <Screens
                 detail="Rename opens a dialog of its own over the page"
