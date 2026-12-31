@@ -18,7 +18,7 @@ import {
     type QuestUpdateDraft,
 } from "happy-desktop-state";
 import { t } from "happy-desktop-i18n";
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Button } from "../../Button";
 import { EmptyState } from "../../EmptyState";
 import { Icon } from "../../Icon";
@@ -76,12 +76,24 @@ export function QuestFeed(props: QuestFeedProps) {
     const { actions, detail, feed, host } = props;
     const words = t().quests.feed;
     const none = feed.items.length === 0 && feed.sending.length === 0;
+    const textId = useId();
+    // What it goes back to is there already, and the button pressed is gone: the words take the caret.
+    const restore = (id: string): void => {
+        actions.sendingRestore(id);
+        requestAnimationFrame(() => {
+            const field = document.getElementById(textId);
+            if (!(field instanceof HTMLTextAreaElement)) return;
+            field.focus();
+            field.setSelectionRange(field.value.length, field.value.length);
+        });
+    };
     return (
         <QuestPane data-testid="quest-feed">
-            <QuestUpdateWriter {...props} />
-            {feed.sending.map((sent) => (
+            <QuestUpdateWriter {...props} textId={textId} />
+            {/* Newest first as the feed, so each already stands where it will once posted. */}
+            {[...feed.sending].reverse().map((sent) => (
                 <QuestSentUpdate
-                    actions={actions}
+                    actions={{ ...actions, sendingRestore: restore }}
                     detail={detail}
                     host={host}
                     key={sent.id}
@@ -144,7 +156,7 @@ export function QuestOlder(props: {
     );
 }
 
-function QuestUpdateWriter(props: QuestFeedProps) {
+function QuestUpdateWriter(props: QuestFeedProps & { textId: string }) {
     const { actions, detail, feed, host } = props;
     const { node } = detail;
     const { draft } = feed;
@@ -219,6 +231,7 @@ function QuestUpdateWriter(props: QuestFeedProps) {
             sendable={feed.sendable}
             submitLabel={words.post}
             text={draft.text}
+            textId={props.textId}
             tools={
                 <>
                     <PopoverButton

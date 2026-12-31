@@ -69,6 +69,7 @@ export interface QuestFeedSnapshot extends QuestList<QuestFeedItem> {
     readonly draft: QuestUpdateDraft;
     /** Something is in the draft and all its files are there. */
     readonly sendable: boolean;
+    /** Oldest first, in the order they go. */
     readonly sending: readonly QuestSending<QuestUpdateDraft>[];
 }
 

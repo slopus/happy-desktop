@@ -76,6 +76,8 @@ export interface QuestWriterProps {
     readonly extras?: ReactNode;
     /** Beside the files button, such as whom it asks. */
     readonly tools?: ReactNode;
+    /** The element ID of its words, for what gives them the focus from outside. */
+    readonly textId?: string;
     /** The control that opened it, by its element ID, which takes the focus once it is gone. */
     readonly openerId?: string;
     readonly "data-testid"?: string;
@@ -157,6 +159,7 @@ export function QuestWriter(props: QuestWriterProps) {
                 className="happy-quest-writer__text"
                 data-scrollbar-axes="vertical"
                 data-scrollbar-viewport=""
+                id={props.textId}
                 onChange={(event) => props.onTextChange(event.currentTarget.value)}
                 onPaste={(event) => {
                     const pasted = filesOf(event.clipboardData);

@@ -93,7 +93,8 @@ export function QuestBoard(props: {
             {board.composing ? (
                 <QuestPostWriter actions={actions} board={board} host={host} openerId={openerId} />
             ) : null}
-            {board.sending.map((sent) => (
+            {/* Newest first as the board, so each already stands where it will once posted. */}
+            {[...board.sending].reverse().map((sent) => (
                 <article className="happy-quest-post-row" data-sending="" key={sent.id}>
                     <h3 className="happy-quest-post-row__title">{sent.draft.title}</h3>
                     <QuestSendingNotice actions={actions} sent={sent} />

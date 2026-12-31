@@ -160,7 +160,8 @@ becomes of it. Losing the quest drops all of it.
 **Updates of one node go in the order they were submitted.** A later one waits
 while an earlier one of that node waits or is being sent. It goes once the earlier
 one is posted, discarded, taken back to edit or refused. Updates of other nodes do
-not wait for it.
+not wait for it. Those not posted yet stand newest first over the feed, as the feed
+itself does, so none changes its place as it is posted.
 
 **An edit of the node itself never waits for an update.** It goes at once. A
 waiting update that changes the same field then stops, as it would put the older
