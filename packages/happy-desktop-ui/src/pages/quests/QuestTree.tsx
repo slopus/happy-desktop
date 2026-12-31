@@ -1171,7 +1171,13 @@ function QuestTreeList(props: {
                     style={{ height }}
                 >
                     {dragging ? (
-                        <span hidden ref={escapeLayerRef("bar", () => dragEnd(false))} />
+                        // Escape passes over what has no box, so this is not `hidden`, and
+                        // answers before the window the tree may stand in.
+                        <span
+                            aria-hidden="true"
+                            className="happy-visually-hidden"
+                            ref={escapeLayerRef("menu", () => dragEnd(false))}
+                        />
                     ) : null}
                     {drawn.map((index) => {
                         const row = rows[index];
