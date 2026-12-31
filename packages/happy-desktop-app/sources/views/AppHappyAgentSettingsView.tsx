@@ -2163,16 +2163,10 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                                   cloudProvidersStore,
                                                   providers,
                                                   (scope) => {
-                                                      if (!happyAgentOnline()) return;
-                                                      // One that may be a person's own machine is
-                                                      // theirs, unless added in the team's group.
-                                                      const own =
-                                                          to === undefined &&
-                                                          providers.tunnelProviders &&
-                                                          providers.customScopes.private;
-                                                      providersStore.customProviderCreateOpen(
-                                                          own ? "private" : scope,
-                                                      );
+                                                      if (happyAgentOnline())
+                                                          providersStore.customProviderCreateOpen(
+                                                              scope,
+                                                          );
                                                   },
                                                   to,
                                               ),
