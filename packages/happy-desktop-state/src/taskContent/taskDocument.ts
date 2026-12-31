@@ -27,8 +27,23 @@ function documentClient(deps: {
         body: unknown,
         signal?: AbortSignal,
     ): Promise<never> =>
-        // Every one of these routes names the document alone, so none there means it is gone.
         taskContentAnswered<never>(deps.request(method, route, body, undefined, signal), deps);
+    // These routes also name a stream. A 404 can mean just that the stream
+    // expired, so only a document read may retire the editor. Subscribe is
+    // already followed by a state read, even on refusal.
+    const streamSend = (
+        id: string,
+        part: "subscribe" | "unsubscribe" | "presence",
+        body: unknown,
+        signal?: AbortSignal,
+    ): Promise<never> =>
+        taskContentAnswered<never>(deps.request("POST", path(id, part), body, undefined, signal), {
+            gone() {
+                if (part === "subscribe" || signal?.aborted) return;
+                const check = taskContentQuery(path(id, "updates"), { limit: "1" });
+                void send("GET", check, undefined, signal).catch(() => undefined);
+            },
+        });
     return {
         // A task's document is always collaborative.
         getHealth: () =>
@@ -48,11 +63,11 @@ function documentClient(deps: {
         sendSurfaceDocumentUpdate: (id, body, options = {}) =>
             send("POST", path(id, "updates"), body, options.signal),
         subscribeSurfaceDocument: (id, body, options = {}) =>
-            send("POST", path(id, "subscribe"), body, options.signal),
+            streamSend(id, "subscribe", body, options.signal),
         unsubscribeSurfaceDocument: (id, body, options = {}) =>
-            send("POST", path(id, "unsubscribe"), body, options.signal),
+            streamSend(id, "unsubscribe", body, options.signal),
         sendSurfaceDocumentPresence: (id, body, options = {}) =>
-            send("POST", path(id, "presence"), body, options.signal),
+            streamSend(id, "presence", body, options.signal),
     };
 }
 
