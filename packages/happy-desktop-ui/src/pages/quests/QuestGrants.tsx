@@ -68,7 +68,7 @@ const rowKey = (one: Pick<QuestGrantChange, "agent" | "node"> & { readonly id?: 
 export function QuestGrants(props: QuestGrantsView & { host: QuestHost; detail: QuestNodeDetail }) {
     const { actions, detail, host, snapshot } = props;
     const { node } = detail;
-    const [asking, setAsking] = useState<QuestGrantAsk>();
+    const [asking, setAsking] = useState<{ readonly ask: QuestGrantAsk; readonly nth: number }>();
     const [all, setAll] = useState(false);
     const words = t().quests.grants;
     if (detail.grants === null) return null;
@@ -166,7 +166,8 @@ export function QuestGrants(props: QuestGrantsView & { host: QuestHost; detail: 
                                 subtasks: node.kind !== "quest",
                                 onPick: (agent) => {
                                     close();
-                                    setAsking(actions.grantAsk(detail, agent));
+                                    const ask = actions.grantAsk(detail, agent);
+                                    setAsking((last) => ({ ask, nth: (last?.nth ?? 0) + 1 }));
                                 },
                             })
                         }
@@ -187,8 +188,10 @@ export function QuestGrants(props: QuestGrantsView & { host: QuestHost; detail: 
             </div>
             {asking ? (
                 <QuestGrantDialog
-                    ask={asking}
+                    ask={asking.ask}
                     host={host}
+                    // A reason written for one is not the next one's.
+                    key={asking.nth}
                     // It stays in sight once it is there, however long the list.
                     onAllow={() => setAll(true)}
                 />
@@ -357,6 +360,7 @@ function QuestGrantDialog(props: { host: QuestHost; ask: QuestGrantAsk; onAllow:
     return (
         <ModalOverlay onDismiss={ask.close}>
             <Modal
+                className="happy-quest-grant-modal"
                 data-testid="quest-grant-dialog"
                 footer={
                     <>
