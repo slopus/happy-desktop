@@ -321,7 +321,6 @@ it("adds a token to the open provider and closes the form once it is there", asy
         { kind: "apiKey", vendor: "openai" },
         { kind: "apiKey", vendor: "anthropic" },
         { kind: "apiKey", vendor: "grok" },
-        { kind: "apiKey", vendor: "gemini" },
     ]);
     // The form stays on this provider.
     store.addScopeUpdate("private");
@@ -475,6 +474,7 @@ it("points a key at its own endpoint with its auth and headers, and back", async
                 endpointImages: false,
                 credentialOrder: false,
                 credentialMove: false,
+                geminiApiKey: false,
             },
         })),
     });
@@ -565,6 +565,7 @@ it("asks a token that took no key for one before it signs again", async () => {
                 endpointImages: false,
                 credentialOrder: false,
                 credentialMove: false,
+                geminiApiKey: false,
             },
         })),
     });
@@ -776,6 +777,7 @@ it("changes whether an OpenAI key's endpoint makes images, alone or with its con
                     endpointImages,
                     credentialOrder: false,
                     credentialMove: false,
+                    geminiApiKey: false,
                 },
             })),
         });
