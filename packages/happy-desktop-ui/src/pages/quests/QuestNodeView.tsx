@@ -2,7 +2,7 @@ import type { QuestNodeDetail, QuestSection } from "happy-desktop-state";
 import { formatNumber, t } from "happy-desktop-i18n";
 import { useId, type KeyboardEvent, type ReactNode } from "react";
 import { ScrollArea } from "../../Scrollbar";
-import { QuestNoticeStack } from "./QuestNoticeStack";
+import { QuestNoticeFrame, QuestNoticeStack } from "./QuestNoticeStack";
 import { questSectionLabel, questSectionOf, questSectionsOf } from "./questSections";
 
 /** How many things a part holds, where a number says something. */
@@ -122,15 +122,16 @@ export function QuestNodeView(props: QuestNodeViewProps) {
                     );
                 })}
             </div>
-            {props.notices}
-            <div
-                aria-labelledby={`${id}-${shown}`}
-                className="happy-quest-node__panel"
-                id={`${id}-panel`}
-                role="tabpanel"
-            >
-                {props.children}
-            </div>
+            <QuestNoticeFrame notices={props.notices}>
+                <div
+                    aria-labelledby={`${id}-${shown}`}
+                    className="happy-quest-node__panel"
+                    id={`${id}-panel`}
+                    role="tabpanel"
+                >
+                    {props.children}
+                </div>
+            </QuestNoticeFrame>
         </div>
     );
 }

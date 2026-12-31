@@ -115,6 +115,8 @@ view settings do not offer to switch off the last one.
       prevent it, by refusing a change that was made from an older state.
     - After Allow or a take back, a node's own list of grants shows its old row for
       as long as its own read keeps failing. It is read again until it is answered.
+- A node and the tab that is open put what they have to say in one stack
+  (`QuestNoticeFrame`), so that no notice lies over another one's buttons.
 - `questFollow.ts` turns `quests.changed` into reads. The event is a hint: it
   waits for the rest of its burst, one read runs at a time, and a reconnect
   reads again. An event that names no quest means the team's settings changed.

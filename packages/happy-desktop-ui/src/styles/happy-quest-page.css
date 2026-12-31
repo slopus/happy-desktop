@@ -174,17 +174,16 @@
     pointer-events: auto;
 }
 
-/* What is said of the whole node stands under what is said of its part. */
-.happy-quest-notices
-    ~ .happy-quest-node__panel
-    :is(.happy-quest-pane__body, .happy-quest-children)
-    > .happy-quest-notices {
-    bottom: 76px;
+/* What is said of the part shown stands over what is said of the whole node. */
+.happy-quest-notices__part {
+    display: contents;
 }
 
 /* The last row and the last line can be read clear of them. Found as what
    follows them, not with `:has()` from what holds both: one there had every row
    the tree draws restyle the whole window. */
-.happy-quest-notices ~ * :is(.happy-quest-tree__content, .happy-quest-pane__content) {
+.happy-quest-notices:has(.happy-quest-notices__one)
+    ~ *
+    :is(.happy-quest-tree__content, .happy-quest-pane__content) {
     padding-bottom: 96px;
 }

@@ -54,8 +54,8 @@ export function QuestChildren(props: {
             )}
             <QuestNotices
                 error={none ? undefined : tree.error?.message}
-                failures={tree.failures}
-                // Its page says so, for this and all else on it.
+                // Its page says these, for this and all else on it.
+                failures={[]}
                 offline={false}
                 onDismiss={actions.failureDismiss}
                 onFailureRetry={actions.failureRetry}

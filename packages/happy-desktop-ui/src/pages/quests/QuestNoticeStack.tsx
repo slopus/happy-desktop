@@ -1,14 +1,25 @@
 import type { QuestWriteFailure } from "happy-desktop-state";
 import { t } from "happy-desktop-i18n";
-import type { ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Banner, type BannerProps } from "../../Banner";
+
+/** Where notices go that stand in somebody else's stack: `null` while that is on its way. */
+const Stack = createContext<HTMLElement | null | undefined>(undefined);
 
 /**
  * QuestNoticeStack — what went wrong or may be out of date, over the foot of
  * what it is about: neither its coming nor its going moves anything under it.
- * It is put before what it lies over, which makes room for it by that.
+ * It is put before what it lies over, which makes room for it by that. Inside a
+ * `QuestNoticeFrame` they join its stack, so that none lies over another.
  */
 export function QuestNoticeStack(props: { children: ReactNode }) {
+    const stack = useContext(Stack);
+    if (stack !== undefined) return stack && createPortal(props.children, stack);
+    return <QuestNoticeColumn>{props.children}</QuestNoticeColumn>;
+}
+
+function QuestNoticeColumn(props: { children: ReactNode }) {
     return (
         <div
             className="happy-quest-notices"
@@ -17,6 +28,22 @@ export function QuestNoticeStack(props: { children: ReactNode }) {
         >
             {props.children}
         </div>
+    );
+}
+
+/** One stack for a whole and the part of it that is shown: what is said of the part stands first. */
+export function QuestNoticeFrame(props: { notices: ReactNode; children: ReactNode }) {
+    const [part, setPart] = useState<HTMLElement | null>(null);
+    const [whole, setWhole] = useState<HTMLElement | null>(null);
+    return (
+        <>
+            <QuestNoticeColumn>
+                <div className="happy-quest-notices__part" ref={setPart} />
+                <div className="happy-quest-notices__part" ref={setWhole} />
+            </QuestNoticeColumn>
+            <Stack value={whole}>{props.notices}</Stack>
+            <Stack value={part}>{props.children}</Stack>
+        </>
     );
 }
 
