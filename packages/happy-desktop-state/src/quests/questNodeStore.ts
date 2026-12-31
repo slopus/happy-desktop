@@ -10,6 +10,7 @@ import type { QuestAccess } from "./questAccess.js";
 import { questRefusal, questWrite, type QuestEditFailure, type QuestEdits } from "./questEdits.js";
 import { questFollowCreate, questSubscribers } from "./questFollow.js";
 import { questNodeChanged, type QuestNodeChange } from "./questNodeChanges.js";
+import { questGrantsHere } from "./questGrantsStore.js";
 import { questNodeDetailRead, questWireOf } from "./questNodeRead.js";
 import type { QuestNode, QuestNodeDetail } from "./questNodeTypes.js";
 
@@ -149,7 +150,7 @@ export function questNodeStoreCreate(deps: {
                 return "retry";
             }
             if (signal.aborted) return "done";
-            const detail = questNodeDetailRead(deps.endpoint, answer);
+            const detail = questNodeDetailRead(deps.endpoint, answer, questGrantsHere(deps.sync));
             if (!detail) {
                 publish({ error: new UserError(t().quests.unreadable) });
                 return "retry";
@@ -162,7 +163,8 @@ export function questNodeStoreCreate(deps: {
                 follow.readSoon();
                 if (held) return "done";
             }
-            held = detail;
+            // An answer that does not say who may grant leaves it as it was last said.
+            held = { ...detail, canGrant: detail.canGrant ?? held?.canGrant ?? false };
             derive({ phase: "ready", error: null });
             return "done";
         },

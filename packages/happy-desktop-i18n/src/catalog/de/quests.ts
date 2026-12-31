@@ -175,6 +175,68 @@ export default translation<"de", typeof en>()({
         hide: "Aufschlüsselung ausblenden",
         unreadable: "Die Ausgaben konnten nicht gelesen werden.",
     },
+    grants: {
+        title: "Können das gegenüber externen Diensten nachweisen",
+        note: select("kind", {
+            quest: "Der eigene Agent der Quest und alle unter ihm können es immer. Ebenso Agenten, die etwas in der Quest nachweisen dürfen.",
+            mission:
+                "Der eigene Agent der Quest kann es immer. Ebenso Agenten, die eine Aufgabe dieser Mission nachweisen dürfen.",
+            task: "Der eigene Agent der Quest kann es immer.",
+        }),
+        unreadable: "Wer es nachweisen kann, konnte nicht gelesen werden.",
+        give: "Einem Agenten den Nachweis erlauben",
+        agents: "Agenten in dieser Quest",
+        find: "Agenten suchen",
+        noAgents: "In dieser Quest ist kein anderer Agent. Zuerst muss ein Agent-Task beitreten.",
+        subtask: "Unteraufgabe",
+        ask: select("kind", {
+            quest: "Darf dieser Agent die Quest nachweisen?",
+            mission: "Darf dieser Agent die Mission nachweisen?",
+            task: "Darf dieser Agent die Aufgabe nachweisen?",
+        }),
+        agent: "Agent",
+        kind: select("kind", { quest: "Quest", mission: "Mission", task: "Aufgabe" }),
+        warning:
+            "Externe Dienste, die dieser Quest, Mission oder Missionsaufgabe vertrauen, vertrauen dann auch diesem Agenten und allem unter ihm. Bei einer Mission oder Missionsaufgabe gilt das auch für das, was darüber liegt: ihre Quest und bei einer Missionsaufgabe ihre Mission. Wer einer Quest vertraut, vertraut über ihren Agenten allen, die darin schreiben dürfen.",
+        reason: "Grund (optional)",
+        allow: "Erlauben",
+        takeBack: "Zurücknehmen",
+        takeBackFrom: "{name} die Erlaubnis entziehen",
+        tokens: "Tokens, die er schon hat, bleiben noch bis zu fünf Minuten gültig. Zugriff, den ein externer Dienst dafür schon gegeben hat, gilt so lange, wie dieser Dienst es erlaubt.",
+        hiddenAsk:
+            "Um die Erlaubnis eines Agenten zurückzunehmen, den du nicht sehen kannst, bitte den Agenten dieser Quest darum.",
+        by: "Erlaubt von {name}",
+        changing: select("kind", { give: "Wird erlaubt", take: "Wird zurückgenommen" }),
+        refused: select("kind", {
+            give: "Nicht erlaubt. {reason}",
+            take: "Nicht zurückgenommen. {reason}",
+        }),
+        unconfirmed: select("kind", {
+            give: "Nicht bestätigt. Der Server hat nicht geantwortet, daher ist es dem Agenten vielleicht schon erlaubt.",
+            take: "Nicht bestätigt. Der Server hat nicht geantwortet, daher ist es vielleicht schon zurückgenommen.",
+        }),
+        hidden: plural({
+            one: "{count} Agent, den du nicht sehen kannst",
+            other: "{count} für Agenten, die du nicht sehen kannst",
+        }),
+        showAll: "Alle {count} anzeigen",
+        showFewer: "Weniger anzeigen",
+        rule: "Für eine Vertrauensregel kopieren",
+        ruleAbout:
+            "Ein externer Dienst vergleicht das mit dem Subject im Token des Agenten. Kopiere es genau so.",
+        recommended: "Empfohlen",
+        alone: select("kind", {
+            quest: "Diese Quest",
+            mission: "Nur diese Mission",
+            task: "Nur diese Aufgabe",
+        }),
+        whole: select("kind", {
+            mission: "Diese Mission mit ihrer Quest",
+            task: "Diese Aufgabe mit Mission und Quest",
+        }),
+        moves: "Es ändert sich, wenn die Aufgabe in eine andere Mission verschoben wird. Agenten, die die Aufgabe nachweisen dürfen, verlieren das dann.",
+        copy: "{text} kopieren",
+    },
     feed: {
         placeholder: "Update schreiben",
         post: "Posten",
@@ -211,6 +273,19 @@ export default translation<"de", typeof en>()({
         changed: "{label}: {from} → {to}",
         set: "{label}: {to}",
         cleared: "{label} geleert",
+        grantGiven: "kann das jetzt gegenüber externen Diensten nachweisen",
+        grantEnded: "kann das nicht mehr gegenüber externen Diensten nachweisen",
+        grantTakenBackBy: "Zurückgenommen von {name}",
+        grantCause: select("cause", {
+            left: "Er ist nicht mehr in der Quest.",
+            archived:
+                "Es endete, als der Agent oder das, was er nachweisen konnte, archiviert wurde.",
+            moved: "Es endete, als die Aufgabe in eine andere Mission verschoben wurde.",
+            owner_changed:
+                "Es endete, weil die Person, die es erlaubt hat, die Quest nicht mehr besitzt.",
+        }),
+        grantReason: "Grund: {reason}",
+        grantReasonThen: "Es war erlaubt für: {reason}",
     },
     artifacts: {
         empty: "Noch keine Artefakte",

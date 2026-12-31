@@ -2,6 +2,7 @@ import { happyAgentEntityAvatarProject } from "../happyAgent/happyAgentEntityIco
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 import type {
     QuestActorRef,
+    QuestAgent,
     QuestAmounts,
     QuestArtifact,
     QuestAttachment,
@@ -16,6 +17,9 @@ import type {
     QuestFieldValue,
     QuestFieldValueType,
     QuestFieldView,
+    QuestGrant,
+    QuestGrantCause,
+    QuestGrants,
     QuestKindView,
     QuestNeeds,
     QuestNode,
@@ -410,10 +414,35 @@ function nodeNameRead(value: unknown): QuestNodeName | undefined {
     return id && kind ? { id, kind, title: textOf(wire?.title) ?? "" } : undefined;
 }
 
+export function questGrantRead(value: unknown): QuestGrant | undefined {
+    const wire = questWireOf(value);
+    const agent = questWorkerRead(wire?.agent);
+    const node = nodeNameRead(wire?.node);
+    if (!wire || agent?.kind !== "agent" || !node) return undefined;
+    return {
+        agent,
+        node,
+        by: authorRead(wire.by) ?? AUTHOR_HIDDEN,
+        at: countOf(wire.at),
+        reason: textOf(wire.reason),
+    };
+}
+
+/** A list with how many of it the reader may not see, which stands among it as one entry. */
+const hiddenIn = (list: readonly unknown[]): number =>
+    list.reduce<number>((sum, item) => sum + countOf(questWireOf(item)?.hidden), 0);
+
+const grantsRead = (value: unknown): QuestGrants => ({
+    given: listRead(value, questGrantRead),
+    hidden: Array.isArray(value) ? hiddenIn(value) : 0,
+});
+
+/** `granting` is whether this server has grants at all; `canGrant` is absent where nobody said. */
 export function questNodeDetailRead(
     endpoint: string,
     answer: unknown,
-): QuestNodeDetail | undefined {
+    granting: boolean,
+): (Omit<QuestNodeDetail, "canGrant"> & { readonly canGrant?: boolean }) | undefined {
     const wire = questWireOf(questWireOf(answer)?.node);
     const node = questNodeRead(endpoint, wire);
     const view = questViewRead(wire?.view);
@@ -421,6 +450,12 @@ export function questNodeDetailRead(
     const counts = questWireOf(wire.counts);
     return {
         node,
+        grants: granting ? grantsRead(wire.grants) : null,
+        ...(!granting
+            ? { canGrant: false }
+            : typeof wire.canGrant === "boolean"
+              ? { canGrant: wire.canGrant }
+              : {}),
         // The node itself, where a server ends its path with it, is not its own parent.
         path: listRead(wire.path, nodeNameRead).filter((parent) => parent.id !== node.id),
         documentId: idOf(wire.documentId) ?? null,
@@ -500,7 +535,23 @@ const FEED_KINDS: ReadonlySet<unknown> = new Set([
     "work",
     "member",
     "created",
+    "grant",
 ]);
+const GRANT_CAUSES: ReadonlySet<unknown> = new Set(["left", "archived", "moved", "owner_changed"]);
+
+function feedGrantRead(value: unknown): QuestFeedItem["grant"] {
+    const wire = questWireOf(value);
+    const agent = questWorkerRead(wire?.agent);
+    if (!wire || !agent) return null;
+    const { action, cause } = wire;
+    if (action !== "given" && action !== "taken_back" && action !== "ended") return null;
+    return {
+        agent,
+        action,
+        cause: GRANT_CAUSES.has(cause) ? (cause as QuestGrantCause) : null,
+        reason: textOf(wire.reason),
+    };
+}
 
 export function questFeedItemRead(value: unknown): QuestFeedItem | undefined {
     const wire = questWireOf(value);
@@ -512,6 +563,9 @@ export function questFeedItemRead(value: unknown): QuestFeedItem | undefined {
     const workAgent = questWorkerRead(work?.agent);
     const member = questWireOf(wire.member);
     const memberAgent = questWorkerRead(member?.agent);
+    const grant = feedGrantRead(wire.grant);
+    // It says nothing without what was given.
+    if (wire.kind === "grant" && !grant) return undefined;
     return {
         id,
         node,
@@ -536,6 +590,7 @@ export function questFeedItemRead(value: unknown): QuestFeedItem | undefined {
             member && memberAgent
                 ? { agent: memberAgent, action: member.action === "left" ? "left" : "joined" }
                 : null,
+        grant,
     };
 }
 
@@ -610,6 +665,24 @@ export const questFeedPageRead = (answer: unknown): QuestPage<QuestFeedItem> | u
     const wire = questWireOf(answer);
     return pageRead(wire?.items, wire?.next, questFeedItemRead);
 };
+/** One page of a list, with how many of it the reader may not see. */
+export interface QuestPageHidden<T> extends QuestPage<T> {
+    readonly hidden: number;
+}
+export function questGrantsPageRead(answer: unknown): QuestPageHidden<QuestGrant> | undefined {
+    const wire = questWireOf(answer);
+    const page = pageRead(wire?.grants, wire?.next, questGrantRead);
+    return page && { ...page, hidden: grantsRead(wire?.grants).hidden };
+}
+/** The agent tasks in a quest, its own first. */
+export function questMembersPageRead(answer: unknown): QuestPageHidden<QuestAgent> | undefined {
+    const wire = questWireOf(answer);
+    const page = pageRead(wire?.members, wire?.next, (value) => {
+        const one = questWorkerRead(value);
+        return one?.kind === "agent" ? one : undefined;
+    });
+    return page && { ...page, hidden: hiddenIn(wire?.members as readonly unknown[]) };
+}
 export const questArtifactsPageRead = (answer: unknown): QuestPage<QuestArtifact> | undefined => {
     const wire = questWireOf(answer);
     return pageRead(wire?.artifacts, wire?.next, questArtifactRead);

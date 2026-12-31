@@ -194,6 +194,70 @@ export default translation<"ca", typeof en>()({
         hide: "Amaga el detall",
         unreadable: "No s'ha pogut llegir la despesa.",
     },
+    grants: {
+        title: "Ho poden demostrar a serveis externs",
+        note: select("kind", {
+            quest: "L'agent de la missió i tots els que té per sota sempre poden. També els agents que poden demostrar alguna cosa de la missió.",
+            mission:
+                "L'agent de la missió sempre pot. També els agents que poden demostrar una tasca d'aquesta etapa.",
+            task: "L'agent de la missió sempre pot.",
+        }),
+        unreadable: "No s'ha pogut llegir qui ho pot demostrar.",
+        give: "Permet que un agent ho demostri",
+        agents: "Agents d'aquesta missió",
+        find: "Cerca un agent",
+        noAgents:
+            "No hi ha cap altre agent en aquesta missió. Primer s'hi ha d'unir una tasca d'agent.",
+        subtask: "Subtasca",
+        ask: select("kind", {
+            quest: "Vols permetre que aquest agent demostri la missió?",
+            mission: "Vols permetre que aquest agent demostri l'etapa?",
+            task: "Vols permetre que aquest agent demostri la tasca?",
+        }),
+        agent: "Agent",
+        kind: select("kind", { quest: "Missió", mission: "Etapa", task: "Tasca" }),
+        warning:
+            "Els serveis externs que confien en aquesta missió, etapa o tasca confiaran llavors en aquest agent i en tot el que té per sota. En el cas d'una etapa o d'una tasca, això inclou el que té per sobre: la seva missió i, si és una tasca, la seva etapa. Confiar en una missió és confiar, a través del seu agent, en tothom qui hi pot escriure.",
+        reason: "Motiu (opcional)",
+        allow: "Permet",
+        takeBack: "Retira",
+        takeBackFrom: "Retira el permís a {name}",
+        tokens: "Els tokens que ja té continuen sent vàlids fins a cinc minuts. L'accés que un servei extern ja ha donat a canvi dura tant com aquest servei permeti.",
+        hiddenAsk:
+            "Per retirar el permís d'un agent que no pots veure, demana-ho a l'agent d'aquesta missió.",
+        by: "Permès per {name}",
+        changing: select("kind", { give: "S'està permetent", take: "S'està retirant" }),
+        refused: select("kind", {
+            give: "No s'ha permès. {reason}",
+            take: "No s'ha retirat. {reason}",
+        }),
+        unconfirmed: select("kind", {
+            give: "No s'ha pogut confirmar. El servidor no ha respost, així que potser l'agent ja té permís.",
+            take: "No s'ha pogut confirmar. El servidor no ha respost, així que potser ja està retirat.",
+        }),
+        hidden: plural({
+            one: "{count} agent que no pots veure",
+            many: "{count} d'agents que no pots veure",
+            other: "{count} d'agents que no pots veure",
+        }),
+        showAll: "Mostra'ls tots ({count})",
+        showFewer: "Mostra'n menys",
+        rule: "Copia per a una regla de confiança",
+        ruleAbout:
+            "Un servei extern ho compara amb el subjecte del testimoni de l'agent. Copia-ho tal com és.",
+        recommended: "Recomanat",
+        alone: select("kind", {
+            quest: "Aquesta missió",
+            mission: "Només aquesta etapa",
+            task: "Només aquesta tasca",
+        }),
+        whole: select("kind", {
+            mission: "Aquesta etapa amb la seva missió",
+            task: "Aquesta tasca amb l'etapa i la missió",
+        }),
+        moves: "Canvia si la tasca passa a una altra etapa. Els agents que podien demostrar la tasca deixen de poder-ho fer.",
+        copy: "Copia {text}",
+    },
     feed: {
         placeholder: "Publica una novetat",
         post: "Publica",
@@ -232,6 +296,17 @@ export default translation<"ca", typeof en>()({
         changed: "{label}: {from} → {to}",
         set: "{label}: {to}",
         cleared: "{label}: esborrat",
+        grantGiven: "ara ho pot demostrar a serveis externs",
+        grantEnded: "ja no ho pot demostrar a serveis externs",
+        grantTakenBackBy: "Retirat per {name}",
+        grantCause: select("cause", {
+            left: "Ja no és a la missió.",
+            archived: "Va acabar quan es va arxivar l'agent o el que podia demostrar.",
+            moved: "Va acabar quan la tasca va passar a una altra etapa.",
+            owner_changed: "Va acabar perquè qui ho havia permès ja no és propietari de la missió.",
+        }),
+        grantReason: "Motiu: {reason}",
+        grantReasonThen: "S'havia permès per a: {reason}",
     },
     artifacts: {
         empty: "Encara no hi ha artefactes",

@@ -592,6 +592,201 @@ button.happy-quest-worker:focus-visible {
     overflow-wrap: anywhere;
 }
 
+/* ---- Who may prove it ---------------------------------------------------- */
+
+.happy-quest-side__note {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-quest-grant {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+    padding: 4px 0;
+}
+
+.happy-quest-grant__copy {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+}
+
+.happy-quest-grant__copy > * {
+    max-width: 100%;
+}
+
+.happy-quest-grant__node,
+.happy-quest-grant__line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    min-height: 16px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-quest-grant__node {
+    gap: 4px;
+}
+
+.happy-quest-grant__node > .happy-quest-kind-glyph {
+    width: 14px;
+    height: 16px;
+}
+
+.happy-quest-grant__line > :first-child:not(.happy-spinner) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.happy-quest-grant__failed {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding-top: 4px;
+    color: var(--text-destructive);
+    font-size: 12px;
+    line-height: 16px;
+    overflow-wrap: anywhere;
+}
+
+.happy-quest-grant__failed[data-unconfirmed] {
+    color: var(--text-secondary);
+}
+
+.happy-quest-grant__take .happy-quest-writer__remove {
+    margin: -2px -6px 0 0;
+}
+
+/* It keeps its place while the grant is on its way out. */
+.happy-quest-grant__take .happy-quest-writer__remove:disabled {
+    visibility: hidden;
+}
+
+.happy-quest-grants__acts {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+}
+
+/* The label's glyph, not its unseen tile, starts on the column. */
+.happy-quest-grants__rule {
+    margin-left: -11px;
+}
+
+.happy-quest-grant-take {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+}
+
+.happy-quest-grant-take__title {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.happy-quest-grant-take__acts {
+    display: flex;
+    justify-content: flex-end;
+    gap: 4px;
+}
+
+.happy-quest-grant-ask {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.happy-quest-grant-ask__names {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+}
+
+.happy-quest-grant-ask__name {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.happy-quest-grant-ask__name > dt {
+    flex: none;
+    width: 80px;
+    color: var(--text-secondary);
+}
+
+.happy-quest-grant-ask__name > dd {
+    display: flex;
+    flex: 1 1 0%;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.happy-quest-grant-ask__name > dd > :last-child {
+    min-width: 0;
+}
+
+.happy-quest-subjects {
+    gap: 12px;
+    padding: 12px;
+}
+
+.happy-quest-subjects__one {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.happy-quest-subjects__label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-weight: 500;
+}
+
+.happy-quest-subjects__line {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: var(--happy-radius-sm);
+    background: var(--surface-high);
+}
+
+.happy-quest-subjects__text {
+    flex: 1 1 0%;
+    min-width: 0;
+    font-family: var(--happy-font-mono);
+    font-size: 12px;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+    user-select: all;
+}
+
+.happy-quest-subjects .happy-copy-button {
+    opacity: 1;
+}
+
 .happy-quest-spend__totals {
     display: flex;
     flex-direction: column;

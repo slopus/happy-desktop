@@ -194,6 +194,70 @@ export default translation<"pt", typeof en>()({
         hide: "Ocultar detalhes",
         unreadable: "Não foi possível ler os gastos.",
     },
+    grants: {
+        title: "Podem comprovar isto a serviços externos",
+        note: select("kind", {
+            quest: "O agente da missão e todos abaixo dele sempre podem. Também podem os agentes que podem comprovar algo na missão.",
+            mission:
+                "O agente da missão sempre pode. Também podem os agentes que podem comprovar uma tarefa desta etapa.",
+            task: "O agente da missão sempre pode.",
+        }),
+        unreadable: "Não foi possível ler quem pode comprovar isto.",
+        give: "Permitir que um agente comprove",
+        agents: "Agentes nesta missão",
+        find: "Encontrar um agente",
+        noAgents:
+            "Não há outro agente nesta missão. Primeiro, uma tarefa de agente precisa entrar nela.",
+        subtask: "Subtarefa",
+        ask: select("kind", {
+            quest: "Permitir que este agente comprove a missão?",
+            mission: "Permitir que este agente comprove a etapa?",
+            task: "Permitir que este agente comprove a tarefa?",
+        }),
+        agent: "Agente",
+        kind: select("kind", { quest: "Missão", mission: "Etapa", task: "Tarefa" }),
+        warning:
+            "Serviços externos que confiam nesta missão, etapa ou tarefa passarão a confiar neste agente e em tudo abaixo dele. No caso de uma etapa ou tarefa, isso inclui o que está acima dela: sua missão e, se for uma tarefa, sua etapa. Confiar em uma missão é confiar, por meio do agente dela, em todos que podem escrever nela.",
+        reason: "Motivo (opcional)",
+        allow: "Permitir",
+        takeBack: "Revogar",
+        takeBackFrom: "Revogar a permissão de {name}",
+        tokens: "Os tokens que ele já tem continuam válidos por até cinco minutos. O acesso que um serviço externo já deu em troca dura enquanto esse serviço permitir.",
+        hiddenAsk:
+            "Para retirar a permissão de um agente que você não pode ver, peça ao agente desta missão.",
+        by: "Permitido por {name}",
+        changing: select("kind", { give: "Permitindo", take: "Revogando" }),
+        refused: select("kind", {
+            give: "Não permitido. {reason}",
+            take: "Não revogado. {reason}",
+        }),
+        unconfirmed: select("kind", {
+            give: "Não foi possível confirmar. O servidor não respondeu, então o agente talvez já tenha permissão.",
+            take: "Não foi possível confirmar. O servidor não respondeu, então talvez já esteja revogado.",
+        }),
+        hidden: plural({
+            one: "{count} agente que você não pode ver",
+            many: "{count} de agentes que você não pode ver",
+            other: "{count} de agentes que você não pode ver",
+        }),
+        showAll: "Mostrar todos ({count})",
+        showFewer: "Mostrar menos",
+        rule: "Copiar para uma regra de confiança",
+        ruleAbout:
+            "Um serviço externo compara isto com o assunto do token do agente. Copie exatamente assim.",
+        recommended: "Recomendado",
+        alone: select("kind", {
+            quest: "Esta missão",
+            mission: "Só esta etapa",
+            task: "Só esta tarefa",
+        }),
+        whole: select("kind", {
+            mission: "Esta etapa com a missão",
+            task: "Esta tarefa com a etapa e a missão",
+        }),
+        moves: "Muda se a tarefa for para outra etapa. Os agentes que podiam comprovar a tarefa deixam de poder.",
+        copy: "Copiar {text}",
+    },
     feed: {
         placeholder: "Publicar uma atualização",
         post: "Publicar",
@@ -231,6 +295,17 @@ export default translation<"pt", typeof en>()({
         changed: "{label}: {from} → {to}",
         set: "{label}: {to}",
         cleared: "{label}: limpo",
+        grantGiven: "agora pode comprovar isto a serviços externos",
+        grantEnded: "não pode mais comprovar isto a serviços externos",
+        grantTakenBackBy: "Revogado por {name}",
+        grantCause: select("cause", {
+            left: "Não está mais na missão.",
+            archived: "Terminou quando o agente, ou o que ele podia comprovar, foi arquivado.",
+            moved: "Terminou quando a tarefa passou para outra etapa.",
+            owner_changed: "Terminou porque quem permitiu não é mais dono da missão.",
+        }),
+        grantReason: "Motivo: {reason}",
+        grantReasonThen: "Tinha sido permitido para: {reason}",
     },
     artifacts: {
         empty: "Ainda não há artefatos",

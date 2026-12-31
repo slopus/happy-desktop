@@ -43,7 +43,7 @@ export interface QuestWriteBody {
 }
 
 /** Whether this says that the request was turned away, so nothing of this try was done. */
-const turnedAway = (error: unknown): boolean =>
+export const questTurnedAway = (error: unknown): boolean =>
     error instanceof HappyCloudRequestRefusal &&
     error.status >= 400 &&
     error.status < 500 &&
@@ -55,7 +55,8 @@ const turnedAway = (error: unknown): boolean =>
  * done. Who asks, how often, and whether the place is there come before that.
  */
 const judged = (error: unknown): boolean =>
-    turnedAway(error) && ![401, 403, 404, 429].includes((error as HappyCloudRequestRefusal).status);
+    questTurnedAway(error) &&
+    ![401, 403, 404, 429].includes((error as HappyCloudRequestRefusal).status);
 
 /**
  * One write of the reader's, over every time it is sent. Once a try may have
@@ -109,7 +110,7 @@ export function questSameWriteCreate(deps: {
                 return answer;
             } catch (error) {
                 // The server may have forgotten one that old, and says nothing of it then.
-                if (before === null ? turnedAway(error) : judged(error) && !late) sent = null;
+                if (before === null ? questTurnedAway(error) : judged(error) && !late) sent = null;
                 throw error;
             }
         },

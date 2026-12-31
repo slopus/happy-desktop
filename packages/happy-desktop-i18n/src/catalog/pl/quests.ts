@@ -201,6 +201,71 @@ export default translation<"pl", typeof en>()({
         hide: "Ukryj szczegóły",
         unreadable: "Nie udało się odczytać wydatków.",
     },
+    grants: {
+        title: "Mogą potwierdzić to usługom zewnętrznym",
+        note: select("kind", {
+            quest: "Agent tej misji i wszyscy pod nim zawsze mogą. Mogą też agenci, którym wolno potwierdzać coś w tej misji.",
+            mission:
+                "Agent misji zawsze może. Mogą też agenci, którym wolno potwierdzać zadanie z tego etapu.",
+            task: "Agent misji zawsze może.",
+        }),
+        unreadable: "Nie udało się odczytać, kto może to potwierdzić.",
+        give: "Pozwól agentowi to potwierdzać",
+        agents: "Agenci w tej misji",
+        find: "Znajdź agenta",
+        noAgents:
+            "W tej misji nie ma innego agenta. Najpierw musi do niej dołączyć zadanie agenta.",
+        subtask: "Podzadanie",
+        ask: select("kind", {
+            quest: "Pozwolić temu agentowi potwierdzać misję?",
+            mission: "Pozwolić temu agentowi potwierdzać etap?",
+            task: "Pozwolić temu agentowi potwierdzać zadanie?",
+        }),
+        agent: "Agent",
+        kind: select("kind", { quest: "Misja", mission: "Etap", task: "Zadanie" }),
+        warning:
+            "Usługi zewnętrzne, które ufają tej misji, temu etapowi lub zadaniu, zaufają wtedy temu agentowi i wszystkiemu pod nim. W przypadku etapu lub zadania obejmuje to także to, co jest nad nim: jego misję, a w przypadku zadania również jego etap. Zaufanie do misji to zaufanie, przez jej agenta, do każdego, kto może w niej pisać.",
+        reason: "Powód (opcjonalnie)",
+        allow: "Pozwól",
+        takeBack: "Cofnij",
+        takeBackFrom: "Cofnij zgodę dla: {name}",
+        tokens: "Tokeny, które już ma, pozostają ważne jeszcze przez maksymalnie pięć minut. Dostęp, który usługa zewnętrzna już za nie przyznała, trwa tak długo, jak ta usługa na to pozwala.",
+        hiddenAsk:
+            "Aby cofnąć pozwolenie agenta, którego nie widzisz, poproś o to agenta tej misji.",
+        by: "Zgoda od: {name}",
+        changing: select("kind", { give: "Udzielanie zgody", take: "Cofanie zgody" }),
+        refused: select("kind", {
+            give: "Nie udzielono zgody. {reason}",
+            take: "Nie cofnięto. {reason}",
+        }),
+        unconfirmed: select("kind", {
+            give: "Nie udało się potwierdzić. Serwer nie odpowiedział, więc agent może już mieć zgodę.",
+            take: "Nie udało się potwierdzić. Serwer nie odpowiedział, więc zgoda może być już cofnięta.",
+        }),
+        hidden: plural({
+            one: "{count} agent, którego nie widzisz",
+            few: "{count} dla agentów, których nie widzisz",
+            many: "{count} dla agentów, których nie widzisz",
+            other: "{count} dla agentów, których nie widzisz",
+        }),
+        showAll: "Pokaż wszystkie ({count})",
+        showFewer: "Pokaż mniej",
+        rule: "Kopiuj do reguły zaufania",
+        ruleAbout:
+            "Usługa zewnętrzna porównuje to z podmiotem tokenu agenta. Skopiuj to dokładnie.",
+        recommended: "Zalecane",
+        alone: select("kind", {
+            quest: "Ta misja",
+            mission: "Tylko ten etap",
+            task: "Tylko to zadanie",
+        }),
+        whole: select("kind", {
+            mission: "Ten etap z jego misją",
+            task: "To zadanie z etapem i misją",
+        }),
+        moves: "Zmienia się, gdy zadanie przejdzie do innego etapu. Agenci, którzy mogli potwierdzać to zadanie, tracą wtedy tę możliwość.",
+        copy: "Kopiuj {text}",
+    },
     feed: {
         placeholder: "Napisz, co nowego",
         post: "Opublikuj",
@@ -239,6 +304,18 @@ export default translation<"pl", typeof en>()({
         changed: "{label}: {from} → {to}",
         set: "{label}: {to}",
         cleared: "{label}: wyczyszczono",
+        grantGiven: "– od teraz może potwierdzać to usługom zewnętrznym",
+        grantEnded: "– nie może już potwierdzać tego usługom zewnętrznym",
+        grantTakenBackBy: "Zgodę cofa: {name}",
+        grantCause: select("cause", {
+            left: "Agenta nie ma już w tej misji.",
+            archived: "Zgoda wygasła po zarchiwizowaniu agenta albo tego, co mógł potwierdzać.",
+            moved: "Zgoda wygasła po przeniesieniu zadania do innego etapu.",
+            owner_changed:
+                "Zgoda wygasła, bo osoba, która jej udzieliła, nie jest już właścicielem misji.",
+        }),
+        grantReason: "Powód: {reason}",
+        grantReasonThen: "Zgoda dotyczyła: {reason}",
     },
     artifacts: {
         empty: "Nie ma jeszcze artefaktów",
