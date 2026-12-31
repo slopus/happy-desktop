@@ -2524,12 +2524,14 @@ function genUiImagesProject(
     });
 }
 
+/** All tokens of one model: `input` has the cached ones in it already, read and written. */
+const tokensTotal = (counts: ModelUsage): number => counts.input + counts.output;
+
 /** Exact token consumption represented by one provider/model usage tree. */
 function usageTotal(usage: UsageBreakdown): number {
     let total = 0;
     for (const models of Object.values(usage))
-        for (const counts of Object.values(models))
-            total += counts.input + counts.output + counts.cacheRead + counts.cacheWrite;
+        for (const counts of Object.values(models)) total += tokensTotal(counts);
     return total;
 }
 
@@ -2768,7 +2770,7 @@ function usageGroup(
     modelId: string,
     counts: ModelUsage,
 ): SessionUsage["groups"][number] {
-    const totalTokens = counts.input + counts.output + counts.cacheRead + counts.cacheWrite;
+    const totalTokens = tokensTotal(counts);
     return {
         providerId,
         modelId,
