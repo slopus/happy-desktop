@@ -244,6 +244,8 @@ export function happyInboxStoreCreate(deps: {
     /** The entries as the server holds them, newest first. */
     let held: readonly HappyInboxEntry[] = ENTRIES_NONE;
     let unread = 0;
+    /** The server gave the count since the list was read, so what goes from the list is out of it already. */
+    let counted = false;
     let nextBefore: string | null = null;
     let status: HappyInboxSnapshot["status"] = "loading";
     let loadingMore = false;
@@ -356,6 +358,7 @@ export function happyInboxStoreCreate(deps: {
         nextBefore = before;
         status = "ready";
         generation += 1;
+        counted = false;
         heardSince.clear();
         readSince.clear();
     };
@@ -413,7 +416,10 @@ export function happyInboxStoreCreate(deps: {
                 } else if (event.type === "inbox.updated") {
                     // It says only the count: which entries were read, or
                     // taken back, here or elsewhere, is read again.
-                    if (typeof payload?.unread === "number") unread = payload.unread;
+                    if (typeof payload?.unread === "number") {
+                        unread = payload.unread;
+                        counted = true;
+                    }
                     publish();
                     reread(signal);
                 }
@@ -564,7 +570,8 @@ export function happyInboxStoreCreate(deps: {
                 lostSince = [...lostSince, lost];
                 // An older page on its way may still name it.
                 generation += 1;
-                unread = Math.max(0, unread - gone.filter((entry) => !entry.read).length);
+                if (!counted)
+                    unread = Math.max(0, unread - gone.filter((entry) => !entry.read).length);
             }
             if (following === undefined) {
                 // Nobody looks: it is read before it is shown again.
