@@ -220,6 +220,14 @@ export default translation<"fr", typeof en>()({
             "Les services externes qui font confiance à cette quête, mission ou tâche de mission feront alors confiance à cet agent et à tout ce qui est sous lui. Pour une mission ou une tâche de mission, cela inclut ce qui est au-dessus : sa quête et, pour une tâche, sa mission. Faire confiance à une quête, c'est faire confiance, à travers son agent, à tous ceux qui peuvent y écrire.",
         reason: "Raison (facultatif)",
         allow: "Autoriser",
+        notNamed: "Plus disponible",
+        changed:
+            "Quelque chose a changé pendant que c'était ouvert. Regardez à nouveau les noms avant d'autoriser.",
+        stopped: select("why", {
+            archived: "Ceci est archivé : aucun agent ne peut être autorisé à le prouver.",
+            gone: "Cet agent a quitté la quête, a été archivé ou ne vous est plus visible. Choisissez-en un autre.",
+            given: "Cet agent est déjà autorisé.",
+        }),
         takeBack: "Retirer",
         takeBackFrom: "Retirer l'autorisation de {name}",
         tokens: "Les jetons qu'il possède déjà restent valides jusqu'à cinq minutes. L'accès qu'un service externe a déjà accordé en échange dure aussi longtemps que ce service le permet.",

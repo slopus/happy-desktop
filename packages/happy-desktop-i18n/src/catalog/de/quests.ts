@@ -200,6 +200,15 @@ export default translation<"de", typeof en>()({
             "Externe Dienste, die dieser Quest, Mission oder Missionsaufgabe vertrauen, vertrauen dann auch diesem Agenten und allem unter ihm. Bei einer Mission oder Missionsaufgabe gilt das auch für das, was darüber liegt: ihre Quest und bei einer Missionsaufgabe ihre Mission. Wer einer Quest vertraut, vertraut über ihren Agenten allen, die darin schreiben dürfen.",
         reason: "Grund (optional)",
         allow: "Erlauben",
+        notNamed: "Nicht mehr verfügbar",
+        changed:
+            "Hier hat sich etwas geändert, während das offen war. Sieh dir die Namen noch einmal an, bevor du es erlaubst.",
+        stopped: select("why", {
+            archived:
+                "Das ist archiviert, also kann kein Agent die Erlaubnis bekommen, es nachzuweisen.",
+            gone: "Dieser Agent hat die Quest verlassen, wurde archiviert oder ist für dich nicht mehr sichtbar. Wähle einen anderen.",
+            given: "Dieser Agent hat die Erlaubnis schon.",
+        }),
         takeBack: "Zurücknehmen",
         takeBackFrom: "{name} die Erlaubnis entziehen",
         tokens: "Tokens, die er schon hat, bleiben noch bis zu fünf Minuten gültig. Zugriff, den ein externer Dienst dafür schon gegeben hat, gilt so lange, wie dieser Dienst es erlaubt.",

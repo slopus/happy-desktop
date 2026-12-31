@@ -189,9 +189,9 @@ export const questSeedFixture: FakeQuestSeed = {
             worker("scout", true),
             worker("writer", false),
         ],
-        // A subtask of its agent, which is in no quest: only its name is held here.
-        subtasks: [worker("checker", true)],
     },
+    // One of its agent, which is in no quest.
+    subtasks: { relaunch: [{ agentId: "checker", title: AGENTS.checker }] },
     grants: [
         {
             agentId: "builder",

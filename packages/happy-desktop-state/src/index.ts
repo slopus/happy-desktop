@@ -381,11 +381,16 @@ export type {
 } from "./quests/questPostStore.js";
 export type { QuestSpendSnapshot, QuestSpendStore } from "./quests/questSpendStore.js";
 export type {
+    QuestGrantAgent,
+    QuestGrantAgentsSnapshot,
+    QuestGrantAgentsStore,
+    QuestGrantAsk,
+    QuestGrantAskSnapshot,
+    QuestGrantCandidate,
     QuestGrantChange,
     QuestGrantsSnapshot,
     QuestGrantsStore,
-    QuestMembersSnapshot,
-    QuestMembersStore,
+    QuestGrantStop,
 } from "./quests/questGrantsStore.js";
 export type {
     QuestFieldPatch,

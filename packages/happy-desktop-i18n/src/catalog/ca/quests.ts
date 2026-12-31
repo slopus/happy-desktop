@@ -220,6 +220,14 @@ export default translation<"ca", typeof en>()({
             "Els serveis externs que confien en aquesta missió, etapa o tasca confiaran llavors en aquest agent i en tot el que té per sota. En el cas d'una etapa o d'una tasca, això inclou el que té per sobre: la seva missió i, si és una tasca, la seva etapa. Confiar en una missió és confiar, a través del seu agent, en tothom qui hi pot escriure.",
         reason: "Motiu (opcional)",
         allow: "Permet",
+        notNamed: "Ja no està disponible",
+        changed:
+            "Alguna cosa ha canviat mentre això era obert. Torna a mirar els noms abans de permetre-ho.",
+        stopped: select("why", {
+            archived: "Això està arxivat, així que no es pot permetre que cap agent ho demostri.",
+            gone: "Aquest agent ha deixat la missió, s'ha arxivat o ja no el pots veure. Tria'n un altre.",
+            given: "Aquest agent ja té permís.",
+        }),
         takeBack: "Retira",
         takeBackFrom: "Retira el permís a {name}",
         tokens: "Els tokens que ja té continuen sent vàlids fins a cinc minuts. L'accés que un servei extern ja ha donat a canvi dura tant com aquest servei permeti.",

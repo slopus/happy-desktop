@@ -26,6 +26,8 @@ export interface QuestHolder {
      * held is only not to be trusted, and is read again when next shown.
      */
     forget(gone: boolean): void;
+    /** The reader does not own its quest: what only an owner may do there is let go of. */
+    ownerLost?(): void;
     /** Drops one quest out of the many it lists. */
     questForget?(questId: string): void;
 }
@@ -51,6 +53,8 @@ export interface QuestAccess {
     lost(questId: string): void;
     /** One mission or task went, while its quest may still be there. */
     nodeLost(nodeId: string): void;
+    /** The server said that the reader does not own the quest. */
+    ownerLost(questId: string): void;
     /** Something in the quest was not there; asks whether the quest itself still is. */
     check(questId: string): void;
     [Symbol.dispose](): void;
@@ -161,6 +165,10 @@ export function questAccessCreate(deps: {
         nodeLost(nodeId) {
             for (const holder of [...holders])
                 if (holder.nodeId?.() === nodeId) holder.forget(true);
+        },
+        ownerLost(questId) {
+            for (const holder of [...holders])
+                if (holder.questId() === questId) holder.ownerLost?.();
         },
         check,
         [Symbol.dispose]() {

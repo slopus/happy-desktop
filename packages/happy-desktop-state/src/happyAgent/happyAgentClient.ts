@@ -2787,6 +2787,11 @@ export function happyAgentWorkspaceClientCreate(
                 ...(deps.connection.taskAccess
                     ? {
                           taskArtifactsHeld: deps.connection.taskAccess.artifacts,
+                          agentsHeld: {
+                              subtasks: deps.connection.taskAccess.subtasks,
+                              titles: deps.connection.taskAccess.titles,
+                              subscribe: deps.connection.taskAccess.tasksFollow,
+                          },
                           // A quest is its task: what names that goes with it.
                           questLost: (questId: string) =>
                               deps.connection.taskAccess?.gone(new Set([questId])),

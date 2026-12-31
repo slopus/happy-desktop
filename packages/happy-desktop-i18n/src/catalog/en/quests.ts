@@ -206,6 +206,14 @@ export default source({
             "Outside services that trust this quest, mission or mission task will then trust this agent and everything below it. For a mission or mission task, that includes what is above it: its quest, and a mission task's mission. Trusting a quest trusts everyone who may write in it, through its agent.",
         reason: "Reason (optional)",
         allow: "Allow",
+        notNamed: "No longer available",
+        changed:
+            "Something here changed while this was open. Look at the names again before you allow it.",
+        stopped: select("why", {
+            archived: "This is archived, so no agent can be allowed to prove it.",
+            gone: "This agent left the quest, was archived, or is no longer yours to see. Choose another one.",
+            given: "This agent is allowed already.",
+        }),
         takeBack: "Take back",
         takeBackFrom: "Take back from {name}",
         tokens: "Tokens it already has stay valid for up to five minutes. Access an outside service has already given in exchange lasts as long as that service allows.",

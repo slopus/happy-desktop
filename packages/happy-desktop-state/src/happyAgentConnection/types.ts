@@ -1485,6 +1485,14 @@ export interface TaskLost {
 export interface TaskAccess {
     /** The agents of the tasks held that are artifacts. */
     artifacts(): readonly string[];
+    /** The direct subtasks of a task's agent that are not archived; undefined while the task is not held. */
+    subtasks(
+        agentId: string,
+    ): readonly { readonly agentId: string; readonly title: string }[] | undefined;
+    /** The names now of those of these agents whose tasks are held. */
+    titles(agentIds: ReadonlySet<string>): ReadonlyMap<string, string>;
+    /** Holds every task the reader may read, and tells of each change of any. */
+    tasksFollow(listener: () => void): () => void;
     /** The server says these are not the reader's any more: each task held is read again, or let go. */
     gone(agentIds: ReadonlySet<string>): void;
     /**

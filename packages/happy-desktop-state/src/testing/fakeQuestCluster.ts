@@ -77,6 +77,10 @@ export interface FakeQuestSeed {
     readonly taskArtifacts?: Readonly<Record<string, string>>;
     /** The agent tasks in a quest, by it, each as `workers` name them. */
     readonly members?: Readonly<Record<string, readonly Json[]>>;
+    /** The direct subtasks of a quest's agent, by the quest. */
+    readonly subtasks?: Readonly<
+        Record<string, readonly { readonly agentId: string; readonly title: string }[]>
+    >;
     /** Who may prove what to outside services: by `agentId` and `nodeId`, the oldest first. */
     readonly grants?: readonly Json[];
     /** This server issues no tokens, so it has no grants. */
@@ -113,6 +117,10 @@ export interface FakeQuestCluster {
      * quests that name it are told that access changed; with none, nobody is told.
      */
     readonly taskReadable: (agentId: string, on: boolean) => void;
+    /** Takes an agent out of the reader's sight, or gives it back: the lists then only count it. */
+    readonly agentReadable: (questId: string, agentId: string, on: boolean) => void;
+    /** Renames an agent task of a quest. */
+    readonly memberRename: (agentId: string, title: string) => void;
     /** Takes a task's artifact off a node, as somebody else would. */
     readonly taskArtifactUnlink: (nodeId: string, agentId: string) => void;
     /** Turns tasks' artifacts off or on, and tells of it as the server's config does. */
@@ -215,6 +223,13 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
     const feed: Json[] = [...(seed.feed ?? [])];
     let artifacts: Json[] = [...(seed.artifacts ?? [])];
     let grants: Json[] = [...(seed.grants ?? [])];
+    const hiddenAgents = new Set<string>();
+    const memberTitles = new Map<string, string>();
+    const membersOf = (questId: string): Json[] =>
+        (seed.members?.[questId] ?? []).map((one) => ({
+            ...one,
+            title: memberTitles.get(String(one.agentId)) ?? one.title,
+        }));
     /** Agents whose tasks are another's alone. */
     const hiddenTasks = new Set<string>();
     const taskAgentOf = (artifact: Json): string | undefined => {
@@ -655,10 +670,13 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
     /** Those that pass, as the server lists them: one with no agent counts one that is hidden. */
     const grantsWire = (which: (grant: Json) => boolean): Json[] => {
         const some = grants.filter(which);
-        const hiddenOnes = some.filter((grant) => grant.agentId === undefined).length;
+        const unseen = ({ agentId }: Json): boolean =>
+            agentId === undefined || hiddenAgents.has(String(agentId));
+        const hiddenOnes = some.filter(unseen).length;
         return [
-            ...some.flatMap(({ agentId, nodeId, by, at, reason }) =>
-                agentId === undefined
+            ...some.flatMap((grant) => {
+                const { agentId, nodeId, by, at, reason } = grant;
+                return unseen(grant)
                     ? []
                     : [
                           {
@@ -666,9 +684,10 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
                                   running: false,
                                   taskId: agentId,
                                   title: agentId,
-                                  ...Object.values(seed.members ?? {})
-                                      .flat()
-                                      .find((one) => one.agentId === agentId),
+                                  ...[
+                                      ...Object.keys(seed.members ?? {}).flatMap(membersOf),
+                                      ...Object.values(seed.subtasks ?? {}).flat(),
+                                  ].find((one) => one.agentId === agentId),
                                   agentId,
                                   note: null,
                                   since: at,
@@ -678,8 +697,8 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
                               at,
                               reason: reason ?? null,
                           },
-                      ],
-            ),
+                      ];
+            }),
             ...(hiddenOnes === 0 ? [] : [{ hidden: hiddenOnes }]),
         ];
     };
@@ -1072,7 +1091,12 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
         }
         if (parts[1] === "quests" && parts[3] === "spend") return { spend: seed.spend ?? {} };
         if (parts[1] === "quests" && parts[3] === "members")
-            return { members: seed.members?.[nodeGet(parts[2] ?? "").id] ?? [], next: null };
+            return {
+                members: membersOf(nodeGet(parts[2] ?? "").id).filter(
+                    ({ agentId }) => !hiddenAgents.has(String(agentId)),
+                ),
+                next: null,
+            };
         if (parts[1] === "quests" && parts[3] === "grants")
             return grantRoute(method, parts[2] ?? "", parts.slice(4), body);
         if (parts[1] === "quests" && parts[3] === "missions") {
@@ -1192,6 +1216,7 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
         },
     };
     const routeListeners = new Set<() => void>();
+    const renameListeners = new Set<() => void>();
     const taskArtifacts = taskArtifactAccessCreate({
         request,
         sync,
@@ -1213,6 +1238,15 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
             taskArtifacts,
             offered: { get: () => true, subscribe: () => () => undefined, check: () => undefined },
             taskArtifactsHeld: () => Object.keys(seed.taskArtifacts ?? {}),
+            agentsHeld: {
+                subtasks: (questId) => seed.subtasks?.[questId] ?? [],
+                titles: (agentIds) =>
+                    new Map([...memberTitles].filter(([agentId]) => agentIds.has(agentId))),
+                subscribe(listener) {
+                    renameListeners.add(listener);
+                    return () => renameListeners.delete(listener);
+                },
+            },
             request,
             sync,
             endpoint: "http://127.0.0.1",
@@ -1265,6 +1299,16 @@ export function fakeQuestClusterCreate(seed: FakeQuestSeed): FakeQuestCluster {
                     .map((one) => String(one.nodeId)),
             );
             for (const id of named) changed(nodeGet(id), ["feed", "access"]);
+        },
+        agentReadable(questId, agentId, on) {
+            if (on) hiddenAgents.delete(agentId);
+            else hiddenAgents.add(agentId);
+            changed(nodeGet(questId), ["members", "access"]);
+        },
+        memberRename(agentId, title) {
+            memberTitles.set(agentId, title);
+            // A task's name is no change of its quest: only what holds tasks is told.
+            for (const listener of [...renameListeners]) listener();
         },
         taskArtifactUnlink(nodeId, agentId) {
             artifacts = artifacts.filter(

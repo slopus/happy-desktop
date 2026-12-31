@@ -163,6 +163,7 @@ export function questNodeStoreCreate(deps: {
                 follow.readSoon();
                 if (held) return "done";
             }
+            if (detail.canGrant === false) access.ownerLost(detail.node.questId);
             // An answer that does not say who may grant leaves it as it was last said.
             held = { ...detail, canGrant: detail.canGrant ?? held?.canGrant ?? false };
             derive({ phase: "ready", error: null });

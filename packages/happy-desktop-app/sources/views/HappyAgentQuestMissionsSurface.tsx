@@ -382,57 +382,29 @@ function ArtifactPicker(props: { window: QuestWindow; pick: QuestArtifactPick })
 /**
  * Whom a quest's owner may let prove it to outside services: the tasks in it,
  * and the direct subtasks of its agent, which are no members. The quest's own
- * agent always can, and what is below any of these is covered with it. The
- * quest itself is proved by its agent's subtasks without being let to.
+ * agent always can, and what is below any of these is covered with it.
  */
-function GrantAgentPicker(props: {
-    window: QuestWindow;
-    node: QuestNodeName & { readonly questId: string };
-    pick: QuestGrantPick;
-}) {
-    const { node, pick, window } = props;
-    const { questId } = node;
-    const { workspace } = window.session;
-    const { error, members } = useStore(window.missions.members(questId));
-    const listGet = () => workspace.get().list;
-    // Subscribed to by this, the workspace holds every task the reader may read.
-    const list = useSyncExternalStore(
-        workspace.taskDirectory?.subscribe ?? workspace.subscribe,
-        listGet,
-        listGet,
-    );
+function GrantAgentPicker(props: { window: QuestWindow; questId: string; pick: QuestGrantPick }) {
+    const { pick, questId, window } = props;
+    const { agents, error, whole } = useStore(window.missions.grantAgents(questId));
     const words = t().quests.grants;
-    const quest = [...list.tasks, ...list.taskDirectory].find(
-        (task) => task.conversation.id === questId,
-    );
-    const offers = new Map(
-        [
-            ...(members ?? []).map(({ agentId, title }) => ({ agentId, title, subtask: false })),
-            ...((node.kind === "quest" ? undefined : quest?.subtasks) ?? []).map(
-                ({ conversation }) => ({
-                    agentId: conversation.id,
-                    title: conversation.title,
-                    subtask: true,
-                }),
-            ),
-        ]
-            .filter(({ agentId }) => agentId !== questId && !pick.taken.includes(agentId))
-            .map((one) => [one.agentId, one]),
+    const offers = (agents ?? []).filter(
+        ({ agentId, subtask }) => !pick.taken.includes(agentId) && (pick.subtasks || !subtask),
     );
     return (
         <QuestFindList
             {...(error ? { error: error.message } : {})}
-            items={[...offers.values()].map(({ agentId, subtask, title }) => ({
+            items={offers.map(({ agentId, subtask, title }) => ({
                 id: agentId,
                 label: title.trim() || t().quests.workers.agent,
                 icon: "agents",
                 ...(subtask ? { detail: words.subtask } : {}),
             }))}
             label={words.agents}
-            loading={members === null}
+            loading={!whole}
             noneLabel={words.noAgents}
             onChoose={({ id }) => {
-                const agent = offers.get(id);
+                const agent = offers.find(({ agentId }) => agentId === id);
                 if (agent) pick.onPick({ agentId: agent.agentId, title: agent.title });
             }}
             placeholder={words.find}
@@ -680,7 +652,11 @@ function Overview(props: PartProps) {
                           snapshot: granted,
                           actions: grants,
                           agentPicker: (pick: QuestGrantPick) => (
-                              <GrantAgentPicker pick={pick} node={node} window={window} />
+                              <GrantAgentPicker
+                                  pick={pick}
+                                  questId={node.questId}
+                                  window={window}
+                              />
                           ),
                           onNodeOpen: ({ id }: QuestNodeName) =>
                               window.onPlaceShow(nodeName(node.questId, id)),
