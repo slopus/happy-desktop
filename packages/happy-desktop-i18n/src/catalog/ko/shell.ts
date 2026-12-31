@@ -290,13 +290,26 @@ export default translation<"ko", typeof en>()({
     },
     happyAgentUnavailable: "Happy Agent를 사용할 수 없음",
     projectClone: {
+        chooseSource: "소스 선택",
+        custom: "사용자 지정",
         cloning: "클론하는 중…",
         clone: "프로젝트 클론",
-        title: "GitHub 프로젝트 클론",
+        title: "프로젝트 클론",
         failed: "프로젝트를 클론하지 못했어요",
-        repository: "GitHub 저장소",
-        placeholder: "owner/repository 또는 https://github.com/owner/repository",
-        hint: "이 Happy Agent가 접근할 수 있는 저장소를 클론하세요.",
+        repository: "저장소 주소",
+        github: {
+            placeholder: "owner/repository",
+            hint: "owner/repository 또는 GitHub HTTPS·SSH 주소를 입력하세요. SSH는 이 HappyAgent에 설정된 키를 사용합니다.",
+        },
+        gitlab: {
+            placeholder: "group/project",
+            hint: "GitLab 그룹 경로(하위 그룹 포함) 또는 HTTPS·SSH 주소를 입력하세요. SSH는 이 HappyAgent에 설정된 키를 사용합니다.",
+        },
+        customAddress: {
+            placeholder: "git@example.com:team/repository.git",
+            hint: "HTTPS, ssh:// 또는 git@host:path 형식의 주소를 입력하세요. SSH는 이 HappyAgent에 설정된 키를 사용합니다.",
+        },
+        invalidAddress: "올바른 저장소 주소를 입력하세요.",
     },
     projectSettings: {
         workspaces: plural({ other: "워크스페이스 {count}개" }),

@@ -285,13 +285,26 @@ export default translation<"zh-Hans", typeof en>()({
     },
     happyAgentUnavailable: "Happy Agent 不可用",
     projectClone: {
+        chooseSource: "选择来源",
+        custom: "自定义",
         cloning: "正在克隆…",
         clone: "克隆项目",
-        title: "克隆 GitHub 项目",
+        title: "克隆项目",
         failed: "无法克隆项目",
-        repository: "GitHub 仓库",
-        placeholder: "owner/repository 或 https://github.com/owner/repository",
-        hint: "克隆此 HappyAgent 可以访问的仓库。",
+        repository: "仓库地址",
+        github: {
+            placeholder: "owner/repository",
+            hint: "输入 owner/repository 或 GitHub 的 HTTPS、SSH 地址。SSH 使用此 HappyAgent 上配置的密钥。",
+        },
+        gitlab: {
+            placeholder: "group/project",
+            hint: "输入 GitLab 群组路径（支持子群组），或 HTTPS、SSH 地址。SSH 使用此 HappyAgent 上配置的密钥。",
+        },
+        customAddress: {
+            placeholder: "git@example.com:team/repository.git",
+            hint: "输入 HTTPS、ssh:// 或 git@host:path 地址。SSH 使用此 HappyAgent 上配置的密钥。",
+        },
+        invalidAddress: "请输入有效的仓库地址。",
     },
     projectSettings: {
         workspaces: plural({ other: "{count} 个工作区" }),

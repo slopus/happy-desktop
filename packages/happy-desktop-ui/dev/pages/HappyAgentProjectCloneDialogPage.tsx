@@ -25,7 +25,9 @@ function frame(children: ReactNode) {
 }
 
 const handlers = {
+    onBack: () => undefined,
     onClose: () => undefined,
+    onProviderSelect: () => undefined,
     onRepositoryChange: () => undefined,
     onSubmit: () => undefined,
 };
@@ -35,12 +37,12 @@ export function HappyAgentProjectCloneDialogPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="Cloning a GitHub repository onto one Happy Agent: paste a GitHub URL or write owner/repository, then let that Happy Agent create the checkout."
+            summary="Choose GitHub, GitLab, or a custom source, then enter an HTTPS or SSH repository address for a Happy Agent to clone."
             title="HappyAgentProjectCloneDialog"
         >
             <Specimen
-                detail="480px · blank GitHub repository · Clone project disabled"
-                label="Default"
+                detail="480px · choose a repository source"
+                label="Sources"
                 number="01"
                 stage="app"
             >
@@ -56,6 +58,7 @@ export function HappyAgentProjectCloneDialogPage() {
                 {frame(
                     <HappyAgentProjectCloneDialog
                         {...handlers}
+                        provider="github"
                         repository="anthropics/claude-code"
                         submitting
                     />,
@@ -71,6 +74,7 @@ export function HappyAgentProjectCloneDialogPage() {
                 {frame(
                     <HappyAgentProjectCloneDialog
                         {...handlers}
+                        provider="github"
                         error="GitHub could not find a repository at that address."
                         repository="octo-org/missing-project"
                     />,
@@ -86,11 +90,30 @@ export function HappyAgentProjectCloneDialogPage() {
                 {frame(
                     <HappyAgentProjectCloneDialog
                         {...handlers}
-                        repository="owner/project"
+                        provider="custom"
+                        repository="git@gitee.com:youquinc/wandou-api.git"
                         submitDisabledReason="This Happy Agent is reconnecting. Try again when it is online."
                     />,
                 )}
             </Specimen>
+
+            {(["github", "gitlab", "custom"] as const).map((provider, index) => (
+                <Specimen
+                    detail="480px · source-specific placeholder and help · Clone project disabled"
+                    label={provider}
+                    number={`0${index + 5}`}
+                    stage="app"
+                    key={provider}
+                >
+                    {frame(
+                        <HappyAgentProjectCloneDialog
+                            {...handlers}
+                            provider={provider}
+                            repository=""
+                        />,
+                    )}
+                </Specimen>
+            ))}
         </ComponentPage>
     );
 }

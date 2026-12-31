@@ -21,3 +21,67 @@
     font-weight: 400;
     line-height: 20px;
 }
+
+.happy-agent-project-clone-dialog__prompt {
+    margin: 0;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 22px;
+}
+
+.happy-agent-project-clone-dialog__providers {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.happy-agent-project-clone-dialog__provider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding: 0 14px;
+    border: 1px solid var(--modal-border);
+    border-radius: 10px;
+    color: var(--text);
+    background: var(--surface);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.happy-agent-project-clone-dialog__provider:hover {
+    background: var(--happy-hover-fill);
+}
+
+.happy-agent-project-clone-dialog__provider:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 2px;
+}
+
+.happy-agent-project-clone-dialog__provider-mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+}
+
+.happy-agent-project-clone-dialog__provider-name {
+    flex: 1 1 auto;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+.happy-agent-project-clone-dialog__selected-provider {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 20px;
+}

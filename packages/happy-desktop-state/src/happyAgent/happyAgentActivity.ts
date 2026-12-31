@@ -55,7 +55,7 @@ export type HappyAgentActivity =
       })
     | {
           readonly kind: "projectAdded";
-          readonly source: "open_folder" | "clone_github";
+          readonly source: "open_folder" | "clone_repository";
           readonly result: HappyAgentActionResult;
       }
     | { readonly kind: "workspaceCreated"; readonly result: HappyAgentActionResult }

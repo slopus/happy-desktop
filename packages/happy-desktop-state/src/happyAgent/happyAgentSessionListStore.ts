@@ -4,7 +4,7 @@ import type {
     MutationRejectedDelta,
     HappyAgentConnection,
 } from "../happyAgentConnection/index.js";
-import type { HappyAgentClient } from "happy-desktop-client";
+import type { HappyAgentClient, RemoteSource } from "happy-desktop-client";
 import { createStore } from "zustand/vanilla";
 import { happyAgentBotSubtasks, type HappyAgentSubtaskRoot } from "./happyAgentBotSubtasks.js";
 import {
@@ -595,7 +595,7 @@ export interface HappyAgentSessionListStore {
     /** Puts away `actionFailure`, without acting again. */
     actionFailureDismiss(): void;
     /** Starts one peer-owned managed project and returns its optimistic identity. */
-    projectCloneGithub(repository: string, name: string): HappyAgentProjectId;
+    projectClone(source: RemoteSource, name: string): HappyAgentProjectId;
 
     /**
      * Archives a project: it leaves the list with its conversations and
@@ -3698,11 +3698,11 @@ export function happyAgentSessionListStoreCreate(
         workspaceCreationWait: (workspaceId) =>
             deps.connectActions.workspaceCreationWait(workspaceId),
         sessionCreate: (input) => mutate(async () => sessionCreateRun(input)),
-        projectCloneGithub(repository, name) {
+        projectClone(source, name) {
             return connectMutationTrack(
                 deps.connectActions.projects.clone({
                     name,
-                    source: { kind: "github", repository },
+                    source,
                 }),
             ) as HappyAgentProjectId;
         },

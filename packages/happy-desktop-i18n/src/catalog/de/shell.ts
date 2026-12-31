@@ -299,13 +299,26 @@ export default translation<"de", typeof en>()({
     },
     happyAgentUnavailable: "Happy Agent nicht verfügbar",
     projectClone: {
+        chooseSource: "Quelle auswählen",
+        custom: "Benutzerdefiniert",
         cloning: "Wird geklont…",
         clone: "Projekt klonen",
-        title: "GitHub-Projekt klonen",
+        title: "Projekt klonen",
         failed: "Projekt konnte nicht geklont werden",
-        repository: "GitHub-Repository",
-        placeholder: "owner/repository oder https://github.com/owner/repository",
-        hint: "Klone ein Repository, auf das dieser HappyAgent zugreifen kann.",
+        repository: "Repository-Adresse",
+        github: {
+            placeholder: "owner/repository",
+            hint: "Gib owner/repository oder eine GitHub-HTTPS- oder SSH-Adresse ein. SSH verwendet die auf diesem HappyAgent eingerichteten Schlüssel.",
+        },
+        gitlab: {
+            placeholder: "group/project",
+            hint: "Gib einen GitLab-Gruppenpfad (auch mit Untergruppen) oder eine HTTPS- oder SSH-Adresse ein. SSH verwendet die auf diesem HappyAgent eingerichteten Schlüssel.",
+        },
+        customAddress: {
+            placeholder: "git@example.com:team/repository.git",
+            hint: "Gib eine Adresse als HTTPS, ssh:// oder git@host:path ein. SSH verwendet die auf diesem HappyAgent eingerichteten Schlüssel.",
+        },
+        invalidAddress: "Gib eine gültige Repository-Adresse ein.",
     },
     projectSettings: {
         workspaces: plural({ one: "{count} Workspace", other: "{count} Workspaces" }),

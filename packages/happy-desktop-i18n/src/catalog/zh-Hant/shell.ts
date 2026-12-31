@@ -285,13 +285,26 @@ export default translation<"zh-Hant", typeof en>()({
     },
     happyAgentUnavailable: "無法使用 Happy Agent",
     projectClone: {
+        chooseSource: "選擇來源",
+        custom: "自訂",
         cloning: "正在複製…",
         clone: "複製專案",
-        title: "複製 GitHub 專案",
+        title: "複製專案",
         failed: "無法複製專案",
-        repository: "GitHub 儲存庫",
-        placeholder: "owner/repository 或 https://github.com/owner/repository",
-        hint: "複製此 HappyAgent 可以存取的儲存庫。",
+        repository: "儲存庫位址",
+        github: {
+            placeholder: "owner/repository",
+            hint: "輸入 owner/repository 或 GitHub 的 HTTPS、SSH 位址。SSH 會使用此 HappyAgent 上設定的金鑰。",
+        },
+        gitlab: {
+            placeholder: "group/project",
+            hint: "輸入 GitLab 群組路徑（支援子群組），或 HTTPS、SSH 位址。SSH 會使用此 HappyAgent 上設定的金鑰。",
+        },
+        customAddress: {
+            placeholder: "git@example.com:team/repository.git",
+            hint: "輸入 HTTPS、ssh:// 或 git@host:path 位址。SSH 會使用此 HappyAgent 上設定的金鑰。",
+        },
+        invalidAddress: "請輸入有效的儲存庫位址。",
     },
     projectSettings: {
         workspaces: plural({ other: "{count} 個工作區" }),

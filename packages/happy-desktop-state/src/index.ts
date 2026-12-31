@@ -306,6 +306,7 @@ export * from "./happyAgent/happyAgentChangeTiersStore.js";
 export * from "./happyAgent/happyAgentPanelChat.js";
 export * from "./happyAgent/happyAgentPanelStore.js";
 export * from "./happyAgent/happyAgentProjectGroupProject.js";
+export * from "./happyAgent/happyAgentProjectClone.js";
 export * from "./happyAgent/happyAgentProjectRegistration.js";
 export * from "./happyAgent/happyAgentPicturePickStore.js";
 export * from "./happyAgent/happyAgentPictureCropStore.js";

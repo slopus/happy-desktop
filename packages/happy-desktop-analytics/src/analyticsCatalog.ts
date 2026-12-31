@@ -220,7 +220,7 @@ export const ANALYTICS_CONVERSATION_SOURCES = [
     "shortcut",
     "voice",
 ] as const;
-export const ANALYTICS_PROJECT_SOURCES = ["open_folder", "clone_github"] as const;
+export const ANALYTICS_PROJECT_SOURCES = ["open_folder", "clone_repository"] as const;
 export const ANALYTICS_BOT_SOURCES = ["sidebar", "voice"] as const;
 /** Where a task was asked for: the sidebar's New task, or a voice call. */
 export const ANALYTICS_TASK_SOURCES = ["sidebar", "voice"] as const;

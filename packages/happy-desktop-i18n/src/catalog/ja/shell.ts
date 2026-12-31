@@ -292,13 +292,26 @@ export default translation<"ja", typeof en>()({
     },
     happyAgentUnavailable: "Happy Agentを利用できません",
     projectClone: {
+        chooseSource: "ソースを選択",
+        custom: "カスタム",
         cloning: "クローン中…",
         clone: "プロジェクトをクローン",
-        title: "GitHubプロジェクトをクローン",
+        title: "プロジェクトをクローン",
         failed: "プロジェクトをクローンできませんでした",
-        repository: "GitHubリポジトリ",
-        placeholder: "owner/repository または https://github.com/owner/repository",
-        hint: "このHappyAgentがアクセスできるリポジトリをクローンします。",
+        repository: "リポジトリのアドレス",
+        github: {
+            placeholder: "owner/repository",
+            hint: "owner/repository または GitHub の HTTPS・SSH アドレスを入力してください。SSH はこの HappyAgent に設定された鍵を使用します。",
+        },
+        gitlab: {
+            placeholder: "group/project",
+            hint: "GitLab のグループパス（サブグループ対応）、または HTTPS・SSH アドレスを入力してください。SSH はこの HappyAgent に設定された鍵を使用します。",
+        },
+        customAddress: {
+            placeholder: "git@example.com:team/repository.git",
+            hint: "HTTPS、ssh://、または git@host:path 形式のアドレスを入力してください。SSH はこの HappyAgent に設定された鍵を使用します。",
+        },
+        invalidAddress: "有効なリポジトリアドレスを入力してください。",
     },
     projectSettings: {
         workspaces: plural({ other: "{count}個のワークスペース" }),
