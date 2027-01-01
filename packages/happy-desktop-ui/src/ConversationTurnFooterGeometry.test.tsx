@@ -64,7 +64,6 @@ const entries: readonly ConversationEntry[] = [
         status: "complete",
         reason: "completed",
         durationMs: 92_000,
-        copyText: signInLinkList,
     },
 ];
 

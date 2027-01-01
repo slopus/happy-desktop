@@ -449,7 +449,6 @@ const completionStatus: ConversationEntry = {
     status: "complete",
     reason: "completed",
     durationMs: 44 * 60_000 + 51_000,
-    copyText: completionText,
 };
 const failureNotice: ConversationEntry = {
     kind: "notice",

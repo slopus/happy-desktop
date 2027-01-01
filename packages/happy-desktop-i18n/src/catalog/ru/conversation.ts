@@ -1557,8 +1557,6 @@ export default translation<"ru", typeof en>()({
             other: "Итоговый контекст: {count} токена",
         }),
         worked: "Работа:\u00a0{duration}",
-        copied: "Итоговое сообщение скопировано",
-        copy: "Копировать итоговое сообщение",
     },
     workFloaty: {
         label: "Ход работы",

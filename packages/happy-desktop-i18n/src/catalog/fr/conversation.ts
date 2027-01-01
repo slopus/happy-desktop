@@ -1511,8 +1511,6 @@ export default translation<"fr", typeof en>()({
             other: "Contexte final\u00a0: {count} jetons",
         }),
         worked: "A travaillé pendant\u00a0{duration}",
-        copied: "Message final copié",
-        copy: "Copier le message final",
     },
     workFloaty: {
         label: "Activité de travail",

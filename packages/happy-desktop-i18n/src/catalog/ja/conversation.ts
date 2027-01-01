@@ -1353,8 +1353,6 @@ export default translation<"ja", typeof en>()({
         usedTokens: plural({ other: "{count}トークンを使用" }),
         finalContext: plural({ other: "最終コンテキスト {count}トークン" }),
         worked: "{duration}\u00a0作業",
-        copied: "最終メッセージをコピーしました",
-        copy: "最終メッセージをコピー",
     },
     workFloaty: {
         label: "作業アクティビティ",

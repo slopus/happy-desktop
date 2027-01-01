@@ -1349,8 +1349,6 @@ export default translation<"ko", typeof en>()({
         usedTokens: plural({ other: "{count} 토큰 사용" }),
         finalContext: plural({ other: "최종 컨텍스트 {count} 토큰" }),
         worked: "{duration}\u00a0동안 작업함",
-        copied: "최종 메시지 복사됨",
-        copy: "최종 메시지 복사",
     },
     workFloaty: {
         label: "작업 활동",

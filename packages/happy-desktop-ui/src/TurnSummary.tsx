@@ -1,12 +1,11 @@
-import { useRef, useState, type CSSProperties } from "react";
-import { partitionComponentProps } from "./componentProps";
-import { Icon } from "./Icon";
+import type { CSSProperties, ReactNode } from "react";
+import { Icon, type IconName } from "./Icon";
 import { Tooltip } from "./Tooltip";
 import { t } from "happy-desktop-i18n";
 
 export interface TurnSummaryProps {
-    /** Final assistant text copied by the row's action. */
-    readonly copyText?: string;
+    /** What the reader can do with the turn's answer, as icons. */
+    readonly actions?: ReactNode;
     readonly className?: string;
     readonly "data-testid"?: string;
     readonly status: "complete" | "failed" | "steered";
@@ -60,55 +59,40 @@ export function TurnDuration(props: TurnDurationProps) {
 }
 
 /**
- * The line that closes a settled turn, with the action that copies its answer.
- * It says nothing of how the turn ended, and keeps its height with nothing to
- * copy, so the live status it replaces leaves without moving the transcript.
+ * The line that closes a settled turn: the actions of its answer, dimmed until the
+ * line is hovered. It says nothing of how the turn ended, and keeps its height with
+ * no answer, so the live status it replaces leaves without moving the transcript.
  */
 export function TurnSummary(props: TurnSummaryProps) {
-    const [local] = partitionComponentProps(props, [
-        "className",
-        "copyText",
-        "data-testid",
-        "status",
-        "style",
-    ]);
-    const [copied, setCopied] = useState(false);
-    const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-    const words = t().conversation.turnSummary;
-    const copy = async () => {
-        try {
-            if (local.copyText === undefined) return;
-            await navigator.clipboard.writeText(local.copyText);
-            setCopied(true);
-            if (copiedTimer.current !== undefined) clearTimeout(copiedTimer.current);
-            copiedTimer.current = setTimeout(() => {
-                copiedTimer.current = undefined;
-                setCopied(false);
-            }, 1_600);
-        } catch {
-            // The browser owns clipboard permission; keep the copy affordance retryable.
-        }
-    };
     return (
         <div
-            className={["happy-turn-summary", local.className].filter(Boolean).join(" ")}
+            className={["happy-turn-summary", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="turn-summary"
-            data-status={local.status}
-            data-testid={local["data-testid"]}
-            style={local.style}
+            data-status={props.status}
+            data-testid={props["data-testid"]}
+            style={props.style}
         >
-            {local.status === "complete" && local.copyText !== undefined ? (
-                <button
-                    aria-label={copied ? words.copied : words.copy}
-                    className="happy-turn-summary__copy"
-                    data-copied={copied ? "" : undefined}
-                    data-happy-desktop-ui="turn-summary-copy"
-                    onClick={() => void copy()}
-                    type="button"
-                >
-                    <Icon name={copied ? "check" : "copy"} size={16} />
-                </button>
-            ) : null}
+            {props.actions}
         </div>
+    );
+}
+
+/** One icon on the line closing a turn. */
+export function TurnSummaryAction(props: {
+    readonly icon: IconName;
+    readonly label: string;
+    readonly onClick: () => void;
+}) {
+    return (
+        <button
+            aria-label={props.label}
+            className="happy-turn-summary__action"
+            data-happy-desktop-ui="turn-summary-action"
+            onClick={props.onClick}
+            title={props.label}
+            type="button"
+        >
+            <Icon name={props.icon} size={14} />
+        </button>
     );
 }

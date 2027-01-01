@@ -20,6 +20,7 @@ import type { GenUiMessageHost } from "./genUi/GenUiMessage";
 import {
     entryKey,
     entryTrace,
+    type ConversationMessageEntry,
     type ConversationAuthor,
     type ConversationEntry,
     type ConversationErrorAssistance,
@@ -605,6 +606,22 @@ function conversationRowClassName(
     if (conversationOwnRunContinues(entries, index, viewerId))
         classNames.push("happy-conversation__own-run-continues");
     return classNames.length === 0 ? undefined : classNames.join(" ");
+}
+
+/** The answer of the completed turn the row at `index` closes, if it is such a row. */
+function conversationTurnAnswer(
+    entries: readonly ConversationEntry[],
+    index: number,
+): ConversationMessageEntry | undefined {
+    const status = entries[index];
+    if (status?.kind !== "turnStatus" || status.status !== "complete" || !status.answerId)
+        return undefined;
+    for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
+        const entry = entries[cursor]!;
+        if (entry.kind === "turnStatus") return undefined;
+        if (entry.kind === "message" && entry.message.id === status.answerId) return entry;
+    }
+    return undefined;
 }
 
 /** A queued message's row carries its own class beside the row's others. */
@@ -1533,6 +1550,9 @@ export function ConversationView(props: ConversationViewProps) {
                                             entryKey(entry) === props.revealEntryKey,
                                     )}
                                     bubbles={props.people ?? "agent"}
+                                    {...((answer) => (answer ? { turnAnswer: answer } : {}))(
+                                        conversationTurnAnswer(source, index),
+                                    )}
                                     {...((people) => (people ? { people } : {}))(
                                         conversationMessagePeople(source, index, {
                                             people: props.people ?? "agent",

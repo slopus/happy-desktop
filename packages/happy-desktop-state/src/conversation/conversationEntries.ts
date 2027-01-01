@@ -266,7 +266,7 @@ function payloadEqual(left: ConversationEntry, right: ConversationEntry): boolea
         return (
             left.status === right.status &&
             left.reason === right.reason &&
-            left.copyText === right.copyText &&
+            left.answerId === right.answerId &&
             left.durationMs === right.durationMs &&
             left.endedAt === right.endedAt &&
             left.usedTokens === right.usedTokens &&

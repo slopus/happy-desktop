@@ -63,11 +63,12 @@ import type { ConversationFailureClock } from "./conversationFailureText";
 import type { ConversationSwitchTarget } from "./conversationSwitchTargets";
 import { ConversationSummaryRow } from "./ConversationSummaryRow";
 import { CopyButton } from "./CopyButton";
+import { Icon } from "./Icon";
 import type { MessageArrival } from "./messageArrival";
 import { ConversationInlineVideo } from "./ConversationInlineVideo";
 import { conversationErrorTitle } from "./conversationErrorTitle";
 import { DelegatedAgentActivity } from "./DelegatedAgentActivity";
-import { TurnDuration, TurnSummary } from "./TurnSummary";
+import { TurnDuration, TurnSummary, TurnSummaryAction } from "./TurnSummary";
 import { AgentTraceRow } from "./AgentTraceRow";
 import {
     DayDivider,
@@ -243,6 +244,8 @@ export type ConversationEntryViewProps = {
     messageForward?: ConversationMessageForward;
     /** Answers one message of an agent's conversation, as `messageForward` forwards one. */
     messageReply?: ConversationMessageReply;
+    /** On the line closing a turn: the turn's answer, which its actions act on. */
+    turnAnswer?: ConversationMessageEntry;
     /**
      * Lets the reader react to a sent message: a chip puts their own reaction
      * with its emoji on or takes it off, and "Add reaction" puts on another.
@@ -448,6 +451,52 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                   run: () => messageReply.onReply(messageId),
               }
             : undefined;
+    /* What the reader can do with a finished turn's answer, as its own menu offers it. */
+    const turnActions = (): ReactNode => {
+        const answer = props.turnAnswer;
+        if (!answer) return undefined;
+        const messageId = answer.messageId ?? answer.message.id;
+        const reply = replyOf(messageId);
+        const forward = forwardOf(messageId);
+        const share = props.onMessageShare;
+        const linkCopy = props.onMessageLinkCopy;
+        return (
+            <>
+                <CopyButton
+                    className="happy-turn-summary__action"
+                    label={t().conversation.entryView.copyMessage}
+                    text={answer.message.text}
+                />
+                {reply ? (
+                    <TurnSummaryAction
+                        icon="reply"
+                        label={messageActions().reply.label}
+                        onClick={reply.run}
+                    />
+                ) : null}
+                {forward ? (
+                    <TurnSummaryAction
+                        icon="forward"
+                        label={messageActions().forward.label}
+                        onClick={forward.run}
+                    />
+                ) : null}
+                {share ? (
+                    <TurnSummaryAction
+                        icon="share"
+                        label={t().common.action.share}
+                        onClick={() => share(answer)}
+                    />
+                ) : linkCopy ? (
+                    <TurnSummaryAction
+                        icon="link"
+                        label={messageLinkCopy().label}
+                        onClick={() => linkCopy(answer)}
+                    />
+                ) : null}
+            </>
+        );
+    };
     if (entry.kind === "historyGap")
         return (
             <UnreadDivider
@@ -660,9 +709,9 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                 className={["happy-conversation-turn-status", props.className]
                     .filter(Boolean)
                     .join(" ")}
-                copyText={entry.copyText}
                 data-testid={props["data-testid"]}
                 status={entry.status}
+                actions={turnActions()}
                 style={props.style}
             />
         );

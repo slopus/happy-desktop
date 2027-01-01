@@ -1363,8 +1363,6 @@ export default source({
             other: "Final context {count} tokens",
         }),
         worked: "Worked for\u00a0{duration}",
-        copied: "Final message copied",
-        copy: "Copy final message",
     },
     workFloaty: {
         label: "Work activity",

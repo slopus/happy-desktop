@@ -1344,8 +1344,6 @@ export default translation<"zh-Hant", typeof en>()({
         usedTokens: plural({ other: "使用了 {count} 個 token" }),
         finalContext: plural({ other: "最終脈絡 {count} 個 token" }),
         worked: "工作了\u00a0{duration}",
-        copied: "已拷貝最終訊息",
-        copy: "拷貝最終訊息",
     },
     workFloaty: {
         label: "工作活動",

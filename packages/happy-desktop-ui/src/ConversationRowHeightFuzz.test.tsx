@@ -89,7 +89,6 @@ function entries(seed: number, text: string): readonly ConversationEntry[] {
             status: "complete",
             reason: "completed",
             durationMs: 92_000,
-            copyText: text,
         },
     ];
 }

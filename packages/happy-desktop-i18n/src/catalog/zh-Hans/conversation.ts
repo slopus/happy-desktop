@@ -1344,8 +1344,6 @@ export default translation<"zh-Hans", typeof en>()({
         usedTokens: plural({ other: "使用了 {count} 个 token" }),
         finalContext: plural({ other: "最终上下文 {count} 个 token" }),
         worked: "工作了\u00a0{duration}",
-        copied: "已拷贝最终消息",
-        copy: "拷贝最终消息",
     },
     workFloaty: {
         label: "工作活动",

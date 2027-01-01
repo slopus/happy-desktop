@@ -1,5 +1,5 @@
 import { type CSSProperties } from "react";
-import { TurnDuration, TurnSummary } from "../../src/TurnSummary";
+import { TurnDuration, TurnSummary, TurnSummaryAction } from "../../src/TurnSummary";
 import { ComponentPage, DimensionRule, Specimen } from "../kit";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
@@ -16,11 +16,11 @@ export function TurnSummaryPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="The line that closes a settled turn, with its final-message copy, and how long the turn took, which the row opening the turn shows on hover. Neither says how the turn ended: a failure has its own card."
+            summary="The line that closes a settled turn, with the actions of its answer, and how long the turn took, which the row opening the turn shows on hover. Neither says how the turn ended: a failure has its own card."
             title="Turn summary"
         >
             <Specimen
-                detail="Copy changes to a check after success · nothing to copy keeps the same 32 px"
+                detail="Actions dimmed until hover · as tall as the live status it replaces, with nothing to act on too"
                 label="Closing line"
                 number="01"
                 stage="surface"
@@ -28,7 +28,30 @@ export function TurnSummaryPage() {
                 <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                     <div style={column}>
                         <TurnSummary
-                            copyText="The migration completed successfully."
+                            actions={
+                                <>
+                                    <TurnSummaryAction
+                                        icon="copy"
+                                        label="Copy"
+                                        onClick={() => undefined}
+                                    />
+                                    <TurnSummaryAction
+                                        icon="reply"
+                                        label="Reply"
+                                        onClick={() => undefined}
+                                    />
+                                    <TurnSummaryAction
+                                        icon="forward"
+                                        label="Forward"
+                                        onClick={() => undefined}
+                                    />
+                                    <TurnSummaryAction
+                                        icon="share"
+                                        label="Share"
+                                        onClick={() => undefined}
+                                    />
+                                </>
+                            }
                             status="complete"
                         />
                         <TurnSummary status="steered" />

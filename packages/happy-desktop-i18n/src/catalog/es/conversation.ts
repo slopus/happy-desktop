@@ -1499,8 +1499,6 @@ export default translation<"es", typeof en>()({
             other: "Contexto final: {count} tokens",
         }),
         worked: "Trabajó durante\u00a0{duration}",
-        copied: "Mensaje final copiado",
-        copy: "Copiar mensaje final",
     },
     workFloaty: {
         label: "Actividad de trabajo",

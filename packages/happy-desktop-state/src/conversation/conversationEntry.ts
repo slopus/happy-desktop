@@ -1313,8 +1313,7 @@ export interface ConversationDelegationEntry {
 }
 
 /**
- * Where a finished turn closes, offering to copy its answer. How long the turn
- * took reads on its first row instead (`ConversationTurnEnd`). Running turns use
+ * Where a finished turn closes, with the actions of its answer. How long the turn took reads on its first row instead (`ConversationTurnEnd`). Running turns use
  * the message-list footer.
  */
 export interface ConversationTurnStatusEntry {
@@ -1323,8 +1322,8 @@ export interface ConversationTurnStatusEntry {
     readonly sequence: string;
     readonly status: "complete" | "failed" | "steered";
     readonly reason?: "completed" | "steering" | "compaction" | "abort" | "error";
-    /** Final assistant text copied by the settled footer action. */
-    readonly copyText?: string;
+    /** The turn's last message with words, which the row's actions act on. */
+    readonly answerId?: string;
     /** Final duration from request sent through completion, when known. */
     readonly durationMs?: number;
     /** When the run settled, in Unix milliseconds, when known. */

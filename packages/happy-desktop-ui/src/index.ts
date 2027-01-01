@@ -109,6 +109,7 @@ export {
 export {
     TurnDuration,
     TurnSummary,
+    TurnSummaryAction,
     type TurnDurationProps,
     type TurnSummaryProps,
 } from "./TurnSummary";

@@ -1656,10 +1656,10 @@ function happyAgentConnectGroupProject(
         }
     }
     const finalAgent = finalAgentIndex < 0 ? undefined : entries[finalAgentIndex];
-    if (finalAgent?.kind === "message") {
+    if (finalAgent?.kind === "message" && finalAgent.message.text.trim().length > 0) {
         const status = entries[statusIndex];
-        if (status?.kind === "turnStatus" && finalAgent.message.text.trim().length > 0)
-            entries[statusIndex] = { ...status, copyText: finalAgent.message.text };
+        if (status?.kind === "turnStatus")
+            entries[statusIndex] = { ...status, answerId: finalAgent.message.id };
     }
 
     /*

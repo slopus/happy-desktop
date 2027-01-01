@@ -630,7 +630,7 @@ it("changes nothing on screen when a watched turn finishes with an answer", asyn
     for (const [row, content] of watched)
         expect([label(row), row.isConnected, after.get(row)]).toEqual([label(row), true, content]);
     // The turn's first row offers to hide the steps; the footer the end
-    // brought only copies the answer. The footer is laid out once idle time
+    // brought offers nothing. The footer is laid out once idle time
     // reaches it, like any row arriving below the reader.
     viewport.scrollTop = viewport.scrollHeight;
     await vi.waitFor(() =>
@@ -771,7 +771,6 @@ it("renders one author header across inference messages and tools, expanded or c
         expect(status).toHaveLength(1);
         expect(status[0]).toMatchObject({
             durationMs: 15_000,
-            copyText: "Everything is ready.",
             tools: 2,
         });
         expect(viewport.querySelectorAll('[data-happy-desktop-ui="turn-summary"]')).toHaveLength(1);

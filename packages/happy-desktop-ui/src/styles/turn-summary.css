@@ -8,7 +8,7 @@
     display: flex;
     flex: none;
     align-items: center;
-    gap: 8px;
+    gap: 4px;
     width: 100%;
     min-height: 32px;
     background: transparent;
@@ -53,36 +53,46 @@
     white-space: nowrap;
 }
 
-/* The copy action leads the settled line. Its 20px hit box carries 2px around a
-   16px glyph, so the negative margin is what puts the glyph's own left edge on
-   the transcript's text column instead of the button's padding box. */
-.happy-turn-summary__copy {
+/* The answer's actions: always there, dimmed until the line is hovered. Each 20px
+   button carries 3px around its glyph, so the first one's ink starts on the text
+   column. */
+.happy-turn-summary__action {
     display: flex;
     flex: none;
     align-items: center;
     justify-content: center;
     width: 20px;
     height: 20px;
-    margin: 0 0 0 -2px;
+    margin: 0;
     padding: 0;
-    background: transparent;
     border: 0;
     border-radius: var(--happy-radius-sm);
-    color: inherit;
+    background: transparent;
+    color: var(--text-secondary);
     appearance: none;
     cursor: pointer;
-    transition: background-color 100ms ease;
 }
 
-.happy-turn-summary__copy:hover {
-    background: var(--surface-pressed);
+.happy-turn-summary > .happy-turn-summary__action {
+    opacity: 0.4;
+    transition: opacity 100ms ease;
 }
 
-.happy-turn-summary__copy:focus-visible {
+.happy-turn-summary > .happy-turn-summary__action:first-child {
+    margin-left: -3px;
+}
+
+.happy-turn-summary:is(:hover, :focus-within) > .happy-turn-summary__action,
+.happy-turn-summary > .happy-turn-summary__action[data-copied] {
+    opacity: 1;
+}
+
+.happy-turn-summary__action:hover {
+    background: transparent;
+    color: var(--text);
+}
+
+.happy-turn-summary__action:focus-visible {
     outline: 2px solid var(--radio-active);
     outline-offset: 1px;
-}
-
-.happy-turn-summary__copy[data-copied] {
-    color: var(--success);
 }

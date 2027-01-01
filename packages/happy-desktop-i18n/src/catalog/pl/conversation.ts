@@ -1558,8 +1558,6 @@ export default translation<"pl", typeof en>()({
             other: "Końcowy kontekst: {count} tokena",
         }),
         worked: "Praca przez\u00a0{duration}",
-        copied: "Skopiowano końcową wiadomość",
-        copy: "Kopiuj końcową wiadomość",
     },
     workFloaty: {
         label: "Aktywność pracy",
