@@ -13,6 +13,7 @@ import {
     HappyAgentClusterSecretEditDialog,
     HappyAgentClusterSecretMoveDialog,
     type HappyAgentClusterSecretOwnerMove,
+    type HappyAgentClusterSecretSectionId,
 } from "./HappyAgentClusterSecretDialogs";
 import type { HappyAgentClusterSecretCode } from "./HappyAgentClusterSecretCodePanel";
 import {
@@ -88,7 +89,12 @@ export type HappyAgentClusterSecretDialog =
           readonly attempted?: boolean;
           readonly valuesShown?: boolean;
       }
-    | { readonly kind: "edit"; readonly secretId: string; readonly replacing?: boolean }
+    | {
+          readonly kind: "edit";
+          readonly secretId: string;
+          readonly replacing?: boolean;
+          readonly section?: HappyAgentClusterSecretSectionId;
+      }
     | { readonly kind: "delete"; readonly secretId: string; readonly version: string }
     | { readonly kind: "move"; readonly secretId: string; readonly version: string };
 
@@ -239,6 +245,7 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
             {open?.kind === "edit" && opened ? (
                 <HappyAgentClusterSecretEditDialog
                     {...(open.replacing ? { initialReplacing: true } : {})}
+                    {...(open.section ? { initialSection: open.section } : {})}
                     key={opened.id}
                     now={now}
                     onClose={close}
@@ -278,7 +285,9 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
             {open?.kind === "move" && opened && move && props.onSecretOwnerChange ? (
                 <HappyAgentClusterSecretMoveDialog
                     name={opened.name}
-                    onClose={() => setDialog({ kind: "edit", secretId: opened.id })}
+                    onClose={() =>
+                        setDialog({ kind: "edit", secretId: opened.id, section: "access" })
+                    }
                     onMove={() =>
                         props.onSecretOwnerChange?.(opened.id, open.version, move.owner) ??
                         Promise.resolve()

@@ -305,7 +305,7 @@ export function HappyCloudComputeFlowPage() {
                 <List add="private" />
                 <Add accesses="private" stage={{ step: "install", install: install("private") }} />
             </Screen>
-            <Screen detail="managing a computer and its agents" number="09" screen="09-manage">
+            <Screen detail="managing a computer, on General" number="09" screen="09-manage">
                 <List add="any" />
                 <Detail />
             </Screen>
@@ -357,6 +357,7 @@ export function HappyCloudComputeFlowPage() {
                 <List add="any" />
                 <Detail
                     agents={agents.slice(0, 2).map((agent) => ({ ...agent, removing: false }))}
+                    defaultSection="agents"
                     machine={{ ...machines[3]!, boundary: undefined }}
                 />
             </Screen>
@@ -368,6 +369,7 @@ export function HappyCloudComputeFlowPage() {
                 <List add="any" />
                 <Detail
                     agents={agents.slice(0, 2).map((agent) => ({ ...agent, removing: false }))}
+                    defaultSection="agents"
                     machine={{ ...machines[3]!, boundary: undefined }}
                     maxConcurrency={16}
                 />

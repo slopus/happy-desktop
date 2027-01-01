@@ -66,6 +66,15 @@
     color: var(--status-error);
 }
 
+.happy-modal-sections__changed {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-inline-end: 3px;
+    border-radius: 50%;
+    background: var(--box-warning-border);
+}
+
 .happy-modal-sections__body {
     flex: 1 1 0%;
     min-width: 0;
@@ -85,6 +94,17 @@
     font-size: 15px;
     font-weight: 700;
     line-height: 20px;
+}
+
+/* A form under the title, and policies, whose own rule the title stands in for. */
+.happy-modal-sections__content > .happy-agent-compute__form,
+.happy-modal-sections__content > .happy-agent-cluster-secret-form {
+    margin-top: 16px;
+}
+
+.happy-modal-sections__content .happy-agent-policies__section {
+    padding-top: 0;
+    border-top: 0;
 }
 
 /* Where the overlay makes a dialog a sheet, the column would leave the content

@@ -2200,10 +2200,8 @@ button.happy-agent-members__row:focus-visible {
     margin-top: 16px;
 }
 
-/* The section's title stands above them, so the policies need no rule of their own. */
 .happy-agent-repositories__section > .happy-agent-policies__section {
-    padding-top: 4px;
-    border-top: 0;
+    margin-top: 4px;
 }
 
 .happy-agent-repositories__rename {

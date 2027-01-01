@@ -8,23 +8,67 @@
     min-height: 360px;
 }
 
-/* One tunnel: a card on the grouped ground, its content 16px from every edge. */
+.happy-agent-tunnels__list,
+.happy-agent-tunnels__section {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+/* One tunnel: a row that opens its dialog. */
 .happy-agent-tunnels__tunnel {
     box-sizing: border-box;
     display: flex;
-    flex-direction: column;
-    gap: 12px;
-    min-width: 0;
-    padding: 16px;
-    border: 1px solid var(--divider);
-    border-radius: var(--happy-radius-md);
-    background: var(--surface);
-}
-
-.happy-agent-tunnels__head {
-    display: flex;
     align-items: center;
     gap: 12px;
+    width: 100%;
+    min-height: 56px;
+    padding: 8px 0;
+    border: 0;
+    border-bottom: 1px solid var(--divider);
+    background: none;
+    color: var(--text-secondary);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.happy-agent-tunnels__tunnel:hover .happy-agent-tunnels__name {
+    text-decoration: underline;
+}
+
+.happy-agent-tunnels__section > .happy-form-row:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.happy-agent-tunnels__section > .happy-banner {
+    margin-top: 16px;
+}
+
+.happy-agent-tunnels__section > .happy-agent-tunnels__hint {
+    margin-top: 4px;
+}
+
+.happy-agent-tunnels__section > .happy-agent-tunnels__routes {
+    margin-top: 8px;
+}
+
+.happy-agent-tunnels__rename {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 320px;
+}
+
+/* The rules take the room their label leaves, and wrap in it. */
+.happy-agent-tunnels__allow-row .happy-form-row__text {
+    flex: none;
+}
+
+.happy-agent-tunnels__allow-row .happy-form-row__control {
+    flex: 1 1 0%;
+    justify-content: flex-end;
     min-width: 0;
 }
 
@@ -40,7 +84,6 @@
     overflow: hidden;
     color: var(--text);
     font-size: 13px;
-    font-weight: 600;
     line-height: 18px;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -91,16 +134,10 @@
 .happy-agent-tunnels__allow {
     display: flex;
     flex-wrap: wrap;
+    justify-content: flex-end;
     align-items: center;
     gap: 6px;
     min-width: 0;
-}
-
-.happy-agent-tunnels__label {
-    color: var(--text);
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 16px;
 }
 
 .happy-agent-tunnels__rule {
@@ -113,12 +150,11 @@
     line-height: 16px;
 }
 
-/* The routes, as rows split by hairlines between the card's own edges. */
+/* The routes, as rows split by hairlines. */
 .happy-agent-tunnels__routes {
     display: flex;
     flex-direction: column;
     min-width: 0;
-    border-top: 1px solid var(--divider);
 }
 
 .happy-agent-tunnels__route {
@@ -181,6 +217,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
+    padding: 8px 0;
 }
 
 .happy-agent-tunnels__form {

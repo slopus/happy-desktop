@@ -573,6 +573,8 @@ export default translation<"de", typeof en>()({
         editPolicy: "Richtlinie bearbeiten",
     },
     tunnels: {
+        machine: "Computer",
+        routeCount: plural({ one: "{count} Route", other: "{count} Routen" }),
         status: select("status", { online: "Online", offline: "Offline" }),
         introduction:
             "Ein Tunnel ist ein kleines Programm, happy-tunnel, das in einem anderen Netzwerk läuft und sich von dort aus mit diesem Server verbindet. Füge einem Tunnel so viele Routen hinzu, wie du brauchst: Jede lässt Agenten einen HTTP-Dienst in diesem Netzwerk unter einem eigenen Namen erreichen.",
@@ -611,7 +613,6 @@ export default translation<"de", typeof en>()({
         noJoinCommand: "Kein Beitrittsbefehl",
         nameHint: "Optional. Ohne Namen wird der Tunnel nach seinem Computer benannt.",
         namePlaceholder: "Büronetzwerk",
-        renameTitle: "Tunnel umbenennen",
         notSaved: "Nicht gespeichert",
         notRemoved: "Nicht entfernt",
         revokeTunnel: "Tunnel widerrufen",
@@ -639,6 +640,14 @@ export default translation<"de", typeof en>()({
         ownerMe: "Nur ich",
         ownerTeamHint:
             "Alle auf dem Server können es sehen. Agenten nutzen es nur über eine Freigabe.",
+    },
+    dialogSections: {
+        label: "Abschnitte",
+        general: "Allgemein",
+        access: "Zugriff",
+        configuration: "Konfiguration",
+        agents: "Agenten",
+        routes: "Routen",
     },
     repositories: {
         unavailable: "Repositorys nicht verfügbar",
@@ -680,9 +689,6 @@ export default translation<"de", typeof en>()({
         nameHint: "Wie Personen und Agenten es nennen. Du kannst das später ändern.",
         serverCredential: "Git-Zugangsdaten des Servers",
         nothingChanged: "Nichts geändert",
-        sectionsLabel: "Repository-Einstellungen",
-        sectionGeneral: "Allgemein",
-        sectionAccess: "Zugriff",
         address: "Adresse",
         copyUrl: "URL kopieren",
         defaultBranch: "Standard-Branch",

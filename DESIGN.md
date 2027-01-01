@@ -307,6 +307,11 @@ A dialog's header and button row do not move while it is open.
   not change height while open.
 - A switch that swaps the fields under it is a segmented control at the top of
   the body. Switching is not a step and brings no Back.
+- The settings of one thing, such as a repository, a secret, a computer or a
+  tunnel, are split into sections by `ModalSections` in a `sections` frame:
+  General first, with deleting it last in General. Where the sections are one
+  form, its Save stands in the button row under every section, and a section
+  marks what it holds unsaved or wrong.
 - A list and the form a row opens share one card; the form takes `onBack` to
   the list.
 - A different width or frame partway through a flow needs the person's OK.

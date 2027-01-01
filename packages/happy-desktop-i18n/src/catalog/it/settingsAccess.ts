@@ -586,6 +586,12 @@ export default translation<"it", typeof en>()({
         editPolicy: "Modifica criterio",
     },
     tunnels: {
+        machine: "Macchina",
+        routeCount: plural({
+            one: "{count} percorso",
+            many: "{count} percorsi",
+            other: "{count} percorsi",
+        }),
         status: select("status", { online: "Online", offline: "Offline" }),
         introduction:
             "Un tunnel è un piccolo programma, happy-tunnel, eseguito all’interno di un’altra rete, che si collega a questo server. Aggiungi a un tunnel tutti i percorsi che ti servono: ognuno permette agli agenti di raggiungere un servizio HTTP in quella rete con il suo nome.",
@@ -624,7 +630,6 @@ export default translation<"it", typeof en>()({
         noJoinCommand: "Nessun comando di collegamento",
         nameHint: "Facoltativo. Senza, il tunnel prende il nome della sua macchina.",
         namePlaceholder: "Rete dell’ufficio",
-        renameTitle: "Rinomina tunnel",
         notSaved: "Non salvato",
         notRemoved: "Non rimosso",
         revokeTunnel: "Revoca tunnel",
@@ -651,6 +656,14 @@ export default translation<"it", typeof en>()({
         ownerMe: "Solo io",
         ownerTeamHint:
             "Tutte le persone sul server possono vederlo. Gli agenti lo usano solo tramite una concessione.",
+    },
+    dialogSections: {
+        label: "Sezioni",
+        general: "Generali",
+        access: "Accesso",
+        configuration: "Configurazione",
+        agents: "Agenti",
+        routes: "Percorsi",
     },
     repositories: {
         unavailable: "Repository non disponibili",
@@ -692,9 +705,6 @@ export default translation<"it", typeof en>()({
         nameHint: "Come lo chiamano persone e agenti. Puoi cambiarlo in seguito.",
         serverCredential: "Una credenziale git del server",
         nothingChanged: "Nessuna modifica",
-        sectionsLabel: "Impostazioni del repository",
-        sectionGeneral: "Generali",
-        sectionAccess: "Accesso",
         address: "Indirizzo",
         copyUrl: "Copia URL",
         defaultBranch: "Branch predefinito",

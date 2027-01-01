@@ -592,6 +592,8 @@ export default translation<"ca", typeof en>()({
         editPolicy: "Edita la política",
     },
     tunnels: {
+        machine: "Màquina",
+        routeCount: plural({ one: "{count} ruta", many: "{count} rutes", other: "{count} rutes" }),
         status: select("status", { online: "En línia", offline: "Fora de línia" }),
         introduction:
             "Un túnel és un petit programa, happy-tunnel, que s'executa dins d'una altra xarxa i es connecta a aquest servidor. Afegeix al túnel tantes rutes com necessitis: cadascuna permet als agents arribar a un servei HTTP d'aquella xarxa pel seu propi nom.",
@@ -630,7 +632,6 @@ export default translation<"ca", typeof en>()({
         noJoinCommand: "No hi ha ordre d'unió",
         nameHint: "Opcional. Sense nom, el túnel pren el nom de la seva màquina.",
         namePlaceholder: "Xarxa de l'oficina",
-        renameTitle: "Canvia el nom del túnel",
         notSaved: "No s'ha desat",
         notRemoved: "No s'ha eliminat",
         revokeTunnel: "Revoca el túnel",
@@ -658,6 +659,14 @@ export default translation<"ca", typeof en>()({
         ownerMe: "Només jo",
         ownerTeamHint:
             "Tothom al servidor el pot veure. Els agents només el fan servir mitjançant una concessió.",
+    },
+    dialogSections: {
+        label: "Seccions",
+        general: "General",
+        access: "Accés",
+        configuration: "Configuració",
+        agents: "Agents",
+        routes: "Rutes",
     },
     repositories: {
         unavailable: "Els repositoris no estan disponibles",
@@ -698,9 +707,6 @@ export default translation<"ca", typeof en>()({
         nameHint: "Com s'hi refereixen les persones i els agents. Ho pots canviar més endavant.",
         serverCredential: "Una credencial de git del servidor",
         nothingChanged: "No ha canviat res",
-        sectionsLabel: "Configuració del repositori",
-        sectionGeneral: "General",
-        sectionAccess: "Accés",
         address: "Adreça",
         copyUrl: "Copia l'URL",
         defaultBranch: "Branca per defecte",

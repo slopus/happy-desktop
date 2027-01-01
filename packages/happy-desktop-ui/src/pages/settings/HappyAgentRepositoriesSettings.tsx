@@ -483,10 +483,10 @@ export function HappyAgentRepositoryDialog(props: HappyAgentRepositoryDialogProp
                 ? props.check.title
                 : undefined;
     const sections: readonly (ModalSection & { readonly id: HappyAgentRepositorySectionId })[] = [
-        { id: "general", label: words.sectionGeneral, icon: "settings" },
+        { id: "general", label: t().settingsAccess.dialogSections.general, icon: "settings" },
         {
             id: "access",
-            label: words.sectionAccess,
+            label: t().settingsAccess.dialogSections.access,
             icon: "lock",
             ...(attention === undefined ? {} : { attention }),
         },
@@ -511,7 +511,7 @@ export function HappyAgentRepositoryDialog(props: HappyAgentRepositoryDialogProp
             >
                 <ModalSections
                     activeSectionId={section}
-                    label={words.sectionsLabel}
+                    label={t().settingsAccess.dialogSections.label}
                     onSectionSelect={(id) => {
                         const next = sections.find((candidate) => candidate.id === id);
                         if (next) setChosen(next.id);
