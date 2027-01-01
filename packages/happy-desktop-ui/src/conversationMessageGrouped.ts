@@ -82,6 +82,23 @@ export function conversationMessageGrouped(
 }
 
 /**
+ * Whether the agent's next message follows this one directly in the same group.
+ * The two are one reply, so a row leading it gives up the trailing padding that
+ * sets a reply off from what comes after.
+ */
+export function conversationMessageContinued(
+    entries: readonly ConversationEntry[],
+    index: number,
+): boolean {
+    const entry = entries[index];
+    return (
+        entry?.kind === "message" &&
+        entry.message.sender?.kind === "agent" &&
+        conversationMessageGrouped(entries, index + 1)
+    );
+}
+
+/**
  * How a transcript among people is drawn, as a messenger draws a group: in a
  * `group` each run of someone else's bubbles opens on their name and closes
  * beside their face; in a `direct` conversation with one other person their

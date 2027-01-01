@@ -71,6 +71,7 @@ import {
     conversationEntryPrecedesActivity,
     conversationEntryResumesAfterActivity,
     conversationMessageClosedByStatus,
+    conversationMessageContinued,
     conversationMessageGrouped,
     conversationOwnRun,
     conversationOwnRunContinues,
@@ -603,6 +604,8 @@ function conversationRowClassName(
         classNames.push("happy-conversation__continues");
     if (conversationMessageClosedByStatus(entries, index, liveStatus))
         classNames.push("happy-conversation__closing");
+    if (conversationMessageContinued(entries, index))
+        classNames.push("happy-conversation__continued");
     if (conversationOwnRunContinues(entries, index, viewerId))
         classNames.push("happy-conversation__own-run-continues");
     return classNames.length === 0 ? undefined : classNames.join(" ");
