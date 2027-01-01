@@ -36,6 +36,7 @@ import { HtmlPreviewFrame } from "../../HtmlPreviewFrame";
 import { Icon } from "../../Icon";
 import type { HtmlPreviewRenderer } from "../../htmlPreview";
 import type { PageCapture } from "../../pageCapture";
+import { PageGuestOver, type PageGuestRetention } from "../../pageGuest";
 import { PageCaptureButtons } from "../../PageCaptureButtons";
 import { ImageViewer } from "../../ImageViewer";
 import {
@@ -277,6 +278,15 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
     // The slot is what goes full screen, so the page keeps its guest, its
     // state, and its place; the window only reports when it went and came back.
     const stage = useRef<HTMLDivElement | null>(null);
+    // A page in a view that can be moved is drawn in a box of its own over the
+    // slot, and that box goes full screen in the slot's place.
+    const guestFrame = useRef<HTMLElement | undefined>(undefined);
+    const [guestFrameShown, setGuestFrameShown] = useState<HTMLElement | undefined>(undefined);
+    const guestFrameReady: PageGuestRetention["frameReady"] = (frame, ended) => {
+        if (ended && guestFrame.current !== ended) return;
+        guestFrame.current = frame;
+        setGuestFrameShown(frame);
+    };
     const [fullScreen, setFullScreen] = useState(false);
     // The host's capture of the page on screen, while there is one.
     const [pageCapture, pageCaptureSet] = useState<PageCapture | undefined>(undefined);
@@ -294,36 +304,43 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
         // already leaves full screen on Escape has left it by now.
         let escape: (() => void) | undefined;
         const changed = () => {
-            const full = document.fullscreenElement === node;
+            const screen = guestFrame.current ?? node;
+            const full = document.fullscreenElement === screen;
             setFullScreen(full);
             escape?.();
             escape = full
-                ? escapeLayerRegister(node, "menu", () => {
-                      if (document.fullscreenElement === node)
+                ? escapeLayerRegister(screen, "menu", () => {
+                      if (document.fullscreenElement === screen)
                           document.exitFullscreen().catch(() => undefined);
                   })
                 : undefined;
         };
-        node.addEventListener("fullscreenchange", changed);
+        document.addEventListener("fullscreenchange", changed);
         return () => {
-            node.removeEventListener("fullscreenchange", changed);
+            document.removeEventListener("fullscreenchange", changed);
             escape?.();
             stage.current = null;
         };
     };
     const fullScreenEnter = () => {
-        stage.current?.requestFullscreen().catch(() => undefined);
+        const screen = guestFrame.current ?? stage.current;
+        // The box over the slot takes the colour the version is shown on along.
+        if (screen && screen === guestFrame.current)
+            screen.style.backgroundColor = stage.current?.style.backgroundColor ?? "";
+        screen?.requestFullscreen().catch(() => undefined);
     };
+    const fullScreenShown = () =>
+        document.fullscreenElement !== null &&
+        document.fullscreenElement === (guestFrame.current ?? stage.current);
     const fullScreenExit = () => {
-        if (document.fullscreenElement === stage.current)
-            document.exitFullscreen().catch(() => undefined);
+        if (fullScreenShown()) document.exitFullscreen().catch(() => undefined);
     };
     // An app's own exit, `window.happyApp.close()`: out of full screen if it
     // is there, otherwise back from the viewer, as the header's arrow goes.
     // A tab has no way back of its own; its close button is the tab's.
     const onBack = props.onBack;
     const appClose = () => {
-        if (document.fullscreenElement === stage.current) fullScreenExit();
+        if (fullScreenShown()) fullScreenExit();
         else onBack?.();
     };
     const live =
@@ -615,27 +632,32 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                     {...(app ? { closeRequested: appClose } : {})}
                                     {...(props.renderPage ? { renderPage: props.renderPage } : {})}
                                     {...(props.renderLive ? { renderLive: props.renderLive } : {})}
+                                    guestFrameReady={guestFrameReady}
                                     {...(props.genUi ? { genUi: props.genUi } : {})}
                                     {...(props.capture ? { captureReady: pageCaptureSet } : {})}
                                     title={artifact.title}
                                 />
                             )}
                             {memoryAccess && memoryActions ? (
-                                <ArtifactMemoryPrompt
-                                    access={memoryAccess}
-                                    onAllow={memoryActions.onAllow}
-                                    onDecline={memoryActions.onDecline}
-                                    onErrorDismiss={memoryActions.onErrorDismiss}
-                                />
+                                <PageGuestOver frame={guestFrameShown}>
+                                    <ArtifactMemoryPrompt
+                                        access={memoryAccess}
+                                        onAllow={memoryActions.onAllow}
+                                        onDecline={memoryActions.onDecline}
+                                        onErrorDismiss={memoryActions.onErrorDismiss}
+                                    />
+                                </PageGuestOver>
                             ) : null}
                             {fullScreen ? (
-                                <div
-                                    className="happy-agent-artifact-viewer__full-screen-hint"
-                                    data-happy-desktop-ui="happy-agent-artifact-full-screen-hint"
-                                    role="status"
-                                >
-                                    {words.fullScreenHint}
-                                </div>
+                                <PageGuestOver frame={guestFrameShown}>
+                                    <div
+                                        className="happy-agent-artifact-viewer__full-screen-hint"
+                                        data-happy-desktop-ui="happy-agent-artifact-full-screen-hint"
+                                        role="status"
+                                    >
+                                        {words.fullScreenHint}
+                                    </div>
+                                </PageGuestOver>
                             ) : null}
                         </div>
                         {artifact.status === "active" && !collaborative && historyShown ? (
@@ -1169,6 +1191,8 @@ function ArtifactContent(props: {
     renderPage?: HtmlPreviewRenderer;
     renderLive?: ArtifactLiveRenderer;
     genUi?: GenUiInlineHost;
+    /** Told of the box the page is drawn in over the layout; see `PageGuestRetention`. */
+    guestFrameReady: PageGuestRetention["frameReady"];
     /** The host can take screenshots and recordings of the page shown; `undefined` once it cannot. */
     captureReady?: (capture: PageCapture | undefined) => void;
     title: string;
@@ -1270,6 +1294,7 @@ function ArtifactContent(props: {
                     {...(props.escapePressed ? { escapePressed: props.escapePressed } : {})}
                     {...(props.closeRequested ? { closeRequested: props.closeRequested } : {})}
                     {...(props.captureReady ? { captureReady: props.captureReady } : {})}
+                    guestFrameReady={props.guestFrameReady}
                     {...(props.renderPage ? { renderContent: props.renderPage } : {})}
                     source={content.page.url}
                 />
@@ -1290,6 +1315,7 @@ function ArtifactContent(props: {
                     data-testid="happy-agent-artifact-live"
                     live={content.live}
                     {...(props.captureReady ? { captureReady: props.captureReady } : {})}
+                    guestFrameReady={props.guestFrameReady}
                     {...(props.renderLive ? { renderContent: props.renderLive } : {})}
                 />
             );

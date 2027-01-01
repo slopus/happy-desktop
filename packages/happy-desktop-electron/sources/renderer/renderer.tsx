@@ -267,7 +267,8 @@ import {
     trafficLightsPlatform,
 } from "./windowStateStore";
 import { DesktopBrowserView, type DesktopAppLinkTake } from "./desktopBrowserView";
-import { DesktopHtmlPreviewView } from "./desktopHtmlPreviewView";
+import { DesktopHtmlPreviewView, type DesktopHtmlPreviewViewProps } from "./desktopHtmlPreviewView";
+import { DesktopPageGuest } from "./desktopPageGuests";
 import { desktopPreferencesCreate } from "./desktopPreferences";
 import { desktopHistoryPersistence } from "./desktopHistory";
 import { desktopConnectionUiCreate, type DesktopConnectionUi } from "./desktopConnectionUi";
@@ -427,14 +428,23 @@ function desktopCallMicrophone(bridge: HappyDesktopBridge): CallMicrophoneAccess
     };
 }
 
-const desktopHtmlPreviewRender: HtmlPreviewRenderer = (props) => (
-    <DesktopHtmlPreviewView
-        {...props}
-        canvas="paper"
-        partition={happyHtmlPreviewPartition}
-        popups={false}
-    />
-);
+/** A page in its place, or over it in a view that can go to another; see `PageGuestRetention`. */
+function desktopPageRender(props: DesktopHtmlPreviewViewProps) {
+    const page = <DesktopHtmlPreviewView {...props} />;
+    return props.guest ? (
+        <DesktopPageGuest guest={props.guest} key={props.source} page={page} />
+    ) : (
+        page
+    );
+}
+
+const desktopHtmlPreviewRender: HtmlPreviewRenderer = (props) =>
+    desktopPageRender({
+        ...props,
+        canvas: "paper",
+        partition: happyHtmlPreviewPartition,
+        popups: false,
+    });
 
 /** The History menu's chords, also run for a guest, whose key presses the menu never sees. */
 const HISTORY_BACK_SHORTCUT = commandShortcut("[");
@@ -443,9 +453,13 @@ const HISTORY_FORWARD_SHORTCUT = commandShortcut("]");
 /** Walks the window's history; set once the window's router exists. */
 let desktopNavigationStep = (_step: "back" | "forward"): void => undefined;
 
-const desktopArtifactPageRender: HtmlPreviewRenderer = (props) => (
-    <DesktopHtmlPreviewView {...props} canvas="none" partition={happyArtifactPartition} popups />
-);
+const desktopArtifactPageRender: HtmlPreviewRenderer = (props) =>
+    desktopPageRender({
+        ...props,
+        canvas: "none",
+        partition: happyArtifactPartition,
+        popups: true,
+    });
 
 function desktopAction(operation: Promise<void>): void {
     void operation.catch(() => undefined);

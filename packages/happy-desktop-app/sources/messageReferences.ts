@@ -2,6 +2,7 @@ import { t } from "happy-desktop-i18n";
 import {
     happyAgentBotSubtasks,
     happyAgentSessionGroupIdOf,
+    happyAgentTaskContentShown,
     happyReferencePlaceholder,
     type ConversationSummary,
     type HappyAgentArtifactId,
@@ -17,6 +18,8 @@ import {
     type HappyAgentSessionListSnapshot,
     type HappyAgentSurfaceCatalogSnapshot,
     type HappyAgentSurfaceId,
+    type HappyAgentTask,
+    type HappyAgentTaskContentsSnapshot,
     type HappyMessagingChannelId,
     type HappyMessagingSnapshot,
     type HappyReference,
@@ -56,6 +59,8 @@ interface ReferenceEntity {
     readonly groupId: HappyAgentGroupId;
     /** The conversation it opens on; absent opens the group where it was left. */
     readonly agentId?: string;
+    /** What the task whose own agent this is holds besides its conversation. */
+    readonly about?: HappyAgentTask["about"];
 }
 
 /** Every agent, workspace, and project the reader's list holds, by the id a tag names. */
@@ -103,12 +108,14 @@ export function messageReferenceEntities(
         conversation: ConversationSummary,
         groupId: HappyAgentGroupId,
         label = conversation.title,
+        about?: HappyAgentTask["about"],
     ) =>
         agents.set(conversation.id, {
             label,
             busy: agentBusy(conversation),
             groupId,
             agentId: conversation.id,
+            ...(about === undefined ? {} : { about }),
         });
     for (const project of list.projects.type === "ready" ? list.projects.value : []) {
         projects.set(project.id, {
@@ -133,7 +140,12 @@ export function messageReferenceEntities(
     const openable = [...list.bots, ...list.tasks, ...list.taskDirectory];
     for (const owner of [...openable, ...list.tasksArchived]) {
         if (agents.has(owner.conversation.id)) continue;
-        agentAdd(owner.conversation, owner.workspaceId, owner.name);
+        agentAdd(
+            owner.conversation,
+            owner.workspaceId,
+            owner.name,
+            "about" in owner ? owner.about : undefined,
+        );
         workspaces.set(owner.workspaceId, {
             label: owner.name,
             busy: false,
@@ -166,6 +178,25 @@ export function messageReferenceEntities(
     const entities = { agents, workspaces, projects };
     entitiesCache.set(list, entities);
     return entities;
+}
+
+/**
+ * Whether a link to this agent is a link to its chat, which a peek can show.
+ * The agent of a document, todo list, quest or artifact opens what its task
+ * holds instead, and one whose conversation is not the reader's says so.
+ */
+export function messageReferenceAgentIsChat(
+    agentId: string,
+    entities: MessageReferenceEntities,
+    titles: HappyAgentAgentTitlesSnapshot,
+    contents: Pick<HappyAgentTaskContentsSnapshot, "shown" | "loading" | "plain"> | undefined,
+): boolean {
+    const entity = entities.agents.get(agentId);
+    const read = titles.get(agentId);
+    if (entity === undefined && (read?.type === "private" || read?.type === "missing"))
+        return false;
+    const about = entity?.about ?? (read?.type === "ready" ? read.about : undefined);
+    return contents === undefined || happyAgentTaskContentShown(about, contents) === undefined;
 }
 
 /** The Surfaces a reference can name, by ID, and where opening one goes. */

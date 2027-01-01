@@ -15,6 +15,7 @@ import { Button } from "./Button";
 import { HeaderPill, type HeaderPillAppearance } from "./HeaderPill";
 import type { IconName } from "./Icon";
 import type { KeyboardShortcut } from "./keyboardShortcut";
+import { useMovableViewInput } from "./MovableView";
 import { Tooltip } from "./Tooltip";
 import { TransferZone } from "./TransferZone";
 
@@ -541,6 +542,15 @@ export function TaskLayout(props: TaskLayoutProps) {
     const lastFocus = useRef<HTMLElement | null>(null);
     const takeoverFocus = useRef<{ element: HTMLElement | null } | undefined>(undefined);
     const sideNode = useRef<HTMLDivElement>(null);
+    const focusEntered = (target: EventTarget | null): void => {
+        if (target instanceof HTMLElement) {
+            if (!takeover) lastFocus.current = target;
+            const name = paneOf(target);
+            if (name !== undefined) paneFocused.current[name] = target;
+        }
+        paneFocusRead(target);
+    };
+    useMovableViewInput(root, { focused: focusEntered, pressed: paneFocusRead });
     // eslint-disable-next-line happy-react/no-layout-effect -- a takeover changes real browser focus after inert commits; the prior focused node is recorded by focus events before that commit so the mounted draft and selection can be restored
     useLayoutEffect(() => {
         const side = sideNode.current;
@@ -770,14 +780,7 @@ export function TaskLayout(props: TaskLayoutProps) {
             data-side-toggle={local.onSideCollapsedChange ? "" : undefined}
             data-add={local.onAdd ? "" : undefined}
             data-takeover={takeover ? "" : undefined}
-            onFocusCapture={(event) => {
-                if (!takeover && event.target instanceof HTMLElement)
-                    lastFocus.current = event.target;
-                const name = paneOf(event.target);
-                if (name !== undefined && event.target instanceof HTMLElement)
-                    paneFocused.current[name] = event.target;
-                paneFocusRead(event.target);
-            }}
+            onFocusCapture={(event) => focusEntered(event.target)}
             onPointerDownCapture={(event) => paneFocusRead(event.target)}
             onTransitionEnd={glideEnd}
             ref={widthRef}

@@ -1,0 +1,6 @@
+/* The place of a view that can be moved, and the box it is drawn in, which goes
+   from place to place. Neither has a box of its own in the layout: the view
+   stands in its place as if it were written there. */
+.happy-movable-view {
+    display: contents;
+}

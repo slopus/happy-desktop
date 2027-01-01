@@ -5,6 +5,7 @@ import { EmptyState } from "./EmptyState";
 import { HtmlPreviewError } from "./HtmlPreviewError";
 import type { HtmlPreviewFailure, HtmlPreviewRenderer } from "./htmlPreview";
 import type { PageCapture } from "./pageCapture";
+import { PageGuestOver, usePageGuest, type PageGuestRetention } from "./pageGuest";
 
 export type HtmlPreviewFrameProps = {
     className?: string;
@@ -49,6 +50,8 @@ export type HtmlPreviewFrameProps = {
     closeRequested?: () => void;
     /** Handed to the host's engine; see `HtmlPreviewProps.captureReady`. */
     captureReady?: (capture: PageCapture | undefined) => void;
+    /** Told of the box the page is drawn in over the layout; see `PageGuestRetention`. */
+    guestFrameReady?: PageGuestRetention["frameReady"];
 };
 
 /**
@@ -79,6 +82,7 @@ export function HtmlPreviewFrame(props: HtmlPreviewFrameProps) {
         "escapePressed",
         "closeRequested",
         "captureReady",
+        "guestFrameReady",
     ]);
     return (
         <div
@@ -109,6 +113,7 @@ export function HtmlPreviewFrame(props: HtmlPreviewFrameProps) {
                     {...(local.escapePressed ? { escapePressed: local.escapePressed } : {})}
                     {...(local.closeRequested ? { closeRequested: local.closeRequested } : {})}
                     {...(local.captureReady ? { captureReady: local.captureReady } : {})}
+                    {...(local.guestFrameReady ? { guestFrameReady: local.guestFrameReady } : {})}
                     renderContent={local.renderContent}
                     {...(local.revision === undefined ? {} : { revision: local.revision })}
                     source={local.source}
@@ -130,11 +135,13 @@ function HtmlPreviewGuest(props: {
     captureReady?: (capture: PageCapture | undefined) => void;
     closeRequested?: () => void;
     escapePressed?: () => void;
+    guestFrameReady?: PageGuestRetention["frameReady"];
     renderContent: HtmlPreviewRenderer;
     revision?: string;
     source: string;
 }) {
     const [failure, failureSet] = useState<HtmlPreviewFailure | undefined>(undefined);
+    const { guest, frame } = usePageGuest(props.guestFrameReady);
     return (
         <>
             {props.renderContent({
@@ -143,10 +150,15 @@ function HtmlPreviewGuest(props: {
                 ...(props.escapePressed ? { escapePressed: props.escapePressed } : {}),
                 ...(props.closeRequested ? { closeRequested: props.closeRequested } : {}),
                 ...(props.captureReady ? { captureReady: props.captureReady } : {}),
+                ...(guest ? { guest } : {}),
                 previewFailed: (next) => failureSet(next),
                 previewLoaded: () => failureSet(undefined),
             })}
-            {failure ? <HtmlPreviewError failure={failure} /> : null}
+            {failure ? (
+                <PageGuestOver frame={frame}>
+                    <HtmlPreviewError failure={failure} />
+                </PageGuestOver>
+            ) : null}
         </>
     );
 }

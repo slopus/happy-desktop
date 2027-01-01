@@ -13,6 +13,7 @@ import { guestCaptureOf, type CaptureGuestElement } from "./guestCapture";
 import { GuestPageFit, type FitGuestElement } from "./guestPageFit";
 import { BrowserGuestSlot } from "happy-desktop-ui";
 import { desktopBrowserGuests } from "./desktopBrowserGuests";
+import { DesktopPageGuest } from "./desktopPageGuests";
 import { t } from "happy-desktop-i18n";
 
 interface BrowserWebViewEvent extends Event {
@@ -701,6 +702,16 @@ export class DesktopBrowserView extends Component<DesktopBrowserProps> {
     }
 
     render() {
+        const guest = this.props.guest;
+        // A live artifact's page in a view that can go to another place.
+        if (guest)
+            return (
+                <DesktopPageGuest
+                    guest={guest}
+                    key={`${browserTargetKey(this.props.target)}\n${this.props.source}`}
+                    page={<DesktopBrowserGuest {...this.props} />}
+                />
+            );
         // Inline artifacts are owned by their inline surface, not a browser tab.
         return this.props.retention ? (
             <BrowserGuestSlot onSlot={this.slotApply} />

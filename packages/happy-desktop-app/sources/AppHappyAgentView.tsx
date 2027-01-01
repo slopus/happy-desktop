@@ -9,6 +9,7 @@ import {
     happyMessagingDmPerson,
     happyMessagingStoreNoop,
     happyNetworkExplain,
+    type HappyReference,
     type HappyMessagingChannelId,
     type HappyMessagingChannelItem,
     type HappyMessagingChannelStore,
@@ -22,6 +23,7 @@ import {
     type HappyMessagingMessage,
     type HappyMessagingMessageId,
     type HappyMessagingSettingsView,
+    type HappyMessagingSideSnapshot,
     type HappyMessagingSideStore,
     type HappyMessagingSideTabId,
     type HappyMessagingSnapshot,
@@ -202,6 +204,7 @@ import {
 } from "happy-desktop-state";
 import { AppGptLiveCallBar, AppGptLivePhone } from "./gptLive/AppGptLivePhone";
 import { artifactBesideOpen } from "./artifactOpen";
+import { artifactPeekKeep, artifactViewId, chatViewId, fileViewId } from "./peekKeep";
 import { WindowPlaceContext, windowPlaceHold } from "./windowPlace";
 import { activityIsRoot } from "./activityPresentation";
 import {
@@ -218,6 +221,7 @@ import {
     messageReferenceChannelNames,
     messageReferenceSurfaceNames,
     messageReferenceHandbookPages,
+    messageReferenceAgentIsChat,
     messageReferencesCreate,
     type MessageReferenceEntities,
     type MessageReferenceSurfaces,
@@ -486,6 +490,9 @@ import {
     MarkdownDiff,
     markdownDiffCompute,
     MarkdownDocument,
+    MovableView,
+    MovableViewsContext,
+    MovableViewsHost,
     ConfirmPopover,
     ENTITY_EDIT_MENU_ID,
     type EntityEdit,
@@ -628,11 +635,12 @@ import {
     ImageViewer,
     VideoViewer,
     type BrowserContentProps,
-    PEEK_ENABLED,
     PeekLinksContext,
     PeekSheet,
     type PeekLink,
     type PeekLinks,
+    peekByDefault,
+    useMovableViewArriving,
     type GenUiActionHandler,
     type GenUiActionType,
 } from "happy-desktop-ui";
@@ -9165,6 +9173,43 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 void messagingStore.dmOpen([userId]).then(messagingChannelOpen, () => undefined),
         };
     };
+    /** What the peek over any page that is not a workspace has alike. */
+    const windowPeekProps = (entry: AppHappyAgentEntry, session: AppHappyAgentSession) => ({
+        appearance: appearance.appearance,
+        artifacts: artifactsAvailable ? session.artifacts : undefined,
+        ...(props.artifactPage ? { artifactPage: props.artifactPage } : {}),
+        ...(props.browserContent
+            ? {
+                  artifactLive: artifactLiveRendererCreate(
+                      props.browserContent,
+                      entry.remoteId ?? null,
+                  ),
+              }
+            : {}),
+        happyAgentOnline: activeHappyAgentOnline,
+        ...(props.htmlPreview ? { htmlPreview: props.htmlPreview } : {}),
+        ...(props.mediaWindow ? { mediaWindow: props.mediaWindow } : {}),
+        instanceId: entry.instanceId,
+        linkOpen: (url: string) =>
+            isHappyUrl(url)
+                ? props.onHappyLinkOpen?.(url)
+                : (props.onExternalLinkOpen ?? openExternalLink)(url),
+        ...(props.onArtifactOpen
+            ? {
+                  onArtifactMain: (artifactId: HappyAgentArtifactId) =>
+                      props.onArtifactOpen?.(entry.id, artifactId),
+              }
+            : {}),
+        onChatMain: (groupId: HappyAgentGroupId, agentId: HappyAgentSessionId) =>
+            props.onChatSelect(entry.id, groupId, agentId),
+        onExternalLinkOpen: props.onExternalLinkOpen ?? openExternalLink,
+        place: workspacePlace,
+        places: { bots: entry.bots, projects: entry.projects, tasks: entry.tasks ?? [] },
+        platform: props.platform,
+        taskContents,
+        webOrigin: entry.webOrigin,
+        workspace: session.workspace,
+    });
     /** Stands a page that has a side pane of its own beside it. */
     const pageSided = (page: ReactNode): ReactNode => {
         const session = active?.session;
@@ -9329,7 +9374,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     />,
                 );
             const workspaceList = active?.session?.workspace.get().list;
-            return (
+            const channel = (
                 <HappyMessagingView
                     onSpaceOpen={spaceOpen}
                     {...(referenceSurfaces ? { referenceSurfaces } : {})}
@@ -9413,8 +9458,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         ? {
                               side: {
                                   store: side,
-                                  pane: (items: readonly HappyMessagingChannelItem[]) => (
+                                  pane: (
+                                      items: readonly HappyMessagingChannelItem[],
+                                      shown: HappyMessagingSideSnapshot,
+                                  ) => (
                                       <HappyMessagingSidePane
+                                          shown={shown}
                                           {...sidePaneProps(active!.session!)}
                                           items={items}
                                           {...(mediaSource ? { mediaSource } : {})}
@@ -9468,6 +9517,38 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                           }
                         : {})}
                 />
+            );
+            const session = active?.session;
+            if (!active || !session) return channel;
+            // An artifact or an agent's chat a message links to peeks over the window.
+            return (
+                <HappyAgentWindowPeekHost
+                    {...windowPeekProps(active, session)}
+                    key={id}
+                    {...(side
+                        ? {
+                              onArtifactSplit: (
+                                  artifactId: HappyAgentArtifactId,
+                                  version: number | undefined,
+                              ) => {
+                                  side.artifactOpen(artifactId, version);
+                                  side.itemSelect(`artifact:${artifactId}`);
+                                  const tab = side
+                                      .get()
+                                      .tabs.find(
+                                          (candidate) =>
+                                              candidate.kind === "artifact" &&
+                                              candidate.artifactId === artifactId,
+                                      );
+                                  session.artifacts?.opened(artifactId);
+                                  return tab && sidePaneViewerId(`messaging:${id}`, tab.id);
+                              },
+                          }
+                        : {})}
+                    viewerScope={`channel:${id}`}
+                >
+                    {() => channel}
+                </HappyAgentWindowPeekHost>
             );
         }
         // The workbench belongs to no machine and needs no connection: it renders the
@@ -9869,50 +9950,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     // Its page has no pane beside its chat and canvas: what a
                     // link in either names opens over the window, in the window's peek.
                     linksHost={(location, page) => (
-                        <HappyAgentAutomatonPeekHost
-                            appearance={appearance.appearance}
-                            artifacts={artifactsAvailable ? session.artifacts : undefined}
-                            {...(props.artifactPage ? { artifactPage: props.artifactPage } : {})}
-                            {...(props.browserContent
-                                ? {
-                                      artifactLive: artifactLiveRendererCreate(
-                                          props.browserContent,
-                                          active.remoteId ?? null,
-                                      ),
-                                  }
-                                : {})}
-                            happyAgentOnline={activeHappyAgentOnline}
-                            {...(props.htmlPreview ? { htmlPreview: props.htmlPreview } : {})}
-                            {...(props.mediaWindow ? { mediaWindow: props.mediaWindow } : {})}
-                            instanceId={active.instanceId}
-                            linkOpen={(url) =>
-                                isHappyUrl(url)
-                                    ? props.onHappyLinkOpen?.(url)
-                                    : (props.onExternalLinkOpen ?? openExternalLink)(url)
-                            }
+                        <HappyAgentWindowPeekHost
+                            {...windowPeekProps(active, session)}
                             location={location}
-                            {...(props.onArtifactOpen
-                                ? {
-                                      onArtifactMain: (artifactId: HappyAgentArtifactId) =>
-                                          props.onArtifactOpen?.(active.id, artifactId),
-                                  }
-                                : {})}
-                            onChatMain={(groupId, agentId) =>
-                                props.onChatSelect(active.id, groupId, agentId)
-                            }
-                            onExternalLinkOpen={props.onExternalLinkOpen ?? openExternalLink}
-                            place={workspacePlace}
-                            places={{
-                                bots: active.bots,
-                                projects: active.projects,
-                                tasks: active.tasks ?? [],
-                            }}
-                            platform={props.platform}
-                            webOrigin={active.webOrigin}
-                            workspace={session.workspace}
+                            viewerScope={`automaton:${location.sessionId}`}
                         >
                             {page}
-                        </HappyAgentAutomatonPeekHost>
+                        </HappyAgentWindowPeekHost>
                     )}
                     chatConversation={(location, automatonName, reply, peeks) => (
                         <HappyAgentSurfaceChat
@@ -10679,8 +10723,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             >
                 <ThisComputerContext value={thisComputer}>
                     <EntityEditContext value={entityEditOf}>
-                        {feedViews(feedRouted)}
-                        {feedRouted ? null : pageSided(routed)}
+                        {/* What a peek shows becomes a tab, or main, as it is. */}
+                        <MovableViewsHost contexts={MOVABLE_VIEW_CONTEXTS}>
+                            {feedViews(feedRouted)}
+                            {feedRouted ? null : pageSided(routed)}
+                        </MovableViewsHost>
                     </EntityEditContext>
                 </ThisComputerContext>
             </RenderErrorBoundary>
@@ -12436,52 +12483,54 @@ function HappyAgentArtifactViewerSurface(props: {
     const shown = viewer.artifactId === props.artifactId ? viewer : VIEWER_OPENING;
     const editing = artifactEditorOf(use(ArtifactEditorContext), props.artifacts, shown, true);
     return (
-        <HappyAgentArtifactViewer
-            capture={props.capture ?? PAGE_CAPTURE_SAVE}
-            genUi={genUiViewerHost}
-            {...editing}
-            entities={entities}
-            labels={props.labels}
-            onBack={props.onClose}
-            deletion={{
-                onRequest: store.deletionRequest,
-                onCancel: store.deletionCancel,
-                onConfirm: store.deletionConfirm,
-            }}
-            {...artifactIconProps(props.artifacts, shown)}
-            onFileDownload={(link) => {
-                void fileDownload(link.file.path, { type: "url", url: link.url }).catch(
-                    () => undefined,
-                );
-            }}
-            onFileImageCopy={(link) => imageCopy(link.url)}
-            memoryAccess={{
-                onAllow: store.memoryAccessAllow,
-                onDecline: store.memoryAccessDecline,
-                onRevoke: store.memoryAccessRevoke,
-                onErrorDismiss: store.memoryAccessErrorDismiss,
-            }}
-            rename={{
-                onOpen: store.renameOpen,
-                onCancel: store.renameCancel,
-                onSubmit: store.renameSubmit,
-            }}
-            onVersionSelect={store.versionSelect}
-            onMarkdownViewSelect={store.markdownViewSelect}
-            onVersionsLoadMore={store.versionsNextLoad}
-            {...(props.artifactPage ? { renderPage: props.artifactPage } : {})}
-            {...(props.artifactLive ? { renderLive: props.artifactLive } : {})}
-            {...(props.onLiveOpen && viewer.artifact.type === "ready"
-                ? {
-                      onLiveOpen: (live: HappyAgentArtifactLive) => {
-                          const artifact = viewer.artifact;
-                          if (artifact.type === "ready")
-                              props.onLiveOpen!(artifact.value.id, live, artifact.value.title);
-                      },
-                  }
-                : {})}
-            viewer={shown}
-        />
+        <MovableView id={artifactViewId(undefined)}>
+            <HappyAgentArtifactViewer
+                capture={props.capture ?? PAGE_CAPTURE_SAVE}
+                genUi={genUiViewerHost}
+                {...editing}
+                entities={entities}
+                labels={props.labels}
+                onBack={props.onClose}
+                deletion={{
+                    onRequest: store.deletionRequest,
+                    onCancel: store.deletionCancel,
+                    onConfirm: store.deletionConfirm,
+                }}
+                {...artifactIconProps(props.artifacts, shown)}
+                onFileDownload={(link) => {
+                    void fileDownload(link.file.path, { type: "url", url: link.url }).catch(
+                        () => undefined,
+                    );
+                }}
+                onFileImageCopy={(link) => imageCopy(link.url)}
+                memoryAccess={{
+                    onAllow: store.memoryAccessAllow,
+                    onDecline: store.memoryAccessDecline,
+                    onRevoke: store.memoryAccessRevoke,
+                    onErrorDismiss: store.memoryAccessErrorDismiss,
+                }}
+                rename={{
+                    onOpen: store.renameOpen,
+                    onCancel: store.renameCancel,
+                    onSubmit: store.renameSubmit,
+                }}
+                onVersionSelect={store.versionSelect}
+                onMarkdownViewSelect={store.markdownViewSelect}
+                onVersionsLoadMore={store.versionsNextLoad}
+                {...(props.artifactPage ? { renderPage: props.artifactPage } : {})}
+                {...(props.artifactLive ? { renderLive: props.artifactLive } : {})}
+                {...(props.onLiveOpen && viewer.artifact.type === "ready"
+                    ? {
+                          onLiveOpen: (live: HappyAgentArtifactLive) => {
+                              const artifact = viewer.artifact;
+                              if (artifact.type === "ready")
+                                  props.onLiveOpen!(artifact.value.id, live, artifact.value.title);
+                          },
+                      }
+                    : {})}
+                viewer={shown}
+            />
+        </MovableView>
     );
 }
 
@@ -13317,6 +13366,9 @@ interface ArtifactEditorHost {
     readonly linkOpen: (url: string) => void;
 }
 const ArtifactEditorContext = createContext<ArtifactEditorHost | undefined>(undefined);
+
+/** What this application's places provide apart from one another; see `MovableViewsHost`. */
+const MOVABLE_VIEW_CONTEXTS = [ArtifactEditorContext, PersonOpenContext];
 /**
  * Opens the Inference settings from a model picker's Manage accounts, on a
  * Happy Cloud server. A local machine's picker asks its Chief of Staff instead.
@@ -13518,57 +13570,59 @@ function HappyAgentArtifactPanelViewerSurface(props: {
     // Beside a chat, typing stays the chat's.
     const editing = artifactEditorOf(use(ArtifactEditorContext), props.artifacts, shown, false);
     return (
-        <HappyAgentArtifactViewer
-            capture={props.capture ?? PAGE_CAPTURE_SAVE}
-            genUi={genUiViewerHost}
-            {...editing}
-            {...(props.entities ? { entities: props.entities } : {})}
-            {...(props.onFileLinkOpen ? { onFileLinkOpen: props.onFileLinkOpen } : {})}
-            labels={artifactLabels(props.places, people, peopleStore)}
-            deletion={{
-                onRequest: store.deletionRequest,
-                onCancel: store.deletionCancel,
-                onConfirm: store.deletionConfirm,
-            }}
-            {...artifactIconProps(props.artifacts, shown)}
-            onFileDownload={(link) => {
-                void fileDownload(link.file.path, { type: "url", url: link.url }).catch(
-                    () => undefined,
-                );
-            }}
-            onFileImageCopy={(link) => imageCopy(link.url)}
-            memoryAccess={{
-                onAllow: store.memoryAccessAllow,
-                onDecline: store.memoryAccessDecline,
-                onRevoke: store.memoryAccessRevoke,
-                onErrorDismiss: store.memoryAccessErrorDismiss,
-            }}
-            rename={{
-                onOpen: store.renameOpen,
-                onCancel: store.renameCancel,
-                onSubmit: store.renameSubmit,
-            }}
-            onVersionSelect={(number) => {
-                store.versionSelect(number);
-                // The view opens on the version picked here again, after a restart too.
-                props.onVersionChange?.(store.get().versionSelected);
-            }}
-            onMarkdownViewSelect={store.markdownViewSelect}
-            onVersionsLoadMore={store.versionsNextLoad}
-            {...(props.artifactPage ? { renderPage: props.artifactPage } : {})}
-            {...(props.artifactLive ? { renderLive: props.artifactLive } : {})}
-            {...(props.onLiveOpen && viewer.artifact.type === "ready"
-                ? {
-                      onLiveOpen: (live: HappyAgentArtifactLive) => {
-                          const artifact = viewer.artifact;
-                          if (artifact.type === "ready")
-                              props.onLiveOpen!(artifact.value.id, live, artifact.value.title);
-                      },
-                  }
-                : {})}
-            tab
-            viewer={shown}
-        />
+        <MovableView id={artifactViewId(props.viewerId)}>
+            <HappyAgentArtifactViewer
+                capture={props.capture ?? PAGE_CAPTURE_SAVE}
+                genUi={genUiViewerHost}
+                {...editing}
+                {...(props.entities ? { entities: props.entities } : {})}
+                {...(props.onFileLinkOpen ? { onFileLinkOpen: props.onFileLinkOpen } : {})}
+                labels={artifactLabels(props.places, people, peopleStore)}
+                deletion={{
+                    onRequest: store.deletionRequest,
+                    onCancel: store.deletionCancel,
+                    onConfirm: store.deletionConfirm,
+                }}
+                {...artifactIconProps(props.artifacts, shown)}
+                onFileDownload={(link) => {
+                    void fileDownload(link.file.path, { type: "url", url: link.url }).catch(
+                        () => undefined,
+                    );
+                }}
+                onFileImageCopy={(link) => imageCopy(link.url)}
+                memoryAccess={{
+                    onAllow: store.memoryAccessAllow,
+                    onDecline: store.memoryAccessDecline,
+                    onRevoke: store.memoryAccessRevoke,
+                    onErrorDismiss: store.memoryAccessErrorDismiss,
+                }}
+                rename={{
+                    onOpen: store.renameOpen,
+                    onCancel: store.renameCancel,
+                    onSubmit: store.renameSubmit,
+                }}
+                onVersionSelect={(number) => {
+                    store.versionSelect(number);
+                    // The view opens on the version picked here again, after a restart too.
+                    props.onVersionChange?.(store.get().versionSelected);
+                }}
+                onMarkdownViewSelect={store.markdownViewSelect}
+                onVersionsLoadMore={store.versionsNextLoad}
+                {...(props.artifactPage ? { renderPage: props.artifactPage } : {})}
+                {...(props.artifactLive ? { renderLive: props.artifactLive } : {})}
+                {...(props.onLiveOpen && viewer.artifact.type === "ready"
+                    ? {
+                          onLiveOpen: (live: HappyAgentArtifactLive) => {
+                              const artifact = viewer.artifact;
+                              if (artifact.type === "ready")
+                                  props.onLiveOpen!(artifact.value.id, live, artifact.value.title);
+                          },
+                      }
+                    : {})}
+                tab
+                viewer={shown}
+            />
+        </MovableView>
     );
 }
 
@@ -13671,6 +13725,12 @@ function PageSideLayout(props: {
  */
 function HappyMessagingSidePane(props: {
     store: HappyMessagingSideStore;
+    /**
+     * What the store holds, from an owner that folds the pane away and keeps
+     * it mounted. React does not tell a component it hid of a change it missed,
+     * so the pane would open again on what it showed when it was folded.
+     */
+    shown?: HappyMessagingSideSnapshot;
     /** Everything the channel sent, newest first; absent, the pane has no Activity. */
     items?: readonly HappyMessagingChannelItem[];
     /** Names its tab viewers apart from every other pane's. */
@@ -13707,7 +13767,8 @@ function HappyMessagingSidePane(props: {
 }) {
     const { store } = props;
     const items = props.items ?? NO_CHANNEL_ITEMS;
-    const side = useSyncExternalStore(store.subscribe, store.get, store.get);
+    const held = useSyncExternalStore(store.subscribe, store.get, store.get);
+    const side = props.shown ?? held;
     const now = useSyncExternalStore(props.clock.subscribe, props.clock.get, props.clock.get);
     const titlesStore = props.artifacts?.titles() ?? artifactTitlesStoreNoop;
     const titles = useSyncExternalStore(titlesStore.subscribe, titlesStore.get, titlesStore.get);
@@ -13718,7 +13779,7 @@ function HappyMessagingSidePane(props: {
     if (activityShown && unread.length > 0) titlesStore.request(unread);
     const active = side.tabs.find((tab) => tab.id === side.activeId);
     const artifactTab = active?.kind === "artifact" ? active : undefined;
-    const viewerId = (tabId: string) => `${props.scope}:${tabId}`;
+    const viewerId = (tabId: string) => sidePaneViewerId(props.scope, tabId);
     // Opens the tab's viewer. Nothing is held on screen meanwhile, so the viewer
     // is drawn at once and says itself that it is loading, or why it cannot.
     useArtifactViewerReady(
@@ -13955,6 +14016,8 @@ function HappyAgentArtifactTabSurface(props: {
     onVersionChange?: (version: number | undefined) => void;
     /** The header a task's pane gives the tab; absent, the viewer draws its own. */
     pane?: PaneHeaderChrome;
+    /** Shown in a peek, from which it can be kept as a tab as it is. */
+    peeked?: boolean;
 }) {
     const genUiViewerHost = useGenUiViewerHost();
     const store = props.artifacts.tabViewer(props.tab.id);
@@ -13966,58 +14029,60 @@ function HappyAgentArtifactTabSurface(props: {
     // Beside a chat, typing stays the chat's.
     const editing = artifactEditorOf(use(ArtifactEditorContext), props.artifacts, shown, false);
     return (
-        <HappyAgentArtifactViewer
-            capture={props.capture ?? PAGE_CAPTURE_SAVE}
-            genUi={genUiViewerHost}
-            {...editing}
-            {...(props.entities ? { entities: props.entities } : {})}
-            {...(props.onFileLinkOpen ? { onFileLinkOpen: props.onFileLinkOpen } : {})}
-            labels={artifactLabels(props.places, people, peopleStore)}
-            deletion={{
-                onRequest: store.deletionRequest,
-                onCancel: store.deletionCancel,
-                onConfirm: store.deletionConfirm,
-            }}
-            {...artifactIconProps(props.artifacts, shown)}
-            onFileDownload={(link) => {
-                void fileDownload(link.file.path, { type: "url", url: link.url }).catch(
-                    () => undefined,
-                );
-            }}
-            onFileImageCopy={(link) => imageCopy(link.url)}
-            memoryAccess={{
-                onAllow: store.memoryAccessAllow,
-                onDecline: store.memoryAccessDecline,
-                onRevoke: store.memoryAccessRevoke,
-                onErrorDismiss: store.memoryAccessErrorDismiss,
-            }}
-            rename={{
-                onOpen: store.renameOpen,
-                onCancel: store.renameCancel,
-                onSubmit: store.renameSubmit,
-            }}
-            onVersionSelect={(number) => {
-                store.versionSelect(number);
-                // The view opens on the version picked here again, after a restart too.
-                props.onVersionChange?.(store.get().versionSelected);
-            }}
-            onMarkdownViewSelect={store.markdownViewSelect}
-            onVersionsLoadMore={store.versionsNextLoad}
-            {...(props.artifactPage ? { renderPage: props.artifactPage } : {})}
-            {...(props.artifactLive ? { renderLive: props.artifactLive } : {})}
-            {...(props.onLiveOpen && viewer.artifact.type === "ready"
-                ? {
-                      onLiveOpen: (live: HappyAgentArtifactLive) => {
-                          const artifact = viewer.artifact;
-                          if (artifact.type === "ready")
-                              props.onLiveOpen!(artifact.value.id, live, artifact.value.title);
-                      },
-                  }
-                : {})}
-            tab
-            {...(props.pane ? { pane: props.pane } : {})}
-            viewer={shown}
-        />
+        <MovableView begins={props.peeked === true} id={artifactViewId(props.tab.id)}>
+            <HappyAgentArtifactViewer
+                capture={props.capture ?? PAGE_CAPTURE_SAVE}
+                genUi={genUiViewerHost}
+                {...editing}
+                {...(props.entities ? { entities: props.entities } : {})}
+                {...(props.onFileLinkOpen ? { onFileLinkOpen: props.onFileLinkOpen } : {})}
+                labels={artifactLabels(props.places, people, peopleStore)}
+                deletion={{
+                    onRequest: store.deletionRequest,
+                    onCancel: store.deletionCancel,
+                    onConfirm: store.deletionConfirm,
+                }}
+                {...artifactIconProps(props.artifacts, shown)}
+                onFileDownload={(link) => {
+                    void fileDownload(link.file.path, { type: "url", url: link.url }).catch(
+                        () => undefined,
+                    );
+                }}
+                onFileImageCopy={(link) => imageCopy(link.url)}
+                memoryAccess={{
+                    onAllow: store.memoryAccessAllow,
+                    onDecline: store.memoryAccessDecline,
+                    onRevoke: store.memoryAccessRevoke,
+                    onErrorDismiss: store.memoryAccessErrorDismiss,
+                }}
+                rename={{
+                    onOpen: store.renameOpen,
+                    onCancel: store.renameCancel,
+                    onSubmit: store.renameSubmit,
+                }}
+                onVersionSelect={(number) => {
+                    store.versionSelect(number);
+                    // The view opens on the version picked here again, after a restart too.
+                    props.onVersionChange?.(store.get().versionSelected);
+                }}
+                onMarkdownViewSelect={store.markdownViewSelect}
+                onVersionsLoadMore={store.versionsNextLoad}
+                {...(props.artifactPage ? { renderPage: props.artifactPage } : {})}
+                {...(props.artifactLive ? { renderLive: props.artifactLive } : {})}
+                {...(props.onLiveOpen && viewer.artifact.type === "ready"
+                    ? {
+                          onLiveOpen: (live: HappyAgentArtifactLive) => {
+                              const artifact = viewer.artifact;
+                              if (artifact.type === "ready")
+                                  props.onLiveOpen!(artifact.value.id, live, artifact.value.title);
+                          },
+                      }
+                    : {})}
+                tab
+                {...(props.pane ? { pane: props.pane } : {})}
+                viewer={shown}
+            />
+        </MovableView>
     );
 }
 
@@ -14383,6 +14448,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     const openGroupChatRefusal = access.conversationRefusal;
     const splitActions = use(SplitActionsContext);
     const windowPlace = use(WindowPlaceContext);
+    const movableViews = use(MovableViewsContext);
+    // A chat coming from a peek is there to be shown before its own read is.
+    const chatArriving = useMovableViewArriving(
+        props.chatId === undefined ? undefined : chatViewId("main", props.chatId),
+    );
     // The agents the list does not hold that were read by id, such as an
     // archived subtask a message links to: a reference names one, and opening
     // it shows its conversation.
@@ -14844,6 +14914,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     activeFile.document.value !== activeFile.displayedDocument)))
             ? activeFile
             : undefined;
+    // A file coming from a peek is there to be shown before its own read is.
+    const fileArriving = useMovableViewArriving(
+        pendingFile && fileViewId("main", pendingFile.groupId, pendingFile.path),
+    );
     // Terminals, pages, and artifacts the reader moved out of the panel. They
     // belong to the addressed group the way the panel does, so they are listed
     // and drawn here only while that group is the one open.
@@ -15989,7 +16063,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         );
     // The `happy://` links a document names read and open the way a message's
     // do, from the same snapshots this surface already holds.
-    const documentEntities = messageReferencesCreate({
+    const documentReferences = messageReferencesCreate({
         onSpaceOpen: use(SpaceOpenContext)?.openInChat,
         instanceId: props.instanceId,
         webOrigin: props.webOrigin,
@@ -16031,68 +16105,90 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
               }
             : {}),
     });
+    // A link a document carries to an artifact or an agent's chat peeks, as
+    // the same link in a message does.
+    const documentEntities: MessageReferences = {
+        ...documentReferences,
+        open: (reference) => {
+            if (!peekReferenceOpen(peekLinks, reference)) documentReferences.open(reference);
+        },
+    };
     const mainFileBody = (
         file: HappyAgentFileTabSnapshot,
         onClose?: () => void,
         pane?: PaneHeaderChrome,
-        /** Why it is only read here, as in a peek, whatever the file allows. */
-        readOnly?: string,
+        /** Set in the peek, where it is only read, whatever the file allows. */
+        peeked?: boolean,
     ): ReactNode => (
         <FileRevealContext.Provider key={`${file.id}:${file.kind}`} value={fileTabReveal(file)}>
             <FileDownloadContext.Provider value={fileTabSave(file)}>
-                <HappyAgentFileBody
-                    appearance={appearance.appearance}
-                    entities={documentEntities}
-                    file={file}
-                    {...(pane === undefined ? {} : { pane })}
-                    tabNamed
-                    {...(props.htmlPreview ? { htmlPreview: props.htmlPreview } : {})}
-                    {...(props.mediaWindow ? { mediaWindow: props.mediaWindow } : {})}
-                    mode={workspace.fileViewMode}
-                    {...((change) => (change === undefined ? {} : { change }))(
-                        openGroup?.id === file.groupId
-                            ? openGroup.changes.find((candidate) => candidate.path === file.path)
-                            : undefined,
-                    )}
-                    comments={workspace.fileComments.comments.filter(
-                        (comment) => comment.anchor.path === file.path,
-                    )}
-                    {...(workspace.fileComments.draft?.anchor.path === file.path
-                        ? { commentDraft: workspace.fileComments.draft }
-                        : {})}
-                    happyAgentOnline={happyAgentOnline}
-                    onMainFileOpen={(path, kind, selection) => {
-                        if (taskFileShow(file.groupId, path, kind, selection)) return;
-                        // A cloud task keeps no file tabs of this viewer's own in
-                        // main; what no shared tab can name is read beside it.
-                        if (taskPanes !== undefined) {
-                            props.workspace.fileReferenceOpen(file.groupId, path, kind, selection);
-                            return;
-                        }
-                        // The address names the file; the region is the ask that came
-                        // with it, and the tab keeps it because a file's own address is
-                        // re-applied as a preview and leaves a region alone.
-                        if (selection !== undefined)
-                            props.workspace.fileOpen(file.groupId, path, kind, selection);
-                        props.onFileSelect(file.groupId, props.chatId, path, kind);
-                    }}
-                    {...(onClose === undefined ? {} : { onUnavailableClose: onClose })}
-                    {...(taskPanes === undefined
-                        ? {}
-                        : {
-                              onTaskFileLinkOpen: taskFileLinkOpen,
-                          })}
-                    wrap={workspace.fileViewWrap}
-                    {...(readOnly !== undefined
-                        ? { writeRefusal: readOnly }
-                        : file.linked
-                          ? { writeRefusal: HAPPY_AGENT_FILE_LINK_READ_ONLY_REFUSAL }
-                          : access.writeRefusal === undefined
+                {fileBodyMovable(
+                    file,
+                    peeked === true,
+                    file === pendingFile && displayedFile?.path === file.path,
+                    <HappyAgentFileBody
+                        appearance={appearance.appearance}
+                        entities={documentEntities}
+                        file={file}
+                        {...(pane === undefined ? {} : { pane })}
+                        tabNamed
+                        {...(props.htmlPreview ? { htmlPreview: props.htmlPreview } : {})}
+                        {...(props.mediaWindow ? { mediaWindow: props.mediaWindow } : {})}
+                        mode={workspace.fileViewMode}
+                        {...((change) => (change === undefined ? {} : { change }))(
+                            openGroup?.id === file.groupId
+                                ? openGroup.changes.find(
+                                      (candidate) => candidate.path === file.path,
+                                  )
+                                : undefined,
+                        )}
+                        comments={workspace.fileComments.comments.filter(
+                            (comment) => comment.anchor.path === file.path,
+                        )}
+                        {...(workspace.fileComments.draft?.anchor.path === file.path
+                            ? { commentDraft: workspace.fileComments.draft }
+                            : {})}
+                        happyAgentOnline={happyAgentOnline}
+                        onMainFileOpen={(path, kind, selection) => {
+                            if (taskFileShow(file.groupId, path, kind, selection)) return;
+                            // A cloud task keeps no file tabs of this viewer's own in
+                            // main; what no shared tab can name is read beside it.
+                            if (taskPanes !== undefined) {
+                                props.workspace.fileReferenceOpen(
+                                    file.groupId,
+                                    path,
+                                    kind,
+                                    selection,
+                                );
+                                return;
+                            }
+                            // The address names the file; the region is the ask that came
+                            // with it, and the tab keeps it because a file's own address is
+                            // re-applied as a preview and leaves a region alone.
+                            if (selection !== undefined)
+                                props.workspace.fileOpen(file.groupId, path, kind, selection);
+                            props.onFileSelect(file.groupId, props.chatId, path, kind);
+                        }}
+                        {...(onClose === undefined ? {} : { onUnavailableClose: onClose })}
+                        {...(taskPanes === undefined
                             ? {}
-                            : { writeRefusal: access.writeRefusal })}
-                    {...(connectionRefusal === undefined ? {} : { saveRefusal: connectionRefusal })}
-                    workspace={props.workspace}
-                />
+                            : {
+                                  onTaskFileLinkOpen: taskFileLinkOpen,
+                              })}
+                        wrap={workspace.fileViewWrap}
+                        {...(peeked
+                            ? { writeRefusal: peekReadOnly() }
+                            : file.linked
+                              ? { writeRefusal: HAPPY_AGENT_FILE_LINK_READ_ONLY_REFUSAL }
+                              : access.writeRefusal === undefined
+                                ? {}
+                                : { writeRefusal: access.writeRefusal })}
+                        {...(connectionRefusal === undefined
+                            ? {}
+                            : { saveRefusal: connectionRefusal })}
+                        workspace={props.workspace}
+                    />,
+                )}
             </FileDownloadContext.Provider>
         </FileRevealContext.Provider>
     );
@@ -16310,6 +16406,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 {...(props.onPersonOpen ? { onPersonOpen: props.onPersonOpen } : {})}
                 onReferenceGroupOpen={referenceGroupOpen}
                 activitySelected={panel.open && panel.activeViewId === "activity"}
+                {...(props.chatId === undefined ? {} : { chatId: props.chatId })}
                 conversation={conversation}
                 {...(workspace.fileOpenFailure === undefined
                     ? chatPins.failure !== undefined
@@ -17237,6 +17334,15 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     : peekArtifact(reference.id as HappyAgentArtifactId, reference.version);
             if (reference.kind !== "agent") return undefined;
             const agentId = reference.id as HappyAgentSessionId;
+            if (
+                !messageReferenceAgentIsChat(
+                    agentId,
+                    peekEntities,
+                    agentTitles,
+                    props.taskContents?.get(),
+                )
+            )
+                return undefined;
             // An agent no listing holds, such as an archived subtask, is where
             // its read by id puts it; a delegated child nothing names is a chat
             // of the open group, as the card that names it opens it today.
@@ -17285,6 +17391,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
      * (Kirill: "for now all chats in the main view only").
      */
     const peekSplitOffered = (target: HappyAgentPeekTarget): boolean => target.kind !== "chat";
+    /** A task's main is its own chat: what the side pane takes never opens there. */
+    const peekMainOffered = (target: HappyAgentPeekTarget): boolean =>
+        taskPanes === undefined || !peekSplitOffered(target);
     /** Whether a shared tab shows the thing. */
     const peekTabShows = (
         tab: HappyAgentTaskLayoutTab | undefined,
@@ -17319,16 +17428,58 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         if (held?.type === "ready") return held.title.trim() || t().app.references.untitledArtifact;
         return artifactTabLabelOf(artifactTitles, artifactTitlesStore, target.artifactId);
     };
+    const peekViewerId = `peek:${openGroup?.id ?? ""}`;
+    /** Whether the peek shows this artifact, so keeping it keeps what is there. */
+    const peekShows = (target: HappyAgentPeekTarget): boolean =>
+        peekShowsArtifact(placeStore.get().peek?.target, target);
+    /** The task's side pane tab on an artifact, as the layout is now. */
+    const taskArtifactTabId = (artifactId: HappyAgentArtifactId): string | undefined => {
+        const owner = props.workspace.get().layoutOwner;
+        if (owner === undefined || taskOwnAgentId === undefined) return undefined;
+        const tab = taskPanesOf(
+            happyAgentLayoutOwnerEntry(owner).layout ?? null,
+            taskOwnAgentId,
+        ).side?.tabs.find(
+            (candidate) => candidate.kind === "artifact" && candidate.artifactId === artifactId,
+        );
+        return tab && taskTabStripId(tab.id);
+    };
+    /** Keeps the file the peek shows as the view of the tab it goes to; nothing for any other. */
+    const peekFileKeep = (
+        target: Extract<HappyAgentPeekTarget, { kind: "file" }>,
+        place: "main" | "panel" | "task",
+    ) =>
+        movableViews?.move(
+            fileViewId("peek", target.groupId, target.path),
+            fileViewId(place, target.groupId, target.path),
+        );
     /** Puts the thing in a side pane tab, with the side pane's own rules. */
     const peekSplit = (target: HappyAgentPeekTarget) => {
+        const kept = peekShows(target);
         if (placeStore.get().peek) placeStore.peekKeep("side");
         else placeStore.focusUpdate("side");
         if (target.kind === "artifact") {
-            if (taskArtifactBeside) taskArtifactBeside(target.artifactId, target.version);
-            else if (props.artifacts)
+            const artifacts = props.artifacts;
+            if (taskArtifactBeside) {
+                taskArtifactBeside(target.artifactId, target.version);
+                const tabId = taskArtifactTabId(target.artifactId);
+                if (kept && artifacts && tabId !== undefined)
+                    artifactPeekKeep(movableViews, artifacts, peekViewerId, tabId);
+            } else if (artifacts && kept && openGroup) {
+                // What the peek shows goes beside as it is, a live page too: a
+                // browser tab of its own would load that page again.
+                props.workspace.panel.artifactViewOpen(target.artifactId, target.version);
+                artifacts.opened(target.artifactId);
+                artifactPeekKeep(
+                    movableViews,
+                    artifacts,
+                    peekViewerId,
+                    panelArtifactViewId(openGroup.id),
+                );
+            } else if (artifacts)
                 artifactBesideOpen({
                     place: windowPlace,
-                    artifacts: props.artifacts,
+                    artifacts,
                     panel: props.workspace.panel,
                     artifactId: target.artifactId,
                     ...(target.version === undefined ? {} : { version: target.version }),
@@ -17340,7 +17491,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             peekMain(target);
             return;
         }
-        if (taskFileShow(target.groupId, target.path, target.view, target.selection)) return;
+        if (taskFileShow(target.groupId, target.path, target.view, target.selection)) {
+            peekFileKeep(target, "task");
+            return;
+        }
+        peekFileKeep(target, "panel");
         if (target.groupId === openGroup?.id)
             props.workspace.fileReferenceOpen(
                 target.groupId,
@@ -17368,6 +17523,12 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             peekSplit(target);
             return;
         }
+        const kept = peekShows(target);
+        if (target.kind === "chat")
+            movableViews?.move(
+                chatViewId("peek", target.agentId),
+                chatViewId("main", target.agentId),
+            );
         placeStore.peekKeep("main");
         if (target.kind === "chat") {
             props.onChatSelect(target.groupId, target.agentId);
@@ -17376,6 +17537,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         if (target.kind === "artifact") {
             // This device's panel keeps what it was showing, open or folded.
             props.workspace.artifactMainOpen(target.artifactId, target.version);
+            const tabId = props.workspace.get().activeMainViewId;
+            if (kept && props.artifacts && tabId !== undefined)
+                artifactPeekKeep(movableViews, props.artifacts, peekViewerId, tabId);
             props.artifacts?.opened(target.artifactId);
             return;
         }
@@ -17383,6 +17547,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             peekSplit(target);
             return;
         }
+        peekFileKeep(target, "main");
         props.workspace.fileOpen(target.groupId, target.path, target.view);
         props.onFileSelect(target.groupId, props.chatId, target.path, target.view);
     };
@@ -17391,8 +17556,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             const target = peekTargetOf(link);
             if (target === undefined) return undefined;
             const split = peekSplitOffered(target);
-            // A task's main is its own chat: what the side pane takes never opens there.
-            return { split, main: taskPanes === undefined || !split };
+            return { split, main: peekMainOffered(target) };
         },
         open: (link, how) => {
             const target = peekTargetOf(link);
@@ -17416,9 +17580,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 placeStore.focusUpdate("side");
                 if (target.kind === "artifact") props.artifacts?.opened(target.artifactId);
             }
-            // With the peek off, a plain click opens the thing for real: in the
-            // side pane where it can go there, as main otherwise.
-            else if (!PEEK_ENABLED) {
+            // What a click does not peek at opens for real: in the side pane
+            // where it can go there, as main otherwise. Inside a peek it shows
+            // in the peek's place, as any other link there does.
+            else if (!peekByDefault(link) && placeStore.get().peek === undefined) {
                 if (peekSplitOffered(target)) peekSplit(target);
                 else peekMain(target);
             } else placeStore.peekOpen(target);
@@ -17436,6 +17601,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     artifactOpen={(artifactId, version) =>
                         placeStore.peekOpen(peekArtifact(artifactId, version))
                     }
+                    pane={peekChrome}
+                    title={peekLabel(target)}
                     externalOpen={props.onExternalLinkOpen}
                     workspace={props.workspace}
                 />
@@ -17446,7 +17613,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     // A peek is for reading: nothing typed here could be lost
                     // to closing it, and a file another checkout lends stays
                     // as unwritable as its linked preview.
-                    body={(file) => mainFileBody(file, undefined, peekChrome, peekReadOnly())}
+                    body={(file) => mainFileBody(file, undefined, peekChrome, true)}
                     files={workspace.fileTabs}
                     groupId={target.groupId}
                     path={target.path}
@@ -17464,12 +17631,13 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 entities={peekDocumentEntities}
                 onFileLinkOpen={peekFileLinkOpen}
                 pane={peekChrome}
+                peeked
                 onVersionChange={(version) =>
                     placeStore.peekOpen(peekArtifact(target.artifactId, version))
                 }
                 places={artifactPlaces}
                 version={target.version ?? null}
-                viewerId={`peek:${openGroup?.id ?? ""}`}
+                viewerId={peekViewerId}
             />
         ) : null;
     };
@@ -17687,7 +17855,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             <PeekSheet
                 label={peekLabel(peek.target)}
                 onClose={() => placeStore.peekClose()}
-                onMain={() => peekMain(peek.target)}
+                {...(peekMainOffered(peek.target) ? { onMain: () => peekMain(peek.target) } : {})}
                 {...(peekSplitOffered(peek.target)
                     ? { onSplit: () => peekSplit(peek.target) }
                     : {})}
@@ -18428,6 +18596,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                                 pendingFile
                                                     ? (() => {
                                                           const readyOnCommit =
+                                                              fileArriving ||
                                                               connectionRefusal !== undefined ||
                                                               pendingFile.document.type !==
                                                                   "loading";
@@ -18465,6 +18634,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                                                               : props.chatId,
                                                                       content: mainConversationBody,
                                                                       ready:
+                                                                          chatArriving ||
                                                                           conversation.type !==
                                                                               "ready" ||
                                                                           (conversation.value
@@ -18604,6 +18774,67 @@ function peekArtifact(
     return { kind: "artifact", artifactId, ...(version === undefined ? {} : { version }) };
 }
 
+/** Peeks at the artifact or agent `reference` names; false where `links` does not peek at it. */
+function peekReferenceOpen(links: PeekLinks | undefined, reference: HappyReference): boolean {
+    if (reference.kind !== "artifact" && reference.kind !== "agent") return false;
+    const link: PeekLink = { kind: "reference", reference };
+    if (links?.offer(link) === undefined) return false;
+    links.open(link, "peek");
+    return true;
+}
+
+/** Whether a peek at `shown` shows the artifact `target` names, at its version. */
+function peekShowsArtifact(
+    shown: HappyAgentPeekTarget | undefined,
+    target: HappyAgentPeekTarget,
+): boolean {
+    return (
+        target.kind === "artifact" &&
+        shown?.kind === "artifact" &&
+        shown.artifactId === target.artifactId &&
+        shown.version === target.version
+    );
+}
+
+/** The viewer of the peek over a page that is not a workspace. */
+function peekViewerId(viewerScope: string): string {
+    return `peek:${viewerScope}`;
+}
+
+/** The viewer of one artifact tab in the side pane beside such a page. */
+function sidePaneViewerId(scope: string, tabId: string): string {
+    return `${scope}:${tabId}`;
+}
+
+/**
+ * A file's body as a view the peek can hand to the tab it is kept as. Until
+ * the tab's own read is there, the body stays as the peek had it.
+ */
+function fileBodyMovable(
+    file: HappyAgentFileTabSnapshot,
+    peeked: boolean,
+    /** Read again behind the copy on screen, which has the view until this one takes over. */
+    behind: boolean,
+    body: ReactNode,
+): ReactNode {
+    if (behind) return body;
+    const place = peeked ? "peek" : file.placement;
+    const ready =
+        file.document.type !== "loading" &&
+        (file.kind !== "document" ||
+            file.previewUrl !== undefined ||
+            file.previewError !== undefined);
+    return (
+        <MovableView
+            begins={peeked}
+            fallback={body}
+            id={fileViewId(place, file.groupId, file.path)}
+        >
+            {ready || peeked ? body : undefined}
+        </MovableView>
+    );
+}
+
 /** Why a file in a peek is only read. */
 function peekReadOnly(): string {
     return t().app.view.peekReadOnly;
@@ -18660,14 +18891,11 @@ function HappyAgentFileBody(props: {
     const displayPath = file.taskContext ? happyAgentTaskFileDisplayPath(file.path) : file.path;
     const name = file.path.split("/").at(-1) ?? file.path;
     // What the file shows besides its editor, under the pane's header.
-    const framed = (content: ReactNode): ReactNode =>
-        props.pane === undefined ? (
-            content
-        ) : (
-            <PaneHeader chrome={props.pane} label={name} title={name}>
-                {content}
-            </PaneHeader>
-        );
+    const framed = (content: ReactNode): ReactNode => (
+        <PaneHeader chrome={props.pane} label={name} title={name}>
+            {content}
+        </PaneHeader>
+    );
     /**
      * Opens a file a document links to, on the side the document is being read
      * on. A file followed in the main content lands beside it in the tab strip;
@@ -18710,7 +18938,7 @@ function HappyAgentFileBody(props: {
                 <HappyAgentFilePreview
                     document={file.document}
                     {...(props.mediaWindow ? { mediaWindow: props.mediaWindow } : {})}
-                    key={file.id}
+                    key={`${file.groupId}\u0000${file.path}`}
                     path={file.path}
                     displayPath={displayPath}
                 />
@@ -19503,6 +19731,8 @@ function HappyAgentConversationBody(props: {
     /** Happy Cloud's providers, whose credentials the picker moves a chat between. */
     cloudProviders?: HappyAgentCloudProvidersStore | undefined;
     conversation: HappyAgentWorkspaceSnapshot["conversation"];
+    /** The agent the address names, whose view may be on its way here from a peek. */
+    chatId?: string;
     emptyContent?: ReactNode;
     focusOnType: boolean;
     groupId: string;
@@ -19618,17 +19848,18 @@ function HappyAgentConversationBody(props: {
                 workspace={props.workspace}
             />
         );
-    if (conversation.type === "loading" && props.unavailable !== undefined)
-        return (
+    if (conversation.type === "loading") {
+        const waiting = props.unavailable !== undefined;
+        const opening = waiting ? (
             <EmptyState
-                description={t().app.view.sessionLoadsAfterReconnect({ reason: props.unavailable })}
+                description={t().app.view.sessionLoadsAfterReconnect({
+                    reason: props.unavailable ?? "",
+                })}
                 icon="link"
                 size="panel"
                 title={t().app.view.sessionWaiting}
             />
-        );
-    if (conversation.type === "loading")
-        return (
+        ) : (
             <EmptyState
                 animation="snail"
                 description={t().app.view.loadingSessionDescription}
@@ -19637,6 +19868,13 @@ function HappyAgentConversationBody(props: {
                 title={t().app.view.loadingSession}
             />
         );
+        // One kept from a peek is already there, and stays as it was.
+        return props.chatId === undefined ? (
+            opening
+        ) : (
+            <MovableView fallback={opening} id={chatViewId("main", props.chatId)} />
+        );
+    }
     if (conversation.type === "error")
         return (
             <EmptyState
@@ -20689,6 +20927,7 @@ function HappyAgentConversationSurface(props: {
           })
         : undefined;
     const spaceOpen = use(SpaceOpenContext)?.openInChat;
+    const peekLinks = use(PeekLinksContext);
     const references = messageReferencesCreate({
         onSpaceOpen: spaceOpen,
         ...(genUiMachine.happyLinkOpen ? { onMessageLinkOpen: genUiMachine.happyLinkOpen } : {}),
@@ -20783,563 +21022,564 @@ function HappyAgentConversationSurface(props: {
                   : workspace.panel.artifactViewOpen(artifactId, version),
         pageOpen: (url) => workspace.panel.browserLinkAdd(url),
     });
-    return (
-        <ConversationFileActionsContext value={conversationFileActions(workspace)}>
-            <ConversationView
-                {...linkPreviews}
-                references={references}
-                {...(props.onPersonOpen ? { onPersonOpen: props.onPersonOpen } : {})}
-                {...(widgets ? { widgets } : {})}
-                genUi={conversationGenUiHostCreate({
-                    workspace,
-                    conversationId: conversation.conversationId,
-                    writable:
-                        !props.readOnly &&
-                        props.writeRefusal === undefined &&
-                        props.restarting !== true,
-                    online: props.happyAgentOnline,
-                    linkOpen: (url) => props.onLinkOpen(url, props.linkOpenDefault),
-                    ...(genUiMachine.happyLinkOpen
-                        ? { happyLinkOpen: genUiMachine.happyLinkOpen }
-                        : {}),
-                    ...(genUiMachine.settingsLinks
-                        ? { settingsLinks: genUiMachine.settingsLinks }
-                        : {}),
-                    ...(genUiMachine.pluginOpen ? { pluginOpen: genUiMachine.pluginOpen } : {}),
-                    ...(computerLinkOpen ? { computerLinkOpen } : {}),
-                    ...("plugins" in genUiMachine && genUiMachine.plugins
-                        ? { plugins: genUiMachine.plugins }
-                        : {}),
-                    ...("results" in genUiMachine && typeof genUiMachine.results === "function"
-                        ? { results: genUiMachine.results }
-                        : {}),
-                    ...(genUiMachine.inlineCards && genUiMachine.clusterSecrets
-                        ? { clusterSecrets: genUiMachine.clusterSecrets }
-                        : {}),
-                    ...("computeApprovals" in genUiMachine && genUiMachine.computeApprovals
-                        ? { computeApprovals: genUiMachine.computeApprovals }
-                        : {}),
-                    ...(genUiMachine.teamComputers
-                        ? { teamComputers: genUiMachine.teamComputers }
-                        : {}),
-                    ...(genUiMachine.formRequests
-                        ? {
-                              formRequests: {
-                                  formOf: (formId) => formRequestsSnapshot.forms.get(formId),
-                              },
-                          }
-                        : {}),
-                    // An automaton's root agent asks through its forms on any server.
-                    ...((forms) => (forms ? { forms } : {}))(
-                        conversation.transcriptDisplay === "automatonReplies"
-                            ? "automatonForms" in genUiMachine
-                                ? genUiMachine.automatonForms
-                                : undefined
-                            : "forms" in genUiMachine
-                              ? genUiMachine.forms
-                              : undefined,
-                    ),
-                })}
-                inlinePages={inlinePages}
-                emptyContent={props.emptyContent}
-                agentAuthor={conversation.agentAuthor ?? agentAuthor}
-                // An automaton's replies read as bubbles, a paragraph to each.
-                {...(conversation.transcriptDisplay === "automatonReplies"
-                    ? { agentMessages: "bubbles" as const }
-                    : {})}
-                dock={
-                    <HappyAgentComposerDock
-                        attachmentCompressions={props.workspace.attachmentCompressions}
-                        composer={conversation.composer}
-                        // A New Tab writing to people has no conversation to send one to yet.
-                        {...(stickers && !props.readOnly && !props.composerOverride
-                            ? {
-                                  composerStickers: stickers.composer(
-                                      modelsNotConfigured ||
-                                          sendRefusal !== undefined ||
-                                          props.restarting === true
-                                          ? undefined
-                                          : (sticker) =>
-                                                workspace.stickerSend(
-                                                    conversation.conversationId as HappyAgentSessionId,
-                                                    sticker,
-                                                ),
-                                  ),
-                              }
-                            : {})}
-                        composerAboveControl={
-                            <>
-                                {genUiMachine.formRequests ? (
-                                    <HappyAgentFormTray
-                                        agentId={conversation.conversationId}
-                                        now={props.now}
-                                        store={genUiMachine.formRequests}
-                                    />
-                                ) : null}
-                                {delivery && (
-                                    <Banner
-                                        tone={delivery.status === "failed" ? "warning" : "neutral"}
-                                        {...(props.unavailable === undefined && !props.readOnly
-                                            ? {
-                                                  action: {
-                                                      label: t().common.action.retry,
-                                                      onClick: () =>
-                                                          workspace.deliveryAction?.(
-                                                              delivery.id,
-                                                              "retry",
-                                                          ),
-                                                  },
-                                              }
-                                            : {})}
-                                    >
-                                        {delivery.kind === "task"
-                                            ? delivery.status === "failed"
-                                                ? t().app.view.taskCreateFailed
-                                                : t().app.view.taskConfirmWaiting
-                                            : delivery.status === "failed"
-                                              ? t().app.view.messageRefused
-                                              : t().app.view.deliveryWaiting}
-                                        {delivery.status === "failed" && !props.readOnly && (
-                                            <Button
-                                                size="small"
-                                                variant="ghost"
-                                                onClick={() =>
-                                                    workspace.deliveryAction?.(
-                                                        delivery.id,
-                                                        "discard",
-                                                    )
-                                                }
-                                            >
-                                                {delivery.kind === "task"
-                                                    ? t().common.action.remove
-                                                    : t().app.view.discardMessage}
-                                            </Button>
-                                        )}
-                                    </Banner>
-                                )}
-                            </>
-                        }
-                        disabled={composerDisabled}
-                        {...(!props.readOnly && modelsNotConfigured
-                            ? { disabledNote: modelsNotConfiguredNote() }
-                            : {})}
-                        submitDisabled={
-                            sendRefusal !== undefined ||
-                            props.restarting === true ||
-                            props.composerOverride?.submitDisabled === true
-                        }
-                        // Connection state is said in one plain line above the input,
-                        // and only while the input is open. A locked chat says why on
-                        // that line too, never in the placeholder: an empty input is
-                        // not where a reason is read.
-                        notice={[
-                            ...(props.composerNotice ?? []),
-                            ...(props.readOnly && props.readOnlyReason !== undefined
-                                ? [props.readOnlyReason]
-                                : []),
-                            ...(!composerDisabled
-                                ? props.restarting === true
-                                    ? agentRestartingNotice()
-                                    : props.unavailable !== undefined
-                                      ? agentOfflineNotice()
-                                      : []
-                                : []),
-                        ]}
-                        composerFocusOnType={!composerDisabled && props.focusOnType}
-                        // The open conversation is what this composer writes into, so moving
-                        // to another one — or landing in the one a new workspace was made
-                        // with — puts the caret in the draft. A locked chat has no draft to
-                        // put it in, and only the composer claiming stray typing takes it,
-                        // so the dock over an expanded panel cannot steal it.
-                        {...(!composerDisabled && props.focusOnType
-                            ? { composerFocusKey: conversation.conversationId }
-                            : {})}
-                        composerPlaceholder={
-                            props.composerOverride
-                                ? props.composerOverride.placeholder
-                                : props.readOnly
-                                  ? composerPlaceholder(props.groupName)
-                                  : // The tab already names the chat.
-                                    composerPlaceholder(undefined)
-                        }
-                        // An automaton's chat is one line that grows: its model is chosen
-                        // on its card, so the chat has no pickers or meters of its own.
-                        // A New Tab writing to people has no model either: its footer
-                        // names where the message goes.
-                        {...(props.composerOverride
-                            ? { composerFooterControl: props.composerOverride.footer }
-                            : conversation.transcriptDisplay === "automatonReplies"
-                              ? { composerDensity: "compact" as const }
-                              : {
-                                    composerControls: (
-                                        <>
-                                            {modelControl ? (
-                                                <ComposerModelControl {...modelControl} />
-                                            ) : null}
-                                        </>
-                                    ),
-                                    composerFooterControl: sessionFooterBar(
-                                        workspace,
-                                        conversation.menus,
-                                        !configurable,
-                                        props.happyAgentOnline,
-                                        conversation.contextGauge,
-                                        computeHere === undefined
-                                            ? undefined
-                                            : computeHere.label === undefined
-                                              ? {}
-                                              : { name: computeHere.label },
-                                    ),
-                                })}
-                        onAbort={
-                            // An automaton is never stopped from its chat.
-                            props.canAbort && !automatonChat
-                                ? () => {
-                                      if (props.happyAgentOnline()) swallow(workspace.runAbort());
-                                  }
-                                : undefined
-                        }
-                        onSubagentsAbort={
-                            props.canAbort && !automatonChat
-                                ? () => {
-                                      if (props.happyAgentOnline())
-                                          swallow(workspace.subagentsAbort());
-                                  }
-                                : undefined
-                        }
-                        onCommandInvoke={
-                            props.composerOverride === undefined &&
-                            !modelsNotConfigured &&
-                            props.unavailable === undefined
-                                ? (commandId) => {
-                                      if (props.happyAgentOnline())
-                                          workspace.composerCommandInvoke(commandId);
-                                  }
-                                : undefined
-                        }
-                        onComposerAttachmentRemove={(attachmentId) =>
-                            workspace.composerAttachmentRemove(attachmentId)
-                        }
-                        onComposerQuoteAdd={(quote) => workspace.composerQuoteAdd(quote)}
-                        onComposerQuoteCommentUpdate={(quoteId, comment) =>
-                            workspace.composerQuoteCommentUpdate(quoteId, comment)
-                        }
-                        onComposerAttachmentsSelect={(files, origin) =>
-                            workspace.composerAttachmentsAdd(files, origin)
-                        }
-                        onComposerFocusChange={(focused) =>
-                            workspace.composerFocusUpdate(
-                                conversation.composer.get().scopeId,
-                                focused,
-                            )
-                        }
-                        onComposerSend={() => {
-                            if (props.composerOverride) {
-                                if (props.happyAgentOnline())
-                                    props.composerOverride.onSend(conversation.composer);
-                                return;
-                            }
-                            if (!modelsNotConfigured && props.happyAgentOnline()) {
-                                workspace.composerTextSubmit();
-                                typingStore?.typingUpdate(false);
-                                props.onAutomatonSend?.();
-                            }
-                        }}
-                        onComposerValueChange={(value) => {
-                            workspace.composerTextUpdate(
-                                conversation.composer.get().scopeId,
-                                value,
-                            );
-                            typingStore?.typingUpdate(value.trim().length > 0);
-                        }}
-                        {...(typingLine === undefined ? {} : { typing: typingLine })}
-                        // Its agent is always at work; the composer always offers Send.
-                        running={!automatonChat && conversation.running}
-                        subagentsRunning={!automatonChat && conversation.subagentsRunning}
-                    />
-                }
-                conversationId={conversation.conversationId}
-                entries={conversation.entries}
-                messageArrivals={conversation.arrivals}
-                steeringSendId={conversation.steeringSendId}
-                errorAssistance={conversation.errorAssistance}
-                errorAssistanceUnavailable={props.unavailable}
-                onErrorAssistanceRequest={(entryId) => {
-                    if (props.happyAgentOnline()) workspace.errorAssistanceRequest(entryId);
-                }}
-                {...((report) =>
-                    report === undefined
-                        ? {}
-                        : {
-                              onInvalidMessageReport: (
-                                  messageId: string,
-                                  errors: readonly string[],
-                              ) => report(conversation.conversationId, messageId, errors),
-                          })(props.onInvalidMessageReport)}
-                /* A chat that takes no message cannot be continued from its failure
-               either, so a read-only one offers only a new chat. */
-                failureActions={{
-                    ...(props.readOnly
-                        ? {}
-                        : {
-                              onRetry: (entryId: string) => {
-                                  if (props.happyAgentOnline())
-                                      swallow(workspace.failureRetry(entryId));
-                              },
-                              onSwitch: (entryId: string, target: ConversationSwitchTarget) => {
-                                  if (props.happyAgentOnline())
-                                      swallow(
-                                          workspace.failureSwitch(entryId, {
-                                              providerId: target.providerId,
-                                              modelId: target.modelId,
-                                          }),
-                                      );
-                              },
-                          }),
-                    /* Billing opens where this person has it, for a team whose
-                       Happy credits ran out. */
-                    ...(genUiMachine.settingsLinks?.has(GEN_UI_BILLING_SETTINGS_PAGE)
-                        ? {
-                              onBilling: () =>
-                                  genUiSettingsPageOpen(
-                                      GEN_UI_BILLING_SETTINGS_PAGE,
-                                      genUiMachine.settingsLinks,
-                                  ),
-                          }
-                        : {}),
-                    ...(props.onNewChat === undefined
-                        ? {}
-                        : {
-                              onNewChat: (entryId: string) => {
-                                  workspace.failureNewChat(entryId);
-                                  props.onNewChat!();
-                              },
-                          }),
-                }}
-                /* A daemon before protocol 32 accepts only the targets it stored
-               with the failure, which are no longer read, so it offers Retry. */
-                {...(modelControl && conversation.failureSwitchSupported
-                    ? { failureSwitch: modelControl }
-                    : {})}
-                {...(conversation.retrying === undefined || automatonChat
-                    ? {}
-                    : { retrying: conversation.retrying })}
-                loading={!conversation.ready}
-                {...(props.notice === undefined ? {} : { notice: props.notice })}
-                {...(stickers ? { onStickerPackOpen: stickers.packOpen } : {})}
-                scrollPosition={conversation.scrollPosition}
-                {...(conversation.revealKey === undefined
-                    ? {}
-                    : { revealKey: conversation.revealKey })}
-                {...(conversation.revealEntryKey === undefined
-                    ? {}
-                    : { revealEntryKey: conversation.revealEntryKey })}
-                {...(conversation.reactions
+    const view = (
+        <ConversationView
+            {...linkPreviews}
+            references={references}
+            {...(props.onPersonOpen ? { onPersonOpen: props.onPersonOpen } : {})}
+            {...(widgets ? { widgets } : {})}
+            genUi={conversationGenUiHostCreate({
+                workspace,
+                conversationId: conversation.conversationId,
+                writable:
+                    !props.readOnly &&
+                    props.writeRefusal === undefined &&
+                    props.restarting !== true,
+                online: props.happyAgentOnline,
+                linkOpen: (url) => props.onLinkOpen(url, props.linkOpenDefault),
+                ...(genUiMachine.happyLinkOpen
                     ? {
-                          onReactionSet: (
-                              entry: ConversationMessageEntry,
-                              emoji: string,
-                              on: boolean,
-                          ) =>
-                              workspace.messageReactionSet(
-                                  conversation.conversationId as HappyAgentSessionId,
-                                  entry.messageId ?? entry.message.id,
-                                  emoji,
-                                  on,
-                              ),
-                      }
-                    : {})}
-                {...(receiptsStore
-                    ? {
-                          receipts: conversationReceiptsOf(receiptsStore, receipts, (userId) => {
-                              const name = peopleStore?.get().get(userId);
-                              // Read once it is asked for; the hover says it when it arrives.
-                              if (name === undefined) peopleStore?.userNameRequest(userId);
-                              return name;
-                          }),
-                      }
-                    : {})}
-                {...(pinsStore
-                    ? {
-                          pinnedMessageIds: pins.pinned,
-                          onPinSet: (entry: ConversationMessageEntry, pinned: boolean) => {
-                              const messageId = entry.messageId ?? entry.message.id;
-                              if (pinned) pinsStore.messagePin(messageId);
-                              else pinsStore.messageUnpin(messageId);
+                          // A card's link peeks as the same link in a message does.
+                          happyLinkOpen: (url: string) => {
+                              const reference = messageReferenceFromHref(url, references);
+                              if (
+                                  reference === undefined ||
+                                  !peekReferenceOpen(peekLinks, reference)
+                              )
+                                  genUiMachine.happyLinkOpen?.(url);
                           },
                       }
-                    : {})}
-                {...(conversation.messageLinks
+                    : {}),
+                ...(genUiMachine.settingsLinks
+                    ? { settingsLinks: genUiMachine.settingsLinks }
+                    : {}),
+                ...(genUiMachine.pluginOpen ? { pluginOpen: genUiMachine.pluginOpen } : {}),
+                ...(computerLinkOpen ? { computerLinkOpen } : {}),
+                ...("plugins" in genUiMachine && genUiMachine.plugins
+                    ? { plugins: genUiMachine.plugins }
+                    : {}),
+                ...("results" in genUiMachine && typeof genUiMachine.results === "function"
+                    ? { results: genUiMachine.results }
+                    : {}),
+                ...(genUiMachine.inlineCards && genUiMachine.clusterSecrets
+                    ? { clusterSecrets: genUiMachine.clusterSecrets }
+                    : {}),
+                ...("computeApprovals" in genUiMachine && genUiMachine.computeApprovals
+                    ? { computeApprovals: genUiMachine.computeApprovals }
+                    : {}),
+                ...(genUiMachine.teamComputers
+                    ? { teamComputers: genUiMachine.teamComputers }
+                    : {}),
+                ...(genUiMachine.formRequests
                     ? {
-                          onMessageLinkCopy: (entry: ConversationMessageEntry) => {
-                              const link = happyMessageLinkFormat({
+                          formRequests: {
+                              formOf: (formId) => formRequestsSnapshot.forms.get(formId),
+                          },
+                      }
+                    : {}),
+                // An automaton's root agent asks through its forms on any server.
+                ...((forms) => (forms ? { forms } : {}))(
+                    conversation.transcriptDisplay === "automatonReplies"
+                        ? "automatonForms" in genUiMachine
+                            ? genUiMachine.automatonForms
+                            : undefined
+                        : "forms" in genUiMachine
+                          ? genUiMachine.forms
+                          : undefined,
+                ),
+            })}
+            inlinePages={inlinePages}
+            emptyContent={props.emptyContent}
+            agentAuthor={conversation.agentAuthor ?? agentAuthor}
+            // An automaton's replies read as bubbles, a paragraph to each.
+            {...(conversation.transcriptDisplay === "automatonReplies"
+                ? { agentMessages: "bubbles" as const }
+                : {})}
+            dock={
+                <HappyAgentComposerDock
+                    attachmentCompressions={props.workspace.attachmentCompressions}
+                    composer={conversation.composer}
+                    // A New Tab writing to people has no conversation to send one to yet.
+                    {...(stickers && !props.readOnly && !props.composerOverride
+                        ? {
+                              composerStickers: stickers.composer(
+                                  modelsNotConfigured ||
+                                      sendRefusal !== undefined ||
+                                      props.restarting === true
+                                      ? undefined
+                                      : (sticker) =>
+                                            workspace.stickerSend(
+                                                conversation.conversationId as HappyAgentSessionId,
+                                                sticker,
+                                            ),
+                              ),
+                          }
+                        : {})}
+                    composerAboveControl={
+                        <>
+                            {genUiMachine.formRequests ? (
+                                <HappyAgentFormTray
+                                    agentId={conversation.conversationId}
+                                    now={props.now}
+                                    store={genUiMachine.formRequests}
+                                />
+                            ) : null}
+                            {delivery && (
+                                <Banner
+                                    tone={delivery.status === "failed" ? "warning" : "neutral"}
+                                    {...(props.unavailable === undefined && !props.readOnly
+                                        ? {
+                                              action: {
+                                                  label: t().common.action.retry,
+                                                  onClick: () =>
+                                                      workspace.deliveryAction?.(
+                                                          delivery.id,
+                                                          "retry",
+                                                      ),
+                                              },
+                                          }
+                                        : {})}
+                                >
+                                    {delivery.kind === "task"
+                                        ? delivery.status === "failed"
+                                            ? t().app.view.taskCreateFailed
+                                            : t().app.view.taskConfirmWaiting
+                                        : delivery.status === "failed"
+                                          ? t().app.view.messageRefused
+                                          : t().app.view.deliveryWaiting}
+                                    {delivery.status === "failed" && !props.readOnly && (
+                                        <Button
+                                            size="small"
+                                            variant="ghost"
+                                            onClick={() =>
+                                                workspace.deliveryAction?.(delivery.id, "discard")
+                                            }
+                                        >
+                                            {delivery.kind === "task"
+                                                ? t().common.action.remove
+                                                : t().app.view.discardMessage}
+                                        </Button>
+                                    )}
+                                </Banner>
+                            )}
+                        </>
+                    }
+                    disabled={composerDisabled}
+                    {...(!props.readOnly && modelsNotConfigured
+                        ? { disabledNote: modelsNotConfiguredNote() }
+                        : {})}
+                    submitDisabled={
+                        sendRefusal !== undefined ||
+                        props.restarting === true ||
+                        props.composerOverride?.submitDisabled === true
+                    }
+                    // Connection state is said in one plain line above the input,
+                    // and only while the input is open. A locked chat says why on
+                    // that line too, never in the placeholder: an empty input is
+                    // not where a reason is read.
+                    notice={[
+                        ...(props.composerNotice ?? []),
+                        ...(props.readOnly && props.readOnlyReason !== undefined
+                            ? [props.readOnlyReason]
+                            : []),
+                        ...(!composerDisabled
+                            ? props.restarting === true
+                                ? agentRestartingNotice()
+                                : props.unavailable !== undefined
+                                  ? agentOfflineNotice()
+                                  : []
+                            : []),
+                    ]}
+                    composerFocusOnType={!composerDisabled && props.focusOnType}
+                    // The open conversation is what this composer writes into, so moving
+                    // to another one — or landing in the one a new workspace was made
+                    // with — puts the caret in the draft. A locked chat has no draft to
+                    // put it in, and only the composer claiming stray typing takes it,
+                    // so the dock over an expanded panel cannot steal it.
+                    {...(!composerDisabled && props.focusOnType
+                        ? { composerFocusKey: conversation.conversationId }
+                        : {})}
+                    composerPlaceholder={
+                        props.composerOverride
+                            ? props.composerOverride.placeholder
+                            : props.readOnly
+                              ? composerPlaceholder(props.groupName)
+                              : // The tab already names the chat.
+                                composerPlaceholder(undefined)
+                    }
+                    // An automaton's chat is one line that grows: its model is chosen
+                    // on its card, so the chat has no pickers or meters of its own.
+                    // A New Tab writing to people has no model either: its footer
+                    // names where the message goes.
+                    {...(props.composerOverride
+                        ? { composerFooterControl: props.composerOverride.footer }
+                        : conversation.transcriptDisplay === "automatonReplies"
+                          ? { composerDensity: "compact" as const }
+                          : {
+                                composerControls: (
+                                    <>
+                                        {modelControl ? (
+                                            <ComposerModelControl {...modelControl} />
+                                        ) : null}
+                                    </>
+                                ),
+                                composerFooterControl: sessionFooterBar(
+                                    workspace,
+                                    conversation.menus,
+                                    !configurable,
+                                    props.happyAgentOnline,
+                                    conversation.contextGauge,
+                                    computeHere === undefined
+                                        ? undefined
+                                        : computeHere.label === undefined
+                                          ? {}
+                                          : { name: computeHere.label },
+                                ),
+                            })}
+                    onAbort={
+                        // An automaton is never stopped from its chat.
+                        props.canAbort && !automatonChat
+                            ? () => {
+                                  if (props.happyAgentOnline()) swallow(workspace.runAbort());
+                              }
+                            : undefined
+                    }
+                    onSubagentsAbort={
+                        props.canAbort && !automatonChat
+                            ? () => {
+                                  if (props.happyAgentOnline()) swallow(workspace.subagentsAbort());
+                              }
+                            : undefined
+                    }
+                    onCommandInvoke={
+                        props.composerOverride === undefined &&
+                        !modelsNotConfigured &&
+                        props.unavailable === undefined
+                            ? (commandId) => {
+                                  if (props.happyAgentOnline())
+                                      workspace.composerCommandInvoke(commandId);
+                              }
+                            : undefined
+                    }
+                    onComposerAttachmentRemove={(attachmentId) =>
+                        workspace.composerAttachmentRemove(attachmentId)
+                    }
+                    onComposerQuoteAdd={(quote) => workspace.composerQuoteAdd(quote)}
+                    onComposerQuoteCommentUpdate={(quoteId, comment) =>
+                        workspace.composerQuoteCommentUpdate(quoteId, comment)
+                    }
+                    onComposerAttachmentsSelect={(files, origin) =>
+                        workspace.composerAttachmentsAdd(files, origin)
+                    }
+                    onComposerFocusChange={(focused) =>
+                        workspace.composerFocusUpdate(conversation.composer.get().scopeId, focused)
+                    }
+                    onComposerSend={() => {
+                        if (props.composerOverride) {
+                            if (props.happyAgentOnline())
+                                props.composerOverride.onSend(conversation.composer);
+                            return;
+                        }
+                        if (!modelsNotConfigured && props.happyAgentOnline()) {
+                            workspace.composerTextSubmit();
+                            typingStore?.typingUpdate(false);
+                            props.onAutomatonSend?.();
+                        }
+                    }}
+                    onComposerValueChange={(value) => {
+                        workspace.composerTextUpdate(conversation.composer.get().scopeId, value);
+                        typingStore?.typingUpdate(value.trim().length > 0);
+                    }}
+                    {...(typingLine === undefined ? {} : { typing: typingLine })}
+                    // Its agent is always at work; the composer always offers Send.
+                    running={!automatonChat && conversation.running}
+                    subagentsRunning={!automatonChat && conversation.subagentsRunning}
+                />
+            }
+            conversationId={conversation.conversationId}
+            entries={conversation.entries}
+            messageArrivals={conversation.arrivals}
+            steeringSendId={conversation.steeringSendId}
+            errorAssistance={conversation.errorAssistance}
+            errorAssistanceUnavailable={props.unavailable}
+            onErrorAssistanceRequest={(entryId) => {
+                if (props.happyAgentOnline()) workspace.errorAssistanceRequest(entryId);
+            }}
+            {...((report) =>
+                report === undefined
+                    ? {}
+                    : {
+                          onInvalidMessageReport: (messageId: string, errors: readonly string[]) =>
+                              report(conversation.conversationId, messageId, errors),
+                      })(props.onInvalidMessageReport)}
+            /* A chat that takes no message cannot be continued from its failure
+               either, so a read-only one offers only a new chat. */
+            failureActions={{
+                ...(props.readOnly
+                    ? {}
+                    : {
+                          onRetry: (entryId: string) => {
+                              if (props.happyAgentOnline())
+                                  swallow(workspace.failureRetry(entryId));
+                          },
+                          onSwitch: (entryId: string, target: ConversationSwitchTarget) => {
+                              if (props.happyAgentOnline())
+                                  swallow(
+                                      workspace.failureSwitch(entryId, {
+                                          providerId: target.providerId,
+                                          modelId: target.modelId,
+                                      }),
+                                  );
+                          },
+                      }),
+                /* Billing opens where this person has it, for a team whose
+                       Happy credits ran out. */
+                ...(genUiMachine.settingsLinks?.has(GEN_UI_BILLING_SETTINGS_PAGE)
+                    ? {
+                          onBilling: () =>
+                              genUiSettingsPageOpen(
+                                  GEN_UI_BILLING_SETTINGS_PAGE,
+                                  genUiMachine.settingsLinks,
+                              ),
+                      }
+                    : {}),
+                ...(props.onNewChat === undefined
+                    ? {}
+                    : {
+                          onNewChat: (entryId: string) => {
+                              workspace.failureNewChat(entryId);
+                              props.onNewChat!();
+                          },
+                      }),
+            }}
+            /* A daemon before protocol 32 accepts only the targets it stored
+               with the failure, which are no longer read, so it offers Retry. */
+            {...(modelControl && conversation.failureSwitchSupported
+                ? { failureSwitch: modelControl }
+                : {})}
+            {...(conversation.retrying === undefined || automatonChat
+                ? {}
+                : { retrying: conversation.retrying })}
+            loading={!conversation.ready}
+            {...(props.notice === undefined ? {} : { notice: props.notice })}
+            {...(stickers ? { onStickerPackOpen: stickers.packOpen } : {})}
+            scrollPosition={conversation.scrollPosition}
+            {...(conversation.revealKey === undefined ? {} : { revealKey: conversation.revealKey })}
+            {...(conversation.revealEntryKey === undefined
+                ? {}
+                : { revealEntryKey: conversation.revealEntryKey })}
+            {...(conversation.reactions
+                ? {
+                      onReactionSet: (
+                          entry: ConversationMessageEntry,
+                          emoji: string,
+                          on: boolean,
+                      ) =>
+                          workspace.messageReactionSet(
+                              conversation.conversationId as HappyAgentSessionId,
+                              entry.messageId ?? entry.message.id,
+                              emoji,
+                              on,
+                          ),
+                  }
+                : {})}
+            {...(receiptsStore
+                ? {
+                      receipts: conversationReceiptsOf(receiptsStore, receipts, (userId) => {
+                          const name = peopleStore?.get().get(userId);
+                          // Read once it is asked for; the hover says it when it arrives.
+                          if (name === undefined) peopleStore?.userNameRequest(userId);
+                          return name;
+                      }),
+                  }
+                : {})}
+            {...(pinsStore
+                ? {
+                      pinnedMessageIds: pins.pinned,
+                      onPinSet: (entry: ConversationMessageEntry, pinned: boolean) => {
+                          const messageId = entry.messageId ?? entry.message.id;
+                          if (pinned) pinsStore.messagePin(messageId);
+                          else pinsStore.messageUnpin(messageId);
+                      },
+                  }
+                : {})}
+            {...(conversation.messageLinks
+                ? {
+                      onMessageLinkCopy: (entry: ConversationMessageEntry) => {
+                          const link = happyMessageLinkFormat({
+                              kind: "agent",
+                              agentId: conversation.conversationId,
+                              messageId: entry.messageId ?? entry.message.id,
+                          });
+                          void navigator.clipboard?.writeText(shares?.link(link) ?? link);
+                      },
+                  }
+                : {})}
+            {...(conversation.messageLinks && shares
+                ? {
+                      onMessageShare: (entry: ConversationMessageEntry) =>
+                          shares.shareOpen(
+                              messageShareTarget(entry.message.text, {
                                   kind: "agent",
                                   agentId: conversation.conversationId,
                                   messageId: entry.messageId ?? entry.message.id,
-                              });
-                              void navigator.clipboard?.writeText(shares?.link(link) ?? link);
+                              }),
+                          ),
+                  }
+                : {})}
+            {...(conversation.messageReplies &&
+            props.writeRefusal === undefined &&
+            !props.readOnly &&
+            !props.composerOverride
+                ? {
+                      messageReply: {
+                          offered: (messageId: string) => replyingOf(messageId) !== undefined,
+                          onReply: (messageId: string) => {
+                              const replying = replyingOf(messageId);
+                              if (replying === undefined) return;
+                              workspace.conversationReplyStart(
+                                  conversation.conversationId as HappyAgentSessionId,
+                                  replying,
+                              );
                           },
-                      }
-                    : {})}
-                {...(conversation.messageLinks && shares
-                    ? {
-                          onMessageShare: (entry: ConversationMessageEntry) =>
-                              shares.shareOpen(
-                                  messageShareTarget(entry.message.text, {
-                                      kind: "agent",
-                                      agentId: conversation.conversationId,
-                                      messageId: entry.messageId ?? entry.message.id,
-                                  }),
-                              ),
-                      }
-                    : {})}
-                {...(conversation.messageReplies &&
-                props.writeRefusal === undefined &&
-                !props.readOnly &&
-                !props.composerOverride
-                    ? {
-                          messageReply: {
-                              offered: (messageId: string) => replyingOf(messageId) !== undefined,
-                              onReply: (messageId: string) => {
-                                  const replying = replyingOf(messageId);
-                                  if (replying === undefined) return;
-                                  workspace.conversationReplyStart(
-                                      conversation.conversationId as HappyAgentSessionId,
-                                      replying,
-                                  );
-                              },
-                          },
-                      }
-                    : {})}
-                onReplyToOpen={(messageId) =>
-                    void workspace
-                        .messageReveal(
-                            conversation.conversationId as HappyAgentSessionId,
-                            messageId,
-                            // Its quote already shows it, so one that is gone is said nowhere else.
-                            { quiet: true },
-                        )
-                        .catch(() => undefined)
-                }
-                {...(messageForward ? { messageForward } : {})}
-                onScrollPositionChange={(position) => {
-                    workspace.conversationScrollUpdate(
+                      },
+                  }
+                : {})}
+            onReplyToOpen={(messageId) =>
+                void workspace
+                    .messageReveal(
                         conversation.conversationId as HappyAgentSessionId,
-                        position,
-                    );
-                }}
-                // Reaching the oldest loaded entry is the whole request for the page
-                // before it. The transcript reports it whether the reader scrolled
-                // there or a short history put them there on arrival — a long run
-                // fills a whole page on its own, and the transcript it opens with
-                // can be shorter than the pane it sits in.
-                onStartReached={() => {
-                    if (props.happyAgentOnline() && !conversation.transcriptComplete)
-                        workspace.historyLoadMore();
-                }}
-                onFileOpen={(path, selection) => {
-                    if (props.happyAgentOnline()) props.onFileOpen(path, selection);
-                }}
-                onFileLinkOpen={props.onFileLinkOpen}
-                onLinkOpen={props.onLinkOpen}
-                linkOpenDefault={props.linkOpenDefault}
-                onImageOpen={(messageId, attachmentId) => {
-                    if (!props.happyAgentOnline()) return;
-                    workspace.imageOpen(messageId, attachmentId);
-                }}
-                onAttachmentOpen={(attachment) => {
-                    conversationAttachmentOpen(workspace, props.happyAgentOnline(), attachment);
-                }}
-                onToolSelect={(entryId, tool) => {
-                    if (tool.details?.error)
-                        workspace.toolDetailsRead?.(tool.details.messageId, tool.toolCallId);
-                    workspace.panel.previewOpen(entryId);
-                }}
-                onToolMediaOpen={(entryId, tool, index) => {
-                    const item =
-                        tool.presentation?.type === "media"
-                            ? tool.presentation.items[index]
-                            : undefined;
-                    if (item === undefined) return;
-                    conversationToolMediaOpen(workspace, entryId, item, index);
-                }}
-                onDelegationSelect={(sessionId) =>
-                    props.onChatSelect(props.groupId, sessionId as HappyAgentSessionId)
-                }
-                {...(props.writeRefusal === undefined && props.unavailable === undefined
-                    ? {
-                          onRequestAnswer: (
-                              requestId: string,
-                              answers: HappyAgentUserInputAnswerMap,
-                          ) =>
-                              props.happyAgentOnline()
-                                  ? swallow(workspace.answerInput({ requestId, answers }))
-                                  : undefined,
-                      }
-                    : {})}
-                expandedTurnIds={conversation.expandedTurnIds}
-                expandedMessageIds={conversation.expandedMessageIds}
-                onMessageExpandedChange={(messageId, expanded) =>
-                    workspace.messageExpandedSet(messageId, expanded)
-                }
-                onTraceToggle={(turnId) => workspace.turnTraceToggle(turnId)}
-                onTracesSeen={(viewer, turnIds) => workspace.turnTracesSeen(viewer, turnIds)}
-                onEntriesSeen={(viewer, entryIds) =>
-                    workspace.conversationEntriesSeen(viewer, entryIds)
-                }
-                overlay={
-                    openImage ? (
-                        <ConversationMediaLightbox
-                            media={openImage}
-                            onClose={() => workspace.imageClose()}
-                            onCopy={imageCopy}
-                            onDownload={() =>
-                                fileDownload(openImage.name, { type: "url", url: openImage.url })
-                            }
-                            onForward={
-                                openImageMessageId !== undefined &&
-                                messageForward?.offered(openImageMessageId)
-                                    ? () => messageForward.onForward(openImageMessageId)
-                                    : undefined
-                            }
-                            onNext={() => workspace.imageNext()}
-                            onPrevious={() => workspace.imagePrevious()}
-                        />
-                    ) : undefined
-                }
-                requestSubmissions={conversation.requestSubmissions}
-                requestSelections={conversation.requestSelections}
-                onRequestSelectionChange={(requestId, answers) =>
-                    workspace.requestSelectionUpdate(requestId, answers)
-                }
-                activityTreatment="focused"
-                motion="calm-typed"
-                {...(automatonChat
-                    ? // An automaton's agent never stops, so its line says only
-                      // that a person's message waits for its reply.
-                      {
-                          running: automatonReplyPending !== null,
-                          delegatedAgents: 0,
-                          ...(automatonReplyPending === null
-                              ? {}
-                              : {
-                                    elapsedMs: Math.max(0, props.now - automatonReplyPending.since),
-                                }),
-                          workingPhase: "thinking" as const,
-                      }
-                    : {
-                          running: conversation.running,
-                          delegatedAgents:
-                              conversation.subagents.filter(happyAgentSubagentActive).length,
-                          delegatedElapsedMs: happyAgentDelegatedElapsedMs(conversation, props.now),
-                          elapsedMs: happyAgentTurnElapsedMs(conversation, props.now),
-                          workingPhase: conversation.workingPhase,
-                          workingLabel: conversation.workingLabel,
-                          workingWait: happyAgentWaitStatus(conversation, props.now),
-                      })}
-                now={props.now}
-                viewerId={props.viewerId}
-            />
+                        messageId,
+                        // Its quote already shows it, so one that is gone is said nowhere else.
+                        { quiet: true },
+                    )
+                    .catch(() => undefined)
+            }
+            {...(messageForward ? { messageForward } : {})}
+            onScrollPositionChange={(position) => {
+                workspace.conversationScrollUpdate(
+                    conversation.conversationId as HappyAgentSessionId,
+                    position,
+                );
+            }}
+            // Reaching the oldest loaded entry is the whole request for the page
+            // before it. The transcript reports it whether the reader scrolled
+            // there or a short history put them there on arrival — a long run
+            // fills a whole page on its own, and the transcript it opens with
+            // can be shorter than the pane it sits in.
+            onStartReached={() => {
+                if (props.happyAgentOnline() && !conversation.transcriptComplete)
+                    workspace.historyLoadMore();
+            }}
+            onFileOpen={(path, selection) => {
+                if (props.happyAgentOnline()) props.onFileOpen(path, selection);
+            }}
+            onFileLinkOpen={props.onFileLinkOpen}
+            onLinkOpen={props.onLinkOpen}
+            linkOpenDefault={props.linkOpenDefault}
+            onImageOpen={(messageId, attachmentId) => {
+                if (!props.happyAgentOnline()) return;
+                workspace.imageOpen(messageId, attachmentId);
+            }}
+            onAttachmentOpen={(attachment) => {
+                conversationAttachmentOpen(workspace, props.happyAgentOnline(), attachment);
+            }}
+            onToolSelect={(entryId, tool) => {
+                if (tool.details?.error)
+                    workspace.toolDetailsRead?.(tool.details.messageId, tool.toolCallId);
+                workspace.panel.previewOpen(entryId);
+            }}
+            onToolMediaOpen={(entryId, tool, index) => {
+                const item =
+                    tool.presentation?.type === "media"
+                        ? tool.presentation.items[index]
+                        : undefined;
+                if (item === undefined) return;
+                conversationToolMediaOpen(workspace, entryId, item, index);
+            }}
+            onDelegationSelect={(sessionId) =>
+                props.onChatSelect(props.groupId, sessionId as HappyAgentSessionId)
+            }
+            {...(props.writeRefusal === undefined && props.unavailable === undefined
+                ? {
+                      onRequestAnswer: (requestId: string, answers: HappyAgentUserInputAnswerMap) =>
+                          props.happyAgentOnline()
+                              ? swallow(workspace.answerInput({ requestId, answers }))
+                              : undefined,
+                  }
+                : {})}
+            expandedTurnIds={conversation.expandedTurnIds}
+            expandedMessageIds={conversation.expandedMessageIds}
+            onMessageExpandedChange={(messageId, expanded) =>
+                workspace.messageExpandedSet(messageId, expanded)
+            }
+            onTraceToggle={(turnId) => workspace.turnTraceToggle(turnId)}
+            onTracesSeen={(viewer, turnIds) => workspace.turnTracesSeen(viewer, turnIds)}
+            onEntriesSeen={(viewer, entryIds) =>
+                workspace.conversationEntriesSeen(viewer, entryIds)
+            }
+            overlay={
+                openImage ? (
+                    <ConversationMediaLightbox
+                        media={openImage}
+                        onClose={() => workspace.imageClose()}
+                        onCopy={imageCopy}
+                        onDownload={() =>
+                            fileDownload(openImage.name, { type: "url", url: openImage.url })
+                        }
+                        onForward={
+                            openImageMessageId !== undefined &&
+                            messageForward?.offered(openImageMessageId)
+                                ? () => messageForward.onForward(openImageMessageId)
+                                : undefined
+                        }
+                        onNext={() => workspace.imageNext()}
+                        onPrevious={() => workspace.imagePrevious()}
+                    />
+                ) : undefined
+            }
+            requestSubmissions={conversation.requestSubmissions}
+            requestSelections={conversation.requestSelections}
+            onRequestSelectionChange={(requestId, answers) =>
+                workspace.requestSelectionUpdate(requestId, answers)
+            }
+            activityTreatment="focused"
+            motion="calm-typed"
+            {...(automatonChat
+                ? // An automaton's agent never stops, so its line says only
+                  // that a person's message waits for its reply.
+                  {
+                      running: automatonReplyPending !== null,
+                      delegatedAgents: 0,
+                      ...(automatonReplyPending === null
+                          ? {}
+                          : {
+                                elapsedMs: Math.max(0, props.now - automatonReplyPending.since),
+                            }),
+                      workingPhase: "thinking" as const,
+                  }
+                : {
+                      running: conversation.running,
+                      delegatedAgents:
+                          conversation.subagents.filter(happyAgentSubagentActive).length,
+                      delegatedElapsedMs: happyAgentDelegatedElapsedMs(conversation, props.now),
+                      elapsedMs: happyAgentTurnElapsedMs(conversation, props.now),
+                      workingPhase: conversation.workingPhase,
+                      workingLabel: conversation.workingLabel,
+                      workingWait: happyAgentWaitStatus(conversation, props.now),
+                  })}
+            now={props.now}
+            viewerId={props.viewerId}
+        />
+    );
+    // One kept from a peek is this same view, moved here; until this chat's own
+    // transcript is read, it stays as the peek had it.
+    const drawn = conversation.ready && conversation.standIn !== true;
+    return (
+        <ConversationFileActionsContext value={conversationFileActions(workspace)}>
+            <MovableView fallback={view} id={chatViewId("main", conversation.conversationId)}>
+                {drawn ? view : undefined}
+            </MovableView>
         </ConversationFileActionsContext>
     );
 }
@@ -23346,6 +23586,8 @@ function mediaWindowShowable(kind: FilePreviewKind): boolean {
 function HappyAgentPanelChatSurface(props: {
     /** The chat read here; absent while its store is not there yet. */
     readonly chat: HappyAgentPanelChatStore | undefined;
+    /** Names the transcript as one the peek can hand to the chat's own page. */
+    readonly peekedAgentId?: HappyAgentSessionId;
     /** Where an artifact the transcript shows opens beside it. */
     readonly artifactOpen: (artifactId: HappyAgentArtifactId, version?: number) => void;
     readonly externalOpen: (url: string) => void;
@@ -23364,7 +23606,7 @@ function HappyAgentPanelChatSurface(props: {
                 title={t().app.view.chatNotOpened}
             />
         );
-    return (
+    const view = (
         <ConversationView
             {...linkPreviews}
             {...(spaceOpen
@@ -23390,6 +23632,13 @@ function HappyAgentPanelChatSurface(props: {
             onTracesSeen={chat.turnTracesSeen}
             running={chatSnapshot?.runStatus === "running"}
         />
+    );
+    return props.peekedAgentId === undefined ? (
+        view
+    ) : (
+        <MovableView begins id={chatViewId("peek", props.peekedAgentId)}>
+            {view}
+        </MovableView>
     );
 }
 
@@ -23418,16 +23667,28 @@ function HappyAgentTaskChatView(props: {
     readonly workspace: HappyAgentWorkspaceStore;
     readonly artifactOpen: (artifactId: HappyAgentArtifactId, version?: number) => void;
     readonly externalOpen: (url: string) => void;
+    /** The header that names the chat, in a peek; a tab is named by its strip. */
+    readonly pane?: PaneHeaderChrome;
+    /** The chat's name, for that header. */
+    readonly title?: string;
 }) {
     const chat = useDisposableLease(props.agentId, () =>
         props.workspace.conversationWatch(props.agentId),
     );
-    return (
+    const surface = (
         <HappyAgentPanelChatSurface
             artifactOpen={props.artifactOpen}
             chat={chat}
             externalOpen={props.externalOpen}
+            {...(props.pane === undefined ? {} : { peekedAgentId: props.agentId })}
         />
+    );
+    return props.pane === undefined ? (
+        surface
+    ) : (
+        <PaneHeader chrome={props.pane} label={props.title ?? ""} title={props.title}>
+            {surface}
+        </PaneHeader>
     );
 }
 
@@ -23449,9 +23710,12 @@ function HappyAgentTaskArtifactView(props: {
     readonly onVersionChange: (version: number | undefined) => void;
     /** The header the tab's pane gives it. */
     readonly pane: PaneHeaderChrome;
+    /** Shown in a peek, from which it can be kept as a tab as it is. */
+    readonly peeked?: boolean;
 }) {
     const version = props.version ?? undefined;
-    useArtifactViewerReady(props.artifacts.tabViewer(props.viewerId), props.artifactId, version);
+    const viewer = props.artifacts.tabViewer(props.viewerId);
+    useArtifactViewerReady(viewer, props.artifactId, version);
     return (
         <HappyAgentArtifactTabSurface
             artifacts={props.artifacts}
@@ -23462,6 +23726,7 @@ function HappyAgentTaskArtifactView(props: {
             places={props.places}
             onVersionChange={props.onVersionChange}
             pane={props.pane}
+            {...(props.peeked ? { peeked: true } : {})}
             tab={{
                 id: props.viewerId as HappyAgentPanelTabId,
                 kind: "artifact",
@@ -23508,17 +23773,25 @@ function HappyAgentTaskFileView(props: {
 const AUTOMATON_GEN_UI_ACTIONS: ReadonlySet<GenUiActionType> = new Set(["open", "copy"]);
 
 /**
- * An automaton's page has no pane beside its chat, so what a link in its chat
- * or on its canvas names (an artifact or document, a file, another agent's
- * chat) opens over the whole window, in the window's one peek: Escape, the dim and Back close
- * it, and Make it main opens the thing for real. It reads its thing with the
- * same views a task's peek does, and writes nothing.
+ * Hosts the peek of a page that is not a workspace: an automaton's, a
+ * channel's. What a link there names (an artifact or document, another agent's
+ * chat, on an automaton's page also a file) opens over the whole window, in the
+ * window's one peek: Escape, the dim and Back close it, and its buttons open
+ * the thing for real. It reads its thing with the same views a task's peek
+ * does, and writes nothing.
  */
-function HappyAgentAutomatonPeekHost(props: {
+function HappyAgentWindowPeekHost(props: {
     readonly place: HappyAgentWorkspacePlaceStore;
     readonly workspace: HappyAgentWorkspaceStore;
-    /** The automaton's chat, whose own files a link names by path. */
-    readonly location: HappyAgentSessionLocation;
+    /** Tells this page's viewers from another's. */
+    readonly viewerScope: string;
+    /** What the server's tasks hold: a link to a document's task opens it for good. */
+    readonly taskContents: HappyAgentTaskContentsSnapshot;
+    /**
+     * The page's own chat, whose files a link names by path. Absent on a page
+     * with none, such as a channel, where a file opens as it does without a peek.
+     */
+    readonly location?: HappyAgentSessionLocation;
     readonly artifacts: HappyAgentArtifacts | undefined;
     readonly places: HappyAgentArtifactPlaces;
     readonly instanceId: string | undefined;
@@ -23533,6 +23806,14 @@ function HappyAgentAutomatonPeekHost(props: {
     readonly onExternalLinkOpen: (url: string) => void;
     /** Opens an artifact's own page, for good. */
     readonly onArtifactMain?: (artifactId: HappyAgentArtifactId) => void;
+    /**
+     * Keeps an artifact as a tab in the page's side pane, and says which viewer
+     * the tab reads; absent where the page has none.
+     */
+    readonly onArtifactSplit?: (
+        artifactId: HappyAgentArtifactId,
+        version: number | undefined,
+    ) => string | undefined;
     /** Opens an agent's chat, for good. */
     readonly onChatMain: (groupId: HappyAgentGroupId, agentId: HappyAgentSessionId) => void;
     /** Opens a Gen UI card's link that names nothing the peek shows, as a chat's card does. */
@@ -23540,6 +23821,7 @@ function HappyAgentAutomatonPeekHost(props: {
     readonly children: (links: HappyAgentAutomatonLinks) => ReactNode;
 }) {
     const placeStore = props.place;
+    const movableViews = use(MovableViewsContext);
     const place = useSyncExternalStore(placeStore.subscribe, placeStore.get, placeStore.get);
     const workspace = useSyncExternalStore(
         reactFrameSubscribe(props.workspace),
@@ -23564,12 +23846,12 @@ function HappyAgentAutomatonPeekHost(props: {
     const cwdNow = (): string | undefined => {
         const conversation = props.workspace.get().conversation;
         return conversation.type === "ready" &&
-            conversation.value.conversationId === props.location.sessionId &&
+            conversation.value.conversationId === props.location?.sessionId &&
             conversation.value.session.type === "ready"
             ? conversation.value.session.value.cwd
             : undefined;
     };
-    const ownGroupId = props.location.groupId as HappyAgentGroupId;
+    const ownGroupId = props.location?.groupId as HappyAgentGroupId | undefined;
     /** What a link names, as the peek shows it; nothing for what does not peek. */
     const targetOf = (link: PeekLink): HappyAgentPeekTarget | undefined => {
         const selection = (range: HappyAgentFileLineRange | undefined) =>
@@ -23582,18 +23864,21 @@ function HappyAgentAutomatonPeekHost(props: {
                     : peekArtifact(reference.id as HappyAgentArtifactId, reference.version);
             if (reference.kind !== "agent") return undefined;
             const agentId = reference.id as HappyAgentSessionId;
+            if (!messageReferenceAgentIsChat(agentId, listed, agentTitles, props.taskContents))
+                return undefined;
             const read = agentTitles.get(agentId);
             const groupId =
                 (listed.agents.get(agentId)?.groupId as HappyAgentGroupId | undefined) ??
                 (read?.type === "ready" ? (read.workspaceId as HappyAgentGroupId) : undefined);
             return groupId === undefined ? undefined : { kind: "chat", groupId, agentId };
         }
+        if (ownGroupId === undefined) return undefined;
         if (link.kind === "fileLink") {
             const target = link.link.target;
             const groupId =
                 target.type === "workspace"
                     ? (target.workspaceId as HappyAgentGroupId)
-                    : target.agentId === props.location.sessionId
+                    : target.agentId === props.location?.sessionId
                       ? ownGroupId
                       : (listed.agents.get(target.agentId)?.groupId as
                             | HappyAgentGroupId
@@ -23617,20 +23902,52 @@ function HappyAgentAutomatonPeekHost(props: {
             ...selection(link.selection),
         };
     };
+    /** Whether the peek shows this artifact, so keeping it keeps what is there. */
+    const peekShows = (target: HappyAgentPeekTarget): boolean =>
+        peekShowsArtifact(placeStore.get().peek?.target, target);
     /** Opens the thing for good, leaving the automaton; a file has nowhere else to go. */
     const mainOf = (target: HappyAgentPeekTarget): (() => void) | undefined => {
         if (target.kind === "chat")
             return () => {
+                movableViews?.move(
+                    chatViewId("peek", target.agentId),
+                    chatViewId("main", target.agentId),
+                );
                 placeStore.peekKeep("main");
                 props.onChatMain(target.groupId, target.agentId);
             };
         const onArtifactMain = props.onArtifactMain;
         if (target.kind === "artifact" && onArtifactMain)
             return () => {
+                const kept = peekShows(target);
                 placeStore.peekKeep("main");
+                if (kept && props.artifacts)
+                    artifactPeekKeep(
+                        movableViews,
+                        props.artifacts,
+                        peekViewerId(props.viewerScope),
+                        undefined,
+                    );
                 onArtifactMain(target.artifactId);
             };
         return undefined;
+    };
+    /** Keeps an artifact beside the page, which stays the page on screen. */
+    const splitOf = (target: HappyAgentPeekTarget): (() => void) | undefined => {
+        const onArtifactSplit = props.onArtifactSplit;
+        if (target.kind !== "artifact" || onArtifactSplit === undefined) return undefined;
+        return () => {
+            const kept = peekShows(target);
+            const viewerId = onArtifactSplit(target.artifactId, target.version);
+            if (kept && props.artifacts && viewerId !== undefined)
+                artifactPeekKeep(
+                    movableViews,
+                    props.artifacts,
+                    peekViewerId(props.viewerScope),
+                    viewerId,
+                );
+            placeStore.peekClose();
+        };
     };
     const open = (link: PeekLink): boolean => {
         const target = targetOf(link);
@@ -23643,13 +23960,17 @@ function HappyAgentAutomatonPeekHost(props: {
             const target = targetOf(link);
             return target === undefined
                 ? undefined
-                : { split: false, main: mainOf(target) !== undefined };
+                : {
+                      split: splitOf(target) !== undefined,
+                      main: mainOf(target) !== undefined,
+                  };
         },
         open: (link, how) => {
             const target = targetOf(link);
             if (target === undefined) return;
-            const main = how === "main" ? mainOf(target) : undefined;
-            if (main) main();
+            const keep =
+                how === "main" ? mainOf(target) : how === "split" ? splitOf(target) : undefined;
+            if (keep) keep();
             else placeStore.peekOpen(target);
         },
     };
@@ -23702,6 +24023,16 @@ function HappyAgentAutomatonPeekHost(props: {
                   : false;
         if (!opened) props.linkOpen(action.url);
     };
+    // A document's links, beside the page or in the peek, peek the same way.
+    const editorHostShared = use(ArtifactEditorContext);
+    const editorHost: ArtifactEditorHost | undefined = editorHostShared && {
+        ...editorHostShared,
+        linkOpen: (url) => {
+            const reference = messageReferenceFromHref(url, entities);
+            if (reference === undefined || !open({ kind: "reference", reference }))
+                editorHostShared.linkOpen(url);
+        },
+    };
     const links: HappyAgentAutomatonLinks = {
         entities,
         fileLinkOpen,
@@ -23717,6 +24048,8 @@ function HappyAgentAutomatonPeekHost(props: {
                     artifactOpen={(artifactId, version) =>
                         placeStore.peekOpen(peekArtifact(artifactId, version))
                     }
+                    pane={chrome}
+                    title={label(target)}
                     externalOpen={props.onExternalLinkOpen}
                     workspace={props.workspace}
                 />
@@ -23724,6 +24057,7 @@ function HappyAgentAutomatonPeekHost(props: {
         if (target.kind === "file")
             return (
                 <HappyAgentTaskFileView
+                    // It has nowhere else to go from here, so it stays where it is.
                     body={(file) => (
                         <HappyAgentFileBody
                             appearance={props.appearance}
@@ -23771,9 +24105,10 @@ function HappyAgentAutomatonPeekHost(props: {
                     placeStore.peekOpen(peekArtifact(target.artifactId, version))
                 }
                 pane={chrome}
+                peeked
                 places={props.places}
                 version={target.version ?? null}
-                viewerId={`automaton-peek:${props.location.sessionId}`}
+                viewerId={peekViewerId(props.viewerScope)}
             />
         ) : null;
     };
@@ -23794,20 +24129,26 @@ function HappyAgentAutomatonPeekHost(props: {
     };
     const peek = place.peek;
     const main = peek === undefined ? undefined : mainOf(peek.target);
+    const split = peek === undefined ? undefined : splitOf(peek.target);
     return (
-        <PeekLinksContext value={peekLinks}>
-            {props.children(links)}
-            {peek === undefined ? null : (
-                <PeekSheet
-                    cover="window"
-                    label={label(peek.target)}
-                    onClose={() => placeStore.peekClose()}
-                    {...(main ? { onMain: main } : {})}
-                >
-                    <PeekLinksContext value={peekLinks}>{content(peek.target)}</PeekLinksContext>
-                </PeekSheet>
-            )}
-        </PeekLinksContext>
+        <ArtifactEditorContext value={editorHost}>
+            <PeekLinksContext value={peekLinks}>
+                {props.children(links)}
+                {peek === undefined ? null : (
+                    <PeekSheet
+                        cover="window"
+                        label={label(peek.target)}
+                        onClose={() => placeStore.peekClose()}
+                        {...(main ? { onMain: main } : {})}
+                        {...(split ? { onSplit: split } : {})}
+                    >
+                        <PeekLinksContext value={peekLinks}>
+                            {content(peek.target)}
+                        </PeekLinksContext>
+                    </PeekSheet>
+                )}
+            </PeekLinksContext>
+        </ArtifactEditorContext>
     );
 }
 

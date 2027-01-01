@@ -35,6 +35,7 @@ import {
     type HappyMessagingNotifyLevel,
     type HappyMessagingPerson,
     type HappyMessagingSettingsView,
+    type HappyMessagingSideSnapshot,
     type HappyMessagingSideStore,
     type HappyMessagingSnapshot,
     type HappyMessagingStore,
@@ -586,8 +587,11 @@ export function HappyMessagingView(props: {
      */
     side?: {
         readonly store: HappyMessagingSideStore;
-        /** The pane, given what the channel sent, newest first. */
-        readonly pane: (items: readonly HappyMessagingChannelItem[]) => ReactNode;
+        /** The pane, given what the channel sent, newest first, and what the pane shows. */
+        readonly pane: (
+            items: readonly HappyMessagingChannelItem[],
+            shown: HappyMessagingSideSnapshot,
+        ) => ReactNode;
     };
     /** Opens a web link where the reader chose, from its own menu. */
     onLinkOpen?: LinkOpenHandler;
@@ -938,7 +942,7 @@ export function HappyMessagingView(props: {
                 onSideCollapsedChange={(collapsed) => {
                     if (collapsed === side.open) sideStore.openToggle();
                 }}
-                side={props.side.pane(happyMessagingChannelItems(snapshot.messages))}
+                side={props.side.pane(happyMessagingChannelItems(snapshot.messages), side)}
                 sideCollapsed={!side.open}
             />
         </PersonOpenContext>

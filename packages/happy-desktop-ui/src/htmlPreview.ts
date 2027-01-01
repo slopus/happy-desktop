@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { InlinePageFit } from "./inlinePageFit";
 import type { PageCapture } from "./pageCapture";
+import type { PageGuestRetention } from "./pageGuest";
 
 /**
  * Why a page is not on screen, in the terms the host actually observed.
@@ -90,6 +91,8 @@ export interface HtmlPreviewProps {
      * once it no longer can. Asked for only by an owner that offers them.
      */
     captureReady?(capture: PageCapture | undefined): void;
+    /** The page's view can go to another place, and its engine must not start over; see `PageGuestRetention`. */
+    readonly guest?: PageGuestRetention;
 }
 
 /**

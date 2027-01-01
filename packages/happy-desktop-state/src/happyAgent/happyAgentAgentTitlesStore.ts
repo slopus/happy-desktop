@@ -1,6 +1,7 @@
 import { agentArchived } from "../happyAgentConnection/agentArchived.js";
 import { deepEqual } from "./happyAgentSupport.js";
 import { HappyAgentApiError, type HappyAgentClient } from "happy-desktop-client";
+import type { HappyAgentTaskAbout } from "./happyAgentTypes.js";
 import {
     taskArtifactLossesCreate,
     taskArtifactsGone,
@@ -18,6 +19,8 @@ export type HappyAgentAgentTitle =
           readonly workspaceId: string;
           /** Epoch milliseconds of its last change. */
           readonly updatedAt: number;
+          /** What the task whose own agent this is holds; absent for any other agent. */
+          readonly about?: HappyAgentTaskAbout;
       }
     /**
      * There is such an agent, and its conversation is not this reader's to
@@ -118,6 +121,7 @@ export function happyAgentAgentTitlesStoreCreate(deps: {
                     archived: agentArchived(agent),
                     workspaceId: taskId ?? agent.workspaceId,
                     updatedAt: agent.updatedAt,
+                    ...(agent.about == null ? {} : { about: agent.about }),
                 });
                 deps.named?.();
             },

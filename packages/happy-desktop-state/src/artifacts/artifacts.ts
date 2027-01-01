@@ -105,6 +105,12 @@ export interface HappyAgentArtifacts {
      * for are kept; one asked for again after it was let go starts over.
      */
     tabViewer(viewId: string): HappyAgentArtifactViewerStore;
+    /**
+     * Gives the viewer of `from` to `to`, or to the artifact's own page
+     * without one, as it is: what it read, its version, its page. What `to`
+     * had is let go. Undefined where `from` has no viewer.
+     */
+    viewerMove(from: string, to: string | undefined): HappyAgentArtifactViewerStore | undefined;
     /** The live titles of the artifacts conversations name. */
     titles(): HappyAgentArtifactTitlesStore;
     /** The artifacts conversations show inline, each at its latest version. */
@@ -421,6 +427,19 @@ export function happyAgentArtifactsCreate(deps: HappyAgentArtifactsDeps): HappyA
                 stale[Symbol.dispose]();
             }
             return viewer;
+        },
+        viewerMove(from, to) {
+            const moved = tabViewers.get(from);
+            if (moved === undefined || from === to) return moved;
+            const replaced = to === undefined ? viewer : tabViewers.get(to);
+            tabViewers.delete(from);
+            if (to === undefined) viewer = moved;
+            else {
+                tabViewers.delete(to);
+                tabViewers.set(to, moved);
+            }
+            replaced?.[Symbol.dispose]();
+            return moved;
         },
         titles() {
             return (titles ??= inert(

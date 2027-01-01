@@ -329,7 +329,9 @@ export {
 } from "./keyboardShortcut";
 export { WindowShortcuts, type WindowShortcutAction } from "./WindowShortcuts";
 export { PeekSheet } from "./PeekSheet";
-export { PEEK_ENABLED, PeekLinksContext, type PeekLink, type PeekLinks } from "./peekLinks";
+export { MovableView, MovableViewsHost, useMovableViewArriving } from "./MovableView";
+export { movableViewFollow, MovableViewsContext, type MovableViews } from "./movableViews";
+export { peekByDefault, PeekLinksContext, type PeekLink, type PeekLinks } from "./peekLinks";
 export type { HtmlPreviewFailure, HtmlPreviewProps, HtmlPreviewRenderer } from "./htmlPreview";
 export {
     ARTIFACT_CARD_COVER_HEIGHT,
@@ -843,6 +845,7 @@ export {
 } from "./DeferredPane";
 export { RetainedViews, type RetainedView, type RetainedViewsProps } from "./RetainedViews";
 export { BrowserGuestFrame, BrowserGuestSlot } from "./BrowserGuestFrame";
+export { PageGuestSlot, type PageGuestRetention } from "./pageGuest";
 export { TransferZone, type TransferZoneProps } from "./TransferZone";
 export {
     TRANSFER_ZONE_ATTRIBUTE,

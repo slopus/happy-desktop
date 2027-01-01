@@ -10,6 +10,7 @@ import { Tooltip } from "./Tooltip";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 import type { InlinePageFit } from "./inlinePageFit";
 import type { PageCapture } from "./pageCapture";
+import type { PageGuestRetention } from "./pageGuest";
 import { PageCaptureButtons } from "./PageCaptureButtons";
 import { TextField } from "./TextField";
 
@@ -85,6 +86,8 @@ export interface BrowserContentProps {
      * reports each height. Absent, the page fills the region it is given.
      */
     readonly fit?: InlinePageFit;
+    /** A live artifact's page in a view that can go to another place; see `PageGuestRetention`. */
+    readonly guest?: PageGuestRetention;
 }
 
 /** Where a browser page's traffic leaves from, and whose profile it runs in. */
