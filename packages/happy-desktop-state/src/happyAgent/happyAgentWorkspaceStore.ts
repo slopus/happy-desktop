@@ -61,6 +61,7 @@ import {
     type ConversationErrorAssistance,
     type ConversationErrorAssistanceEntry,
     type ConversationRetrying,
+    type ConversationTurnEnd,
 } from "../conversation/conversationEntry.js";
 import type { HappyAgentSticker } from "../stickers/stickerTypes.js";
 import { happyAgentChatDraftAppend } from "./happyAgentChatDraftAppend.js";
@@ -12705,9 +12706,13 @@ function conversationTracesFold(
     if (anchors.size === 0 || ![...snapshot.expandedTurnIds].some((id) => anchors.has(id)))
         return snapshot;
     const traces = new Map<string, AgentTurnTraceSummary>();
+    // What each turn took moves with its control to the row that survives the fold.
+    const ends = new Map<string, ConversationTurnEnd>();
     for (const entry of snapshot.entries) {
         const trace = entryTrace(entry);
-        if (trace) traces.set(trace.turnId, trace);
+        if (!trace) continue;
+        traces.set(trace.turnId, trace);
+        if (entry.turnEnd) ends.set(trace.turnId, entry.turnEnd);
     }
     const entries = snapshot.entries
         .filter(
@@ -12719,8 +12724,17 @@ function conversationTracesFold(
                 entry.traceFoldAnchorId === undefined
                     ? undefined
                     : traces.get(entry.traceFoldAnchorId);
-            if (source)
-                return entryTraceWith(entry, { ...source, quiet: undefined, foldsAway: undefined });
+            if (source) {
+                const turnEnd = ends.get(source.turnId);
+                return {
+                    ...entryTraceWith(entry, {
+                        ...source,
+                        quiet: undefined,
+                        foldsAway: undefined,
+                    }),
+                    ...(turnEnd === undefined ? {} : { opensGroup: true as const, turnEnd }),
+                };
+            }
             const trace = entryTrace(entry);
             if (trace && anchors.has(trace.turnId)) return entryTraceWith(entry, undefined);
             return entry;

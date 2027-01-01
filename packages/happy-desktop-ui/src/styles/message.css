@@ -528,6 +528,10 @@ button.happy-message__forwarded:focus-visible {
     height: 16px;
 }
 
+.happy-message__meta-accessory {
+    column-gap: 6px;
+}
+
 .happy-message__hover-meta {
     display: inline-flex;
     column-gap: 6px;

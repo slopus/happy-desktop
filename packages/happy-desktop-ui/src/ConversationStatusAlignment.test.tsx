@@ -87,7 +87,6 @@ it.each([360, 720, 880])(
                 ".happy-conversation-error-card__icon",
                 ".happy-conversation-failure-card__resolution-icon",
                 ".happy-system-notice__icon",
-                ".happy-turn-summary__label",
             ]) {
                 expect(box(selector).left, selector).toBe(edge);
             }

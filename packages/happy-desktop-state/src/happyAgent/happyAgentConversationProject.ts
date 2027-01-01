@@ -978,13 +978,29 @@ function runContinuesTurn(
 /**
  * A reply's rows with its first agent-owned row opening the author's group:
  * the agent's words, a step of its work, a question it asked, or a service
- * line about it. Every later row of the reply continues that group.
+ * line about it. Every later row of the reply continues that group. Once the
+ * turn settled, that row also says what it took.
  */
 function replyOpened(entries: readonly ConversationEntry[]): readonly ConversationEntry[] {
     const index = entries.findIndex(entryAgentOwned);
     if (index < 0) return entries;
     const opened = [...entries];
-    opened[index] = { ...entries[index]!, opensGroup: true };
+    const status = entries.find((entry) => entry.kind === "turnStatus");
+    opened[index] = {
+        ...entries[index]!,
+        opensGroup: true,
+        ...(status?.kind !== "turnStatus" || status.durationMs === undefined
+            ? {}
+            : {
+                  turnEnd: {
+                      durationMs: status.durationMs,
+                      ...(status.usedTokens === undefined ? {} : { usedTokens: status.usedTokens }),
+                      ...(status.finalContextTokens === undefined
+                          ? {}
+                          : { finalContextTokens: status.finalContextTokens }),
+                  },
+              }),
+    };
     return opened;
 }
 

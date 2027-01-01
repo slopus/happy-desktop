@@ -125,7 +125,10 @@ export function entryEquivalent(left: ConversationEntry, right: ConversationEntr
     if (
         left.traceFoldTargetId !== right.traceFoldTargetId ||
         left.traceFoldAnchorId !== right.traceFoldAnchorId ||
-        left.opensGroup !== right.opensGroup
+        left.opensGroup !== right.opensGroup ||
+        left.turnEnd?.durationMs !== right.turnEnd?.durationMs ||
+        left.turnEnd?.usedTokens !== right.turnEnd?.usedTokens ||
+        left.turnEnd?.finalContextTokens !== right.turnEnd?.finalContextTokens
     )
         return false;
     if (left.kind === "message" && right.kind === "message") {

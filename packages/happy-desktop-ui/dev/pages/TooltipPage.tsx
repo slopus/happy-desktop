@@ -1,7 +1,7 @@
 import { type CSSProperties } from "react";
 import { Button } from "../../src/Button";
 import { Tooltip } from "../../src/Tooltip";
-import { TurnSummary } from "../../src/TurnSummary";
+import { TurnDuration } from "../../src/TurnSummary";
 import { ComponentPage, DimensionRule, Specimen } from "../kit";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
@@ -67,18 +67,16 @@ export function TooltipPage() {
             </Specimen>
 
             <Specimen
-                detail="Its first use: exact token counts behind a settled turn. Hover the words rather than the row — the row runs the full transcript width and is mostly empty. Hover this specimen to see the real dwell."
-                label="In a turn summary"
+                detail="Its first use: exact token counts behind a settled turn. Hover this specimen to see the real dwell."
+                label="On a turn's duration"
                 number="03"
                 stage="surface"
             >
                 <div style={{ display: "flex", flexDirection: "column", gap: "40px" }}>
                     <div style={{ paddingTop: "32px", width: "640px" }}>
-                        <TurnSummary
-                            copyText="The migration completed successfully."
+                        <TurnDuration
                             durationMs={104_000}
                             finalContextTokens={184_320}
-                            status="complete"
                             usedTokens={42_781}
                         />
                     </div>

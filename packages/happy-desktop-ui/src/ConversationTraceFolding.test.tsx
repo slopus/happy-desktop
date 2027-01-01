@@ -630,20 +630,21 @@ it("changes nothing on screen when a watched turn finishes with an answer", asyn
     for (const [row, content] of watched)
         expect([label(row), row.isConnected, after.get(row)]).toEqual([label(row), true, content]);
     // The turn's first row offers to hide the steps; the footer the end
-    // brought only says how it ended. The footer is laid out once idle time
+    // brought only copies the answer. The footer is laid out once idle time
     // reaches it, like any row arriving below the reader.
     viewport.scrollTop = viewport.scrollHeight;
     await vi.waitFor(() =>
         expect(
             rowsOf(viewport)
                 .reverse()
-                .find((row) => row.textContent?.includes("Completed")),
+                .find((row) => row.querySelector('[data-happy-desktop-ui="turn-summary"]')),
         ).toBeDefined(),
     );
     expect(
         rowsOf(viewport)
             .reverse()
-            .find((row) => row.textContent?.includes("Completed"))?.textContent,
+            .find((row) => row.querySelector('[data-happy-desktop-ui="turn-summary"]'))
+            ?.textContent,
     ).not.toContain("Hide traces");
     const lead = [...viewport.querySelectorAll<HTMLButtonElement>("button")].filter((button) =>
         button.textContent?.includes("Hide traces"),
@@ -775,8 +776,10 @@ it("renders one author header across inference messages and tools, expanded or c
         });
         expect(viewport.querySelectorAll('[data-happy-desktop-ui="turn-summary"]')).toHaveLength(1);
         expect(
-            viewport.querySelector('[data-happy-desktop-ui="turn-summary-label"]')?.textContent,
-        ).toMatch(/Completed in\s+15s/);
+            [...viewport.querySelectorAll('[data-happy-desktop-ui="turn-duration"]')].map(
+                (node) => node.textContent,
+            ),
+        ).toEqual(["Worked for\u00a015s"]);
     };
     assertTurn();
     store.turnTraceToggle("a");

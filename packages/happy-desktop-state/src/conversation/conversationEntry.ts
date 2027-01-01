@@ -1313,8 +1313,9 @@ export interface ConversationDelegationEntry {
 }
 
 /**
- * Permanent readout under a finished turn: how long it took from the request
- * and how many tools/tokens it used. Running turns use the message-list footer instead.
+ * Where a finished turn closes, offering to copy its answer. How long the turn
+ * took reads on its first row instead (`ConversationTurnEnd`). Running turns use
+ * the message-list footer.
  */
 export interface ConversationTurnStatusEntry {
     readonly kind: "turnStatus";
@@ -1494,7 +1495,18 @@ export type ConversationEntry = (
      * in between, a press or an event that draws no bubble of its own.
      */
     readonly opensGroup?: true;
+    /** On the row that opens a settled turn: what the whole turn took. */
+    readonly turnEnd?: ConversationTurnEnd;
 };
+
+/** What a settled turn took, shown on the line that opens it. */
+export interface ConversationTurnEnd {
+    /** From the request sent through the turn's end, in milliseconds. */
+    readonly durationMs: number;
+    readonly usedTokens?: number;
+    /** Conversation context measured when the turn settled. */
+    readonly finalContextTokens?: number;
+}
 
 /** The stable render identity of an entry; the row key React must keep. */
 export function entryKey(entry: ConversationEntry): string {

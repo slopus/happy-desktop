@@ -67,7 +67,7 @@ import type { MessageArrival } from "./messageArrival";
 import { ConversationInlineVideo } from "./ConversationInlineVideo";
 import { conversationErrorTitle } from "./conversationErrorTitle";
 import { DelegatedAgentActivity } from "./DelegatedAgentActivity";
-import { TurnSummary } from "./TurnSummary";
+import { TurnDuration, TurnSummary } from "./TurnSummary";
 import { AgentTraceRow } from "./AgentTraceRow";
 import {
     DayDivider,
@@ -389,6 +389,21 @@ function traceControl(
 }
 
 /**
+ * What the line opening a turn shows on hover beside its time: the trace
+ * control, then how long the turn took once it settled.
+ */
+function turnMeta(entry: ConversationEntry, trace: ReactNode): ReactNode {
+    if (entry.turnEnd === undefined) return trace;
+    return (
+        <>
+            {trace}
+            {trace ? <span aria-hidden="true" className="happy-message__meta-separator" /> : null}
+            <TurnDuration {...entry.turnEnd} />
+        </>
+    );
+}
+
+/**
  * ConversationEntryView — renders one `ConversationEntry` through the shared
  * chat vocabulary: an authored message is a `Message`, agent activity is one
  * glanceable `AgentActivityRow` or, for a run of tool calls, one
@@ -474,7 +489,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                     .join(" ")}
                 initials={initialsOf(props.activityAuthor.displayName)}
                 {...authorAvatar(props.activityAuthor)}
-                metaAccessory={traceRow}
+                metaAccessory={turnMeta(entry, traceRow)}
                 style={props.style}
                 time={eventTime(entry.child.createdAt)}
             >
@@ -617,7 +632,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                     initials={initialsOf(props.activityAuthor.displayName)}
                     {...authorAvatar(props.activityAuthor)}
                     {...contextMenu}
-                    metaAccessory={leadTrace}
+                    metaAccessory={turnMeta(entry, leadTrace)}
                     style={props.style}
                     time={time}
                 >
@@ -647,18 +662,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                     .join(" ")}
                 copyText={entry.copyText}
                 data-testid={props["data-testid"]}
-                durationMs={entry.durationMs}
-                usedTokens={entry.usedTokens}
-                finalContextTokens={entry.finalContextTokens}
-                reason={entry.reason}
                 status={entry.status}
-                accessory={
-                    /* A turn left open as it ran offers its control on its
-                       first row; the end line only marks where it stopped. */
-                    entry.agentTrace?.quiet
-                        ? undefined
-                        : traceControl(entry.agentTrace, props.traceOpen, props.onTraceToggle)
-                }
                 style={props.style}
             />
         );
@@ -787,7 +791,10 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                     .join(" ")}
                 initials={initialsOf(props.activityAuthor.displayName)}
                 {...authorAvatar(props.activityAuthor)}
-                metaAccessory={traceControl(entry.agentTrace, props.traceOpen, props.onTraceToggle)}
+                metaAccessory={turnMeta(
+                    entry,
+                    traceControl(entry.agentTrace, props.traceOpen, props.onTraceToggle),
+                )}
                 style={props.style}
             >
                 {notice}
@@ -832,7 +839,10 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                     .join(" ")}
                 initials={initialsOf(props.activityAuthor.displayName)}
                 {...authorAvatar(props.activityAuthor)}
-                metaAccessory={traceControl(entry.agentTrace, props.traceOpen, props.onTraceToggle)}
+                metaAccessory={turnMeta(
+                    entry,
+                    traceControl(entry.agentTrace, props.traceOpen, props.onTraceToggle),
+                )}
                 style={props.style}
             >
                 {request}
@@ -1294,7 +1304,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                     : { streamingCaret: props.streamingCaret })}
                 grouped={props.grouped}
                 initials={initialsOf(author?.displayName)}
-                metaAccessory={traceRow}
+                metaAccessory={turnMeta(entry, traceRow)}
                 images={images.length > 0 ? [...images] : undefined}
                 {...(artifactPreview && card
                     ? {

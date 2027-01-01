@@ -1,24 +1,24 @@
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { partitionComponentProps } from "./componentProps";
 import { Icon } from "./Icon";
 import { Tooltip } from "./Tooltip";
 import { t } from "happy-desktop-i18n";
 
 export interface TurnSummaryProps {
-    /** Final assistant text copied by the trailing action. */
+    /** Final assistant text copied by the row's action. */
     readonly copyText?: string;
     readonly className?: string;
     readonly "data-testid"?: string;
-    readonly durationMs?: number;
-    /** Tokens consumed by this run. */
-    readonly usedTokens?: number;
-    /** Conversation context size measured when this run settled. */
-    readonly finalContextTokens?: number;
-    readonly reason?: "completed" | "steering" | "compaction" | "abort" | "error";
     readonly status: "complete" | "failed" | "steered";
     readonly style?: CSSProperties;
-    /** A control that follows the label on the same line, such as "Hide traces". */
-    readonly accessory?: ReactNode;
+}
+
+export interface TurnDurationProps {
+    readonly durationMs: number;
+    /** Tokens consumed by the turn. */
+    readonly usedTokens?: number;
+    /** Conversation context size measured when the turn settled. */
+    readonly finalContextTokens?: number;
 }
 
 /** Formats a final turn duration without allowing its units to split across lines. */
@@ -31,7 +31,7 @@ function durationFormat(durationMs: number): string {
     return words.hoursMinutes({ hours: Math.floor(minutes / 60), minutes: minutes % 60 });
 }
 
-/** Exact token detail kept behind the settled row rather than in its resting layout. */
+/** Exact token detail kept behind the duration rather than beside it. */
 function tokenDetail(usedTokens?: number, finalContextTokens?: number): string | undefined {
     const parts: string[] = [];
     const words = t().conversation.turnSummary;
@@ -42,35 +42,39 @@ function tokenDetail(usedTokens?: number, finalContextTokens?: number): string |
     return parts.length === 0 ? undefined : parts.join(" · ");
 }
 
-/** Neutral settled footer for one turn, including duration and final-message copy action. */
+/** How long a settled turn took, for the hover line of the row that opens it. */
+export function TurnDuration(props: TurnDurationProps) {
+    return (
+        <Tooltip
+            className="happy-turn-duration"
+            label={tokenDetail(props.usedTokens, props.finalContextTokens)}
+            placement="top"
+        >
+            <span className="happy-turn-duration__label" data-happy-desktop-ui="turn-duration">
+                {t().conversation.turnSummary.worked({
+                    duration: durationFormat(props.durationMs),
+                })}
+            </span>
+        </Tooltip>
+    );
+}
+
+/**
+ * The line that closes a settled turn, with the action that copies its answer.
+ * It says nothing of how the turn ended, and keeps its height with nothing to
+ * copy, so the live status it replaces leaves without moving the transcript.
+ */
 export function TurnSummary(props: TurnSummaryProps) {
     const [local] = partitionComponentProps(props, [
         "className",
         "copyText",
         "data-testid",
-        "durationMs",
-        "usedTokens",
-        "finalContextTokens",
-        "reason",
         "status",
         "style",
-        "accessory",
     ]);
     const [copied, setCopied] = useState(false);
     const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-    const reason = local.reason ?? (local.status === "steered" ? "steering" : undefined);
-    const ending =
-        reason === "steering" || reason === "compaction" || reason === "abort"
-            ? reason
-            : reason === "error" || local.status === "failed"
-              ? "error"
-              : "complete";
     const words = t().conversation.turnSummary;
-    const label =
-        local.durationMs === undefined
-            ? words.verb({ reason: ending })
-            : words.verbDuration({ reason: ending, duration: durationFormat(local.durationMs) });
-    const detail = tokenDetail(local.usedTokens, local.finalContextTokens);
     const copy = async () => {
         try {
             if (local.copyText === undefined) return;
@@ -105,15 +109,6 @@ export function TurnSummary(props: TurnSummaryProps) {
                     <Icon name={copied ? "check" : "copy"} size={16} />
                 </button>
             ) : null}
-            <Tooltip className="happy-turn-summary__detail" label={detail} placement="top">
-                <span
-                    className="happy-turn-summary__label"
-                    data-happy-desktop-ui="turn-summary-label"
-                >
-                    {label}
-                </span>
-            </Tooltip>
-            {local.accessory}
         </div>
     );
 }

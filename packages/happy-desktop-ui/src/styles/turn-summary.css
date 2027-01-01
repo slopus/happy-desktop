@@ -35,17 +35,22 @@
     padding-top: 4px;
 }
 
-.happy-turn-summary__label {
+/* How long the turn took, on the hover line of the row that opens it: the same
+   quiet mono as the trace control and the time it stands between. */
+.happy-turn-duration,
+.happy-turn-duration__label {
     flex: none;
-    font-variant-numeric: lining-nums tabular-nums;
 }
 
-/* The token detail hangs off the label, not the whole row: the row runs the
-   full width of the transcript and is mostly empty, so anchoring the hover to
-   the words themselves keeps the pointer from opening it in passing. The
-   wrapper stands in for the label as a flex item and must not shrink either. */
-.happy-turn-summary__detail {
-    flex: none;
+.happy-turn-duration__label {
+    display: block;
+    height: 16px;
+    font-family: var(--happy-font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 16px;
+    color: var(--text-secondary);
+    white-space: nowrap;
 }
 
 /* The copy action leads the settled line. Its 20px hit box carries 2px around a

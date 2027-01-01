@@ -106,7 +106,12 @@ export {
     type AgentWorkingPhase,
     type AgentWorkingStatusProps,
 } from "./AgentWorkingStatus";
-export { TurnSummary, type TurnSummaryProps } from "./TurnSummary";
+export {
+    TurnDuration,
+    TurnSummary,
+    type TurnDurationProps,
+    type TurnSummaryProps,
+} from "./TurnSummary";
 export { Tooltip, type TooltipAlign, type TooltipPlacement, type TooltipProps } from "./Tooltip";
 export { CopyButton, type CopyButtonProps } from "./CopyButton";
 export {

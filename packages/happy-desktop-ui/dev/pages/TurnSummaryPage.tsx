@@ -1,5 +1,5 @@
 import { type CSSProperties } from "react";
-import { TurnSummary } from "../../src/TurnSummary";
+import { TurnDuration, TurnSummary } from "../../src/TurnSummary";
 import { ComponentPage, DimensionRule, Specimen } from "../kit";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
@@ -16,12 +16,12 @@ export function TurnSummaryPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="The neutral settled footer for a turn: total duration, token detail on hover, steering boundary, and final-message copy confirmation. Failure detail belongs to ConversationErrorCard above it."
+            summary="The line that closes a settled turn, with its final-message copy, and how long the turn took, which the row opening the turn shows on hover. Neither says how the turn ended: a failure has its own card."
             title="Turn summary"
         >
             <Specimen
-                detail="Message-sized type · hover reveals used tokens and final context · copy changes to a check after success"
-                label="Completed"
+                detail="Copy changes to a check after success · nothing to copy keeps the same 32 px"
+                label="Closing line"
                 number="01"
                 stage="surface"
             >
@@ -29,30 +29,26 @@ export function TurnSummaryPage() {
                     <div style={column}>
                         <TurnSummary
                             copyText="The migration completed successfully."
-                            durationMs={104_000}
-                            finalContextTokens={184_320}
                             status="complete"
-                            usedTokens={42_781}
                         />
-                        <TurnSummary copyText="Done." durationMs={7_000} status="complete" />
+                        <TurnSummary status="steered" />
                     </div>
-                    <DimensionRule label="640 px wide · 16/24 message type" />
+                    <DimensionRule label="640 px wide · 32 px tall" />
                 </div>
             </Specimen>
             <Specimen
-                detail="A failed turn uses the same neutral completion wording; its error card carries the outcome"
-                label="After an error"
+                detail="Stands beside the trace control on the hover line · hover reveals used tokens and final context"
+                label="Duration"
                 number="02"
                 stage="surface"
             >
                 <div style={column}>
-                    <TurnSummary
-                        copyText="The provider connection failed."
-                        durationMs={41_000}
-                        status="complete"
+                    <TurnDuration
+                        durationMs={104_000}
+                        finalContextTokens={184_320}
+                        usedTokens={42_781}
                     />
-                    <TurnSummary copyText="The run stopped." status="complete" />
-                    <TurnSummary durationMs={18_000} status="steered" />
+                    <TurnDuration durationMs={7_000} />
                 </div>
             </Specimen>
         </ComponentPage>

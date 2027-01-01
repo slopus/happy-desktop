@@ -137,6 +137,7 @@ import {
     modeOf,
     ownerResourceMerge,
     ownerResourceReplace,
+    messageSkipsTurn,
     projectElements,
     projectBots,
     projectGroups,
@@ -854,6 +855,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     let cursor: string | undefined;
     // Notification effects belong to live delivery, never to history replay.
     const currentRuns = new Map<string, string>();
+    /** Agents whose latest message ended its turn without a reply, which makes no sound. */
+    const skippedAgents = new Set<string>();
     let resyncTask: Promise<void> | undefined;
     const resyncBufferedEvents: HappyAgentEvent[] = [];
     const hydrationBroadcastEvents: HappyAgentEvent[] = [];
@@ -3179,6 +3182,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             warmingCancel();
         }
         currentRuns.clear();
+        skippedAgents.clear();
         reportDebug({
             detail: debugDetail({ after: cursor ?? null, reconcileSessions }),
             level: "info",
@@ -3904,6 +3908,26 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         return task.ownerUserId !== null || (taskMembershipOf(task.id)?.userId ?? null) !== null;
     };
 
+    /** Follows whether each agent's turn is ending without a reply, open here or not. */
+    const skippedAgentsFollow = (event: HappyAgentEvent): void => {
+        switch (event.type) {
+            case "message.created":
+            case "message.updated": {
+                const { agentId, message } = event.payload;
+                if (message.role !== "agent") return;
+                if (messageProblem(message) === undefined && messageSkipsTurn(message))
+                    skippedAgents.add(agentId);
+                else skippedAgents.delete(agentId);
+                return;
+            }
+            case "run.started":
+            case "run.boundary":
+            case "agent.removed":
+                skippedAgents.delete(event.payload.agentId);
+                return;
+        }
+    };
+
     const taskMembershipRemove = (taskId: string): void => {
         taskMembershipChanged(taskId);
         const creation = taskCreations.get(taskId);
@@ -4349,7 +4373,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     membership.userId !== null &&
                     previous?.unread == null &&
                     membership.unread != null &&
-                    task.agent.parentAgentId === null
+                    task.agent.parentAgentId === null &&
+                    !skippedAgents.has(task.agent.id)
                 )
                     options.onTopLevelSessionFinished?.(
                         task.agent.id,
@@ -6032,6 +6057,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         // cursors. Keep Happy's cursor only as the durable
                         // snapshot boundary used by hydration and gap recovery.
                         rememberEvent(update.event);
+                        skippedAgentsFollow(update.event);
                         try {
                             applyEvent(update.event);
                         } catch (error) {
@@ -6059,6 +6085,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                             // A standalone run is no turn: the session finished nothing.
                             if (
                                 run.kind !== "standalone" &&
+                                !skippedAgents.has(agentId) &&
                                 agentOf(agentId)?.parentAgentId === null &&
                                 (current === undefined || current === run.id) &&
                                 !teamTaskAgent(agentId)
@@ -9347,6 +9374,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             recentEvents.length = 0;
             recentEventsStart = 0;
             currentRuns.clear();
+            skippedAgents.clear();
             resyncBufferedEvents.length = 0;
         },
     };
