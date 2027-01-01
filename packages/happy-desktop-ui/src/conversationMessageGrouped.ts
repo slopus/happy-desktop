@@ -332,6 +332,27 @@ export function conversationTurnStatusAfterActivity(
 }
 
 /**
+ * Whether this status takes no height: it closes a finished turn that ended on
+ * a step and said nothing, so it has no actions to offer, and the agent goes
+ * on under it, live or in its next turn. Its room would only push that away
+ * from the step. Last in an idle transcript it keeps the room the live status
+ * left, and gives it back to the next one, so neither moves a row. Before a
+ * person's message it keeps it too: that message waited under the live status.
+ */
+export function conversationTurnStatusEmpty(
+    entries: readonly ConversationEntry[],
+    index: number,
+    liveStatus = false,
+): boolean {
+    const entry = entries[index];
+    if (entry?.kind !== "turnStatus" || entry.status !== "complete" || entry.answerId) return false;
+    if (conversationMessageClosedByStatus(entries, index - 1)) return false;
+    const next = entries[index + 1];
+    if (next === undefined) return liveStatus;
+    return !(next.kind === "message" && next.message.sender?.kind === "human");
+}
+
+/**
  * Whether this message is the answer the live or settled status closes. The two
  * are one block: the message gives up the trailing padding before completion so
  * replacing the live footer with the durable status cannot move the transcript.

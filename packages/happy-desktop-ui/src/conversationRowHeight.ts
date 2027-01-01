@@ -32,6 +32,7 @@ import {
     type ConversationBubbles,
     type ConversationPeopleRun,
     conversationTurnStatusAfterActivity,
+    conversationTurnStatusEmpty,
 } from "./conversationMessageGrouped";
 import {
     asideTimeWidth,
@@ -1985,6 +1986,7 @@ export function conversationRowHeight(
     }
     /* A settled footer owns the clearance above it unless prose does. */
     if (entry.kind === "turnStatus") {
+        if (conversationTurnStatusEmpty(entries, index, context.liveStatus)) return 0;
         const afterActivity = conversationTurnStatusAfterActivity(entries, index);
         return rowHeightCached(
             cache,

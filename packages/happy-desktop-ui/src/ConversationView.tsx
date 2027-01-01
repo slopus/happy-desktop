@@ -76,6 +76,7 @@ import {
     conversationOwnRun,
     conversationOwnRunContinues,
     conversationTurnStatusAfterActivity,
+    conversationTurnStatusEmpty,
     type ConversationPeople,
 } from "./conversationMessageGrouped";
 import {
@@ -598,6 +599,8 @@ function conversationRowClassName(
         conversationTurnStatusAfterActivity(entries, index)
     )
         classNames.push("happy-turn-status--after-trace");
+    if (conversationTurnStatusEmpty(entries, index, liveStatus))
+        classNames.push("happy-turn-status--empty");
     if (conversationEntryResumesAfterActivity(entries, index))
         classNames.push("happy-conversation__resumed");
     if (conversationEntryPrecedesActivity(entries, index))

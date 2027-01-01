@@ -532,6 +532,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
             <Message
                 agent
                 author={props.activityAuthor.displayName}
+                authorHidden={authorHidden(props.activityAuthor)}
                 body=""
                 className={["happy-message--activity-lead", props.className]
                     .filter(Boolean)
@@ -674,6 +675,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                 <Message
                     agent
                     author={props.activityAuthor.displayName}
+                    authorHidden={authorHidden(props.activityAuthor)}
                     body=""
                     className={["happy-message--activity-lead", props.className]
                         .filter(Boolean)
@@ -834,6 +836,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
             <Message
                 agent
                 author={props.activityAuthor.displayName}
+                authorHidden={authorHidden(props.activityAuthor)}
                 body=""
                 className={["happy-message--activity-lead", props.className]
                     .filter(Boolean)
@@ -882,6 +885,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
             <Message
                 agent
                 author={props.activityAuthor.displayName}
+                authorHidden={authorHidden(props.activityAuthor)}
                 body=""
                 className={["happy-message--activity-lead", props.className]
                     .filter(Boolean)
@@ -1274,6 +1278,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                     : {})}
                 agentBubble={agent && props.agentMessages === "bubbles"}
                 author={author?.displayName ?? t().conversation.entryView.unknownAuthor}
+                authorHidden={agent && props.agentMessages !== "bubbles" && authorHidden(author)}
                 {...(author ? authorAvatar(author) : {})}
                 {...((userId) =>
                     userId !== undefined && props.onPersonOpen
@@ -1773,6 +1778,11 @@ export function authorAvatar(author: ConversationAuthor): {
             : { placeholderSeed: author.placeholderSeed ?? author.userId }),
         brandAvatar: author.agentRole === "default",
     };
+}
+
+/** The conversation's own agent goes unnamed: every reply in it is that agent's. */
+function authorHidden(author: ConversationAuthor | undefined): boolean {
+    return author?.agentRole === "default";
 }
 
 function initialsOf(displayName: string | undefined): string {

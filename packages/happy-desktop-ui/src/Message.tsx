@@ -351,6 +351,12 @@ export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
      */
     ownActions?: ReactNode;
     author: string;
+    /**
+     * Leaves the author's name undrawn, for the one agent a conversation is
+     * with: the line keeps its height and its words for a screen reader, and
+     * shows only the trace control and times, on hover.
+     */
+    authorHidden?: boolean;
     body: string | MessageSegment[];
     /** Format of a string body. Human messages use plain text. */
     bodyFormat?: MessageBodyFormat;
@@ -657,6 +663,7 @@ export function Message(props: MessageProps) {
         "references",
         "initials",
         "metaAccessory",
+        "authorHidden",
         "onAuthorSelect",
         "onReactionSelect",
         "onReactionAdd",
@@ -1108,7 +1115,7 @@ export function Message(props: MessageProps) {
         ) : null;
     const incomingMeta = showIncomingMeta() ? (
         <div className="happy-message__meta" data-happy-desktop-ui="message-meta">
-            {!showIncomingIdentity() ? null : local.onAuthorSelect ? (
+            {!showIncomingIdentity() ? null : local.onAuthorSelect && !local.authorHidden ? (
                 <button
                     aria-label={authorActionLabel()}
                     className="happy-message__author happy-message__author--button"
@@ -1119,7 +1126,11 @@ export function Message(props: MessageProps) {
                     <span data-happy-desktop-ui="message-author-label">{local.author}</span>
                 </button>
             ) : (
-                <span className="happy-message__author" data-happy-desktop-ui="message-author">
+                <span
+                    className="happy-message__author"
+                    data-happy-desktop-ui="message-author"
+                    data-undrawn={local.authorHidden ? "" : undefined}
+                >
                     <span data-happy-desktop-ui="message-author-label">{local.author}</span>
                 </span>
             )}
@@ -1139,7 +1150,7 @@ export function Message(props: MessageProps) {
                 </>
             ) : null}
             {showIncomingIdentity() && (local.metaAccessory || local.time)
-                ? renderIncomingHoverMeta("header", true)
+                ? renderIncomingHoverMeta("header", !local.authorHidden || local.automated)
                 : null}
         </div>
     ) : null;
