@@ -874,6 +874,7 @@ export {
 } from "./EntityIconPicker";
 export { Menu, type MenuItem, type MenuProps } from "./Menu";
 export { MenuButton, type MenuButtonProps } from "./MenuButton";
+export { ModalSections, type ModalSection, type ModalSectionsProps } from "./ModalSections";
 export { Modal, type ModalFrame, type ModalProps, type ModalSize, type ModalTone } from "./Modal";
 export {
     type WindowsSandboxSetupProps,
@@ -1867,6 +1868,7 @@ export {
     type HappyAgentRepositoryCredentialOption,
     type HappyAgentRepositoryDeleteDialogProps,
     type HappyAgentRepositoryDialogProps,
+    type HappyAgentRepositorySectionId,
     type HappyAgentRepositoryPlugin,
     type HappyAgentRepositoryRow,
 } from "./pages/settings/HappyAgentRepositoriesSettings";
