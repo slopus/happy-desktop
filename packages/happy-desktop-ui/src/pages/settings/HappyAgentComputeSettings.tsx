@@ -1,4 +1,5 @@
 import { t } from "happy-desktop-i18n";
+import { useState } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
@@ -6,6 +7,7 @@ import { CopyButton } from "../../CopyButton";
 import { EmptyState } from "../../EmptyState";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
+import { ModalSections, type ModalSection } from "../../ModalSections";
 import { Spinner } from "../../Spinner";
 import { IconTile } from "../../IconTile";
 import { TextField } from "../../TextField";
@@ -490,7 +492,12 @@ export interface HappyAgentComputeMachineEditDraft {
     readonly concurrency: string;
 }
 
+/** The sections of a machine's dialog; `policies` only where one covers it. */
+export type HappyAgentComputeMachineSectionId = "general" | "agents" | "policies";
+
 export interface HappyAgentComputeMachineDialogProps {
+    /** The section it opens on; `general` when absent. */
+    readonly defaultSection?: HappyAgentComputeMachineSectionId;
     readonly machine: HappyAgentComputeMachineRow;
     readonly agents: readonly HappyAgentComputeMachineAgentRow[];
     /** The most agents it may take at once; null when its operator set no ceiling. */
@@ -514,178 +521,225 @@ export interface HappyAgentComputeMachineDialogProps {
 }
 
 /**
- * One machine: who it is for, the agents on it, and, for a reader who may
- * manage it, its name, description and how many agents it takes at once.
+ * One machine, in sections: what it is and who it is for, the agents on it,
+ * and the policies covering it. A reader who may manage it also changes its
+ * name, description and how many agents it takes at once; Save stands under
+ * every section and saves them all.
  */
 export function HappyAgentComputeMachineDialog(props: HappyAgentComputeMachineDialogProps) {
     const words = t().settingsAccess.compute;
     const machine = props.machine;
+    const sectionWords = t().settingsAccess.dialogSections;
+    const [chosen, setChosen] = useState<HappyAgentComputeMachineSectionId>(
+        props.defaultSection ?? "general",
+    );
+    const policies = machine.policy?.policies ?? [];
+    // The policies may stop covering it while their section is open.
+    const section = chosen === "policies" && policies.length === 0 ? "general" : chosen;
+    const sections: readonly (ModalSection & {
+        readonly id: HappyAgentComputeMachineSectionId;
+    })[] = [
+        { id: "general", label: sectionWords.general, icon: "settings" },
+        { id: "agents", label: sectionWords.agents, icon: "agents" },
+        ...(policies.length === 0
+            ? []
+            : [
+                  {
+                      id: "policies" as const,
+                      label: t().settingsAccess.policies.title,
+                      icon: "shield" as const,
+                  },
+              ]),
+    ];
     const close = (): void => {
         if (!props.saving) props.onClose();
     };
     return (
         <ModalOverlay onDismiss={close}>
             <Modal
+                busy={props.saving}
+                fill
                 footer={
                     machine.manageable ? (
-                        <>
-                            <Button disabled={props.saving} onClick={close} variant="ghost">
-                                {t().common.action.cancel}
-                            </Button>
-                            <Button loading={props.saving} onClick={props.onSave}>
-                                {t().common.action.save}
-                            </Button>
-                        </>
-                    ) : (
-                        <Button onClick={close}>{t().common.action.done}</Button>
-                    )
+                        <Button loading={props.saving} onClick={props.onSave}>
+                            {t().common.action.save}
+                        </Button>
+                    ) : undefined
                 }
                 icon="terminal"
-                onClose={props.saving ? undefined : close}
-                size="large"
+                onClose={close}
+                size="sections"
                 title={machine.name}
             >
-                <Box
-                    className="happy-agent-compute__form"
-                    data-happy-desktop-ui="compute-machine-detail"
+                <ModalSections
+                    activeSectionId={section}
+                    label={sectionWords.label}
+                    onSectionSelect={(id) => {
+                        const next = sections.find((candidate) => candidate.id === id);
+                        if (next) setChosen(next.id);
+                    }}
+                    sections={sections}
                 >
-                    {props.error ? (
-                        <Banner tone="danger" title={words.notSaved}>
-                            {props.error}
-                        </Banner>
-                    ) : props.actionError ? (
-                        <Banner tone="danger" title={t().common.state.failed}>
-                            {props.actionError}
-                        </Banner>
-                    ) : null}
-                    <Box className="happy-agent-compute__summary">
-                        <span className="happy-agent-compute__title">
-                            <HappyAgentComputeTags machine={machine} />
-                            <span
-                                className="happy-agent-compute__status"
-                                data-status={machine.status}
-                            >
-                                <span className="happy-agent-compute__dot" />
-                                {words.status({ status: machine.status })}
-                            </span>
-                        </span>
-                        <span className="happy-agent-compute__meta" data-wrap="">
-                            {accessText(machine)}
-                        </span>
-                        <span className="happy-agent-compute__meta" data-wrap="">
-                            {machine.detail}
-                        </span>
-                        {machine.versions ? (
-                            <span className="happy-agent-compute__meta" data-wrap="">
-                                {machine.versions}
-                            </span>
+                    <Box
+                        className="happy-agent-compute__form"
+                        data-happy-desktop-ui="compute-machine-detail"
+                        data-section={section}
+                    >
+                        {props.error ? (
+                            <Banner tone="danger" title={words.notSaved}>
+                                {props.error}
+                            </Banner>
+                        ) : props.actionError ? (
+                            <Banner tone="danger" title={t().common.state.failed}>
+                                {props.actionError}
+                            </Banner>
                         ) : null}
-                    </Box>
-                    {machine.boundary ? (
-                        <Banner
-                            tone="warning"
-                            title={
-                                machine.boundary.unrestricted ? words.noSandbox : words.restricted
-                            }
-                        >
-                            {boundaryText(machine.boundary)}
-                        </Banner>
-                    ) : null}
-                    {machine.policy ? (
-                        <HappyAgentPolicySection policies={machine.policy.policies} />
-                    ) : null}
-                    <Box className="happy-agent-compute__agents">
-                        <span className="happy-agent-compute__heading">
-                            {machine.concurrency === 0
-                                ? words.agentsHeadingUnlimited({
-                                      agents: String(machine.agentCount),
-                                  })
-                                : words.agentsHeading({
-                                      agents: String(machine.agentCount),
-                                      limit: String(machine.concurrency),
-                                  })}
-                        </span>
-                        <Box
-                            className="happy-agent-compute__list"
-                            data-happy-desktop-ui="compute-machine-agents"
-                        >
-                            {props.agents.length === 0 ? (
-                                <Box className="happy-agent-compute__none">{words.noAgents}</Box>
-                            ) : (
-                                props.agents.map((agent) => (
-                                    <Box
-                                        className="happy-agent-compute__agent"
-                                        data-happy-desktop-ui="compute-machine-agent"
-                                        key={agent.id}
-                                    >
-                                        <span className="happy-agent-compute__name">
-                                            {agent.title}
+                        {section === "general" ? (
+                            <>
+                                <Box className="happy-agent-compute__summary">
+                                    <span className="happy-agent-compute__title">
+                                        <HappyAgentComputeTags machine={machine} />
+                                        <span
+                                            className="happy-agent-compute__status"
+                                            data-status={machine.status}
+                                        >
+                                            <span className="happy-agent-compute__dot" />
+                                            {words.status({ status: machine.status })}
                                         </span>
-                                        {machine.manageable ? (
-                                            <Button
-                                                loading={agent.removing}
-                                                onClick={() => props.onAgentRemove(agent.id)}
-                                                size="small"
-                                                variant="ghost"
-                                            >
-                                                {t().common.action.remove}
-                                            </Button>
-                                        ) : null}
-                                    </Box>
-                                ))
-                            )}
-                        </Box>
-                    </Box>
-                    {machine.manageable ? (
-                        <>
-                            <TextField
-                                disabled={props.saving}
-                                fullWidth
-                                label={t().common.word.name}
-                                onSubmit={props.onSave}
-                                onValueChange={props.onNameChange}
-                                value={props.draft.name}
-                            />
-                            <TextField
-                                disabled={props.saving}
-                                fullWidth
-                                hint={words.descriptionHint}
-                                label={t().common.word.description}
-                                multiline
-                                onValueChange={props.onDescriptionChange}
-                                rows={3}
-                                value={props.draft.description}
-                            />
-                            <HappyAgentComputeConcurrency
-                                concurrency={props.draft.concurrency}
-                                disabled={props.saving}
-                                limited={props.draft.limited}
-                                maxConcurrency={props.maxConcurrency}
-                                onConcurrencyChange={props.onConcurrencyChange}
-                                onLimitedChange={props.onLimitedChange}
-                                onSubmit={props.onSave}
-                            />
-                            <Box className="happy-agent-compute__danger">
-                                <span className="happy-agent-compute__text">
-                                    <span className="happy-agent-compute__name">
-                                        {words.deleteTitle}
                                     </span>
                                     <span className="happy-agent-compute__meta" data-wrap="">
-                                        {words.deleteHint}
+                                        {accessText(machine)}
                                     </span>
-                                </span>
-                                <Button
-                                    disabled={props.saving}
-                                    onClick={props.onDelete}
-                                    size="small"
-                                    variant="danger"
-                                >
-                                    {words.deleteEllipsis}
-                                </Button>
-                            </Box>
-                        </>
-                    ) : null}
-                </Box>
+                                    <span className="happy-agent-compute__meta" data-wrap="">
+                                        {machine.detail}
+                                    </span>
+                                    {machine.versions ? (
+                                        <span className="happy-agent-compute__meta" data-wrap="">
+                                            {machine.versions}
+                                        </span>
+                                    ) : null}
+                                </Box>
+                                {machine.boundary ? (
+                                    <Banner
+                                        tone="warning"
+                                        title={
+                                            machine.boundary.unrestricted
+                                                ? words.noSandbox
+                                                : words.restricted
+                                        }
+                                    >
+                                        {boundaryText(machine.boundary)}
+                                    </Banner>
+                                ) : null}
+                                {machine.manageable ? (
+                                    <>
+                                        <TextField
+                                            disabled={props.saving}
+                                            fullWidth
+                                            label={t().common.word.name}
+                                            onSubmit={props.onSave}
+                                            onValueChange={props.onNameChange}
+                                            value={props.draft.name}
+                                        />
+                                        <TextField
+                                            disabled={props.saving}
+                                            fullWidth
+                                            hint={words.descriptionHint}
+                                            label={t().common.word.description}
+                                            multiline
+                                            onValueChange={props.onDescriptionChange}
+                                            rows={3}
+                                            value={props.draft.description}
+                                        />
+                                        <Box className="happy-agent-compute__danger">
+                                            <span className="happy-agent-compute__text">
+                                                <span className="happy-agent-compute__name">
+                                                    {words.deleteTitle}
+                                                </span>
+                                                <span
+                                                    className="happy-agent-compute__meta"
+                                                    data-wrap=""
+                                                >
+                                                    {words.deleteHint}
+                                                </span>
+                                            </span>
+                                            <Button
+                                                disabled={props.saving}
+                                                onClick={props.onDelete}
+                                                size="small"
+                                                variant="danger"
+                                            >
+                                                {words.deleteEllipsis}
+                                            </Button>
+                                        </Box>
+                                    </>
+                                ) : null}
+                            </>
+                        ) : section === "agents" ? (
+                            <>
+                                <Box className="happy-agent-compute__agents">
+                                    <span className="happy-agent-compute__heading">
+                                        {machine.concurrency === 0
+                                            ? words.agentsHeadingUnlimited({
+                                                  agents: String(machine.agentCount),
+                                              })
+                                            : words.agentsHeading({
+                                                  agents: String(machine.agentCount),
+                                                  limit: String(machine.concurrency),
+                                              })}
+                                    </span>
+                                    <Box
+                                        className="happy-agent-compute__list"
+                                        data-happy-desktop-ui="compute-machine-agents"
+                                    >
+                                        {props.agents.length === 0 ? (
+                                            <Box className="happy-agent-compute__none">
+                                                {words.noAgents}
+                                            </Box>
+                                        ) : (
+                                            props.agents.map((agent) => (
+                                                <Box
+                                                    className="happy-agent-compute__agent"
+                                                    data-happy-desktop-ui="compute-machine-agent"
+                                                    key={agent.id}
+                                                >
+                                                    <span className="happy-agent-compute__name">
+                                                        {agent.title}
+                                                    </span>
+                                                    {machine.manageable ? (
+                                                        <Button
+                                                            loading={agent.removing}
+                                                            onClick={() =>
+                                                                props.onAgentRemove(agent.id)
+                                                            }
+                                                            size="small"
+                                                            variant="ghost"
+                                                        >
+                                                            {t().common.action.remove}
+                                                        </Button>
+                                                    ) : null}
+                                                </Box>
+                                            ))
+                                        )}
+                                    </Box>
+                                </Box>
+                                {machine.manageable ? (
+                                    <HappyAgentComputeConcurrency
+                                        concurrency={props.draft.concurrency}
+                                        disabled={props.saving}
+                                        limited={props.draft.limited}
+                                        maxConcurrency={props.maxConcurrency}
+                                        onConcurrencyChange={props.onConcurrencyChange}
+                                        onLimitedChange={props.onLimitedChange}
+                                        onSubmit={props.onSave}
+                                    />
+                                ) : null}
+                            </>
+                        ) : (
+                            <HappyAgentPolicySection policies={policies} />
+                        )}
+                    </Box>
+                </ModalSections>
             </Modal>
         </ModalOverlay>
     );

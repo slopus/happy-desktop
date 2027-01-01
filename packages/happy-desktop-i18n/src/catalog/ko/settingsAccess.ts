@@ -545,6 +545,8 @@ export default translation<"ko", typeof en>()({
         editPolicy: "정책 편집",
     },
     tunnels: {
+        machine: "머신",
+        routeCount: plural({ other: "라우트 {count}개" }),
         status: select("status", { online: "온라인", offline: "오프라인" }),
         introduction:
             "터널은 다른 네트워크 안에서 실행되며 이 서버로 연결하는 작은 프로그램 happy-tunnel이에요. 터널에 라우트를 원하는 만큼 추가하세요. 라우트마다 에이전트가 해당 네트워크의 HTTP 서비스에 고유한 이름으로 접근할 수 있어요.",
@@ -583,7 +585,6 @@ export default translation<"ko", typeof en>()({
         noJoinCommand: "참여 명령어 없음",
         nameHint: "선택 사항이에요. 없으면 터널 이름이 머신 이름으로 정해져요.",
         namePlaceholder: "사무실 네트워크",
-        renameTitle: "터널 이름 바꾸기",
         notSaved: "저장 안 됨",
         notRemoved: "제거 안 됨",
         revokeTunnel: "터널 해지",
@@ -610,6 +611,14 @@ export default translation<"ko", typeof en>()({
         ownerMe: "나만",
         ownerTeamHint:
             "서버의 모든 사람이 볼 수 있어요. 에이전트는 권한을 부여받아야만 쓸 수 있어요.",
+    },
+    dialogSections: {
+        label: "섹션",
+        general: "일반",
+        access: "접근",
+        configuration: "구성",
+        agents: "에이전트",
+        routes: "라우트",
     },
     repositories: {
         unavailable: "저장소를 불러올 수 없음",
@@ -649,9 +658,6 @@ export default translation<"ko", typeof en>()({
         nameHint: "사람과 에이전트가 이 저장소를 부르는 이름이에요. 나중에 바꿀 수 있어요.",
         serverCredential: "서버 Git 자격 증명",
         nothingChanged: "변경 사항 없음",
-        sectionsLabel: "저장소 설정",
-        sectionGeneral: "일반",
-        sectionAccess: "접근",
         address: "주소",
         copyUrl: "URL 복사",
         defaultBranch: "기본 브랜치",

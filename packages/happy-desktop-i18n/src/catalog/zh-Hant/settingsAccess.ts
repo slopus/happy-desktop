@@ -526,6 +526,8 @@ export default translation<"zh-Hant", typeof en>()({
         editPolicy: "編輯原則",
     },
     tunnels: {
+        machine: "機器",
+        routeCount: plural({ other: "{count} 條路由" }),
         status: select("status", { online: "線上", offline: "離線" }),
         introduction:
             "通道是一個小程式 happy-tunnel，在另一個網路中執行，並主動連線到此伺服器。你可以為通道新增任意數量的路由：每條路由都讓代理程式能以其專屬名稱存取該網路中的一個 HTTP 服務。",
@@ -563,7 +565,6 @@ export default translation<"zh-Hant", typeof en>()({
         noJoinCommand: "沒有加入指令",
         nameHint: "可選。若不填寫，通道將以其所在機器命名。",
         namePlaceholder: "辦公室網路",
-        renameTitle: "重新命名通道",
         notSaved: "未儲存",
         notRemoved: "未移除",
         revokeTunnel: "撤銷通道",
@@ -587,6 +588,14 @@ export default translation<"zh-Hant", typeof en>()({
         ownerTeam: "伺服器",
         ownerMe: "僅我",
         ownerTeamHint: "伺服器上的所有人都可以看到。代理程式只能透過授權使用。",
+    },
+    dialogSections: {
+        label: "區段",
+        general: "一般",
+        access: "存取",
+        configuration: "設定",
+        agents: "代理程式",
+        routes: "路由",
     },
     repositories: {
         unavailable: "存放庫不可用",
@@ -625,9 +634,6 @@ export default translation<"zh-Hant", typeof en>()({
         nameHint: "人員和代理程式對它的稱呼。之後可以更改。",
         serverCredential: "伺服器 Git 憑證",
         nothingChanged: "沒有更改",
-        sectionsLabel: "存放庫設定",
-        sectionGeneral: "一般",
-        sectionAccess: "存取",
         address: "位址",
         copyUrl: "複製 URL",
         defaultBranch: "預設分支",

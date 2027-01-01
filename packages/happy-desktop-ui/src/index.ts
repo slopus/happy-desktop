@@ -1903,6 +1903,7 @@ export {
     type HappyAgentComputeMachineAgentRow,
     type HappyAgentComputeMachineDeleteDialogProps,
     type HappyAgentComputeMachineDialogProps,
+    type HappyAgentComputeMachineSectionId,
     type HappyAgentComputeMachineEditDraft,
     type HappyAgentComputeMachineRow,
     type HappyAgentComputeMachineRowStatus,
@@ -1923,14 +1924,14 @@ export {
 export {
     HappyAgentTunnelAddDialog,
     HappyAgentTunnelRemoveDialog,
-    HappyAgentTunnelRenameDialog,
     HappyAgentTunnelRouteAddDialog,
     HappyAgentTunnelRouteRemoveDialog,
     HappyAgentTunnelsSettings,
     type HappyAgentTunnelAddDialogProps,
     type HappyAgentTunnelAddStage,
     type HappyAgentTunnelConfirmDialogProps,
-    type HappyAgentTunnelRenameDialogProps,
+    type HappyAgentTunnelRenameView,
+    type HappyAgentTunnelSectionId,
     type HappyAgentTunnelRouteAddDialogProps,
     type HappyAgentTunnelRouteDraftView,
     type HappyAgentTunnelRouteRow,
@@ -2048,6 +2049,7 @@ export {
     type HappyAgentClusterSecretOwnerMove,
     type HappyAgentClusterSecretDeleteDialogProps,
     type HappyAgentClusterSecretEditDialogProps,
+    type HappyAgentClusterSecretSectionId,
 } from "./pages/settings/HappyAgentClusterSecretDialogs";
 export {
     HappyAgentClusterSecretCodePanel,

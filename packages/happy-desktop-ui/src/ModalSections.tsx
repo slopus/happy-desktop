@@ -8,6 +8,8 @@ export type ModalSection = {
     readonly icon: IconName;
     /** Something in this section needs the reader; says what, and marks its row. */
     readonly attention?: string;
+    /** It holds changes not saved yet; says so, and marks its row with a dot. */
+    readonly changed?: string;
 };
 
 export type ModalSectionsProps = {
@@ -42,6 +44,14 @@ export function ModalSections(props: ModalSectionsProps) {
                     >
                         <Icon name={section.icon} size={16} />
                         <span className="happy-modal-sections__item-label">{section.label}</span>
+                        {section.changed === undefined || section.attention !== undefined ? null : (
+                            <span
+                                aria-label={section.changed}
+                                className="happy-modal-sections__changed"
+                                role="img"
+                                title={section.changed}
+                            />
+                        )}
                         {section.attention === undefined ? null : (
                             <span
                                 aria-label={section.attention}

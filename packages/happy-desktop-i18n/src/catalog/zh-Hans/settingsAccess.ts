@@ -526,6 +526,8 @@ export default translation<"zh-Hans", typeof en>()({
         editPolicy: "编辑策略",
     },
     tunnels: {
+        machine: "机器",
+        routeCount: plural({ other: "{count} 条路由" }),
         status: select("status", { online: "在线", offline: "离线" }),
         introduction:
             "隧道是一个小程序 happy-tunnel，运行在另一个网络中，并主动连接到此服务器。你可以为隧道添加任意数量的路由：每条路由都让智能体能以其专属名称访问该网络中的一个 HTTP 服务。",
@@ -563,7 +565,6 @@ export default translation<"zh-Hans", typeof en>()({
         noJoinCommand: "没有加入命令",
         nameHint: "可选。若不填写，隧道将以其所在机器命名。",
         namePlaceholder: "办公室网络",
-        renameTitle: "重命名隧道",
         notSaved: "未保存",
         notRemoved: "未移除",
         revokeTunnel: "吊销隧道",
@@ -587,6 +588,14 @@ export default translation<"zh-Hans", typeof en>()({
         ownerTeam: "服务器",
         ownerMe: "仅我",
         ownerTeamHint: "服务器上的所有人都可以看到。智能体只能通过授权使用。",
+    },
+    dialogSections: {
+        label: "分区",
+        general: "通用",
+        access: "访问",
+        configuration: "配置",
+        agents: "智能体",
+        routes: "路由",
     },
     repositories: {
         unavailable: "仓库不可用",
@@ -624,9 +633,6 @@ export default translation<"zh-Hans", typeof en>()({
         nameHint: "人员和智能体对它的称呼。之后可以更改。",
         serverCredential: "服务器 Git 凭据",
         nothingChanged: "没有更改",
-        sectionsLabel: "仓库设置",
-        sectionGeneral: "通用",
-        sectionAccess: "访问",
         address: "地址",
         copyUrl: "复制 URL",
         defaultBranch: "默认分支",

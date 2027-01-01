@@ -184,6 +184,7 @@ it("asks for the key again before changing how codes are made", async () => {
     const saved: HappyAgentClusterSecretUpdateInput[] = [];
     const view = editOpen(saved);
     await view.ready();
+    await page.getByRole("button", { name: "Configuration" }).click();
     await page.getByRole("combobox", { name: "Seconds per code" }).selectOptions("60");
     await page.getByRole("button", { name: "Save" }).click();
     await expect.element(page.getByText("Paste the setup key or the setup link.")).toBeVisible();

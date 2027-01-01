@@ -589,6 +589,8 @@ export default translation<"es", typeof en>()({
         editPolicy: "Editar política",
     },
     tunnels: {
+        machine: "Máquina",
+        routeCount: plural({ one: "{count} ruta", many: "{count} rutas", other: "{count} rutas" }),
         status: select("status", { online: "En línea", offline: "Sin conexión" }),
         introduction:
             "Un túnel es un pequeño programa, happy-tunnel, que se ejecuta dentro de otra red y se conecta a este servidor. Añade a un túnel tantas rutas como necesites: cada una permite a los agentes llegar a un servicio HTTP de esa red por su propio nombre.",
@@ -627,7 +629,6 @@ export default translation<"es", typeof en>()({
         noJoinCommand: "Sin comando de unión",
         nameHint: "Opcional. Sin nombre, el túnel toma el de su máquina.",
         namePlaceholder: "Red de la oficina",
-        renameTitle: "Renombrar túnel",
         notSaved: "No guardado",
         notRemoved: "No quitado",
         revokeTunnel: "Revocar túnel",
@@ -654,6 +655,14 @@ export default translation<"es", typeof en>()({
         ownerMe: "Solo yo",
         ownerTeamHint:
             "Todas las personas del servidor pueden verlo. Los agentes solo lo usan mediante una concesión.",
+    },
+    dialogSections: {
+        label: "Secciones",
+        general: "General",
+        access: "Acceso",
+        configuration: "Configuración",
+        agents: "Agentes",
+        routes: "Rutas",
     },
     repositories: {
         unavailable: "Repositorios no disponibles",
@@ -694,9 +703,6 @@ export default translation<"es", typeof en>()({
         nameHint: "Cómo se refieren a él las personas y los agentes. Puedes cambiarlo más tarde.",
         serverCredential: "Una credencial de git del servidor",
         nothingChanged: "No ha cambiado nada",
-        sectionsLabel: "Ajustes del repositorio",
-        sectionGeneral: "General",
-        sectionAccess: "Acceso",
         address: "Dirección",
         copyUrl: "Copiar URL",
         defaultBranch: "Rama predeterminada",
