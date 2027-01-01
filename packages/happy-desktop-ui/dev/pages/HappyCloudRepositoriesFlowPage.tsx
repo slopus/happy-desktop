@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import {
     agentAuthor,
     happyAgentOwnerAuthor,
+    type HappyAgentPolicy,
     type ComposerSnapshot,
     type ConversationAuthor,
     type ConversationEntry,
@@ -18,6 +19,7 @@ import {
     HappyAgentRepositoryDialog,
     HappyAgentActivityPanel,
     HappyAgentSettingsShell,
+    type HappyAgentPolicyNotice,
     type HappyAgentRepositoryCheck,
     type HappyAgentRepositoryDialogProps,
     type HappyAgentRepositoryPlugin,
@@ -208,6 +210,39 @@ const managed: HappyAgentRepositoryDialogProps = {
     credentialId: HAPPY_AGENT_REPOSITORY_CREDENTIAL_NONE,
     credentials: [],
     plugin: githubApp,
+};
+
+function policy(id: string, description: string, document: string): HappyAgentPolicy {
+    return {
+        id,
+        category: "repository",
+        description,
+        mode: "allow",
+        document,
+        enabled: true,
+        ignoredReason: null,
+        version: "1",
+        createdBy: null,
+        updatedBy: null,
+        createdAt: 0,
+        updatedAt: 0,
+    };
+}
+
+const policyNotice: HappyAgentPolicyNotice = {
+    actions: [],
+    policies: [
+        policy(
+            "default",
+            "Default: everyone sees, reads and pushes to every repository.",
+            '{ "mode": "allow", "targets": { "all": true } }',
+        ),
+        policy(
+            "bot",
+            "Cluster bot may use the happy, happy-cluster and happy-desktop repositories.",
+            '{ "mode": "allow", "targets": { "names": ["happy", "happy-cluster"] } }',
+        ),
+    ],
 };
 
 const checkouts: readonly {
@@ -515,7 +550,7 @@ export function HappyCloudRepositoriesFlowPage() {
                 />
             </Screen>
             <Screen
-                detail="one repository: rename, default branch, credential, check access"
+                detail="one repository, on General: rename, address, default branch, deleting it"
                 number="07"
                 screen="07-detail"
             >
@@ -569,7 +604,7 @@ export function HappyCloudRepositoriesFlowPage() {
                 screen="12-plugin-managed"
             >
                 <List manage />
-                <HappyAgentRepositoryDialog {...managed} />
+                <HappyAgentRepositoryDialog {...managed} defaultSection="access" />
             </Screen>
             <Screen
                 detail="added by the GitHub plugin, whose credential is gone: no method or account, and no second refusal box"
@@ -579,6 +614,7 @@ export function HappyCloudRepositoriesFlowPage() {
                 <List manage />
                 <HappyAgentRepositoryDialog
                     {...managed}
+                    defaultSection="access"
                     check={{
                         state: "failed",
                         title: "Can't reach it",
@@ -602,6 +638,7 @@ export function HappyCloudRepositoriesFlowPage() {
                 <List manage={false} />
                 <HappyAgentRepositoryDialog
                     {...managed}
+                    defaultSection="access"
                     check={{ state: "unchecked" }}
                     checkAllowed
                     manage={false}
@@ -633,6 +670,7 @@ export function HappyCloudRepositoriesFlowPage() {
                 <List manage />
                 <HappyAgentRepositoryDialog
                     {...managed}
+                    defaultSection="access"
                     check={{
                         state: "failed",
                         title: "Can't reach it",
@@ -641,6 +679,39 @@ export function HappyCloudRepositoriesFlowPage() {
                     name="docs"
                     plugin={{ ...githubApp, status: "suspended", account: "acme" }}
                     url="https://github.com/acme/docs.git"
+                />
+            </Screen>
+            <Screen
+                detail="on Access: the credential, and checking it"
+                number="20"
+                screen="20-detail-access"
+            >
+                <List manage />
+                <HappyAgentRepositoryDialog {...detail} defaultSection="access" />
+            </Screen>
+            <Screen
+                detail="on Policies: the ones covering it"
+                number="21"
+                screen="21-detail-policies"
+            >
+                <List manage />
+                <HappyAgentRepositoryDialog
+                    {...managed}
+                    defaultSection="policies"
+                    policy={policyNotice}
+                />
+            </Screen>
+            <Screen
+                detail="where the picker edits its icon and name; access failed"
+                number="22"
+                screen="22-detail-icon"
+            >
+                <List manage />
+                <HappyAgentRepositoryDialog
+                    {...detail}
+                    check={{ state: "failed", title: "Can't reach it", message: "Refused." }}
+                    icon={{ face: { placeholderSeed: "rig" }, onEdit: noop }}
+                    policy={policyNotice}
                 />
             </Screen>
             <FullScreenSpecimen

@@ -138,28 +138,28 @@ should make declared dimensions easy to inspect.
 
 Current reference dimensions are:
 
-| Element                   | Reference dimension             |
-| ------------------------- | ------------------------------- |
-| Design reference window   | 1280 × 800 px                   |
-| Electron minimum window   | 760 × 670 px                    |
-| App title/navigation row  | 56 px high                      |
-| Feature rail              | 64 px wide                      |
-| Standard sidebar          | `clamp(250px, 30vw, 360px)`     |
-| Inspector sidebar         | `clamp(250px, 30vw, 360px)`     |
-| Main content shell inset  | none; flat shared surfaces      |
-| Main content shell radius | 0 px; panels meet on hairlines  |
-| Content column            | 960 px, centred; 16 px gutter   |
-| Surface header row        | 56 px high                      |
-| Section toolbar           | 48 px high                      |
-| Small button              | 28 px high                      |
-| Medium button             | 36 px high                      |
-| Large button              | 44 px high                      |
-| Modal dialog widths       | 360 / 480 / 640 (small/med/lg)  |
-| Modal frame (height cap)  | 280 / 560 / 720 (small/med/lg)  |
-| Modal fixed frames        | 640 × 720 sheet, 960 × 800 wide |
-| Modal overlay gutter      | 24 px safe-area around the card |
-| Blueprint toolbar         | 42 px high                      |
-| Blueprint specimen grid   | 16 px minor / 80 px major       |
+| Element                   | Reference dimension                                 |
+| ------------------------- | --------------------------------------------------- |
+| Design reference window   | 1280 × 800 px                                       |
+| Electron minimum window   | 760 × 670 px                                        |
+| App title/navigation row  | 56 px high                                          |
+| Feature rail              | 64 px wide                                          |
+| Standard sidebar          | `clamp(250px, 30vw, 360px)`                         |
+| Inspector sidebar         | `clamp(250px, 30vw, 360px)`                         |
+| Main content shell inset  | none; flat shared surfaces                          |
+| Main content shell radius | 0 px; panels meet on hairlines                      |
+| Content column            | 960 px, centred; 16 px gutter                       |
+| Surface header row        | 56 px high                                          |
+| Section toolbar           | 48 px high                                          |
+| Small button              | 28 px high                                          |
+| Medium button             | 36 px high                                          |
+| Large button              | 44 px high                                          |
+| Modal dialog widths       | 360 / 480 / 640 (small/med/lg)                      |
+| Modal frame (height cap)  | 280 / 560 / 720 (small/med/lg)                      |
+| Modal fixed frames        | 640 × 720 sheet, 800 × 600 sections, 960 × 800 wide |
+| Modal overlay gutter      | 24 px safe-area around the card                     |
+| Blueprint toolbar         | 42 px high                                          |
+| Blueprint specimen grid   | 16 px minor / 80 px major                           |
 
 The **surface header row** is the 56 px context strip at the top of a main
 surface or a side panel: `PanelHeader`, `InfoPanel`, and `ThreadPanel` all use
@@ -265,9 +265,10 @@ card. It is told from the page by its scrim, hairline, and shadow, never by a
 tone of its own. It uses one of three widths and one of three sanctioned
 placements. The `Modal` card is `small` (360), `medium` (480), or `large` (640):
 confirmations and pickers are `small`, forms are `medium`, and content-heavy
-detail is `large`. Two more sizes are fixed frames, clamped to the window with
+detail is `large`. Three more sizes are fixed frames, clamped to the window with
 the same gutter, whose body alone scrolls: `sheet` (640 × 720), for content that
-changes a lot while it is open, and `wide` (960 × 800, the content column's
+changes a lot while it is open, `sections` (800 × 600), for the settings of one
+thing split into sections by `ModalSections`, such as a repository's, and `wide` (960 × 800, the content column's
 width), for a whole page of work opened over the page it belongs to and left
 again, such as a quest over the list of quests. `wide` is not a roomier dialog:
 a form, a picker, or a confirmation never takes it. It never sets its own position, scrim, or stacking — it is

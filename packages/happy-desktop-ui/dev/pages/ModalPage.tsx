@@ -1,5 +1,6 @@
 import { Button } from "../../src/Button";
 import { Modal } from "../../src/Modal";
+import { ModalSections } from "../../src/ModalSections";
 import { ComponentPage, DimensionRule, Specimen } from "../kit";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
@@ -85,6 +86,41 @@ export function ModalPage() {
                             it before the January launch.
                         </Modal>
                     </div>
+                </Specimen>
+            </div>
+
+            <div className="specimen-grid">
+                <Specimen
+                    detail="800 × 600 — ModalSections: one thing's settings, the open section beside the list"
+                    label="Sections"
+                    number="M-10"
+                    stage="app"
+                >
+                    <Modal
+                        fill
+                        icon="settings"
+                        onClose={() => {}}
+                        size="sections"
+                        title="Channel settings"
+                    >
+                        <ModalSections
+                            activeSectionId="general"
+                            label="Channel settings"
+                            onSectionSelect={() => {}}
+                            sections={[
+                                { id: "general", label: "General", icon: "settings" },
+                                { id: "notifications", label: "Notifications", icon: "bell" },
+                                {
+                                    id: "access",
+                                    label: "Access",
+                                    icon: "lock",
+                                    attention: "Access failed",
+                                },
+                            ]}
+                        >
+                            The open section scrolls; the list and the header stay.
+                        </ModalSections>
+                    </Modal>
                 </Specimen>
             </div>
 

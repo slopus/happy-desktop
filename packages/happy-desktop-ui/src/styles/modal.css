@@ -66,6 +66,13 @@
     height: min(720px, calc(100vh - 48px));
 }
 
+/* The same kind of frame for settings split into sections (`ModalSections`).
+   It keeps a dialog's own header insets. */
+.happy-modal__dialog[data-size="sections"] {
+    width: min(800px, calc(100vw - 48px));
+    height: min(600px, calc(100vh - 48px));
+}
+
 /* The same kind of frame for a page of work: as wide as the reading column. */
 .happy-modal__dialog[data-size="wide"] {
     width: min(960px, calc(100vw - 48px));
@@ -74,7 +81,7 @@
 
 .happy-modal-overlay
     > .happy-modal
-    > .happy-modal__dialog:is([data-size="sheet"], [data-size="wide"]) {
+    > .happy-modal__dialog:is([data-size="sheet"], [data-size="sections"], [data-size="wide"]) {
     max-height: none;
 }
 
