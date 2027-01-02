@@ -313,6 +313,12 @@ export type SidebarItem = {
      */
     unreadMentioned?: boolean;
     /**
+     * The row shows one of its marks at a time: a question for the reader, else
+     * a mention of them, else work, else that something is new. An unread row
+     * keeps its heavier name whichever mark it shows.
+     */
+    singleMark?: boolean;
+    /**
      * The reader silenced this row's news. An unread row keeps its heavier,
      * darker name, so it still reads as unread where it stands, but draws no
      * dot: the dot is what calls from across the window, and a muted row has
@@ -2499,6 +2505,22 @@ function sidebarCardControl(target: EventTarget, card: HTMLElement): boolean {
     return control !== null && control !== card && card.contains(control);
 }
 
+/** The row with the one mark it may show, where it shows one (`singleMark`), and whether that leaves its dot. */
+export function sidebarItemMarked(item: SidebarItem): {
+    readonly item: SidebarItem;
+    readonly dot: boolean;
+} {
+    if (item.singleMark !== true) return { item, dot: true };
+    const { status, badge, attention, ...bare } = item;
+    if (status === "awaitingInput") return { item: { ...bare, status }, dot: false };
+    if (attention !== undefined) return { item: { ...bare, attention }, dot: false };
+    if (badge !== undefined && badge > 0) return { item: { ...bare, badge }, dot: false };
+    if (item.unread === true && item.unreadMentioned === true) return { item: bare, dot: true };
+    if (status === "working" || status === "waiting")
+        return { item: { ...bare, status }, dot: false };
+    return { item: bare, dot: true };
+}
+
 function SidebarRow({
     nodeRef,
     ...props
@@ -2563,7 +2585,8 @@ function SidebarRow({
     /** Half of a `split` row, which is the row the list knows. */
     half?: boolean;
 }) {
-    const item = () => props.item;
+    const marked = sidebarItemMarked(props.item);
+    const item = () => marked.item;
     const renameFinished = useRef(false);
     const renameRestoreFocus = useRef(false);
     // Stable ref identity keeps store renders from selecting the draft again.
@@ -2597,7 +2620,7 @@ function SidebarRow({
      * with a count badge already says it there.
      */
     const unreadMark = (): "mentioned" | "unread" | undefined =>
-        !unread() || item().muted === true || mentioned()
+        !unread() || item().muted === true || mentioned() || !marked.dot
             ? undefined
             : item().unreadMentioned === true
               ? "mentioned"

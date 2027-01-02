@@ -2345,6 +2345,7 @@ function taskSidebarItem(
                   },
               }),
         // A project is one row for all the agents in it, and works when the reader's own does.
+        ...(project ? { singleMark: true } : {}),
         ...sidebarActivity(
             project
                 ? happyAgentTeamProjectActivity(task, viewerUserId)
