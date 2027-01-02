@@ -2072,6 +2072,7 @@ export {
     type HappyAgentClusterSecretEditDialogProps,
     type HappyAgentClusterSecretSectionId,
 } from "./pages/settings/HappyAgentClusterSecretDialogs";
+export { HappyAgentClusterOidcTrustPanel } from "./pages/settings/HappyAgentClusterOidcTrustPanel";
 export {
     HappyAgentClusterSecretCodePanel,
     type HappyAgentClusterSecretCode,

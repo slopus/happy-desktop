@@ -54,6 +54,7 @@ export type IconName =
     | "arrow-right"
     | "arrow-up"
     | "shield"
+    | "identity"
     | "lock"
     | "eye"
     | "eye-off"
@@ -305,6 +306,8 @@ const glyphs: Record<IconName, IconGlyph> = {
     // A shield with a checkmark on it: it says a thing is safe, not that a thing
     // went wrong. Nothing that failed may wear it.
     shield: { set: "ionicons", name: "shield-checkmark-outline" },
+    // A card with a face on it: who an agent is to an outside service.
+    identity: { set: "ionicons", name: "id-card-outline" },
     lock: { set: "ionicons", name: "lock-closed-outline" },
     eye: { set: "ionicons", name: "eye-outline" },
     "eye-off": { set: "ionicons", name: "eye-off-outline" },

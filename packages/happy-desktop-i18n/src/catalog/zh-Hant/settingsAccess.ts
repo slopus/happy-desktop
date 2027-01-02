@@ -42,6 +42,8 @@ export default translation<"zh-Hant", typeof en>()({
         andMore: plural({ other: "{names}等 {count} 項" }),
     },
     secretField: {
+        audiences: "受眾",
+        subject: "主體",
         name: "名稱",
         description: "描述",
         usedBy: "使用方",
@@ -71,6 +73,9 @@ export default translation<"zh-Hant", typeof en>()({
         port: "連接埠 {port}",
     },
     secretType: {
+        oidc: "OIDC 身分",
+        oidcDescription:
+            "無需儲存金鑰，即可讓代理程式登入 AWS、Google Cloud、Azure 或 Vault。代理程式在需要時取得有效期 5 分鐘的權杖。",
         endpoint: "端點",
         endpointDescription:
             "網路 Proxy 在代理程式向你所選主機發出的請求中新增的標頭。代理程式呼叫 API 時看不到其值。",
@@ -103,6 +108,9 @@ export default translation<"zh-Hant", typeof en>()({
         totpSettings: "{digits} 位，每 {period} 秒",
     },
     secretErrors: {
+        audienceEmpty: "請輸入受眾。",
+        audienceInvalid: "請使用最多 {max} 個字母、數字和符號，不含空格。",
+        audiencesMax: "最多使用 {max} 個受眾。",
         totpKeyEmpty: "請貼上設定金鑰或設定連結。",
         totpLinkKind: "Happy 僅產生基於時間的驗證碼。此連結屬於其他類型。",
         totpLinkUnreadable: "無法讀取此連結。請從網站重新複製。",
@@ -130,6 +138,16 @@ export default translation<"zh-Hant", typeof en>()({
         serverEmpty: "請輸入伺服器。",
         usernameEmpty: "請輸入使用者名稱。",
         operationsEmpty: "請至少選擇一項操作。",
+    },
+    secretOidc: {
+        title: "信任規則",
+        note: "將這些值加入雲端服務的信任規則。請完整且精確地比對整個主體，不要使用萬用字元。",
+        noIssuerTitle: "目前沒有簽發方",
+        noIssuerBody:
+            "代理程式目前無法使用此身分。伺服器名稱可能不能用於網址，伺服器所有者可以更改它。",
+        copyIssuer: "複製簽發方",
+        copySubject: "複製主體",
+        anyAudience: "任何受眾",
     },
     secretCode: {
         title: "登入驗證碼",
@@ -334,10 +352,15 @@ export default translation<"zh-Hant", typeof en>()({
         viewOnly: "僅查看",
     },
     secretForm: {
+        limitAudiences: "限制受眾",
+        limitAudiencesHint: "代理程式可以取得面向任何受眾的權杖。",
+        audiencesHint: "每行一個。代理程式只能取得面向這些受眾的權杖。",
+        oidcNoValue: "無需儲存任何值。建立後會顯示信任規則。",
         ownerHintTeam: "整個團隊都可以使用。代理程式只能透過授權獲得。",
         ownerHintMe: "僅限你本人。只有你啟動的執行可以使用，其他人看不到。",
         valuesHidden: "值只傳送一次，你和其他任何人都無法讀回，也永遠不會顯示在此清單中。",
         newTitle: select("type", {
+            oidc: "新增 OIDC 身分",
             endpoint: "新增端點",
             git_credential: "新增 Git 憑證",
             ssh_key: "新增 SSH 金鑰",
@@ -345,6 +368,7 @@ export default translation<"zh-Hant", typeof en>()({
             totp: "新增 2FA 驗證碼",
         }),
         namePlaceholder: select("type", {
+            oidc: "AWS 部署",
             endpoint: "Stripe API",
             git_credential: "GitLab 部署權杖",
             ssh_key: "Bastion",
@@ -406,6 +430,13 @@ export default translation<"zh-Hant", typeof en>()({
         totpKey: "設定金鑰或連結",
     },
     secretEdit: {
+        moveToTeamOidcHint: "與整個團隊共享。",
+        moveToMeOidcHint: "設為僅你可用。只有你的執行可以使用。",
+        moveToTeamOidcBody:
+            "團隊中的所有人都可以使用，已獲授予的代理程式仍會保留。信任它的雲端服務會繼續信任它。",
+        makePersonalOidcBody:
+            "只有你能看到，只有你啟動的執行可以使用。已獲授予的代理程式仍會保留。信任它的雲端服務會繼續信任它。",
+        deleteOidcNote: "已簽發的權杖最多還能使用 5 分鐘。",
         notSaved: "未儲存",
         changedTitle: "開啟後已被更改",
         changedBody: "有人更改了此機密。儲存時會先向你顯示其更改。",

@@ -42,6 +42,8 @@ export default translation<"ko", typeof en>()({
         andMore: plural({ other: "{names} 외 {count}개" }),
     },
     secretField: {
+        audiences: "대상(Audience)",
+        subject: "주체(Subject)",
         name: "이름",
         description: "설명",
         usedBy: "사용처",
@@ -71,6 +73,9 @@ export default translation<"ko", typeof en>()({
         port: "포트 {port}",
     },
     secretType: {
+        oidc: "OIDC ID",
+        oidcDescription:
+            "저장된 키 없이 에이전트를 AWS, Google Cloud, Azure, Vault에 로그인시켜요. 에이전트가 필요할 때 5분 동안 유효한 토큰을 요청해요.",
         endpoint: "엔드포인트",
         endpointDescription:
             "네트워크 프록시가 에이전트의 요청 중 지정한 호스트로 가는 요청에 추가하는 헤더예요. 에이전트는 값을 보지 않고 API를 호출해요.",
@@ -103,6 +108,9 @@ export default translation<"ko", typeof en>()({
         totpSettings: "{digits}자리, {period}초마다",
     },
     secretErrors: {
+        audienceEmpty: "대상을 입력하세요.",
+        audienceInvalid: "공백 없이 문자, 숫자, 기호를 {max}자 이하로 입력하세요.",
+        audiencesMax: "대상을 {max}개 이하로 입력하세요.",
         totpKeyEmpty: "설정 키나 설정 링크를 붙여넣으세요.",
         totpLinkKind: "Happy는 시간 기반 코드만 만들어요. 이 링크는 다른 종류예요.",
         totpLinkUnreadable: "이 링크를 읽을 수 없어요. 사이트에서 다시 복사하세요.",
@@ -130,6 +138,16 @@ export default translation<"ko", typeof en>()({
         serverEmpty: "서버를 입력하세요.",
         usernameEmpty: "사용자 이름을 입력하세요.",
         operationsEmpty: "작업을 하나 이상 고르세요.",
+    },
+    secretOidc: {
+        title: "신뢰 규칙",
+        note: "클라우드의 신뢰 규칙에 이 값을 추가하세요. 주체는 와일드카드 없이 전체를 정확히 일치시키세요.",
+        noIssuerTitle: "지금은 발급자가 없어요",
+        noIssuerBody:
+            "지금은 에이전트가 이 ID를 쓸 수 없어요. 서버 이름을 웹 주소에 쓸 수 없어서일 수 있어요. 서버 소유자가 이름을 바꿀 수 있어요.",
+        copyIssuer: "발급자 복사",
+        copySubject: "주체 복사",
+        anyAudience: "모든 대상",
     },
     secretCode: {
         title: "로그인 코드",
@@ -342,12 +360,17 @@ export default translation<"ko", typeof en>()({
         viewOnly: "보기 전용",
     },
     secretForm: {
+        limitAudiences: "대상 제한",
+        limitAudiencesHint: "에이전트가 모든 대상의 토큰을 받을 수 있어요.",
+        audiencesHint: "한 줄에 하나씩 입력하세요. 에이전트는 이 대상의 토큰만 받아요.",
+        oidcNoValue: "저장할 값이 없어요. 만들고 나면 신뢰 규칙이 표시돼요.",
         ownerHintTeam: "팀 전체가 쓸 수 있어요. 에이전트는 권한을 부여받아야만 쓸 수 있어요.",
         ownerHintMe:
             "나만 쓸 수 있어요. 내가 시작한 실행만 사용할 수 있고 다른 사람은 볼 수 없어요.",
         valuesHidden:
             "값은 한 번만 전송되며 나를 포함해 누구도 다시 읽을 수 없어요. 이 목록에도 표시되지 않아요.",
         newTitle: select("type", {
+            oidc: "새 OIDC ID",
             endpoint: "새 엔드포인트",
             git_credential: "새 Git 자격 증명",
             ssh_key: "새 SSH 키",
@@ -355,6 +378,7 @@ export default translation<"ko", typeof en>()({
             totp: "새 2FA 코드",
         }),
         namePlaceholder: select("type", {
+            oidc: "AWS 배포",
             endpoint: "Stripe API",
             git_credential: "GitLab 배포 토큰",
             ssh_key: "Bastion",
@@ -419,6 +443,13 @@ export default translation<"ko", typeof en>()({
         totpKey: "설정 키 또는 링크",
     },
     secretEdit: {
+        moveToTeamOidcHint: "팀 전체와 공유해요.",
+        moveToMeOidcHint: "나만 쓰도록 바꿔요. 내 실행만 사용할 수 있어요.",
+        moveToTeamOidcBody:
+            "팀의 모든 사람이 쓸 수 있고, 이미 부여받은 에이전트도 계속 쓸 수 있어요. 이 ID를 신뢰하는 클라우드는 계속 신뢰해요.",
+        makePersonalOidcBody:
+            "나만 볼 수 있고 내가 시작한 실행만 쓸 수 있어요. 이미 부여받은 에이전트도 계속 쓸 수 있어요. 이 ID를 신뢰하는 클라우드는 계속 신뢰해요.",
+        deleteOidcNote: "이미 발급된 토큰은 최대 5분 동안 작동해요.",
         notSaved: "저장 안 됨",
         changedTitle: "연 뒤에 다른 사람이 변경함",
         changedBody: "누군가 이 시크릿을 변경했어요. 저장하면 먼저 그 변경 내용을 보여 줘요.",
