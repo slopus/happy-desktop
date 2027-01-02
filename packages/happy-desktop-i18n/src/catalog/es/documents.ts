@@ -12,15 +12,12 @@ export default translation<"es", typeof en>()({
     untitledQuest: "Misión sin título",
     untitledArtifact: "Artefacto sin título",
     artifactGone: "Puede que se haya eliminado o que ya no tengas acceso.",
-    titleLabel: "Título",
-    changePicture: "Cambiar imagen",
     viewOnly: "Solo lectura",
     unsaved: {
         message: "Tus últimos cambios no se guardaron. Puedes copiar lo que escribiste.",
         copy: "Copiar mi texto",
     },
     chat: {
-        title: "Agente",
         suggestions: "Sugerencias",
         document: {
             emptyWrite: "Pregunta sobre este documento o pide que lo cambien por ti.",

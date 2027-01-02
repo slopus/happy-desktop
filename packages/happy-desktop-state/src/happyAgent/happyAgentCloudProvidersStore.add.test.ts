@@ -252,9 +252,17 @@ it("moves to the other scope's default when the scope changes", async () => {
         to: "private",
         destination: { kind: "existing", connectionId: "private" },
     });
-    // Bedrock is kept for the team whatever was picked.
+    // Bedrock is kept for the team only, and picking it never moves a personal add there.
     store.addFlowSelect({ kind: "apiKey", vendor: "bedrock" });
     expect(store.get().add).toMatchObject({
+        flow: { kind: "apiKey", vendor: "openai" },
+        to: "private",
+        destination: { kind: "existing", connectionId: "private" },
+    });
+    store.addScopeUpdate("team");
+    store.addFlowSelect({ kind: "apiKey", vendor: "bedrock" });
+    expect(store.get().add).toMatchObject({
+        flow: { kind: "apiKey", vendor: "bedrock" },
         to: "team",
         destination: { kind: "existing", connectionId: "bedrock" },
     });
@@ -263,15 +271,20 @@ it("moves to the other scope's default when the scope changes", async () => {
     store[Symbol.dispose]();
 });
 
-it("offers only the ways this server and role can add", async () => {
+it("offers only the ways this server, role and scope can add", async () => {
     const store = await storeRead(apiCreate().api);
-    store.addOpen();
-    // No Claude sign-in or setup token here; Bedrock for those who manage the team's.
-    expect(happyAgentCloudProviderAddFlows(store.get())).toEqual([
+    // No Claude sign-in or setup token here; Bedrock only for the team's, for those who manage it.
+    const personal = [
         { kind: "chatgpt" },
         { kind: "apiKey", vendor: "openai" },
         { kind: "apiKey", vendor: "anthropic" },
         { kind: "apiKey", vendor: "grok" },
+    ];
+    store.addOpen({ to: "private" });
+    expect(happyAgentCloudProviderAddFlows(store.get())).toEqual(personal);
+    store.addOpen({ to: "team" });
+    expect(happyAgentCloudProviderAddFlows(store.get())).toEqual([
+        ...personal,
         { kind: "apiKey", vendor: "bedrock" },
     ]);
     store[Symbol.dispose]();

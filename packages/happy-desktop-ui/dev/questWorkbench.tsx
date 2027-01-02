@@ -13,6 +13,7 @@ import { QuestBoard } from "../src/pages/quests/QuestBoard";
 import { QuestChildren } from "../src/pages/quests/QuestChildren";
 import { QuestFeed, type QuestArtifactPick } from "../src/pages/quests/QuestFeed";
 import type { QuestEntityPick } from "../src/pages/quests/QuestFields";
+import type { QuestGrantPick } from "../src/pages/quests/QuestGrants";
 import { QuestFindList } from "../src/pages/quests/QuestFindList";
 import { QuestNodeModal, QuestTeamViewModal } from "../src/pages/quests/QuestNodeModal";
 import { QuestNodeView } from "../src/pages/quests/QuestNodeView";
@@ -158,17 +159,59 @@ function Document(props: { text: string }) {
     );
 }
 
+/** The tasks in the quest, and the subtasks of its agent, which are none of them. */
+function GrantAgentPicker(props: {
+    cluster: FakeQuestCluster;
+    questId: string;
+    pick: QuestGrantPick;
+}) {
+    const { cluster, pick, questId } = props;
+    const { agents, whole } = useQuestSnapshot(cluster.missions.grantAgents(questId));
+    const offers = (agents ?? []).filter(
+        ({ agentId, subtask }) => !pick.taken.includes(agentId) && (pick.subtasks || !subtask),
+    );
+    return (
+        <QuestFindList
+            items={offers.map(({ agentId, subtask, title }) => ({
+                id: agentId,
+                label: title,
+                icon: "agents",
+                ...(subtask ? { detail: "Subtask" } : {}),
+            }))}
+            label="Agents in this quest"
+            loading={!whole}
+            noneLabel="No other agent is in this quest."
+            onChoose={({ id, label }) => pick.onPick({ agentId: id, title: label })}
+            placeholder="Find an agent"
+        />
+    );
+}
+
 function Overview(props: { cluster: FakeQuestCluster; detail: QuestNodeDetail; open: Open }) {
     const { cluster, detail, open } = props;
     const { missions } = cluster;
     const { questId, id } = detail.node;
     const spend = missions.spend(questId);
     const snapshot = useQuestSnapshot(spend);
+    const grants = missions.grants(questId);
+    const granted = useQuestSnapshot(grants);
     return (
         <QuestOverview
             detail={detail}
             document={<Document key={id} text={id === "relaunch" ? DOCUMENT : ""} />}
             entityPicker={questEntityPickerFixture}
+            {...(detail.grants === null
+                ? {}
+                : {
+                      grants: {
+                          snapshot: granted,
+                          actions: grants,
+                          agentPicker: (pick: QuestGrantPick) => (
+                              <GrantAgentPicker cluster={cluster} pick={pick} questId={questId} />
+                          ),
+                          onNodeOpen: (node: QuestNodeName) => open({ questId, nodeId: node.id }),
+                      },
+                  })}
             host={questHostFixture}
             onChange={(change) => missions.node(id).nodeChange(change)}
             onNeedsOpen={() => open({ questId, nodeId: id, section: "board" })}
@@ -285,6 +328,7 @@ function Workflow(props: { cluster: FakeQuestCluster; detail: QuestNodeDetail })
             failure={node.workflowFailure}
             kind={detail.node.kind}
             onFailureDismiss={store.workflowFailureDismiss}
+            onFailureRetry={store.workflowRetry}
             onStart={store.workflowStart}
             onStop={store.workflowStop}
             teamPage={{ title: "How quests work here", onOpen: () => undefined }}
@@ -396,6 +440,7 @@ export function QuestModalSpecimen(props: {
             node={node}
             onClose={props.onClose}
             onFailureDismiss={store.failureDismiss}
+            onFailureRetry={store.failureRetry}
             onNodeOpen={(name: QuestNodeName) =>
                 open({ questId: entry.questId ?? "", nodeId: name.id })
             }

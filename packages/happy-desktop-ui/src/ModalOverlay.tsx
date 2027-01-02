@@ -303,7 +303,13 @@ function ModalOverlaySurface(props: ModalOverlayProps) {
                 // does on Escape. Claiming the event keeps the same press from
                 // reaching the window, which would close what is behind it too.
                 const close = local.onEscape ?? local.onDismiss;
-                if (!close || !commandShortcutMatches(event.nativeEvent, CLOSE_SHORTCUT)) return;
+                if (
+                    !close ||
+                    // A dialog opened from this one hangs beside it and took the press.
+                    event.defaultPrevented ||
+                    !commandShortcutMatches(event.nativeEvent, CLOSE_SHORTCUT)
+                )
+                    return;
                 event.preventDefault();
                 close();
             }}

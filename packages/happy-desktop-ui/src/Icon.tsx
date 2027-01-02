@@ -39,6 +39,7 @@ export type IconName =
     | "code"
     | "braces"
     | "image"
+    | "video"
     | "model"
     | "play"
     | "stop"
@@ -53,6 +54,7 @@ export type IconName =
     | "arrow-right"
     | "arrow-up"
     | "shield"
+    | "identity"
     | "lock"
     | "eye"
     | "eye-off"
@@ -89,6 +91,7 @@ export type IconName =
     | "archive"
     | "alert"
     | "bug"
+    | "megaphone"
     | "unlink"
     | "swap"
     | "plugin"
@@ -270,6 +273,7 @@ const glyphs: Record<IconName, IconGlyph> = {
     // purpose, so managing packages never wears the glyph of using one.
     package: { set: "ionicons", name: "cube-outline" },
     image: { set: "ionicons", name: "image-outline" },
+    video: { set: "ionicons", name: "videocam-outline" },
     // A 3D model: a solid seen from its corner, the thing the model viewer turns.
     model: { set: "ionicons", name: "cube-outline" },
     // A shared calendar, and the events in it.
@@ -302,6 +306,8 @@ const glyphs: Record<IconName, IconGlyph> = {
     // A shield with a checkmark on it: it says a thing is safe, not that a thing
     // went wrong. Nothing that failed may wear it.
     shield: { set: "ionicons", name: "shield-checkmark-outline" },
+    // A card with a face on it: who an agent is to an outside service.
+    identity: { set: "ionicons", name: "id-card-outline" },
     lock: { set: "ionicons", name: "lock-closed-outline" },
     eye: { set: "ionicons", name: "eye-outline" },
     "eye-off": { set: "ionicons", name: "eye-off-outline" },
@@ -398,6 +404,8 @@ const glyphs: Record<IconName, IconGlyph> = {
     alert: { set: "ionicons", name: "alert-circle-outline" },
     // Something wrong with Happy itself, being reported to the people who make it.
     bug: { set: "ionicons", name: "bug-outline" },
+    // A word to the people who make Happy: a bug, an idea, anything.
+    megaphone: { set: "octicons", name: "megaphone" },
     // The thing is still listed but what it pointed at is no longer there: a
     // checkout removed outside Happy, a link with nothing on the other end.
     unlink: { set: "ionicons", name: "unlink-outline" },

@@ -978,13 +978,29 @@ function runContinuesTurn(
 /**
  * A reply's rows with its first agent-owned row opening the author's group:
  * the agent's words, a step of its work, a question it asked, or a service
- * line about it. Every later row of the reply continues that group.
+ * line about it. Every later row of the reply continues that group. Once the
+ * turn settled, that row also says what it took.
  */
 function replyOpened(entries: readonly ConversationEntry[]): readonly ConversationEntry[] {
     const index = entries.findIndex(entryAgentOwned);
     if (index < 0) return entries;
     const opened = [...entries];
-    opened[index] = { ...entries[index]!, opensGroup: true };
+    const status = entries.find((entry) => entry.kind === "turnStatus");
+    opened[index] = {
+        ...entries[index]!,
+        opensGroup: true,
+        ...(status?.kind !== "turnStatus" || status.durationMs === undefined
+            ? {}
+            : {
+                  turnEnd: {
+                      durationMs: status.durationMs,
+                      ...(status.usedTokens === undefined ? {} : { usedTokens: status.usedTokens }),
+                      ...(status.finalContextTokens === undefined
+                          ? {}
+                          : { finalContextTokens: status.finalContextTokens }),
+                  },
+              }),
+    };
     return opened;
 }
 
@@ -1640,10 +1656,10 @@ function happyAgentConnectGroupProject(
         }
     }
     const finalAgent = finalAgentIndex < 0 ? undefined : entries[finalAgentIndex];
-    if (finalAgent?.kind === "message") {
+    if (finalAgent?.kind === "message" && finalAgent.message.text.trim().length > 0) {
         const status = entries[statusIndex];
-        if (status?.kind === "turnStatus" && finalAgent.message.text.trim().length > 0)
-            entries[statusIndex] = { ...status, copyText: finalAgent.message.text };
+        if (status?.kind === "turnStatus")
+            entries[statusIndex] = { ...status, answerId: finalAgent.message.id };
     }
 
     /*
@@ -1657,11 +1673,20 @@ function happyAgentConnectGroupProject(
      * the row is how the reader reaches it. A tool-only turn with no child keeps
      * its last real activity row instead of fabricating an empty agent reply.
      *
-     * And it hides the work, never what the agent said: every reply the turn
-     * wrote stays, in order, not only the last. The answer often builds on
-     * what was said along the way ("the scoped one above"), and the reader
-     * has to have seen that to follow it.
+     * Of what the agent wrote, only the last text stays: it is the answer, and
+     * what was said along the way folds with the steps it told about. Files
+     * the agent sent are results, and stay wherever they were sent.
      */
+    let answerIndex = finalAgentIndex;
+    for (; answerIndex >= 0; answerIndex -= 1) {
+        const entry = entries[answerIndex];
+        if (
+            entry?.kind === "message" &&
+            entry.message.sender?.kind === "agent" &&
+            entry.message.text.trim().length > 0
+        )
+            break;
+    }
     const firstDelegationIndex = entries.findIndex((entry) => entry.kind === "delegation");
     let lastActivityIndex = -1;
     if (finalAgentIndex < 0 && firstDelegationIndex < 0)
@@ -1698,8 +1723,8 @@ function happyAgentConnectGroupProject(
             entry.kind === "delegation" ||
             index === actualAnchorIndex ||
             (entry.kind === "message" && entry.message.sender?.kind !== "agent") ||
-            (entry.kind === "message" &&
-                (entry.message.text.trim().length > 0 || entry.message.attachments.length > 0)) ||
+            index === answerIndex ||
+            (entry.kind === "message" && entry.message.attachments.length > 0) ||
             // An answered question is the reader's own decision, so it stays with
             // their messages rather than folding away with the work it steered.
             entry.kind === "request" ||

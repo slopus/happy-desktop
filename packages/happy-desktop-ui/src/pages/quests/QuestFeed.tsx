@@ -8,6 +8,7 @@ import {
     questUpdateWithout,
     type QuestArtifactChoice,
     type QuestArtifactName,
+    type QuestAuthor,
     type QuestFeedItem,
     type QuestFeedSnapshot,
     type QuestFeedStore,
@@ -16,6 +17,7 @@ import {
     type QuestNodeName,
     type QuestSending,
     type QuestUpdateDraft,
+    type QuestWorker,
 } from "happy-desktop-state";
 import { t } from "happy-desktop-i18n";
 import { useId, useState, type ReactNode } from "react";
@@ -42,7 +44,7 @@ import {
     type QuestEntityPick,
 } from "./QuestFields";
 import { QuestPane } from "./QuestNodeView";
-import { questWorkerName, type QuestHost } from "./questPresentation";
+import { questAuthorName, questWorkerName, type QuestHost } from "./questPresentation";
 import { QuestSendingNotice } from "./QuestSendingNotice";
 import { QuestWriter } from "./QuestWriter";
 
@@ -443,11 +445,49 @@ function feedVerb(item: QuestFeedItem): string {
             return item.work?.action === "stopped" ? words.stopped : words.started;
         case "member":
             return item.member?.action === "left" ? words.left : words.joined;
+        case "grant":
+            return item.grant?.action === "given" ? words.grantGiven : words.grantEnded;
         case "update":
             return item.text.trim() === "" && item.changes.length > 0
                 ? words.updated
                 : words.posted;
     }
+}
+
+const grantAuthor = (agent: QuestWorker): QuestAuthor =>
+    agent.kind === "hidden"
+        ? { kind: "agent", id: "", hidden: true, userId: null, title: null }
+        : { kind: "agent", id: agent.agentId, hidden: false, userId: null, title: agent.title };
+
+/** Who gave a grant or took it back, or what ended it, and why it was given. */
+function GrantNotes(props: {
+    host: QuestHost;
+    item: QuestFeedItem;
+    grant: NonNullable<QuestFeedItem["grant"]>;
+}) {
+    const { grant, host, item } = props;
+    const { action, cause } = grant;
+    const words = t().quests;
+    const reason = grant.reason?.trim();
+    const name = questAuthorName(host, item.by);
+    const what =
+        action === "given"
+            ? words.grants.by({ name })
+            : action === "taken_back"
+              ? words.feed.grantTakenBackBy({ name })
+              : cause && words.feed.grantCause({ cause });
+    return (
+        <>
+            {what ? <p className="happy-quest-update__note">{what}</p> : null}
+            {reason ? (
+                <p className="happy-quest-update__note">
+                    {action === "given"
+                        ? words.feed.grantReason({ reason })
+                        : words.feed.grantReasonThen({ reason })}
+                </p>
+            ) : null}
+        </>
+    );
 }
 
 function QuestFeedRow(props: {
@@ -461,11 +501,13 @@ function QuestFeedRow(props: {
     const { postId, work } = item;
     // Work and joining are the agent's own doing, whoever wrote them down.
     const agent = item.work?.agent ?? item.member?.agent;
+    // Of a grant the news is the agent it is about; who did it is said under it.
+    const by = item.grant ? grantAuthor(item.grant.agent) : item.by;
     const elsewhere = item.node.id !== detail.node.id && item.kind !== "work";
     return (
         <li className="happy-quest-update" data-kind={item.kind}>
             <span className="happy-quest-update__face">
-                <QuestAuthorFace author={item.by} host={host} />
+                <QuestAuthorFace author={by} host={host} />
             </span>
             <div className="happy-quest-update__body">
                 <p className="happy-quest-update__line">
@@ -474,7 +516,7 @@ function QuestFeedRow(props: {
                             {questWorkerName(agent)}
                         </span>
                     ) : (
-                        <QuestAuthorLine author={item.by} host={host} />
+                        <QuestAuthorLine author={by} host={host} />
                     )}
                     <span>{feedVerb(item)}</span>
                     {elsewhere ? (
@@ -486,6 +528,7 @@ function QuestFeedRow(props: {
                     <QuestTime at={item.at} host={host} />
                 </p>
                 {work?.note ? <p className="happy-quest-update__note">{work.note}</p> : null}
+                {item.grant ? <GrantNotes grant={item.grant} host={host} item={item} /> : null}
                 {item.kind === "post" ? (
                     postId === null ? (
                         <p className="happy-quest-update__note">{t().quests.board.deletedPost}</p>

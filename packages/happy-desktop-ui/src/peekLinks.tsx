@@ -49,12 +49,13 @@ export interface PeekLinks {
 export const PeekLinksContext = createContext<PeekLinks | undefined>(undefined);
 
 /**
- * The peek is switched off for now (Kirill, 2026-12-07): a plain click opens
- * the thing for real, and the menu does not offer a peek. Hosts read this too
- * and answer a "peek" with a real open. Everything a peek is made of stays,
- * unreachable, until this is true again.
+ * Whether a plain click on `link` peeks (Steve, 2026-12-31): an artifact and
+ * an agent do. A file opens for real, and its menu offers no peek. Hosts read
+ * this too and answer a "peek" at a file with a real open.
  */
-export const PEEK_ENABLED: boolean = false;
+export function peekByDefault(link: PeekLink): boolean {
+    return link.kind === "reference";
+}
 
 const PEEK_MENU_PEEK = "peek";
 const PEEK_MENU_SPLIT = "split";
@@ -73,13 +74,13 @@ function peekLinkHref(link: PeekLink): string {
 
 /**
  * The right-click menu's rows: Peek, Open in split, Open as main, each where
- * the host offers it. With the peek off there is no Peek row, and the row a
- * plain click stands for says so.
+ * the host offers it. For what a click does not peek at there is no Peek row,
+ * and the row a plain click stands for says so.
  */
-function peekMenuItems(split: boolean, main: boolean): MenuItem[] {
+function peekMenuItems(peeks: boolean, split: boolean, main: boolean): MenuItem[] {
     const words = t().conversation.peekLinks;
     return [
-        ...(PEEK_ENABLED
+        ...(peeks
             ? [
                   {
                       kind: "item",
@@ -97,7 +98,7 @@ function peekMenuItems(split: boolean, main: boolean): MenuItem[] {
                       id: PEEK_MENU_SPLIT,
                       label: words.openInSplit,
                       icon: "panel-expand",
-                      detail: PEEK_ENABLED ? commandClick() : words.click,
+                      detail: peeks ? commandClick() : words.click,
                   } as const,
               ]
             : []),
@@ -109,7 +110,7 @@ function peekMenuItems(split: boolean, main: boolean): MenuItem[] {
                       label: words.openAsMain,
                       icon: "full-screen",
                       // No key: Cmd+O acts on an open peek, not on the link the menu is for.
-                      ...(PEEK_ENABLED || split ? {} : { detail: words.click }),
+                      ...(peeks || split ? {} : { detail: words.click }),
                   } as const,
               ]
             : []),
@@ -143,7 +144,7 @@ export function usePeekLink(link: PeekLink | undefined): PeekLinkBinding | undef
             : link.kind === "file"
               ? () => download.path(link.path)
               : () => download.link(link.link);
-    const opens = peekMenuItems(offer.split, offer.main);
+    const opens = peekMenuItems(peekByDefault(link), offer.split, offer.main);
     const items: MenuItem[] =
         save === undefined
             ? opens

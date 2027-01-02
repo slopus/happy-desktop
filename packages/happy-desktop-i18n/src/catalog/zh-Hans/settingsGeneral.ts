@@ -467,6 +467,7 @@ export default translation<"zh-Hans", typeof en>()({
         endpointHint: "支持 {vendor} API 的代理或网关。留空则直接使用 {vendor}。",
         endpoint: "端点",
         token: "令牌",
+        keyAgain: "这是另一台服务器。请重新输入密钥，以便在该服务器上使用。",
         sendsHeaders: "发送 {names}；值已隐藏。",
         replaceHeaders: "替换请求头",
         supportsImages: "支持图像",
@@ -588,7 +589,7 @@ export default translation<"zh-Hans", typeof en>()({
         modelsOffManaged: "模型无法使用它。管理它的人可以允许模型使用。",
         personalOnly: "这是个人端点，团队提供商无法使用。",
         teamOnlyNote: "团队提供商需要团队端点。个人端点不可选，以免有人意外共享自己的机器。",
-        cannotUse: "你无法使用它。",
+        testRefusable: "策略可能会拒绝你自己的测试，但你仍然可以选择它。",
         noTunnelsAdd:
             "隧道是一个小程序 happy-tunnel，在你的网络中运行，并将其连接到此服务器。请在模型服务器所在的机器或能访问它的机器上添加隧道。",
         noTunnelsAsk: "隧道将专用网络连接到此服务器。请让管理此服务器隧道的人添加一个。",

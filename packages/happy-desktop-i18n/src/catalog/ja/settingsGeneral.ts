@@ -496,6 +496,7 @@ export default translation<"ja", typeof en>()({
             "{vendor}の API に対応したプロキシまたはゲートウェイ。{vendor}を直接使う場合は空欄のままにします。",
         endpoint: "エンドポイント",
         token: "トークン",
+        keyAgain: "これは別のサーバーです。そこで使うには、キーをもう一度入力してください。",
         sendsHeaders: "{names}を送信します。値は非表示です。",
         replaceHeaders: "ヘッダを置き換える",
         supportsImages: "画像に対応",
@@ -632,7 +633,8 @@ export default translation<"ja", typeof en>()({
         personalOnly: "個人用のため、チームのプロバイダでは使用できません。",
         teamOnlyNote:
             "チームのプロバイダにはチームのエンドポイントが必要です。自分のマシンを誤って共有しないよう、個人用のものは選択できません。",
-        cannotUse: "使用できません。",
+        testRefusable:
+            "ポリシーにより、自分で行うテストは拒否されることがあります。選ぶことはできます。",
         noTunnelsAdd:
             "トンネルとは、ネットワーク内で動作してこのサーバーにつなぐ小さなプログラム happy-tunnel です。モデルサーバーのあるマシン、またはそこにアクセスできるマシンに追加してください。",
         noTunnelsAsk:

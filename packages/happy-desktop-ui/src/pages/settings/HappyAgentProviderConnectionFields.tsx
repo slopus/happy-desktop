@@ -1,4 +1,5 @@
 import { t } from "happy-desktop-i18n";
+import { happyAgentEndpointServerSame } from "happy-desktop-state";
 import { useId, useState } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
@@ -201,7 +202,7 @@ export interface HappyAgentProviderConnection {
 
 /**
  * What the editor saves. `headers` only when they were replaced; `secret` only
- * when typed; `supportsImages` only when it was asked.
+ * when asked for; `supportsImages` only when it was asked.
  */
 export interface HappyAgentProviderConnectionChange {
     readonly baseUrl: string;
@@ -214,7 +215,8 @@ export interface HappyAgentProviderConnectionChange {
 /**
  * One token's endpoint, auth and headers, in a dialog over its provider.
  * Stored header values are never shown: they are kept, or replaced as a
- * whole set. A token that took no key asks for one before it signs again.
+ * whole set. A token that took no key asks for one before it signs again,
+ * and an endpoint on another server asks for the key and headers again.
  */
 export function HappyAgentProviderConnectionDialog(props: {
     readonly vendor: HappyAgentProviderEndpointVendor;
@@ -231,14 +233,27 @@ export function HappyAgentProviderConnectionDialog(props: {
     const [auth, setAuth] = useState<HappyAgentProviderAuth>(stored.auth);
     const [secret, setSecret] = useState("");
     const [supportsImages, setSupportsImages] = useState(stored.supportsImages === true);
-    // Undefined while the stored headers are kept.
-    const [rows, setRows] = useState<readonly HappyAgentProviderHeaderRow[] | undefined>(undefined);
+    // Undefined until a header is typed or taken out.
+    const [typedRows, setRows] = useState<readonly HappyAgentProviderHeaderRow[] | undefined>(
+        undefined,
+    );
+    const [replacing, setReplacing] = useState(false);
     const busy = props.busy;
     const custom = baseUrl.trim() !== "";
-    const keyNeeded = custom && auth !== "none" && stored.auth === "none";
+    const moved = !happyAgentEndpointServerSame(stored.url ?? "", baseUrl);
+    const signs = !custom || auth !== "none";
+    const keyNeeded = signs && (moved || stored.auth === "none");
+    // Undefined while the stored headers are kept: typing the stored server back keeps them again.
+    const rows =
+        stored.headerNames.length === 0
+            ? typedRows
+            : moved || replacing
+              ? (typedRows ??
+                stored.headerNames.map((name, index) => ({ id: index + 1, name, value: "" })))
+              : undefined;
     const complete =
         (!keyNeeded || secret.trim() !== "") &&
-        (rows === undefined || happyAgentProviderHeadersComplete(rows));
+        (!custom || rows === undefined || happyAgentProviderHeadersComplete(rows));
     const close = (): void => {
         if (!busy) props.onClose();
     };
@@ -293,25 +308,28 @@ export function HappyAgentProviderConnectionDialog(props: {
                         value={baseUrl}
                     />
                     {custom ? (
+                        <HappyAgentProviderAuthSelect
+                            disabled={busy}
+                            onChange={setAuth}
+                            value={auth}
+                            vendor={props.vendor}
+                        />
+                    ) : null}
+                    {keyNeeded ? (
+                        <TextField
+                            autoComplete="off"
+                            disabled={busy}
+                            fullWidth
+                            {...(moved && stored.auth !== "none" ? { hint: words.keyAgain } : {})}
+                            label={words.token}
+                            onSubmit={save}
+                            onValueChange={setSecret}
+                            type="password"
+                            value={secret}
+                        />
+                    ) : null}
+                    {custom ? (
                         <>
-                            <HappyAgentProviderAuthSelect
-                                disabled={busy}
-                                onChange={setAuth}
-                                value={auth}
-                                vendor={props.vendor}
-                            />
-                            {keyNeeded ? (
-                                <TextField
-                                    autoComplete="off"
-                                    disabled={busy}
-                                    fullWidth
-                                    label={words.token}
-                                    onSubmit={save}
-                                    onValueChange={setSecret}
-                                    type="password"
-                                    value={secret}
-                                />
-                            ) : null}
                             {rows === undefined && stored.headerNames.length > 0 ? (
                                 <Box className="happy-agent-provider-headers__stored">
                                     <span className="happy-agent-provider-add__hint">
@@ -323,15 +341,7 @@ export function HappyAgentProviderConnectionDialog(props: {
                                     </span>
                                     <Button
                                         disabled={busy}
-                                        onClick={() =>
-                                            setRows(
-                                                stored.headerNames.map((name, index) => ({
-                                                    id: index + 1,
-                                                    name,
-                                                    value: "",
-                                                })),
-                                            )
-                                        }
+                                        onClick={() => setReplacing(true)}
                                         size="small"
                                         variant="ghost"
                                     >

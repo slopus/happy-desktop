@@ -87,6 +87,8 @@ import {
     mobilePairingMethodStoreCreate,
     projectsVisibilityStoreOwnedCreate,
     statusBarStoreCreate,
+    feedbackStoreCreate,
+    type FeedbackStore,
     desktopNotificationsStoreCreate,
     gptLiveStoreCreate,
     gptLiveExperimentsConnect,
@@ -165,7 +167,6 @@ import {
     CloudSignInNoticeDialog,
     HappyLinkNoticeDialog,
     ConnectionSurface,
-    happyAgentSurfaceBackdropsPreload,
     OpenInAppPill,
     RenderErrorBoundary,
     themeFontsLoad,
@@ -267,7 +268,8 @@ import {
     trafficLightsPlatform,
 } from "./windowStateStore";
 import { DesktopBrowserView, type DesktopAppLinkTake } from "./desktopBrowserView";
-import { DesktopHtmlPreviewView } from "./desktopHtmlPreviewView";
+import { DesktopHtmlPreviewView, type DesktopHtmlPreviewViewProps } from "./desktopHtmlPreviewView";
+import { DesktopPageGuest } from "./desktopPageGuests";
 import { desktopPreferencesCreate } from "./desktopPreferences";
 import { desktopHistoryPersistence } from "./desktopHistory";
 import { desktopConnectionUiCreate, type DesktopConnectionUi } from "./desktopConnectionUi";
@@ -315,6 +317,7 @@ import { desktopLanguage } from "./desktopLanguage";
 import { desktopAvatarsAnimated } from "./desktopAvatarsAnimated";
 import { desktopToolCallsGrouped } from "./desktopToolCallsGrouped";
 import { desktopPowerSavingCreate, type DesktopPowerSaving } from "./desktopPowerSaving";
+import { desktopFeedbackPost } from "./desktopFeedback";
 import { desktopGptLivePersistence } from "./desktopGptLive";
 import { desktopGptLiveRuntimeCreate } from "./desktopGptLiveRuntime";
 import { desktopCloudSetupDisconnect, desktopLocalSetupRestart } from "./desktopOnboardingRestart";
@@ -387,6 +390,17 @@ function desktopBugReportHost(bridge: HappyDesktopBridge): {
     };
 }
 
+let feedbackStore: FeedbackStore | undefined;
+/** The one report to the Happy team this window writes, whichever connection is on screen. */
+function desktopFeedbackStore(bridge: HappyDesktopBridge): FeedbackStore {
+    const host = desktopBugReportHost(bridge);
+    return (feedbackStore ??= feedbackStoreCreate({
+        appVersion: host.desktopVersion,
+        os: host.os,
+        post: desktopFeedbackPost,
+    }));
+}
+
 /** Opens a conversation in a window of its own, in a shell that has such windows. */
 function desktopChatWindowOpen(bridge: HappyDesktopBridge): ((path: string) => void) | undefined {
     const open = bridge.chatWindowOpen;
@@ -427,14 +441,23 @@ function desktopCallMicrophone(bridge: HappyDesktopBridge): CallMicrophoneAccess
     };
 }
 
-const desktopHtmlPreviewRender: HtmlPreviewRenderer = (props) => (
-    <DesktopHtmlPreviewView
-        {...props}
-        canvas="paper"
-        partition={happyHtmlPreviewPartition}
-        popups={false}
-    />
-);
+/** A page in its place, or over it in a view that can go to another; see `PageGuestRetention`. */
+function desktopPageRender(props: DesktopHtmlPreviewViewProps) {
+    const page = <DesktopHtmlPreviewView {...props} />;
+    return props.guest ? (
+        <DesktopPageGuest guest={props.guest} key={props.source} page={page} />
+    ) : (
+        page
+    );
+}
+
+const desktopHtmlPreviewRender: HtmlPreviewRenderer = (props) =>
+    desktopPageRender({
+        ...props,
+        canvas: "paper",
+        partition: happyHtmlPreviewPartition,
+        popups: false,
+    });
 
 /** The History menu's chords, also run for a guest, whose key presses the menu never sees. */
 const HISTORY_BACK_SHORTCUT = commandShortcut("[");
@@ -443,9 +466,13 @@ const HISTORY_FORWARD_SHORTCUT = commandShortcut("]");
 /** Walks the window's history; set once the window's router exists. */
 let desktopNavigationStep = (_step: "back" | "forward"): void => undefined;
 
-const desktopArtifactPageRender: HtmlPreviewRenderer = (props) => (
-    <DesktopHtmlPreviewView {...props} canvas="none" partition={happyArtifactPartition} popups />
-);
+const desktopArtifactPageRender: HtmlPreviewRenderer = (props) =>
+    desktopPageRender({
+        ...props,
+        canvas: "none",
+        partition: happyArtifactPartition,
+        popups: true,
+    });
 
 function desktopAction(operation: Promise<void>): void {
     void operation.catch(() => undefined);
@@ -800,6 +827,7 @@ function HappyAgentBoundary(props: {
                 // packaged product supplies nothing and shows nothing.
                 buildIdentity: props.bridge.buildIdentity,
                 bugReportHost: desktopBugReportHost(props.bridge),
+                feedback: desktopFeedbackStore(props.bridge),
                 commandPalette: props.commandPalette,
                 connectionOnboarding: props.connectionOnboarding,
                 ...(props.daemon ? { daemon: props.daemon } : {}),
@@ -2109,7 +2137,6 @@ if (cloudWeb) {
 }
 // A todo list is laid over a picture; fetching and decoding both of them now
 // means opening a list paints its background with it instead of a frame later.
-happyAgentSurfaceBackdropsPreload();
 
 /* The View menu owns zooming, so `bridge` is the only thing that hears of it.
    What is counted is how many times zoom was asked for, not what it came to:
@@ -3096,6 +3123,7 @@ if (cloudWebJoinOpened) {
             ...(cloudWebSession
                 ? {
                       localHappyCloud: true,
+                      localHappyCloudName: cloudWebSession.serverName,
                       localLabel: cloudWebSession.serverName,
                       localWebOrigin: happyCloudWebOrigin(cloudWebSession.serverName),
                   }

@@ -151,6 +151,12 @@ export interface HappyAgentBrowserUpdate {
 }
 
 /**
+ * What Activity is split into: the work and its subtasks, its computer's files,
+ * the files the task's agents share, and where it runs.
+ */
+export type HappyAgentActivitySection = "threads" | "files" | "context" | "compute";
+
+/**
  * The panel as the workspace renders it: whether it is showing at all, the tabs
  * belonging to the project or worktree currently addressed, and which of them is
  * selected. A tab's live contents are deliberately absent — a terminal repaints
@@ -164,11 +170,8 @@ export interface HappyAgentPanelSnapshot {
     readonly tabs: readonly HappyAgentPanelTabSnapshot[];
     /** Every live browser, including other groups, until its tab truly closes. */
     readonly browserTabs: readonly Extract<HappyAgentPanelTabSnapshot, { kind: "browser" }>[];
-    /**
-     * Whether Files is in the strip. It is closed like any other tab, and the
-     * pane closes with the last of them; opening the pane again brings it back.
-     */
-    readonly filesViewOpen: boolean;
+    /** The section the permanent Activity tab shows, under its own tabs. */
+    readonly activitySection: HappyAgentActivitySection;
     /**
      * Pages the addressed group's browser visited, most recent first. Pages
      * share one browser per group, so this is that browser's history.
@@ -189,11 +192,10 @@ export interface HappyAgentPanelSnapshot {
      */
     readonly filesRevealPath?: string;
     /**
-     * The permanent files view, the permanent list of the chat's artifacts, the
+     * The permanent Activity tab, the permanent list of the chat's artifacts, the
      * transient tool preview, the transient file viewer, or one live tool tab.
      */
     readonly activeViewId:
-        | "files"
         | "artifacts"
         | "activity"
         | "usage"
@@ -246,10 +248,10 @@ export interface HappyAgentTaskSideSnapshot {
     readonly shown: boolean;
     /**
      * Activity, the new tab, one of this viewer's own views, the layout's side
-     * tab, or, beside a task's content, the task's own conversation.
+     * tab, or what the task holds.
      */
-    readonly front: "activity" | "start" | "local" | "shared" | "conversation";
-    /** Main shows what the task holds, and its conversation stands in this pane. */
+    readonly front: "activity" | "start" | "local" | "shared" | "content";
+    /** The task holds something, such as a document: it is this pane's first tab. */
     readonly content: boolean;
     /** Whether the new tab, which offers what can be started, is in the strip. */
     readonly startOpen: boolean;
@@ -283,29 +285,28 @@ export interface HappyAgentPanelStore {
     panelToggle(): void;
     /** Opens the task's new tab, or goes to the one already open, and shows the pane. */
     taskSideStartShow(): void;
-    /** Closes the task's new tab; Activity takes the front where it had it. */
+    /** Closes the task's new tab; what the task holds, or Activity, takes the front where it had it. */
     taskSideStartClose(): void;
     /** Chooses where the page the task's new tab becomes is browsed from. */
     taskSideStartPlaceUpdate(place: HappyAgentBrowserPlace): void;
     taskSideShownSet(shown: boolean): void;
     taskSideSharedSelect(): void;
-    /** Shows the conversation of a task whose content main shows. */
-    taskSideConversationShow(): void;
+    /** Shows what the task holds, in its own tab. */
+    taskSideContentShow(): void;
     taskSideSizeUpdate(size: HappyAgentTaskLayoutSize): void;
-    /** Selects the workspace-files tab, bringing it back if closed, and opens the panel. */
+    /** Shows Activity on its Files section and opens the panel. */
     filesSelect(): void;
-    /** Closes the Files tab; the pane closes with it when nothing else is in the strip. */
-    filesClose(): void;
     /**
      * Selects the permanent list of what the open chat has published and opens
      * the panel. The owner offers the tab only where the Happy Agent has
      * artifacts at all.
      */
     artifactsSelect(): void;
-    /** Selects the permanent Activity tab and opens the panel. */
-    activitySelect(): void;
-    /** Leaves Activity for the view the panel would otherwise show. */
-    activityHide(): void;
+    /**
+     * Selects the permanent Activity tab and opens the panel, on `section`
+     * or on the one it was left on.
+     */
+    activitySelect(section?: HappyAgentActivitySection): void;
     /** Opens or selects the transient Usage tab for the current conversation. */
     usageSelect(): void;
     /** Closes the transient Usage tab. */
@@ -321,14 +322,14 @@ export interface HappyAgentPanelStore {
      * entry, or with one file it presented when `mediaIndex` names it.
      */
     previewOpen(entryId: string, mediaIndex?: number): void;
-    /** Closes the transient Preview tab and returns to Files. */
+    /** Closes the transient Preview tab and returns to Activity. */
     previewClose(): void;
     /**
      * Opens or replaces the transient change tab with one file this
      * conversation changed, and opens the panel.
      */
     changeViewOpen(path: string): void;
-    /** Closes the transient change tab and returns to Files. */
+    /** Closes the transient change tab and returns to Activity. */
     changeViewClose(): void;
     /**
      * Shows the transient file-viewer tab and opens the panel. The workspace
@@ -336,7 +337,7 @@ export interface HappyAgentPanelStore {
      * the file's own loading state rather than after it.
      */
     fileViewOpen(): void;
-    /** Closes the file-viewer tab and returns to Files. */
+    /** Closes the file-viewer tab and returns to Activity. */
     fileViewClose(): void;
     /**
      * Shows one other conversation in a panel tab of its own and opens the
@@ -344,7 +345,7 @@ export interface HappyAgentPanelStore {
      */
     chatTabOpen(agentId: HappyAgentSessionId, label: string): void;
     /**
-     * Shows the permanent Files tab in an open panel the moment `groupId` is
+     * Shows Activity's Files section in an open panel the moment `groupId` is
      * the group addressed: the reader is going there to look at its work.
      * Applied at once when it already is.
      */
@@ -355,7 +356,7 @@ export interface HappyAgentPanelStore {
      * replaceable tab: the next artifact link opened lands in it.
      */
     artifactViewOpen(artifactId: HappyAgentArtifactId, version?: number): void;
-    /** Closes the artifact tab and returns to Files. */
+    /** Closes the artifact tab and returns to Activity. */
     artifactViewClose(): void;
     /**
      * Moves the artifact tab's artifact into the main content as a tab of its
@@ -382,13 +383,6 @@ export interface HappyAgentPanelStore {
      * slot, so whatever it held steps aside.
      */
     artifactTabAttach(tabId: HappyAgentPanelTabId, version: number | undefined): void;
-    /**
-     * Records the version the reader picked in an artifact view — the panel's
-     * artifact tab (`viewId` `"artifact"`) or a main-content artifact tab —
-     * so it is the version that view opens on again, after a restart too.
-     * Absent follows the latest.
-     */
-    artifactVersionUpdate(viewId: string, version: number | undefined): void;
     /**
      * Adds a terminal tab to the open group and selects it. The shell runs in
      * the open session, so there has to be one; the tab itself belongs to the
@@ -626,9 +620,8 @@ interface Tab {
 interface PanelGroupViews {
     readonly activeViewId: HappyAgentPanelSnapshot["activeViewId"];
     readonly artifactView?: HappyAgentPanelArtifactView;
-    readonly activityViewShown: boolean;
+    readonly activitySection: HappyAgentActivitySection | undefined;
     readonly devicesViewShown: boolean;
-    readonly filesViewShown: boolean;
 }
 
 const NO_TABS: readonly HappyAgentPanelTabSnapshot[] = [];
@@ -754,24 +747,23 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         // A new layout selection takes precedence over this window's own views,
         // but a fold, resize, or the same selection again does not.
         const size = shared?.size ?? left?.size;
-        // Main gives way to what the task holds, so its conversation comes to
-        // the pane, which opens for it; a fold kept from before holds when the
-        // task is first shown, never when it turns into one on screen.
+        // What the task holds comes to the front of the pane, which opens for
+        // it: when the task is first shown, and when it turns into one on
+        // screen. From then on the pane is the reader's to fold.
         const arriving = content && left?.content !== true;
         taskSideSet({
             owner,
             content,
-            shown:
-                arriving && left !== undefined
-                    ? true
-                    : shared !== null && shared.collapsed !== before?.collapsed
-                      ? !shared.collapsed
-                      : (left?.shown ?? content),
+            shown: arriving
+                ? true
+                : shared !== null && shared.collapsed !== before?.collapsed
+                  ? !shared.collapsed
+                  : (left?.shown ?? false),
             front: arriving
-                ? "conversation"
+                ? "content"
                 : shared !== null && shared.active !== before?.active
                   ? "shared"
-                  : left?.front === "conversation" && !content
+                  : left?.front === "content" && !content
                     ? "activity"
                     : (left?.front ?? "activity"),
             startOpen: left?.startOpen ?? false,
@@ -783,8 +775,12 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         open = true;
         if (taskSide) taskSideSet({ ...taskSide, shown: true, front: "local" });
     };
-    let activeViewId: HappyAgentPanelSnapshot["activeViewId"] = "files";
-    let activityViewShown = false;
+    let activeViewId: HappyAgentPanelSnapshot["activeViewId"] = "activity";
+    /**
+     * The section chosen in this group. Until one is, a task opens on its
+     * threads and a checkout on its files.
+     */
+    let activitySection: HappyAgentActivitySection | undefined;
     let usageViewShown = false;
     let devicesViewShown = false;
     let filesRevealPath: string | undefined;
@@ -794,9 +790,8 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
     let changeViewPath: string | undefined;
     let changeConversationId: HappyAgentSessionId | undefined;
     let fileViewShown = false;
-    let filesViewShown = true;
     let artifactView: HappyAgentPanelArtifactView | undefined;
-    /** A group whose Files tab is shown when it is next addressed. */
+    /** A group whose Files section is shown when it is next addressed. */
     let filesArrivalGroupId: HappyAgentGroupId | undefined;
     let nextTabNumber = 1;
     /**
@@ -819,11 +814,11 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
     const browserFresh = (tab: Tab): boolean => (tab.url ?? "about:blank") === "about:blank";
     let disposed = false;
     let snapshot: HappyAgentPanelSnapshot = {
-        activeViewId: "files",
+        activeViewId: "activity",
+        activitySection: "files",
         usageViewOpen: false,
         devicesViewOpen: false,
         fileViewOpen: false,
-        filesViewOpen: true,
         browserRecent: NO_RECENT,
         open: false,
         tabs: NO_TABS,
@@ -872,7 +867,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             devicesViewOpen: devicesViewShown,
             ...(filesRevealPath === undefined ? {} : { filesRevealPath }),
             fileViewOpen: fileViewShown,
-            filesViewOpen: filesViewShown,
+            activitySection: activitySection ?? (taskSide === undefined ? "files" : "threads"),
             browserRecent: (groupId && recentByGroup.get(groupId)) || NO_RECENT,
             ...(artifactView === undefined ? {} : { artifactView }),
             open,
@@ -935,7 +930,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             next.previewMediaIndex === snapshot.previewMediaIndex &&
             next.changeViewPath === snapshot.changeViewPath &&
             next.fileViewOpen === snapshot.fileViewOpen &&
-            next.filesViewOpen === snapshot.filesViewOpen &&
+            next.activitySection === snapshot.activitySection &&
             next.browserRecent === snapshot.browserRecent &&
             next.artifactView === snapshot.artifactView &&
             next.terminalRefusal === snapshot.terminalRefusal &&
@@ -959,7 +954,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                 ? {}
                 : { filesRevealPath: next.filesRevealPath }),
             fileViewOpen: next.fileViewOpen,
-            filesViewOpen: next.filesViewOpen,
+            activitySection: next.activitySection,
             browserRecent: next.browserRecent,
             ...(next.artifactView === undefined ? {} : { artifactView: next.artifactView }),
             open: next.open,
@@ -1042,7 +1037,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                     ? { type: "browser", index: activeIndex }
                     : selected === "artifact" && shownArtifact !== undefined
                       ? { type: "artifact" }
-                      : { type: "files" },
+                      : { type: "activity" },
             ...(recentByGroup.get(group)?.length ? { recent: recentByGroup.get(group) } : {}),
             ...(shownArtifact === undefined ? {} : { artifactView: shownArtifact }),
             ...(artifactTabs.length === 0 ? {} : { artifactTabs }),
@@ -1236,11 +1231,11 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         });
         if (memory.artifactView !== undefined)
             viewsByGroup.set(group, {
-                activeViewId: active ?? (memory.active.type === "artifact" ? "artifact" : "files"),
+                activeViewId:
+                    active ?? (memory.active.type === "artifact" ? "artifact" : "activity"),
                 artifactView: memory.artifactView,
-                activityViewShown: false,
+                activitySection: undefined,
                 devicesViewShown: false,
-                filesViewShown: true,
             });
     };
 
@@ -1274,12 +1269,9 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
      */
     const viewShowable = (view: HappyAgentPanelSnapshot["activeViewId"]): boolean => {
         switch (view) {
-            case "files":
-                return filesViewShown;
+            case "activity":
             case "artifacts":
                 return true;
-            case "activity":
-                return activityViewShown;
             case "devices":
                 return devicesViewShown;
             case "artifact":
@@ -1301,34 +1293,19 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
     const panelSibling = (group: HappyAgentGroupId): Tab | undefined =>
         tabs.find((tab) => tab.groupId === group && tab.placement === "panel");
 
-    /**
-     * Where the addressed panel lands once the view in front is gone: Files,
-     * else the next view the strip still draws. With nothing left the pane
-     * closes, and Files is back for the next time it opens.
-     */
-    const landing = (): void => {
-        if (filesViewShown) {
-            activeViewId = "files";
+    /** Brings Activity to the front of the open pane, on `section` where one is named. */
+    const activityShow = (section: HappyAgentActivitySection | undefined): void => {
+        if (disposed) return;
+        if (section !== undefined) activitySection = section;
+        if (taskSide) {
+            taskSideSet({ ...taskSide, shown: true, front: "activity" });
+            recompute();
             return;
         }
-        const sibling = groupId ? panelSibling(groupId) : undefined;
-        const next: HappyAgentPanelSnapshot["activeViewId"] | undefined = fileViewShown
-            ? "file"
-            : artifactView
-              ? "artifact"
-              : previewEntryId !== undefined
-                ? "preview"
-                : changeViewPath !== undefined
-                  ? "change"
-                  : sibling?.id;
-        if (next !== undefined) {
-            if (sibling && next === sibling.id && groupId) activeByGroup.set(groupId, sibling.id);
-            activeViewId = next;
-            return;
-        }
-        filesViewShown = true;
-        activeViewId = "files";
-        open = false;
+        activeViewId = "activity";
+        open = true;
+        remember();
+        recompute();
     };
 
     /** Puts a page a group's browser committed at the front of its recent pages. */
@@ -1357,7 +1334,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         }
         if (activeViewId !== tab.id) return;
         if (sibling) activeViewId = sibling.id;
-        else landing();
+        else activeViewId = "activity";
     };
 
     const tabDispose = (index: number): void => {
@@ -1378,7 +1355,6 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         panelToggle() {
             if (disposed) return;
             open = !open;
-            if (open && !filesViewShown && activeViewId === "files") landing();
             remember();
             recompute();
         },
@@ -1397,7 +1373,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                     taskSide.front !== "start"
                         ? taskSide.front
                         : taskSide.content
-                          ? "conversation"
+                          ? "content"
                           : "activity",
             });
             recompute();
@@ -1417,9 +1393,9 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             taskSideSet({ ...taskSide, front: "shared" });
             recompute();
         },
-        taskSideConversationShow() {
+        taskSideContentShow() {
             if (disposed || !taskSide?.content) return;
-            taskSideSet({ ...taskSide, shown: true, front: "conversation" });
+            taskSideSet({ ...taskSide, shown: true, front: "content" });
             recompute();
         },
         taskSideSizeUpdate(size) {
@@ -1428,19 +1404,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             recompute();
         },
         filesSelect() {
-            if (disposed) return;
-            filesViewShown = true;
-            activeViewId = "files";
-            localShow();
-            remember();
-            recompute();
-        },
-        filesClose() {
-            if (disposed) return;
-            filesViewShown = false;
-            if (activeViewId === "files") landing();
-            remember();
-            recompute();
+            activityShow("files");
         },
         artifactsSelect() {
             if (disposed) return;
@@ -1449,29 +1413,8 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             remember();
             recompute();
         },
-        activitySelect() {
-            if (disposed) return;
-            if (taskSide) {
-                taskSideSet({ ...taskSide, shown: true, front: "activity" });
-                recompute();
-                return;
-            }
-            activityViewShown = true;
-            activeViewId = "activity";
-            open = true;
-            remember();
-            recompute();
-        },
-        activityHide() {
-            if (disposed) return;
-            if (!activityViewShown && activeViewId !== "activity") return;
-            activityViewShown = false;
-            if (activeViewId === "activity") {
-                if (usageViewShown) activeViewId = "usage";
-                else landing();
-            }
-            remember();
-            recompute();
+        activitySelect(section) {
+            activityShow(section);
         },
         usageSelect() {
             if (disposed || !conversationId) return;
@@ -1484,10 +1427,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         usageClose() {
             if (disposed || !conversationId || !usageViewShown) return;
             usageViewShown = false;
-            if (activeViewId === "usage") {
-                if (activityViewShown) activeViewId = "activity";
-                else landing();
-            }
+            if (activeViewId === "usage") activeViewId = "activity";
             remember();
             recompute();
         },
@@ -1507,7 +1447,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         devicesClose() {
             if (disposed || !devicesViewShown) return;
             devicesViewShown = false;
-            if (activeViewId === "devices") landing();
+            if (activeViewId === "devices") activeViewId = "activity";
             remember();
             recompute();
         },
@@ -1526,7 +1466,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             previewEntryId = undefined;
             previewMediaIndex = undefined;
             previewConversationId = undefined;
-            if (activeViewId === "preview") landing();
+            if (activeViewId === "preview") activeViewId = "activity";
             remember();
             recompute();
         },
@@ -1544,7 +1484,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             if (disposed) return;
             changeViewPath = undefined;
             changeConversationId = undefined;
-            if (activeViewId === "change") landing();
+            if (activeViewId === "change") activeViewId = "activity";
             remember();
             recompute();
         },
@@ -1560,7 +1500,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         fileViewClose() {
             if (disposed) return;
             fileViewShown = false;
-            if (activeViewId === "file") landing();
+            if (activeViewId === "file") activeViewId = "activity";
             remember();
             recompute();
         },
@@ -1576,7 +1516,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         artifactViewClose() {
             if (disposed) return;
             artifactView = undefined;
-            if (activeViewId === "artifact") landing();
+            if (activeViewId === "artifact") activeViewId = "activity";
             remember();
             recompute();
         },
@@ -1613,7 +1553,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                 ...(version === undefined ? {} : { version }),
             });
             artifactView = undefined;
-            if (activeViewId === "artifact") activeViewId = "files";
+            if (activeViewId === "artifact") activeViewId = "activity";
             remember();
             recompute();
             return id;
@@ -1633,26 +1573,6 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             activeViewId = "artifact";
             localShow();
             remember();
-            recompute();
-        },
-        artifactVersionUpdate(viewId, version) {
-            if (disposed) return;
-            if (viewId === "artifact") {
-                if (artifactView === undefined || artifactView.version === version) return;
-                artifactView =
-                    version === undefined
-                        ? { artifactId: artifactView.artifactId }
-                        : { artifactId: artifactView.artifactId, version };
-                remember();
-                recompute();
-                return;
-            }
-            const tab = tabs.find(
-                (candidate) => candidate.id === viewId && candidate.kind === "artifact",
-            );
-            if (!tab || tab.version === version) return;
-            tab.version = version;
-            remember(tab.groupId);
             recompute();
         },
         terminalAdd(replacing) {
@@ -1862,10 +1782,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                 filesArrivalGroupId = group;
                 return;
             }
-            activeViewId = "files";
-            open = true;
-            remember();
-            recompute();
+            activityShow("files");
         },
 
         scopeApply(
@@ -1883,22 +1800,21 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             if (conversationChanged) {
                 usageViewShown = false;
                 // Activity is permanent: it stays selected and shows the next conversation's.
-                if (activeViewId === "usage") activeViewId = "files";
+                if (activeViewId === "usage") activeViewId = "activity";
             }
             if (previewConversationId !== nextConversationId) {
                 previewEntryId = undefined;
                 previewMediaIndex = undefined;
                 previewConversationId = undefined;
-                if (activeViewId === "preview") activeViewId = "files";
+                if (activeViewId === "preview") activeViewId = "activity";
             }
             // A conversation's changes are its own, so its change tab stays behind.
             if (changeConversationId !== nextConversationId) {
                 changeViewPath = undefined;
                 changeConversationId = undefined;
-                if (activeViewId === "change") activeViewId = "files";
+                if (activeViewId === "change") activeViewId = "activity";
             }
             if (nextGroupId === groupId) {
-                if (activeViewId === "files" && !filesViewShown) landing();
                 recompute();
                 return;
             }
@@ -1907,9 +1823,8 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                 viewsByGroup.set(groupId, {
                     activeViewId,
                     ...(artifactView === undefined ? {} : { artifactView }),
-                    activityViewShown,
+                    activitySection,
                     devicesViewShown,
-                    filesViewShown,
                 });
             }
             groupId = nextGroupId;
@@ -1919,11 +1834,10 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             // and the previews belong to one conversation, so those stay
             // behind with it.
             const left = nextGroupId === undefined ? undefined : viewsByGroup.get(nextGroupId);
-            activityViewShown = left?.activityViewShown ?? false;
+            activitySection = left?.activitySection;
             usageViewShown = false;
             devicesViewShown = left?.devicesViewShown ?? false;
             fileViewShown = false;
-            filesViewShown = left?.filesViewShown ?? true;
             artifactView = left?.artifactView;
             const chrome = nextGroupId ? chromeByGroup.get(nextGroupId) : undefined;
             open = chrome?.open ?? false;
@@ -1936,12 +1850,9 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             activeViewId =
                 (leftView !== undefined && viewShowable(leftView) ? leftView : undefined) ??
                 drawn ??
-                "files";
-            if (activeViewId === "files" && !filesViewShown) landing();
+                "activity";
             if (nextGroupId !== undefined && filesArrivalGroupId === nextGroupId) {
-                activeViewId = "files";
-                open = true;
-                remember();
+                activityShow("files");
             }
             filesArrivalGroupId = undefined;
             recompute();

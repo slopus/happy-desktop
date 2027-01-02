@@ -8,6 +8,8 @@ import {
     type ComposerMessageQuote,
     type ComposerStore,
 } from "happy-desktop-state";
+import { ComposerLinksHomeContext } from "../../src/Composer";
+import type { ComposerLinksHome } from "../../src/composerDraft";
 import { ConversationDock } from "../../src/ConversationDock";
 import { ConversationView } from "../../src/ConversationView";
 import { MESSAGE_QUOTE_SHORTCUT } from "../../src/MessageQuoteSelection";
@@ -19,6 +21,11 @@ import { message } from "./happyAgentChatFixtures";
 export const componentNumber = "C-412";
 
 const noop = () => undefined;
+/** The server the drafts are on: a labelled link to something on it is a chip. */
+const HOME: ComposerLinksHome = {
+    instanceId: "abcdefghijklmnopqrstuvwx",
+    webOrigin: "https://acme.happybases.com",
+};
 const THEMES = ["light", "dark", "midnight"] as const;
 /** The pane widths quotes are judged at: a full chat, and a split pane or small window. */
 const PANE_WIDTHS = { wide: 720, narrow: 420 } as const;
@@ -35,7 +42,11 @@ const ENTRIES = [
 
 /** Quotes waiting in a draft: more than the strip shows at once, replied to and not. */
 export const WAITING_QUOTES: readonly ComposerMessageQuote[] = [
-    { id: "w1", text: "Select words inside one message.", comment: "Even in the author line?" },
+    {
+        id: "w1",
+        text: "Select words inside one message.",
+        comment: "Even in the author line? See [Launch plan](happy://agents/agt_plan).",
+    },
     {
         id: "w2",
         text: "const sent = [...quotes.map(quoteBlock), text];",
@@ -141,47 +152,53 @@ export function QuoteReplyPage() {
                 number="01"
                 stage="app"
             >
-                <div style={{ display: "flex", gap: "24px", alignItems: "flex-start" }}>
-                    <Pane height={760} width={PANE_WIDTHS.wide}>
-                        <ConversationView
-                            agentAuthor={agentAuthor}
-                            dock={
-                                <ConversationDock
-                                    composer={composer}
-                                    onComposerAttachmentRemove={(id) =>
-                                        store.getState().attachmentRemove(id)
-                                    }
-                                    onComposerQuoteAdd={(quote) => store.getState().quoteAdd(quote)}
-                                    onComposerQuoteCommentUpdate={(id, comment) =>
-                                        store.getState().quoteCommentUpdate(id, comment)
-                                    }
-                                    onComposerSend={() => {
-                                        setSent(markdown);
-                                        store.getState().textSubmit();
-                                    }}
-                                    onComposerValueChange={(value) =>
-                                        store.getState().textUpdate(value)
-                                    }
-                                />
-                            }
-                            entries={ENTRIES}
-                            style={{ flex: "1 1 auto", minHeight: 0 }}
-                            viewerId={happyAgentOwnerAuthor.id}
-                        />
-                    </Pane>
-                    <div
-                        style={{
-                            display: "flex",
-                            flex: "1 1 auto",
-                            flexDirection: "column",
-                            gap: "16px",
-                            minWidth: 0,
-                        }}
-                    >
-                        <MarkdownPane label="Would send" text={markdown} />
-                        {sent === undefined ? null : <MarkdownPane label="Last sent" text={sent} />}
+                <ComposerLinksHomeContext value={HOME}>
+                    <div style={{ display: "flex", gap: "24px", alignItems: "flex-start" }}>
+                        <Pane height={760} width={PANE_WIDTHS.wide}>
+                            <ConversationView
+                                agentAuthor={agentAuthor}
+                                dock={
+                                    <ConversationDock
+                                        composer={composer}
+                                        onComposerAttachmentRemove={(id) =>
+                                            store.getState().attachmentRemove(id)
+                                        }
+                                        onComposerQuoteAdd={(quote) =>
+                                            store.getState().quoteAdd(quote)
+                                        }
+                                        onComposerQuoteCommentUpdate={(id, comment) =>
+                                            store.getState().quoteCommentUpdate(id, comment)
+                                        }
+                                        onComposerSend={() => {
+                                            setSent(markdown);
+                                            store.getState().textSubmit();
+                                        }}
+                                        onComposerValueChange={(value) =>
+                                            store.getState().textUpdate(value)
+                                        }
+                                    />
+                                }
+                                entries={ENTRIES}
+                                style={{ flex: "1 1 auto", minHeight: 0 }}
+                                viewerId={happyAgentOwnerAuthor.id}
+                            />
+                        </Pane>
+                        <div
+                            style={{
+                                display: "flex",
+                                flex: "1 1 auto",
+                                flexDirection: "column",
+                                gap: "16px",
+                                minWidth: 0,
+                            }}
+                        >
+                            <MarkdownPane label="Would send" text={markdown} />
+                            {sent === undefined ? null : (
+                                <MarkdownPane label="Last sent" text={sent} />
+                            )}
+                        </div>
                     </div>
-                </div>
+                </ComposerLinksHomeContext>
             </Specimen>
             <Specimen
                 detail="six quotes beside a file and review notes · three rows and the top of a fourth, then the strip scrolls · 420px and 720px panes"

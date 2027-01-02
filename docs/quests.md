@@ -42,8 +42,9 @@ view settings do not offer to switch off the last one.
 
 - `questEdits.ts` owns every edit of a node. An edit shows at once wherever the
   node is drawn, is sent in the order it was made under one mutation ID, and is
-  sent again while the server cannot be reached. A refused one is undone and
-  says why. No other store writes a node.
+  sent again while the server cannot be reached, a few times. A refused one is
+  undone and says why. One nobody can say the outcome of is `unconfirmed`, see
+  below. No other store writes a node.
 - `questOutbox.ts` does the same for what the reader wrote. A refused update,
   post or comment keeps every word.
 - `questRequest.ts` has no request of quests wait for good. It counts silence, 15
@@ -57,17 +58,69 @@ view settings do not offer to switch off the last one.
   and keeps showing as on its way. The server refuses that ID for anything else,
   so the request is made once, as its turn comes, and never again from what is
   held by then. It ends with an answer, a refusal, or the loss of its quest or its
-  connection, which also abort the request. The server knows an ID again for a
-  day, so after 12 hours it is given up, and only the reader sends it again. The
-  clock on the wall and the steady one both count, as the computer may have slept
-  and its clock may have been set.
+  connection, which also abort the request. After three tries that got silence, or
+  five that failed, it is given up, and only the reader sends it again.
+- **A request that is too old never goes out again, by itself or because the reader
+  says so.** The server knows an ID for a day and would do it a second time after.
+  So 12 hours after the first try it is `late`, for good. The clock on the wall and
+  the steady one both count, as the computer may have slept, and one set back counts
+  as too old. `questWriteLate` is asked at the reader's click and again before every
+  try, also of one that waited its turn. An offer on the screen goes within a minute.
+    - A change (of a node or the view, a new quest, mission or task, a link, a
+      workflow, an edited post or comment): the server is read again, the notice
+      still says it could not be confirmed, and offers only to dismiss it. Asked for
+      anew, it is another request.
+    - An update, a post or a comment: Edit puts all of it back in its composer, and
+      Discard drops it. A file that was there for that long is asked about, and goes
+      up again if the server let go of it.
+    - A grant given or taken back: only to dismiss, also when it was refused, as it
+      could undo what somebody did about it since.
+- A file goes up in parts of 8 MiB, each asked for by what the server lacks, so one
+  that arrived never goes twice. A part has 15 seconds and what it takes at 64 bytes
+  a millisecond, then twice and four times that: 146, 292 and 584 seconds, enough for
+  about 0.12 Mbit/s. What one part needed the next get from the start, and each part
+  has all three tries.
 - `questSameWrite.ts` keeps that for each update, post and comment. The server
   looks the ID up before it judges a request, so once a try is in doubt, only an
   answer or a refusal of the request itself says what became of it. Until then the
   outbox calls it `unconfirmed`: it can be sent again as it was or let go of, and
-  not be edited or sent without some part, which could post it twice.
-- A limit of this: the reader's edits and updates go one after another, so all
-  later ones wait while one gets no answer.
+  not be edited or sent without some part, which could post it twice. Once it is
+  `late` it can be edited, as it never goes out any more.
+- **A change given up in doubt is never said to be refused, nor undone as if it
+  had never been made.** `questChangeWrite` rejects it as unconfirmed when a try
+  may have been carried out and nothing the server said since tells. That holds
+  for a node, its artifacts, its workflow, a post or comment being edited or
+  deleted, and the view. `QuestFailureNotice` says it could not be confirmed and
+  offers Try again, which sends the very same request under the same mutation ID.
+    - It is set aside, and stays shown as the reader made it until the server is
+      read. From then on it shows as the server has it. The store asks for that
+      read itself, until there is an answer or the quest is gone (404). When the server has it so, or an event
+      names its mutation ID, it was made, and the notice goes by itself.
+    - The queue goes on without it. What needs a node it was to make is not sent and
+      not shown: it goes after it once that is there, and goes with it when the
+      reader dismisses it. In the view, a later change of the same part waits too.
+    - A newer change of the same thing decides over it, so Try again can never put
+      an older value over a newer one. What the newer one leaves of it is another
+      request, with an ID of its own.
+- Known limits:
+    - The reader's edits and updates go one after another, so later ones wait while
+      one gets no answer, until it is given up. That can take about two minutes.
+    - An edit the server has already is taken as made, also when somebody else made
+      the same one.
+    - A try that was given up can still reach the server late, held by a proxy or a
+      slow line, and be the first of its request to arrive. If a newer change of the
+      same was saved by then, the older value comes back, on the server and on the
+      screen. Giving a silent try up after about two minutes, so that the others can
+      go on, makes that likelier than waiting for hours did. Only the server could
+      prevent it, by refusing a change that was made from an older state.
+    - After Allow or a take back, a node's own list of grants shows its old row for
+      as long as its own read keeps failing. It is read again until it is answered.
+- A node and the tab that is open put what they have to say in one stack
+  (`QuestNoticeFrame`), so that no notice lies over another one's buttons. What
+  they lie over has as much room past its end as they take (`questNoticeRoom.ts`),
+  so its last row can be scrolled clear of them. The room is after the content and
+  moves none of it, and goes only once the reader has scrolled out of it. The stack
+  takes 42% of the height at most and scrolls beyond that.
 - `questFollow.ts` turns `quests.changed` into reads. The event is a hint: it
   waits for the rest of its burst, one read runs at a time, and a reconnect
   reads again. An event that names no quest means the team's settings changed.
@@ -226,6 +279,57 @@ No event reaches someone who was only mentioned in a task and never joined it,
 except `inbox.updated` and `feed.item.removed` from a server that sends them. For
 an older one, Activity is asked again when it is opened, when the reader comes
 back to the window and after a reconnect.
+
+## Who may prove it to outside services
+
+An agent's OIDC tokens may name a quest, a mission or a mission task, so that an
+outside service can trust just that. Which agents may is a **grant**, and the
+overview lists them (`QuestGrants.tsx`, `questGrantsStore.ts`). Assigning,
+joining and working on something give none. The server's side is happy-cluster's
+`docs/oidc.md`.
+
+- It needs `capabilities.questGrants` beside `questMissions`. Without it
+  `QuestNodeDetail.grants` is null, nothing is asked for, the updates leave the
+  entries of grants out, and no part of this is drawn.
+- **Only `QuestGrantDialog` gives one.** It names the agent and the node and shows
+  the server contract's warning word for word (`quests.grants.warning`, English).
+  Do not give one from anywhere else, and offer no client tool for it. The store
+  itself gives one only through `grantAsk`, the question behind that dialog.
+- That question follows the agent, the node, what is above the node and who owns
+  the quest. A changed name shows at once and turns Allow off until the reader
+  says they saw it; what cannot be granted says why. Without the ownership it
+  ends for good. `allow` checks all of it again, so a click that was on its way
+  while something changed gives nothing.
+- Offered are the tasks in the quest and, for a mission or a task, the direct
+  subtasks of the quest's agent. Those prove the quest itself without a grant.
+- `canGrant` is the owner's alone, and only the read of the node itself has it:
+  `questNodeStore` keeps the last one when another answer lacks it.
+- Nothing is shown as given before the server says so. A give or a take back is a
+  change on its way, sent again as the very same request. An answer never changes
+  the list: it may be older than what is listed, so the list is read again. A
+  change ends with the first read that shows it done, or that began after its
+  answer, and nothing it is answered later counts.
+- A change whose tries end with no answer is `unconfirmed`. A refusal settles it
+  only where the server had looked for the first try (`questJudged`): 401, 403,
+  404 and 429 do not.
+- A renamed task is told of as a task, not as a change of its quest, so names
+  come from the connection's tasks (`QuestAgentsHeld`) where it holds them. Which
+  agents may be named is only ever the server's lists to say.
+- Three lists name the agents: a node's own grants, all of the quest's, and who is
+  in the quest. Each is read on its own, so one may still name an agent another
+  has left out since. `questGrantSight.ts` settles that for the whole quest: from
+  then on nothing names that agent that was not asked for after it was left out,
+  and the other lists are read again. Where it is unclear, less is shown.
+- An agent the server stops naming loses its name and ID in changes and in the
+  open question too, and such a change can only be dismissed. Changes go
+  altogether when the reader does not own the quest.
+- Grants of agents the reader can't see are a count without IDs. They can't be
+  taken back here. The owner is told to ask the quest's agent, which ends every
+  grant of that node at once.
+- A quest lists the grants of all that is in it; a mission or a task lists its own.
+- "Copy for a trust rule" gives the exact subject. The one that names the quest
+  too is recommended, and is built from the path the server answered, not from a
+  move still on its way.
 
 ## Costs
 

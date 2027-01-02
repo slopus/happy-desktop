@@ -6,9 +6,7 @@
  * `min-height: 0` lets the body shrink inside the column instead of pushing the
  * bar out of view. The bar owns the hairline; inside it the strip scrolls
  * horizontally, with `overflow-y: hidden` so a scrollbar never appears under
- * the tabs. Because
- * that scrollport would clip the tab underline's usual 1px overhang, the
- * underline sits flush at the bottom of the tab here.
+ * the tabs.
  */
 
 .happy-tabbed-pane {
@@ -36,6 +34,10 @@
     align-items: stretch;
     background: var(--surface);
     box-shadow: inset 0 -1px var(--divider);
+}
+
+.happy-tabbed-pane[data-bar-unruled] > .happy-tabbed-pane__bar {
+    box-shadow: none;
 }
 
 /* The bar's height is a property of the pane, so an overlaid bar's body can
@@ -405,10 +407,6 @@
     margin-left: auto;
 }
 
-.happy-tabbed-pane__tabs .happy-tabs__tab-underline {
-    bottom: 0;
-}
-
 /*
  * The actions follow the tab scrollport, so the "add tab" control reads as the
  * next thing after the tabs while remaining visible when the strip overflows.
@@ -457,6 +455,14 @@
     display: none;
 }
 
+/* Room at the bar's far end for the `⋯` of the view in front, so no tab runs
+   under it: a small button and its 8px to the edge. */
+.happy-tabbed-pane[data-view-lane] > .happy-tabbed-pane__bar::after {
+    content: "";
+    flex: none;
+    width: 36px;
+}
+
 .happy-tabbed-pane__body {
     /* The end lane a pane's owner sets is its strip's; panes nested in the
        body stand under no such control. */
@@ -475,6 +481,11 @@
 .happy-tabbed-pane[data-tab-sizing="content"] .happy-tabbed-pane__tabs {
     flex: none;
     min-width: max-content;
+}
+
+/* The first tab's bubble stands as far from the pane's edge as from the bar's. */
+.happy-tabbed-pane[data-tab-sizing="content"] .happy-tabbed-pane__tabs {
+    padding-left: 5px;
 }
 
 .happy-tabbed-pane[data-tab-sizing="content"] .happy-tabs__tab {
@@ -507,11 +518,6 @@
 
 .happy-tabbed-pane[data-tab-sizing="content"] .happy-tabs__tab-trailing {
     margin-left: 2px;
-}
-
-/* Editor tabs mark selection at the band's edge without painting a tab box. */
-.happy-tabbed-pane[data-tab-sizing="content"] .happy-tabs__tab-underline {
-    background: var(--text);
 }
 
 .happy-tabbed-pane[data-tab-sizing="content"] .happy-tabs__tab-label {
@@ -572,39 +578,6 @@
        clips and fades it. */
     .happy-tabbed-pane[data-tab-sizing="content"] .happy-tabs__tab-label > .happy-shimmer-text {
         overflow: visible;
-    }
-
-    /*
-     * When the close is all the trailing lane would show, the title runs under
-     * it until it does: the label's box reaches over the empty lane to its far
-     * edge, and gives the room back in its margin so the tab keeps its width.
-     * While the close shows, the fade jumps to where a sidebar name's does
-     * while its control shows.
-     */
-    .happy-tabbed-pane[data-tab-sizing="content"]
-        .happy-tabs__tab:not(:has(.happy-tabs__tab-activity))
-        .happy-tabs__tab-label:has(+ .happy-tabs__tab-trailing) {
-        /* The row's 8px gap and the lane's 18px cell, less the 3px it stands
-           past the content edge: the box ends at the content edge, where a
-           sidebar name runs to. */
-        --happy-tabbed-pane-label-under: calc(8px + 18px - 3px);
-        margin-right: calc(-1 * var(--happy-tabbed-pane-label-under));
-        padding-right: var(--happy-tabbed-pane-label-under);
-    }
-
-    .happy-tabbed-pane[data-tab-sizing="content"]
-        .happy-tabs__tab:is(
-            :hover,
-            [data-active],
-            [data-close-revealed],
-            :focus-visible,
-            :has(:focus-visible)
-        ):not(:has(.happy-tabs__tab-activity))
-        .happy-tabs__tab-label:has(+ .happy-tabs__tab-trailing) {
-        /* The sidebar's controls reserve for one control: its 18px cell less
-           the 4px a name may run under its empty side
-           (SIDEBAR_CONTROL_NAME_INSET). */
-        --happy-tabbed-pane-label-fade-inset: calc(18px - 4px);
     }
 }
 

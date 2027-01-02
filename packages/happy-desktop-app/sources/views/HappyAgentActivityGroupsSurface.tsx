@@ -37,6 +37,8 @@ export function HappyAgentActivityGroupsSurface(props: {
     /** Opens a subagent's conversation from its card's header. */
     onAgentOpen?: (agentId: string) => void;
     actions?: HappyAgentActivityCardActions;
+    /** Draws only the conversation's own open cards, under no heading. */
+    ownOnly?: boolean;
 }) {
     const store = props.store;
     const snapshot = useSyncExternalStore(
@@ -52,7 +54,7 @@ export function HappyAgentActivityGroupsSurface(props: {
     );
     const now = useSyncExternalStore(props.clock.subscribe, props.clock.get, props.clock.get);
     if (snapshot.availability !== "available" || store === undefined)
-        return props.previews === undefined ? null : (
+        return props.ownOnly || props.previews === undefined ? null : (
             <HappyAgentActivityGroups
                 history={[]}
                 own={[]}
@@ -63,6 +65,14 @@ export function HappyAgentActivityGroupsSurface(props: {
     const list = workspace.list;
     const world = { bots: list.bots, tasks: [...list.taskDirectory, ...list.tasksArchived] };
     const host = { ...(props.actions ? { actions: props.actions } : {}) };
+    const own = snapshot.own.map((activity) => ({
+        id: activity.id,
+        ...activityCardOf(activity, world, now, host),
+        // The pane already says whose work it is.
+        ...(props.ownOnly ? { author: "hidden" as const } : {}),
+    }));
+    if (props.ownOnly)
+        return <HappyAgentActivityGroups headingsHidden history={[]} own={own} subagents={[]} />;
     return (
         <HappyAgentActivityGroups
             history={snapshot.history.map((activity) => ({
@@ -73,10 +83,7 @@ export function HappyAgentActivityGroupsSurface(props: {
             historyLoadingMore={snapshot.historyLoadingMore}
             onHistoryMore={store.historyNextLoad}
             {...(props.previews === undefined ? {} : { previews: props.previews })}
-            own={snapshot.own.map((activity) => ({
-                id: activity.id,
-                ...activityCardOf(activity, world, now, host),
-            }))}
+            own={own}
             subagents={snapshot.subagents.map((activity) => ({
                 id: activity.id,
                 ...activityCardOf(activity, world, now, {

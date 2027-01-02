@@ -38,8 +38,8 @@ export type SidebarFooterProps = {
     settingsLabel?: string;
     /** Development-only branch and Blueprint control, pinned beside the footer actions. */
     devMenu?: ReactNode;
-    /** The bug report control, just before the theme menu. */
-    bugReport?: ReactNode;
+    /** The feedback control, just before the theme menu. */
+    feedback?: ReactNode;
     /** The theme menu; omit it to leave the control out of the status bar. */
     theme?: {
         readonly mode: SidebarThemeMode;
@@ -103,7 +103,7 @@ export function sidebarThemeOptions(
  * SidebarFooter — the identity strip pinned to the bottom of a navigation
  * column: who the surface is rendered for, then the status bar in a fixed
  * order — a call in progress and temporary marks at the left, then the phone,
- * bug report, theme, keep awake and Settings.
+ * feedback, theme, keep awake and Settings.
  *
  * Every affordance is optional, because the surfaces that use this differ in
  * what genuinely exists. A workspace with an account has a profile to open and may
@@ -185,7 +185,7 @@ export function SidebarFooter(props: SidebarFooterProps) {
                 <span className="happy-sidebar__spacer" />
             ) : null}
             {props.voice}
-            {props.bugReport}
+            {props.feedback}
             {props.theme ? (
                 <span className="happy-sidebar-theme" data-happy-desktop-ui="sidebar-theme-menu">
                     <MenuButton

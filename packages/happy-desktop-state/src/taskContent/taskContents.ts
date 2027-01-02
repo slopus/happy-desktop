@@ -47,8 +47,8 @@ export interface HappyAgentTaskContentsSnapshot {
     readonly unsaved: ReadonlyMap<string, string>;
     /** By agent ID, why a change with no words of its own was undone. */
     readonly failures: ReadonlyMap<string, UserError>;
-    /** The agent whose content was just made here: the caret goes to its title once. */
-    readonly titleFocus?: string;
+    /** The agent whose content was just made here: the caret goes into it once. */
+    readonly contentFocus?: string;
     /** Content that was not made: why, and which draft task it was asked for from. */
     readonly makeFailure?: {
         readonly scope: string;
@@ -95,7 +95,7 @@ export interface HappyAgentTaskContents {
     todoList(agentId: string): HappyAgentTodoListStore;
     /** An artifact, its history, and the version on screen. */
     artifact(agentId: string): HappyAgentArtifactViewerStore;
-    titleFocused(): void;
+    contentFocused(): void;
     unsavedDismiss(agentId: string): void;
     failureDismiss(agentId: string): void;
     makeFailureDismiss(): void;
@@ -106,7 +106,7 @@ export interface HappyAgentTaskContents {
 export interface HappyAgentTaskContentsWriter {
     /** One is being made here: it can be written in at once, and is sent once it is made. */
     making(agentId: string, created: Promise<void>): void;
-    titleFocus(agentId: string): void;
+    contentFocus(agentId: string): void;
     makeFailed(failure: NonNullable<HappyAgentTaskContentsSnapshot["makeFailure"]>): void;
 }
 
@@ -288,9 +288,9 @@ export function happyAgentTaskContentsCreate(deps: {
                 if (!disposed) viewers.set(agentId, viewer);
                 return viewer;
             }),
-        titleFocused() {
-            if (state.getState().titleFocus !== undefined)
-                state.setState({ titleFocus: undefined });
+        contentFocused() {
+            if (state.getState().contentFocus !== undefined)
+                state.setState({ contentFocus: undefined });
         },
         unsavedDismiss(agentId) {
             state.setState({ unsaved: without(state.getState().unsaved, agentId) });
@@ -340,8 +340,8 @@ export function happyAgentTaskContentsCreate(deps: {
                         if (making.get(agentId) === created) making.delete(agentId);
                     });
             },
-            titleFocus(agentId) {
-                if (!disposed) state.setState({ titleFocus: agentId });
+            contentFocus(agentId) {
+                if (!disposed) state.setState({ contentFocus: agentId });
             },
             makeFailed(makeFailure) {
                 if (!disposed) state.setState({ makeFailure });

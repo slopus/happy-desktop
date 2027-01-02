@@ -74,7 +74,6 @@ function entriesFor(text: string): readonly ConversationEntry[] {
             status: "complete",
             reason: "completed",
             durationMs: 39_000,
-            copyText: text,
         },
     ];
 }

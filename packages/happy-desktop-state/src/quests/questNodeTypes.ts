@@ -203,9 +203,39 @@ export interface QuestNodeName {
     readonly title: string;
 }
 
+/** An agent that can be named: neither hidden nor a count of those that are. */
+export type QuestAgent = Extract<QuestWorker, { readonly kind: "agent" }>;
+
+/**
+ * Lets an agent, and everything below it, prove to outside services that it
+ * works for one node: its tokens may name that node and what is above it. Only
+ * the quest's owner and the quest's own agent give one. It is no assignment,
+ * and neither joining a quest nor working on something gives one.
+ */
+export interface QuestGrant {
+    readonly agent: QuestAgent;
+    readonly node: QuestNodeName;
+    readonly by: QuestAuthor;
+    readonly at: number;
+    readonly reason: string | null;
+}
+
+/** Those the reader may see, the oldest first, and how many are of agents they may not. */
+export interface QuestGrants {
+    readonly given: readonly QuestGrant[];
+    readonly hidden: number;
+}
+
+/** The longest reason a grant takes. */
+export const QUEST_GRANT_REASON_MOST = 500;
+
 /** A node's own page. */
 export interface QuestNodeDetail {
     readonly node: QuestNode;
+    /** Of exactly this node, not of what is below it; null where the server has no grants. */
+    readonly grants: QuestGrants | null;
+    /** Whether the reader may give and take back grants here, as the quest's owner. */
+    readonly canGrant: boolean;
     /** Its parents, the quest first; empty for a quest. */
     readonly path: readonly QuestNodeName[];
     readonly documentId: string | null;
@@ -261,7 +291,17 @@ export interface QuestChange {
     readonly toLabel?: string;
 }
 
-export type QuestFeedKind = "update" | "artifact" | "post" | "work" | "member" | "created";
+export type QuestFeedKind =
+    | "update"
+    | "artifact"
+    | "post"
+    | "work"
+    | "member"
+    | "created"
+    | "grant";
+
+/** What ended a grant that nobody took back. */
+export type QuestGrantCause = "left" | "archived" | "moved" | "owner_changed";
 
 export interface QuestFeedItem {
     readonly id: string;
@@ -283,6 +323,14 @@ export interface QuestFeedItem {
     readonly member: {
         readonly agent: QuestWorker;
         readonly action: "joined" | "left";
+    } | null;
+    readonly grant: {
+        readonly agent: QuestWorker;
+        readonly action: "given" | "taken_back" | "ended";
+        /** Null unless it ended, and for a cause this build does not know. */
+        readonly cause: QuestGrantCause | null;
+        /** Why it was given. */
+        readonly reason: string | null;
     } | null;
 }
 

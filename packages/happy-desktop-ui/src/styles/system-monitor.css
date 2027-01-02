@@ -32,6 +32,16 @@
     padding: var(--happy-agent-surface-column-inset);
     margin-inline: auto;
 }
+/* Inside a dialog's section, which names the machine, insets it and scrolls. */
+.system-monitor[data-embedded] {
+    flex: none;
+    height: auto;
+    background: none;
+}
+.system-monitor[data-embedded] .system-monitor__content {
+    max-width: none;
+    padding: 0;
+}
 .system-monitor__host {
     display: flex;
     align-items: center;

@@ -106,7 +106,13 @@ export {
     type AgentWorkingPhase,
     type AgentWorkingStatusProps,
 } from "./AgentWorkingStatus";
-export { TurnSummary, type TurnSummaryProps } from "./TurnSummary";
+export {
+    TurnDuration,
+    TurnSummary,
+    TurnSummaryAction,
+    type TurnDurationProps,
+    type TurnSummaryProps,
+} from "./TurnSummary";
 export { Tooltip, type TooltipAlign, type TooltipPlacement, type TooltipProps } from "./Tooltip";
 export { CopyButton, type CopyButtonProps } from "./CopyButton";
 export {
@@ -212,6 +218,7 @@ export { QRCode, type QRCodeMark, type QRCodeProps } from "./QRCode";
 export { PanelHeader, type PanelHeaderProps } from "./PanelHeader";
 export { AudienceToggle, type AudienceToggleProps, type AudienceValue } from "./AudienceToggle";
 export {
+    ComposerLinksHomeContext,
     Composer,
     type ComposerAttachmentsOrigin,
     type ComposerDensity,
@@ -225,6 +232,7 @@ export {
     MentionPicker,
     type MentionPickerProps,
 } from "./Composer";
+export type { ComposerLinksHome } from "./composerDraft";
 export {
     type ComposerAttachmentPreview,
     type ComposerAttachmentPreviewKind,
@@ -327,7 +335,9 @@ export {
 } from "./keyboardShortcut";
 export { WindowShortcuts, type WindowShortcutAction } from "./WindowShortcuts";
 export { PeekSheet } from "./PeekSheet";
-export { PEEK_ENABLED, PeekLinksContext, type PeekLink, type PeekLinks } from "./peekLinks";
+export { MovableView, MovableViewsHost, useMovableViewArriving } from "./MovableView";
+export { movableViewFollow, MovableViewsContext, type MovableViews } from "./movableViews";
+export { peekByDefault, PeekLinksContext, type PeekLink, type PeekLinks } from "./peekLinks";
 export type { HtmlPreviewFailure, HtmlPreviewProps, HtmlPreviewRenderer } from "./htmlPreview";
 export {
     ARTIFACT_CARD_COVER_HEIGHT,
@@ -493,7 +503,12 @@ export {
     WorkCoordinationSummary,
     type WorkCoordinationSummaryProps,
 } from "./WorkCoordinationSummary";
-export { SidebarBugReport, type SidebarBugReportProps } from "./SidebarBugReport";
+export {
+    FeedbackButton,
+    FeedbackCard,
+    type FeedbackButtonProps,
+    type FeedbackCardProps,
+} from "./FeedbackButton";
 export {
     SidebarFooter,
     type SidebarFooterProps,
@@ -651,10 +666,11 @@ export {
     type HappyAgentProjectSetupSection,
 } from "./HappyAgentProjectSettingsDialog";
 export {
-    HappyAgentBotSettingsDialog,
-    type HappyAgentBotSettingsDialogProps,
-    type HappyAgentBotSettingsSubject,
-} from "./HappyAgentBotSettingsDialog";
+    HappyAgentAgentSettingsButton,
+    HappyAgentAgentSettingsDialog,
+    type HappyAgentAgentSettingsDialogProps,
+} from "./HappyAgentAgentSettingsDialog";
+export { HappyAgentAgentUsage, type HappyAgentAgentUsageProps } from "./HappyAgentAgentUsage";
 export {
     HappyAgentCreateBotPage,
     type HappyAgentCreateBotPageProps,
@@ -698,10 +714,19 @@ export {
 export {
     HappyAgentActivityHeading,
     HappyAgentActivityPanel,
-    type HappyAgentActivityCompute,
     type HappyAgentActivityPanelProps,
-    type HappyAgentActivityRepository,
 } from "./HappyAgentActivityPanel";
+export { HappyAgentThreadsPanel, type HappyAgentThreadsPanelProps } from "./HappyAgentThreadsPanel";
+export {
+    HappyAgentActivitySections,
+    type HappyAgentActivitySectionsProps,
+} from "./HappyAgentActivitySections";
+export {
+    HappyAgentComputePanel,
+    type HappyAgentActivityCompute,
+    type HappyAgentActivityRepository,
+    type HappyAgentComputePanelProps,
+} from "./HappyAgentComputePanel";
 export {
     HappyAgentActivityCard,
     HappyAgentActivityStatusPill,
@@ -841,6 +866,7 @@ export {
 } from "./DeferredPane";
 export { RetainedViews, type RetainedView, type RetainedViewsProps } from "./RetainedViews";
 export { BrowserGuestFrame, BrowserGuestSlot } from "./BrowserGuestFrame";
+export { PageGuestSlot, type PageGuestRetention } from "./pageGuest";
 export { TransferZone, type TransferZoneProps } from "./TransferZone";
 export {
     TRANSFER_ZONE_ATTRIBUTE,
@@ -863,6 +889,7 @@ export {
 } from "./EntityIconPicker";
 export { Menu, type MenuItem, type MenuProps } from "./Menu";
 export { MenuButton, type MenuButtonProps } from "./MenuButton";
+export { ModalSections, type ModalSection, type ModalSectionsProps } from "./ModalSections";
 export { Modal, type ModalFrame, type ModalProps, type ModalSize, type ModalTone } from "./Modal";
 export {
     type WindowsSandboxSetupProps,
@@ -1284,6 +1311,13 @@ export {
     type HappyAgentPluginSetupRefusal,
     type HappyAgentPluginSignInRequired,
 } from "./pages/plugins/HappyAgentPluginPage";
+export type { HappyAgentPluginFormSource } from "./pages/plugins/pluginForm";
+export {
+    EndpointPicker,
+    type EndpointPickerChoices,
+    type EndpointPickerOption,
+    type EndpointPickerProps,
+} from "./EndpointPicker";
 export type { PluginPerson } from "./pages/plugins/PluginInstallationsTable";
 export {
     HappyAgentAutomatonPage,
@@ -1450,6 +1484,11 @@ export {
 } from "./pages/quests/QuestFeed";
 export { type QuestEntityPick } from "./pages/quests/QuestFields";
 export { QuestFindList, type QuestFindItem } from "./pages/quests/QuestFindList";
+export type {
+    QuestGrantPick,
+    QuestGrantsActions,
+    QuestGrantsView,
+} from "./pages/quests/QuestGrants";
 export {
     QuestNodeModal,
     type QuestNodeActs,
@@ -1592,7 +1631,6 @@ export {
     type HappyAgentSurfaceCreateDialogProps,
     type HappyAgentSurfaceCreateInput,
 } from "./pages/surfaces/HappyAgentSurfaceCreateDialog";
-export { happyAgentSurfaceBackdropsPreload } from "./pages/surfaces/surfaceBackdropsPreload";
 export {
     HappyAgentSettingsGroup,
     HappyAgentSettingsSection,
@@ -1857,6 +1895,7 @@ export {
     type HappyAgentRepositoryCredentialOption,
     type HappyAgentRepositoryDeleteDialogProps,
     type HappyAgentRepositoryDialogProps,
+    type HappyAgentRepositorySectionId,
     type HappyAgentRepositoryPlugin,
     type HappyAgentRepositoryRow,
 } from "./pages/settings/HappyAgentRepositoriesSettings";
@@ -1891,6 +1930,7 @@ export {
     type HappyAgentComputeMachineAgentRow,
     type HappyAgentComputeMachineDeleteDialogProps,
     type HappyAgentComputeMachineDialogProps,
+    type HappyAgentComputeMachineSectionId,
     type HappyAgentComputeMachineEditDraft,
     type HappyAgentComputeMachineRow,
     type HappyAgentComputeMachineRowStatus,
@@ -1911,7 +1951,6 @@ export {
 export {
     HappyAgentTunnelAddDialog,
     HappyAgentTunnelRemoveDialog,
-    HappyAgentTunnelRenameDialog,
     HappyAgentTunnelRouteAddDialog,
     HappyAgentTunnelRouteRemoveDialog,
     HappyAgentTunnelsSettings,
@@ -1920,7 +1959,8 @@ export {
     type HappyAgentTunnelJoinedRow,
     type HappyAgentTunnelJoinView,
     type HappyAgentTunnelConfirmDialogProps,
-    type HappyAgentTunnelRenameDialogProps,
+    type HappyAgentTunnelRenameView,
+    type HappyAgentTunnelSectionId,
     type HappyAgentTunnelRouteAddDialogProps,
     type HappyAgentTunnelRouteDraftView,
     type HappyAgentTunnelRouteRow,
@@ -2038,7 +2078,9 @@ export {
     type HappyAgentClusterSecretOwnerMove,
     type HappyAgentClusterSecretDeleteDialogProps,
     type HappyAgentClusterSecretEditDialogProps,
+    type HappyAgentClusterSecretSectionId,
 } from "./pages/settings/HappyAgentClusterSecretDialogs";
+export { HappyAgentClusterOidcTrustPanel } from "./pages/settings/HappyAgentClusterOidcTrustPanel";
 export {
     HappyAgentClusterSecretCodePanel,
     type HappyAgentClusterSecretCode,
@@ -2206,6 +2248,10 @@ export {
     HappyAgentShareDialog,
     type HappyAgentShareDialogProps,
 } from "./pages/shares/HappyAgentShareDialog";
+export {
+    HappyAgentPeopleShareDialog,
+    type HappyAgentPeopleShareDialogProps,
+} from "./pages/shares/HappyAgentPeopleShareDialog";
 export {
     HappyAgentWidgetCard,
     HappyAgentWidgetCreateCard,

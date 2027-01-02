@@ -595,6 +595,7 @@ export function projectElements(input: SessionProjectionInput): readonly ChatEle
        again afterwards. */
     let questionAsked = false;
     const push = (element: ChatElement): void => {
+        if (toolCallSkipsTurn(element)) return;
         if (
             question !== undefined &&
             !questionAsked &&
@@ -646,6 +647,32 @@ export function projectElements(input: SessionProjectionInput): readonly ChatEle
     }
     if (question !== undefined && !questionAsked) elements.push(projectQuestionElement(question));
     return elements;
+}
+
+/**
+ * Whether a row is the call that ends a turn without a reply. It says nothing to
+ * the reader, so it takes no row; one that failed ended nothing and stays.
+ */
+function toolCallSkipsTurn(element: ChatElement): boolean {
+    return (
+        element.kind === "tool_call" && element.name === SKIP_TURN && element.status !== "failed"
+    );
+}
+
+/** The tool that ends an agent's turn without a reply (happy-cluster `skip_turn`). */
+const SKIP_TURN = "skip_turn";
+
+/**
+ * Whether `message` ends its turn without a reply: it calls `skip_turn`, and every
+ * call it made completed, since one that failed leaves the agent to answer.
+ */
+export function messageSkipsTurn(message: Message): boolean {
+    const calls = message.content.filter((block) => block.type === "tool_call");
+    return (
+        message.role === "agent" &&
+        calls.some((call) => call.name === SKIP_TURN) &&
+        calls.every((call) => call.status === "completed")
+    );
 }
 
 /**
@@ -1329,6 +1356,9 @@ export function projectTasks(
                 ...(typeof task.canEdit === "boolean" ? { canEdit: task.canEdit } : {}),
                 ...(task.draft === true ? { draft: true as const } : {}),
                 ...(task.private === true ? { private: true as const } : {}),
+                ...(task.sharedWith === undefined || task.sharedWith.length === 0
+                    ? {}
+                    : { sharedWith: task.sharedWith }),
                 ...(task.selfDestructAt == null ? {} : { selfDestructAt: task.selfDestructAt }),
                 ...(membership === undefined
                     ? {}

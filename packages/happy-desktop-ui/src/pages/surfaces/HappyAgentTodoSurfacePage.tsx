@@ -65,11 +65,8 @@ export interface HappyAgentTodoSurfacePageProps {
      * other control wants it lands in it. Give it to the one list on screen.
      */
     focusOnType?: boolean;
-    /**
-     * What the cards lie on: the list's own picture, as an artifact's does, or
-     * the wallpaper of a chat among people. Defaults to the picture.
-     */
-    backdrop?: "picture" | "wallpaper";
+    /** Puts the caret in the add field whenever it changes, as for a list just made. */
+    focusKey?: string;
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
@@ -121,7 +118,7 @@ const TodoEntry = memo(function TodoEntry(props: {
  * content under the artifact viewer's header: a field that
  * adds to the top of the list, the active todos in the order everyone in the
  * list shares, and the completed ones folded away beneath them. The list is
- * one centred column of cards laid over the list's `backdrop`.
+ * one centred column on the plain surface.
  *
  * It never stands in for the list with a loader or an error: it shows what is
  * held, every change applies at once, and the store carries changes to the
@@ -162,7 +159,6 @@ export function HappyAgentTodoSurfacePage(props: HappyAgentTodoSurfacePageProps)
             todo={todo}
         />
     );
-    const wallpaper = props.backdrop === "wallpaper";
     const completedCount = list.completed.length;
     const words = t().surfaces.todo;
     const completed =
@@ -198,14 +194,7 @@ export function HappyAgentTodoSurfacePage(props: HappyAgentTodoSurfacePageProps)
         );
     return (
         <div
-            className={[
-                "happy-agent-todo-surface",
-                wallpaper ? "happy-chat-wallpaper" : undefined,
-                props.className,
-            ]
-                .filter(Boolean)
-                .join(" ")}
-            data-backdrop={wallpaper ? "wallpaper" : undefined}
+            className={["happy-agent-todo-surface", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="happy-agent-todo-surface"
             data-testid={props["data-testid"]}
             style={props.style}
@@ -223,7 +212,9 @@ export function HappyAgentTodoSurfacePage(props: HappyAgentTodoSurfacePageProps)
                             data-testid="happy-agent-todo-add"
                             {...(props.focusOnType
                                 ? { focusKey: list.surfaceId, focusOnType: true }
-                                : {})}
+                                : props.focusKey === undefined
+                                  ? {}
+                                  : { focusKey: props.focusKey })}
                             fullWidth
                             leadingIcon="plus"
                             onSubmit={props.onDraftSubmit}

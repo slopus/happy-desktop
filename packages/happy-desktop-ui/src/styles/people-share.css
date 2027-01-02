@@ -1,0 +1,27 @@
+/*
+ * Share folder and Share document: a note on what sharing gives, then one list
+ * of people. The body keeps a floor, so who has it arriving does not grow the
+ * card, and the footer holds the room a refusal is said in.
+ */
+
+.happy-people-share {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 320px;
+}
+
+.happy-people-share__note {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-people-share__error {
+    flex: 1 1 0%;
+    min-width: 0;
+    color: var(--text-destructive);
+    font-size: 13px;
+    line-height: 18px;
+}

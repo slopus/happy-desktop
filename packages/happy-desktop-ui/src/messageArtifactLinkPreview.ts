@@ -103,10 +103,22 @@ const KIND_GLYPHS: Record<HappyReferenceKind, IconName> = {
     vault: "vault",
     channel: "hash",
     user: "users",
+    computer: "computer",
+    repository: "repository",
 };
 
 /** What a card says a thing is, under its title. */
-type CardKind = "agent" | "surface" | "vault" | "user" | "artifact" | "space" | "message" | "file";
+type CardKind =
+    | "agent"
+    | "surface"
+    | "vault"
+    | "user"
+    | "artifact"
+    | "computer"
+    | "repository"
+    | "space"
+    | "message"
+    | "file";
 
 /** Cards already made, by everything they show, so a row is handed the same card while nothing changed. */
 const cards = new Map<string, MessageArtifactLinkPreview>();
@@ -201,6 +213,8 @@ const SERVER_GLYPHS: Record<HappyLinkPreviewType, IconName> = {
     workspace: "folder",
     project: "folder",
     quest: "folder",
+    computer: "computer",
+    repository: "repository",
     file: "doc",
     settings: "settings",
 };
@@ -272,7 +286,9 @@ function cardOf(link: HappyLink, href: string, references: MessageReferences): C
                     reference.kind === "surface" ||
                     reference.kind === "vault" ||
                     reference.kind === "user" ||
-                    reference.kind === "artifact"
+                    reference.kind === "artifact" ||
+                    reference.kind === "computer" ||
+                    reference.kind === "repository"
                   ? reference.kind
                   : "surface";
             const view = references.view(reference);

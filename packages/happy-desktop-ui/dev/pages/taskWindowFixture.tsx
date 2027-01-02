@@ -55,6 +55,12 @@ export function TaskWindow(props: {
     /** On Windows: no traffic lights, and the caption buttons' strip across the top. */
     readonly windows?: boolean;
     readonly sidebarCollapsed?: boolean;
+    /** The chat in main; a stand-in for one where absent. */
+    readonly main?: ReactNode;
+    /** The chat's header controls; its link alone where absent. */
+    readonly mainControls?: ReactNode;
+    /** The tab in front stands its own `⋯` in the strip, as an artifact does. */
+    readonly viewLane?: boolean;
     readonly children: ReactNode;
 }) {
     return (
@@ -83,16 +89,18 @@ export function TaskWindow(props: {
                 controlsAppearance="capsule"
                 defaultSize={{ kind: "fixed", side: props.side ?? 560 }}
                 main={
-                    <EmptyState
-                        description="The task's own chat runs under the band and keeps its pills."
-                        icon="chat"
-                        size="panel"
-                        title="Launch plan"
-                    />
+                    props.main ?? (
+                        <EmptyState
+                            description="The task's own chat runs under the band and keeps its pills."
+                            icon="chat"
+                            size="panel"
+                            title="Launch plan"
+                        />
+                    )
                 }
                 mainControls={{
                     label: "People and sharing",
-                    content: (
+                    content: props.mainControls ?? (
                         <Tooltip label="Copy link" placement="bottom">
                             <Button
                                 aria-label="Copy link"
@@ -130,6 +138,7 @@ export function TaskWindow(props: {
                         size="medium"
                         tabSizing="content"
                         tabs={props.tabs}
+                        viewLane={props.viewLane}
                     >
                         {props.children}
                     </TabbedPane>

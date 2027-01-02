@@ -1,5 +1,5 @@
 import { t } from "happy-desktop-i18n";
-import { happyAgentTunnelPathNormalize } from "happy-desktop-state";
+import { happyAgentEndpointServerSame, happyAgentTunnelPathNormalize } from "happy-desktop-state";
 import { useRef, useState } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
@@ -83,8 +83,6 @@ export interface HappyAgentCustomProviderValues {
               readonly unavailable?: boolean;
           })
         | null;
-    /** Whether it has a key saved; taken as yes where it isn't said. */
-    readonly keySaved?: boolean;
     readonly protocol: HappyAgentCustomProviderProtocolId;
     readonly promptCacheKey: boolean;
     /** Whether GPT image requests may go to the endpoint; absent where it wasn't asked. */
@@ -126,6 +124,8 @@ export interface HappyAgentCustomProviderDialogProps {
     readonly providerId?: string;
     /** What the server stores for the provider being edited, once read. */
     readonly values?: HappyAgentCustomProviderValues;
+    /** Whether the provider being edited has a key; another server asks for it again, and a tunnel endpoint has its own. */
+    readonly keySaved?: boolean;
     /** Whether this server lets an OpenAI-compatible endpoint be said to make images. */
     readonly endpointImages?: boolean;
     readonly loading: boolean;
@@ -139,7 +139,8 @@ export interface HappyAgentCustomProviderDialogProps {
     readonly endpointModels?: HappyAgentCustomProviderEndpointModels;
     /**
      * Asks the endpoint for its models with the base URL and key typed.
-     * Editing, an empty key asks with the one the provider has.
+     * Editing, an empty key asks with the one the provider has; a base URL on
+     * another server waits for a key.
      */
     onModelsLoad?: (baseUrl: string, apiKey: string) => void;
     /** The reader's tunnels; absent where the server's providers can't go through one. */
@@ -172,7 +173,8 @@ export interface HappyAgentCustomProviderDialogProps {
 /**
  * Adds or edits a provider of the team's own: an endpoint that speaks a known
  * protocol, the models it serves, and the key it takes. A key is sent once and
- * never read back; editing without one keeps the key the endpoint has.
+ * never read back; editing without one keeps the key the endpoint has, until
+ * the base URL names another server, which asks for it again.
  */
 export function HappyAgentCustomProviderDialog(props: HappyAgentCustomProviderDialogProps) {
     const adding = props.tunnelEndpoints?.tunnelAdd?.stage;
@@ -353,6 +355,7 @@ function valuesOf(
     draft: Draft,
     endpointImages: boolean,
     personal: boolean,
+    keyAgain: boolean,
 ): HappyAgentCustomProviderValues | string {
     const words = t().settingsGeneral.customProvider;
     const name = draft.name.trim();
@@ -364,7 +367,11 @@ function valuesOf(
     if (tunnelled) {
         if (draft.secretId === "") return t().settingsGeneral.tunnelEndpoint.pick;
         if (path === undefined) return t().settingsGeneral.tunnelEndpoint.pathInvalid;
-    } else if (!/^https:\/\/\S+$/u.test(baseUrl)) return words.urlInvalid;
+    } else {
+        if (!/^https:\/\/\S+$/u.test(baseUrl)) return words.urlInvalid;
+        if (keyAgain && draft.apiKey.trim() === "")
+            return t().settingsGeneral.connectionFields.keyAgain;
+    }
     if (draft.models.length === 0) return words.modelsMissing;
     if (draft.models.length > LIMIT)
         return words.tooMany({ limit: LIMIT, extra: draft.models.length - LIMIT });
@@ -394,7 +401,7 @@ function valuesOf(
         providerId: draft.providerId,
         name,
         baseUrl: tunnelled ? null : baseUrl,
-        tunnelRoute: tunnelled ? { secretId: draft.secretId, path: path ?? "" } : null,
+        ...(tunnelled ? { tunnelRoute: { secretId: draft.secretId, path: path ?? "" } } : {}),
         protocol: draft.protocol,
         promptCacheKey: draft.protocol === "anthropic_messages" ? false : draft.promptCacheKey,
         // Left out for Anthropic Messages, where the server turns it off itself.
@@ -432,10 +439,18 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
     const endpoints = props.tunnelEndpoints;
     const tunnelled = draft.where === "tunnel";
     const storedRoute = props.values?.tunnelRoute ?? undefined;
-    /** The key stored goes with the public address stored; a new address needs its own. */
-    const keyStored = editing && storedRoute === undefined;
     /** Being moved from a tunnel to a public address, whose key is typed here if it needs one. */
     const leavingTunnel = editing && storedRoute !== undefined && !tunnelled;
+    /** No longer on the server the stored key goes to: a tunnel endpoint is always another one. */
+    const moved =
+        props.values !== undefined &&
+        (tunnelled ||
+            storedRoute !== undefined ||
+            !happyAgentEndpointServerSame(props.values.baseUrl ?? "", draft.baseUrl));
+    /** A tunnel endpoint has its own key, so only another public address asks for it here. */
+    const keyAgain = moved && !tunnelled && storedRoute === undefined && props.keySaved === true;
+    /** The key stored stays with the provider as the form stands. */
+    const keyKept = editing && !moved;
     /* A custom Anthropic provider: a name, a URL and a key, and no models to list. */
     const anthropic =
         !editing && props.onAnthropicAdd !== undefined && draft.protocol === "anthropic_messages";
@@ -460,7 +475,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                 props.onAnthropicAdd?.(name, baseUrl, draft.apiKey.trim(), draft.headers);
             return;
         }
-        const values = valuesOf(draft, props.endpointImages === true, personal);
+        const values = valuesOf(draft, props.endpointImages === true, personal, keyAgain);
         const refused = typeof values === "string" ? values : endpointRefused();
         if (refused !== undefined) setDraft({ ...draft, invalid: refused });
         else if (typeof values !== "string") {
@@ -475,26 +490,24 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
         if (!tunnelled || !endpoints || endpoints.loading || endpoints.error) return undefined;
         const picked = happyAgentTunnelEndpointFind(endpoints.tunnels, draft.secretId);
         if (!picked) return tunnelWords.pick;
-        switch (happyAgentTunnelEndpointBar(picked.tunnel, picked.route, !personal)) {
+        switch (happyAgentTunnelEndpointBar(picked.route, !personal)) {
             case "models":
                 return tunnelWords.modelsOffPicked;
             case "personal":
                 return tunnelWords.personalOnly;
-            case "use":
-                return tunnelWords.cannotUse;
             case undefined:
                 return undefined;
         }
     };
     const message = draft.invalid ?? props.error;
     /* The list can be asked for once the endpoint is named and, for a new
-       provider, its key is typed; editing, the stored key stands in. */
+       provider or another server, its key is typed; otherwise the stored key stands in. */
     const path = happyAgentTunnelPathNormalize(draft.path);
     const listable = tunnelled
         ? props.onTunnelModelsLoad !== undefined && draft.secretId !== "" && path !== undefined
         : props.onModelsLoad !== undefined &&
           /^https:\/\/\S+$/u.test(draft.baseUrl.trim()) &&
-          (keyStored || leavingTunnel || draft.apiKey.trim() !== "");
+          (keyKept || leavingTunnel || draft.apiKey.trim() !== "");
     const listing = props.endpointModels;
     const asked = tunnelled
         ? askedOf(draft.secretId, path ?? draft.path)
@@ -666,7 +679,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
     if (step) return <Modal {...step} frame="anchored" onClose={props.onClose} size="large" />;
     // The ID is left out: a personal provider's comes from the server, never the form.
     const savedForm = (form: Draft): string => {
-        const values = valuesOf(form, props.endpointImages === true, personal);
+        const values = valuesOf(form, props.endpointImages === true, personal, false);
         return JSON.stringify(
             typeof values === "string" ? values : { ...values, providerId: undefined },
         );
@@ -734,7 +747,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                                 {tunnelWords.throughHint}
                             </span>
                         ) : null}
-                        {tunnelled && keyStored && props.values?.keySaved !== false ? (
+                        {tunnelled && storedRoute === undefined && props.keySaved === true ? (
                             <Banner tone="warning">{tunnelWords.keyDeleted}</Banner>
                         ) : null}
                     </Box>
@@ -816,15 +829,17 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                             hint={
                                 leavingTunnel
                                     ? tunnelWords.keyNotCopied
-                                    : keyStored
-                                      ? words.keyKeepHint
-                                      : words.keyHint
+                                    : keyAgain
+                                      ? t().settingsGeneral.connectionFields.keyAgain
+                                      : keyKept
+                                        ? words.keyKeepHint
+                                        : words.keyHint
                             }
                             label={words.apiKey}
                             onBlur={modelsLoadOnBlur}
                             onValueChange={(apiKey) => update({ apiKey })}
                             // eslint-disable-next-line happy-i18n/no-raw-text -- the shape of an API key, the same in every language.
-                            placeholder={keyStored ? words.unchanged : "sk-…"}
+                            placeholder={keyKept ? words.unchanged : "sk-…"}
                             type="password"
                             value={draft.apiKey}
                         />

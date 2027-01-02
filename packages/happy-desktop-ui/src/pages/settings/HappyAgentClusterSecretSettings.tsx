@@ -1,5 +1,5 @@
 import { t } from "happy-desktop-i18n";
-import { useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
@@ -13,6 +13,7 @@ import {
     HappyAgentClusterSecretEditDialog,
     HappyAgentClusterSecretMoveDialog,
     type HappyAgentClusterSecretOwnerMove,
+    type HappyAgentClusterSecretSectionId,
 } from "./HappyAgentClusterSecretDialogs";
 import type { HappyAgentClusterSecretCode } from "./HappyAgentClusterSecretCodePanel";
 import {
@@ -88,7 +89,12 @@ export type HappyAgentClusterSecretDialog =
           readonly attempted?: boolean;
           readonly valuesShown?: boolean;
       }
-    | { readonly kind: "edit"; readonly secretId: string; readonly replacing?: boolean }
+    | {
+          readonly kind: "edit";
+          readonly secretId: string;
+          readonly replacing?: boolean;
+          readonly section?: HappyAgentClusterSecretSectionId;
+      }
     | { readonly kind: "delete"; readonly secretId: string; readonly version: string }
     | { readonly kind: "move"; readonly secretId: string; readonly version: string };
 
@@ -99,12 +105,15 @@ export interface HappyAgentClusterSecretSettingsProps {
     readonly secrets: readonly HappyAgentClusterSecretRow[];
     /** The owners the reader's role may create a secret for; empty hides creating. */
     readonly owners: readonly HappyAgentClusterSecretOwner[];
+    /** Whether the server keeps OIDC identities; the type is not offered without it. */
+    readonly oidc?: boolean;
     /** What expiry countdowns read; one clock ticks every row, and only while one expires. */
     readonly clock: HappyAgentClusterSecretClock;
     readonly initialDialog?: HappyAgentClusterSecretDialog;
     /** Told when a dialog closes, so a page that opened one by its address can leave it. */
     onDialogClose?(): void;
-    onSecretCreate(input: HappyAgentClusterSecretCreateInput): Promise<void>;
+    /** Creates it, and gives its ID when known: an identity's details open on it, for its trust rule. */
+    onSecretCreate(input: HappyAgentClusterSecretCreateInput): Promise<string | undefined | void>;
     onSecretUpdate(
         secretId: string,
         version: string,
@@ -142,7 +151,15 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
             secrets: props.secrets.filter((secret) => secret.scope === group.scope),
         }))
         .filter((group) => group.secrets.length > 0);
+    /* The identity just created, whose details take the form's place. */
+    const created = useRef<string>(undefined);
     const close = () => {
+        const secretId = created.current;
+        created.current = undefined;
+        if (secretId !== undefined) {
+            setDialog({ kind: "edit", secretId });
+            return;
+        }
         setDialog(undefined);
         props.onDialogClose?.();
     };
@@ -231,7 +248,11 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
                     {...(dialog.attempted ? { initialAttempted: true } : {})}
                     {...(dialog.valuesShown ? { initialValuesShown: true } : {})}
                     onClose={close}
-                    onSubmit={props.onSecretCreate}
+                    onSubmit={async (input) => {
+                        const secretId = await props.onSecretCreate(input);
+                        if (input.type === "oidc" && secretId) created.current = secretId;
+                    }}
+                    {...(props.oidc ? { oidc: true } : {})}
                     owners={props.owners}
                     {...(props.unavailable ? { unavailable: props.unavailable } : {})}
                 />
@@ -239,6 +260,7 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
             {open?.kind === "edit" && opened ? (
                 <HappyAgentClusterSecretEditDialog
                     {...(open.replacing ? { initialReplacing: true } : {})}
+                    {...(open.section ? { initialSection: open.section } : {})}
                     key={opened.id}
                     now={now}
                     onClose={close}
@@ -271,6 +293,7 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
                 <HappyAgentClusterSecretDeleteDialog
                     agent={opened.scope === "agent"}
                     name={opened.name}
+                    {...(opened.type === "oidc" ? { oidc: true } : {})}
                     onClose={() => setDialog({ kind: "edit", secretId: opened.id })}
                     onDelete={() => props.onSecretDelete(opened.id, open.version)}
                 />
@@ -278,7 +301,10 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
             {open?.kind === "move" && opened && move && props.onSecretOwnerChange ? (
                 <HappyAgentClusterSecretMoveDialog
                     name={opened.name}
-                    onClose={() => setDialog({ kind: "edit", secretId: opened.id })}
+                    {...(opened.type === "oidc" ? { oidc: true } : {})}
+                    onClose={() =>
+                        setDialog({ kind: "edit", secretId: opened.id, section: "access" })
+                    }
                     onMove={() =>
                         props.onSecretOwnerChange?.(opened.id, open.version, move.owner) ??
                         Promise.resolve()
@@ -456,4 +482,5 @@ const TYPE_TONE = {
     ssh_key: "gray",
     environment: "green",
     totp: "indigo",
+    oidc: "teal",
 } as const;

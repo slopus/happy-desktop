@@ -1646,6 +1646,7 @@ export function HappyAgentSettingsBlueprintPage() {
                             endpointModels={riverModels}
                             onRemove={noop}
                             providerId="river"
+                            keySaved
                             values={riverProviderValues}
                             loading={false}
                             onClose={noop}
@@ -1756,6 +1757,7 @@ export function HappyAgentSettingsBlueprintPage() {
                             providerId="acme"
                             removing={false}
                             saving={false}
+                            keySaved
                             values={customProviderValues}
                         />
                     </HappyAgentSettingsShell>

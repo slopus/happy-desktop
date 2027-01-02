@@ -38,7 +38,6 @@ import { Sidebar, type SidebarSection } from "../../src/Sidebar";
 import { releaseDocument } from "../activityFixtures";
 import coast from "../assets/genui/assets/coast.jpg?url";
 import releaseNotesPdf from "../assets/automata/release-notes.pdf?url";
-import { HappyAgentBotSettingsDialog } from "../../src/HappyAgentBotSettingsDialog";
 import { MarkdownDocument } from "../../src/MarkdownDocument";
 import { PaneHeader } from "../../src/PaneControls";
 import { PeekSheet } from "../../src/PeekSheet";
@@ -1489,40 +1488,6 @@ export function HappyAgentAutomataBlueprintPage() {
                 window={WINDOW}
             >
                 <DenseSpecimen count={60} />
-            </FullScreenSpecimen>
-            <FullScreenSpecimen
-                detail="Instructions open in the editor a bot's settings use, said for an automaton: no picture control, and a hint that it can rewrite them itself."
-                label="Instructions"
-                number="07"
-                screen="07-instructions-1280x720"
-                window={WINDOW}
-            >
-                {/* A containing block, so the overlay fills this window and not the page. */}
-                <div
-                    style={{
-                        height: "100%",
-                        position: "relative",
-                        transform: "translateZ(0)",
-                        width: "100%",
-                    }}
-                >
-                    {page(automaton(ongoing), REPLIES, true)}
-                    <HappyAgentBotSettingsDialog
-                        instructions={
-                            "Watch every desktop release from build to the update feed.\n\nTell people in the chat when a preview is live, and log each step. If a build fails, say why and who should look."
-                        }
-                        instructionsBytes={190}
-                        instructionsMaximumBytes={32 * 1024}
-                        name="Release watcher"
-                        nameDraft="Release watcher"
-                        onClose={noop}
-                        onInstructionsChange={noop}
-                        onNameChange={noop}
-                        onSubmit={noop}
-                        placeholderSeed={AUTOMATON_ID}
-                        subject="automaton"
-                    />
-                </div>
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="A document a link in the chat names, peeked at over the whole window: the page has no pane beside its chat, so the sheet covers the sidebar too. The dim, Escape, Back and Close put the page back; Make it main opens the document's own page."

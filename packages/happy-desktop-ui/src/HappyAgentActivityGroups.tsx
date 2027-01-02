@@ -19,6 +19,8 @@ export interface HappyAgentActivityGroupsProps {
     historyHasMore?: boolean;
     historyLoadingMore?: boolean;
     onHistoryMore?: () => void;
+    /** Draws the open cards alone, under no heading. */
+    headingsHidden?: boolean;
 }
 
 function GroupHeading(props: { label: string; detail: string }) {
@@ -34,6 +36,7 @@ function CardGroup(props: {
     label: string;
     cards: readonly HappyAgentActivityGroupCard[];
     part: string;
+    headingHidden?: boolean;
 }) {
     if (props.cards.length === 0) return null;
     return (
@@ -41,10 +44,12 @@ function CardGroup(props: {
             className="happy-agent-activity-groups__group"
             data-happy-desktop-ui={`happy-agent-activity-groups-${props.part}`}
         >
-            <GroupHeading
-                detail={t().conversation.activityGroups.open({ count: props.cards.length })}
-                label={props.label}
-            />
+            {props.headingHidden ? null : (
+                <GroupHeading
+                    detail={t().conversation.activityGroups.open({ count: props.cards.length })}
+                    label={props.label}
+                />
+            )}
             <div className="happy-agent-activity-groups__cards">
                 {props.cards.map(({ id, ...card }) => (
                     <HappyAgentActivityCard key={id} {...card} />
@@ -78,8 +83,18 @@ export function HappyAgentActivityGroups(props: HappyAgentActivityGroupsProps) {
             data-happy-desktop-ui="happy-agent-activity-groups"
         >
             {props.previews}
-            <CardGroup cards={props.own} label={words.thisAgent} part="own" />
-            <CardGroup cards={props.subagents} label={words.subagents} part="subagents" />
+            <CardGroup
+                cards={props.own}
+                headingHidden={props.headingsHidden}
+                label={words.thisAgent}
+                part="own"
+            />
+            <CardGroup
+                cards={props.subagents}
+                headingHidden={props.headingsHidden}
+                label={words.subagents}
+                part="subagents"
+            />
             {props.history.length === 0 ? null : (
                 <section
                     className="happy-agent-activity-groups__group"

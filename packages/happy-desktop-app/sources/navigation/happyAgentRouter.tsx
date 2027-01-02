@@ -84,6 +84,7 @@ import type {
     HappyAgentVaultItemId,
     TitleShimmerStore,
     HappyAgentWindowStore,
+    FeedbackStore,
     HappyAgentWorkspaceStore,
     HappyMessagingChannelId,
     HappyMessagingMessageId,
@@ -215,6 +216,8 @@ export interface HappyAgentRouterContext {
     readonly buildIdentity?: AppBuildIdentity;
     /** What the host knows about this app, for a bug report's context line. */
     readonly bugReportHost?: AppBugReportHost;
+    /** The report to the Happy team this window is writing. */
+    readonly feedback?: FeedbackStore;
     readonly appearance: AppearanceStore;
     /** The window's own local preferences: default model, effort, and permissions. */
     readonly settings: HappyAgentSettingsStore;
@@ -1502,6 +1505,7 @@ function HappyAgentWorkspaceLayout() {
             browserContent={context.browserContent}
             buildIdentity={context.buildIdentity}
             {...(context.bugReportHost ? { bugReportHost: context.bugReportHost } : {})}
+            {...(context.feedback ? { feedback: context.feedback } : {})}
             performance={context.performance}
             {...(context.consoleWatch ? { consoleWatch: context.consoleWatch } : {})}
             htmlPreview={context.htmlPreview}
@@ -1994,9 +1998,6 @@ function HappyAgentSettingsRoute() {
                     params: { happyAgentId, userId },
                     to: "/people/$happyAgentId/$userId",
                 })
-            }
-            onComputerMonitorOpen={(computerId) =>
-                void navigate(settingsComputerMonitorTo(computerId))
             }
             onClusterSecretOpen={(secretId) =>
                 void navigate({ params: { secretId }, to: "/settings/secrets/$secretId" })
@@ -2642,6 +2643,22 @@ export function happyAgentRouterHappyLinkOpen(
                 return linkRefused("notFound");
             happyAgentRouterSurfaceOpen(router, context, happyAgentId, reference.id);
             return LINK_OPENED;
+        // Each goes to it in Settings, as its row there opens it. Going there
+        // is all a link does: it joins, attaches and changes nothing.
+        case "computer":
+            if (session.computerMonitor?.(reference.id) === undefined)
+                return linkRefused("unsupported");
+            void router.navigate(settingsComputerMonitorTo(reference.id));
+            return LINK_OPENED;
+        case "repository": {
+            const repositories = session.repositories?.();
+            if (repositories === undefined) return linkRefused("unsupported");
+            // After the page is there, which is what shows the repository's dialog.
+            void router
+                .navigate({ params: { section: "repositories" }, to: "/settings/$section" })
+                .then(() => repositories.repositoryOpen(reference.id));
+            return LINK_OPENED;
+        }
         case "channel":
             if ((session.messaging?.()?.get().status ?? "unavailable") === "unavailable")
                 return linkRefused("unsupported");

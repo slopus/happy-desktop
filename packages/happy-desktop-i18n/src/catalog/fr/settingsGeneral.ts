@@ -517,6 +517,7 @@ export default translation<"fr", typeof en>()({
             "Un proxy ou une passerelle qui parle l’API de {vendor}. Laissez vide pour {vendor} directement.",
         endpoint: "Point de terminaison",
         token: "Jeton",
+        keyAgain: "Il s’agit d’un autre serveur. Saisissez à nouveau la clé pour l’y utiliser.",
         sendsHeaders: "Envoie {names}\u00a0; valeurs masquées.",
         replaceHeaders: "Remplacer les en-têtes",
         supportsImages: "Prend en charge les images",
@@ -660,7 +661,8 @@ export default translation<"fr", typeof en>()({
         personalOnly: "Personnel, donc inutilisable par un fournisseur d’équipe.",
         teamOnlyNote:
             "Un fournisseur d’équipe a besoin d’un point de terminaison d’équipe. Les points personnels ne peuvent pas être choisis, pour que personne ne partage sa propre machine par accident.",
-        cannotUse: "Vous ne pouvez pas l’utiliser.",
+        testRefusable:
+            "Une règle peut refuser vos propres tests. Vous pouvez quand même le choisir.",
         noTunnelsAdd:
             "Un tunnel est un petit programme, happy-tunnel, qui tourne dans votre réseau et le relie à ce serveur. Ajoutez-en un sur la machine du serveur de modèles, ou sur une machine qui le joint.",
         noTunnelsAsk:

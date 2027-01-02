@@ -299,6 +299,11 @@ export const healthResponseSchema = Type.Object({
              * offer stickers only then. Happy Agent does not report it.
              */
             stickers: Type.Optional(Type.Boolean()),
+            /**
+             * True when the server can issue OIDC tokens and keeps `oidc` cluster secrets; offer
+             * the type, and list with `include: "oidc"`, only then. Happy Agent does not report it.
+             */
+            oidcSecrets: Type.Optional(Type.Boolean()),
         }),
     ),
     /** Always `true`; a daemon that cannot answer does not answer. */

@@ -31,6 +31,8 @@ const AGENTS: Readonly<Record<string, string>> = {
     scout: "Pricing scout",
     writer: "Launch writer",
     builder: "Site builder",
+    checker: "Link checker",
+    relaunch: "Website relaunch",
 };
 
 export const questHostFixture: QuestHost = {
@@ -180,6 +182,27 @@ export const questSeedFixture: FakeQuestSeed = {
             ownerUserId: "ana",
         },
     ],
+    members: {
+        relaunch: [
+            { agentId: "relaunch", taskId: "relaunch", title: "Website relaunch", running: false },
+            worker("builder", true),
+            worker("scout", true),
+            worker("writer", false),
+        ],
+    },
+    // One of its agent, which is in no quest.
+    subtasks: { relaunch: [{ agentId: "checker", title: AGENTS.checker }] },
+    grants: [
+        {
+            agentId: "builder",
+            nodeId: "pages",
+            by: user("steve"),
+            at: ago(2 * DAY),
+            reason: "Deploys the preview of every landing page",
+        },
+        { agentId: "checker", nodeId: "launch", by: agent("relaunch"), at: ago(6 * HOUR) },
+        { nodeId: "relaunch" },
+    ],
     feed: [
         {
             id: "f1",
@@ -246,6 +269,19 @@ export const questSeedFixture: FakeQuestSeed = {
             },
         },
         {
+            id: "f0c",
+            nodeId: "relaunch",
+            at: ago(90 * MINUTE),
+            by: user("steve"),
+            kind: "grant",
+            grant: {
+                agent: worker("scout", true),
+                action: "taken_back",
+                cause: null,
+                reason: null,
+            },
+        },
+        {
             id: "f3",
             nodeId: "legal",
             at: ago(3 * HOUR),
@@ -276,6 +312,19 @@ export const questSeedFixture: FakeQuestSeed = {
             ],
         },
         {
+            id: "f0b",
+            nodeId: "legal",
+            at: ago(4 * HOUR),
+            by: user("theo"),
+            kind: "grant",
+            grant: {
+                agent: worker("writer", false),
+                action: "ended",
+                cause: "moved",
+                reason: "Sends the terms to the lawyers",
+            },
+        },
+        {
             id: "f4",
             nodeId: "relaunch",
             at: ago(5 * HOUR),
@@ -291,6 +340,19 @@ export const questSeedFixture: FakeQuestSeed = {
             by: { kind: "agent", hidden: true },
             kind: "member",
             member: { agent: { hidden: 1 }, action: "joined" },
+        },
+        {
+            id: "f0",
+            nodeId: "pages",
+            at: ago(2 * DAY),
+            by: user("steve"),
+            kind: "grant",
+            grant: {
+                agent: worker("builder", true),
+                action: "given",
+                cause: null,
+                reason: "Deploys the preview of every landing page",
+            },
         },
         {
             id: "f6",

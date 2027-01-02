@@ -77,6 +77,47 @@ export function parseHappyLinks(
     return segments;
 }
 
+/** One inline Markdown link outside code, wherever it leads. */
+export interface MarkdownLinkMatch {
+    /** Where the link starts, and the index after it: `markdown.slice(start, end)` is it as written. */
+    start: number;
+    end: number;
+    /** The Markdown between the brackets. */
+    label: string;
+    /** The destination with its backslash escapes removed. */
+    url: string;
+}
+
+/**
+ * The inline links outside code whose destination `accept` takes, in order, never overlapping, by
+ * the same reading of Markdown as `parseHappyLinks`. Images are left out. A link inside the label
+ * of one `accept` refuses is still found.
+ */
+export function findMarkdownLinks(
+    markdown: string,
+    accept: (url: string) => boolean,
+): MarkdownLinkMatch[] {
+    const found: MarkdownLinkMatch[] = [];
+    for (const block of textBlocks(markdown)) {
+        let index = block.start;
+        while (index < block.end) {
+            const character = markdown[index];
+            if (character === "\\") index += 2;
+            else if (character === "`") index = skipCodeSpan(markdown, index, block.end, false);
+            else if (character === "!" && markdown[index + 1] === "[")
+                index = matchInlineLink(markdown, index + 1, block.end)?.end ?? index + 2;
+            else if (character === "[") {
+                const link = matchInlineLink(markdown, index, block.end);
+                if (link !== undefined && accept(link.url)) {
+                    found.push({ start: index, end: link.end, label: link.label, url: link.url });
+                    index = link.end;
+                } else index += 1;
+            } else index += 1;
+        }
+    }
+    return found;
+}
+
 /** Replaces every Happy link outside code with `replace`'s Markdown. */
 export function replaceHappyLinks(
     markdown: string,

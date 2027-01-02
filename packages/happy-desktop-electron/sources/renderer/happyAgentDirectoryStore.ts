@@ -276,6 +276,8 @@ export interface HappyAgentDirectoryEntry {
      * of Staff, so nothing offers to.
      */
     readonly happyCloud?: true;
+    /** A Happy Cloud server's name in its directory: the first label of its address. */
+    readonly happyCloudName?: string;
     /**
      * A Happy Cloud server's web app, `https://<name>.happybases.com`: what
      * its links are shared as, and which of those links open here.
@@ -509,6 +511,8 @@ export interface HappyAgentDirectoryDeps {
     readonly cloud?: boolean;
     /** The cloud web app, where this window's own Happy Agent is a Happy Cloud server. */
     readonly localHappyCloud?: boolean;
+    /** That server's name in Happy Cloud's directory. */
+    readonly localHappyCloudName?: string;
     /** The cloud web app's own server's web origin, which its links are shared as. */
     readonly localWebOrigin?: string;
     /** What this window's own Happy Agent is called, where it is not t().desktop.directory.thisMac. */
@@ -864,6 +868,9 @@ export function happyAgentDirectoryStoreCreate(
             id: LOCAL_HAPPY_AGENT_ID,
             label: deps.localLabel ?? t().desktop.directory.thisMac,
             ...(deps.localHappyCloud ? { happyCloud: true as const } : {}),
+            ...(deps.localHappyCloudName === undefined
+                ? {}
+                : { happyCloudName: deps.localHappyCloudName }),
             ...(deps.localWebOrigin === undefined ? {} : { webOrigin: deps.localWebOrigin }),
             bots: [],
             botsCreating: [],
@@ -2140,6 +2147,7 @@ export function happyAgentDirectoryStoreCreate(
                                 ? {}
                                 : {
                                       happyCloud: true as const,
+                                      happyCloudName: cloudServerName,
                                       webOrigin: happyCloudWebOrigin(cloudServerName),
                                   }),
                             label: item.name,

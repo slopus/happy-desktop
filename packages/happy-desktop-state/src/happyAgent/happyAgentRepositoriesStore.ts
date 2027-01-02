@@ -148,6 +148,10 @@ export interface HappyAgentRepositoriesStore {
     addCredentialUpdate(credentialId: string | null): void;
     addCheck(): void;
     addSubmit(): void;
+    /**
+     * Opens a repository's dialog. One the list does not hold, as a link can
+     * name before the list is read, opens once the next read lists it.
+     */
     repositoryOpen(repositoryId: string): void;
     repositoryClose(): void;
     repositoryNameSave(name: string): void;
@@ -344,6 +348,8 @@ export function happyAgentRepositoriesStoreCreate(deps: {
     let follow: AbortController | undefined;
     /** Counts credential reads so an older URL's answer never lands. */
     let credentialsTicket = 0;
+    /** A repository asked to open before the list held it, until the next read settles it. */
+    let openWanted: string | undefined;
     /** Waits for typing to pause before reading what a URL may pin. */
     let credentialsTimer: ReturnType<typeof setTimeout> | undefined;
     const repo = (id: string): string => `v0/repositories/${encodeURIComponent(id)}`;
@@ -418,6 +424,10 @@ export function happyAgentRepositoriesStoreCreate(deps: {
                           })
                         : [],
                 );
+                const wanted = openWanted;
+                openWanted = undefined;
+                // Asked once: one this read does not list is not the reader's to open.
+                if (wanted !== undefined && repositoryOf(wanted)) actions.repositoryOpen(wanted);
                 settled();
             },
             (error: unknown) => {
@@ -566,6 +576,7 @@ export function happyAgentRepositoriesStoreCreate(deps: {
                 if (listeners.size > 0) return;
                 follow?.abort();
                 follow = undefined;
+                openWanted = undefined;
                 if (timer !== undefined) clearTimeout(timer);
                 timer = undefined;
             };
@@ -677,7 +688,14 @@ export function happyAgentRepositoriesStoreCreate(deps: {
         },
         repositoryOpen(repositoryId) {
             const repository = repositoryOf(repositoryId);
-            if (disposed || !repository) return;
+            openWanted = undefined;
+            if (disposed) return;
+            if (!repository) {
+                openWanted = repositoryId;
+                // One held list may be older than the repository the link names.
+                load();
+                return;
+            }
             store.setState(
                 {
                     open: { repositoryId, credentials: [], checking: false, saving: false },

@@ -127,7 +127,12 @@ export type PaneHeaderProps = {
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
-    chrome: PaneHeaderChrome;
+    /**
+     * What the pane adds. Absent outside a pane, where there is no header and
+     * the view alone is drawn, in the same frame, so that one kept in another
+     * place gains or loses its header and nothing else.
+     */
+    chrome: PaneHeaderChrome | undefined;
     /** What the controls belong to: "Launch plan". */
     label: string;
     /** What stands for the view before its name, such as its author's avatar. */
@@ -145,6 +150,14 @@ export type PaneHeaderProps = {
     onMenuSelect?: (itemId: string) => void;
     /** Marks `⋯` as standing for something shown, such as an open history. */
     menuSelected?: boolean;
+    /** What `⋯` shows for a moment in place of its dots: how a row chosen from it went. */
+    menuIcon?: IconName;
+    /**
+     * Under a strip, stands only the controls in the strip's own band, at its
+     * far end, and draws no bar: the view starts directly under the strip,
+     * whose tab names it. The pane keeps room for `⋯` there with `viewLane`.
+     */
+    band?: boolean;
     /**
      * The view the header belongs to. Given, the header and the view are laid
      * in one frame the header is placed from; absent, the header is placed
@@ -192,6 +205,7 @@ export interface PaneHeaderRename {
  */
 export function PaneHeader(props: PaneHeaderProps) {
     const [local, rest] = partitionComponentProps(props, [
+        "band",
         "children",
         "chrome",
         "className",
@@ -200,6 +214,7 @@ export function PaneHeader(props: PaneHeaderProps) {
         "mark",
         "menu",
         "rename",
+        "menuIcon",
         "menuSelected",
         "onMenuSelect",
         "style",
@@ -207,7 +222,8 @@ export function PaneHeader(props: PaneHeaderProps) {
         "tools",
     ]);
     const chrome = local.chrome;
-    const paneRows = chrome.menu ?? [];
+    const band = local.band === true && chrome?.layout === "strip";
+    const paneRows = chrome?.menu ?? [];
     const viewRows = local.menu ?? [];
     const rows: MenuItem[] =
         paneRows.length > 0 && viewRows.length > 0
@@ -215,107 +231,121 @@ export function PaneHeader(props: PaneHeaderProps) {
             : [...paneRows, ...viewRows];
     const viewRow = (itemId: string) =>
         viewRows.some((row) => row.kind === "item" && row.id === itemId);
-    const close = chrome.layout === "lone" ? chrome.onClose : undefined;
+    const close = chrome?.layout === "lone" ? chrome.onClose : undefined;
     // Under a strip the bar is drawn only for what is the view's own; the tab
     // has the pane's rows and close, so a view with nothing of its own has no
     // bar, and its name is the tab's.
     const shown =
-        chrome.layout === "lone" ||
+        chrome?.layout === "lone" ||
         local.lead !== undefined ||
         local.tools !== undefined ||
         viewRows.length > 0;
     const rename = local.title === undefined ? undefined : local.rename;
     // One ref for the header's life, so a render never re-attaches it.
     const [scrollWatch] = useState(() => paneHeaderScrollWatch);
-    const closeLabel = chrome.closeLabel ?? t().shell.tabs.closeTab;
-    const header = shown ? (
-        <div
-            {...(local.children === undefined ? rest : {})}
-            aria-label={local.label}
-            className={["happy-pane-header", local.children === undefined ? local.className : ""]
-                .filter(Boolean)
-                .join(" ")}
-            data-happy-desktop-ui="pane-header"
-            data-layout={chrome.layout}
-            ref={scrollWatch}
-            role="toolbar"
-            style={local.children === undefined ? local.style : undefined}
-        >
-            {chrome.layout === "lone" ||
-            local.mark !== undefined ||
-            local.title !== undefined ||
-            local.lead !== undefined ? (
-                <div className="happy-pane-header__lead" data-happy-desktop-ui="pane-header-lead">
-                    {local.mark !== undefined ? (
-                        <span className="happy-pane-header__mark">{local.mark}</span>
-                    ) : null}
-                    {local.title === undefined ? null : rename?.editing ? (
-                        <PaneHeaderNameField rename={rename} title={local.title} />
-                    ) : rename ? (
-                        <Tooltip label={rename.label} placement="bottom">
-                            <button
-                                aria-label={`${local.title}, ${rename.label}`}
+    const closeLabel = chrome?.closeLabel ?? t().shell.tabs.closeTab;
+    const header =
+        chrome && shown ? (
+            <div
+                {...(local.children === undefined ? rest : {})}
+                aria-label={local.label}
+                className={[
+                    "happy-pane-header",
+                    local.children === undefined ? local.className : "",
+                ]
+                    .filter(Boolean)
+                    .join(" ")}
+                data-band={band ? "" : undefined}
+                data-happy-desktop-ui="pane-header"
+                data-layout={chrome.layout}
+                ref={scrollWatch}
+                role="toolbar"
+                style={local.children === undefined ? local.style : undefined}
+            >
+                {band ? null : chrome.layout === "lone" ||
+                  local.mark !== undefined ||
+                  local.title !== undefined ||
+                  local.lead !== undefined ? (
+                    <div
+                        className="happy-pane-header__lead"
+                        data-happy-desktop-ui="pane-header-lead"
+                    >
+                        {local.mark !== undefined ? (
+                            <span className="happy-pane-header__mark">{local.mark}</span>
+                        ) : null}
+                        {local.title === undefined ? null : rename?.editing ? (
+                            <PaneHeaderNameField rename={rename} title={local.title} />
+                        ) : rename ? (
+                            <Tooltip label={rename.label} placement="bottom">
+                                <button
+                                    aria-label={`${local.title}, ${rename.label}`}
+                                    className="happy-pane-header__name"
+                                    data-editable=""
+                                    data-happy-desktop-ui="pane-header-name"
+                                    onClick={rename.onOpen}
+                                    type="button"
+                                >
+                                    {local.title}
+                                </button>
+                            </Tooltip>
+                        ) : (
+                            <span
                                 className="happy-pane-header__name"
-                                data-editable=""
                                 data-happy-desktop-ui="pane-header-name"
-                                onClick={rename.onOpen}
-                                type="button"
+                                title={local.title}
                             >
                                 {local.title}
-                            </button>
-                        </Tooltip>
-                    ) : (
-                        <span
-                            className="happy-pane-header__name"
-                            data-happy-desktop-ui="pane-header-name"
-                            title={local.title}
-                        >
-                            {local.title}
-                        </span>
-                    )}
-                    {local.lead}
-                </div>
-            ) : null}
-            <div className="happy-pane-header__tools" data-happy-desktop-ui="pane-header-tools">
-                {rows.length > 0 ? (
-                    <MenuButton
-                        align="end"
-                        icon="more"
-                        items={rows}
-                        label={t().common.word.more}
-                        onSelect={(itemId) => {
-                            if (viewRow(itemId)) local.onMenuSelect?.(itemId);
-                            else chrome.onMenuSelect?.(itemId);
-                        }}
-                        overlay
-                        placement="below"
-                        selected={local.menuSelected}
-                        size="small"
-                        variant="ghost"
-                    />
+                            </span>
+                        )}
+                        {local.lead}
+                    </div>
                 ) : null}
-                {local.tools}
-                {close ? (
-                    <Tooltip label={closeLabel} placement="bottom" shortcut={chrome.closeShortcut}>
-                        <Button
-                            aria-keyshortcuts={chrome.closeShortcut?.aria}
-                            aria-label={closeLabel}
-                            icon="close"
-                            iconOnly
-                            onClick={close}
+                <div className="happy-pane-header__tools" data-happy-desktop-ui="pane-header-tools">
+                    {band ? local.tools : null}
+                    {rows.length > 0 ? (
+                        <MenuButton
+                            align="end"
+                            icon={local.menuIcon ?? "more"}
+                            items={rows}
+                            label={t().common.word.more}
+                            onSelect={(itemId) => {
+                                if (viewRow(itemId)) local.onMenuSelect?.(itemId);
+                                else chrome.onMenuSelect?.(itemId);
+                            }}
+                            overlay
+                            placement="below"
+                            selected={local.menuSelected}
                             size="small"
                             variant="ghost"
                         />
-                    </Tooltip>
-                ) : null}
+                    ) : null}
+                    {band ? null : local.tools}
+                    {close ? (
+                        <Tooltip
+                            label={closeLabel}
+                            placement="bottom"
+                            shortcut={chrome.closeShortcut}
+                        >
+                            <Button
+                                aria-keyshortcuts={chrome.closeShortcut?.aria}
+                                aria-label={closeLabel}
+                                icon="close"
+                                iconOnly
+                                onClick={close}
+                                size="small"
+                                variant="ghost"
+                            />
+                        </Tooltip>
+                    ) : null}
+                </div>
             </div>
-        </div>
-    ) : null;
+        ) : null;
     if (local.children === undefined) return header;
     return (
         <div
             {...rest}
             className={["happy-pane-header-frame", local.className].filter(Boolean).join(" ")}
+            data-bare={chrome ? undefined : ""}
             data-happy-desktop-ui="pane-header-frame"
             style={local.style}
         >

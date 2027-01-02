@@ -187,6 +187,8 @@ const CHIP_KINDS: ReadonlySet<MessageLinkReference["kind"]> = new Set([
     "space",
     "surface",
     "vault",
+    "computer",
+    "repository",
 ]);
 
 export const MessageReferenceLink = ({
@@ -244,7 +246,7 @@ export const MessageReferenceLink = ({
             </a>
         );
     const busy = view?.type === "link" && view.busy;
-    // A task, bot, chat, artifact, Space, or Surface named by its own
+    // A task, bot, chat, artifact, Space, Surface, computer, or repository named by its own
     // `happy://` link wears the tag a person's mention does, in its live name;
     // a share link, a web address someone pasted, stays an underlined link.
     const chip =

@@ -3,7 +3,7 @@ import {
     type HappyCloudRequest,
 } from "../happyAgent/happyAgentProviderCredentials.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
-import { questWrite } from "./questEdits.js";
+import { questReadUntil } from "./questEdits.js";
 import { questFollowCreate } from "./questFollow.js";
 import type { QuestHint } from "./questNodeRead.js";
 
@@ -26,6 +26,8 @@ export interface QuestHolder {
      * held is only not to be trusted, and is read again when next shown.
      */
     forget(gone: boolean): void;
+    /** The reader does not own its quest: what only an owner may do there is let go of. */
+    ownerLost?(): void;
     /** Drops one quest out of the many it lists. */
     questForget?(questId: string): void;
 }
@@ -51,6 +53,8 @@ export interface QuestAccess {
     lost(questId: string): void;
     /** One mission or task went, while its quest may still be there. */
     nodeLost(nodeId: string): void;
+    /** The server said that the reader does not own the quest. */
+    ownerLost(questId: string): void;
     /** Something in the quest was not there; asks whether the quest itself still is. */
     check(questId: string): void;
     [Symbol.dispose](): void;
@@ -85,7 +89,7 @@ export function questAccessCreate(deps: {
         if (life.signal.aborted || checking.has(questId) || lostAt.has(questId)) return;
         checking.add(questId);
         // Asked again while there is no answer: until then a drag may show it still.
-        void questWrite(life.signal, () =>
+        void questReadUntil(life.signal, () =>
             deps.request(
                 "GET",
                 `v0/quest-nodes/${encodeURIComponent(deps.idOf(questId))}`,
@@ -161,6 +165,10 @@ export function questAccessCreate(deps: {
         nodeLost(nodeId) {
             for (const holder of [...holders])
                 if (holder.nodeId?.() === nodeId) holder.forget(true);
+        },
+        ownerLost(questId) {
+            for (const holder of [...holders])
+                if (holder.questId() === questId) holder.ownerLost?.();
         },
         check,
         [Symbol.dispose]() {

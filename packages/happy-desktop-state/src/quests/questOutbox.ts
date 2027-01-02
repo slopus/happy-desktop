@@ -24,6 +24,11 @@ export interface QuestSending<Draft> {
      * be sent again as it was, or be let go of.
      */
     readonly unconfirmed?: true;
+    /**
+     * It is unconfirmed, and too old to be sent again. As it never goes out any
+     * more, its writer may have the words back, to post them as something new.
+     */
+    readonly late?: true;
 }
 
 type QuestSend<Draft> = (own: {
@@ -57,7 +62,7 @@ export interface QuestOutbox<Draft> {
     ): void;
     /** Sends a refused or waiting one again, first changed by its writer when `draft` is given. */
     retry(id: string, draft?: Draft): void;
-    /** Takes a refused one out, answering its words; never one the server may have. */
+    /** Takes a refused one out, answering its words; one the server may have only once it is late. */
     take(id: string): Draft | undefined;
     /** Drops a refused one with all it holds. */
     discard(id: string): void;
@@ -107,21 +112,30 @@ export function questOutboxCreate<Draft>(deps: {
             .some((one) => one.waiting || (!waiting && one.error === null));
     /** Whether the server may have it as it was sent, so nothing else of it can go or be written. */
     const unsure = (id: string): boolean => sends.get(id)?.write.unsure() === true;
-    const unconfirmed = (draft: Draft): Pick<QuestSending<Draft>, "error" | "unconfirmed"> => ({
+    const late = (id: string): boolean => sends.get(id)?.write.late() === true;
+    const unconfirmed = (
+        id: string,
+        draft: Draft,
+    ): Pick<QuestSending<Draft>, "error" | "unconfirmed" | "late"> => ({
         // What would keep it from going is said with it: sent again, it goes all the same.
         error:
             deps.stops?.(draft) ?? new UserError(t().quests.refusal.unconfirmed, QUEST_UNCONFIRMED),
         unconfirmed: true,
+        ...(late(id) ? { late: true } : {}),
     });
     const put = (
         id: string,
-        change: Pick<QuestSending<Draft>, "error" | "waiting" | "behind" | "unconfirmed">,
+        change: Pick<QuestSending<Draft>, "error" | "waiting" | "behind" | "unconfirmed" | "late">,
     ) =>
         set(
             held.map((one) =>
                 one.id === id ? { id, draft: one.draft, at: one.at, ...change } : one,
             ),
         );
+    const lateSay = (id: string): void => {
+        const one = held.find((sending) => sending.id === id);
+        if (one?.unconfirmed && !one.late && late(id)) put(id, unconfirmed(id, one.draft));
+    };
     /** Sends it now, or has it wait for the one before it or for its writer. */
     const go = (id: string): void => {
         const one = held.find((sending) => sending.id === id);
@@ -184,7 +198,8 @@ export function questOutboxCreate<Draft>(deps: {
                 const one = held.find((sending) => sending.id === id);
                 if (!one) return;
                 if (write.unsure()) {
-                    put(id, unconfirmed(one.draft));
+                    put(id, unconfirmed(id, one.draft));
+                    if (!write.late()) write.lateWatch(signal, () => lateSay(id));
                     next();
                     return;
                 }
@@ -242,7 +257,7 @@ export function questOutboxCreate<Draft>(deps: {
                             {
                                 ...one,
                                 draft,
-                                ...(one.error === null ? {} : unconfirmed(draft)),
+                                ...(one.error === null ? {} : unconfirmed(one.id, draft)),
                             },
                         ];
                     }
@@ -269,15 +284,15 @@ export function questOutboxCreate<Draft>(deps: {
             const one = held.find((sending) => sending.id === id);
             if (!one || one.error === null) return;
             if (unsure(id)) {
-                // Only as it was sent, whatever is asked for.
-                sends.get(id)?.write.askAgain();
-                go(id);
+                // Only as it was sent, whatever is asked for, and not once it is too old.
+                if (late(id)) lateSay(id);
+                else go(id);
                 return;
             }
             if (draft) held = held.map((other) => (other === one ? { ...one, draft } : other));
             go(id);
         },
-        take: (id) => (unsure(id) ? undefined : take(id)),
+        take: (id) => (unsure(id) && !late(id) ? undefined : take(id)),
         discard(id) {
             const draft = take(id);
             if (draft !== undefined) deps.done?.(draft);

@@ -29,16 +29,22 @@ import {
 import { ComposerQuoteRows, type ComposerQuoteRowsProps } from "./ComposerQuoteRows";
 import {
     composerDraftEdit,
+    composerDraftLinked,
     composerDraftMarkdown,
     composerDraftParse,
     composerDraftReplace,
+    composerMentionLayerText,
+    COMPOSER_RECALLING_INPUT,
+    COMPOSER_TAG_MEMORY,
     composerTagAfter,
     composerTagBefore,
     composerTagsCovered,
     type ComposerDraft,
+    type ComposerLinksHome,
 } from "./composerDraft";
 import {
     composerEditKindOf,
+    composerHistoryChordOf,
     composerHistoryCreate,
     type ComposerEditKind,
     type ComposerHistoryState,
@@ -470,34 +476,6 @@ const MIN_LINES = 1;
 const NO_TAGS: ComposerDraft["tags"] = [];
 
 /**
- * How many deleted mentions a paste or drop can still bring back as mentions.
- * Past this the oldest come back as their words. Undo needs none of it: its
- * steps are whole drafts, mentions included.
- */
-const TAG_MEMORY = 32;
-
-/**
- * The edits that put back words the draft held before, rather than typing new
- * ones: an `@Name` they bring back is the mention it was, not text.
- */
-const RECALLING_INPUT = new Set(["insertFromPaste", "insertFromDrop"]);
-
-/**
- * Undo or Redo, if the key pressed is one of their chords: Command-Z and
- * Shift-Command-Z on macOS, Ctrl+Z, Ctrl+Shift+Z, and Ctrl+Y elsewhere. A layout
- * without Latin letters still means its Z key, as the menu's own chords do.
- */
-function historyChordOf(event: KeyboardEvent): "undo" | "redo" | undefined {
-    if (event.isComposing || event.altKey || !commandModifierHeld(event)) return undefined;
-    const key = event.key.toLowerCase();
-    const latin = /^[a-z]$/.test(key);
-    if (key === "z" || (!latin && event.code === "KeyZ")) return event.shiftKey ? "redo" : "undo";
-    const y = key === "y" || (!latin && event.code === "KeyY");
-    if (y && !event.shiftKey && commandModifier === "Control") return "redo";
-    return undefined;
-}
-
-/**
  * How far an edge fade may reach into the draft. It is a ceiling, never a fixed
  * band: a fade is only ever as tall as the line fragment the scrollport is
  * already cutting, so a line that is entirely visible — with its selection and
@@ -626,6 +604,14 @@ function popoverKeepInWindow(node: HTMLElement): void {
     if (x !== 0 || y !== 0) node.style.translate = `${String(x)}px ${String(y)}px`;
 }
 
+/**
+ * The server the window's drafts are written on. A labelled link to something
+ * on it, by its web link or its share link, reads as a mention in every
+ * composer, as its `happy://` address does. Without it a composer that offers
+ * mentions reads `happy://` links alone, and one that offers none reads none.
+ */
+export const ComposerLinksHomeContext = createContext<ComposerLinksHome | undefined>(undefined);
+
 export const ComposerAttachmentContext = createContext<ComposerAttachment | undefined>(undefined);
 
 export function Composer(props: ComposerProps) {
@@ -702,8 +688,11 @@ export function Composer(props: ComposerProps) {
     const restoreFocusAfterSend = useRef(false);
     const [selection, setSelection] = useState({ start: 0, end: 0 });
     const busy = Boolean(props.disabled || props.pending);
+    const linksHome = use(ComposerLinksHomeContext);
     const mentionsSupported = () => props.mentions !== undefined;
     const mentions = () => props.mentions ?? [];
+    /* Whether links in the draft read as mentions, offered here or not. */
+    const tagged = () => mentionsSupported() || linksHome !== undefined;
     /*
      * The draft as the textarea shows it. A mentioning composer reads each
      * mention link in the Markdown value as `@Name`, and keeps the draft it
@@ -716,11 +705,11 @@ export function Composer(props: ComposerProps) {
         readonly markdown: string;
         readonly draft: ComposerDraft;
     }>({ markdown: "", draft: { text: "", tags: NO_TAGS } });
-    const draft: ComposerDraft = !mentionsSupported()
+    const draft: ComposerDraft = !tagged()
         ? { text: props.value, tags: NO_TAGS }
         : draftHeld.markdown === props.value
           ? draftHeld.draft
-          : composerDraftParse(props.value);
+          : composerDraftParse(props.value, linksHome);
     /* The mentions deleted lately, by the words they read as, so pasting
        those words back brings each back as the mention it was. Newest last. */
     const tagMemory = useRef(new Map<string, string>());
@@ -731,7 +720,7 @@ export function Composer(props: ComposerProps) {
         const memory = tagMemory.current;
         memory.delete(shown);
         memory.set(shown, source);
-        if (memory.size > TAG_MEMORY) memory.delete(memory.keys().next().value!);
+        if (memory.size > COMPOSER_TAG_MEMORY) memory.delete(memory.keys().next().value!);
     };
     const tagRecall = () => {
         const recall = new Map(tagMemory.current);
@@ -740,7 +729,7 @@ export function Composer(props: ComposerProps) {
     };
     const draftCommit = (next: ComposerDraft) => {
         const markdown = composerDraftMarkdown(next);
-        if (mentionsSupported()) setDraftHeld({ markdown, draft: next });
+        if (tagged()) setDraftHeld({ markdown, draft: next });
         props.onValueChange(markdown);
     };
     /*
@@ -1112,7 +1101,7 @@ export function Composer(props: ComposerProps) {
         // A link reads as its `@label`, a channel's as its `#label`; anything
         // else, a file's `@path`, is already the words it shows.
         const source = mention.insertion ?? `@${mention.name}`;
-        const linked = composerDraftParse(source);
+        const linked = composerDraftParse(source, linksHome);
         const shown =
             linked.tags.length === 1 && linked.tags[0]!.end === linked.text.length
                 ? linked.text
@@ -1240,7 +1229,7 @@ export function Composer(props: ComposerProps) {
         // keyCode WebKit reports for the Enter that ends a composition, after
         // `isComposing` has already gone false.
         if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-        const historyDirection = historyChordOf(event.nativeEvent);
+        const historyDirection = composerHistoryChordOf(event.nativeEvent);
         if (historyDirection) {
             // Prevented here, the browser runs neither its own Undo nor the
             // Edit menu's.
@@ -1382,14 +1371,31 @@ export function Composer(props: ComposerProps) {
         let next = pending;
         if (next === null || next.text !== el.value) {
             const native = event.nativeEvent;
-            const recalling = native instanceof InputEvent && RECALLING_INPUT.has(native.inputType);
+            const recalling =
+                native instanceof InputEvent && COMPOSER_RECALLING_INPUT.has(native.inputType);
             const edit = composerDraftEdit(draft, el.value, {
                 caret: el.selectionEnd,
-                ...(recalling && mentionsSupported() ? { recall: tagRecall() } : {}),
+                ...(recalling && tagged() ? { recall: tagRecall() } : {}),
             });
             for (const tag of edit.dropped)
                 tagRemember(draft.text.slice(tag.start, tag.end), tag.source);
             next = edit.draft;
+            // A link pasted or typed out is the thing it names from then on.
+            if (tagged() && !(native instanceof InputEvent && native.isComposing)) {
+                const linked = composerDraftLinked(
+                    next,
+                    edit.inserted,
+                    el.selectionEnd,
+                    linksHome ?? {},
+                );
+                if (linked.draft !== next) {
+                    next = linked.draft;
+                    // Written before the draft is committed, so the controlled
+                    // value already matches and this selection is the one that stays.
+                    el.value = next.text;
+                    el.setSelectionRange(linked.caret, linked.caret);
+                }
+            }
         }
         const native = event.nativeEvent;
         const kind = native instanceof InputEvent ? composerEditKindOf(native.inputType) : "single";
@@ -1559,15 +1565,7 @@ export function Composer(props: ComposerProps) {
         event.preventDefault();
         textarea.focus();
     };
-    // Only the draft through the paragraph of its last mention can move a
-    // tint. Not just through the mention: how that line wraps, and how its
-    // directions resolve, can depend on what follows it on the same line.
-    const mentionLayerEnd = draft.tags.at(-1)?.end ?? 0;
-    const mentionLayerBreak = draft.text.indexOf("\n", mentionLayerEnd);
-    const mentionLayerText =
-        mentionLayerEnd === 0
-            ? ""
-            : draft.text.slice(0, mentionLayerBreak === -1 ? draft.text.length : mentionLayerBreak);
+    const mentionLayerText = composerMentionLayerText(draft);
     const draftTextarea = (
         <textarea
             className="happy-composer__textarea"
@@ -1632,6 +1630,7 @@ export function Composer(props: ComposerProps) {
                         data-happy-desktop-ui="composer-quote-strip"
                     >
                         <ComposerQuoteRows
+                            linksHome={linksHome}
                             onEdit={props.onQuoteEdit}
                             onRemove={props.onQuoteRemove}
                             quotes={props.quotes ?? []}
@@ -1671,7 +1670,7 @@ export function Composer(props: ComposerProps) {
                     ref={inputEl}
                 >
                     <div className="happy-composer__textarea-scroll" data-scrollbar-always="">
-                        {!mentionsSupported() ? (
+                        {!tagged() ? (
                             draftTextarea
                         ) : (
                             <div

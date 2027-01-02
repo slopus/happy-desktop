@@ -374,6 +374,7 @@ describe("All files reads the folders it shows open", () => {
 
         const { workspace, names, unsubscribe } = store(disk, preferences);
         workspace.groupOpen(GROUP);
+        workspace.panel.filesSelect();
         await settle();
 
         expect(names("src")).toEqual(["src/lib"]);
@@ -391,6 +392,7 @@ describe("All files reads the folders it shows open", () => {
         await settle();
         expect(names("src")).toBeUndefined();
         workspace.groupOpen(GROUP);
+        workspace.panel.filesSelect();
         await settle();
 
         expect(names("src")).toEqual(["src/lib"]);
@@ -418,6 +420,7 @@ describe("All files reads the folders it shows open", () => {
         expect(names("gen")).toBeUndefined();
 
         workspace.conversationOpen("ses_back" as HappyAgentSessionId, GROUP);
+        workspace.panel.filesSelect();
         await settle();
 
         expect(names("gen")).toEqual(["gen/out.js"]);
@@ -454,6 +457,7 @@ describe("All files reads the folders it shows open", () => {
 
         const { workspace, unsubscribe } = store(disk, preferences);
         workspace.groupOpen(GROUP);
+        workspace.panel.filesSelect();
         await settle();
         disk.add("top.md");
         disk.emit(["top.md"]);
@@ -511,21 +515,19 @@ describe("All files on a Happy Cloud conversation follows its compute", () => {
         const { workspace, names, unsubscribe } = store(disk, storage(), chat, SESSION);
         workspace.conversationOpen(SESSION, GROUP);
         await settle();
-        workspace.fileScopeUpdate(GROUP, "all");
-        expect(workspace.get().workspaceFiles?.directories.get("")?.entries).toEqual([
-            { kind: "directory", path: "/context", name: "Task files" },
-        ]);
-        expect(disk.reads).toEqual([]);
-        workspace.fileTreeExpandedUpdate("/context", true);
+        workspace.panel.activitySelect("context");
         await settle();
         expect(names("/context")).toEqual(["/context/report one.pdf"]);
+        expect(names()).toBeUndefined();
         expect(disk.reads).toEqual(["/context"]);
         chat.computeUpdate(COMPUTER);
+        workspace.panel.filesSelect();
         await settle();
-        expect(names()).toEqual(["/context", "src"]);
+        expect(names()).toEqual(["src"]);
+        workspace.panel.activitySelect("context");
         chat.computeUpdate({ kind: "none" });
         await settle();
-        expect(names()).toEqual(["/context"]);
+        expect(names()).toBeUndefined();
         expect(names("/context")).toEqual(["/context/report one.pdf"]);
         unsubscribe();
     });

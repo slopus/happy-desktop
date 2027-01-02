@@ -5,11 +5,12 @@ import { Button } from "./Button";
 import { Icon, type IconName } from "./Icon";
 import { ScrollArea } from "./Scrollbar";
 /**
- * Three content-height widths, and two fixed frames whose body scrolls:
- * `sheet`, and `wide` for a whole page of work opened over another, such as a
- * quest over the list it is in.
+ * Three content-height widths, and three fixed frames whose body scrolls:
+ * `sheet`; `sections`, for one thing's settings split by `ModalSections`; and
+ * `wide` for a whole page of work opened over another, such as a quest over
+ * the list it is in.
  */
-export type ModalSize = "small" | "medium" | "large" | "sheet" | "wide";
+export type ModalSize = "small" | "medium" | "large" | "sheet" | "sections" | "wide";
 /**
  * How a card holds its place while what it shows changes. A card without a
  * frame is as tall as its content and centred on it, so any change of height
@@ -23,7 +24,7 @@ export type ModalSize = "small" | "medium" | "large" | "sheet" | "wide";
  *   flow would be centred in the window instead; the card grows down to the
  *   window's gutter and then scrolls its body.
  *
- * `sheet` and `wide` are already fixed frames and take no `frame`.
+ * `sheet`, `sections` and `wide` are already fixed frames and take no `frame`.
  */
 export type ModalFrame = "anchored";
 export type ModalTone = "default" | "danger";
@@ -97,7 +98,7 @@ export type ModalProps = {
  * app portals it over its own backdrop. The measured card is the inner
  * `data-happy-desktop-ui="modal-dialog"`: three fixed widths (360 / 480 / 640), or
  * a fixed frame clamped to the window, whose body scrolls and whose size never
- * follows its content — `sheet` (640×720) or `wide` (960×800) — a 14px
+ * follows its content — `sheet` (640×720), `sections` (800×600) or `wide` (960×800) — a 14px
  * shell radius, header (optional leading icon chip + title + close), a scrollable
  * body slot, and an optional right-aligned footer action row.
  *
@@ -132,7 +133,7 @@ export function Modal(props: ModalProps) {
     ]);
     const size = () => local.size ?? "medium";
     const tone = () => local.tone ?? "default";
-    const fixed = size() === "sheet" || size() === "wide";
+    const fixed = size() === "sheet" || size() === "sections" || size() === "wide";
     const anchorHeight = !fixed && local.frame === "anchored" ? local.anchorHeight : undefined;
     return (
         <div

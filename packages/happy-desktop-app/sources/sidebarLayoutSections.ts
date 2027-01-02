@@ -284,7 +284,8 @@ export function sidebarLayoutView(
     /**
      * A folder's row, named by its key, and under it, one level in, the rows
      * of the items in it that this window holds, in the folder's order. It
-     * wears its picture (`sidebarLayoutFolderFace`), else a folder.
+     * wears its picture (`sidebarLayoutFolderFace`), else a folder, and says
+     * after its name that other people have it too.
      */
     const folderBlock = (
         key: HappyAgentSidebarItemKey,
@@ -304,6 +305,15 @@ export function sidebarLayoutView(
             label: folder.name,
             ...(face ?? { icon: folded.has(key) && held.length > 0 ? "folder" : "folder-open" }),
             action: { icon: "close", label: t().app.sidebar.remove, reveal: "hover" },
+            ...(folder.shared
+                ? {
+                      mark: {
+                          icon: "users",
+                          label: t().app.sidebar.sharedFolder,
+                          detail: t().app.sidebar.sharedFolderDetail,
+                      },
+                  }
+                : {}),
             ...entries.sharedRows?.get(key),
         };
         return [
@@ -660,16 +670,14 @@ export function sidebarLayoutMenuSelect(
     return true;
 }
 
-/** Puts the folder's link on the clipboard. */
-export const SIDEBAR_LAYOUT_MENU_FOLDER_LINK = "layout:folder-link";
 const MENU_FOLDER_UNGROUP = "layout:folder-ungroup";
 const MENU_FOLDER_LEAVE = "layout:folder-leave";
 const MENU_FOLDER_NEW = "layout:folder-new";
 const MENU_FOLDER_ADD_PREFIX = "layout:folder-add:";
 
 /**
- * What a row's menu offers about folders. A folder's own row offers to copy
- * its link, share it and ungroup it, under the Edit every entity has; any other
+ * What a row's menu offers about folders. A folder's own row offers to
+ * share it with people and ungroup it, under the Edit every entity has; any other
  * entry, to go into one of the folders this space holds or a new one, and to
  * leave the one it is in. A split stands whole in no folder. Nothing where the
  * server keeps no folders.
@@ -684,12 +692,6 @@ export function sidebarLayoutFolderMenuItems(
     if (!layout.foldersOffered || happyAgentSidebarSplitIdOf(key) !== undefined) return [];
     if (happyAgentSidebarFolderIdOf(key) !== undefined)
         return [
-            {
-                kind: "item",
-                id: SIDEBAR_LAYOUT_MENU_FOLDER_LINK,
-                label: t().common.action.copyLink,
-                icon: "link",
-            },
             ...(shareable ? [shareMenuItem(SIDEBAR_LAYOUT_MENU_SHARE)] : []),
             {
                 kind: "item",

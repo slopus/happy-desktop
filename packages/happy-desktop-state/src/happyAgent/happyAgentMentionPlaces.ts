@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import { escapeMarkdownText, formatHappyMarkdownLink } from "happy-desktop-client";
 import type { HappyAgentArtifact } from "../artifacts/artifactTypes.js";
 import type { HappyAgentAutomaton } from "../automata/automatonTypes.js";
@@ -9,6 +10,11 @@ import type { HappyMessagingSnapshot } from "../messaging/messagingStore.js";
 import type { ComposerMention } from "../modules/composer/composerState.js";
 import type { HappyAgentSurfaceCatalogSnapshot } from "../surfaces/surfaceCatalogStore.js";
 import { happyAgentSurfaceShown } from "../surfaces/surfaceTypes.js";
+import {
+    happyAgentComputeOsName,
+    type HappyAgentComputeMachine,
+} from "./happyAgentComputeStore.js";
+import type { HappyAgentRepository } from "./happyAgentRepositoriesStore.js";
 import type { HappyAgentSessionListSnapshot } from "./happyAgentSessionListStore.js";
 import type { HappyAgentSessionId } from "./happyAgentTypes.js";
 
@@ -28,13 +34,17 @@ export interface HappyAgentMentionLists {
     readonly artifacts: readonly HappyAgentArtifact[];
     readonly spaces: readonly HappyAgentSpace[];
     readonly catalog: HappyAgentSurfaceCatalogSnapshot | undefined;
+    /** The computers a Happy Cloud server lists for the reader; empty anywhere else. */
+    readonly computers: readonly HappyAgentComputeMachine[];
+    /** The repositories a Happy Cloud server lists for the reader; empty where `computers` is. */
+    readonly repositories: readonly HappyAgentRepository[];
 }
 
 /**
  * The lists every `@` picker reads, wherever it is: a chat with an agent or
  * a channel among people. `hold` keeps the ones only read while something
- * shows them (the artifact catalog, the Spaces) read and followed while a
- * token is open, and tells the listener each time any list changed.
+ * shows them (the artifact catalog, the Spaces, the computers and the
+ * repositories) read and followed while a token is open, and tells the listener each time any list changed.
  */
 export interface HappyAgentMentionSources {
     get(): HappyAgentMentionLists;
@@ -44,8 +54,8 @@ export interface HappyAgentMentionSources {
 /**
  * What an `@` token names before the files it does, in one order wherever it
  * is typed: people, those already in this chat first, then tasks, bots,
- * automata, the reader's project chats, artifacts, Spaces, and Surfaces, at
- * most five of each, whose name holds the typed text. Each is written as the
+ * automata, the reader's project chats, artifacts, Spaces, Surfaces, computers,
+ * and repositories, at most five of each, whose name holds the typed text. Each is written as the
  * link that names it, labelled with its name so the words read on any surface
  * that cannot look it up. The chat the draft is written in is not offered to
  * itself; a draft that starts a chat has none.
@@ -197,6 +207,42 @@ export function happyAgentMentionPlaces(input: {
             ),
         }),
     );
+    const computers = group(
+        lists.computers,
+        (computer) => computer.name,
+        (computer, label) => ({
+            id: `computer:${computer.id}`,
+            label,
+            detail: [
+                happyAgentComputeOsName(computer.os),
+                t().settingsAccess.compute.status({ status: computer.status }),
+            ]
+                .filter(Boolean)
+                .join(" · "),
+            subject: { kind: "computer" },
+            insertion: formatHappyMarkdownLink(
+                { type: "reference", reference: { kind: "computer", id: computer.id } },
+                label,
+            ),
+        }),
+    );
+    const repositories = group(
+        lists.repositories,
+        (repository) => repository.name,
+        (repository, label) => {
+            const location = [repository.host, repository.path].filter(Boolean).join("/");
+            return {
+                id: `repository:${repository.id}`,
+                label,
+                ...(location === "" ? {} : { detail: location }),
+                subject: { kind: "repository" },
+                insertion: formatHappyMarkdownLink(
+                    { type: "reference", reference: { kind: "repository", id: repository.id } },
+                    label,
+                ),
+            };
+        },
+    );
     return [
         ...people,
         ...tasks,
@@ -206,6 +252,8 @@ export function happyAgentMentionPlaces(input: {
         ...artifacts,
         ...spaces,
         ...surfaces,
+        ...computers,
+        ...repositories,
     ];
 }
 

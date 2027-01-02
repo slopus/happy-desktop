@@ -12,10 +12,7 @@ import type {
     HappyMessagingForwarding,
 } from "../messaging/messagingTypes.js";
 import { happyAgentBotSubtasks } from "./happyAgentBotSubtasks.js";
-import type {
-    HappyAgentSidebarFolderKey,
-    HappyAgentSidebarItemKey,
-} from "./happyAgentSidebarLayout.js";
+import type { HappyAgentSidebarItemKey } from "./happyAgentSidebarLayout.js";
 import type { HappyAgentSidebarLayoutSnapshot } from "./happyAgentSidebarLayoutStore.js";
 import type { HappyAgentBot, HappyAgentTask } from "./happyAgentTypes.js";
 import { UserError } from "../types.js";
@@ -25,8 +22,8 @@ import { happyAgentUserError } from "./happyAgentSupport.js";
  * What is being shared, for the sheet's icon and words: an agent (a task, a
  * bot, a subtask, a subagent, or a session), an automaton, a Space, a channel
  * or direct message, any other shared Surface, a person, an artifact, one
- * message (or an attachment in it), a file, a settings page, a folder of the
- * sidebar, or a page of the app that is none of these.
+ * message (or an attachment in it), a file, a settings page, or a page of
+ * the app that is none of these.
  */
 export type HappyAgentShareKind =
     | "agent"
@@ -40,7 +37,6 @@ export type HappyAgentShareKind =
     | "message"
     | "file"
     | "settings"
-    | "folder"
     | "page";
 
 /** One thing the Share sheet opens for. */
@@ -52,12 +48,6 @@ export interface HappyAgentShareTarget {
     readonly url: string;
     /** What an agent is; the share link says it. */
     readonly as?: HappyShareLinkRole;
-    /**
-     * Shared with the person it is sent to through the server first, which
-     * puts it in their sidebar, for what nobody else can open from a link
-     * alone. Such a sheet lists people only.
-     */
-    readonly grant?: HappyAgentSidebarFolderKey;
 }
 
 /** What the reader's chats are read from when Share opens, each part absent until it is held. */
@@ -163,7 +153,8 @@ export interface HappyAgentSharesSnapshot {
  * message, a channel, a task, a bot, or an automaton) by writing it into that
  * chat's draft. Forwarding a message is the same sheet, which attaches the
  * message to the draft instead. One Send to… at a time; nothing is read or
- * posted from here, but a folder is shared with the person it is sent to.
+ * posted from here. A folder or a private document is shared with people
+ * instead (`HappyAgentPeopleShareStore`).
  */
 export interface HappyAgentSharesStore {
     get(): HappyAgentSharesSnapshot;
@@ -192,9 +183,8 @@ export interface HappyAgentSharesStore {
     activeIndexUpdate(index: number): void;
     /**
      * Opens or makes the direct message with one person, then closes the
-     * sheet, sharing what the sheet grants with them first. Resolves with that
-     * conversation, or undefined where it could not be shared or opened (the
-     * reason stays in `person.error`) or the sheet moved on.
+     * sheet. Resolves with that conversation, or undefined where it could not
+     * be opened (the reason stays in `person.error`) or the sheet moved on.
      */
     personChoose(userId: string): Promise<HappyMessagingChannelId | undefined>;
     [Symbol.dispose](): void;
@@ -233,11 +223,6 @@ export function happyAgentSharesStoreCreate(deps: {
     readonly agentsForward: () => boolean;
     /** Opens or makes a direct message; absent on a server with no people to write to. */
     readonly dmOpen?: (userIds: readonly string[]) => Promise<HappyMessagingChannelId>;
-    /** Shares what a sheet grants with people; absent where nothing can be. */
-    readonly itemShare?: (
-        item: HappyAgentSidebarFolderKey,
-        userIds: readonly string[],
-    ) => Promise<void>;
 }): HappyAgentSharesStore {
     const listeners = new Set<() => void>();
     let disposed = false;
@@ -324,16 +309,11 @@ export function happyAgentSharesStoreCreate(deps: {
             if (disposed || !dialog || dmOpen === undefined) return undefined;
             // One at a time: the first asked for is the one it opens.
             if (dialog.person !== undefined && dialog.person.error === undefined) return undefined;
-            const { gives, target } = dialog;
+            const { gives } = dialog;
             /** This sheet, while it is still the one open. */
             const current = () => (snapshot.dialog?.gives === gives ? snapshot.dialog : undefined);
             set({ ...dialog, person: { userId } });
             try {
-                if (target?.grant !== undefined) {
-                    if (deps.itemShare === undefined) return undefined;
-                    await deps.itemShare(target.grant, [userId]);
-                    if (disposed || current() === undefined) return undefined;
-                }
                 const channelId = await dmOpen([userId]);
                 if (disposed || current() === undefined) return undefined;
                 set(null);
@@ -358,16 +338,6 @@ export function happyAgentSharesStoreCreate(deps: {
 /** The Share sheet's target for a Space. */
 export function happyAgentShareSpaceTarget(spaceId: string, title: string): HappyAgentShareTarget {
     return { kind: "space", title, url: `happy://spaces/${spaceId}` };
-}
-
-/** The Share sheet's target for a folder of the sidebar, which is shared with whoever it is sent to. */
-export function happyAgentShareFolderTarget(folderId: string, name: string): HappyAgentShareTarget {
-    return {
-        kind: "folder",
-        title: name,
-        url: `happy://folders/${folderId}`,
-        grant: `folder:${folderId}`,
-    };
 }
 
 /** The Share sheet's target for an automaton: its conversation's link. */

@@ -32,6 +32,7 @@ export interface QuestNodeModalProps {
     /** Leaves the open post for the board it is on. */
     readonly onPostLeave: () => void;
     readonly onRetry: () => void;
+    readonly onFailureRetry: (id: string) => void;
     readonly onFailureDismiss: (id: string) => void;
     /** Where the reader was before in this dialog; absent on the first place. */
     readonly onBack?: () => void;
@@ -149,6 +150,7 @@ export function QuestNodeModal(props: QuestNodeModalProps) {
                             failures={snapshot.failures}
                             offline={snapshot.offline}
                             onDismiss={props.onFailureDismiss}
+                            onFailureRetry={props.onFailureRetry}
                             onRetry={props.onRetry}
                         />
                     }

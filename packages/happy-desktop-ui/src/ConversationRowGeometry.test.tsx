@@ -21,6 +21,7 @@ import {
     conversationEntryPrecedesActivity,
     conversationEntryResumesAfterActivity,
     conversationMessageClosedByStatus,
+    conversationMessageContinued,
     conversationMessageGrouped,
     conversationTurnStatusAfterActivity,
 } from "./conversationMessageGrouped";
@@ -449,7 +450,6 @@ const completionStatus: ConversationEntry = {
     status: "complete",
     reason: "completed",
     durationMs: 44 * 60_000 + 51_000,
-    copyText: completionText,
 };
 const failureNotice: ConversationEntry = {
     kind: "notice",
@@ -578,6 +578,9 @@ function GeometrySpecimen(props: Specimen & { readonly width: number }) {
                                         : undefined,
                                     conversationMessageClosedByStatus(props.entries, index)
                                         ? "happy-conversation__closing"
+                                        : undefined,
+                                    conversationMessageContinued(props.entries, index)
+                                        ? "happy-conversation__continued"
                                         : undefined,
                                 ]
                                     .filter(Boolean)

@@ -1209,7 +1209,7 @@ export class HappyAgentClient {
         return await this.#json({
             method: "GET",
             path: "v0/cluster/secrets",
-            query: { cursor: query.cursor, limit: query.limit },
+            query: { include: query.include, cursor: query.cursor, limit: query.limit },
             signal: options.signal,
         });
     }

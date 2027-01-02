@@ -1038,10 +1038,13 @@ export interface TaskGroup {
      */
     draft?: true;
     /**
-     * Present while only its owner can ever read it. Final once the task is
-     * published; its agents keep it out of shared memory.
+     * Present while only its owner, and the people they shared it with, can
+     * read it. Final once the task is published; its agents keep it out of
+     * shared memory.
      */
     private?: true;
+    /** The people a private document is shared with, its owner not among them; absent with none. */
+    sharedWith?: readonly string[];
     /** When a private task deletes itself for good, in ms since the epoch; absent without a timer. */
     selfDestructAt?: number;
     /** The caller's place in the task, present only while they have joined it. */
@@ -1487,6 +1490,14 @@ export interface TaskLost {
 export interface TaskAccess {
     /** The agents of the tasks held that are artifacts. */
     artifacts(): readonly string[];
+    /** The direct subtasks of a task's agent that are not archived; undefined while the task is not held. */
+    subtasks(
+        agentId: string,
+    ): readonly { readonly agentId: string; readonly title: string }[] | undefined;
+    /** The names now of those of these agents whose tasks are held. */
+    titles(agentIds: ReadonlySet<string>): ReadonlyMap<string, string>;
+    /** Holds every task the reader may read, and tells of each change of any. */
+    tasksFollow(listener: () => void): () => void;
     /** The server says these are not the reader's any more: each task held is read again, or let go. */
     gone(agentIds: ReadonlySet<string>): void;
     /**

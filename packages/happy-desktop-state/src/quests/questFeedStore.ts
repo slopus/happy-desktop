@@ -16,6 +16,7 @@ import { UserError } from "../types.js";
 import type { QuestAccess } from "./questAccess.js";
 import type { QuestEdits } from "./questEdits.js";
 import { questSubscribers } from "./questFollow.js";
+import { questGrantsHere } from "./questGrantsStore.js";
 import {
     questNodeChangeMerge,
     questNodeChangeNames,
@@ -189,11 +190,13 @@ function feedItemJudged(item: QuestFeedItem, verdicts: TaskArtifactVerdicts): Qu
     const by = questAuthorJudged(item.by, verdicts);
     const work = item.work && workerJudged(item.work.agent, verdicts);
     const member = item.member && workerJudged(item.member.agent, verdicts);
+    const grant = item.grant && workerJudged(item.grant.agent, verdicts);
     if (
         artifacts === item.artifacts &&
         by === item.by &&
         work === (item.work && item.work.agent) &&
-        member === (item.member && item.member.agent)
+        member === (item.member && item.member.agent) &&
+        grant === (item.grant && item.grant.agent)
     )
         return item;
     return {
@@ -202,6 +205,13 @@ function feedItemJudged(item: QuestFeedItem, verdicts: TaskArtifactVerdicts): Qu
         by,
         work: item.work && work ? { ...item.work, agent: work } : null,
         member: item.member && member ? { ...item.member, agent: member } : null,
+        // The reason is about the agent, and goes with its name.
+        grant:
+            item.grant && grant
+                ? grant === item.grant.agent
+                    ? item.grant
+                    : { ...item.grant, agent: grant, reason: null }
+                : null,
     };
 }
 
@@ -265,7 +275,12 @@ export function questFeedStoreCreate(deps: {
         access: deps.access,
         questId: deps.questId,
         path: () => `${path()}/feed`,
-        read: questFeedPageRead,
+        read(answer) {
+            const page = questFeedPageRead(answer);
+            return !page || questGrantsHere(deps.sync)
+                ? page
+                : { ...page, items: page.items.filter((item) => item.kind !== "grant") };
+        },
         keyOf: (item) => item.id,
         concerns: questPartConcerns("feed", deps.questId),
         artifacts: {

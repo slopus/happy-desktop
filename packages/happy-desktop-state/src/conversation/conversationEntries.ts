@@ -125,7 +125,10 @@ export function entryEquivalent(left: ConversationEntry, right: ConversationEntr
     if (
         left.traceFoldTargetId !== right.traceFoldTargetId ||
         left.traceFoldAnchorId !== right.traceFoldAnchorId ||
-        left.opensGroup !== right.opensGroup
+        left.opensGroup !== right.opensGroup ||
+        left.turnEnd?.durationMs !== right.turnEnd?.durationMs ||
+        left.turnEnd?.usedTokens !== right.turnEnd?.usedTokens ||
+        left.turnEnd?.finalContextTokens !== right.turnEnd?.finalContextTokens
     )
         return false;
     if (left.kind === "message" && right.kind === "message") {
@@ -263,7 +266,7 @@ function payloadEqual(left: ConversationEntry, right: ConversationEntry): boolea
         return (
             left.status === right.status &&
             left.reason === right.reason &&
-            left.copyText === right.copyText &&
+            left.answerId === right.answerId &&
             left.durationMs === right.durationMs &&
             left.endedAt === right.endedAt &&
             left.usedTokens === right.usedTokens &&

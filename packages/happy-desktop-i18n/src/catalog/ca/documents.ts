@@ -12,15 +12,12 @@ export default translation<"ca", typeof en>()({
     untitledQuest: "Missió sense títol",
     untitledArtifact: "Artefacte sense títol",
     artifactGone: "Potser s’ha eliminat o ja no hi tens accés.",
-    titleLabel: "Títol",
-    changePicture: "Canvia la imatge",
     viewOnly: "Només lectura",
     unsaved: {
         message: "Els teus últims canvis no s'han desat. Pots copiar el que has escrit.",
         copy: "Copia el meu text",
     },
     chat: {
-        title: "Agent",
         suggestions: "Suggeriments",
         document: {
             emptyWrite: "Pregunta sobre aquest document o demana que el canviïn per tu.",

@@ -18,6 +18,11 @@ export type FileBrowserProps = {
     "data-testid"?: string;
     style?: CSSProperties;
     scope: FileBrowserScope;
+    /**
+     * What a listing of one place is called. It has no scopes to choose
+     * between, so the control row is not drawn.
+     */
+    label?: string;
     onScopeChange?: (scope: FileBrowserScope) => void;
     /** Per-scope refusal; a cached scope remains available while an uncached one can be disabled. */
     scopeUnavailable?: Partial<Readonly<Record<FileBrowserScope, string>>>;
@@ -102,6 +107,7 @@ export function FileBrowser(props: FileBrowserProps) {
         "data-testid",
         "style",
         "scope",
+        "label",
         "onScopeChange",
         "scopeUnavailable",
         "layout",
@@ -167,10 +173,12 @@ export function FileBrowser(props: FileBrowserProps) {
     return (
         <section
             aria-label={
-                local.scope === "all"
+                local.label ??
+                (local.scope === "all"
                     ? t().shell.fileBrowser.allFiles
-                    : t().shell.fileBrowser.changedFiles
+                    : t().shell.fileBrowser.changedFiles)
             }
+            data-controls={local.label !== undefined && !local.pane ? "none" : undefined}
             className={["happy-file-browser", local.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="file-browser"
             data-pane={local.pane ? "" : undefined}
@@ -291,7 +299,7 @@ export function FileBrowser(props: FileBrowserProps) {
                         ) : undefined
                     }
                 />
-            ) : (
+            ) : local.label !== undefined ? null : (
                 <div
                     className="happy-file-browser__controls"
                     data-happy-desktop-ui="file-browser-controls"
@@ -429,9 +437,10 @@ export function FileBrowser(props: FileBrowserProps) {
                 <FileTree
                     emptyLabel={local.emptyLabel}
                     label={
-                        local.scope === "all"
+                        local.label ??
+                        (local.scope === "all"
                             ? t().shell.fileBrowser.allFiles
-                            : t().shell.fileBrowser.changedFiles
+                            : t().shell.fileBrowser.changedFiles)
                     }
                     loading={local.loading}
                     loadingLabel={local.loadingLabel}

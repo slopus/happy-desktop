@@ -31,6 +31,8 @@ export default translation<"ko", typeof en>()({
         offline:
             "연결되어 있지 않습니다. 마지막으로 읽은 내용이며, 변경 사항은 다시 연결되면 전송됩니다.",
         changeUndone: "“{title}” 변경이 취소되었습니다. {reason}",
+        changeUnconfirmed:
+            "“{title}” 변경을 확인할 수 없습니다. 서버가 응답하지 않아 이미 저장되었을 수 있습니다.",
         moved: "{title}: {count}개 중 {position}번째로 이동했습니다",
         reorderHint: "Alt와 위아래 화살표로 행을 옮길 수 있습니다",
     },
@@ -166,6 +168,65 @@ export default translation<"ko", typeof en>()({
         hide: "내역 숨기기",
         unreadable: "지출을 읽을 수 없습니다.",
     },
+    grants: {
+        title: "외부 서비스에 증명할 수 있는 에이전트",
+        note: select("kind", {
+            quest: "퀘스트 자체 에이전트와 그 아래 모두는 항상 가능합니다. 퀘스트 안의 무언가를 증명할 수 있는 에이전트도 가능합니다.",
+            mission:
+                "퀘스트 자체 에이전트는 항상 가능합니다. 이 미션의 작업을 증명할 수 있는 에이전트도 가능합니다.",
+            task: "퀘스트 자체 에이전트는 항상 가능합니다.",
+        }),
+        unreadable: "누가 증명할 수 있는지 읽지 못했습니다.",
+        give: "에이전트에게 증명 허용",
+        agents: "이 퀘스트의 에이전트",
+        find: "에이전트 찾기",
+        noAgents: "이 퀘스트에 다른 에이전트가 없습니다. 먼저 에이전트 작업이 참여해야 합니다.",
+        subtask: "하위 작업",
+        ask: select("kind", {
+            quest: "이 에이전트가 퀘스트를 증명하도록 허용할까요?",
+            mission: "이 에이전트가 미션을 증명하도록 허용할까요?",
+            task: "이 에이전트가 작업을 증명하도록 허용할까요?",
+        }),
+        agent: "에이전트",
+        kind: select("kind", { quest: "퀘스트", mission: "미션", task: "작업" }),
+        warning:
+            "이 퀘스트, 미션 또는 미션 작업을 신뢰하는 외부 서비스는 이 에이전트와 그 아래 모든 것을 신뢰하게 됩니다. 미션이나 미션 작업의 경우 그 위에 있는 것, 즉 해당 퀘스트와 작업이라면 그 미션도 포함됩니다. 퀘스트를 신뢰하면 그 에이전트를 통해 퀘스트에 쓸 수 있는 모든 사람을 신뢰하게 됩니다.",
+        reason: "이유(선택 사항)",
+        allow: "허용",
+        notNamed: "더 이상 사용할 수 없음",
+        changed: "열려 있는 동안 내용이 바뀌었습니다. 허용하기 전에 이름을 다시 확인하세요.",
+        stopped: select("why", {
+            archived: "보관된 항목이므로 어떤 에이전트에게도 증명을 허용할 수 없습니다.",
+            gone: "이 에이전트는 퀘스트를 떠났거나, 보관되었거나, 더 이상 볼 수 없습니다. 다른 에이전트를 선택하세요.",
+            given: "이 에이전트는 이미 허용되었습니다.",
+        }),
+        takeBack: "회수",
+        takeBackFrom: "{name}의 허용 회수",
+        tokens: "이미 가지고 있는 토큰은 최대 5분 동안 계속 유효합니다. 외부 서비스가 그 대가로 이미 부여한 접근 권한은 그 서비스가 허용하는 동안 유지됩니다.",
+        hiddenAsk:
+            "볼 수 없는 에이전트의 허용을 취소하려면 이 퀘스트의 에이전트에게 요청하세요. 그러면 해당 퀘스트, 미션 또는 미션 작업의 모든 허용이 한꺼번에 취소됩니다.",
+        by: "{name}님이 허용",
+        changing: select("kind", { give: "허용하는 중", take: "회수하는 중" }),
+        refused: select("kind", {
+            give: "허용되지 않았습니다. {reason}",
+            take: "회수되지 않았습니다. {reason}",
+        }),
+        unconfirmed: select("kind", {
+            give: "확인할 수 없습니다. 서버가 응답하지 않아 이미 허용되었을 수 있습니다.",
+            take: "확인할 수 없습니다. 서버가 응답하지 않아 이미 회수되었을 수 있습니다.",
+        }),
+        hidden: plural({ other: "볼 수 없는 에이전트 {count}건" }),
+        showAll: "{count}개 모두 보기",
+        showFewer: "간단히 보기",
+        rule: "신뢰 규칙용으로 복사",
+        ruleAbout:
+            "외부 서비스는 이것을 에이전트 토큰의 주체와 비교합니다. 그대로 정확히 복사하세요.",
+        recommended: "권장",
+        alone: select("kind", { quest: "이 퀘스트", mission: "이 미션만", task: "이 작업만" }),
+        whole: select("kind", { mission: "이 미션과 퀘스트", task: "이 작업과 미션, 퀘스트" }),
+        moves: "작업이 다른 미션으로 옮겨지면 바뀝니다. 이 작업을 증명할 수 있던 에이전트는 더 이상 증명할 수 없습니다.",
+        copy: "{text} 복사",
+    },
     feed: {
         placeholder: "업데이트 올리기",
         post: "게시",
@@ -199,6 +260,17 @@ export default translation<"ko", typeof en>()({
         changed: "{label}: {from} → {to}",
         set: "{label}: {to}",
         cleared: "{label} 지움",
+        grantGiven: "님이 이제 외부 서비스에 이것을 증명할 수 있음",
+        grantEnded: "님이 더 이상 외부 서비스에 이것을 증명할 수 없음",
+        grantTakenBackBy: "{name}님이 회수",
+        grantCause: select("cause", {
+            left: "더 이상 이 퀘스트에 없습니다.",
+            archived: "에이전트나 증명할 수 있던 대상이 보관되어 종료되었습니다.",
+            moved: "작업이 다른 미션으로 이동해 종료되었습니다.",
+            owner_changed: "허용한 사람이 더 이상 퀘스트 소유자가 아니어서 종료되었습니다.",
+        }),
+        grantReason: "이유: {reason}",
+        grantReasonThen: "허용했던 이유: {reason}",
     },
     artifacts: {
         empty: "아직 아티팩트가 없습니다",
@@ -331,6 +403,8 @@ export default translation<"ko", typeof en>()({
             "업데이트에 있는 아티팩트를 지금 확인할 수 없습니다. 확인되는 대로 게시됩니다.",
         artifactGone: "업데이트에 있는 아티팩트를 더 이상 볼 수 없습니다.",
         unconfirmed: "확인할 수 없습니다. 서버가 응답하지 않아 이미 게시되었을 수 있습니다.",
+        changeUnconfirmed:
+            "확인할 수 없습니다. 서버가 응답하지 않아 변경이 이미 저장되었을 수 있습니다.",
         updateBehind: "이전 업데이트 다음에 게시됩니다.",
         updateOvertaken:
             "그 후 같은 필드를 다시 변경했으므로, 이 업데이트를 게시하면 이전 값으로 돌아갑니다.",

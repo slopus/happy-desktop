@@ -48,6 +48,9 @@ const VIEWS: ReadonlyMap<string, MessageReferenceView> = new Map([
     ["workspace:quiet", { type: "link", label: "happy-references", busy: false }],
     ["workspace:cloning", { type: "link", label: "happy-onboarding", busy: true }],
     ["project:desktop", { type: "link", label: "happy-desktop", busy: false }],
+    ["computer:core", { type: "link", label: "core", busy: false }],
+    ["computer:gone", { type: "text", label: "Not available" }],
+    ["repository:desktop", { type: "link", label: "happy-desktop", busy: false }],
     ["project:importing", { type: "link", label: "happy-agent", busy: true }],
 ]);
 
@@ -195,6 +198,27 @@ export function MessageReferencesPage() {
                         ].join("\n"),
                     ),
                 )}
+            </Specimen>
+            <Specimen
+                detail="A Happy Cloud server's computer and repository · the tag a task's or a vault's link wears, in the current name whatever the label said · one the reader's lists leave out, hidden or deleted alike, reads as unavailable"
+                label="Computers and repositories"
+                number="02b"
+                stage="app"
+            >
+                <div style={column}>
+                    {channelFrame(
+                        agentReply(
+                            "Built on [old-core](happy://computers/core) from [desktop](happy://repositories/desktop); [the old Mac](happy://computers/gone) is no longer used.",
+                        ),
+                        "computers-and-repositories",
+                    )}
+                    {channelFrame(
+                        ownMessage(
+                            "Use [core](happy://computers/core) for [happy-desktop](happy://repositories/desktop), please.",
+                        ),
+                        "own-computers-and-repositories",
+                    )}
+                </div>
             </Specimen>
             <Specimen
                 detail="Deleted, missing, not visible, services, malformed links, and unknown legacy kinds read as plain text: the name the app still has for it, or a placeholder — never the writer's label"

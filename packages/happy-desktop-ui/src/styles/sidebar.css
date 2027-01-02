@@ -3564,3 +3564,65 @@
         opacity: 1;
     }
 }
+
+/*
+ * A row that reports how it stands, on two lines: its mark, its name and the
+ * time hold the first, and what it says of itself the second. Every one is as
+ * tall, with something to say or not, so news arriving moves no row.
+ */
+.happy-sidebar__item[data-report] {
+    align-items: flex-start;
+    height: 54px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+
+.happy-sidebar__item[data-report] > .happy-sidebar__item-leading {
+    height: 20px;
+}
+
+/* The elbow leaves the foot of the parent's mark and meets the row's own. */
+.happy-sidebar__item[data-report] > .happy-sidebar__item-branch::after {
+    top: -26px;
+    bottom: auto;
+    height: 36px;
+}
+
+.happy-sidebar__item-report {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-sidebar__item-report-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.happy-sidebar__item-report .happy-sidebar__item-label {
+    color: var(--text);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.happy-sidebar__item-report-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-sidebar__item-report-time {
+    flex: none;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    line-height: 20px;
+}

@@ -509,6 +509,7 @@ export default translation<"pt", typeof en>()({
             "Um proxy ou gateway compatível com a API do {vendor}. Deixe vazio para usar o próprio {vendor}.",
         endpoint: "Endpoint",
         token: "Token",
+        keyAgain: "Este é outro servidor. Insira a chave novamente para usá-la nele.",
         sendsHeaders: "Envia {names}; valores ocultos.",
         replaceHeaders: "Substituir cabeçalhos",
         supportsImages: "Compatível com imagens",
@@ -645,7 +646,8 @@ export default translation<"pt", typeof en>()({
         personalOnly: "É pessoal, então um provedor da equipe não pode usá-lo.",
         teamOnlyNote:
             "Um provedor da equipe precisa de um endpoint da equipe. Os pessoais não podem ser escolhidos, para que ninguém compartilhe a própria máquina por acidente.",
-        cannotUse: "Você não pode usá-lo.",
+        testRefusable:
+            "Uma política pode recusar seus próprios testes. Você ainda pode escolhê-lo.",
         noTunnelsAdd:
             "Um túnel é um pequeno programa, happy-tunnel, que é executado na sua rede e a conecta a este servidor. Adicione um na máquina do servidor de modelos ou em uma que o acesse.",
         noTunnelsAsk:

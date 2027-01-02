@@ -10,6 +10,14 @@ import { questArtifactsStoreCreate, type QuestArtifactsStore } from "./questArti
 import { questBoardStoreCreate, type QuestBoardStore } from "./questBoardStore.js";
 import { questEditsCreate } from "./questEdits.js";
 import { questFeedStoreCreate, type QuestFeedStore } from "./questFeedStore.js";
+import {
+    questGrantAgentsStoreCreate,
+    questGrantsStoreCreate,
+    type QuestGrantAgentsStore,
+    type QuestGrantsStore,
+    type QuestAgentsHeld,
+} from "./questGrantsStore.js";
+import { questGrantSightCreate, type QuestGrantSight } from "./questGrantSight.js";
 import { questNodeStoreCreate, type QuestNodeStore } from "./questNodeStore.js";
 import { questPostStoreCreate, type QuestPostStore } from "./questPostStore.js";
 import { questSpendStoreCreate, type QuestSpendStore } from "./questSpendStore.js";
@@ -52,6 +60,10 @@ export interface HappyAgentQuestMissions {
     board(nodeId: string): QuestBoardStore;
     post(postId: string): QuestPostStore;
     spend(questId: string): QuestSpendStore;
+    /** Which agents may prove a quest, or something in it, to outside services. */
+    grants(questId: string): QuestGrantsStore;
+    /** Whom a grant in a quest may be given to. */
+    grantAgents(questId: string): QuestGrantAgentsStore;
     /** One layer of how quests are shown; the team's for `null`. */
     view(nodeId: string | null): QuestViewStore;
     /** Which part of each node the quest window shows, while it is open. */
@@ -77,6 +89,8 @@ export function happyAgentQuestMissionsCreate(deps: {
     /** The agents of the tasks this connection holds that are artifacts. */
     readonly taskArtifactsHeld?: () => Iterable<string>;
     readonly offered: QuestsOffered;
+    /** What this connection holds of agents, which follows each change of their names. */
+    readonly agentsHeld?: QuestAgentsHeld;
     /** Told of a quest that is not the reader's any more, as the server answered. */
     readonly questLost?: (questId: string) => void;
 }): HappyAgentQuestMissions {
@@ -144,9 +158,36 @@ export function happyAgentQuestMissionsCreate(deps: {
         }
         return store;
     };
+    const sights = new Map<string, QuestGrantSight>();
+    const sightOf = (questId: string): QuestGrantSight => {
+        const id = edits.idOf(questId);
+        let sight = sights.get(id);
+        if (!sight) sights.set(id, (sight = questGrantSightCreate()));
+        return sight;
+    };
     const node = (nodeId: string): QuestNodeStore =>
         storeOf(`node:${nodeId}`, () =>
-            questNodeStoreCreate({ request, sync, endpoint, edits, access, idCreate, nodeId }),
+            questNodeStoreCreate({
+                request,
+                sync,
+                endpoint,
+                edits,
+                access,
+                idCreate,
+                nodeId,
+                sight: sightOf,
+            }),
+        );
+    const grantAgents = (questId: string): QuestGrantAgentsStore =>
+        storeOf(`grantAgents:${questId}`, () =>
+            questGrantAgentsStoreCreate({
+                request,
+                sync,
+                access,
+                questId: () => edits.idOf(questId),
+                sight: sightOf(questId),
+                ...(deps.agentsHeld ? { agentsHeld: deps.agentsHeld } : {}),
+            }),
         );
     /** The quest a node is in, once the server said: its hints name the quest. */
     const questIdOf = (nodeId: string) => (): string | null => access.questOf(nodeId);
@@ -245,6 +286,22 @@ export function happyAgentQuestMissionsCreate(deps: {
                     timeZone: () => new Intl.DateTimeFormat().resolvedOptions().timeZone,
                 }),
             ),
+        grants: (questId) =>
+            storeOf(`grants:${questId}`, () =>
+                questGrantsStoreCreate({
+                    request,
+                    sync,
+                    access,
+                    idCreate,
+                    idOf: edits.idOf,
+                    questId: () => edits.idOf(questId),
+                    agents: grantAgents(questId),
+                    sight: sightOf(questId),
+                    ...(deps.agentsHeld ? { agentsHeld: deps.agentsHeld } : {}),
+                    node,
+                }),
+            ),
+        grantAgents,
         view: (nodeId) =>
             storeOf(`view:${nodeId ?? ""}`, () =>
                 questViewStoreCreate({

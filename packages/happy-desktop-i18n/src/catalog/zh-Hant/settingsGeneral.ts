@@ -468,6 +468,7 @@ export default translation<"zh-Hant", typeof en>()({
         endpointHint: "支援 {vendor} API 的代理程式伺服器或閘道。留空則直接使用 {vendor}。",
         endpoint: "端點",
         token: "權杖",
+        keyAgain: "這是另一台伺服器。請重新輸入金鑰，以便在該伺服器上使用。",
         sendsHeaders: "傳送 {names}；值已隱藏。",
         replaceHeaders: "取代標頭",
         supportsImages: "支援影像",
@@ -589,7 +590,7 @@ export default translation<"zh-Hant", typeof en>()({
         modelsOffManaged: "模型無法使用它。管理它的人可以允許模型使用。",
         personalOnly: "這是個人端點，團隊供應商無法使用。",
         teamOnlyNote: "團隊供應商需要團隊端點。個人端點無法選擇，以免有人意外分享自己的機器。",
-        cannotUse: "你無法使用它。",
+        testRefusable: "原則可能會拒絕你自己的測試，但你仍然可以選擇它。",
         noTunnelsAdd:
             "通道是一個小程式 happy-tunnel，在你的網路中執行，並將其連線到此伺服器。請在模型伺服器所在的機器或能連線到它的機器上新增通道。",
         noTunnelsAsk: "通道將私人網路連線到此伺服器。請管理此伺服器通道的人新增一個。",

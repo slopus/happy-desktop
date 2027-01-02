@@ -1,5 +1,6 @@
 import type { QuestSpecimenEntry } from "../questWorkbench";
 import { fakeQuestClusterCreate, type FakeQuestCluster } from "happy-desktop-state/testing";
+import type { QuestGrant } from "happy-desktop-state";
 import type { ReactNode } from "react";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 import { questSeedFixture, questTreeOpen } from "../questFixtures";
@@ -16,13 +17,15 @@ export const componentNumber = "P-077";
 const WINDOW = { width: 1200, height: 880 } as const;
 const NARROW = { width: 640, height: 720 } as const;
 
-const demo = (then?: (cluster: FakeQuestCluster) => void) => (): FakeQuestCluster => {
-    const cluster = fakeQuestClusterCreate(questSeedFixture);
-    for (const scope of [{ questId: "relaunch" }] as const)
-        questTreeOpen(cluster.missions.children(scope), ["pages", "launch"]);
-    then?.(cluster);
-    return cluster;
-};
+const demo =
+    (then?: (cluster: FakeQuestCluster) => void, seed = questSeedFixture) =>
+    (): FakeQuestCluster => {
+        const cluster = fakeQuestClusterCreate(seed);
+        for (const scope of [{ questId: "relaunch" }] as const)
+            questTreeOpen(cluster.missions.children(scope), ["pages", "launch"]);
+        then?.(cluster);
+        return cluster;
+    };
 const at = (
     nodeId: string,
     section: QuestSpecimenEntry["section"] = "overview",
@@ -84,6 +87,48 @@ const manyValues = (cluster: FakeQuestCluster): void => {
         },
     });
 };
+
+/** Gives the landing pages to an agent, as the dialog does once the reader allows it. */
+const grantGive = (
+    { missions }: FakeQuestCluster,
+    agent: { readonly agentId: string; readonly title: string },
+): void => {
+    const { detail } = missions.node("pages").get();
+    if (!detail) return;
+    const ask = missions.grants("relaunch").grantAsk(detail, agent);
+    const allow = (): void => {
+        if (ask.get().stop !== null) return;
+        ask.allow("");
+        stop();
+    };
+    const stop = ask.subscribe(allow);
+    allow();
+};
+/** Once the grant of the landing pages is read, with its page. */
+const grantsRead = (cluster: FakeQuestCluster, then: (grant: QuestGrant) => void): void => {
+    const grants = cluster.missions.grants("relaunch");
+    const node = cluster.missions.node("pages");
+    const look = (): void => {
+        const given = grants.get().grants?.given.find((one) => one.node.id === "pages");
+        if (!given || !node.get().detail) return;
+        for (const stop of stops) stop();
+        then(given);
+    };
+    const stops = [grants.subscribe(look), node.subscribe(look)];
+};
+const grantChanges = (cluster: FakeQuestCluster): void =>
+    grantsRead(cluster, (given) => {
+        cluster.fail("PUT", 409, "This agent is no longer in the quest.");
+        grantGive(cluster, { agentId: "writer", title: "Launch writer" });
+        cluster.fail("DELETE", 0, "No answer", { always: true });
+        cluster.missions.grants("relaunch").grantTakeBack(given);
+    });
+const grantHidden = (cluster: FakeQuestCluster): void =>
+    grantsRead(cluster, (given) => {
+        cluster.fail("DELETE", 0, "No answer", { always: true });
+        cluster.missions.grants("relaunch").grantTakeBack(given);
+        setTimeout(() => cluster.agentReadable("relaunch", "builder", false), 300);
+    });
 
 export function QuestNodeBlueprintPage() {
     return (
@@ -362,6 +407,44 @@ export function QuestNodeBlueprintPage() {
                 number="24"
             >
                 <QuestModalStill create={demo(manyValues)} entry={at("pricing")} />
+            </Screen>
+            <Screen
+                detail="Who may prove a mission to outside services: one being taken back, and one that was refused."
+                label="Proving it to outside services"
+                name="grants"
+                number="25"
+            >
+                <QuestModalStill create={demo(grantChanges)} entry={at("pages")} />
+            </Screen>
+            <Screen
+                detail="The reader does not own the quest: they see who may, and may copy what to trust."
+                label="Grants of someone else's quest"
+                name="grants-read"
+                number="26"
+            >
+                <QuestModalStill
+                    create={demo(undefined, { ...questSeedFixture, viewerId: "maya" })}
+                    entry={at("relaunch")}
+                />
+            </Screen>
+            <Screen
+                detail="A server whose tokens name no quest: nothing of grants is there."
+                label="Without grants"
+                name="grants-none"
+                number="27"
+            >
+                <QuestModalStill
+                    create={demo(undefined, { ...questSeedFixture, tokensOff: true })}
+                    entry={at("relaunch")}
+                />
+            </Screen>
+            <Screen
+                detail="Its agent went out of the reader's sight while a grant was being taken back: nothing names it any more."
+                label="A change of an agent that is hidden now"
+                name="grants-hidden"
+                number="28"
+            >
+                <QuestModalStill create={demo(grantHidden)} entry={at("pages")} />
             </Screen>
         </ComponentPage>
     );

@@ -515,6 +515,7 @@ export default translation<"it", typeof en>()({
             "Un proxy o gateway compatibile con l’API di {vendor}. Lascia vuoto per usare direttamente {vendor}.",
         endpoint: "Endpoint",
         token: "Token",
+        keyAgain: "Questo è un altro server. Inserisci di nuovo la chiave per usarla lì.",
         sendsHeaders: "Invia {names}; valori nascosti.",
         replaceHeaders: "Sostituisci header",
         supportsImages: "Supporta le immagini",
@@ -654,7 +655,7 @@ export default translation<"it", typeof en>()({
         personalOnly: "Personale, quindi un provider del team non può usarlo.",
         teamOnlyNote:
             "Un provider del team richiede un endpoint del team. Quelli personali non si possono scegliere, così nessuno condivide per errore la propria macchina.",
-        cannotUse: "Non puoi usarlo.",
+        testRefusable: "Un criterio può rifiutare i tuoi test. Puoi comunque sceglierlo.",
         noTunnelsAdd:
             "Un tunnel è un piccolo programma, happy-tunnel, eseguito nella tua rete, che la collega a questo server. Aggiungine uno sulla macchina con il server dei modelli, o su una che lo raggiunge.",
         noTunnelsAsk:

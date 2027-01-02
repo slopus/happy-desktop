@@ -53,7 +53,7 @@
     min-width: 0;
 }
 
-/* Its author hidden: a slim row of the caption, if any, and the pill. */
+/* Its author hidden: a slim row of the caption and the pill. */
 .happy-agent-activity-card__caption {
     flex: 1 1 auto;
     min-width: 0;
@@ -129,9 +129,18 @@ button.happy-agent-activity-card__agent:focus-visible {
 }
 
 .happy-agent-activity-card__footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
     color: var(--text-secondary);
     font-size: 12px;
     line-height: 16px;
+}
+
+.happy-agent-activity-card__updated {
+    flex: 1 1 auto;
+    min-width: 0;
 }
 
 /* ---- Status pill --------------------------------------------------------- */

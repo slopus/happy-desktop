@@ -7,9 +7,10 @@ import { Spinner } from "../../Spinner";
  * Over something being sent: that it is on its way, what it waits for, why it
  * was refused, or that nobody can say, and what to do with it. What may be
  * there already is not to be written again: it is sent as it was, or let go of.
+ * Once it is too old to be sent again it is the other way round.
  */
 export function QuestSendingNotice(props: {
-    sent: Pick<QuestSending<unknown>, "id" | "error" | "waiting" | "unconfirmed">;
+    sent: Pick<QuestSending<unknown>, "id" | "error" | "waiting" | "unconfirmed" | "late">;
     /** Sends the rest of it, without what keeps it back; null when there is no rest. */
     without?: { readonly label: string; readonly onPost: () => void } | null;
     actions: {
@@ -53,7 +54,7 @@ export function QuestSendingNotice(props: {
                     <Button onClick={without.onPost} size="small" variant="secondary">
                         {without.label}
                     </Button>
-                ) : sent.waiting || without === null ? null : (
+                ) : sent.waiting || sent.late || without === null ? null : (
                     <Button
                         onClick={() => actions.sendingRetry(sent.id)}
                         size="small"
@@ -62,7 +63,7 @@ export function QuestSendingNotice(props: {
                         {t().common.action.tryAgain}
                     </Button>
                 )}
-                {sent.unconfirmed ? null : (
+                {sent.unconfirmed && !sent.late ? null : (
                     <Button
                         onClick={() => actions.sendingRestore(sent.id)}
                         size="small"

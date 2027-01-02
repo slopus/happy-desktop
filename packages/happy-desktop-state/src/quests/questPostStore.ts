@@ -8,8 +8,18 @@ import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
 import type { QuestAccess } from "./questAccess.js";
 import { questNeedsAsk } from "./questBoardStore.js";
-import { questRefusal, questWrite } from "./questEdits.js";
+import {
+    questChangeWrite,
+    questRefusal,
+    questTriesLate,
+    questUnconfirmed,
+    questWrite,
+    questWriteDoubted,
+    type QuestTries,
+    type QuestWriteFailure,
+} from "./questEdits.js";
 import { questPartConcerns } from "./questFeedStore.js";
+import { questWriteLateWatch } from "./questSameWrite.js";
 import { questFollowCreate, questSubscribers } from "./questFollow.js";
 import {
     questCommentRead,
@@ -65,8 +75,8 @@ export interface QuestPostSnapshot {
     readonly sending: readonly QuestSending<QuestReplySent>[];
     /** What is being rewritten, each on its own, by comment; `null` for the post. */
     readonly editing: ReadonlyMap<string | null, QuestPostEditing>;
-    /** Why the last change was undone. */
-    readonly failure: UserError | null;
+    /** Why the last change was undone, or that nobody knows whether one was made. */
+    readonly failure: QuestWriteFailure | null;
 }
 
 /** One post with its tree of comments. Subscribing reads and follows it. */
@@ -101,6 +111,8 @@ export interface QuestPostStore {
     editClose(commentId: string | null): void;
     postDelete(): void;
     commentDelete(commentId: string): void;
+    /** Sends the one that could not be confirmed again. */
+    failureRetry(): void;
     failureDismiss(): void;
     [Symbol.dispose](): void;
 }
@@ -109,6 +121,33 @@ export interface QuestPostStore {
 type Overlay = Partial<
     Pick<QuestPost, "title" | "text" | "needs" | "resolvedAt" | "deleted" | "editedAt">
 >;
+
+/** A change of the post or a comment, over every time it is sent. */
+interface Change {
+    readonly target: string;
+    readonly change: Overlay;
+    readonly send: () => Promise<unknown>;
+    readonly tries: QuestTries;
+    /** Gives what was written back, once it is known that it was not kept. */
+    readonly refused?: () => void;
+    readonly signal: AbortSignal;
+}
+/** One nobody knows the outcome of. */
+interface Doubted {
+    readonly own: Change;
+    /** The post was read since, so it shows as that has it. */
+    readonly read: boolean;
+}
+
+/** Whether the server has a post or a comment as a change makes it. */
+function overlayStands(
+    item: QuestPost | QuestComment,
+    { editedAt: _at, resolvedAt, ...change }: Overlay,
+): boolean {
+    if (resolvedAt !== undefined && (resolvedAt === null) !== (item.resolvedAt === null))
+        return false;
+    return deepEqual({ ...item, ...change }, item);
+}
 
 interface Reply {
     text: string;
@@ -138,19 +177,20 @@ export function questPostStoreCreate(deps: {
     let nodeId: string | null = null;
     let comments: readonly QuestComment[] = [];
     let clock = 0;
-    let state: Pick<
-        QuestPostSnapshot,
-        "phase" | "error" | "offline" | "collapsed" | "editing" | "failure"
-    > = {
+    let state: Pick<QuestPostSnapshot, "phase" | "error" | "offline" | "collapsed" | "editing"> & {
+        readonly refusal: UserError | null;
+    } = {
         phase: "loading",
         error: null,
         offline: false,
         collapsed: new Set(),
         editing: new Map(),
-        failure: null,
+        refusal: null,
     };
-    /** Changes on their way, oldest first, by what they change. */
-    let overlays: readonly { readonly target: string; readonly change: Overlay }[] = [];
+    /** Changes on their way, oldest first. */
+    let overlays: readonly Change[] = [];
+    /** Oldest first; one is said at a time. */
+    let doubted: readonly Doubted[] = [];
     const replies = new Map<string, Reply>();
     let snapshot: QuestPostSnapshot | undefined;
     let shownPost: QuestPost | null = null;
@@ -199,7 +239,7 @@ export function questPostStoreCreate(deps: {
         done: (sent) => replies.get(sent.parentId ?? POST)?.files.release(sent.files),
     });
     const overlaid = <T extends QuestPost | QuestComment>(item: T, key: string): T =>
-        overlays.reduce<T>(
+        [...doubted.flatMap(({ own, read }) => (read ? [] : [own])), ...overlays].reduce<T>(
             (held, overlay) => (overlay.target === key ? { ...held, ...overlay.change } : held),
             item,
         );
@@ -215,7 +255,8 @@ export function questPostStoreCreate(deps: {
             outbox.clear();
             writes.abort();
             writes = new AbortController();
-            state = { ...state, editing: new Map(), failure: null };
+            doubted = [];
+            state = { ...state, editing: new Map(), refusal: null };
         }
         post = null;
         comments = [];
@@ -270,6 +311,14 @@ export function questPostStoreCreate(deps: {
             }
             post = page.post;
             comments = page.comments;
+            // As the server has it: it was done, whatever became of the answer.
+            doubted = doubted.flatMap(({ own }) => {
+                const item =
+                    own.target === POST
+                        ? page.post
+                        : page.comments.find((comment) => comment.id === own.target);
+                return !item || overlayStands(item, own.change) ? [] : [{ own, read: true }];
+            });
             state = { ...state, phase: "ready", error: null };
             changed();
             return "done";
@@ -291,12 +340,30 @@ export function questPostStoreCreate(deps: {
         refused?: () => void,
     ): void => {
         const mutationId = deps.idCreate();
-        const own = { target: commentId ?? POST, change: overlay };
-        overlays = [...overlays, own];
-        state = { ...state, failure: null };
-        changed();
         const { signal } = writes;
-        void questWrite(signal, () => send(mutationId, signal)).then(
+        const target = commentId ?? POST;
+        // What is asked of the same now is what counts, whatever became of what was asked before.
+        doubted = doubted.filter(
+            ({ own }) =>
+                own.target !== target ||
+                (!overlay.deleted && !Object.keys(overlay).some((key) => key in own.change)),
+        );
+        run({
+            target,
+            change: overlay,
+            send: () => send(mutationId, signal),
+            tries: {},
+            ...(refused ? { refused } : {}),
+            signal,
+        });
+    };
+    const run = (own: Change): void => {
+        const { change: overlay, refused, send, signal, target, tries } = own;
+        const commentId = target === POST ? null : target;
+        overlays = [...overlays, own];
+        state = { ...state, refusal: null };
+        changed();
+        void questChangeWrite(signal, send, tries).then(
             (answer) => {
                 if (signal.aborted || post === null) return;
                 clock += 1;
@@ -317,8 +384,16 @@ export function questPostStoreCreate(deps: {
                 overlays = overlays.filter((other) => other !== own);
                 // It went with the post.
                 if (state.phase === "gone") return;
-                state = { ...state, failure: questRefusal(error) };
-                refused?.();
+                if (questWriteDoubted(error)) {
+                    doubted = [...doubted, { own, read: false }];
+                    if (tries.first) questWriteLateWatch(tries.first, signal, changed);
+                    // Only a read that begins after this says what came of it.
+                    clock += 1;
+                    follow.readNow();
+                } else {
+                    state = { ...state, refusal: questRefusal(error) };
+                    refused?.();
+                }
                 changed();
             },
         );
@@ -366,8 +441,17 @@ export function questPostStoreCreate(deps: {
                 next.every((comment, index) => comment === shownComments[index])
                     ? shownComments
                     : next;
+            const { refusal, ...shown } = state;
             snapshot = {
-                ...state,
+                ...shown,
+                failure: refusal
+                    ? { error: refusal }
+                    : doubted[0]
+                      ? {
+                            error: questUnconfirmed(),
+                            unconfirmed: { retry: !questTriesLate(doubted[0].own.tries) },
+                        }
+                      : null,
                 post: shownPost,
                 comments: shownComments,
                 replies: new Map(
@@ -513,7 +597,29 @@ export function questPostStoreCreate(deps: {
         editClose: (commentId) => editingSet(commentId, null),
         postDelete: () => remove(null),
         commentDelete: (commentId) => remove(commentId),
-        failureDismiss: () => set({ failure: null }),
+        failureRetry() {
+            const [first] = doubted;
+            if (!first) return;
+            if (questTriesLate(first.own.tries)) {
+                clock += 1;
+                follow.readNow();
+                changed();
+                return;
+            }
+            doubted = doubted.slice(1);
+            run(first.own);
+        },
+        failureDismiss() {
+            const [first] = doubted;
+            if (state.refusal || !first) {
+                set({ refusal: null });
+                return;
+            }
+            doubted = doubted.slice(1);
+            // The server was read without it: what was written is the reader's again.
+            if (first.read) first.own.refused?.();
+            changed();
+        },
         [Symbol.dispose]() {
             writes.abort();
             holdStop();

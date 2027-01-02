@@ -12,15 +12,12 @@ export default translation<"ko", typeof en>()({
     untitledQuest: "제목 없는 퀘스트",
     untitledArtifact: "제목 없는 아티팩트",
     artifactGone: "삭제되었거나 더 이상 접근 권한이 없을 수 있어요.",
-    titleLabel: "제목",
-    changePicture: "사진 변경",
     viewOnly: "보기 전용",
     unsaved: {
         message: "마지막 변경 사항이 저장되지 않았어요. 작성한 내용을 복사할 수 있어요.",
         copy: "내 텍스트 복사",
     },
     chat: {
-        title: "에이전트",
         suggestions: "제안",
         document: {
             emptyWrite: "이 문서에 대해 묻거나 바꿔 달라고 해보세요.",

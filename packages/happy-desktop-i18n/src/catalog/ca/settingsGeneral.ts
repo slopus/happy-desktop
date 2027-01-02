@@ -523,6 +523,7 @@ export default translation<"ca", typeof en>()({
             "Un servidor intermediari o passarel·la compatible amb l'API de {vendor}. Deixa-ho buit per fer servir {vendor} directament.",
         endpoint: "Punt d'accés",
         token: "Token",
+        keyAgain: "Aquest és un altre servidor. Torna a introduir la clau per fer-la servir allà.",
         sendsHeaders: "Envia {names}; valors ocults.",
         replaceHeaders: "Substitueix les capçaleres",
         supportsImages: "Admet imatges",
@@ -662,7 +663,7 @@ export default translation<"ca", typeof en>()({
         personalOnly: "És personal, de manera que un proveïdor de l'equip no el pot fer servir.",
         teamOnlyNote:
             "Un proveïdor de l'equip necessita un punt d'accés de l'equip. Els personals no es poden triar, perquè ningú no comparteixi la seva màquina per accident.",
-        cannotUse: "No el pots fer servir.",
+        testRefusable: "Una política pot rebutjar les teves proves. Tot i així, el pots triar.",
         noTunnelsAdd:
             "Un túnel és un petit programa, happy-tunnel, que s'executa dins de la teva xarxa i la connecta amb aquest servidor. Afegeix-ne un a la màquina del servidor de models o en una que hi arribi.",
         noTunnelsAsk:

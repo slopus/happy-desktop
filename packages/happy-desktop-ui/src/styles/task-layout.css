@@ -500,25 +500,11 @@
     outline: none;
 }
 
-/*
- * A selected tab is always legible, while the layout's one focus owner says
- * which pane the keyboard acts on. Pointer-down joins DOM focus because a
- * file canvas or transcript is often not itself focusable; clicking it still
- * owns Cmd-W.
- */
-.happy-task-layout[data-focused-pane="main"]
-    > .happy-task-layout__pane[data-pane="side"]
-    .happy-tabs__tab-underline,
-.happy-task-layout[data-focused-pane="side"]
-    > .happy-task-layout__pane[data-pane="main"]
-    .happy-tabs__tab-underline {
-    opacity: 0.5;
-}
-
+/* The pane's own strip alone: one inside its body stands below the controls. */
 .happy-task-layout[data-takeover]
     > .happy-task-layout__pane[data-pane="side"]
     > .happy-task-layout__pane-content
-    .happy-tabbed-pane__bar {
+    .happy-tabbed-pane__bar:not(.happy-tabbed-pane__body *) {
     padding-right: var(--happy-tabbed-pane-end-lane);
 }
 

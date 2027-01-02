@@ -213,6 +213,7 @@ function ClusterSecretForm(props: {
             <HappyAgentClusterSecretMoveDialog
                 intro={t().conversation.genUiSecretForms.ownerChangeIntro}
                 name={secret.name}
+                {...(secret.type === "oidc" ? { oidc: true } : {})}
                 onClose={() => finish(false)}
                 onMove={async () => {
                     await save(props.report, () => form.ownerUpdate(secret.version, owner));

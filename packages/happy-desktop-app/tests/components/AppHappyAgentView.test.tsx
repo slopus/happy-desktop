@@ -303,7 +303,6 @@ it("routes Command-W to the focused pane", () => {
     const terminal = "tab_1" as HappyAgentPanelTabId;
     const pane = {
         open: true,
-        filesViewOpen: true,
         activeViewId: terminal,
         tabs: [{ id: terminal, kind: "terminal", label: "Terminal 1", placement: "panel" }],
     } as unknown as HappyAgentPanelSnapshot;
@@ -313,9 +312,9 @@ it("routes Command-W to the focused pane", () => {
         viewId: terminal,
     });
     expect(workspaceCloseTargetFind("main", pane, false)).toEqual({ type: "main" });
-    expect(workspaceCloseTargetFind("side", { ...pane, activeViewId: "files" }, false)).toEqual({
-        type: "view",
-        viewId: "files",
+    // Activity is permanent, so with it in front Command-W folds the pane.
+    expect(workspaceCloseTargetFind("side", { ...pane, activeViewId: "activity" }, false)).toEqual({
+        type: "pane",
     });
     expect(workspaceCloseTargetFind("side", { ...pane, activeViewId: "artifacts" }, false)).toEqual(
         { type: "pane" },

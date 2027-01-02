@@ -172,6 +172,28 @@
     line-height: 18px;
 }
 
+/* A task's threads: the sidebar without its chrome, filling the pane. */
+.happy-sidebar.happy-agent-threads {
+    --happy-sidebar-floor: 0px;
+    flex: 1 1 0%;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    background: transparent;
+}
+
+.happy-agent-threads > .happy-sidebar__header {
+    display: none;
+}
+
+/* A live activity says enough by itself: nothing adds that there are no threads. */
+.happy-agent-threads
+    .happy-sidebar__body-accessory:not(:empty)
+    + .happy-sidebar__section
+    > .happy-sidebar__empty {
+    display: none;
+}
+
 @container (max-width: 300px) {
     .happy-agent-activity[data-placement="panel"] .happy-agent-activity__section {
         gap: 4px;

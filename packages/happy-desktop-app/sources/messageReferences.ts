@@ -2,6 +2,7 @@ import { t } from "happy-desktop-i18n";
 import {
     happyAgentBotSubtasks,
     happyAgentSessionGroupIdOf,
+    happyAgentTaskContentShown,
     happyReferencePlaceholder,
     type ConversationSummary,
     type HappyAgentArtifactId,
@@ -14,9 +15,13 @@ import {
     type HappyAgentGroupId,
     type HappyAgentHandbookItem,
     type HappyAgentHandbookSnapshot,
+    type HappyAgentResourceKind,
+    type HappyAgentResourceNamesSnapshot,
     type HappyAgentSessionListSnapshot,
     type HappyAgentSurfaceCatalogSnapshot,
     type HappyAgentSurfaceId,
+    type HappyAgentTask,
+    type HappyAgentTaskContentsSnapshot,
     type HappyMessagingChannelId,
     type HappyMessagingSnapshot,
     type HappyReference,
@@ -56,6 +61,8 @@ interface ReferenceEntity {
     readonly groupId: HappyAgentGroupId;
     /** The conversation it opens on; absent opens the group where it was left. */
     readonly agentId?: string;
+    /** What the task whose own agent this is holds besides its conversation. */
+    readonly about?: HappyAgentTask["about"];
 }
 
 /** Every agent, workspace, and project the reader's list holds, by the id a tag names. */
@@ -103,12 +110,14 @@ export function messageReferenceEntities(
         conversation: ConversationSummary,
         groupId: HappyAgentGroupId,
         label = conversation.title,
+        about?: HappyAgentTask["about"],
     ) =>
         agents.set(conversation.id, {
             label,
             busy: agentBusy(conversation),
             groupId,
             agentId: conversation.id,
+            ...(about === undefined ? {} : { about }),
         });
     for (const project of list.projects.type === "ready" ? list.projects.value : []) {
         projects.set(project.id, {
@@ -133,7 +142,12 @@ export function messageReferenceEntities(
     const openable = [...list.bots, ...list.tasks, ...list.taskDirectory];
     for (const owner of [...openable, ...list.tasksArchived]) {
         if (agents.has(owner.conversation.id)) continue;
-        agentAdd(owner.conversation, owner.workspaceId, owner.name);
+        agentAdd(
+            owner.conversation,
+            owner.workspaceId,
+            owner.name,
+            "about" in owner ? owner.about : undefined,
+        );
         workspaces.set(owner.workspaceId, {
             label: owner.name,
             busy: false,
@@ -168,6 +182,25 @@ export function messageReferenceEntities(
     return entities;
 }
 
+/**
+ * Whether a link to this agent is a link to its chat, which a peek can show.
+ * The agent of a document, todo list, quest or artifact opens what its task
+ * holds instead, and one whose conversation is not the reader's says so.
+ */
+export function messageReferenceAgentIsChat(
+    agentId: string,
+    entities: MessageReferenceEntities,
+    titles: HappyAgentAgentTitlesSnapshot,
+    contents: Pick<HappyAgentTaskContentsSnapshot, "shown" | "loading" | "plain"> | undefined,
+): boolean {
+    const entity = entities.agents.get(agentId);
+    const read = titles.get(agentId);
+    if (entity === undefined && (read?.type === "private" || read?.type === "missing"))
+        return false;
+    const about = entity?.about ?? (read?.type === "ready" ? read.about : undefined);
+    return contents === undefined || happyAgentTaskContentShown(about, contents) === undefined;
+}
+
 /** The Surfaces a reference can name, by ID, and where opening one goes. */
 export interface MessageReferenceSurfaces {
     readonly names: ReadonlyMap<string, string>;
@@ -185,6 +218,19 @@ export interface MessageReferenceSurfaces {
 export interface MessageReferenceChannels {
     readonly names: ReadonlyMap<string, string>;
     readonly open: (channelId: HappyMessagingChannelId) => void;
+}
+
+/**
+ * The computers and repositories of the Happy Cloud server a reference can
+ * name, by their current names, and where opening one goes. A kind is absent
+ * from `names` until `request` has had its list read.
+ */
+export interface MessageReferenceResources {
+    readonly names: HappyAgentResourceNamesSnapshot;
+    /** Has a kind's list read, for the first reference to name one of it; publishes nothing. */
+    readonly request: (kind: HappyAgentResourceKind) => void;
+    /** Goes to it in Settings. It only navigates. */
+    readonly open: (reference: HappyReference) => void;
 }
 
 const channelNamesCache = new WeakMap<HappyMessagingSnapshot, ReadonlyMap<string, string>>();
@@ -267,6 +313,32 @@ export function messageReferenceHandbookPages(
 
 function inert(reference: HappyReference): MessageReferenceView {
     return { type: "text", label: happyReferencePlaceholder(reference) };
+}
+
+/**
+ * A computer or repository under the name the server lists it by now. One it
+ * does not list reads as a vault the reader cannot see does, whether it is
+ * hidden from them, deleted, or never was.
+ */
+function resourceView(
+    kind: HappyAgentResourceKind,
+    id: string,
+    resources: MessageReferenceResources,
+): MessageReferenceView {
+    const names = resources.names[kind];
+    if (names === undefined) {
+        // Records what is wanted; the read answers through the subscription.
+        resources.request(kind);
+        return {
+            type: "link",
+            label: t().conversation.messageReferences.linkCard.kind({ kind }),
+            busy: false,
+            reading: true,
+        };
+    }
+    const name = names.get(id);
+    if (name === undefined) return { type: "text", label: t().app.view.notAvailable };
+    return { type: "link", label: name.trim() || t().app.references.untitled, busy: false };
 }
 
 function artifactView(
@@ -432,6 +504,8 @@ export function messageReferencesCreate(input: {
     readonly onGroupOpen?: (groupId: HappyAgentGroupId, agentId?: string) => void;
     /** The Surfaces a reference can name; absent, every one stays inert. */
     readonly surfaces?: MessageReferenceSurfaces;
+    /** The computers and repositories a reference can name; absent, every one reads as written. */
+    readonly resources?: MessageReferenceResources | undefined;
     /** The handbook pages a link can name; absent, every one reads as unavailable. */
     readonly handbook?: MessageHandbookPages;
     /** The names of the people a message can mention, and how to read one not known yet. */
@@ -492,6 +566,10 @@ export function messageReferencesCreate(input: {
                 if (name === undefined) return inert(reference);
                 return { type: "link", label: `#${name}`, busy: false };
             }
+            if (reference.kind === "computer" || reference.kind === "repository")
+                return input.resources === undefined
+                    ? inert(reference)
+                    : resourceView(reference.kind, reference.id, input.resources);
             if (reference.kind === "surface" || reference.kind === "vault") {
                 const name =
                     input.surfaces?.names.get(reference.id) ??
@@ -548,6 +626,11 @@ export function messageReferencesCreate(input: {
             if (reference.kind === "channel") {
                 if (input.surfaces?.channels?.names.has(reference.id))
                     input.surfaces.channels.open(reference.id as HappyMessagingChannelId);
+                return;
+            }
+            if (reference.kind === "computer" || reference.kind === "repository") {
+                if (input.resources?.names[reference.kind]?.has(reference.id))
+                    input.resources.open(reference);
                 return;
             }
             if (reference.kind === "surface" || reference.kind === "vault") {

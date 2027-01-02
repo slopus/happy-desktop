@@ -2,17 +2,18 @@ import { expect, it } from "vitest";
 import "./theme.css";
 import "./styles/icon.css";
 import "./styles/turn-summary.css";
-import { TurnSummary } from "./TurnSummary";
+import { TurnDuration } from "./TurnSummary";
 import { createRenderer } from "./testing";
 
-it("describes work interrupted by compaction without claiming compaction completed", async () => {
-    const view = createRenderer().render(
-        () => <TurnSummary durationMs={81_000} reason="compaction" status="complete" />,
-        { width: 320, height: 80, padding: 16 },
-    );
+it("says how long the turn took without saying how it ended", async () => {
+    const view = createRenderer().render(() => <TurnDuration durationMs={81_000} />, {
+        width: 320,
+        height: 80,
+        padding: 16,
+    });
     await view.ready();
 
-    expect(view.$('[data-happy-desktop-ui="turn-summary-label"]').element.textContent).toBe(
+    expect(view.$('[data-happy-desktop-ui="turn-duration"]').element.textContent).toBe(
         "Worked for\u00a01m\u00a021s",
     );
 });

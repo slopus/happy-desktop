@@ -106,6 +106,13 @@
     color: var(--text-secondary);
 }
 
+/* A link in a reply, on the tint its chip has in the draft. */
+.happy-composer-quote-rows__link {
+    border-radius: 5px;
+    background: var(--happy-mention-tint);
+    color: inherit;
+}
+
 .happy-composer-quote-rows__text[data-code] {
     font-family: var(--happy-font-mono);
     font-size: 12px;

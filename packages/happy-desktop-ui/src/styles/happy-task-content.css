@@ -1,18 +1,18 @@
 /*
  * What a task holds besides its conversation, a document or a todo list, as
- * the main content of its page: the header band, the notices over it, and the
+ * the first tab of its side pane: the page, the notices over it, and the
  * conversation beside it. The content itself is drawn by the shared editor and
  * list (happy-agent-surfaces.css, document-editor.css).
  */
 
-/* The header stands in the layout's band, on the line the side pane's strip
-   does, and ends before the side pane's toggle. */
+/* Said of a quest the reader lost. In main it stands in the layout's band and ends before its controls. */
 .happy-task-content__header {
     height: var(--happy-task-layout-band, 40px);
     padding-right: calc(var(--happy-pane-header-end-lane, 0px) + 8px);
 }
 
 .happy-task-content {
+    position: relative;
     display: flex;
     flex: 1 1 0%;
     flex-direction: column;
@@ -27,8 +27,6 @@
 
 /* ---- Header band -------------------------------------------------------- */
 
-/* The name starts at the band's leading edge and grows from there: centred, it
-   would slide under the caret with every character typed into it. */
 .happy-task-content__header > .happy-panel-header__start {
     display: none;
 }
@@ -43,8 +41,10 @@
 }
 
 /* The window's own controls stand over the band while the sidebar is folded,
-   back, forward and new work among them: the name starts past the last. */
+   back, forward and new work among them: in main the name starts past the
+   last. In the side pane the strip stands between them. */
 .happy-desktop-app-shell[data-window-controls][data-sidebar-collapsed]
+    .happy-task-layout__pane[data-pane="main"]
     .happy-task-content__header.happy-panel-header {
     padding-left: max(
         16px,
@@ -52,46 +52,11 @@
     );
 }
 
-.happy-task-content__lead {
-    display: flex;
-    flex: 0 1 auto;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-}
-
-.happy-task-content__face {
-    display: flex;
-    flex: none;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    border-radius: var(--happy-radius-md);
-    background: transparent;
-    cursor: pointer;
-}
-
-.happy-task-content__face:hover {
-    opacity: 0.8;
-}
-
-.happy-task-content__face:focus-visible {
-    outline: 2px solid var(--text-link);
-    outline-offset: 2px;
-}
-
-.happy-task-content__title,
-.happy-task-content__title-field {
-    box-sizing: border-box;
+.happy-task-content__title {
     flex: 0 1 auto;
     min-width: 0;
-    height: 28px;
     margin: 0;
-    padding: 0 6px;
     overflow: hidden;
-    border: 0;
-    border-radius: var(--happy-radius-sm);
-    background: transparent;
     color: var(--text);
     font: inherit;
     font-size: 15px;
@@ -99,33 +64,6 @@
     line-height: 28px;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-.happy-task-content__title-field {
-    min-width: 80px;
-    max-width: 100%;
-    outline: none;
-    field-sizing: content;
-}
-
-.happy-task-content__title[data-placeholder],
-.happy-task-content__title-field::placeholder {
-    color: var(--text-secondary);
-    opacity: 1;
-}
-
-.happy-task-content__title-field:hover {
-    background: var(--surface-ripple);
-}
-
-.happy-task-content__title-field:focus {
-    outline: 2px solid var(--text-link);
-    outline-offset: -2px;
-    background: var(--input-background);
-}
-
-.happy-task-content__view-only {
-    flex: none;
 }
 
 /* ---- The content -------------------------------------------------------- */
@@ -160,33 +98,7 @@
     pointer-events: auto;
 }
 
-/* ---- The conversation beside it ---------------------------------------- */
-
-.happy-task-content-chat {
-    display: flex;
-    flex: 1 1 0%;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-}
-
-/* The pane is narrow, so its message box takes the room a page leaves beside
-   the transcript's text line, and the model's name fits in it. */
-.happy-task-content-chat .happy-conversation[data-people="agent"] .happy-conversation__dock > * {
-    padding-right: 12px;
-    padding-left: 12px;
-}
-
-/* In a narrow pane the model's name is cut short; it never runs over the
-   controls before it. */
-.happy-task-content-chat .happy-composer__leading {
-    flex: none;
-}
-
-.happy-task-content-chat .happy-composer__trailing {
-    flex: 0 1 auto;
-    min-width: 0;
-}
+/* ---- The conversation beside it, before its first message -------------- */
 
 .happy-task-content-chat-empty {
     display: flex;

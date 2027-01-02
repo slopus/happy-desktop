@@ -39,6 +39,7 @@ import {
     usePluginAct,
     usePluginSetupActivity,
 } from "./pluginPresentation";
+import { PluginEndpointField, usePluginForm, type HappyAgentPluginFormSource } from "./pluginForm";
 import type { PluginPerson } from "./PluginInstallationsTable";
 import { PluginPolicies } from "./PluginPolicies";
 import { PluginStoreDetail } from "./PluginStoreDetail";
@@ -133,6 +134,8 @@ export interface HappyAgentPluginPageProps {
     ) => Promise<unknown>;
     /** Opens a setup guide's link in the person's browser. */
     onLinkOpen?: (url: string) => void;
+    /** What a setup form offers and is filled in with now; absent, it starts blank and is typed. */
+    formSource?: HappyAgentPluginFormSource;
     /**
      * Opens with its setup dialog shown, as Configure on a store row asks.
      * Read when the page mounts; the dialog then opens and closes by itself.
@@ -282,6 +285,9 @@ export function HappyAgentPluginPage({ ref, ...props }: HappyAgentPluginPageProp
                                             props.policies?.get(installation.id),
                                         )}
                                         manage={snapshot.manage}
+                                        {...(props.formSource
+                                            ? { formSource: props.formSource }
+                                            : {})}
                                         onConfigure={props.onConfigure}
                                         onConnect={props.onConnect}
                                         onDisconnect={props.onDisconnect}
@@ -376,6 +382,7 @@ function InstallationCard(props: {
     /** Whether the reader may sign it in and out and remove it; without, the card only reads. */
     readonly manage: boolean;
     readonly onRemove: HappyAgentPluginPageProps["onRemove"];
+    readonly formSource?: HappyAgentPluginPageProps["formSource"];
     readonly onConfigure: HappyAgentPluginPageProps["onConfigure"];
     readonly onConnect: HappyAgentPluginPageProps["onConnect"];
     readonly onDisconnect: HappyAgentPluginPageProps["onDisconnect"];
@@ -518,6 +525,7 @@ function InstallationCard(props: {
                     installation={installation}
                     methods={methods}
                     onAccepted={accepted}
+                    {...(props.formSource ? { formSource: props.formSource } : {})}
                     onConfigure={props.onConfigure}
                     onConnect={props.onConnect}
                 />
@@ -643,6 +651,7 @@ export function HappyAgentPluginSetup(props: {
     readonly installation: HappyAgentPluginInstallation;
     readonly methods: readonly HappyAgentPluginAuthMethod[];
     readonly onAccepted?: (methodId: string) => void;
+    readonly formSource?: HappyAgentPluginPageProps["formSource"];
     readonly onConfigure: HappyAgentPluginPageProps["onConfigure"];
     readonly onConnect: HappyAgentPluginPageProps["onConnect"];
 }) {
@@ -655,9 +664,13 @@ export function HappyAgentPluginSetup(props: {
     const [refusal, setRefusal] = useState<HappyAgentPluginSetupRefusal>();
     const [nextStep, setNextStep] = useState<ReadonlyMap<string, string>>(new Map());
     const act = usePluginAct();
-    const missing =
-        method.type === "fields" &&
-        method.fields.some((field) => field.required && !(values.get(field.key) ?? "").trim());
+    const form = usePluginForm({
+        source: props.formSource,
+        installation: props.installation,
+        method,
+        open: true,
+        typed: values,
+    });
     const words = t().content.plugins;
     return (
         <div className="happy-agent-plugin-setup" data-happy-desktop-ui="happy-agent-plugin-setup">
@@ -687,6 +700,36 @@ export function HappyAgentPluginSetup(props: {
                 method.fields.map((field) => {
                     // What the form asks for next stands in for the field's help.
                     const hint = nextStep.get(field.key) ?? field.help;
+                    if (field.kind === "endpoint" && form.endpoints.status !== "unsupported")
+                        return (
+                            <PluginEndpointField
+                                endpoints={form.endpoints}
+                                error={refusal?.fields.get(field.key)}
+                                field={field}
+                                hint={hint}
+                                key={field.key}
+                                onRead={form.onEndpointsRead}
+                                onSecretsOpen={props.formSource?.onSecretsOpen}
+                                onTunnelsOpen={props.formSource?.onTunnelsOpen}
+                                onValueChange={(value) => {
+                                    setValues((current) => new Map(current).set(field.key, value));
+                                    // What was said about the endpoint before is not about this one.
+                                    setRefusal((current) =>
+                                        current?.fields.has(field.key)
+                                            ? {
+                                                  ...current,
+                                                  fields: new Map(current.fields).set(
+                                                      field.key,
+                                                      "",
+                                                  ),
+                                              }
+                                            : current,
+                                    );
+                                }}
+                                size="small"
+                                value={form.shown.get(field.key) ?? ""}
+                            />
+                        );
                     const common = {
                         error: refusal?.fields.get(field.key),
                         fullWidth: true,
@@ -695,7 +738,7 @@ export function HappyAgentPluginSetup(props: {
                             setValues((current) => new Map(current).set(field.key, value)),
                         required: field.required,
                         size: "small" as const,
-                        value: values.get(field.key) ?? "",
+                        value: form.shown.get(field.key) ?? "",
                         ...(hint ? { hint } : {}),
                         ...(field.multiline ? { multiline: true, rows: 4 } : {}),
                     };
@@ -730,7 +773,7 @@ export function HappyAgentPluginSetup(props: {
                     </Button>
                 ) : null}
                 <Button
-                    disabled={missing}
+                    disabled={method.type === "fields" && (form.missing || form.waiting)}
                     loading={act.pending}
                     onClick={() =>
                         void act.run(async () => {
@@ -740,11 +783,13 @@ export function HappyAgentPluginSetup(props: {
                                 props.onAccepted?.(method.id);
                                 return;
                             }
-                            const outcome = await props.onConfigure(
-                                props.installation.id,
-                                method.id,
-                                values,
-                            );
+                            const outcome = await props
+                                .onConfigure(props.installation.id, method.id, form.submitted)
+                                .catch((error: unknown) => {
+                                    // A failure of the whole form is not about the field refused before.
+                                    setRefusal(undefined);
+                                    throw error;
+                                });
                             if (outcome && "signInMethodId" in outcome) {
                                 setRefusal(undefined);
                                 setNextStep(new Map());

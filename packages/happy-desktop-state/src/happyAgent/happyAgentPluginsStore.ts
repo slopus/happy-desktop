@@ -6,6 +6,16 @@ import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
+import {
+    happyAgentPluginEndpointsStoreCreate,
+    happyAgentPluginEndpointsStoreNone,
+    type HappyAgentPluginEndpointsStore,
+} from "./happyAgentPluginEndpointsStore.js";
+import {
+    happyAgentPluginCurrentStoreCreate,
+    happyAgentPluginCurrentStoreNone,
+    type HappyAgentPluginCurrentStore,
+} from "./happyAgentPluginCurrentStore.js";
 import { happyAgentPluginImageRead } from "./happyAgentProviderGroup.js";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
@@ -31,6 +41,11 @@ export interface HappyAgentPluginAuthField {
     /** Typed into a password field and never shown again. */
     readonly secret: boolean;
     readonly multiline: boolean;
+    /**
+     * `endpoint` is picked from the reader's endpoint secrets and tunnel
+     * routes, and its value is the picked one's `secretId`. Absent is text.
+     */
+    readonly kind?: "endpoint";
 }
 
 /** One way an installation signs in to the service its plugin wraps. */
@@ -463,6 +478,17 @@ export interface HappyAgentPluginsStore {
         installationId: string,
         groupIds: readonly string[],
     ): Promise<void>;
+    /**
+     * The endpoints a form with an `endpoint` field picks from, for the team's
+     * installation or the reader's own: the same store every time, which reads
+     * nothing until it is watched.
+     */
+    pluginEndpoints(owner: HappyAgentPluginOwner): HappyAgentPluginEndpointsStore;
+    /**
+     * What an installation is set up with now, for the form that sets it up
+     * again: the same store every time, which reads nothing until it is watched.
+     */
+    installationCurrent(installationId: string): HappyAgentPluginCurrentStore;
     [Symbol.dispose](): void;
 }
 
@@ -505,6 +531,7 @@ function fieldRead(value: unknown): HappyAgentPluginAuthField | undefined {
         required: field.required === true,
         secret: field.secret === true,
         multiline: field.multiline === true,
+        ...(field.kind === "endpoint" ? { kind: "endpoint" } : {}),
     };
 }
 
@@ -638,6 +665,8 @@ export function happyAgentPluginsStoreCreate(deps: {
     let readAgain = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let follow: AbortController | undefined;
+    const endpoints = new Map<HappyAgentPluginOwner, HappyAgentPluginEndpointsStore>();
+    const currents = new Map<string, HappyAgentPluginCurrentStore>();
     const installation = (id: string): string =>
         `v0/plugins/installations/${encodeURIComponent(id)}`;
 
@@ -1027,6 +1056,7 @@ export function happyAgentPluginsStoreCreate(deps: {
             throw happyAgentUserError(error);
         } finally {
             load();
+            for (const entry of currents.values()) entry.currentRead();
         }
     };
 
@@ -1166,6 +1196,30 @@ export function happyAgentPluginsStoreCreate(deps: {
                     defaultToolGroups: toolGroupStatesRead(recordOf(defaults)?.groups),
                 });
             }),
+        pluginEndpoints(owner) {
+            if (disposed) return happyAgentPluginEndpointsStoreNone;
+            const known = endpoints.get(owner);
+            if (known) return known;
+            const created = happyAgentPluginEndpointsStoreCreate({
+                request: deps.request,
+                ...(deps.sync ? { sync: deps.sync } : {}),
+                owner,
+            });
+            endpoints.set(owner, created);
+            return created;
+        },
+        installationCurrent(installationId) {
+            if (disposed) return happyAgentPluginCurrentStoreNone;
+            const known = currents.get(installationId);
+            if (known) return known;
+            const created = happyAgentPluginCurrentStoreCreate({
+                request: deps.request,
+                ...(deps.sync ? { sync: deps.sync } : {}),
+                installationId,
+            });
+            currents.set(installationId, created);
+            return created;
+        },
         [Symbol.dispose]() {
             disposed = true;
             follow?.abort();
@@ -1173,6 +1227,10 @@ export function happyAgentPluginsStoreCreate(deps: {
             if (timer !== undefined) clearTimeout(timer);
             timer = undefined;
             listeners.clear();
+            for (const entry of endpoints.values()) entry[Symbol.dispose]();
+            endpoints.clear();
+            for (const entry of currents.values()) entry[Symbol.dispose]();
+            currents.clear();
         },
     };
 }
@@ -1194,5 +1252,7 @@ export const happyAgentPluginsStoreNone: HappyAgentPluginsStore = {
         Promise.reject(new UserError(t().desktop.plugins.noPlugins)),
     installationDefaultToolGroupsUpdate: () =>
         Promise.reject(new UserError(t().desktop.plugins.noPlugins)),
+    pluginEndpoints: () => happyAgentPluginEndpointsStoreNone,
+    installationCurrent: () => happyAgentPluginCurrentStoreNone,
     [Symbol.dispose]: () => undefined,
 };

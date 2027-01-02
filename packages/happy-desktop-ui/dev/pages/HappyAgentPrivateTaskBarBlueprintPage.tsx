@@ -82,6 +82,28 @@ export function HappyAgentPrivateTaskBarBlueprintPage() {
                     />,
                 )}
             </Specimen>
+            <Specimen
+                detail="a private document its owner shared with people · without the timer and Delete for the people it is shared with"
+                label="Shared with people"
+                number="04"
+                stage="app"
+            >
+                {column(
+                    "720px",
+                    <HappyAgentPrivateTaskBar
+                        onDelete={noop}
+                        onSelfDestructChange={noop}
+                        selfDestruct="off"
+                        selfDestructAt={null}
+                        shared
+                        timeZone="UTC"
+                    />,
+                )}
+                {column(
+                    "720px",
+                    <HappyAgentPrivateTaskBar selfDestructAt={null} shared timeZone="UTC" />,
+                )}
+            </Specimen>
         </ComponentPage>
     );
 }

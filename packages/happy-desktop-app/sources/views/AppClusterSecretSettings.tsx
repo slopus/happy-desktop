@@ -53,6 +53,7 @@ export function AppClusterSecretSettings(props: {
             onSecretUpdate={(secretId, version, input) =>
                 store.secretUpdate(secretId, version, input)
             }
+            oidc={snapshot.oidcSupported}
             owners={snapshot.owners}
             secrets={snapshot.secrets.map((secret) =>
                 clusterSecretRow(secret, snapshot.serverClockOffset, props.policies),

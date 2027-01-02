@@ -493,6 +493,7 @@ export default source({
             "A proxy or gateway that speaks {vendor}’s API. Leave empty for {vendor} itself.",
         endpoint: "Endpoint",
         token: "Token",
+        keyAgain: "This is a different server. Enter the key again to use it there.",
         sendsHeaders: "Sends {names}; values hidden.",
         replaceHeaders: "Replace headers",
         supportsImages: "Supports images",
@@ -627,7 +628,7 @@ export default source({
         personalOnly: "Personal, so a team provider can't use it.",
         teamOnlyNote:
             "A team provider needs a team endpoint. Personal ones can't be picked, so nobody shares their own machine by accident.",
-        cannotUse: "You can't use it.",
+        testRefusable: "A policy may refuse your own tests. You can still pick it.",
         noTunnelsAdd:
             "A tunnel is a small program, happy-tunnel, that runs inside your network and connects it to this server. Add one on the machine with the model server, or on one that reaches it.",
         noTunnelsAsk:

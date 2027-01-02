@@ -2,10 +2,12 @@ import { t } from "happy-desktop-i18n";
 import type { GenUiClusterSecretPrefill } from "../../genUi/genUiRender";
 import {
     endpointHeaders,
+    happyAgentClusterOidcPublicFrom,
     gitValueDraft,
     HAPPY_AGENT_CLUSTER_SECRET_USE_TEXT,
     happyAgentClusterTotpIsLink,
     type HappyAgentClusterGitPublicChange,
+    type HappyAgentClusterOidcPublic,
     type HappyAgentClusterTotpPublic,
     type HappyAgentClusterSecretDetails,
     type HappyAgentClusterSecretShapeDraft,
@@ -37,7 +39,8 @@ export type HappyAgentClusterSecretPublicDraft =
     | { readonly type: "ssh_key"; readonly public: SshPublic }
     | { readonly type: "git_credential"; readonly public: HappyAgentClusterGitPublicChange }
     | { readonly type: "environment"; readonly public: { readonly variables: readonly string[] } }
-    | { readonly type: "totp"; readonly public: HappyAgentClusterTotpPublic };
+    | { readonly type: "totp"; readonly public: HappyAgentClusterTotpPublic }
+    | { readonly type: "oidc"; readonly public: HappyAgentClusterOidcPublic };
 
 /** What an agent proposed to change on a stored secret, merged over what is stored. */
 export interface HappyAgentClusterSecretProposal {
@@ -210,6 +213,12 @@ export function happyAgentClusterSecretShapeDraftOf(
                 digits: current.public.digits,
                 period: String(current.public.period),
             };
+        case "oidc":
+            return {
+                type: "oidc",
+                limited: current.public.audiences.length > 0,
+                audiences: current.public.audiences.join("\n"),
+            };
     }
 }
 
@@ -310,6 +319,8 @@ export function happyAgentClusterSecretPublicFrom(
                 },
             };
         }
+        case "oidc":
+            return { type: "oidc", public: happyAgentClusterOidcPublicFrom(shape) };
     }
 }
 
@@ -396,6 +407,8 @@ export function happyAgentClusterSecretNeedsValue(
         if (stored.public.period !== next.public.period) return field.period;
         return undefined;
     }
+    /* An identity has no value, so nothing it changes needs one. */
+    if (stored.type === "oidc" && next.type === "oidc") return undefined;
     return field.type;
 }
 
@@ -429,6 +442,8 @@ export function happyAgentClusterSecretValueDraftFor(
             };
         case "totp":
             return { kind: "otp", key: "" };
+        case "oidc":
+            return { kind: "none" };
     }
 }
 
@@ -541,6 +556,13 @@ function publicRows(
                 text(words.seconds({ seconds: String(b.public.period) })),
             ],
         ];
+    }
+    if (a.type === "oidc" && b.type === "oidc") {
+        const audiences = (p: HappyAgentClusterOidcPublic) =>
+            p.audiences.length === 0
+                ? text(t().settingsAccess.secretOidc.anyAudience)
+                : list(p.audiences);
+        return [[field.audiences, audiences(a.public), audiences(b.public)]];
     }
     return [];
 }

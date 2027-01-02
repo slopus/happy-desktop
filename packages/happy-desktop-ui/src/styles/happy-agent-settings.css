@@ -2184,28 +2184,63 @@ button.happy-agent-members__row:focus-visible {
     white-space: nowrap;
 }
 
-.happy-agent-repositories__inline {
+/* One section of a repository's dialog, under the section's title. */
+.happy-agent-repositories__section {
     display: flex;
-    align-items: flex-end;
+    flex-direction: column;
+}
+
+.happy-agent-repositories__section > .happy-form-row:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.happy-agent-repositories__section > .happy-banner,
+.happy-agent-repositories__access-form {
+    margin-top: 16px;
+}
+
+.happy-agent-repositories__section > .happy-agent-policies__section {
+    margin-top: 4px;
+}
+
+.happy-agent-repositories__rename {
+    display: flex;
+    align-items: center;
     gap: 8px;
+    width: 320px;
 }
 
-.happy-agent-repositories__facts {
-    display: flex;
-    flex-wrap: wrap;
-    row-gap: 8px;
-    font-size: 13px;
-    line-height: 18px;
+/* The address takes the room its label leaves, and is cut where that ends. */
+.happy-agent-repositories__address .happy-form-row__text {
+    flex: none;
 }
 
-.happy-agent-repositories__facts > :nth-child(odd) {
-    flex: 0 0 140px;
+.happy-agent-repositories__address .happy-form-row__control {
+    flex: 1 1 0%;
+    justify-content: flex-end;
+    min-width: 0;
+}
+
+.happy-agent-repositories__address code {
+    flex: 0 1 auto;
+}
+
+/* No row reveals it here, so it always shows. */
+.happy-agent-repositories__address .happy-copy-button {
+    opacity: 1;
+}
+
+.happy-agent-repositories__fact {
     color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 20px;
 }
 
-.happy-agent-repositories__facts > :nth-child(even) {
-    flex: 1 0 calc(100% - 140px);
-    color: var(--text);
+.happy-agent-repositories__access-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
 }
 
 .happy-agent-repositories__credential {
@@ -2230,8 +2265,7 @@ button.happy-agent-members__row:focus-visible {
     align-items: center;
     gap: 12px;
     min-height: 52px;
-    padding: 8px 0;
-    border-top: 1px solid var(--divider);
+    padding: 0 0 16px;
     border-bottom: 1px solid var(--divider);
 }
 
@@ -2239,21 +2273,6 @@ button.happy-agent-members__row:focus-visible {
     color: var(--text-secondary);
     font-size: 12px;
     line-height: 16px;
-}
-
-.happy-agent-repositories__danger {
-    box-sizing: border-box;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 52px;
-    padding: 8px 0;
-    border-bottom: 1px solid var(--divider);
-}
-
-.happy-agent-repositories__danger {
-    border-top: 1px solid var(--divider);
-    border-bottom: 0;
 }
 
 .happy-agent-repositories__confirm {
@@ -2293,6 +2312,21 @@ button.happy-agent-members__row:focus-visible {
     min-height: 56px;
     padding: 8px 0;
     border-bottom: 1px solid var(--divider);
+}
+
+/* A computer's row opens its dialog. */
+button.happy-agent-compute__row {
+    border: 0;
+    border-bottom: 1px solid var(--divider);
+    background: none;
+    color: var(--text-secondary);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+button.happy-agent-compute__row:hover .happy-agent-compute__name {
+    text-decoration: underline;
 }
 
 .happy-agent-compute__text {

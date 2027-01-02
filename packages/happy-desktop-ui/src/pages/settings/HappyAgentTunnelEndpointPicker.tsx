@@ -74,15 +74,13 @@ export interface HappyAgentTunnelEndpoints {
 }
 
 /** Why a provider can't go through an endpoint now, for the row and the form alike. */
-export type HappyAgentTunnelEndpointBar = "personal" | "use" | "models";
+export type HappyAgentTunnelEndpointBar = "personal" | "models";
 
 export function happyAgentTunnelEndpointBar(
-    tunnel: HappyAgentTunnelRow,
     route: HappyAgentTunnelRouteRow,
     team: boolean,
 ): HappyAgentTunnelEndpointBar | undefined {
     if (team && route.owner === "me") return "personal";
-    if (!tunnel.use || route.use === false) return "use";
     return route.models === true ? undefined : "models";
 }
 
@@ -129,13 +127,12 @@ export function HappyAgentTunnelEndpointPicker(props: HappyAgentTunnelEndpointPi
         (id) => endpoints.tunnels.find((tunnel) => tunnel.id === id) ?? [],
     );
     const picked = happyAgentTunnelEndpointFind(endpoints.tunnels, props.secretId);
-    const pickedBar =
-        picked && happyAgentTunnelEndpointBar(picked.tunnel, picked.route, props.team);
+    const pickedBar = picked && happyAgentTunnelEndpointBar(picked.route, props.team);
     const personal =
         props.team &&
         endpoints.tunnels.some((tunnel) => tunnel.routes.some((route) => route.owner === "me"));
     const row = (tunnel: HappyAgentTunnelRow, route: HappyAgentTunnelRouteRow): ReactNode => {
-        const bar = happyAgentTunnelEndpointBar(tunnel, route, props.team);
+        const bar = happyAgentTunnelEndpointBar(route, props.team);
         const checked = route.secretId === props.secretId;
         const change =
             endpoints.modelsChange?.secretId === route.secretId
@@ -146,12 +143,12 @@ export function HappyAgentTunnelEndpointPicker(props: HappyAgentTunnelEndpointPi
             change?.error ??
             (bar === "personal"
                 ? words.personalOnly
-                : bar === "use"
-                  ? words.cannotUse
-                  : bar === "models"
-                    ? route.manage
-                        ? words.modelsOff
-                        : words.modelsOffManaged
+                : bar === "models"
+                  ? route.manage
+                      ? words.modelsOff
+                      : words.modelsOffManaged
+                  : !tunnel.use || route.use === false
+                    ? words.testRefusable
                     : undefined);
         return (
             <Box

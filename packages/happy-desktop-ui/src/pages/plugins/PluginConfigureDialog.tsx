@@ -27,6 +27,12 @@ import {
     usePluginAct,
     usePluginSetupActivity,
 } from "./pluginPresentation";
+import {
+    PluginEndpointField,
+    usePluginForm,
+    type HappyAgentPluginFormSource,
+    type PluginForm,
+} from "./pluginForm";
 import { PluginToolGroupGlyph } from "./PluginToolGroupGlyph";
 
 export interface PluginConfigureDialogProps {
@@ -54,6 +60,8 @@ export interface PluginConfigureDialogProps {
     ) => Promise<unknown>;
     /** Opens a guide's link in the person's browser. */
     readonly onLinkOpen?: (url: string) => void;
+    /** What the form offers and is filled in with now; absent, it starts blank and is typed. */
+    readonly formSource?: HappyAgentPluginFormSource;
 }
 
 /** The tallest the dialog's flow gets, so its header holds while steps change. */
@@ -106,19 +114,33 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
         installation.defaultTools !== null &&
         groups.length > 0 &&
         props.onDefaultToolGroupsChange !== undefined;
-    const signedIn =
+    // A set-up form opened again, to change a part of it.
+    const [editing, setEditing] = useState(false);
+    const connected =
         installation.status === "active" &&
         installation.authMethod !== null &&
         installation.authMethod === method?.id;
+    const signedIn = connected && !editing;
     const guide = method ? (methodStore(method.id)?.setupGuide ?? null) : null;
-    const missing =
-        method?.type === "fields" &&
-        method.fields.some((field) => field.required && !(values.get(field.key) ?? "").trim());
     const saves = method?.type === "fields" && !signedIn;
+    const form = usePluginForm({
+        source: props.formSource,
+        installation,
+        method,
+        open: saves,
+        typed: values,
+    });
+    const { missing, picksOnly } = form;
     const save = () =>
         void act.run(async () => {
             if (method?.type !== "fields") return;
-            const outcome = await props.onConfigure(installation.id, method.id, values);
+            const outcome = await props
+                .onConfigure(installation.id, method.id, form.submitted)
+                .catch((error: unknown) => {
+                    // A failure of the whole form is not about the field refused before.
+                    setRefusal(undefined);
+                    throw error;
+                });
             if (outcome && "signInMethodId" in outcome) {
                 setRefusal(undefined);
                 setNextStep(new Map());
@@ -136,6 +158,7 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
             if (!outcome) {
                 accepted(method.id);
                 setValues(new Map());
+                setEditing(false);
             }
         });
     const connect = () =>
@@ -173,7 +196,7 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
         </h3>
     );
     const groupsOn = installation.defaultToolGroups.filter((group) => group.state !== "off");
-    const form = (
+    const steps = (
         <div className="happy-plugin-configure__form" ref={mounted}>
             {pickable.length > 1 && continues === undefined ? (
                 <section className="happy-plugin-configure__step">
@@ -240,29 +263,52 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                               ? t().common.action.signIn
                               : method.type === "oauth"
                                 ? t().common.action.connect
-                                : method.fields.length === 1
-                                  ? words.pasteYour({
-                                        field: method.fields[0]!.label.toLowerCase(),
-                                    })
-                                  : words.fillIn,
+                                : picksOnly
+                                  ? words.endpoint.choose
+                                  : method.fields.length === 1
+                                    ? words.pasteYour({
+                                          field: method.fields[0]!.label.toLowerCase(),
+                                      })
+                                    : words.fillIn,
                     )}
                     {signedIn ? (
                         <ConnectBox
                             action={
-                                <Button
-                                    loading={disconnect.pending}
-                                    onClick={() =>
-                                        void disconnect.run(() =>
-                                            props.onDisconnect(installation.id),
-                                        )
-                                    }
-                                    size="small"
-                                    variant="secondary"
-                                >
-                                    {t().common.action.signOut}
-                                </Button>
+                                <span className="happy-plugin-configure__connect-actions">
+                                    {form.hasEndpoint ? (
+                                        <Button
+                                            disabled={disconnect.pending}
+                                            onClick={() => {
+                                                setValues(new Map());
+                                                setRefusal(undefined);
+                                                setNextStep(new Map());
+                                                setEditing(true);
+                                            }}
+                                            size="small"
+                                            variant="secondary"
+                                        >
+                                            {t().common.action.edit}
+                                        </Button>
+                                    ) : null}
+                                    <Button
+                                        loading={disconnect.pending}
+                                        onClick={() =>
+                                            void disconnect.run(() =>
+                                                props.onDisconnect(installation.id),
+                                            )
+                                        }
+                                        size="small"
+                                        variant="secondary"
+                                    >
+                                        {t().common.action.signOut}
+                                    </Button>
+                                </span>
                             }
-                            detail={words.connectedDetail}
+                            detail={
+                                form.hasEndpoint
+                                    ? words.endpoint.connectedDetail
+                                    : words.connectedDetail
+                            }
                             plugin={plugin}
                             title={words.signedInWith({ method: method.label })}
                         />
@@ -319,28 +365,41 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                         />
                     ) : (
                         <MethodFields
+                            form={form}
                             method={method}
+                            source={props.formSource}
                             nextStep={nextStep}
                             onSubmit={() => {
-                                if (!missing) save();
+                                if (!missing && !form.waiting) save();
                             }}
                             onValueChange={(key, value) =>
                                 setValues((current) => new Map(current).set(key, value))
                             }
+                            onEndpointPick={(key, value) => {
+                                setValues((current) => new Map(current).set(key, value));
+                                // What was said about the endpoint before is not about this one.
+                                setRefusal((current) =>
+                                    current?.fields.has(key)
+                                        ? {
+                                              ...current,
+                                              fields: new Map(current.fields).set(key, ""),
+                                          }
+                                        : current,
+                                );
+                            }}
                             refusal={refusal}
-                            values={values}
-                            hint={[
-                                missing
-                                    ? method.fields.length === 1
+                            missingHint={
+                                !missing
+                                    ? undefined
+                                    : form.endpointMissing
+                                      ? words.endpoint.saveOnce
+                                      : method.fields.length === 1
                                         ? words.saveOnceOne({
                                               field: method.fields[0]!.label.toLowerCase(),
                                           })
                                         : words.saveOnceDetails
-                                    : undefined,
-                                guide ? words.followGuide : undefined,
-                            ]
-                                .filter(Boolean)
-                                .join(" ")}
+                            }
+                            guideHint={guide ? words.followGuide : undefined}
                         />
                     )}
                     {link && !signedIn && link.methodId === method.id ? (
@@ -386,20 +445,36 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                                 {words.groupsOn({ on: groupsOn.length, count: groups.length })}
                             </span>
                         ) : null}
+                        {connected && editing ? (
+                            <Button
+                                disabled={act.pending}
+                                onClick={() => {
+                                    setEditing(false);
+                                    setValues(new Map());
+                                    setRefusal(undefined);
+                                    act.errorClear();
+                                }}
+                                variant="ghost"
+                            >
+                                {t().common.action.cancel}
+                            </Button>
+                        ) : null}
                         {saves ? (
                             <Button
-                                disabled={missing}
+                                disabled={missing || form.waiting}
                                 loading={act.pending}
                                 onClick={save}
-                                {...(missing && method.fields.length === 1
-                                    ? {
-                                          title: words.pasteToSave({
-                                              field: method.fields[0]!.label.toLowerCase(),
-                                          }),
-                                      }
-                                    : missing
-                                      ? { title: words.fillRequired }
-                                      : {})}
+                                {...(form.endpointMissing
+                                    ? { title: words.endpoint.chooseToSave }
+                                    : missing && method.fields.length === 1
+                                      ? {
+                                            title: words.pasteToSave({
+                                                field: method.fields[0]!.label.toLowerCase(),
+                                            }),
+                                        }
+                                      : missing
+                                        ? { title: words.fillRequired }
+                                        : {})}
                                 variant="primary"
                             >
                                 {t().common.action.save}
@@ -426,11 +501,11 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
             >
                 {guide ? (
                     <div className="happy-plugin-configure__split">
-                        {form}
+                        {steps}
                         <SetupGuide guide={guide} onLinkOpen={props.onLinkOpen} />
                     </div>
                 ) : (
-                    form
+                    steps
                 )}
             </Modal>
         </ModalOverlay>
@@ -489,25 +564,52 @@ function ConnectBox(props: {
 
 function MethodFields(props: {
     readonly method: Extract<HappyAgentPluginAuthMethod, { type: "fields" }>;
-    readonly values: ReadonlyMap<string, string>;
+    readonly form: PluginForm;
+    readonly source: HappyAgentPluginFormSource | undefined;
     readonly refusal: HappyAgentPluginSetupRefusal | undefined;
     /** What the form asks for next, said under each field it names in place of its help. */
     readonly nextStep: ReadonlyMap<string, string>;
-    readonly hint: string;
+    /** Why Save is off; said under the endpoint when that is what is missing, else last. */
+    readonly missingHint: string | undefined;
+    /** Where to get what the form asks for. */
+    readonly guideHint: string | undefined;
     readonly onValueChange: (key: string, value: string) => void;
+    readonly onEndpointPick: (key: string, value: string) => void;
     readonly onSubmit: () => void;
 }) {
     const fields = props.method.fields;
+    const { endpoints, shown } = props.form;
+    const last = fields.length - 1;
+    const endpointAt = fields.findIndex((field) => field.kind === "endpoint");
+    const missingAt = props.form.endpointMissing ? endpointAt : last;
+    // Under an optional field it would read as if everyone needed one.
+    const guideAt = endpointAt >= 0 ? endpointAt : fields[last]?.required ? last : -1;
     return (
         <div className="happy-plugin-configure__fields">
             {fields.map((field, index) => {
                 const hint =
                     [
                         props.nextStep.get(field.key) ?? field.help,
-                        index === fields.length - 1 ? props.hint : "",
+                        index === missingAt ? props.missingHint : "",
+                        index === guideAt ? props.guideHint : "",
                     ]
                         .filter(Boolean)
                         .join(" ") || undefined;
+                if (field.kind === "endpoint" && endpoints.status !== "unsupported")
+                    return (
+                        <PluginEndpointField
+                            endpoints={endpoints}
+                            error={props.refusal?.fields.get(field.key)}
+                            field={field}
+                            hint={hint}
+                            key={field.key}
+                            onRead={props.form.onEndpointsRead}
+                            onSecretsOpen={props.source?.onSecretsOpen}
+                            onTunnelsOpen={props.source?.onTunnelsOpen}
+                            onValueChange={(value) => props.onEndpointPick(field.key, value)}
+                            value={shown.get(field.key) ?? ""}
+                        />
+                    );
                 const common = {
                     error: props.refusal?.fields.get(field.key),
                     fullWidth: true,
@@ -516,7 +618,7 @@ function MethodFields(props: {
                     onValueChange: (value: string) => props.onValueChange(field.key, value),
                     required: field.required,
                     size: "medium" as const,
-                    value: props.values.get(field.key) ?? "",
+                    value: shown.get(field.key) ?? "",
                     ...(hint ? { hint } : {}),
                     ...(field.multiline ? { multiline: true, rows: 4 } : {}),
                 };

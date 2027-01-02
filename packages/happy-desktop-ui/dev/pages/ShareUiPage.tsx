@@ -243,8 +243,7 @@ function rowMenu(row: SidebarItem): MenuItem[] {
                 windowOpen,
                 SHARE,
                 SEPARATOR,
-                item("rename", words.renameBot, "edit"),
-                item("settings", words.botSettings, "settings"),
+                item("settings", words.settings, "settings"),
                 item("mute", words.muteBot),
                 item("archive", words.archiveBot, "archive"),
             ];

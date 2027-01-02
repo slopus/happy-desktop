@@ -119,6 +119,11 @@ export type TabbedPaneProps = {
      */
     leading?: ReactNode;
     /**
+     * Keeps room for one small control at the bar's far end, where the view in
+     * front stands its own `⋯` (`PaneHeader`'s `band`).
+     */
+    viewLane?: boolean;
+    /**
      * Floats the bar over the top of the body instead of stacking it above.
      * The body then fills the whole pane and keeps the bar's height clear as
      * its own top padding, so the bar can come and go without moving the
@@ -148,6 +153,11 @@ export type TabbedPaneProps = {
      * edge then moves nothing when a strip arrives over it or goes.
      */
     barFloat?: boolean;
+    /**
+     * Draws no line under the bar, for a pane whose body opens with a strip
+     * of its own: the two rows of tabs then read as one head.
+     */
+    barUnruled?: boolean;
 };
 
 /**
@@ -444,6 +454,7 @@ export function TabbedPane(props: TabbedPaneProps) {
         "barHeld",
         "barHidden",
         "barOverlay",
+        "barUnruled",
         "children",
         "className",
         "closeLabel",
@@ -466,6 +477,7 @@ export function TabbedPane(props: TabbedPaneProps) {
         "tabs",
         "tabSizing",
         "trailing",
+        "viewLane",
         "transferTargets",
         "transferable",
     ]);
@@ -527,9 +539,11 @@ export function TabbedPane(props: TabbedPaneProps) {
             data-bar-hidden={barHidden ? "" : undefined}
             data-bar-leading={local.leading ? "" : undefined}
             data-bar-overlay={local.barOverlay ? "" : undefined}
+            data-bar-unruled={local.barUnruled ? "" : undefined}
             data-happy-desktop-ui="tabbed-pane"
             data-size={local.size ?? "small"}
             data-tab-sizing={local.tabSizing ?? "equal"}
+            data-view-lane={local.viewLane ? "" : undefined}
             style={local.style}
         >
             {/* Always mounted with an overlaid bar and shown by the bar being

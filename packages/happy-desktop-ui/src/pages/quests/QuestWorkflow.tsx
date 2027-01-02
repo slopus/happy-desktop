@@ -1,10 +1,10 @@
-import type { QuestNodeKind, UserError } from "happy-desktop-state";
+import type { QuestNodeKind, QuestWriteFailure } from "happy-desktop-state";
 import { t } from "happy-desktop-i18n";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../Button";
 import { EmptyState } from "../../EmptyState";
 import { Icon } from "../../Icon";
-import { QuestNotice } from "./QuestNoticeStack";
+import { QuestFailureNotice } from "./QuestNoticeStack";
 import { QuestPane } from "./QuestNodeView";
 
 /**
@@ -17,11 +17,12 @@ export function QuestWorkflow(props: {
     /** The document, where this node has one. */
     document?: ReactNode;
     changing: boolean;
-    failure: UserError | null;
+    failure: QuestWriteFailure | null;
     /** The handbook page that says how every quest works, which its agents follow too. */
     teamPage?: { readonly title: string; readonly onOpen: () => void };
     onStart: () => void;
     onStop: () => void;
+    onFailureRetry: () => void;
     onFailureDismiss: () => void;
 }) {
     const [confirming, setConfirming] = useState(false);
@@ -32,9 +33,12 @@ export function QuestWorkflow(props: {
             data-testid="quest-workflow"
             notice={
                 props.failure ? (
-                    <QuestNotice onDismiss={props.onFailureDismiss} tone="danger">
-                        {props.failure.message}
-                    </QuestNotice>
+                    <QuestFailureNotice
+                        failure={props.failure}
+                        onDismiss={props.onFailureDismiss}
+                        onRetry={props.onFailureRetry}
+                        undone={props.failure.error.message}
+                    />
                 ) : null
             }
         >

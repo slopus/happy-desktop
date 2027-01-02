@@ -7,7 +7,17 @@ import { deepEqual, happyAgentUserError } from "../happyAgent/happyAgentSupport.
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
 import type { QuestAccess } from "./questAccess.js";
-import { questRefusal, questWrite, type QuestEdits } from "./questEdits.js";
+import {
+    questChangeWrite,
+    questRefusal,
+    questTriesLate,
+    questUnconfirmed,
+    questWriteDoubted,
+    type QuestEdits,
+    type QuestTries,
+    type QuestWriteFailure,
+} from "./questEdits.js";
+import { questWriteLateWatch } from "./questSameWrite.js";
 import { questFollowCreate, questSubscribers } from "./questFollow.js";
 import { questViewRead, questWireOf } from "./questNodeRead.js";
 import type {
@@ -46,8 +56,8 @@ export interface QuestViewSnapshot {
     readonly own: Readonly<Record<QuestNodeKind, QuestOwnView>>;
     /** The handbook page that says how the team's quests work; the team's layer alone has one. */
     readonly workflowItemId: string | null;
-    /** Why the last change was undone. */
-    readonly failure: UserError | null;
+    /** Why the last change was undone, or that nobody knows whether one was made. */
+    readonly failure: QuestWriteFailure | null;
 }
 
 /** One layer of how quests are shown: the team's, a quest's or a mission's. */
@@ -69,6 +79,8 @@ export interface QuestViewStore {
     /** Takes every word of this layer back. */
     viewReset(): void;
     workflowItemUpdate(itemId: string | null): void;
+    /** Sends what could not be confirmed again, in the order it was made. */
+    failureRetry(): void;
     failureDismiss(): void;
     [Symbol.dispose](): void;
 }
@@ -87,6 +99,15 @@ interface Change {
         readonly field?: QuestFieldView;
         readonly status?: QuestStatusView;
     };
+}
+/** A change on its way or waiting for its turn, or one nobody knows the outcome of. */
+interface Sending {
+    readonly change: Change;
+    /** Its one request, made as its turn first came. */
+    send?: () => Promise<unknown>;
+    readonly tries: QuestTries;
+    /** The server was read since it was set aside, so what that has is shown. */
+    read?: true;
 }
 interface Held {
     readonly view: QuestView;
@@ -202,6 +223,34 @@ function viewChanged(held: Held, change: Change): Held {
     };
 }
 
+/** What a change writes, by entry: the names of its parts, or null for all there is. */
+function changeParts({
+    patch,
+    workflowItemId,
+}: Change): ReadonlyMap<string, readonly string[] | null> {
+    const parts = new Map<string, readonly string[] | null>();
+    if (workflowItemId !== undefined) parts.set("workflow", null);
+    for (const [part, kinds] of Object.entries(patch ?? {}))
+        for (const [kind, entries] of Object.entries(kinds ?? {}))
+            for (const [key, entry] of Object.entries(entries ?? {}))
+                parts.set(`${part}/${kind}/${key}`, entry === null ? null : Object.keys(entry));
+    return parts;
+}
+
+const changesMeet = (one: Change, other: Change): boolean => {
+    const parts = changeParts(other);
+    return [...changeParts(one).keys()].some((key) => parts.has(key));
+};
+
+/** Whether nothing of `older` is left once `newer` is made after it. */
+const changeCovers = (newer: Change, older: Change): boolean => {
+    const parts = changeParts(newer);
+    return [...changeParts(older)].every(([key, names]) => {
+        const over = parts.get(key);
+        return over === null || (names !== null && names.every((name) => over?.includes(name)));
+    });
+};
+
 /** The orders that put `key` after `after`, for those that change. */
 function orderPatch<T extends { readonly order: number }>(
     entries: readonly T[],
@@ -258,7 +307,10 @@ export function questViewStoreCreate(deps: {
     /** Holds the writes on their way; another one once the reader lost what they are about. */
     let writes = new AbortController();
     let held: Held | null = null;
-    let queue: readonly Change[] = [];
+    let queue: readonly Sending[] = [];
+    /** Those whose tries ran out in doubt, and what needs them, oldest first. */
+    let doubted: readonly Sending[] = [];
+    let refusal: UserError | null = null;
     let sending = false;
     let clock = 0;
     let snapshot: QuestViewSnapshot = {
@@ -270,10 +322,34 @@ export function questViewStoreCreate(deps: {
         workflowItemId: null,
         failure: null,
     };
-    const shown = (): Held | null => held && queue.reduce(viewChanged, held);
+    /** Those too old to be sent again, with what was only to go after them. */
+    const lateNow = (): readonly Sending[] =>
+        doubted.reduce<readonly Sending[]>(
+            (late, one) =>
+                questTriesLate(one.tries) ||
+                (!one.send && late.some(({ change }) => changesMeet(change, one.change)))
+                    ? [...late, one]
+                    : late,
+            [],
+        );
+    const shown = (): Held | null =>
+        held &&
+        [...doubted.filter((one) => !one.read), ...queue].reduce(
+            (now, { change }) => viewChanged(now, change),
+            held,
+        );
+    const failureNow = (): QuestWriteFailure | null =>
+        refusal
+            ? { error: refusal }
+            : doubted.length > 0
+              ? {
+                    error: questUnconfirmed(),
+                    unconfirmed: { retry: lateNow().length === 0 },
+                }
+              : null;
     const publish = (next: Partial<QuestViewSnapshot> = {}): void => {
         const now = shown();
-        const merged = { ...snapshot, ...next, ...now };
+        const merged = { ...snapshot, ...next, ...now, failure: failureNow() };
         if (deepEqual(merged, snapshot)) return;
         snapshot = merged;
         subscribers.notify();
@@ -295,6 +371,8 @@ export function questViewStoreCreate(deps: {
     const forget = (gone: boolean): void => {
         held = null;
         queue = [];
+        doubted = [];
+        refusal = null;
         if (gone) {
             writes.abort();
             writes = new AbortController();
@@ -332,7 +410,9 @@ export function questViewStoreCreate(deps: {
                     return "done";
                 }
                 held = read;
+                doubtedJudge(read);
                 publish({ loading: false, gone: false, error: null });
+                pump();
                 return "done";
             } catch (error) {
                 if (signal.aborted) return "done";
@@ -359,33 +439,80 @@ export function questViewStoreCreate(deps: {
         },
     });
 
+    /** The very same request each time, whatever the node is called by then. */
+    const sendOf = (change: Change, signal: AbortSignal): (() => Promise<unknown>) => {
+        const path = deps.nodeId === undefined ? "v0/quest-settings" : `${nodePath()}/view`;
+        const body = {
+            ...(change.patch === undefined ? {} : { view: change.patch }),
+            ...(change.workflowItemId === undefined
+                ? {}
+                : { workflowItemId: change.workflowItemId }),
+            mutationId: deps.idCreate(),
+        };
+        return () => deps.request("PATCH", path, body, undefined, signal);
+    };
+    /**
+     * Sets one aside that nobody knows the outcome of, until the server is read.
+     * The queue goes on, but for what changes a part of the same: that would be
+     * undone if the first went after it, which one too old never does.
+     */
+    const setAside = (own: Sending): void => {
+        // What a read asked for before this says is not of it.
+        clock += 1;
+        if (!queue.some(({ change }) => changeCovers(change, own.change))) {
+            const aside = [own];
+            const late = questTriesLate(own.tries);
+            for (const later of queue)
+                if (!late && aside.some(({ change }) => changesMeet(change, later.change)))
+                    aside.push(later);
+            queue = queue.filter((later) => !aside.includes(later));
+            doubted = [...doubted, ...aside];
+            if (own.tries.first && !late)
+                questWriteLateWatch(own.tries.first, writes.signal, () => publish());
+        }
+        follow.readNow();
+    };
+    /** Puts these of the ones set aside before all that was not sent yet. */
+    const takeUp = (again: readonly Sending[]): void => {
+        const at = sending ? 1 : 0;
+        queue = [...queue.slice(0, at), ...again, ...queue.slice(at)];
+        doubted = doubted.filter((one) => !again.includes(one));
+        for (const one of again) delete one.read;
+    };
+    /** What the server has already was made, whatever became of the answer; the rest shows as it has it. */
+    const doubtedJudge = (now: Held): void => {
+        const left = doubted.filter(({ change }) => !deepEqual(viewChanged(now, change), now));
+        if (left.length < doubted.length) {
+            // What only waited for one of those goes now.
+            const free: Sending[] = [];
+            for (const one of left)
+                if (
+                    !one.send &&
+                    !left.some(
+                        (other) =>
+                            left.indexOf(other) < left.indexOf(one) &&
+                            !free.includes(other) &&
+                            changesMeet(other.change, one.change),
+                    )
+                )
+                    free.push(one);
+            doubted = left;
+            takeUp(free);
+        }
+        for (const one of doubted) one.read = true;
+    };
+
     /** Changes go one at a time, in order: each layer entry is merged, never replaced whole. */
     const pump = (): void => {
-        const change = queue[0];
-        if (sending || !change || writes.signal.aborted) return;
+        const own = queue[0];
+        if (sending || !own || writes.signal.aborted) return;
         sending = true;
-        const mutationId = deps.idCreate();
         const { signal } = writes;
-        // The same request each time, whatever the node is called by then.
-        const path = deps.nodeId === undefined ? "v0/quest-settings" : `${nodePath()}/view`;
-        void questWrite(signal, () =>
-            deps.request(
-                "PATCH",
-                path,
-                {
-                    ...(change.patch === undefined ? {} : { view: change.patch }),
-                    ...(change.workflowItemId === undefined
-                        ? {}
-                        : { workflowItemId: change.workflowItemId }),
-                    mutationId,
-                },
-                undefined,
-                signal,
-            ),
-        )
+        const { change } = own;
+        void questChangeWrite(signal, (own.send ??= sendOf(change, signal)), own.tries)
             .then(
                 (answer) => {
-                    if (signal.aborted || !held || queue[0] !== change) return;
+                    if (signal.aborted || !held || queue[0] !== own) return;
                     clock += 1;
                     const read = answerRead(answer);
                     held = read
@@ -401,9 +528,11 @@ export function questViewStoreCreate(deps: {
                 },
                 (error: unknown) => {
                     // Let go of meanwhile: it was a change of what is not shown any more.
-                    if (signal.aborted || queue[0] !== change) return;
+                    if (signal.aborted || queue[0] !== own) return;
                     queue = queue.slice(1);
-                    publish({ failure: questRefusal(error) });
+                    if (questWriteDoubted(error)) setAside(own);
+                    else refusal = questRefusal(error);
+                    publish();
                 },
             )
             .finally(() => {
@@ -413,8 +542,22 @@ export function questViewStoreCreate(deps: {
     };
     const changeAdd = (change: Change): void => {
         if (!held) return;
-        queue = [...queue, change];
-        publish({ failure: null });
+        doubted = doubted.filter((one) => !changeCovers(change, one.change));
+        // One it changes a part of goes first, as it was made first, unless it never goes again.
+        const before: Sending[] = [];
+        const late = lateNow();
+        for (const one of [...doubted].reverse())
+            if (
+                !late.includes(one) &&
+                [change, ...before.map((other) => other.change)].some((other) =>
+                    changesMeet(one.change, other),
+                )
+            )
+                before.unshift(one);
+        takeUp(before);
+        queue = [...queue, { change, tries: {} }];
+        refusal = null;
+        publish();
         pump();
     };
     const fieldsChange = (
@@ -498,7 +641,22 @@ export function questViewStoreCreate(deps: {
             });
         },
         workflowItemUpdate: (workflowItemId) => changeAdd({ workflowItemId }),
-        failureDismiss: () => publish({ failure: null }),
+        failureRetry() {
+            const late = lateNow();
+            if (late.length > 0) {
+                clock += 1;
+                follow.readNow();
+            }
+            takeUp(doubted.filter((one) => !late.includes(one)));
+            publish();
+            pump();
+        },
+        failureDismiss() {
+            const late = lateNow();
+            if (refusal) refusal = null;
+            else doubted = late.length > 0 ? doubted.filter((one) => !late.includes(one)) : [];
+            publish();
+        },
         [Symbol.dispose]() {
             writes.abort();
             holdStop();

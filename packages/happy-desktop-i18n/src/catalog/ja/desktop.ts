@@ -18,6 +18,16 @@ export default translation<"ja", typeof en>()({
         diagnosticDetails: "診断の詳細",
         notResponding: "ローカルの Happy Agent が応答していません。",
     },
+    agentSettings: {
+        hostInvalid:
+            "「{host}」はホスト名ではありません。example.com や *.example.com のように入力してください。",
+        hostsTooMany: "許可できるホストは最大{count}件です。",
+        nameNeeded: "名前が必要です。",
+        textTooLong: "テキストが長すぎて保存できません。短くしてください。",
+        changedMeanwhile:
+            "編集中にほかの人がこれを変更しました。入力した内容は残っています。もう一度保存すると、相手の変更を置き換えます。",
+        notRenamed: "名前を変更できませんでした。もう一度お試しください。",
+    },
     agentUpdate: {
         cameBackLate: "Happy Agent が停止後 1 分以内に復帰しませんでした。",
         cameBackOnVersion: "Happy Agent はバージョン {target} ではなく {version} で復帰しました。",
@@ -237,6 +247,8 @@ export default translation<"ja", typeof en>()({
             service: "サービスが共有されました",
             surface: "新しい共有があります",
             vault: "ボールトが共有されました",
+            computer: "コンピュータが共有されました",
+            repository: "リポジトリが共有されました",
             user: "プロフィールが共有されました",
             channel: "チャンネルが共有されました",
             file: "ファイルが共有されました",
@@ -271,6 +283,8 @@ export default translation<"ja", typeof en>()({
             vault: "ボールト",
             user: "プロフィール",
             channel: "チャンネル",
+            computer: "コンピュータ",
+            repository: "リポジトリ",
             file: "ファイル",
             settings: "設定ページ",
             message: "メッセージ",
@@ -676,8 +690,6 @@ export default translation<"ja", typeof en>()({
         folderPickerFailed: "フォルダー選択画面を開けませんでした。もう一度お試しください。",
         githubRepoFormat:
             "GitHub リポジトリを owner/repository の形式か GitHub の URL で入力してください。",
-        botNeedsName: "ボットには名前が必要です。",
-        instructionsTooLong: "指示は最大 32 KB までです。",
         dockerImageEmpty: "実行に使う Docker イメージ名を入力してください。",
         dockerImageSpaces: "Docker イメージ名にスペースは使用できません。",
     },

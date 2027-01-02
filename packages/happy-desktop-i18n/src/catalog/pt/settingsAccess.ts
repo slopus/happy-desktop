@@ -58,6 +58,8 @@ export default translation<"pt", typeof en>()({
         }),
     },
     secretField: {
+        audiences: "Audiências",
+        subject: "Sujeito (subject)",
         name: "Nome",
         description: "Descrição",
         usedBy: "Usado por",
@@ -87,6 +89,9 @@ export default translation<"pt", typeof en>()({
         port: "porta {port}",
     },
     secretType: {
+        oidc: "Identidade OIDC",
+        oidcDescription:
+            "Conecta os agentes à AWS, ao Google Cloud, ao Azure ou ao Vault sem chave armazenada. Os agentes pedem um token quando precisam. Ele dura 5 minutos.",
         endpoint: "Endpoint",
         endpointDescription:
             "Cabeçalhos que o proxy de rede adiciona às solicitações dos agentes para os hosts que você escolher. Os agentes chamam a API sem ver o valor.",
@@ -125,6 +130,9 @@ export default translation<"pt", typeof en>()({
         totpSettings: "{digits} dígitos, a cada {period} segundos",
     },
     secretErrors: {
+        audienceEmpty: "Digite uma audiência.",
+        audienceInvalid: "Use até {max} letras, números e símbolos, sem espaços.",
+        audiencesMax: "Use até {max} audiências.",
         totpKeyEmpty: "Cole a chave ou o link de configuração.",
         totpLinkKind: "O Happy só gera códigos baseados em tempo. Este link é de outro tipo.",
         totpLinkUnreadable: "Não é possível ler este link. Copie-o de novo do site.",
@@ -154,6 +162,16 @@ export default translation<"pt", typeof en>()({
         serverEmpty: "Digite o servidor.",
         usernameEmpty: "Digite o nome de usuário.",
         operationsEmpty: "Escolha pelo menos uma operação.",
+    },
+    secretOidc: {
+        title: "Regra de confiança",
+        note: "Adicione estes valores à regra de confiança da sua nuvem. Compare o sujeito inteiro e exato, sem curingas.",
+        noIssuerTitle: "Sem emissor no momento",
+        noIssuerBody:
+            "Os agentes não podem usar esta identidade agora. O nome do servidor pode não servir em um endereço web; um proprietário do servidor pode alterá-lo.",
+        copyIssuer: "Copiar emissor",
+        copySubject: "Copiar sujeito",
+        anyAudience: "Qualquer audiência",
     },
     secretCode: {
         title: "Código de login",
@@ -377,6 +395,10 @@ export default translation<"pt", typeof en>()({
         viewOnly: "Somente visualização",
     },
     secretForm: {
+        limitAudiences: "Limitar audiências",
+        limitAudiencesHint: "Os agentes podem obter tokens para qualquer audiência.",
+        audiencesHint: "Uma por linha. Os agentes só obtêm tokens para estas.",
+        oidcNoValue: "Não há valor para armazenar. A regra de confiança aparece depois da criação.",
         ownerHintTeam:
             "A equipe inteira pode usá-lo. Os agentes só o recebem por meio de uma concessão.",
         ownerHintMe:
@@ -384,6 +406,7 @@ export default translation<"pt", typeof en>()({
         valuesHidden:
             "Os valores são enviados uma vez e não podem ser lidos de volta, nem por você nem por ninguém. Eles nunca aparecem nesta lista.",
         newTitle: select("type", {
+            oidc: "Nova identidade OIDC",
             endpoint: "Novo endpoint",
             git_credential: "Nova credencial git",
             ssh_key: "Nova chave SSH",
@@ -391,6 +414,7 @@ export default translation<"pt", typeof en>()({
             totp: "Novo código 2FA",
         }),
         namePlaceholder: select("type", {
+            oidc: "Deploy na AWS",
             endpoint: "Stripe API",
             git_credential: "Token de deploy do GitLab",
             ssh_key: "Bastion",
@@ -458,6 +482,13 @@ export default translation<"pt", typeof en>()({
         totpKey: "Chave ou link de configuração",
     },
     secretEdit: {
+        moveToTeamOidcHint: "Compartilhe com a equipe inteira.",
+        moveToMeOidcHint: "Torne-a só sua. Só as suas execuções podem usá-la.",
+        moveToTeamOidcBody:
+            "Todas as pessoas da equipe podem usá-la, e os agentes a quem ela foi dada a mantêm. As nuvens que confiam nela continuam confiando.",
+        makePersonalOidcBody:
+            "Só você pode vê-la, e só as execuções que você inicia podem usá-la. Os agentes a quem ela foi dada a mantêm. As nuvens que confiam nela continuam confiando.",
+        deleteOidcNote: "Os tokens já emitidos funcionam por até 5 minutos.",
         notSaved: "Não salvo",
         changedTitle: "Alterado desde que você abriu",
         changedBody: "Alguém alterou este segredo. Ao salvar, você vê essa alteração primeiro.",
@@ -588,6 +619,8 @@ export default translation<"pt", typeof en>()({
         editPolicy: "Editar política",
     },
     tunnels: {
+        machine: "Máquina",
+        routeCount: plural({ one: "{count} rota", many: "{count} rotas", other: "{count} rotas" }),
         status: select("status", { online: "On-line", offline: "Off-line" }),
         introduction:
             "Um túnel é um pequeno programa, happy-tunnel, executado dentro de outra rede, que se conecta a este servidor. Adicione a um túnel quantos endpoints precisar: cada um permite que os agentes ou os modelos alcancem um serviço HTTP nessa rede.",
@@ -638,7 +671,6 @@ export default translation<"pt", typeof en>()({
         noJoinCommand: "Sem comando de conexão",
         nameHint: "Opcional. Sem nome, o túnel recebe o nome da máquina.",
         namePlaceholder: "Rede do escritório",
-        renameTitle: "Renomear túnel",
         notSaved: "Não salvo",
         notRemoved: "Não removido",
         revokeTunnel: "Revogar túnel",
@@ -673,6 +705,15 @@ export default translation<"pt", typeof en>()({
         allowModels: "Permitir modelos",
         stopModels: "Bloquear modelos",
         modelsNotChanged: "Não alterado",
+    },
+    dialogSections: {
+        label: "Seções",
+        general: "Geral",
+        access: "Acesso",
+        configuration: "Configuração",
+        agents: "Agentes",
+        monitoring: "Monitoramento",
+        routes: "Rotas",
     },
     repositories: {
         unavailable: "Repositórios indisponíveis",
@@ -714,6 +755,7 @@ export default translation<"pt", typeof en>()({
         nameHint: "Como pessoas e agentes se referem a ele. Você pode mudar isso depois.",
         serverCredential: "Uma credencial git do servidor",
         nothingChanged: "Nada mudou",
+        address: "Endereço",
         copyUrl: "Copiar URL",
         defaultBranch: "Branch padrão",
         branchesPlaceholder: "Verifique o acesso para ler os branches",
@@ -903,8 +945,6 @@ export default translation<"pt", typeof en>()({
         noSandboxNote: "Aqui, os comandos dos agentes são executados com acesso total.",
         fullAccessOnly: "Só comandos com acesso total são executados aqui.",
         fullAccessOnlyReason: "Só comandos com acesso total são executados aqui. {reason}",
-        monitor: "Monitorar",
-        manage: "Gerenciar",
         unavailable: "Computação indisponível",
         reading: "Lendo a computação…",
         addComputer: "Adicionar computador",

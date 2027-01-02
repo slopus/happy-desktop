@@ -82,6 +82,23 @@ export function conversationMessageGrouped(
 }
 
 /**
+ * Whether the agent's next message follows this one directly in the same group.
+ * The two are one reply, so a row leading it gives up the trailing padding that
+ * sets a reply off from what comes after.
+ */
+export function conversationMessageContinued(
+    entries: readonly ConversationEntry[],
+    index: number,
+): boolean {
+    const entry = entries[index];
+    return (
+        entry?.kind === "message" &&
+        entry.message.sender?.kind === "agent" &&
+        conversationMessageGrouped(entries, index + 1)
+    );
+}
+
+/**
  * How a transcript among people is drawn, as a messenger draws a group: in a
  * `group` each run of someone else's bubbles opens on their name and closes
  * beside their face; in a `direct` conversation with one other person their
@@ -312,6 +329,27 @@ export function conversationTurnStatusAfterActivity(
         previous?.kind === "delegation" ||
         turnStatusBare(entries, index)
     );
+}
+
+/**
+ * Whether this status takes no height: it closes a finished turn that ended on
+ * a step and said nothing, so it has no actions to offer, and the agent goes
+ * on under it, live or in its next turn. Its room would only push that away
+ * from the step. Last in an idle transcript it keeps the room the live status
+ * left, and gives it back to the next one, so neither moves a row. Before a
+ * person's message it keeps it too: that message waited under the live status.
+ */
+export function conversationTurnStatusEmpty(
+    entries: readonly ConversationEntry[],
+    index: number,
+    liveStatus = false,
+): boolean {
+    const entry = entries[index];
+    if (entry?.kind !== "turnStatus" || entry.status !== "complete" || entry.answerId) return false;
+    if (conversationMessageClosedByStatus(entries, index - 1)) return false;
+    const next = entries[index + 1];
+    if (next === undefined) return liveStatus;
+    return !(next.kind === "message" && next.message.sender?.kind === "human");
 }
 
 /**

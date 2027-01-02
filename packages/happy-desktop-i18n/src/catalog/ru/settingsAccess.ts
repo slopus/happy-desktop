@@ -92,6 +92,8 @@ export default translation<"ru", typeof en>()({
         }),
     },
     secretField: {
+        audiences: "Аудитории",
+        subject: "Субъект (subject)",
         name: "Название",
         description: "Описание",
         usedBy: "Где используется",
@@ -121,6 +123,9 @@ export default translation<"ru", typeof en>()({
         port: "порт {port}",
     },
     secretType: {
+        oidc: "OIDC-идентичность",
+        oidcDescription:
+            "Даёт агентам вход в AWS, Google Cloud, Azure или Vault без сохранённого ключа. Агент запрашивает токен, когда он нужен. Токен действует 5 минут.",
         endpoint: "Эндпоинт",
         endpointDescription:
             "Заголовки, которые сетевой прокси добавляет к запросам агентов к выбранным хостам. Агенты вызывают API, не видя значения.",
@@ -160,6 +165,9 @@ export default translation<"ru", typeof en>()({
         totpSettings: "{digits} цифр, каждые {period} секунд",
     },
     secretErrors: {
+        audienceEmpty: "Введите аудиторию.",
+        audienceInvalid: "Не более {max} букв, цифр и символов, без пробелов.",
+        audiencesMax: "Не более {max} аудиторий.",
         totpKeyEmpty: "Вставьте ключ или ссылку настройки.",
         totpLinkKind: "Happy создаёт только коды на основе времени. Эта ссылка для другого типа.",
         totpLinkUnreadable: "Не удаётся прочитать ссылку. Скопируйте её с сайта ещё раз.",
@@ -188,6 +196,16 @@ export default translation<"ru", typeof en>()({
         serverEmpty: "Введите сервер.",
         usernameEmpty: "Введите имя пользователя.",
         operationsEmpty: "Выберите хотя бы одну операцию.",
+    },
+    secretOidc: {
+        title: "Правило доверия",
+        note: "Добавьте эти значения в правило доверия вашего облака. Сравнивайте субъект целиком и точно, без подстановочных знаков.",
+        noIssuerTitle: "Сейчас нет издателя",
+        noIssuerBody:
+            "Агенты сейчас не могут использовать эту идентичность. Возможно, имя сервера не подходит для веб-адреса: владелец сервера может его изменить.",
+        copyIssuer: "Скопировать издателя",
+        copySubject: "Скопировать субъект",
+        anyAudience: "Любая аудитория",
     },
     secretCode: {
         title: "Код входа",
@@ -412,6 +430,10 @@ export default translation<"ru", typeof en>()({
         viewOnly: "Только просмотр",
     },
     secretForm: {
+        limitAudiences: "Ограничить аудитории",
+        limitAudiencesHint: "Агенты могут получать токены для любой аудитории.",
+        audiencesHint: "По одной в строке. Агенты получают токены только для них.",
+        oidcNoValue: "Сохранять значение не нужно. Правило доверия появится после создания.",
         ownerHintTeam:
             "Использовать его может вся команда. Агенты получают его только через выдачу доступа.",
         ownerHintMe:
@@ -419,6 +441,7 @@ export default translation<"ru", typeof en>()({
         valuesHidden:
             "Значения передаются один раз, и их нельзя прочитать обратно ни вам, ни кому-либо ещё. В этом списке они никогда не показываются.",
         newTitle: select("type", {
+            oidc: "Новая OIDC-идентичность",
             endpoint: "Новый эндпоинт",
             git_credential: "Новые учётные данные git",
             ssh_key: "Новый SSH-ключ",
@@ -426,6 +449,7 @@ export default translation<"ru", typeof en>()({
             totp: "Новый код 2FA",
         }),
         namePlaceholder: select("type", {
+            oidc: "Деплой в AWS",
             endpoint: "Stripe API",
             git_credential: "Токен деплоя GitLab",
             ssh_key: "Bastion",
@@ -491,6 +515,13 @@ export default translation<"ru", typeof en>()({
         totpKey: "Ключ или ссылка настройки",
     },
     secretEdit: {
+        moveToTeamOidcHint: "Поделиться со всей командой.",
+        moveToMeOidcHint: "Сделать только вашей. Использовать её смогут только ваши запуски.",
+        moveToTeamOidcBody:
+            "Её смогут использовать все в команде, а агенты, которым она выдана, сохранят её. Облака, которые ей доверяют, продолжат доверять.",
+        makePersonalOidcBody:
+            "Видеть её сможете только вы, и использовать её смогут только ваши запуски. Агенты, которым она выдана, сохранят её. Облака, которые ей доверяют, продолжат доверять.",
+        deleteOidcNote: "Уже выданные токены действуют ещё до 5 минут.",
         notSaved: "Не сохранено",
         changedTitle: "Изменено после открытия",
         changedBody: "Этот секрет изменили. При сохранении сначала будет показано это изменение.",
@@ -626,6 +657,13 @@ export default translation<"ru", typeof en>()({
         editPolicy: "Изменить политику",
     },
     tunnels: {
+        machine: "Машина",
+        routeCount: plural({
+            one: "{count} маршрут",
+            few: "{count} маршрута",
+            many: "{count} маршрутов",
+            other: "{count} маршрута",
+        }),
         status: select("status", { online: "В сети", offline: "Не в сети" }),
         introduction:
             "Туннель — это небольшая программа happy-tunnel, которая работает внутри другой сети и сама подключается к этому серверу. Добавьте в туннель сколько угодно эндпоинтов: каждый позволяет агентам или моделям обращаться к HTTP-сервису в этой сети.",
@@ -676,7 +714,6 @@ export default translation<"ru", typeof en>()({
         noJoinCommand: "Нет команды подключения",
         nameHint: "Необязательно. Без названия туннель получает имя своей машины.",
         namePlaceholder: "Офисная сеть",
-        renameTitle: "Переименовать туннель",
         notSaved: "Не сохранено",
         notRemoved: "Не удалено",
         revokeTunnel: "Отозвать туннель",
@@ -712,6 +749,15 @@ export default translation<"ru", typeof en>()({
         allowModels: "Разрешить моделям",
         stopModels: "Запретить моделям",
         modelsNotChanged: "Не изменено",
+    },
+    dialogSections: {
+        label: "Разделы",
+        general: "Основные",
+        access: "Доступ",
+        configuration: "Конфигурация",
+        agents: "Агенты",
+        monitoring: "Мониторинг",
+        routes: "Маршруты",
     },
     repositories: {
         unavailable: "Репозитории недоступны",
@@ -752,6 +798,7 @@ export default translation<"ru", typeof en>()({
         nameHint: "Как люди и агенты его называют. Это можно изменить позже.",
         serverCredential: "Серверные учётные данные git",
         nothingChanged: "Ничего не изменено",
+        address: "Адрес",
         copyUrl: "Скопировать URL",
         defaultBranch: "Ветка по умолчанию",
         branchesPlaceholder: "Проверьте доступ, чтобы прочитать ветки",
@@ -948,8 +995,6 @@ export default translation<"ru", typeof en>()({
         noSandboxNote: "Команды агентов выполняются здесь с полным доступом.",
         fullAccessOnly: "Здесь выполняются только команды с полным доступом.",
         fullAccessOnlyReason: "Здесь выполняются только команды с полным доступом. {reason}",
-        monitor: "Мониторинг",
-        manage: "Управление",
         unavailable: "Вычислительные ресурсы недоступны",
         reading: "Чтение вычислительных ресурсов…",
         addComputer: "Добавить компьютер",

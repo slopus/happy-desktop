@@ -1,5 +1,6 @@
 import { formatDate, t } from "happy-desktop-i18n";
 import {
+    happyAgentComputeOsName,
     type HappyAgentComputeApproval,
     type HappyAgentComputeMachine,
     type HappyAgentComputeMachineAdd,
@@ -8,6 +9,7 @@ import {
     type HappyAgentPoliciesSnapshot,
     type HappyAgentSandboxesSnapshot,
     type HappyAgentSandboxesStore,
+    type HappyAgentSystemMonitorStore,
 } from "happy-desktop-state";
 import {
     HappyAgentComputeMachineAddDialog,
@@ -19,6 +21,7 @@ import {
     type HappyAgentComputeMachineRow,
 } from "happy-desktop-ui";
 import { appPolicyNoticeField } from "./appPolicyNotice";
+import { AppSystemMonitorSettings } from "./AppSystemMonitorSettings";
 import { AppComputeSandboxStopDialog, appComputeSandboxesProps } from "./appComputeSandboxes";
 
 /** Settings › Compute on Happy Cloud, composed from its store. */
@@ -27,8 +30,8 @@ export function AppComputeSettings(props: {
     readonly store: HappyAgentComputeStore;
     /** The server's policies, for the ones covering each computer. */
     readonly policies: HappyAgentPoliciesSnapshot;
-    /** Opens a computer's system monitor inside Compute. */
-    readonly onMachineMonitorOpen?: (machineId: string) => void;
+    /** A computer's live telemetry, for its dialog's Monitoring section. */
+    readonly machineMonitor?: (machineId: string) => HappyAgentSystemMonitorStore | undefined;
     /**
      * The sandboxes agents rent, listed under the installed computers where the
      * server offers them or still has some; absent where there are none.
@@ -67,9 +70,6 @@ export function AppComputeSettings(props: {
                 loading={snapshot.loading}
                 machines={snapshot.machines.map((machine) => machineRow(machine, props.policies))}
                 onMachineAdd={() => store.machineAddOpen()}
-                {...(props.onMachineMonitorOpen
-                    ? { onMachineMonitorOpen: props.onMachineMonitorOpen }
-                    : {})}
                 onMachineOpen={(machineId) => store.machineDetailOpen(machineId)}
                 onRequestAnswer={(key, approve) =>
                     store.approvalAnswer(key, approve ? "approve" : "deny")
@@ -94,7 +94,12 @@ export function AppComputeSettings(props: {
                     stage={addStage(add)}
                 />
             ) : null}
-            <AppComputeMachineDialogs policies={props.policies} snapshot={snapshot} store={store} />
+            <AppComputeMachineDialogs
+                {...(props.machineMonitor ? { machineMonitor: props.machineMonitor } : {})}
+                policies={props.policies}
+                snapshot={snapshot}
+                store={store}
+            />
         </>
     );
 }
@@ -109,6 +114,8 @@ export function AppComputeMachineDialogs(props: {
     readonly store: HappyAgentComputeStore;
     /** The server's policies, for the ones covering the computer. */
     readonly policies: HappyAgentPoliciesSnapshot;
+    /** A computer's live telemetry, one store for each; absent where the server has none. */
+    readonly machineMonitor?: (machineId: string) => HappyAgentSystemMonitorStore | undefined;
 }) {
     const { snapshot, store } = props;
     const detail = snapshot.machineDetail;
@@ -116,6 +123,7 @@ export function AppComputeMachineDialogs(props: {
     const opened = detail
         ? snapshot.machines.find((machine) => machine.id === detail.machineId)
         : undefined;
+    const monitor = opened ? props.machineMonitor?.(opened.id) : undefined;
     return deletion ? (
         <HappyAgentComputeMachineDeleteDialog
             {...(deletion.step === "failed" ? { error: deletion.error.message } : {})}
@@ -136,6 +144,13 @@ export function AppComputeMachineDialogs(props: {
             draft={detail.draft}
             machine={machineRow(opened, props.policies)}
             maxConcurrency={opened.maxConcurrency}
+            {...(monitor
+                ? {
+                      monitoring: (
+                          <AppSystemMonitorSettings embedded store={monitor} subject="computer" />
+                      ),
+                  }
+                : {})}
             onAgentRemove={(agentId) => store.machineAgentRemove(opened.id, agentId)}
             onClose={() => store.machineDetailClose()}
             onDelete={() => store.machineDeleteOpen(opened.id)}
@@ -170,19 +185,11 @@ function addStage(add: HappyAgentComputeMachineAdd): HappyAgentComputeMachineAdd
     }
 }
 
-const OS_NAMES: Readonly<Record<string, string>> = {
-    macos: "macOS",
-    linux: "Linux",
-    windows: "Windows",
-};
-
 function machineRow(
     machine: HappyAgentComputeMachine,
     policies: HappyAgentPoliciesSnapshot,
 ): HappyAgentComputeMachineRow {
-    const platform = [machine.os ? (OS_NAMES[machine.os] ?? machine.os) : undefined, machine.arch]
-        .filter(Boolean)
-        .join(" ");
+    const platform = [happyAgentComputeOsName(machine.os), machine.arch].filter(Boolean).join(" ");
     const detail = [
         machine.hostname !== machine.name ? machine.hostname : undefined,
         platform || undefined,

@@ -41,8 +41,6 @@
     color-scheme: light;
     --happy-brand-logo-source: url("./assets/brand/logo-black.png");
     --happy-wordmark-source: url("./assets/brand/happy-engineering-stacked-light.svg");
-    /* The picture a todo list is laid over. */
-    --happy-todo-backdrop-source: url("./assets/backdrops/todo-ginkgo.jpg");
 
     /* File tabs, their mode bars, and the path rows below them are one piece
        of chrome. Keep the containing row and its inset controls on one shared
@@ -581,7 +579,6 @@
         color-scheme: dark;
         --happy-brand-logo-source: url("./assets/brand/logo-white.png");
         --happy-wordmark-source: url("./assets/brand/happy-engineering-stacked-dark.svg");
-        --happy-todo-backdrop-source: url("./assets/backdrops/todo-ginkgo-dark.jpg");
         --text: #ffffff;
         --text-destructive: #f48fb1;
         --text-secondary: #cac4d0;
@@ -871,7 +868,6 @@
     --happy-hover-fill: var(--surface-ripple);
     --happy-brand-logo-source: url("./assets/brand/logo-white.png");
     --happy-wordmark-source: url("./assets/brand/happy-engineering-stacked-dark.svg");
-    --happy-todo-backdrop-source: url("./assets/backdrops/todo-ginkgo-dark.jpg");
     --text: #ffffff;
     --text-destructive: #f48fb1;
     --text-secondary: #cac4d0;

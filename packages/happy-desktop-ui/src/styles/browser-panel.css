@@ -177,6 +177,52 @@
     min-height: 0;
 }
 
+/* A page that can be moved, drawn over whichever place shows it. */
+.happy-page-guest {
+    position: fixed;
+    display: flex;
+    overflow: hidden;
+}
+
+.happy-page-guest[hidden] {
+    display: none;
+}
+
+.happy-page-guest__page {
+    display: flex;
+    flex: 1 1 0%;
+    min-width: 0;
+    min-height: 0;
+}
+
+.happy-page-guest__page > webview {
+    display: flex;
+    flex: 1 1 0%;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* In a peek, the page's lower corners are the sheet's, inside its border. */
+.happy-page-guest[data-peek] {
+    border-radius: 0 0 calc(var(--happy-radius-shell) - 1px) calc(var(--happy-radius-shell) - 1px);
+}
+
+/* Over a peek laid on main (.happy-task-layout__peek), which it follows in the
+   document. */
+.happy-page-guest[data-peek="pane"] {
+    z-index: 8;
+}
+
+/* Over a peek that covers the window, and under what opens from it. */
+.happy-page-guest[data-peek="window"] {
+    z-index: calc(var(--happy-z-overlay) - 2);
+}
+
+.happy-page-guest:fullscreen {
+    border-radius: 0;
+    background-color: var(--surface);
+}
+
 .happy-browser-panel__error {
     /*
      * A failed navigation leaves the guest blank, so the error page covers it

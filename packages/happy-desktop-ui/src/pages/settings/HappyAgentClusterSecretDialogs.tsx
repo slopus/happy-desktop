@@ -7,11 +7,13 @@ import { Button } from "../../Button";
 import { Checkbox } from "../../Checkbox";
 import { DotEnvDrop } from "../../DotEnvDrop";
 import type { DotEnvVariable } from "../../dotEnv";
+import { Icon } from "../../Icon";
 import { MarkdownDiff } from "../../MarkdownDiff";
 import { markdownDiffCompute } from "../../markdownDiffModel";
 import { renderMessageMarkdown } from "../../MessageMarkdown";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
+import { ModalSections, type ModalSection } from "../../ModalSections";
 import { SecretValueField } from "../../SecretValueField";
 import { SegmentedControl } from "../../SegmentedControl";
 import { Select } from "../../Select";
@@ -25,6 +27,9 @@ import {
 import {
     endpointHeaders,
     gitValueDraft,
+    HAPPY_AGENT_CLUSTER_OIDC_AUDIENCES,
+    happyAgentClusterOidcAudiencesFrom,
+    happyAgentClusterOidcAudiencesText,
     HAPPY_AGENT_CLUSTER_SECRET_TYPE_TEXT,
     HAPPY_AGENT_CLUSTER_SECRET_TYPES,
     HAPPY_AGENT_CLUSTER_SECRET_USE_TEXT,
@@ -50,6 +55,7 @@ import {
     type HappyAgentClusterTotpAlgorithm,
     type HappyAgentClusterTotpDigits,
 } from "./happyAgentClusterSecretDraft";
+import { HappyAgentClusterOidcTrustPanel } from "./HappyAgentClusterOidcTrustPanel";
 import {
     HappyAgentClusterSecretCodePanel,
     type HappyAgentClusterSecretCodeSource,
@@ -106,6 +112,7 @@ const EXAMPLES = {
     privateKey: "-----BEGIN OPENSSH PRIVATE KEY-----",
     variable: "SENTRY_DSN",
     totpKey: "JBSW Y3DP EHPK 3PXP",
+    audience: "sts.amazonaws.com",
 } as const;
 
 function messageOf(reason: unknown): string {
@@ -117,6 +124,8 @@ export interface HappyAgentClusterSecretCreateDialogProps {
     readonly ownersOnly?: boolean;
     /** The owners the reader's role may create for; the first is chosen first. */
     readonly owners: readonly HappyAgentClusterSecretOwner[];
+    /** Offers the OIDC identity type, which only some servers keep. */
+    readonly oidc?: boolean;
     /** Opens on a filled form instead of the type picker, for restored and fixture state. */
     readonly initialDraft?: HappyAgentClusterSecretCreateDraft;
     /** Opens with the values shown, for fixtures. */
@@ -250,7 +259,9 @@ export function HappyAgentClusterSecretCreateDialog(
                             className="happy-agent-cluster-secret-types"
                             role="radiogroup"
                         >
-                            {HAPPY_AGENT_CLUSTER_SECRET_TYPES.map((candidate) => (
+                            {HAPPY_AGENT_CLUSTER_SECRET_TYPES.filter(
+                                (candidate) => candidate !== "oidc" || props.oidc === true,
+                            ).map((candidate) => (
                                 <button
                                     aria-checked={type === candidate}
                                     className="happy-agent-cluster-secret-type"
@@ -342,7 +353,8 @@ export function HappyAgentClusterSecretCreateDialog(
                                 }
                                 value={draft.description}
                             />
-                            {props.temporary ? null : (
+                            {/* An identity keeps nothing that could go stale. */}
+                            {props.temporary || draft.shape.type === "oidc" ? null : (
                                 <Select
                                     disabled={disabled}
                                     hint={
@@ -382,7 +394,9 @@ export function HappyAgentClusterSecretCreateDialog(
                                 onSubmit={submit}
                             />
                             <span className="happy-agent-cluster-secret-form__hint">
-                                {words.valuesHidden}
+                                {draft.shape.type === "oidc"
+                                    ? words.oidcNoValue
+                                    : words.valuesHidden}
                             </span>
                         </>
                     )}
@@ -893,6 +907,61 @@ function ShapeFields(props: ShapeFieldsProps) {
                 </>
             );
         }
+        case "oidc": {
+            const typed = happyAgentClusterOidcAudiencesFrom(shape.audiences);
+            const audiences = (next: string) =>
+                props.onChange({ ...draft, shape: { ...shape, audiences: next } });
+            return (
+                <Box className="happy-agent-cluster-secret-form__field happy-agent-cluster-secret-form__field--wide">
+                    <Checkbox
+                        checked={shape.limited}
+                        disabled={disabled}
+                        label={words.limitAudiences}
+                        onChange={(limited) =>
+                            props.onChange({ ...draft, shape: { ...shape, limited } })
+                        }
+                    />
+                    {shape.limited ? (
+                        <>
+                            <TextField
+                                autoComplete="off"
+                                disabled={disabled}
+                                error={error("audiences")}
+                                fullWidth
+                                hint={words.audiencesHint}
+                                label={field.audiences}
+                                labelAside={aside(field.audiences)}
+                                multiline
+                                onValueChange={audiences}
+                                placeholder={EXAMPLES.audience}
+                                rows={3}
+                                value={shape.audiences}
+                            />
+                            <Box className="happy-agent-cluster-secret-form__presets">
+                                {HAPPY_AGENT_CLUSTER_OIDC_AUDIENCES.map(({ name, audience }) => (
+                                    <Button
+                                        disabled={disabled || typed.includes(audience)}
+                                        icon="plus"
+                                        key={name}
+                                        onClick={() => audiences([...typed, audience].join("\n"))}
+                                        size="small"
+                                        title={audience}
+                                        variant="secondary"
+                                    >
+                                        {name}
+                                    </Button>
+                                ))}
+                            </Box>
+                        </>
+                    ) : (
+                        <span className="happy-agent-cluster-secret-form__hint">
+                            {words.limitAudiencesHint}
+                        </span>
+                    )}
+                    {diff(field.audiences)}
+                </Box>
+            );
+        }
     }
 }
 
@@ -1346,6 +1415,8 @@ function ValueFields(props: ValueFieldsProps) {
                     value={value.key}
                 />
             );
+        case "none":
+            return null;
     }
 }
 
@@ -1375,7 +1446,12 @@ function variablesImport(
     return { variables: [...kept, ...added].slice(0, VARIABLES_MAX), nextId: id };
 }
 
+/** The sections of a secret's dialog; `policies` only where one covers it. */
+export type HappyAgentClusterSecretSectionId = "general" | "configuration" | "access" | "policies";
+
 export interface HappyAgentClusterSecretEditDialogProps {
+    /** The section it opens on; `general` when absent. */
+    readonly initialSection?: HappyAgentClusterSecretSectionId;
     readonly secret: HappyAgentClusterSecretRow;
     /** Opens with the value fields shown, for restored and fixture state. */
     readonly initialReplacing?: boolean;
@@ -1422,8 +1498,12 @@ export const HAPPY_AGENT_CLUSTER_SECRET_MOVE_TEXT: Record<HappyAgentClusterSecre
 };
 
 /**
- * One secret: what it is, what the reader may do with it, and, for a manager,
- * its name, description and a replacement value.
+ * One secret, in sections: what it is, its configuration and value, who has
+ * it, and the policies covering it. Save stands under every section and saves
+ * them all; a section with changes is marked, and one with a mistake opens.
+ *
+ * What an agent proposed is reviewed on one page instead, so nothing it would
+ * change waits unseen in another section.
  */
 export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecretEditDialogProps) {
     const secret = props.secret;
@@ -1453,6 +1533,9 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
     /* The person chose to type the value again; a change that moves it asks for it anyway. */
     const [replacing, setReplacing] = useState(props.initialReplacing ?? false);
     const [attempted, setAttempted] = useState(false);
+    const [chosen, setChosen] = useState<HappyAgentClusterSecretSectionId>(
+        props.initialSection ?? "general",
+    );
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string>();
     /*
@@ -1552,7 +1635,13 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
     const save = () => {
         if (saving) return;
         setAttempted(true);
-        if (errors.size > 0 || props.unavailable !== undefined) return;
+        if (errors.size > 0) {
+            /* A mistake in another section is shown rather than left behind it. */
+            const wrong = [...errors.keys()].map(sectionOfField);
+            if (wrong[0] && !wrong.some((id) => id === chosen)) setChosen(wrong[0]);
+            return;
+        }
+        if (props.unavailable !== undefined) return;
         const name = form.name.trim();
         const description = form.description.trim();
         const input: HappyAgentClusterSecretUpdateInput = {
@@ -1560,7 +1649,7 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
             ...(description === base.description ? {} : { description }),
             ...(publicChanged ? { public: next.public.public } : {}),
             ...(usesChanged ? { uses: next.uses } : {}),
-            ...(next.typing
+            ...(next.typing && form.value.kind !== "none"
                 ? { material: happyAgentClusterSecretMaterial(form.value) }
                 : totp && publicChanged
                   ? /* New settings over the stored seed. */
@@ -1591,253 +1680,388 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
     /* A tunnel route's targets belong to its tunnel. */
     const routed = secret.type === "endpoint" && secret.public.via !== undefined;
     const text = HAPPY_AGENT_CLUSTER_SECRET_TYPE_TEXT[secret.type];
+    const facts = secretFacts(secret, props.now, manage);
+    const banners = (
+        <>
+            {props.unavailable ? (
+                <Banner tone="neutral" title={t().settingsAccess.secretForm.cloudUnavailable}>
+                    {props.unavailable}
+                </Banner>
+            ) : null}
+            {error ? (
+                <Banner tone="danger" title={words.notSaved}>
+                    {error}
+                </Banner>
+            ) : changedMeanwhile && manage ? (
+                <Banner tone="neutral" title={words.changedTitle}>
+                    {words.changedBody}
+                </Banner>
+            ) : null}
+        </>
+    );
+    const code =
+        secret.type === "totp" && secret.access.use && props.code ? (
+            <HappyAgentClusterSecretCodePanel digits={secret.public.digits} source={props.code} />
+        ) : null;
+    const trust =
+        secret.type === "oidc" ? <HappyAgentClusterOidcTrustPanel trust={secret.oidc} /> : null;
+    const identity = manage ? (
+        <>
+            <TextField
+                disabled={disabled}
+                error={attempted ? errors.get("name") : undefined}
+                fullWidth
+                label={field.name}
+                labelAside={<Modified change={changeOf(field.name)} />}
+                onSubmit={save}
+                onValueChange={(name) => edit({ ...form, name })}
+                value={form.name}
+            />
+            <FieldChange change={changeOf(field.name)} />
+            <TextField
+                disabled={disabled}
+                error={attempted ? errors.get("description") : undefined}
+                fullWidth
+                label={field.description}
+                labelAside={<Modified change={changeOf(field.description)} />}
+                onSubmit={save}
+                onValueChange={(description) => edit({ ...form, description })}
+                placeholder={t().common.state.optional}
+                value={form.description}
+            />
+            <FieldChange change={changeOf(field.description)} />
+        </>
+    ) : null;
+    const configuration = manage ? (
+        <ShapeFields
+            attempted={attempted}
+            change={changeOf}
+            disabled={disabled}
+            draft={form}
+            errors={errors}
+            fixedTargets={routed}
+            uses={secret.uses}
+            onChange={edit}
+            onSubmit={save}
+            valueSlot={
+                /* An endpoint that adds no credential has no value. */
+                stored.type === "endpoint" &&
+                stored.public.algorithm.kind === "none" ? null : totp ? (
+                    <ValueFields
+                        attempted={attempted}
+                        disabled={disabled}
+                        errors={errors}
+                        keptHint={
+                            next.needsValue === undefined
+                                ? words.keepKeyHint
+                                : words.changingNeedsKey({
+                                      field: next.needsValue.toLowerCase(),
+                                  })
+                        }
+                        nextId={form.nextId}
+                        onChange={(value) => edit({ ...form, value })}
+                        onSubmit={save}
+                        value={form.value}
+                    />
+                ) : next.typing ? (
+                    <>
+                        <ValueFields
+                            attempted={attempted}
+                            disabled={disabled}
+                            errors={errors}
+                            nextId={form.nextId}
+                            onChange={(value, nextId) =>
+                                edit({
+                                    ...form,
+                                    value,
+                                    nextId: nextId ?? form.nextId,
+                                })
+                            }
+                            onSubmit={save}
+                            value={form.value}
+                        />
+                        {/* A value going somewhere new can't be kept. */}
+                        {next.needsValue === undefined ? (
+                            <Box className="happy-agent-cluster-secret-form__add">
+                                <Button
+                                    disabled={saving}
+                                    onClick={() => {
+                                        /* The stored value, as it is stored: nothing typed is kept. */
+                                        setKeptBase(stored);
+                                        setReplacing(false);
+                                        edit({
+                                            ...form,
+                                            value: happyAgentClusterSecretValueDraftFor(stored),
+                                        });
+                                    }}
+                                    size="small"
+                                    variant="ghost"
+                                >
+                                    {words.keepValue}
+                                </Button>
+                            </Box>
+                        ) : null}
+                    </>
+                ) : (
+                    <Box
+                        className="happy-agent-cluster-secret-form__value"
+                        data-happy-desktop-ui="happy-agent-cluster-secret-value-kept"
+                    >
+                        <Button
+                            disabled={disabled}
+                            onClick={() => setReplacing(true)}
+                            size="small"
+                            variant="secondary"
+                        >
+                            {words.replaceValue}
+                        </Button>
+                        <span className="happy-agent-cluster-secret-form__hint">
+                            {keptNames(next.public)}
+                        </span>
+                    </Box>
+                )
+            }
+        />
+    ) : null;
+    const move =
+        props.ownerMove && props.onOwnerMoveOpen ? (
+            <Box
+                className="happy-agent-cluster-secret-form__danger"
+                data-happy-desktop-ui="happy-agent-cluster-secret-move"
+            >
+                <Box className="happy-agent-cluster-secret-form__danger-text">
+                    <span className="happy-agent-cluster-secret-form__label">
+                        {secret.owner === "me" ? words.personalSecret : words.teamSecret}
+                    </span>
+                    <span className="happy-agent-cluster-secret-form__hint">
+                        {props.ownerMove.unavailable ??
+                            (props.ownerMove.owner === "team"
+                                ? secret.type === "oidc"
+                                    ? words.moveToTeamOidcHint
+                                    : words.moveToTeamHint
+                                : secret.type === "oidc"
+                                  ? words.moveToMeOidcHint
+                                  : words.moveToMeHint)}
+                    </span>
+                </Box>
+                <Button
+                    disabled={disabled || props.ownerMove.unavailable !== undefined}
+                    icon={props.ownerMove.owner === "team" ? "users" : "lock"}
+                    onClick={() => props.onOwnerMoveOpen?.(base.version)}
+                    size="small"
+                    variant="secondary"
+                >
+                    {words.moveEllipsis({ owner: props.ownerMove.owner })}
+                </Button>
+            </Box>
+        ) : null;
+    const removal =
+        props.onDeleteOpen && secret.access.delete ? (
+            <Box className="happy-agent-cluster-secret-form__danger">
+                <Box className="happy-agent-cluster-secret-form__danger-text">
+                    <span className="happy-agent-cluster-secret-form__label">
+                        {words.deleteTitle}
+                    </span>
+                    <span className="happy-agent-cluster-secret-form__hint">
+                        {secret.scope === "agent" ? words.deleteAgentHint : words.deleteHint}
+                    </span>
+                </Box>
+                <Button
+                    disabled={disabled}
+                    onClick={() => props.onDeleteOpen?.(base.version)}
+                    size="small"
+                    variant="danger"
+                >
+                    {words.deleteEllipsis}
+                </Button>
+            </Box>
+        ) : null;
+    const saveButton = (
+        <Button disabled={props.unavailable !== undefined} loading={saving} onClick={save}>
+            {t().common.action.save}
+        </Button>
+    );
+    if (proposal !== undefined || props.instructions !== undefined)
+        return (
+            <ModalOverlay onDismiss={next.typing ? undefined : close}>
+                <Modal
+                    footer={
+                        manage ? (
+                            <>
+                                <Button disabled={saving} onClick={props.onClose} variant="ghost">
+                                    {t().common.action.cancel}
+                                </Button>
+                                {saveButton}
+                            </>
+                        ) : (
+                            <Button onClick={props.onClose} variant="ghost">
+                                {t().common.action.done}
+                            </Button>
+                        )
+                    }
+                    icon={text.icon}
+                    onClose={saving ? undefined : props.onClose}
+                    size="large"
+                    title={secret.name}
+                >
+                    <div
+                        className="happy-box happy-agent-cluster-secret-form"
+                        data-happy-desktop-ui="happy-agent-cluster-secret-edit"
+                        ref={formRef}
+                    >
+                        <SecretInstructions instructions={props.instructions} />
+                        {banners}
+                        <SecretFacts facts={facts} />
+                        {code}
+                        {trust}
+                        {secret.policy ? (
+                            <HappyAgentPolicySection policies={secret.policy.policies} />
+                        ) : null}
+                        {identity}
+                        {configuration}
+                        {move}
+                        {removal}
+                    </div>
+                </Modal>
+            </ModalOverlay>
+        );
+    const sectionWords = t().settingsAccess.dialogSections;
+    const policies = secret.policy?.policies ?? [];
+    /* The policies may stop covering it while their section is open. */
+    const section = chosen === "policies" && policies.length === 0 ? "general" : chosen;
+    const changedSections = new Set(
+        shownChanges.map((change) =>
+            change.label === field.name || change.label === field.description
+                ? "general"
+                : "configuration",
+        ),
+    );
+    const marks = (id: "general" | "configuration") => {
+        const wrong = attempted
+            ? [...errors].find(([key]) => sectionOfField(key) === id)?.[1]
+            : undefined;
+        return {
+            ...(wrong === undefined ? {} : { attention: wrong }),
+            ...(changedSections.has(id) || (id === "configuration" && next.typing)
+                ? { changed: t().settingsAccess.secretForm.modified }
+                : {}),
+        };
+    };
+    const sections: readonly (ModalSection & {
+        readonly id: HappyAgentClusterSecretSectionId;
+    })[] = [
+        { id: "general", label: sectionWords.general, icon: "settings", ...marks("general") },
+        {
+            id: "configuration",
+            label: sectionWords.configuration,
+            icon: "braces",
+            ...marks("configuration"),
+        },
+        { id: "access", label: sectionWords.access, icon: "users" },
+        ...(policies.length === 0
+            ? []
+            : [
+                  {
+                      id: "policies" as const,
+                      label: t().settingsAccess.policies.title,
+                      icon: "shield" as const,
+                  },
+              ]),
+    ];
+    const sectionFacts = facts.filter(([label]) => sectionOfFact(label) === section);
     return (
         <ModalOverlay onDismiss={next.typing ? undefined : close}>
             <Modal
-                footer={
-                    manage ? (
-                        <>
-                            <Button disabled={saving} onClick={props.onClose} variant="ghost">
-                                {t().common.action.cancel}
-                            </Button>
-                            <Button
-                                disabled={props.unavailable !== undefined}
-                                loading={saving}
-                                onClick={save}
-                            >
-                                {t().common.action.save}
-                            </Button>
-                        </>
-                    ) : (
-                        <Button onClick={props.onClose} variant="ghost">
-                            {t().common.action.done}
-                        </Button>
-                    )
-                }
+                busy={saving}
+                fill
+                footer={manage ? saveButton : undefined}
                 icon={text.icon}
-                onClose={saving ? undefined : props.onClose}
-                size="large"
+                onClose={props.onClose}
+                size="sections"
                 title={secret.name}
             >
+                {/* Outside the keyed body, so changing section leaves a diff's timer running. */}
                 <div
-                    className="happy-box happy-agent-cluster-secret-form"
+                    className="happy-agent-cluster-secret-sections"
                     data-happy-desktop-ui="happy-agent-cluster-secret-edit"
                     ref={formRef}
                 >
-                    <SecretInstructions instructions={props.instructions} />
-                    {props.unavailable ? (
-                        <Banner
-                            tone="neutral"
-                            title={t().settingsAccess.secretForm.cloudUnavailable}
-                        >
-                            {props.unavailable}
-                        </Banner>
-                    ) : null}
-                    {error ? (
-                        <Banner tone="danger" title={words.notSaved}>
-                            {error}
-                        </Banner>
-                    ) : changedMeanwhile && manage ? (
-                        <Banner tone="neutral" title={words.changedTitle}>
-                            {words.changedBody}
-                        </Banner>
-                    ) : null}
-                    <Box
-                        className="happy-agent-cluster-secret-facts"
-                        data-happy-desktop-ui="happy-agent-cluster-secret-facts"
+                    <ModalSections
+                        activeSectionId={section}
+                        label={sectionWords.label}
+                        onSectionSelect={(id) => {
+                            const chosenNext = sections.find((candidate) => candidate.id === id);
+                            if (chosenNext) setChosen(chosenNext.id);
+                        }}
+                        sections={sections}
                     >
-                        {secretFacts(secret, props.now, manage).map(([label, fact]) => (
-                            <Box className="happy-agent-cluster-secret-facts__row" key={label}>
-                                <span className="happy-agent-cluster-secret-facts__label">
-                                    {label}
-                                </span>
-                                <span className="happy-agent-cluster-secret-facts__value">
-                                    {fact}
-                                </span>
-                            </Box>
-                        ))}
-                    </Box>
-                    {secret.type === "totp" && secret.access.use && props.code ? (
-                        <HappyAgentClusterSecretCodePanel
-                            digits={secret.public.digits}
-                            source={props.code}
-                        />
-                    ) : null}
-                    {secret.policy ? (
-                        <HappyAgentPolicySection policies={secret.policy.policies} />
-                    ) : null}
-                    {manage ? (
-                        <>
-                            <TextField
-                                disabled={disabled}
-                                error={attempted ? errors.get("name") : undefined}
-                                fullWidth
-                                label={field.name}
-                                labelAside={<Modified change={changeOf(field.name)} />}
-                                onSubmit={save}
-                                onValueChange={(name) => edit({ ...form, name })}
-                                value={form.name}
-                            />
-                            <FieldChange change={changeOf(field.name)} />
-                            <TextField
-                                disabled={disabled}
-                                error={attempted ? errors.get("description") : undefined}
-                                fullWidth
-                                label={field.description}
-                                labelAside={<Modified change={changeOf(field.description)} />}
-                                onSubmit={save}
-                                onValueChange={(description) => edit({ ...form, description })}
-                                placeholder={t().common.state.optional}
-                                value={form.description}
-                            />
-                            <FieldChange change={changeOf(field.description)} />
-                            <ShapeFields
-                                attempted={attempted}
-                                change={changeOf}
-                                disabled={disabled}
-                                draft={form}
-                                errors={errors}
-                                fixedTargets={routed}
-                                uses={secret.uses}
-                                onChange={edit}
-                                onSubmit={save}
-                                valueSlot={
-                                    /* An endpoint that adds no credential has no value. */
-                                    stored.type === "endpoint" &&
-                                    stored.public.algorithm.kind === "none" ? null : totp ? (
-                                        <ValueFields
-                                            attempted={attempted}
-                                            disabled={disabled}
-                                            errors={errors}
-                                            keptHint={
-                                                next.needsValue === undefined
-                                                    ? words.keepKeyHint
-                                                    : words.changingNeedsKey({
-                                                          field: next.needsValue.toLowerCase(),
-                                                      })
-                                            }
-                                            nextId={form.nextId}
-                                            onChange={(value) => edit({ ...form, value })}
-                                            onSubmit={save}
-                                            value={form.value}
-                                        />
-                                    ) : next.typing ? (
-                                        <>
-                                            <ValueFields
-                                                attempted={attempted}
-                                                disabled={disabled}
-                                                errors={errors}
-                                                nextId={form.nextId}
-                                                onChange={(value, nextId) =>
-                                                    edit({
-                                                        ...form,
-                                                        value,
-                                                        nextId: nextId ?? form.nextId,
-                                                    })
-                                                }
-                                                onSubmit={save}
-                                                value={form.value}
-                                            />
-                                            {/* A value going somewhere new can't be kept. */}
-                                            {next.needsValue === undefined ? (
-                                                <Box className="happy-agent-cluster-secret-form__add">
-                                                    <Button
-                                                        disabled={saving}
-                                                        onClick={() => {
-                                                            /* The stored value, as it is stored: nothing typed is kept. */
-                                                            setKeptBase(stored);
-                                                            setReplacing(false);
-                                                            edit({
-                                                                ...form,
-                                                                value: happyAgentClusterSecretValueDraftFor(
-                                                                    stored,
-                                                                ),
-                                                            });
-                                                        }}
-                                                        size="small"
-                                                        variant="ghost"
-                                                    >
-                                                        {words.keepValue}
-                                                    </Button>
-                                                </Box>
-                                            ) : null}
-                                        </>
-                                    ) : (
-                                        <Box
-                                            className="happy-agent-cluster-secret-form__value"
-                                            data-happy-desktop-ui="happy-agent-cluster-secret-value-kept"
-                                        >
-                                            <Button
-                                                disabled={disabled}
-                                                onClick={() => setReplacing(true)}
-                                                size="small"
-                                                variant="secondary"
-                                            >
-                                                {words.replaceValue}
-                                            </Button>
-                                            <span className="happy-agent-cluster-secret-form__hint">
-                                                {keptNames(next.public)}
-                                            </span>
-                                        </Box>
-                                    )
-                                }
-                            />
-                        </>
-                    ) : null}
-                    {props.ownerMove && props.onOwnerMoveOpen ? (
-                        <Box
-                            className="happy-agent-cluster-secret-form__danger"
-                            data-happy-desktop-ui="happy-agent-cluster-secret-move"
-                        >
-                            <Box className="happy-agent-cluster-secret-form__danger-text">
-                                <span className="happy-agent-cluster-secret-form__label">
-                                    {secret.owner === "me"
-                                        ? words.personalSecret
-                                        : words.teamSecret}
-                                </span>
-                                <span className="happy-agent-cluster-secret-form__hint">
-                                    {props.ownerMove.unavailable ??
-                                        (props.ownerMove.owner === "team"
-                                            ? words.moveToTeamHint
-                                            : words.moveToMeHint)}
-                                </span>
-                            </Box>
-                            <Button
-                                disabled={disabled || props.ownerMove.unavailable !== undefined}
-                                icon={props.ownerMove.owner === "team" ? "users" : "lock"}
-                                onClick={() => props.onOwnerMoveOpen?.(base.version)}
-                                size="small"
-                                variant="secondary"
-                            >
-                                {words.moveEllipsis({ owner: props.ownerMove.owner })}
-                            </Button>
+                        <Box className="happy-agent-cluster-secret-form" data-section={section}>
+                            {banners}
+                            {sectionFacts.length > 0 ? <SecretFacts facts={sectionFacts} /> : null}
+                            {section === "general" ? (
+                                <>
+                                    {code}
+                                    {trust}
+                                    {identity}
+                                    {removal}
+                                </>
+                            ) : section === "configuration" ? (
+                                configuration
+                            ) : section === "access" ? (
+                                move
+                            ) : (
+                                <HappyAgentPolicySection policies={policies} />
+                            )}
                         </Box>
-                    ) : null}
-                    {props.onDeleteOpen && secret.access.delete ? (
-                        <Box className="happy-agent-cluster-secret-form__danger">
-                            <Box className="happy-agent-cluster-secret-form__danger-text">
-                                <span className="happy-agent-cluster-secret-form__label">
-                                    {words.deleteTitle}
-                                </span>
-                                <span className="happy-agent-cluster-secret-form__hint">
-                                    {secret.scope === "agent"
-                                        ? words.deleteAgentHint
-                                        : words.deleteHint}
-                                </span>
-                            </Box>
-                            <Button
-                                disabled={disabled}
-                                onClick={() => props.onDeleteOpen?.(base.version)}
-                                size="small"
-                                variant="danger"
-                            >
-                                {words.deleteEllipsis}
-                            </Button>
-                        </Box>
-                    ) : null}
+                    </ModalSections>
                 </div>
             </Modal>
         </ModalOverlay>
+    );
+}
+
+/** The section a form field is in, by the key its mistake is kept under. */
+function sectionOfField(key: string): "general" | "configuration" {
+    return key === "name" || key === "description" ? "general" : "configuration";
+}
+
+/** The section a read-only fact is in, by its label. */
+function sectionOfFact(label: string): HappyAgentClusterSecretSectionId {
+    const words = t().settingsAccess.secretFacts;
+    const field = t().settingsAccess.secretField;
+    switch (label) {
+        case words.owner:
+        case words.visibleTo:
+        case words.sharedWith:
+        case words.agents:
+        case words.notShown:
+        case words.youCan:
+            return "access";
+        case field.type:
+        case words.expires:
+        case field.description:
+        case field.issuer:
+        case field.account:
+            return "general";
+        default:
+            return "configuration";
+    }
+}
+
+/** Read-only facts, each a label beside its text. */
+function SecretFacts(props: { readonly facts: readonly (readonly [string, string])[] }) {
+    return (
+        <Box
+            className="happy-agent-cluster-secret-facts"
+            data-happy-desktop-ui="happy-agent-cluster-secret-facts"
+        >
+            {props.facts.map(([label, fact]) => (
+                <Box className="happy-agent-cluster-secret-facts__row" key={label}>
+                    <span className="happy-agent-cluster-secret-facts__label">{label}</span>
+                    <span className="happy-agent-cluster-secret-facts__value">{fact}</span>
+                </Box>
+            ))}
+        </Box>
     );
 }
 
@@ -2019,16 +2243,22 @@ function allFacts(
             if (secret.public.account) facts.push([field.account, secret.public.account]);
             facts.push([words.codes, happyAgentClusterTotpSettingsText(secret.public)]);
             break;
+        case "oidc":
+            facts.push([
+                field.audiences,
+                happyAgentClusterOidcAudiencesText(secret.public.audiences),
+            ]);
+            break;
     }
-    facts.push(
-        [
+    /* An identity has one use, which its type already says. */
+    if (secret.type !== "oidc")
+        facts.push([
             field.usedBy,
             secret.uses
                 .map((use) => HAPPY_AGENT_CLUSTER_SECRET_USE_TEXT[use])
                 .join(t().settingsAccess.list.separator),
-        ],
-        [words.youCan, accessText(secret.access)],
-    );
+        ]);
+    facts.push([words.youCan, accessText(secret.access)]);
     return facts;
 }
 
@@ -2083,6 +2313,8 @@ export interface HappyAgentClusterSecretDeleteDialogProps {
     readonly name: string;
     /** An agent's own secret, which only that agent and its subagents lose. */
     readonly agent?: boolean;
+    /** An OIDC identity, whose last tokens outlive it by minutes. */
+    readonly oidc?: boolean;
     onClose(): void;
     /** Deletes it; rejects with the reason to show. */
     onDelete(): Promise<void>;
@@ -2135,6 +2367,7 @@ export function HappyAgentClusterSecretDeleteDialog(
                 >
                     <p className="happy-agent-cluster-secret-form__hint">
                         {props.agent ? words.deleteAgentBody : words.deleteBody}
+                        {props.oidc ? ` ${words.deleteOidcNote}` : null}
                     </p>
                     {error ? (
                         <Banner tone="danger" title={words.notDeleted}>
@@ -2153,6 +2386,8 @@ export interface HappyAgentClusterSecretMoveDialogProps {
     readonly owner: HappyAgentClusterSecretOwner;
     /** Said first, such as the agent that asked for the move. */
     readonly intro?: string;
+    /** An OIDC identity, which has no values but which outside services trust. */
+    readonly oidc?: boolean;
     onClose(): void;
     /** Moves it; rejects with the server's reason to show. */
     onMove(): Promise<void>;
@@ -2214,7 +2449,13 @@ export function HappyAgentClusterSecretMoveDialog(props: HappyAgentClusterSecret
                     ) : null}
                     <span className="happy-agent-cluster-secret-form__label">{props.name}</span>
                     <p className="happy-agent-cluster-secret-form__hint">
-                        {toTeam ? words.moveToTeamBody : words.makePersonalBody}
+                        {props.oidc
+                            ? toTeam
+                                ? words.moveToTeamOidcBody
+                                : words.makePersonalOidcBody
+                            : toTeam
+                              ? words.moveToTeamBody
+                              : words.makePersonalBody}
                     </p>
                 </Box>
             </Modal>

@@ -61,6 +61,7 @@ import {
     type ConversationErrorAssistance,
     type ConversationErrorAssistanceEntry,
     type ConversationRetrying,
+    type ConversationTurnEnd,
 } from "../conversation/conversationEntry.js";
 import type { HappyAgentSticker } from "../stickers/stickerTypes.js";
 import { happyAgentChatDraftAppend } from "./happyAgentChatDraftAppend.js";
@@ -157,6 +158,7 @@ import {
 import {
     happyAgentPanelStoreCreate,
     type HappyAgentPanelSnapshot,
+    type HappyAgentActivitySection,
     type HappyAgentPanelStore,
     type HappyAgentPanelTabId,
     type HappyAgentViewPlacement,
@@ -713,6 +715,8 @@ const HAPPY_AGENT_FILE_PREPROCESS_MAX_CONCURRENT_LOADS = 2;
  * that an editor installed this morning is in the menu this afternoon.
  */
 const OPEN_IN_TARGETS_REFRESH_MS = 60 * 60 * 1_000;
+/** How often the task's own files are read again while their listing is on screen. */
+const CONTEXT_REFRESH_MS = 5_000;
 /**
  * The renderer/UI uses the same ceiling when deciding whether to retain a
  * Pierre AST. A changed document at or above it must already carry the
@@ -996,8 +1000,6 @@ export interface HappyAgentWorkspaceSnapshot {
     readonly openInRecent?: HappyAgentOpenInTarget;
     /** The rename in progress, if any: what is being renamed and the draft name. */
     readonly rename?: HappyAgentRenameSnapshot;
-    /** A Happy Cloud personal bot's settings, while the reader has them open. */
-    readonly botSettings?: HappyAgentBotSettingsSnapshot;
     /** The project archive that has been asked for and not yet carried out, if any. */
     readonly projectArchive?: HappyAgentProjectArchiveSnapshot;
     /** The empty workspace/project Cmd-W has offered to archive, if any. */
@@ -1299,10 +1301,13 @@ export interface HappyAgentFileComments {
 
 const FILE_COMMENTS_IDLE: HappyAgentFileComments = { comments: [] };
 
+/** The folder a task's agents share, which the server keeps and no computer holds. */
+export const HAPPY_AGENT_TASK_CONTEXT_PATH = "/context";
+
 /** Presentation only. Requests, tab identity and links always keep the original path. */
 export function happyAgentTaskFileDisplayPath(path: string): string {
-    if (path !== "/context" && !agentContextFilePathValid(path)) return path;
-    return t().desktop.files.taskFiles + path.slice("/context".length);
+    if (path !== HAPPY_AGENT_TASK_CONTEXT_PATH && !agentContextFilePathValid(path)) return path;
+    return t().desktop.files.taskFiles + path.slice(HAPPY_AGENT_TASK_CONTEXT_PATH.length);
 }
 
 /**
@@ -1521,25 +1526,6 @@ export type HappyAgentRenameSnapshot = {
           readonly worktreeId: HappyAgentWorktreeId;
       }
 );
-
-/**
- * A Happy Cloud personal bot's settings, open for editing: what its name and
- * instructions are being changed to. Only a bot the host reports `editable`
- * opens here. The picture is not drafted: a chosen one is sent at once and the
- * bot's row wears it, as the dialog does.
- */
-export interface HappyAgentBotSettingsSnapshot {
-    readonly botId: HappyAgentBotId;
-    readonly name: string;
-    readonly instructions: string;
-    /** True while the host is being told; the dialog stays up and inert. */
-    readonly submitting: boolean;
-    /** Why the last save or picture was refused, in the reader's words. */
-    readonly error?: string;
-}
-
-/** The most instructions Happy Cloud keeps for one bot, in UTF-8 bytes. */
-export const HAPPY_AGENT_BOT_INSTRUCTIONS_MAX_BYTES = 32 * 1024;
 
 /**
  * A project archive the reader has asked for and has not yet gone through with.
@@ -2269,9 +2255,8 @@ export interface HappyAgentWorkspaceStore {
     /** Chooses whether long diff lines wrap or scroll, for every tab. */
     fileViewWrapUpdate(wrap: boolean): void;
     /**
-     * Chooses whether the panel lists changed files or all of them. Asking for
-     * all of them is what reads the checkout's listing, so it is never read for
-     * a reader who only ever looks at their own changes.
+     * Chooses whether Files lists changed files or all of them, until it is
+     * next opened: it always opens on all of them.
      */
     fileScopeUpdate(groupId: HappyAgentGroupId, scope: HappyAgentFileScope): void;
     /** Chooses whether the panel nests paths into folders, for this checkout. */
@@ -2437,8 +2422,8 @@ export interface HappyAgentWorkspaceStore {
     usageGet(): Promise<HappyAgentSessionUsage>;
     usagePanelOpen(): void;
     usagePanelClose(): void;
-    /** Opens the right-side Activity tab for the current conversation. */
-    activityPanelOpen(): void;
+    /** Opens the Activity tab, on `section` or on the one it was left on. */
+    activityPanelOpen(section?: HappyAgentActivitySection): void;
     activityPanelToggle(): void;
     activityPanelClose(): void;
     reasoningToggle(): void;
@@ -2641,20 +2626,6 @@ export interface HappyAgentWorkspaceStore {
     renameOpen(projectId: HappyAgentProjectId, worktreeId: HappyAgentWorktreeId | undefined): void;
     /** Opens the same name dialog for a bot's persistent identity. */
     botRenameOpen(botId: string): void;
-    /** Opens a Happy Cloud personal bot's settings; nothing opens for a bot the reader may not edit. */
-    botSettingsOpen(botId: HappyAgentBotId): void;
-    botSettingsNameUpdate(name: string): void;
-    botSettingsInstructionsUpdate(instructions: string): void;
-    /** Sends a picked picture up as the bot's face; a picture the host would refuse is refused here. */
-    botSettingsAvatarChoose(file: Blob): Promise<void>;
-    /** Closes the settings, dropping the drafts. */
-    botSettingsCancel(): void;
-    /**
-     * Saves what changed and closes. A refusal keeps the dialog and its drafts
-     * open with the reason; a blank name or oversized instructions are refused
-     * before the host is asked.
-     */
-    botSettingsSubmit(): Promise<void>;
     /** Edits the pending name. */
     renameDraftUpdate(draft: string): void;
     /** Abandons the rename. */
@@ -3175,7 +3146,6 @@ export function happyAgentWorkspaceStoreCreate(
     let openInTargetsReading = false;
     let openInTargetsTimer: ReturnType<typeof setInterval> | undefined;
     let rename: HappyAgentRenameSnapshot | undefined;
-    let botSettings: HappyAgentBotSettingsSnapshot | undefined;
     let taskBrowseOpen = false;
     let taskBrowseRelease: (() => void) | undefined;
     let projectArchive: HappyAgentProjectArchiveSnapshot | undefined;
@@ -3318,14 +3288,35 @@ export function happyAgentWorkspaceStoreCreate(
     })();
     /**
      * What the addressed checkout says about itself, or nothing where it has
-     * never been arranged. Changed and flat are the defaults it falls back to:
-     * the panel opens on the work in progress, which is short and reads better
-     * as a list than as a tree of one-file folders.
+     * never been arranged. Changes falls back to a flat list: the work in
+     * progress is short and reads better than a tree of one-file folders.
      */
     const groupView = (groupId: HappyAgentGroupId | undefined): HappyAgentGroupViewPreferences =>
         groupId === undefined ? {} : (viewPreferences.groups[groupId] ?? {});
+    /**
+     * The group whose Files the reader switched to Changes. Files always opens
+     * on every file, so this lasts only until it is next opened.
+     */
+    let filesChangedGroupId: HappyAgentGroupId | undefined;
+    /**
+     * Whose Files is open, whether or not another tab is in front of it: a
+     * task's or subtask's agent, each with a folder of its own, else the group.
+     */
+    let filesOpenOwnerId: HappyAgentSessionId | HappyAgentGroupId | undefined;
+    /** Which of the two listings that was: the computer's files, or the task's own. */
+    let filesOpenSection: "files" | "context" | undefined;
+    /** Reads the task's own files again while they are on screen: no event says they changed. */
+    let contextTimer: ReturnType<typeof setInterval> | undefined;
     const fileScopeOf = (groupId: HappyAgentGroupId | undefined): HappyAgentFileScope =>
-        groupView(groupId).fileScope ?? "changed";
+        groupId !== undefined && groupId === filesChangedGroupId ? "changed" : "all";
+    /** The listing the addressed pane is open on: Activity's Files or Context section. */
+    const filesSectionOpen = (): "files" | "context" | undefined => {
+        const side = panel.get();
+        const section = side.activitySection;
+        return (section === "files" || section === "context") && (side.taskSide?.shown ?? side.open)
+            ? section
+            : undefined;
+    };
     const viewPreferencesWrite = (
         groupId: HappyAgentGroupId,
         change: HappyAgentGroupViewPreferences,
@@ -3704,7 +3695,7 @@ export function happyAgentWorkspaceStoreCreate(
         openInTargets,
         fileViewMode,
         fileViewWrap,
-        fileScope: "changed",
+        fileScope: "all",
         fileLayout: HAPPY_AGENT_FILE_LAYOUT_DEFAULT,
         fileSearch: FILE_SEARCH_IDLE,
         fileComments: FILE_COMMENTS_IDLE,
@@ -4187,6 +4178,50 @@ export function happyAgentWorkspaceStoreCreate(
     // changed, so `get()` stays referentially stable across no-op ticks.
     const recompute = (): void => {
         if (composing > 0) return;
+        snapshotCompute();
+        filesOpenFollow();
+    };
+
+    /**
+     * Files opening, or coming back in another group, shows every file and is
+     * what reads the checkout's listing: a reader who never opens it costs
+     * nothing. Context is the same for the task's own files, which are read
+     * again every few seconds while they are open.
+     */
+    const filesOpenFollow = (): void => {
+        if (disposed || !active) return;
+        const section = filesSectionOpen();
+        const groupId = section === undefined ? undefined : addressedGroupId;
+        const chatId = address.conversationId;
+        const ownerId =
+            groupId !== undefined &&
+            chatId !== undefined &&
+            layoutOwnerFind(chatId, groupId) !== undefined
+                ? chatId
+                : groupId;
+        if (ownerId === filesOpenOwnerId && section === filesOpenSection) return;
+        filesOpenOwnerId = ownerId;
+        filesOpenSection = section;
+        contextPollStop();
+        if (groupId === undefined) return;
+        filesChangedGroupId = undefined;
+        if (section === "context") {
+            workspaceContextEnsure(groupId);
+            contextPollStart();
+        } else workspaceFilesEnsure(groupId);
+        recompute();
+    };
+
+    const contextPollStart = (): void => {
+        contextTimer ??= setInterval(workspaceContextRefresh, CONTEXT_REFRESH_MS);
+    };
+
+    const contextPollStop = (): void => {
+        clearInterval(contextTimer);
+        contextTimer = undefined;
+    };
+
+    const snapshotCompute = (): void => {
         retainedTabsFollow();
         const listSnapshot = list.get();
         groupResume = groupResumeCompute();
@@ -4238,7 +4273,7 @@ export function happyAgentWorkspaceStoreCreate(
         // another project shows that project the way it was left, rather than
         // carrying the last one's panel width and listing across to it.
         const nextView = groupView(nextAddress.groupId);
-        const nextFileScope = nextView.fileScope ?? "changed";
+        const nextFileScope = fileScopeOf(nextAddress.groupId);
         // The daemon's all-files contract is a lazy directory tree. Flattening
         // it would require recursively opening every directory before the first
         // row could be truthful, which turns one panel open into a request storm.
@@ -4312,7 +4347,6 @@ export function happyAgentWorkspaceStoreCreate(
                 snapshot.openInTargets === openInTargets &&
                 snapshot.openInRecent === openInRecent &&
                 snapshot.rename === rename &&
-                snapshot.botSettings === botSettings &&
                 snapshot.projectArchive === projectArchive &&
                 snapshot.groupArchive === groupArchive &&
                 snapshot.conversationArchiveConfirm === conversationArchiveConfirm &&
@@ -4384,7 +4418,6 @@ export function happyAgentWorkspaceStoreCreate(
                           ...(groupComposerDraft ? { groupComposer: groupComposerDraft } : {}),
                           ...(groupSessionDraft ? { groupSessionDraft } : {}),
                           ...(rename ? { rename } : {}),
-                          ...(botSettings ? { botSettings } : {}),
                           ...(projectArchive ? { projectArchive } : {}),
                           ...(groupArchive ? { groupArchive } : {}),
                           ...(conversationArchiveConfirm ? { conversationArchiveConfirm } : {}),
@@ -6536,9 +6569,14 @@ export function happyAgentWorkspaceStoreCreate(
                     case "tasks":
                     case "agents":
                     case "goal":
+                        store.activityPanelShow();
+                        panel.activitySelect("threads");
+                        return Promise.resolve();
+                    // Terminals are listed with the computer they run on, and
+                    // in Threads for a chat that has no Compute section.
                     case "ps":
                         store.activityPanelShow();
-                        panel.activitySelect();
+                        panel.activitySelect("compute");
                         return Promise.resolve();
                     default:
                         return Promise.reject(
@@ -8227,7 +8265,7 @@ export function happyAgentWorkspaceStoreCreate(
         if (existing !== undefined) {
             if ((existing.private === true) !== options.private)
                 list.taskPrivateUpdate(existing.id, options.private);
-            writer.titleFocus(existing.conversation.id);
+            writer.contentFocus(existing.conversation.id);
             return Promise.resolve({
                 groupId: existing.workspaceId,
                 sessionId: existing.conversation.id as HappyAgentSessionId,
@@ -8267,7 +8305,7 @@ export function happyAgentWorkspaceStoreCreate(
         });
         const made = Promise.race([answered, waited])
             .then((at) => {
-                if (at !== undefined) writer.titleFocus(at.sessionId);
+                if (at !== undefined) writer.contentFocus(at.sessionId);
                 return at;
             })
             .finally(() => {
@@ -8870,11 +8908,13 @@ export function happyAgentWorkspaceStoreCreate(
         );
     };
 
-    const contextRoot = {
-        kind: "directory",
-        path: "/context",
-        name: t().desktop.files.taskFiles,
-    } as const;
+    /** Whether a listed directory is the task's own folder, or one inside it. */
+    const contextDirectory = (path: string): boolean =>
+        path === HAPPY_AGENT_TASK_CONTEXT_PATH || taskContextFile(path);
+
+    /** Whether a directory is in a tree being shown: the task's own, or every file. */
+    const fileTreeShown = (groupId: HappyAgentGroupId, path: string): boolean =>
+        contextDirectory(path) || fileScopeOf(groupId) === "all";
 
     const workspaceFilesDirectorySet = (
         path: string,
@@ -8882,16 +8922,20 @@ export function happyAgentWorkspaceStoreCreate(
     ): void => {
         const directories = new Map(workspaceFiles?.directories ?? []);
         if (workspaceContextAgent !== undefined && path === "") {
-            const entries = directory.entries.filter((entry) => entry.path !== contextRoot.path);
-            directories.set(path, { ...directory, entries: [contextRoot, ...entries] });
+            // The task's own files have a section of their own.
+            const entries = directory.entries.filter(
+                (entry) => entry.path !== HAPPY_AGENT_TASK_CONTEXT_PATH,
+            );
+            directories.set(path, { ...directory, entries });
         } else directories.set(path, directory);
         workspaceFiles = { ...workspaceFiles, directories };
     };
 
     /**
-     * Starts one queued directory read. The root follows all of its pages because
-     * it has no parent row on which to place a "Show more" affordance; every
-     * child reads exactly one page and exposes the rest explicitly.
+     * Starts one queued directory read. A listing's root follows all of its
+     * pages because it has no parent row on which to place a "Show more"
+     * affordance; every child reads exactly one page and exposes the rest
+     * explicitly. A refresh reads as far as the reader had already come.
      */
     function workspaceFilesDirectoryLoadStart(
         request: HappyAgentWorkspaceFileTreeLoadRequest,
@@ -8910,6 +8954,8 @@ export function happyAgentWorkspaceStoreCreate(
         workspaceFilesDirectorySet(request.path, {
             entries: shown,
             loading: true,
+            ...(request.refresh ? { refreshing: true } : {}),
+            ...(request.refresh && previous?.error ? { error: true } : {}),
             ...(request.refresh
                 ? previous?.nextCursor === undefined
                     ? {}
@@ -8965,8 +9011,7 @@ export function happyAgentWorkspaceStoreCreate(
         void (async (): Promise<HappyAgentWorkspaceFilesUnavailable | undefined> => {
             do {
                 const context =
-                    workspaceContextAgent !== undefined &&
-                    (request.path === contextRoot.path || taskContextFile(request.path));
+                    workspaceContextAgent !== undefined && contextDirectory(request.path);
                 const read = await client.workspaceFileTreeRead(
                     request.groupId,
                     request.path,
@@ -8980,7 +9025,12 @@ export function happyAgentWorkspaceStoreCreate(
                 }
                 entries = [...entries, ...read.page.entries];
                 nextCursor = read.page.nextCursor;
-            } while (request.path === "" && nextCursor !== undefined);
+            } while (
+                nextCursor !== undefined &&
+                (request.path === "" ||
+                    request.path === HAPPY_AGENT_TASK_CONTEXT_PATH ||
+                    (request.refresh === true && entries.length < shown.length))
+            );
             return undefined;
         })().then(
             (unavailable) => finish(unavailable !== undefined, unavailable),
@@ -9095,12 +9145,7 @@ export function happyAgentWorkspaceStoreCreate(
     function workspaceFilesOpenedEnsure(groupId: HappyAgentGroupId): void {
         // The open set belongs to the addressed checkout, and only the listing
         // of that same checkout, shown in All Files, is drawn with it.
-        if (
-            addressedGroupId !== groupId ||
-            workspaceFilesGroupId !== groupId ||
-            fileScopeOf(groupId) !== "all"
-        )
-            return;
+        if (addressedGroupId !== groupId || workspaceFilesGroupId !== groupId) return;
         const visit = (path: string): void => {
             for (const entry of workspaceFiles?.directories.get(path)?.entries ?? []) {
                 if (entry.kind !== "directory" || !fileTreeExpanded.has(entry.path)) continue;
@@ -9115,7 +9160,8 @@ export function happyAgentWorkspaceStoreCreate(
                     workspaceFilesDirectoryEnsure(groupId, entry.path);
             }
         };
-        visit("");
+        if (fileScopeOf(groupId) === "all") visit("");
+        visit(HAPPY_AGENT_TASK_CONTEXT_PATH);
     }
 
     /**
@@ -9145,27 +9191,24 @@ export function happyAgentWorkspaceStoreCreate(
     };
 
     /**
-     * Drops every listed directory and retires reads in flight, leaving the
-     * tree empty or, given a reason, saying why nothing can be listed.
+     * Drops every listed directory of the checkout and retires reads in flight,
+     * leaving the tree empty or, given a reason, saying why nothing can be
+     * listed. The task's own files stand: no computer holds them.
      */
     function workspaceFilesReset(unavailable?: HappyAgentWorkspaceFilesUnavailable): void {
-        workspaceFiles =
-            unavailable === undefined
-                ? { directories: new Map() }
-                : { directories: new Map(), unavailable };
+        const directories = new Map(
+            [...(workspaceFiles?.directories ?? [])].filter(
+                ([path, directory]) => contextDirectory(path) && !directory.loading,
+            ),
+        );
+        workspaceFiles = unavailable === undefined ? { directories } : { directories, unavailable };
         workspaceFileTreeLoadQueue = [];
         workspaceFilesRefreshPending = new Set();
         workspaceFilesGeneration += 1;
         workspaceFilesLoading = false;
-        // The computer's availability never hides the task's own mount.
-        if (
-            unavailable !== undefined &&
-            workspaceContextAgent !== undefined &&
-            workspaceFilesGroupId !== undefined
-        ) {
-            workspaceFilesDirectorySet("", { entries: [], loading: false });
-            workspaceFilesOpenedEnsure(workspaceFilesGroupId);
-        }
+        // A read of the task's own files this retired is asked for again.
+        if (workspaceContextAgent !== undefined && filesOpenSection === "context")
+            workspaceContextRefresh();
     }
 
     /**
@@ -9180,17 +9223,8 @@ export function happyAgentWorkspaceStoreCreate(
             : undefined;
     };
 
-    /**
-     * Opens the all-files tree at its root once per group. Switching sessions in
-     * one checkout reuses every branch already materialized; switching checkouts
-     * retires in-flight pages and starts with one root read. A root already
-     * listed is still walked for open folders, because which ones stand open can
-     * change while the panel shows only the changes.
-     *
-     * With no compute, only the task context can be listed. Attaching a
-     * computer adds its files alongside that directory.
-     */
-    const workspaceFilesEnsure = (groupId: HappyAgentGroupId): void => {
+    /** Points the listings at the addressed group and, in a task, at its agent's own folder. */
+    const workspaceFilesOwnerSet = (groupId: HappyAgentGroupId): void => {
         const chatId = address.conversationId;
         const contextAgent =
             client.happyCloud === true &&
@@ -9201,8 +9235,58 @@ export function happyAgentWorkspaceStoreCreate(
         if (workspaceFilesGroupId !== groupId || contextAgent !== workspaceContextAgent) {
             workspaceFilesGroupId = groupId;
             workspaceContextAgent = contextAgent;
+            // Another agent's files are none of this listing's.
+            workspaceFiles = undefined;
             workspaceFilesReset();
         }
+    };
+
+    /** Lists the task's own files: what is missing now, and what was listed before again. */
+    const workspaceContextEnsure = (groupId: HappyAgentGroupId): void => {
+        workspaceFilesOwnerSet(groupId);
+        workspaceContextRefresh();
+    };
+
+    /** Reads what the open section lists, if it is one of the two listings. */
+    const filesSectionEnsure = (groupId: HappyAgentGroupId): void => {
+        const section = filesSectionOpen();
+        if (section === "context") workspaceContextEnsure(groupId);
+        else if (section === "files" && fileScopeOf(groupId) === "all")
+            workspaceFilesEnsure(groupId);
+    };
+
+    /** Reads the task's folder and every folder standing open in it again. */
+    function workspaceContextRefresh(): void {
+        const groupId = workspaceFilesGroupId;
+        if (groupId === undefined || groupId !== addressedGroupId) return;
+        if (workspaceContextAgent === undefined) return;
+        const visit = (path: string): void => {
+            const directory = workspaceFiles?.directories.get(path);
+            // One being read already answers with what is there now.
+            if (directory?.loading) return;
+            workspaceFilesDirectoryLoadSchedule(
+                groupId,
+                path,
+                directory === undefined ? {} : { refresh: true },
+            );
+            for (const entry of directory?.entries ?? [])
+                if (entry.kind === "directory" && fileTreeExpanded.has(entry.path))
+                    visit(entry.path);
+        };
+        visit(HAPPY_AGENT_TASK_CONTEXT_PATH);
+    }
+
+    /**
+     * Opens the all-files tree at its root once per group. Switching sessions in
+     * one checkout reuses every branch already materialized; switching checkouts
+     * retires in-flight pages and starts with one root read. A root already
+     * listed is still walked for open folders, because which ones stand open can
+     * change while the panel shows only the changes.
+     *
+     * With no compute there is nothing to list until a computer is attached.
+     */
+    const workspaceFilesEnsure = (groupId: HappyAgentGroupId): void => {
+        workspaceFilesOwnerSet(groupId);
         const root = workspaceFiles?.directories.get("");
         if (root !== undefined && root.error !== true) {
             workspaceFilesOpenedEnsure(groupId);
@@ -9534,11 +9618,11 @@ export function happyAgentWorkspaceStoreCreate(
                 client.happyCloud === true &&
                 addressedGroupId !== undefined &&
                 workspaceContextAgent === undefined &&
-                fileScopeOf(addressedGroupId) === "all" &&
+                filesSectionOpen() !== undefined &&
                 address.conversationId !== undefined &&
                 layoutOwnerFind(address.conversationId, addressedGroupId)
             )
-                workspaceFilesEnsure(addressedGroupId);
+                filesSectionEnsure(addressedGroupId);
             catalogAuthoritativeApply();
             subtasksRemovedApply();
             retainedListApply();
@@ -9570,6 +9654,7 @@ export function happyAgentWorkspaceStoreCreate(
         // seconds because that is how often the answer can change.
         openInTargetsRefresh();
         openInTargetsTimer ??= setInterval(openInTargetsRefresh, OPEN_IN_TARGETS_REFRESH_MS);
+        if (filesOpenSection === "context") contextPollStart();
         // The daemon can change what it offers at any time — a provider
         // switched on, or a restart onto another configuration — and the open
         // drafts and a conversation still showing the machine's defaults list
@@ -9616,6 +9701,7 @@ export function happyAgentWorkspaceStoreCreate(
         fileDocumentsReconcileOnStart = true;
         // A workspace nobody is looking at does not go asking the host what is
         // installed; the next start reads it fresh anyway.
+        contextPollStop();
         if (openInTargetsTimer !== undefined) {
             clearInterval(openInTargetsTimer);
             openInTargetsTimer = undefined;
@@ -9671,7 +9757,7 @@ export function happyAgentWorkspaceStoreCreate(
                     fileViewWrap,
                     // Nothing is addressed here, so there is no checkout whose
                     // arrangement this could be: the defaults stand in.
-                    fileScope: "changed",
+                    fileScope: "all",
                     fileLayout: HAPPY_AGENT_FILE_LAYOUT_DEFAULT,
                     fileSearch,
                     fileComments,
@@ -10183,7 +10269,7 @@ export function happyAgentWorkspaceStoreCreate(
                 taskVisitApply();
                 // After the address, so the folders this checkout left open
                 // are the ones its listing is read for.
-                if (fileScopeOf(groupId) === "all") workspaceFilesEnsure(groupId);
+                filesSectionEnsure(groupId);
                 groupRestore(groupId);
                 // Restoration reopens the group's tabs, but this address names
                 // the session. A file address applies this action first and
@@ -10217,10 +10303,8 @@ export function happyAgentWorkspaceStoreCreate(
             taskVisitApply();
             openConversation(undefined);
             groupRestore(groupId);
-            // The scope belongs to this checkout, so a group left listing every
-            // file opens on every file. Applied even when this group already
-            // owns the empty-session composer.
-            if (fileScopeOf(groupId) === "all") workspaceFilesEnsure(groupId);
+            // Applied even when this group already owns the empty-session composer.
+            filesSectionEnsure(groupId);
             if (openGroupId === groupId) return;
             releaseGroup();
             openGroupId = groupId;
@@ -11291,7 +11375,7 @@ export function happyAgentWorkspaceStoreCreate(
             // it is read when first wanted rather than for every addressed group.
             if (scope === "all") workspaceFilesEnsure(groupId);
             if (fileScopeOf(groupId) === scope) return;
-            viewPreferencesWrite(groupId, { fileScope: scope });
+            filesChangedGroupId = scope === "changed" ? groupId : undefined;
             // The query survives the switch — the reader is still looking for
             // the same thing — but the two scopes answer it from different
             // places, so it is asked again against the one now showing.
@@ -11389,7 +11473,7 @@ export function happyAgentWorkspaceStoreCreate(
                     fileTreeOpened: [...opened],
                     fileTreeClosed: [...closed],
                 });
-            if (expanded && groupId !== undefined && fileScopeOf(groupId) === "all") {
+            if (expanded && groupId !== undefined && fileTreeShown(groupId, path)) {
                 workspaceFilesDirectoryEnsure(groupId, path);
                 // Folders inside it that were left open show at once, so they
                 // are read now too, not only when this one's listing changes.
@@ -11399,12 +11483,12 @@ export function happyAgentWorkspaceStoreCreate(
         },
         fileTreeDirectoryPrefetch(path) {
             const groupId = addressedGroupId;
-            if (groupId === undefined || fileScopeOf(groupId) !== "all") return;
+            if (groupId === undefined || !fileTreeShown(groupId, path)) return;
             workspaceFilesDirectoryEnsure(groupId, path);
         },
         fileTreeLoadMore(path) {
             const groupId = addressedGroupId;
-            if (groupId === undefined || fileScopeOf(groupId) !== "all") return;
+            if (groupId === undefined || !fileTreeShown(groupId, path)) return;
             const directory = workspaceFiles?.directories.get(path);
             if (directory?.nextCursor === undefined || directory.loading) return;
             workspaceFilesDirectoryLoadSchedule(groupId, path, { cursor: directory.nextCursor });
@@ -11663,14 +11747,13 @@ export function happyAgentWorkspaceStoreCreate(
         usageGet: () => withChat((store) => store.usageGet()),
         usagePanelOpen: () => panel.usageSelect(),
         usagePanelClose: () => panel.usageClose(),
-        activityPanelOpen: () => {
+        activityPanelOpen: (section) => {
             chatStore?.activityPanelShow();
-            panel.activitySelect();
+            panel.activitySelect(section);
         },
         activityPanelToggle: () => chatStore?.activityPanelToggle(),
         activityPanelClose: () => {
             chatStore?.activityPanelClose();
-            panel.activityHide();
         },
         reasoningToggle: () => chatStore?.reasoningToggle(),
         imageOpen: (messageId, attachmentId) => chatStore?.imageOpen(messageId, attachmentId),
@@ -11859,100 +11942,6 @@ export function happyAgentWorkspaceStoreCreate(
                 submitting: false,
             };
             projectSettingsClose();
-            recompute();
-        },
-        botSettingsOpen(botId) {
-            if (botSettings?.submitting) return;
-            const bot = list.get().bots.find((candidate) => candidate.id === botId);
-            if (bot?.editable !== true || bot.kind !== "personal") return;
-            botSettings = {
-                botId,
-                name: bot.name,
-                instructions: bot.instructions ?? "",
-                submitting: false,
-            };
-            recompute();
-        },
-        botSettingsNameUpdate(name) {
-            if (!botSettings || botSettings.submitting) return;
-            botSettings = { ...botSettings, name };
-            recompute();
-        },
-        botSettingsInstructionsUpdate(instructions) {
-            if (!botSettings || botSettings.submitting) return;
-            botSettings = { ...botSettings, instructions };
-            recompute();
-        },
-        async botSettingsAvatarChoose(file) {
-            const open = botSettings;
-            if (!open || open.submitting) return;
-            const { error: _withdrawn, ...withdrawn } = open;
-            botSettings = withdrawn;
-            recompute();
-            // The list's guarded path, so a removal or a newer choice made
-            // while this file is read wins over it.
-            if (!(await list.botPictureChoose(open.botId, file))) {
-                // The dialog says why in place rather than in the sidebar.
-                list.botFailureDismiss(open.botId);
-                if (botSettings?.botId === open.botId) {
-                    botSettings = {
-                        ...botSettings,
-                        error: t().desktop.pictures.botPictureInvalid,
-                    };
-                    recompute();
-                }
-            }
-        },
-        botSettingsCancel() {
-            if (!botSettings) return;
-            botSettings = undefined;
-            recompute();
-        },
-        async botSettingsSubmit() {
-            const pending = botSettings;
-            if (!pending || pending.submitting) return;
-            const bot = list.get().bots.find((candidate) => candidate.id === pending.botId);
-            const name = pending.name.trim();
-            const failed = (message: string) => {
-                botSettings = { ...pending, error: message };
-                recompute();
-            };
-            if (name.length === 0) return failed(t().desktop.workspace.botNeedsName);
-            if (
-                new TextEncoder().encode(pending.instructions).byteLength >
-                HAPPY_AGENT_BOT_INSTRUCTIONS_MAX_BYTES
-            )
-                return failed(t().desktop.workspace.instructionsTooLong);
-            const update = {
-                ...(name === bot?.name ? {} : { name }),
-                ...(pending.instructions === (bot?.instructions ?? "")
-                    ? {}
-                    : { instructions: pending.instructions }),
-            };
-            if (update.name === undefined && update.instructions === undefined) {
-                botSettings = undefined;
-                recompute();
-                return;
-            }
-            const submitting: HappyAgentBotSettingsSnapshot = {
-                botId: pending.botId,
-                name: pending.name,
-                instructions: pending.instructions,
-                submitting: true,
-            };
-            botSettings = submitting;
-            recompute();
-            try {
-                await list.botUpdate(pending.botId, update);
-                if (botSettings === submitting) botSettings = undefined;
-            } catch (error) {
-                if (botSettings === submitting)
-                    botSettings = {
-                        ...submitting,
-                        submitting: false,
-                        error: happyAgentUserError(error).message,
-                    };
-            }
             recompute();
         },
         renameOpen(projectId, worktreeId) {
@@ -12486,6 +12475,24 @@ export function happyAgentWorkspaceStoreCreate(
                     : "held";
                 if (!wanted()) return settle("superseded");
                 if (held === "missing") return settle("missing");
+                // Folded into its turn's steps, the message has no row until the turn opens.
+                const foldedIn = await chatAwait(
+                    store,
+                    (chat) =>
+                        messageEntryKeyOf(chat.entries, messageId) !== undefined
+                            ? { turnId: undefined }
+                            : ((turnId) => (turnId === undefined ? undefined : { turnId }))(
+                                  store.messageFinishedTurn(messageId),
+                              ),
+                    wanted,
+                );
+                if (!wanted()) return settle("superseded");
+                if (foldedIn === undefined) return settle("missing");
+                if (
+                    foldedIn.turnId !== undefined &&
+                    !store.get().expandedTurnIds.has(foldedIn.turnId)
+                )
+                    store.turnTraceToggle(foldedIn.turnId);
                 const rowKey = await chatAwait(
                     store,
                     (chat) => messageEntryKeyOf(chat.entries, messageId),
@@ -12585,6 +12592,7 @@ export function happyAgentWorkspaceStoreCreate(
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;
+            contextPollStop();
             clearTimeout(revealGlowTimer);
             for (const through of readThrough.values()) {
                 clearTimeout(through.timer);
@@ -12705,9 +12713,13 @@ function conversationTracesFold(
     if (anchors.size === 0 || ![...snapshot.expandedTurnIds].some((id) => anchors.has(id)))
         return snapshot;
     const traces = new Map<string, AgentTurnTraceSummary>();
+    // What each turn took moves with its control to the row that survives the fold.
+    const ends = new Map<string, ConversationTurnEnd>();
     for (const entry of snapshot.entries) {
         const trace = entryTrace(entry);
-        if (trace) traces.set(trace.turnId, trace);
+        if (!trace) continue;
+        traces.set(trace.turnId, trace);
+        if (entry.turnEnd) ends.set(trace.turnId, entry.turnEnd);
     }
     const entries = snapshot.entries
         .filter(
@@ -12719,8 +12731,17 @@ function conversationTracesFold(
                 entry.traceFoldAnchorId === undefined
                     ? undefined
                     : traces.get(entry.traceFoldAnchorId);
-            if (source)
-                return entryTraceWith(entry, { ...source, quiet: undefined, foldsAway: undefined });
+            if (source) {
+                const turnEnd = ends.get(source.turnId);
+                return {
+                    ...entryTraceWith(entry, {
+                        ...source,
+                        quiet: undefined,
+                        foldsAway: undefined,
+                    }),
+                    ...(turnEnd === undefined ? {} : { opensGroup: true as const, turnEnd }),
+                };
+            }
             const trace = entryTrace(entry);
             if (trace && anchors.has(trace.turnId)) return entryTraceWith(entry, undefined);
             return entry;

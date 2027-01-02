@@ -522,6 +522,7 @@ export default translation<"pl", typeof en>()({
             "Serwer proxy lub brama obsługująca API {vendor}. Puste pole oznacza bezpośrednie połączenie z {vendor}.",
         endpoint: "Punkt końcowy",
         token: "Token",
+        keyAgain: "To inny serwer. Wpisz klucz ponownie, aby go tam używać.",
         sendsHeaders: "Wysyła {names}; wartości ukryte.",
         replaceHeaders: "Zastąp nagłówki",
         supportsImages: "Obsługuje obrazy",
@@ -661,7 +662,7 @@ export default translation<"pl", typeof en>()({
         personalOnly: "Osobisty, więc dostawca zespołu nie może go używać.",
         teamOnlyNote:
             "Dostawca zespołu potrzebuje punktu końcowego zespołu. Osobistych nie można wybrać, aby nikt przypadkiem nie udostępnił własnej maszyny.",
-        cannotUse: "Nie możesz go używać.",
+        testRefusable: "Zasada może odrzucić Twoje własne testy. Nadal możesz go wybrać.",
         noTunnelsAdd:
             "Tunel to mały program, happy-tunnel, który działa w Twojej sieci i łączy ją z tym serwerem. Dodaj go na maszynie z serwerem modeli albo na takiej, która ma do niego dostęp.",
         noTunnelsAsk:

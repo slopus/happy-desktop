@@ -17,7 +17,7 @@
 @import "./styles/change-stats.css";
 @import "./styles/sidebar.css";
 @import "./styles/sidebar-spaces.css";
-@import "./styles/sidebar-bug-report.css";
+@import "./styles/feedback-button.css";
 @import "./styles/app-shell.css";
 @import "./styles/message.css";
 @import "./styles/link-preview-card.css";
@@ -73,6 +73,7 @@
 @import "./styles/toolbar.css";
 @import "./styles/terminal-panel.css";
 @import "./styles/browser-panel.css";
+@import "./styles/movable-view.css";
 @import "./styles/computer-previews.css";
 @import "./styles/page-capture.css";
 @import "./styles/menu.css";
@@ -80,6 +81,7 @@
 @import "./styles/confirm-popover.css";
 @import "./styles/entity-icon-picker.css";
 @import "./styles/modal.css";
+@import "./styles/modal-sections.css";
 @import "./styles/photo-crop-dialog.css";
 @import "./styles/modal-overlay.css";
 @import "./styles/compose-modal.css";
@@ -201,6 +203,7 @@
 @import "./styles/happy-agent-spaces.css";
 @import "./styles/happy-quests.css";
 @import "./styles/popover-button.css";
+@import "./styles/endpoint-picker.css";
 @import "./styles/happy-quest-fields.css";
 @import "./styles/happy-quest-tree.css";
 @import "./styles/happy-quest-page.css";
@@ -214,7 +217,7 @@
 @import "./styles/happy-agent-handbook.css";
 @import "./styles/happy-agent-feed.css";
 @import "./styles/happy-agent-project-settings.css";
-@import "./styles/happy-agent-bot-settings.css";
+@import "./styles/happy-agent-agent-settings.css";
 @import "./styles/happy-agent-create-bot.css";
 @import "./styles/happy-agent-create-task.css";
 @import "./styles/new-tab-picker.css";
@@ -252,6 +255,8 @@
 @import "./styles/happy-agent-surfaces.css";
 @import "./styles/composer-message-bar.css";
 @import "./styles/happy-messaging.css";
+@import "./styles/people-share.css";
+@import "./styles/link-draft-field.css";
 @import "./styles/chat-wallpaper.css";
 @import "./styles/happy-agent-calendar.css";
 @import "./styles/happy-agent-vault.css";

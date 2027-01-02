@@ -26,7 +26,7 @@ import {
     QuestNodeLink,
     QuestTime,
 } from "./QuestContent";
-import { QuestNotice } from "./QuestNoticeStack";
+import { QuestFailureNotice } from "./QuestNoticeStack";
 import { QuestPane } from "./QuestNodeView";
 import type { QuestHost } from "./questPresentation";
 import { QuestSendingNotice } from "./QuestSendingNotice";
@@ -117,9 +117,12 @@ export function QuestPostView(props: {
             data-testid="quest-post"
             notice={
                 snapshot.failure ? (
-                    <QuestNotice onDismiss={actions.failureDismiss} tone="danger">
-                        {words.changeUndone({ reason: snapshot.failure.message })}
-                    </QuestNotice>
+                    <QuestFailureNotice
+                        failure={snapshot.failure}
+                        onDismiss={actions.failureDismiss}
+                        onRetry={actions.failureRetry}
+                        undone={words.changeUndone({ reason: snapshot.failure.error.message })}
+                    />
                 ) : null
             }
         >

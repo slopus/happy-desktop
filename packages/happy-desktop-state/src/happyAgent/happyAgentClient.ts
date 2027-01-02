@@ -3,7 +3,10 @@ import {
     happyAgentSharesStoreCreate,
     type HappyAgentSharesStore,
 } from "./happyAgentSharesStore.js";
-import { happyAgentSidebarFolderIdOf } from "./happyAgentSidebarLayout.js";
+import {
+    happyAgentPeopleShareStoreCreate,
+    type HappyAgentPeopleShareStore,
+} from "./happyAgentPeopleShareStore.js";
 import {
     happyAgentPictureCropStoreCreate,
     type HappyAgentPictureCropStore,
@@ -288,6 +291,10 @@ import {
 } from "../quests/questMissions.js";
 import { questRequestCreate } from "../quests/questRequest.js";
 import type { QuestFoldsPersistence } from "../quests/questTreeStore.js";
+import {
+    happyAgentResourceNamesStoreCreate,
+    type HappyAgentResourceNamesStore,
+} from "./happyAgentResourceNamesStore.js";
 import { happyAgentLinksStoreCreate, type HappyAgentLinksStore } from "../links/linksStore.js";
 import {
     happyAgentSandboxesStoreCreate,
@@ -410,6 +417,9 @@ import type { HappyAgentMemory } from "../memory/memoryTypes.js";
 import { happyAgentPreviewsCreate } from "../previews/previews.js";
 import type { HappyAgentPreviews } from "../previews/previewTypes.js";
 import { happyAgentAutomataCreate } from "../automata/automata.js";
+import { happyAgentAgentSettingsStoreCreate } from "../agentSettings/agentSettingsStore.js";
+import { happyAgentAgentSettingsSubjectsCreate } from "../agentSettings/agentSettingsSubjects.js";
+import type { HappyAgentAgentSettingsStore } from "../agentSettings/agentSettingsTypes.js";
 import { conversationReadsStoreCreate } from "../conversationReads/conversationReadsStore.js";
 import type { HappyAgentConversationReadsStore } from "../conversationReads/conversationReadTypes.js";
 import type { HappyAgentAutomata } from "../automata/automatonTypes.js";
@@ -663,6 +673,11 @@ export interface HappyAgentWorkspaceClient {
     /** Whether links are drawn here, and how one opens. Undefined on a Happy Agent daemon. */
     links(): HappyAgentLinksStore | undefined;
     /**
+     * The current names of the server's computers and repositories, for the
+     * links messages carry to them; undefined anywhere but Happy Cloud.
+     */
+    resourceNames(): HappyAgentResourceNamesStore | undefined;
+    /**
      * The documents and todo lists that tasks of a Happy Cloud server hold,
      * and whether it shows them; undefined anywhere else.
      */
@@ -765,10 +780,20 @@ export interface HappyAgentWorkspaceClient {
      */
     shares(): HappyAgentSharesStore;
     /**
+     * Sharing a folder of the sidebar or a private document with people;
+     * undefined on a server without people.
+     */
+    peopleShare(): HappyAgentPeopleShareStore | undefined;
+    /**
      * Changing the icon of a task, a Happy Space, a channel, or an artifact;
      * undefined without `capabilities.entityAvatars`.
      */
     entityAvatars(): HappyAgentEntityAvatarsStore | undefined;
+    /**
+     * The one dialog that edits a task, a bot or an automaton: its name,
+     * instructions, security, network and usage, as far as its server keeps them.
+     */
+    agentSettings(): HappyAgentAgentSettingsStore;
     /**
      * The crop every picture set on a task, a Space, a channel, an artifact, a
      * bot, or a team goes through, which then sends the square chosen;
@@ -1687,6 +1712,7 @@ export function happyAgentWorkspaceClientCreate(
           })
         : undefined;
     let linksStore: HappyAgentLinksStore | undefined;
+    let resourceNamesStore: HappyAgentResourceNamesStore | undefined;
     // Cloud includes the same effective settings in bootstrap and GET /v0/config.
     const configFollow = (listener: (config: DaemonConfig) => void) => {
         const stop = deps.connection.configSubscribe(listener);
@@ -1791,7 +1817,9 @@ export function happyAgentWorkspaceClientCreate(
     let sidebarSettingsStore: HappyAgentSidebarSettingsStore | undefined;
     let sidebarLayoutStore: HappyAgentSidebarLayoutStore | undefined;
     let sharesStore: HappyAgentSharesStore | undefined;
+    let peopleShareStore: HappyAgentPeopleShareStore | undefined;
     let entityAvatarsStore: HappyAgentEntityAvatarsStore | undefined;
+    let agentSettingsStore: HappyAgentAgentSettingsStore | undefined;
     let pictureCropStore: HappyAgentPictureCropStore | undefined;
     /** Each conversation's pins, by kind and ID; each opens nothing until shown. */
     const messagePinsStores = new Map<string, HappyMessagePinsStore>();
@@ -2337,6 +2365,8 @@ export function happyAgentWorkspaceClientCreate(
                     artifacts: workspace.artifacts().search().get().artifacts,
                     spaces: workspace.spaces()?.catalog().get().spaces ?? [],
                     catalog: workspace.surfaces().catalog().get(),
+                    computers: workspace.compute()?.get().machines ?? [],
+                    repositories: workspace.repositories()?.get().repositories ?? [],
                 }),
                 // Each list is read and followed while a token holds it, as
                 // its own screen does while shown.
@@ -2350,6 +2380,32 @@ export function happyAgentWorkspaceClientCreate(
                     if (spaceCatalog) releases.push(spaceCatalog.subscribe(listener));
                     const automataList = automataOf()?.list();
                     if (automataList) releases.push(automataList.subscribe(listener));
+                    // Both lists are polled while held, and their stores hold more than
+                    // the list, so only a list that changed answers the token again.
+                    const compute = workspace.compute();
+                    if (compute) {
+                        let { machines } = compute.get();
+                        releases.push(
+                            compute.subscribe(() => {
+                                const next = compute.get().machines;
+                                if (next === machines) return;
+                                machines = next;
+                                listener();
+                            }),
+                        );
+                    }
+                    const repositoryList = workspace.repositories();
+                    if (repositoryList) {
+                        let { repositories } = repositoryList.get();
+                        releases.push(
+                            repositoryList.subscribe(() => {
+                                const next = repositoryList.get().repositories;
+                                if (next === repositories) return;
+                                repositories = next;
+                                listener();
+                            }),
+                        );
+                    }
                     return () => {
                         for (const release of releases) release();
                     };
@@ -2796,6 +2852,11 @@ export function happyAgentWorkspaceClientCreate(
                 ...(deps.connection.taskAccess
                     ? {
                           taskArtifactsHeld: deps.connection.taskAccess.artifacts,
+                          agentsHeld: {
+                              subtasks: deps.connection.taskAccess.subtasks,
+                              titles: deps.connection.taskAccess.titles,
+                              subscribe: deps.connection.taskAccess.tasksFollow,
+                          },
                           // A quest is its task: what names that goes with it.
                           questLost: (questId: string) =>
                               deps.connection.taskAccess?.gone(new Set([questId])),
@@ -2815,6 +2876,15 @@ export function happyAgentWorkspaceClientCreate(
                 sync: deps.connection.sync,
             });
             return linksStore;
+        },
+        resourceNames() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            return (resourceNamesStore ??= happyAgentResourceNamesStoreCreate({
+                request,
+                sync: deps.connection.sync,
+            }));
         },
         taskContents: () => taskContentsHost()?.store,
         taskContentsWriter: () => taskContentsHost()?.writer,
@@ -3339,16 +3409,26 @@ export function happyAgentWorkspaceClientCreate(
                 ...(request === undefined
                     ? {}
                     : { dmOpen: (userIds) => messagingOf(request).store.dmOpen(userIds) }),
-                // A folder is shared through the sidebar that holds it.
-                itemShare: async (item, userIds) => {
-                    const layout = sidebarLayoutStore;
-                    const folderId = happyAgentSidebarFolderIdOf(item);
-                    if (!layout || folderId === undefined)
-                        throw new UserError(t().app.sidebar.folderNotSaved);
-                    await layout.folderShare(folderId, userIds);
-                },
             });
             return sharesStore;
+        },
+        peopleShare() {
+            const request = deps.cloudRequest;
+            if (disposed || !request) return undefined;
+            peopleShareStore ??= happyAgentPeopleShareStoreCreate({
+                request,
+                sync: deps.connection.sync,
+                idCreate: () => globalThis.crypto.randomUUID(),
+                peopleOffered: () =>
+                    happyAgentHealthCapability(deps.connection.sync.health(), "sharePeople"),
+                documentsOffered: () =>
+                    happyAgentHealthCapability(
+                        deps.connection.sync.health(),
+                        "privateDocumentShares",
+                    ),
+                viewerId: () => deps.connection.team().viewerId,
+            });
+            return peopleShareStore;
         },
         entityAvatars() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -3379,6 +3459,21 @@ export function happyAgentWorkspaceClientCreate(
                 connectActions: deps.connection,
             });
             return entityAvatarsStore;
+        },
+        agentSettings() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            agentSettingsStore ??= happyAgentAgentSettingsStoreCreate({
+                request: deps.cloudRequest,
+                sync: deps.connection.sync,
+                idCreate: () => globalThis.crypto.randomUUID(),
+                offered: () =>
+                    happyAgentHealthCapability(deps.connection.sync.health(), "agentSettings"),
+                subjects: happyAgentAgentSettingsSubjectsCreate({
+                    list: () => workspace.sessionList(),
+                    automata: () => automataOf()?.list(),
+                }),
+            });
+            return agentSettingsStore;
         },
         pictureCrop() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -3762,8 +3857,12 @@ export function happyAgentWorkspaceClientCreate(
             sidebarLayoutStore = undefined;
             sharesStore?.[Symbol.dispose]();
             sharesStore = undefined;
+            peopleShareStore?.[Symbol.dispose]();
+            peopleShareStore = undefined;
             entityAvatarsStore?.[Symbol.dispose]();
             entityAvatarsStore = undefined;
+            agentSettingsStore?.[Symbol.dispose]();
+            agentSettingsStore = undefined;
             pictureCropStore?.[Symbol.dispose]();
             pictureCropStore = undefined;
             for (const store of messagePinsStores.values()) store[Symbol.dispose]();
@@ -3799,6 +3898,8 @@ export function happyAgentWorkspaceClientCreate(
             toolMediaDocument?.[Symbol.dispose]();
             agentTitles?.[Symbol.dispose]();
             agentTitles = undefined;
+            resourceNamesStore?.[Symbol.dispose]();
+            resourceNamesStore = undefined;
             for (const store of deviceBridgeStores.values()) store[Symbol.dispose]();
             deviceBridgeStores.clear();
             deviceBridgeSupport?.[Symbol.dispose]();

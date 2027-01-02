@@ -28,6 +28,7 @@ export * from "./experiments/experimentsStore.js";
 export * from "./mobilePairingMethod/mobilePairingMethodStore.js";
 export * from "./projectsVisibility/projectsVisibilityStore.js";
 export * from "./statusBar/statusBarStore.js";
+export * from "./feedback/feedbackStore.js";
 export * from "./desktopNotifications/desktopNotificationsStore.js";
 export * from "./usageAnalytics/usageAnalyticsStore.js";
 export * from "./happyLinks/happyInstanceLink.js";
@@ -153,6 +154,7 @@ export * from "./stickers/stickers.js";
 export * from "./memory/memory.js";
 export * from "./previews/previews.js";
 export * from "./automata/automata.js";
+export * from "./agentSettings/agentSettings.js";
 export * from "./conversationReads/conversationReadTypes.js";
 export type {
     HappyAgentInlineArtifact,
@@ -265,6 +267,11 @@ export {
     type HappyAgentAgentTitlesSnapshot,
     type HappyAgentAgentTitlesStore,
 } from "./happyAgent/happyAgentAgentTitlesStore.js";
+export type {
+    HappyAgentResourceKind,
+    HappyAgentResourceNamesSnapshot,
+    HappyAgentResourceNamesStore,
+} from "./happyAgent/happyAgentResourceNamesStore.js";
 // The Happy link grammar is the daemon client's; the app reads it from here.
 export {
     HAPPY_REFERENCE_KINDS,
@@ -280,6 +287,7 @@ export {
     happyReferencePlaceholder,
     isHappyUrl,
     isKnownHappyReferenceKind,
+    findMarkdownLinks,
     parseHappyLinks,
     parseHappyUrl,
     replaceHappyLinks,
@@ -347,7 +355,7 @@ export {
     questValuesEdited,
     questValueToggle,
 } from "./quests/questFieldEdits.js";
-export type { QuestEditFailure } from "./quests/questEdits.js";
+export type { QuestEditFailure, QuestWriteFailure } from "./quests/questEdits.js";
 export type { QuestDraftFile } from "./quests/questUploads.js";
 export type { QuestSending } from "./quests/questOutbox.js";
 export { QUEST_UNCONFIRMED } from "./quests/questSameWrite.js";
@@ -380,6 +388,18 @@ export type {
     QuestReplySent,
 } from "./quests/questPostStore.js";
 export type { QuestSpendSnapshot, QuestSpendStore } from "./quests/questSpendStore.js";
+export type {
+    QuestGrantAgent,
+    QuestGrantAgentsSnapshot,
+    QuestGrantAgentsStore,
+    QuestGrantAsk,
+    QuestGrantAskSnapshot,
+    QuestGrantCandidate,
+    QuestGrantChange,
+    QuestGrantsSnapshot,
+    QuestGrantsStore,
+    QuestGrantStop,
+} from "./quests/questGrantsStore.js";
 export type {
     QuestFieldPatch,
     QuestOwnView,
@@ -426,6 +446,7 @@ export * from "./happyAgent/happyAgentThisComputer.js";
 export * from "./happyAgent/happyAgentPhonePairing.js";
 export * from "./happyAgent/happyAgentCloudProviders.js";
 export * from "./happyAgent/happyAgentCloudProvidersStore.js";
+export * from "./happyAgent/happyAgentEndpointServer.js";
 export * from "./happyAgent/happyAgentCloudUsage.js";
 export * from "./happyAgent/happyAgentCloudUsageStore.js";
 export * from "./happyAgent/happyAgentProviderAddLink.js";
@@ -452,6 +473,8 @@ export * from "./happyAgent/happyAgentCloudChatAccount.js";
 export * from "./happyAgent/happyAgentTaskCheckoutsStore.js";
 export * from "./happyAgent/happyAgentTaskRepositoriesStore.js";
 export * from "./happyAgent/happyAgentPluginsStore.js";
+export * from "./happyAgent/happyAgentPluginEndpointsStore.js";
+export * from "./happyAgent/happyAgentPluginCurrentStore.js";
 export * from "./happyAgent/happyAgentProviderGroup.js";
 export * from "./happyAgent/happyAgentPluginJobs.js";
 export * from "./happyAgent/happyAgentDaemonPluginsStore.js";
@@ -568,6 +591,7 @@ export * from "./happyAgent/happyAgentSidebarLayout.js";
 export * from "./happyAgent/happyAgentSidebarLayoutStore.js";
 export * from "./happyAgent/happyAgentSplitFocusStore.js";
 export * from "./happyAgent/happyAgentSharesStore.js";
+export * from "./happyAgent/happyAgentPeopleShareStore.js";
 export { happyAgentDraftAppended } from "./happyAgent/happyAgentChatDraftAppend.js";
 export * from "./happyAgent/happyAgentEntityAvatarsStore.js";
 export * from "./happyAgent/happyAgentEntityIcon.js";

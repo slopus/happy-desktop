@@ -242,6 +242,9 @@ export interface HappyAgentSession {
         | import("happy-desktop-state").HappyAgentRepositoriesStore
         | undefined;
     readonly compute: () => import("happy-desktop-state").HappyAgentComputeStore | undefined;
+    readonly resourceNames: () =>
+        | import("happy-desktop-state").HappyAgentResourceNamesStore
+        | undefined;
     readonly tunnels: () => import("happy-desktop-state").HappyAgentTunnelsStore | undefined;
     readonly cloudDevices: () => import("happy-desktop-state").HappyCloudDevicesStore | undefined;
     /** One Happy Cloud computer's live system monitor, opened from Settings › Compute. */
@@ -365,9 +368,13 @@ export interface HappyAgentSession {
         | undefined;
     readonly sidebarLayoutOffered: () => boolean | undefined;
     readonly shares: () => import("happy-desktop-state").HappyAgentSharesStore | undefined;
+    readonly peopleShare: () =>
+        | import("happy-desktop-state").HappyAgentPeopleShareStore
+        | undefined;
     readonly entityAvatars: () =>
         | import("happy-desktop-state").HappyAgentEntityAvatarsStore
         | undefined;
+    readonly agentSettings: () => import("happy-desktop-state").HappyAgentAgentSettingsStore;
     readonly pictureCrop: () =>
         | import("happy-desktop-state").HappyAgentPictureCropStore
         | undefined;
@@ -1327,6 +1334,7 @@ export function happyAgentConnectionOpen(input: {
                     cloudUsage: () => client.cloudUsage(),
                     repositories: () => configObserved("repositories", client.repositories()),
                     compute: () => configObserved("compute", client.compute()),
+                    resourceNames: () => client.resourceNames(),
                     tunnels: () => configObserved("tunnels", client.tunnels()),
                     cloudDevices: () => client.cloudDevices(),
                     computerMonitor: (computerId) => client.computerMonitor(computerId),
@@ -1413,7 +1421,9 @@ export function happyAgentConnectionOpen(input: {
                     sidebarLayout: () => client.sidebarLayout(),
                     sidebarLayoutOffered: () => client.sidebarLayoutOffered(),
                     shares: () => client.shares(),
+                    peopleShare: () => client.peopleShare(),
                     entityAvatars: () => client.entityAvatars(),
+                    agentSettings: () => client.agentSettings(),
                     pictureCrop: () => client.pictureCrop(),
                     messagePins: (conversation) => client.messagePins(conversation),
                     receipts: (conversation) => client.receipts(conversation),

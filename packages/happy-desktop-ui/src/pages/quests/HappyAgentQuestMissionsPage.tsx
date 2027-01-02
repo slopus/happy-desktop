@@ -10,7 +10,6 @@ import { t } from "happy-desktop-i18n";
 import type { CSSProperties, ReactNode } from "react";
 import { Avatar } from "../../Avatar";
 import { Button } from "../../Button";
-import { EmptyState } from "../../EmptyState";
 import { Icon } from "../../Icon";
 import { PanelHeader } from "../../PanelHeader";
 import { PopoverButton } from "../../PopoverButton";
@@ -19,7 +18,8 @@ import { initialsOf } from "../surfaces/surfacePresentation";
 import { QuestChoice, QuestChoices, type QuestEntityPick } from "./QuestFields";
 import { questFieldLabel } from "./questFieldValues";
 import { questPersonName, QuestStatusGlyph, type QuestHost } from "./questPresentation";
-import { QuestNotice, QuestNoticeStack } from "./QuestNoticeStack";
+import { QuestNothing } from "./QuestNodeView";
+import { QuestFailureNotice, QuestNotice, QuestNoticeStack } from "./QuestNoticeStack";
 import { QuestTree } from "./QuestTree";
 
 /** What the page does to its store; the store itself fits. */
@@ -97,6 +97,7 @@ export function HappyAgentQuestMissionsPage(props: HappyAgentQuestMissionsPagePr
                 failures={tree.failures}
                 offline={!none && tree.offline}
                 onDismiss={actions.failureDismiss}
+                onFailureRetry={actions.failureRetry}
                 onRetry={actions.treeRetry}
             />
             <QuestTreeBody {...props} none={none} />
@@ -109,17 +110,16 @@ function QuestTreeBody(props: HappyAgentQuestMissionsPageProps & { none: boolean
     const words = t().quests;
     if (props.none)
         return tree.error ? (
-            <EmptyState
+            <QuestNothing
                 action={{ label: t().common.action.tryAgain, onClick: actions.treeRetry }}
                 description={tree.error.message}
                 icon="alert"
-                size="panel"
                 title={t().app.quests.unreadable}
             />
         ) : tree.loading ? (
-            <EmptyState icon="folder" size="panel" title={t().common.state.loading} />
+            <QuestNothing icon="folder" title={t().common.state.loading} />
         ) : (
-            <EmptyState
+            <QuestNothing
                 action={{
                     label: words.action.newQuest,
                     icon: "plus",
@@ -127,17 +127,15 @@ function QuestTreeBody(props: HappyAgentQuestMissionsPageProps & { none: boolean
                 }}
                 description={words.tree.noneDescription}
                 icon="folder"
-                size="panel"
                 title={t().app.quests.noneTitle}
             />
         );
     if (tree.rows.length === 0)
         return (
-            <EmptyState
+            <QuestNothing
                 action={{ label: words.tree.clearFilter, onClick: actions.filterClear }}
                 description={words.tree.noMatchDescription}
                 icon="search"
-                size="panel"
                 title={words.tree.noMatchTitle}
             />
         );
@@ -158,16 +156,16 @@ function QuestTreeBody(props: HappyAgentQuestMissionsPageProps & { none: boolean
 /** The most undone changes said at once; the rest follow as these are dismissed. */
 const FAILURES_SHOWN = 3;
 
-/** Says that what is shown may be out of date, and which of the reader's changes were undone. */
+/** Says that what is shown may be out of date, and which of the reader's changes were undone or could not be confirmed. */
 export function QuestNotices(props: {
     error: string | undefined;
     offline: boolean;
     failures: readonly QuestEditFailure[];
     onRetry: () => void;
+    onFailureRetry: (id: string) => void;
     onDismiss: (id: string) => void;
 }) {
     const words = t().quests.tree;
-    if (props.error === undefined && !props.offline && props.failures.length === 0) return null;
     return (
         <QuestNoticeStack>
             {props.offline ? (
@@ -181,16 +179,17 @@ export function QuestNotices(props: {
                 </QuestNotice>
             )}
             {props.failures.slice(0, FAILURES_SHOWN).map((failure) => (
-                <QuestNotice
+                <QuestFailureNotice
                     key={failure.id}
+                    failure={failure}
                     onDismiss={() => props.onDismiss(failure.id)}
-                    tone="danger"
-                >
-                    {words.changeUndone({
+                    onRetry={() => props.onFailureRetry(failure.id)}
+                    unconfirmed={words.changeUnconfirmed({ title: failure.title })}
+                    undone={words.changeUndone({
                         title: failure.title,
                         reason: failure.error.message,
                     })}
-                </QuestNotice>
+                />
             ))}
         </QuestNoticeStack>
     );

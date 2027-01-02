@@ -1,5 +1,6 @@
 import { partitionComponentProps } from "./componentProps";
 import type { CSSProperties, ReactNode } from "react";
+import { useHeaderGlide } from "./useHeaderGlide";
 
 /**
  * How a pill stands out from what scrolls under it. `capsule` is a filled,
@@ -16,6 +17,12 @@ export type HeaderPillProps = {
     appearance: HeaderPillAppearance;
     /** What the controls are for: "Sidebar", "People and sharing". */
     label: string;
+    /**
+     * What the controls are about, such as the chat. Within one, a control
+     * moved by another coming or going glides; a new one's controls just stand
+     * in their places.
+     */
+    motionScope?: string;
     /** Icon buttons and the like, in order; the pill owns their spacing. */
     children: ReactNode;
 };
@@ -29,7 +36,7 @@ export type HeaderPillProps = {
  * meets the pill's ends on a curve of its own. It takes no part in the
  * pane's layout; its owner stands it where the controls go and gives it no
  * width, so a control coming or going changes only the pill's own width,
- * from the edge its owner anchors.
+ * from the edge its owner anchors: the ones it moves glide there.
  */
 export function HeaderPill(props: HeaderPillProps) {
     const [local, rest] = partitionComponentProps(props, [
@@ -37,8 +44,10 @@ export function HeaderPill(props: HeaderPillProps) {
         "children",
         "className",
         "label",
+        "motionScope",
         "style",
     ]);
+    const glide = useHeaderGlide(local.motionScope);
     return (
         <div
             {...rest}
@@ -46,6 +55,7 @@ export function HeaderPill(props: HeaderPillProps) {
             className={["happy-header-pill", local.className].filter(Boolean).join(" ")}
             data-appearance={local.appearance}
             data-happy-desktop-ui="header-pill"
+            ref={glide}
             role="toolbar"
             style={local.style}
         >

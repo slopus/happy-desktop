@@ -942,7 +942,7 @@ export function HappyAgentArtifactsBlueprintPage() {
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
-                detail="History open, looking back at version 2: a banner says so and offers the newest again. On the newest version nothing stands between the title and the artifact."
+                detail="Version 2 picked from the history, which marks it and stays open beside it. Closing the history goes back to the latest, which is what every artifact opens on."
                 label="Viewer · older version"
                 screen="07-older-1100x760"
                 window={{ width: 1100, height: 760 }}
@@ -1197,7 +1197,7 @@ export function HappyAgentArtifactsBlueprintPage() {
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
-                detail="Opened on a Markdown version made in the last twenty minutes, the viewer starts on its rendered diff against the version before it: added words on green, removed ones struck on red, and unchanged runs folded. Diff / Latest in the header switches to the document alone and back."
+                detail="A Markdown version as its rendered diff against the version before it, chosen from the menu: added words on green, removed ones struck on red, and unchanged runs folded. An artifact always opens on the document."
                 label="Viewer · markdown diff"
                 screen="21-markdown-diff-1100x760"
                 window={{ width: 1100, height: 760 }}
@@ -1267,7 +1267,7 @@ export function HappyAgentArtifactsBlueprintPage() {
             </Specimen>
 
             <FullScreenSpecimen
-                detail="On the Artifacts page, a live artifact is its recorded address, drawn by the host's browser on the network the artifact was made on and in a profile of its own — here an inert stand-in — across the whole pane under a header at a header's own inset. Its placeholder file is never shown or listed. Open in tab moves it into a browser tab beside the conversation."
+                detail="On the Artifacts page, a live artifact is its recorded address, drawn by the host's browser on the network the artifact was made on and in a profile of its own — here an inert stand-in — across the whole pane under a header at a header's own inset. Its placeholder file is never shown or listed. Open in tab, in the menu, moves it into a browser tab beside the conversation."
                 label="Viewer · live page"
                 screen="27-live-1100x760"
                 window={{ width: 1100, height: 760 }}
@@ -1350,7 +1350,7 @@ export function HappyAgentArtifactsBlueprintPage() {
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
-                detail="A todo list opened from the catalog: its live editor is the artifact's content, under the viewer's header with its picture, which the Picture menu changes or removes. It has no history to read."
+                detail="A todo list opened from the catalog: its live editor is the artifact's content, under the viewer's header. It has no history to read."
                 label="Viewer · todo list"
                 screen="33-todo-list-1100x760"
                 window={{ width: 1100, height: 760 }}

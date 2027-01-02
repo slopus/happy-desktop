@@ -7,10 +7,10 @@ import {
     type ComposerAttachmentPreview,
 } from "../../ComposerAttachmentPreviews";
 import { Icon } from "../../Icon";
+import { LinkDraftField } from "../../LinkDraftField";
 import { PopoverButton } from "../../PopoverButton";
 import { QuestChoice, QuestChoices, QuestPeopleChoices } from "./QuestFields";
 import { questPeopleNames, type QuestHost } from "./questPresentation";
-import { useCaretAtEnd } from "./useCaretAtEnd";
 
 /** A draft's files as the composer of a chat draws them. */
 export function questDraftPreviews(
@@ -94,7 +94,6 @@ const filesOf = (data: DataTransfer | null): readonly File[] => (data ? [...data
 export function QuestWriter(props: QuestWriterProps) {
     const picker = useRef<HTMLInputElement>(null);
     const [over, setOver] = useState(false);
-    const caret = useCaretAtEnd();
     const words = t().quests;
     const { onFilesAdd } = props;
     const files = props.files ?? [];
@@ -154,13 +153,12 @@ export function QuestWriter(props: QuestWriterProps) {
             }}
         >
             {props.leading}
-            <textarea
-                aria-label={props.label}
+            <LinkDraftField
+                autoFocus={props.autoFocus === true}
                 className="happy-quest-writer__text"
-                data-scrollbar-axes="vertical"
-                data-scrollbar-viewport=""
                 id={props.textId}
-                onChange={(event) => props.onTextChange(event.currentTarget.value)}
+                label={props.label}
+                onChange={props.onTextChange}
                 onPaste={(event) => {
                     const pasted = filesOf(event.clipboardData);
                     if (!onFilesAdd || pasted.length === 0) return;
@@ -168,8 +166,6 @@ export function QuestWriter(props: QuestWriterProps) {
                     onFilesAdd(pasted);
                 }}
                 placeholder={props.placeholder}
-                ref={props.autoFocus ? caret : undefined}
-                rows={1}
                 value={props.text}
             />
             {files.length === 0 ? null : (

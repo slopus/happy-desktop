@@ -78,6 +78,12 @@
     padding-bottom: 8px;
 }
 
+/* A reply that goes on in the next row is one block: the row leading it takes the
+   grouped 2px, not the 16px that sets a reply off from what follows it. */
+.happy-conversation .happy-message[data-agent].happy-conversation__continued {
+    padding-bottom: 2px;
+}
+
 /* An answer and the status that closes it are one block. This row owns their
    4px boundary in both the live and settled states so replacing the footer does
    not move the transcript. Padding for a new author would put the turn's last

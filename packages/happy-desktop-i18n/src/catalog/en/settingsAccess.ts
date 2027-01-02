@@ -41,6 +41,8 @@ export default source({
         andMore: plural({ one: "{names} and {count} more", other: "{names} and {count} more" }),
     },
     secretField: {
+        audiences: "Audiences",
+        subject: "Subject",
         name: "Name",
         description: "Description",
         usedBy: "Used by",
@@ -70,6 +72,9 @@ export default source({
         port: "port {port}",
     },
     secretType: {
+        oidc: "OIDC identity",
+        oidcDescription:
+            "Signs agents in to AWS, Google Cloud, Azure or Vault with no stored key. Agents ask for a token when they need one. It lasts 5 minutes.",
         endpoint: "Endpoint",
         endpointDescription:
             "Headers the network proxy adds to agents’ requests to the hosts you choose. Agents call the API without seeing the value.",
@@ -103,6 +108,9 @@ export default source({
         totpSettings: "{digits} digits, every {period} seconds",
     },
     secretErrors: {
+        audienceEmpty: "Enter an audience.",
+        audienceInvalid: "Use up to {max} letters, digits and symbols, without spaces.",
+        audiencesMax: "Use up to {max} audiences.",
         totpKeyEmpty: "Paste the setup key or the setup link.",
         totpLinkKind: "Happy makes time-based codes only. This link is for another kind.",
         totpLinkUnreadable: "This link can’t be read. Copy it again from the site.",
@@ -131,6 +139,16 @@ export default source({
         serverEmpty: "Enter the server.",
         usernameEmpty: "Enter the username.",
         operationsEmpty: "Choose at least one operation.",
+    },
+    secretOidc: {
+        title: "Trust rule",
+        note: "Add these to your cloud’s trust rule. Match the whole subject exactly, without wildcards.",
+        noIssuerTitle: "No issuer right now",
+        noIssuerBody:
+            "Agents can’t use this identity now. The server’s name may not work in a web address; a server owner can change it.",
+        copyIssuer: "Copy issuer",
+        copySubject: "Copy subject",
+        anyAudience: "Any audience",
     },
     secretCode: {
         title: "Sign-in code",
@@ -344,11 +362,16 @@ export default source({
         viewOnly: "View only",
     },
     secretForm: {
+        limitAudiences: "Limit audiences",
+        limitAudiencesHint: "Agents can get tokens for any audience.",
+        audiencesHint: "One per line. Agents get tokens only for these.",
+        oidcNoValue: "There is no value to store. You get the trust rule after creating it.",
         ownerHintTeam: "The whole team can use it. Agents get it only through a grant.",
         ownerHintMe: "Yours alone. Only runs you start can use it, and nobody else sees it.",
         valuesHidden:
             "Values are sent once and can’t be read back, by you or anyone else. They never appear in this list.",
         newTitle: select("type", {
+            oidc: "New OIDC identity",
             endpoint: "New endpoint",
             git_credential: "New git credential",
             ssh_key: "New SSH key",
@@ -356,6 +379,7 @@ export default source({
             totp: "New 2FA code",
         }),
         namePlaceholder: select("type", {
+            oidc: "AWS deploy",
             endpoint: "Stripe API",
             git_credential: "GitLab deploy token",
             ssh_key: "Bastion",
@@ -419,6 +443,13 @@ export default source({
         totpKey: "Setup key or link",
     },
     secretEdit: {
+        moveToTeamOidcHint: "Share it with the whole team.",
+        moveToMeOidcHint: "Make it yours alone. Only your runs can use it.",
+        moveToTeamOidcBody:
+            "Everyone on the team can use it, and agents it was given to keep it. Clouds that trust it keep trusting it.",
+        makePersonalOidcBody:
+            "Only you can see it, and only runs you start can use it. Agents it was given to keep it. Clouds that trust it keep trusting it.",
+        deleteOidcNote: "Tokens already issued work for up to 5 minutes.",
         notSaved: "Not saved",
         changedTitle: "Changed since you opened it",
         changedBody: "Someone changed this secret. Saving shows you their change first.",
@@ -546,6 +577,8 @@ export default source({
         editPolicy: "Edit policy",
     },
     tunnels: {
+        machine: "Machine",
+        routeCount: plural({ one: "{count} route", other: "{count} routes" }),
         status: select("status", { online: "Online", offline: "Offline" }),
         introduction:
             "A tunnel is a small program, happy-tunnel, running inside another network that dials out to this server. Add as many endpoints to a tunnel as you need: each one lets agents or models reach an HTTP service in that network.",
@@ -596,7 +629,6 @@ export default source({
         noJoinCommand: "No join command",
         nameHint: "Optional. Without one, the tunnel is named after its machine.",
         namePlaceholder: "Office network",
-        renameTitle: "Rename tunnel",
         notSaved: "Not saved",
         notRemoved: "Not removed",
         revokeTunnel: "Revoke tunnel",
@@ -630,6 +662,15 @@ export default source({
         allowModels: "Allow models",
         stopModels: "Stop models",
         modelsNotChanged: "Not changed",
+    },
+    dialogSections: {
+        label: "Sections",
+        general: "General",
+        access: "Access",
+        configuration: "Configuration",
+        agents: "Agents",
+        monitoring: "Monitoring",
+        routes: "Routes",
     },
     repositories: {
         unavailable: "Repositories unavailable",
@@ -669,6 +710,7 @@ export default source({
         nameHint: "How people and agents refer to it. You can change it later.",
         serverCredential: "A server git credential",
         nothingChanged: "Nothing changed",
+        address: "Address",
         copyUrl: "Copy URL",
         defaultBranch: "Default branch",
         branchesPlaceholder: "Check access to read the branches",
@@ -840,8 +882,6 @@ export default source({
         noSandboxNote: "Agents’ commands run here with full access.",
         fullAccessOnly: "Only full-access commands run here.",
         fullAccessOnlyReason: "Only full-access commands run here. {reason}",
-        monitor: "Monitor",
-        manage: "Manage",
         unavailable: "Compute unavailable",
         reading: "Reading the compute…",
         addComputer: "Add computer",

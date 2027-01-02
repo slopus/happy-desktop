@@ -26,11 +26,13 @@ import {
     conversationEntryPrecedesActivity,
     conversationEntryResumesAfterActivity,
     conversationMessageClosedByStatus,
+    conversationMessageContinued,
     conversationMessageGrouped,
     conversationPeopleRun,
     type ConversationBubbles,
     type ConversationPeopleRun,
     conversationTurnStatusAfterActivity,
+    conversationTurnStatusEmpty,
 } from "./conversationMessageGrouped";
 import {
     asideTimeWidth,
@@ -391,8 +393,9 @@ const CONVERSATION_AGENT_PADDING_TOP = { leading: 16, grouped: 2 } as const;
  * `.happy-conversation__continues` gives prose the same 8px on the way into a
  * tool run that `.happy-conversation__resumed` gives it on the way out, and
  * `.happy-conversation__closing` trims an answer's trailing padding to 4px so
- * the status closing it sits a paragraph break away. Only the bottom edge
- * changes.
+ * the status closing it sits a paragraph break away.
+ * `.happy-conversation__continued` trims a leading row to the grouped 2px when
+ * the same reply goes on in the next row. Only the bottom edge changes.
  */
 const CONTINUES_PADDING_BOTTOM = 8;
 const CLOSING_PADDING_BOTTOM = 4;
@@ -1983,6 +1986,7 @@ export function conversationRowHeight(
     }
     /* A settled footer owns the clearance above it unless prose does. */
     if (entry.kind === "turnStatus") {
+        if (conversationTurnStatusEmpty(entries, index, context.liveStatus)) return 0;
         const afterActivity = conversationTurnStatusAfterActivity(entries, index);
         return rowHeightCached(
             cache,
@@ -2257,6 +2261,8 @@ export function conversationRowHeight(
     const closedByStatus =
         context.surface === "conversation" &&
         conversationMessageClosedByStatus(entries, index, context.liveStatus);
+    const continued =
+        agent && context.surface === "conversation" && conversationMessageContinued(entries, index);
     /* A fact about someone else's message stands over the bubble opening their run. */
     const contextNoted =
         !own &&
@@ -2282,7 +2288,13 @@ export function conversationRowHeight(
               : "compact",
         traceCollapsible ? "trace" : "plain",
         resumesAfterActivity ? "resumed" : "continuous",
-        precedesActivity ? "continues" : closedByStatus ? "closing" : "open",
+        precedesActivity
+            ? "continues"
+            : closedByStatus
+              ? "closing"
+              : continued
+                ? "continued"
+                : "open",
         // What the body's references read as: a title changing re-sizes the row.
         messageReferencesSignature(
             conversationEntryReferences(entry),
@@ -2325,9 +2337,13 @@ export function conversationRowHeight(
                 (grouped
                     ? CONVERSATION_AGENT_PADDING_TOP.grouped
                     : CONVERSATION_AGENT_PADDING_TOP.leading);
-        if (precedesActivity || closedByStatus)
+        if (precedesActivity || closedByStatus || continued)
             height +=
-                (precedesActivity ? CONTINUES_PADDING_BOTTOM : CLOSING_PADDING_BOTTOM) -
+                (precedesActivity
+                    ? CONTINUES_PADDING_BOTTOM
+                    : closedByStatus
+                      ? CLOSING_PADDING_BOTTOM
+                      : CONVERSATION_AGENT_PADDING_BOTTOM.grouped) -
                 (grouped
                     ? CONVERSATION_AGENT_PADDING_BOTTOM.grouped
                     : treatment === "agentBubble"

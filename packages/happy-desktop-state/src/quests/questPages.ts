@@ -53,6 +53,8 @@ export interface QuestPages<T> {
     readonly follow: QuestFollow;
     olderLoad(): void;
     retry(): void;
+    /** Reads all that is held again, from now on: what was asked for before does not count. */
+    reread(): void;
     /** Puts what a write answered in its place, first when it is new. `mark` is from before it was sent. */
     put(item: T, mark: number): void;
     remove(key: string): void;
@@ -367,6 +369,11 @@ export function questPagesCreate<T>(deps: {
         retry() {
             if (state.error === null) return;
             if (state.items.length === 0) set({ loading: true, error: null });
+            follow.readNow();
+        },
+        reread() {
+            clock += 1;
+            whole = true;
             follow.readNow();
         },
         forget,

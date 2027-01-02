@@ -14,7 +14,6 @@ import {
 import {
     HappyAgentTunnelAddDialog,
     HappyAgentTunnelRemoveDialog,
-    HappyAgentTunnelRenameDialog,
     HappyAgentTunnelRouteAddDialog,
     HappyAgentTunnelRouteRemoveDialog,
     HappyAgentTunnelsSettings,
@@ -56,17 +55,35 @@ export function AppTunnelsSettings(props: {
                 {...(snapshot.actionNotice ? { actionNotice: snapshot.actionNotice } : {})}
                 policies={tunnelPolicies}
                 add={snapshot.access === "manage"}
+                covered={Boolean(removal ?? routeAdd ?? routeRemoval)}
+                {...(rename
+                    ? {
+                          rename: {
+                              tunnelId: rename.tunnelId,
+                              name: rename.name,
+                              saving: rename.step === "saving",
+                              ...(rename.step === "failed" ? { error: rename.error.message } : {}),
+                          },
+                      }
+                    : {})}
                 loading={snapshot.loading}
                 onRouteAdd={(tunnelId) => store.routeAddOpen(tunnelId)}
                 onRouteOpen={props.onSecretOpen}
                 onRouteRemove={(tunnelId, secretId) => store.routeRemoveOpen(tunnelId, secretId)}
                 onTunnelAdd={() => store.tunnelAddOpen()}
                 onTunnelRemove={(tunnelId) => store.tunnelRemoveOpen(tunnelId)}
-                onTunnelRename={(tunnelId) => store.tunnelRenameOpen(tunnelId)}
                 {...modelsChangeProps(snapshot)}
                 onRouteModelsChange={(tunnelId, secretId, models) =>
                     void store.routeModelsUpdate(tunnelId, secretId, models)
                 }
+                onTunnelClose={() => store.tunnelRenameClose()}
+                onTunnelNameChange={(tunnelId, name) => {
+                    // The first key typed opens the rename.
+                    if (store.get().tunnelRename?.tunnelId !== tunnelId)
+                        store.tunnelRenameOpen(tunnelId);
+                    store.tunnelRenameNameUpdate(name);
+                }}
+                onTunnelNameSave={() => store.tunnelRename()}
                 routes={snapshot.routeOwners.length > 0}
                 tunnels={snapshot.tunnels.map((tunnel) => tunnelRow(tunnel))}
             />
@@ -87,16 +104,6 @@ export function AppTunnelsSettings(props: {
                     onJoinedConfirm={(tunnelId) => store.tunnelJoinedConfirm(tunnelId)}
                     stage={addStage(add)}
                     {...(add.step === "shown" ? { join: joinView(add.match) } : {})}
-                />
-            ) : null}
-            {rename ? (
-                <HappyAgentTunnelRenameDialog
-                    {...(rename.step === "failed" ? { error: rename.error.message } : {})}
-                    name={rename.name}
-                    onClose={() => store.tunnelRenameClose()}
-                    onNameChange={(value) => store.tunnelRenameNameUpdate(value)}
-                    onSave={() => store.tunnelRename()}
-                    saving={rename.step === "saving"}
                 />
             ) : null}
             {removal ? (

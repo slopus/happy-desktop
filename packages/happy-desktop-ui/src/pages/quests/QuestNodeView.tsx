@@ -1,8 +1,9 @@
 import type { QuestNodeDetail, QuestSection } from "happy-desktop-state";
 import { formatNumber, t } from "happy-desktop-i18n";
 import { useId, type KeyboardEvent, type ReactNode } from "react";
+import { EmptyState, type EmptyStateProps } from "../../EmptyState";
 import { ScrollArea } from "../../Scrollbar";
-import { QuestNoticeStack } from "./QuestNoticeStack";
+import { QuestNoticeFrame, QuestNoticeStack } from "./QuestNoticeStack";
 import { questSectionLabel, questSectionOf, questSectionsOf } from "./questSections";
 
 /** How many things a part holds, where a number says something. */
@@ -122,15 +123,16 @@ export function QuestNodeView(props: QuestNodeViewProps) {
                     );
                 })}
             </div>
-            {props.notices}
-            <div
-                aria-labelledby={`${id}-${shown}`}
-                className="happy-quest-node__panel"
-                id={`${id}-panel`}
-                role="tabpanel"
-            >
-                {props.children}
-            </div>
+            <QuestNoticeFrame notices={props.notices}>
+                <div
+                    aria-labelledby={`${id}-${shown}`}
+                    className="happy-quest-node__panel"
+                    id={`${id}-panel`}
+                    role="tabpanel"
+                >
+                    {props.children}
+                </div>
+            </QuestNoticeFrame>
         </div>
     );
 }
@@ -149,7 +151,7 @@ export function QuestPane(props: {
         <>
             {props.header ? <div className="happy-quest-pane__header">{props.header}</div> : null}
             <div className="happy-quest-pane__body">
-                {props.notice ? <QuestNoticeStack>{props.notice}</QuestNoticeStack> : null}
+                <QuestNoticeStack>{props.notice}</QuestNoticeStack>
                 <ScrollArea
                     className={["happy-quest-pane", props.className].filter(Boolean).join(" ")}
                     data-happy-desktop-ui="quest-pane"
@@ -160,5 +162,17 @@ export function QuestPane(props: {
                 </ScrollArea>
             </div>
         </>
+    );
+}
+
+/** What stands in the middle where there is nothing to list, and scrolls where notices lie over it. */
+export function QuestNothing(props: Omit<EmptyStateProps, "size">) {
+    return (
+        <ScrollArea
+            className="happy-quest-pane happy-quest-nothing"
+            viewportClassName="happy-quest-pane__viewport"
+        >
+            <EmptyState {...props} size="panel" />
+        </ScrollArea>
     );
 }

@@ -59,15 +59,18 @@ it("collapses an emptied side pane, and the last tab closing leaves the plain ch
     const two: HappyAgentTaskLayout = {
         ...split,
         side: {
-            tabs: [...split.side.tabs, { id: id("files"), kind: "files", agentId: own }],
+            tabs: [
+                ...split.side.tabs,
+                { id: id("page"), kind: "artifact", artifactId: "page" as never, version: null },
+            ],
             active: id("doc"),
         },
     };
     const closed = happyAgentTaskLayoutTabClose(two, own, id("doc"));
     // The neighbour sliding into the closed tab's place comes to the front.
     expect(closed?.kind === "split" && closed.side).toEqual({
-        tabs: [{ id: "files", kind: "files", agentId: own }],
-        active: "files",
+        tabs: [{ id: "page", kind: "artifact", artifactId: "page", version: null }],
+        active: "page",
     });
 });
 
@@ -75,12 +78,15 @@ it("moves a side tab to a slot among the side's tabs", () => {
     const two: HappyAgentTaskLayout = {
         ...split,
         side: {
-            tabs: [...split.side.tabs, { id: id("files"), kind: "files", agentId: own }],
+            tabs: [
+                ...split.side.tabs,
+                { id: id("page"), kind: "artifact", artifactId: "page" as never, version: null },
+            ],
             active: id("doc"),
         },
     };
     // The tab in front stays in front: a move rearranges, it does not choose.
-    expect(happyAgentTaskLayoutTabMove(two, own, id("files"), 0)).toEqual({
+    expect(happyAgentTaskLayoutTabMove(two, own, id("page"), 0)).toEqual({
         ...split,
         side: { tabs: [two.side.tabs[1], two.side.tabs[0]], active: "doc" },
     });
@@ -102,7 +108,11 @@ it("refuses a 65th tab rather than dropping anybody's", () => {
         },
     };
     expect(happyAgentTaskLayoutTabsOver(full)).toBe(false);
-    const next = happyAgentTaskLayoutTabOpen(full, own, { kind: "files", agentId: own });
+    const next = happyAgentTaskLayoutTabOpen(full, own, {
+        kind: "artifact",
+        artifactId: "page" as never,
+        version: null,
+    });
     expect(happyAgentTaskLayoutTabsOver(next)).toBe(true);
     expect(next?.kind === "split" && next.side.tabs.filter((tab) => tab.kind === "file")).toEqual(
         full.side.tabs,

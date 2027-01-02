@@ -2,13 +2,13 @@ import type { QuestNode, QuestTreeSnapshot } from "happy-desktop-state";
 import { t } from "happy-desktop-i18n";
 import type { ReactNode } from "react";
 import { Button } from "../../Button";
-import { EmptyState } from "../../EmptyState";
 import {
     QuestNotices,
     QuestTreeFilterBar,
     type QuestTreePageActions,
 } from "./HappyAgentQuestMissionsPage";
 import type { QuestEntityPick } from "./QuestFields";
+import { QuestNothing } from "./QuestNodeView";
 import type { QuestHost } from "./questPresentation";
 import { QuestTree } from "./QuestTree";
 
@@ -54,36 +54,34 @@ export function QuestChildren(props: {
             )}
             <QuestNotices
                 error={none ? undefined : tree.error?.message}
-                failures={tree.failures}
-                // Its page says so, for this and all else on it.
+                // Its page says these, for this and all else on it.
+                failures={[]}
                 offline={false}
                 onDismiss={actions.failureDismiss}
+                onFailureRetry={actions.failureRetry}
                 onRetry={actions.treeRetry}
             />
             {none ? (
                 tree.error ? (
-                    <EmptyState
+                    <QuestNothing
                         action={{ label: t().common.action.tryAgain, onClick: actions.treeRetry }}
                         description={tree.error.message}
                         icon="alert"
-                        size="panel"
                         title={words.modal.unreadable}
                     />
                 ) : tree.loading ? (
-                    <EmptyState icon="folder" size="panel" title={t().common.state.loading} />
+                    <QuestNothing icon="folder" title={t().common.state.loading} />
                 ) : bare ? (
-                    <EmptyState
+                    <QuestNothing
                         action={{ label: make, icon: "plus", onClick: create }}
                         icon="folder"
-                        size="panel"
                         title={kind === "mission" ? words.tree.noMissions : words.tree.noTasks}
                     />
                 ) : (
-                    <EmptyState
+                    <QuestNothing
                         action={{ label: words.tree.clearFilter, onClick: actions.filterClear }}
                         description={words.tree.noMatchDescription}
                         icon="search"
-                        size="panel"
                         title={words.tree.noMatchTitle}
                     />
                 )

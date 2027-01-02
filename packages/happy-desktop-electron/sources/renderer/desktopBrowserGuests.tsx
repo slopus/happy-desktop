@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { BrowserGuestFrame, type BrowserGuestOwner } from "happy-desktop-ui";
+import { guestFocusRelease, guestSlotBounds, guestSlotFollow } from "./guestSlot";
 import { DesktopBrowserGuest, type DesktopBrowserProps } from "./desktopBrowserView";
 
 type Entry = {
@@ -62,29 +63,7 @@ export class DesktopBrowserGuests {
         entry.displayLease += 1;
         const current = entry;
         const render = () => this.render(current);
-        const resize = new ResizeObserver(render);
-        resize.observe(slot);
-        resize.observe(host);
-        const mutation = new MutationObserver(render);
-        for (let ancestor: HTMLElement | null = slot; ancestor; ancestor = ancestor.parentElement)
-            mutation.observe(ancestor, {
-                attributes: true,
-                attributeFilter: ["class", "style", "hidden", "inert"],
-            });
-        const window = slot.ownerDocument.defaultView!;
-        window.addEventListener("resize", render);
-        // Only what the slot stands in can move it: not the sidebar, nor a chat
-        // beside it.
-        const scrolled = (event: Event) => {
-            if (event.target instanceof Node && event.target.contains(slot)) render();
-        };
-        window.addEventListener("scroll", scrolled, true);
-        current.observeDispose = () => {
-            resize.disconnect();
-            mutation.disconnect();
-            window.removeEventListener("resize", render);
-            window.removeEventListener("scroll", scrolled, true);
-        };
+        current.observeDispose = guestSlotFollow(slot, host, render);
         this.render(current);
         return () => {
             if (current.slot !== slot) return;
@@ -142,32 +121,12 @@ export class DesktopBrowserGuests {
 
     private render(entry: Entry): void {
         if (entry.closed) return;
-        const slot = entry.slot;
-        const rect = slot?.getBoundingClientRect();
-        const shown =
-            entry.props.visible !== false &&
-            slot?.isConnected &&
-            !slot.closest("[hidden], [inert]") &&
-            slot.getClientRects().length > 0 &&
-            rect &&
-            rect.width > 0 &&
-            rect.height > 0;
-        // ConnectionSurface establishes the containing block and stacking
-        // context. Keeping guests inside it lets its modal lane cover them.
-        const origin =
-            entry.host === entry.container.ownerDocument.body
-                ? { x: 0, y: 0 }
-                : entry.host.getBoundingClientRect();
-        const bounds = shown
-            ? { x: rect.x - origin.x, y: rect.y - origin.y, width: rect.width, height: rect.height }
-            : undefined;
-        if (!shown) {
-            const focused = entry.container.ownerDocument.activeElement;
-            if (focused instanceof HTMLElement && entry.container.contains(focused)) focused.blur();
-        }
+        const bounds =
+            entry.props.visible === false ? undefined : guestSlotBounds(entry.slot, entry.host);
+        if (!bounds) guestFocusRelease(entry.container);
         // Hide synchronously on lease release: the next React root commit can
         // be deferred, but the old native page must stop receiving input now.
-        entry.container.hidden = !shown;
+        entry.container.hidden = !bounds;
         entry.root.render(
             createElement(BrowserGuestFrame, {
                 bounds,

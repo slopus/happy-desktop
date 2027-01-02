@@ -4,12 +4,13 @@ import { HappyAgentSystemMonitorSurfacePage } from "happy-desktop-ui";
 
 /**
  * Settings › System monitor: the live telemetry of the machine the Happy
- * Agent runs on, or of a Happy Cloud computer opened from Settings › Compute,
- * read only while the window is visible.
+ * Agent runs on, or of a Happy Cloud computer, on its own page or `embedded`
+ * in its dialog; read only while it is shown and the window is visible.
  */
 export function AppSystemMonitorSettings(props: {
     readonly store: HappyAgentSystemMonitorStore;
     readonly subject?: "happyAgent" | "computer";
+    readonly embedded?: boolean;
 }) {
     const store = props.store;
     // Subscription identity must survive samples: changing it would abort and
@@ -41,6 +42,7 @@ export function AppSystemMonitorSettings(props: {
             monitor={monitor}
             onProcessFilterChange={store.processFilterUpdate}
             onProcessSortChange={store.processSortUpdate}
+            {...(props.embedded ? { embedded: true } : {})}
             {...(props.subject ? { subject: props.subject } : {})}
         />
     );

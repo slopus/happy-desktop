@@ -8,7 +8,7 @@
     display: flex;
     flex: none;
     align-items: center;
-    gap: 8px;
+    gap: 4px;
     width: 100%;
     min-height: 32px;
     background: transparent;
@@ -35,49 +35,72 @@
     padding-top: 4px;
 }
 
-.happy-turn-summary__label {
-    flex: none;
-    font-variant-numeric: lining-nums tabular-nums;
+/* A finished turn with no answer to act on has nothing to say here. */
+.happy-turn-summary.happy-conversation-turn-status.happy-turn-status--empty {
+    height: 0;
+    min-height: 0;
+    padding-top: 0;
+    overflow: hidden;
 }
 
-/* The token detail hangs off the label, not the whole row: the row runs the
-   full width of the transcript and is mostly empty, so anchoring the hover to
-   the words themselves keeps the pointer from opening it in passing. The
-   wrapper stands in for the label as a flex item and must not shrink either. */
-.happy-turn-summary__detail {
+/* How long the turn took, on the hover line of the row that opens it: the same
+   quiet mono as the trace control and the time it stands between. */
+.happy-turn-duration,
+.happy-turn-duration__label {
     flex: none;
 }
 
-/* The copy action leads the settled line. Its 20px hit box carries 2px around a
-   16px glyph, so the negative margin is what puts the glyph's own left edge on
-   the transcript's text column instead of the button's padding box. */
-.happy-turn-summary__copy {
+.happy-turn-duration__label {
+    display: block;
+    height: 16px;
+    font-family: var(--happy-font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 16px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+/* The answer's actions: always there, dimmed until the line is hovered. Each 20px
+   button carries 3px around its glyph, so the first one's ink starts on the text
+   column. */
+.happy-turn-summary__action {
     display: flex;
     flex: none;
     align-items: center;
     justify-content: center;
     width: 20px;
     height: 20px;
-    margin: 0 0 0 -2px;
+    margin: 0;
     padding: 0;
-    background: transparent;
     border: 0;
     border-radius: var(--happy-radius-sm);
-    color: inherit;
+    background: transparent;
+    color: var(--text-secondary);
     appearance: none;
     cursor: pointer;
-    transition: background-color 100ms ease;
 }
 
-.happy-turn-summary__copy:hover {
-    background: var(--surface-pressed);
+.happy-turn-summary > .happy-turn-summary__action {
+    opacity: 0.4;
+    transition: opacity 100ms ease;
 }
 
-.happy-turn-summary__copy:focus-visible {
+.happy-turn-summary > .happy-turn-summary__action:first-child {
+    margin-left: -3px;
+}
+
+.happy-turn-summary:is(:hover, :focus-within) > .happy-turn-summary__action,
+.happy-turn-summary > .happy-turn-summary__action[data-copied] {
+    opacity: 1;
+}
+
+.happy-turn-summary__action:hover {
+    background: transparent;
+    color: var(--text);
+}
+
+.happy-turn-summary__action:focus-visible {
     outline: 2px solid var(--radio-active);
     outline-offset: 1px;
-}
-
-.happy-turn-summary__copy[data-copied] {
-    color: var(--success);
 }

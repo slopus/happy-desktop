@@ -52,6 +52,7 @@ import {
     type MessageHandbookPages,
     type QuestArtifactPick,
     type QuestEntityPick,
+    type QuestGrantPick,
     type QuestHost,
     type QuestPredicatePick,
 } from "happy-desktop-ui";
@@ -66,7 +67,7 @@ import {
     type MessageReferenceSurfaces,
 } from "../messageReferences";
 import type { HappyAgentQuestPlace } from "../navigation/happyAgentRoute";
-import { AppChannelNamesContext } from "../sharesContext";
+import { AppChannelNamesContext, AppResourcesContext } from "../sharesContext";
 import { documentPersonTone } from "../documentPersonTone";
 import { HappyAgentDocumentSurface } from "./HappyAgentCollaborativeEditors";
 
@@ -202,6 +203,7 @@ function useQuestHost(window: QuestWindow, questId: string | null = null): Quest
         () => peopleStore?.get(),
     );
     const channelNames = use(AppChannelNamesContext);
+    const resources = use(AppResourcesContext);
     const entities = messageReferenceEntities(list);
     const people = peopleOf(window, messaging.people);
     const open = (url: string): void => questLinkOpen(window, url);
@@ -230,6 +232,7 @@ function useQuestHost(window: QuestWindow, questId: string | null = null): Quest
         agentName: (agentId) => entities.agents.get(agentId)?.label,
         onAgentOpen: (agentId) => window.onPageOpen(agentUrl(agentId)),
         references: messageReferencesCreate({
+            resources,
             instanceId: window.instanceId,
             webOrigin: window.webOrigin,
             titles,
@@ -373,6 +376,39 @@ function ArtifactPicker(props: { window: QuestWindow; pick: QuestArtifactPick })
                     });
             }}
             {...(search ? { onQuery: (query) => search.queryUpdate(query, "artifacts") } : {})}
+            placeholder={words.find}
+        />
+    );
+}
+
+/**
+ * Whom a quest's owner may let prove it to outside services: the tasks in it,
+ * and the direct subtasks of its agent, which are no members. The quest's own
+ * agent always can, and what is below any of these is covered with it.
+ */
+function GrantAgentPicker(props: { window: QuestWindow; questId: string; pick: QuestGrantPick }) {
+    const { pick, questId, window } = props;
+    const { agents, error, whole } = useStore(window.missions.grantAgents(questId));
+    const words = t().quests.grants;
+    const offers = (agents ?? []).filter(
+        ({ agentId, subtask }) => !pick.taken.includes(agentId) && (pick.subtasks || !subtask),
+    );
+    return (
+        <QuestFindList
+            {...(error ? { error: error.message } : {})}
+            items={offers.map(({ agentId, subtask, title }) => ({
+                id: agentId,
+                label: title.trim() || t().quests.workers.agent,
+                icon: "agents",
+                ...(subtask ? { detail: words.subtask } : {}),
+            }))}
+            label={words.agents}
+            loading={!whole}
+            noneLabel={words.noAgents}
+            onChoose={({ id }) => {
+                const agent = offers.find(({ agentId }) => agentId === id);
+                if (agent) pick.onPick({ agentId: agent.agentId, title: agent.title });
+            }}
             placeholder={words.find}
         />
     );
@@ -594,6 +630,14 @@ function Overview(props: PartProps) {
         spend.get,
         spend.get,
     );
+    const grants = missions.grants(node.questId);
+    // A server without grants says none of a node, and is then asked for none.
+    const granting = detail.grants !== null;
+    const granted = useSyncExternalStore(
+        granting ? grants.subscribe : SUBSCRIBE_NONE,
+        grants.get,
+        grants.get,
+    );
     const { entityPicker } = pickersOf(window);
     return (
         <QuestOverview
@@ -604,6 +648,23 @@ function Overview(props: PartProps) {
                 )
             }
             {...(entityPicker ? { entityPicker } : {})}
+            {...(granting
+                ? {
+                      grants: {
+                          snapshot: granted,
+                          actions: grants,
+                          agentPicker: (pick: QuestGrantPick) => (
+                              <GrantAgentPicker
+                                  pick={pick}
+                                  questId={node.questId}
+                                  window={window}
+                              />
+                          ),
+                          onNodeOpen: ({ id }: QuestNodeName) =>
+                              window.onPlaceShow(nodeName(node.questId, id)),
+                      },
+                  }
+                : {})}
             host={props.host}
             onChange={(change) => missions.node(node.id).nodeChange(change)}
             onNeedsOpen={() => props.onSectionChange("board")}
@@ -746,6 +807,7 @@ function Workflow(props: PartProps) {
             failure={node.workflowFailure}
             kind={detail.node.kind}
             onFailureDismiss={store.workflowFailureDismiss}
+            onFailureRetry={store.workflowRetry}
             onStart={store.workflowStart}
             onStop={store.workflowStop}
             {...(workflowItemId !== null && title && handbook
@@ -943,6 +1005,7 @@ function NodeDialog(props: {
             {...(props.onBack ? { onBack: props.onBack } : {})}
             onClose={window.onClose}
             onFailureDismiss={store.failureDismiss}
+            onFailureRetry={store.failureRetry}
             onNodeOpen={(name: QuestNodeName) => window.onPlaceShow(nodeName(questId, name.id))}
             onPostLeave={postLeave}
             onRetry={store.nodeRetry}
@@ -1013,11 +1076,7 @@ const GONE_NODE = { phase: "gone", error: null } as const;
 /** The page of a quest the reader lost while it was open: nothing of it, and what became of it. */
 export function HappyAgentQuestLostPage() {
     return (
-        <HappyAgentTaskContentPage
-            gone={t().quests.modal.goneTitle}
-            icon="folder"
-            titlePlaceholder=""
-        >
+        <HappyAgentTaskContentPage gone={t().quests.modal.goneTitle}>
             <QuestNodeState node={GONE_NODE} onRetry={() => undefined} />
         </HappyAgentTaskContentPage>
     );
@@ -1027,7 +1086,7 @@ export function HappyAgentQuestLostPage() {
 export function HappyAgentQuestTab(props: {
     readonly window: QuestWindow;
     readonly questId: string;
-    /** Puts it under the header of its tab, which says `gone` in place of a name the reader has lost. */
+    /** Puts it on the page of its tab, which says `gone` over one the reader has lost. */
     readonly page: (content: ReactNode, gone?: string) => ReactNode;
 }) {
     const { page, questId, window } = props;
@@ -1055,6 +1114,7 @@ export function HappyAgentQuestTab(props: {
                     failures={node.failures}
                     offline={node.offline}
                     onDismiss={store.failureDismiss}
+                    onFailureRetry={store.failureRetry}
                     onRetry={store.nodeRetry}
                 />
             }

@@ -1,10 +1,10 @@
 /*
- * C-025 Tabs — horizontal tab bar with an active accent underline.
+ * C-025 Tabs — horizontal tab bar whose tabs are plain titles.
  *
  * The bar is a flex row that owns the bottom hairline; each tab is a borderless
  * button on the 4px grid (32/40/48 high) that shrinks to its content. The active
- * tab's underline is a 2px accent bar positioned 1px below the tab box so it
- * overlaps and visually replaces the container hairline beneath it. Tokens only.
+ * tab stands in the selected fill and the one under the pointer in a bubble,
+ * both painted behind it, so neither ever moves or resizes a tab. Tokens only.
  */
 
 .happy-tabs {
@@ -34,23 +34,52 @@
     border: 0;
     background: transparent;
     appearance: none;
-    color: var(--text-secondary);
+    color: var(--input-placeholder);
     font-family: inherit;
     font-weight: 600;
     font-synthesis: none;
     white-space: nowrap;
     cursor: pointer;
+    /* Holds the bubble behind the tab's own ink, and above the bar. */
+    isolation: isolate;
 }
 
-.happy-tabs__tab:hover:not([data-active]) {
+/* The bubble: inset from the bar's edges and 2px from its neighbour's. */
+.happy-tabs__tab::after {
+    position: absolute;
+    z-index: -1;
+    inset: 6px 1px;
+    border-radius: 8px;
+    content: "";
+}
+
+.happy-tabs[data-size="small"] .happy-tabs__tab::after {
+    inset-block: 4px;
+    border-radius: var(--happy-radius-sm);
+}
+
+.happy-tabs__tab:hover,
+.happy-tabs__tab[data-close-revealed] {
     color: var(--text);
+}
+
+.happy-tabs__tab:is(:hover, [data-close-revealed], [data-dragged])::after {
+    background: var(--surface-pressed);
 }
 
 .happy-tabs__tab[data-active] {
     color: var(--text);
 }
 
+.happy-tabs__tab[data-active]::after {
+    background: var(--surface-selected);
+}
+
 .happy-tabs__tab:focus-visible {
+    outline: none;
+}
+
+.happy-tabs__tab:focus-visible::after {
     outline: 2px solid var(--radio-active);
     outline-offset: -2px;
 }
@@ -167,8 +196,11 @@
    secondary ink, at the title's own size and weight, so the real title
    replacing it moves nothing. */
 .happy-tabs__tab-label[data-placeholder] {
-    color: var(--text-secondary);
     font-style: italic;
+}
+
+.happy-tabs__tab[data-active] .happy-tabs__tab-label[data-placeholder] {
+    color: var(--text-secondary);
 }
 
 .happy-tabs__tab[data-preview] .happy-tabs__tab-label {
@@ -182,8 +214,7 @@
 /* Where a voice call is pointing: the live call's green as an inset ring and a
    microphone after the title. Inset, so the strip's geometry never moves, and
    distinct from the active tab's ink and the unread dot. */
-.happy-tabs__tab[data-voice-focus] {
-    border-radius: var(--happy-radius-sm);
+.happy-tabs__tab[data-voice-focus]::after {
     box-shadow: inset 0 0 0 2px var(--success);
 }
 
@@ -236,7 +267,8 @@
  * that pulled its own parent's padding off with a negative margin would be
  * spacing itself against a box it does not own.
  */
-.happy-tabs__tab:has(.happy-tabs__tab-trailing) {
+.happy-tabs:not([data-close-presentation="overlay"])
+    .happy-tabs__tab:has(.happy-tabs__tab-trailing) {
     padding-right: 4px;
 }
 
@@ -256,9 +288,9 @@
 }
 
 /*
- * Close control. It shows on the tab in front and on the tab the pointer is
- * over, as the bare cross: its square is filled only while the pointer is on
- * the cross itself, so the tab in front is never boxed. A control that can be
+ * Close control. It shows on the tab the pointer is over, in its bubble, as the
+ * bare cross: its square is filled only while the pointer is on the cross
+ * itself. The tab in front at rest shows nothing but its title. A control that can be
  * reached by keyboard also shows while it holds focus, or the reader is about
  * to press Enter on something they cannot see.
  */
@@ -277,7 +309,6 @@
 }
 
 .happy-tabs__tab:hover .happy-tabs__tab-close,
-.happy-tabs__tab[data-active] .happy-tabs__tab-close,
 .happy-tabs__tab[data-close-revealed] .happy-tabs__tab-close,
 .happy-tabs__tab-close:focus-visible {
     opacity: 1;
@@ -295,7 +326,6 @@
  * pointer leaves.
  */
 .happy-tabs__tab:hover .happy-tabs__tab-trailing:has(.happy-tabs__tab-close),
-.happy-tabs__tab[data-active] .happy-tabs__tab-trailing:has(.happy-tabs__tab-close),
 .happy-tabs__tab[data-close-revealed] .happy-tabs__tab-trailing:has(.happy-tabs__tab-close),
 .happy-tabs__tab-trailing:has(.happy-tabs__tab-close:focus-visible) {
     /* Consumed by the activity mark below; the close control sets its own. */
@@ -314,23 +344,6 @@
 .happy-tabs__tab-close:focus-visible {
     outline: 2px solid var(--radio-active);
     outline-offset: -2px;
-}
-
-/*
- * Active underline. left/right:0 span the full tab (padding box included);
- * bottom:-1px drops the 2px bar over the container's 1px hairline so the accent
- * replaces the hairline directly beneath the active tab.
- */
-.happy-tabs__tab-underline {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -1px;
-    height: 2px;
-    /* Neutral, not accent: the underline marks which tab you are on, which is
-       structure rather than an interactive or semantic state, and the active
-       tab's own text already switches to the primary color. */
-    background: var(--text);
 }
 
 /*
@@ -424,16 +437,18 @@
 
 /* The pointer owns the drag; hover paint on the tabs it passes over would read
    as a second, competing selection. */
-.happy-tabs[data-dragging] .happy-tabs__tab:hover:not([data-active]) {
-    color: var(--text-secondary);
+.happy-tabs[data-dragging] .happy-tabs__tab:hover:not([data-active], [data-dragged]) {
+    color: var(--input-placeholder);
+}
+
+.happy-tabs[data-dragging] .happy-tabs__tab:hover:not([data-active], [data-dragged])::after {
+    background: transparent;
 }
 
 .happy-tabs[data-dragging] .happy-tabs__tab-close {
     opacity: 0;
 }
 
-/* The close affordance intentionally overlays the trailing title ink. It
-   fades in with its own surface-tone mask, without changing the tab's width. */
 .happy-tabs__image-mark {
     display: block;
     width: 20px;
@@ -441,32 +456,33 @@
     object-fit: contain;
 }
 
-/* The lane is a sidebar row's trailing cell: the 18px square its spinner and
-   its hover control share (SIDEBAR_SLOT_CELL), held 3px past the tab's
-   content edge as the sidebar holds it past the row's, so a tab's cross and
-   spinner sit exactly where a row's do. */
+/* Overlaid, the lane is a sidebar row's 18px trailing cell standing over the
+   end of the title, so a tab is as wide as its title whatever it can show. */
 .happy-tabs[data-close-presentation="overlay"] .happy-tabs__tab-trailing {
-    position: relative;
+    position: absolute;
+    top: calc(50% - 9px);
+    right: 5px;
     width: 18px;
     height: 18px;
-    margin-right: -3px;
+    margin: 0;
     box-sizing: border-box;
+    pointer-events: none;
 }
 
-.happy-tabs[data-close-presentation="overlay"] .happy-tabs__tab:hover .happy-tabs__tab-trailing,
+/* The title fades out under the cell while the cell shows something. */
 .happy-tabs[data-close-presentation="overlay"]
-    .happy-tabs__tab[data-active]
-    .happy-tabs__tab-trailing,
-.happy-tabs[data-close-presentation="overlay"]
-    .happy-tabs__tab[data-close-revealed]
-    .happy-tabs__tab-trailing,
-.happy-tabs[data-close-presentation="overlay"] .happy-tabs__tab-trailing:focus-within,
-.happy-tabs[data-close-presentation="overlay"]
-    .happy-tabs__tab:focus-visible
-    .happy-tabs__tab-trailing,
-.happy-tabs[data-close-presentation="overlay"]
-    .happy-tabs__tab-trailing:has(.happy-tabs__tab-activity) {
-    opacity: 1;
+    .happy-tabs__tab:is(
+        :has(.happy-tabs__tab-activity),
+        :is(:hover, [data-close-revealed], :focus-visible, :has(:focus-visible)):has(
+            .happy-tabs__tab-close
+        )
+    )
+    .happy-tabs__tab-label {
+    mask-image: linear-gradient(
+        to left,
+        transparent 14px,
+        currentColor calc(14px + var(--happy-label-fade))
+    );
 }
 
 /* A sidebar row's control: the same ink, darkening only under the pointer.
@@ -495,10 +511,4 @@
 
 .happy-tabs[data-close-presentation="overlay"] .happy-tabs__tab-activity {
     inset: 0;
-}
-
-/* A pinned tab's mark: quiet, as the close cross is before it is reached for. */
-.happy-tabs__tab-pinned {
-    display: flex;
-    color: var(--text-secondary);
 }

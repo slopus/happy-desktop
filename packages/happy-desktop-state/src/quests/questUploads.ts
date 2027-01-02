@@ -9,6 +9,7 @@ import { UserError } from "../types.js";
 import { questWrite } from "./questEdits.js";
 import { questAttachmentRead } from "./questNodeRead.js";
 import type { QuestAttachment } from "./questNodeTypes.js";
+import { questMomentNow, questWriteLate, type QuestMoment } from "./questSameWrite.js";
 
 /** A file in a draft: on its way to the server, there, or not. */
 export interface QuestDraftFile {
@@ -64,6 +65,8 @@ export function questDraftFilesCreate(deps: {
 }): QuestDraftFiles {
     const sources = new Map<string, File>();
     const uploads = new Map<string, AbortController>();
+    /** When each was there. The server keeps one that nothing takes for a day, as it does a mutation ID. */
+    const readyAt = new Map<string, QuestMoment>();
     let held: readonly QuestDraftFile[] = QUEST_FILES_NONE;
     const set = (next: readonly QuestDraftFile[]): void => {
         held = next.length === 0 ? QUEST_FILES_NONE : next;
@@ -83,11 +86,13 @@ export function questDraftFilesCreate(deps: {
             size: file.size,
             file,
         };
+        /** How much of it the server held at most. */
+        let most = 0;
         void (async () => {
             happyCloudAttachmentValidate(attachment);
             // Chunks the server holds are not sent again, so a retry goes on from there.
             const answer = questAttachmentRead(
-                await questWrite(own.signal, () =>
+                await questWrite(own.signal, (moved) =>
                     happyCloudAttachmentByDigest(
                         deps.request,
                         (digest) =>
@@ -95,6 +100,11 @@ export function questDraftFilesCreate(deps: {
                         attachment,
                         own.signal,
                         (sent) => {
+                            // Every part gets all the tries, however many there are.
+                            if (sent > most) {
+                                most = sent;
+                                moved();
+                            }
                             if (!own.signal.aborted) stateSet(id, { kind: "uploading", sent });
                         },
                     ),
@@ -106,7 +116,9 @@ export function questDraftFilesCreate(deps: {
         })()
             .then(
                 (uploaded) => {
-                    if (!own.signal.aborted) stateSet(id, { kind: "ready", attachment: uploaded });
+                    if (own.signal.aborted) return;
+                    readyAt.set(id, questMomentNow());
+                    stateSet(id, { kind: "ready", attachment: uploaded });
                 },
                 (error: unknown) => {
                     if (!own.signal.aborted)
@@ -124,6 +136,7 @@ export function questDraftFilesCreate(deps: {
         uploads.get(file.id)?.abort();
         uploads.delete(file.id);
         sources.delete(file.id);
+        readyAt.delete(file.id);
         if (file.previewUrl !== undefined) URL.revokeObjectURL(file.previewUrl);
     };
 
@@ -172,7 +185,22 @@ export function questDraftFilesCreate(deps: {
             set(QUEST_FILES_NONE);
         },
         restore(files) {
-            if (files.length > 0) set([...files, ...held]);
+            if (files.length === 0) return;
+            // One from long ago may be gone. What the server still has of it does not go up again.
+            const old = files.filter(({ id }) => {
+                const at = readyAt.get(id);
+                return at !== undefined && questWriteLate(at);
+            });
+            set([
+                ...files.map(
+                    (file): QuestDraftFile =>
+                        old.includes(file)
+                            ? { ...file, state: { kind: "uploading", sent: 0 } }
+                            : file,
+                ),
+                ...held,
+            ]);
+            for (const { id } of old) upload(id);
         },
         [Symbol.dispose]() {
             for (const file of held) release(file);

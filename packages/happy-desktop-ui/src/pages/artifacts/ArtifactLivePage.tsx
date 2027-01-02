@@ -9,6 +9,7 @@ import {
 } from "../../BrowserPanel";
 import { EmptyState } from "../../EmptyState";
 import type { PageCapture } from "../../pageCapture";
+import { PageGuestOver, usePageGuest, type PageGuestRetention } from "../../pageGuest";
 
 /**
  * What the viewer hands the host's browser for a live artifact's page. Where
@@ -22,6 +23,7 @@ export type ArtifactLivePageContentProps = Pick<
     | "browserLocationChanged"
     | "browserTitleChanged"
     | "browserFailed"
+    | "guest"
 >;
 
 /**
@@ -46,6 +48,8 @@ export interface ArtifactLivePageProps {
     renderContent?: ArtifactLiveRenderer;
     /** The host can take screenshots and recordings of the page; `undefined` once it cannot. */
     captureReady?: (capture: PageCapture | undefined) => void;
+    /** Told of the box the page is drawn in over the layout; see `PageGuestRetention`. */
+    guestFrameReady?: PageGuestRetention["frameReady"];
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
@@ -78,6 +82,7 @@ export function ArtifactLivePage(props: ArtifactLivePageProps) {
                     key={`${live.networkId}\n${live.url}`}
                     live={live}
                     renderContent={props.renderContent}
+                    {...(props.guestFrameReady ? { guestFrameReady: props.guestFrameReady } : {})}
                     {...(props.captureReady ? { captureReady: props.captureReady } : {})}
                 />
             ) : (
@@ -110,14 +115,17 @@ function ArtifactLiveGuest(props: {
     live: HappyAgentArtifactLive;
     renderContent: ArtifactLiveRenderer;
     captureReady?: (capture: PageCapture | undefined) => void;
+    guestFrameReady?: PageGuestRetention["frameReady"];
 }) {
     const [failure, failureSet] = useState<BrowserFailure | undefined>(undefined);
     const [controller, controllerSet] = useState<BrowserController | undefined>(undefined);
+    const { guest, frame } = usePageGuest(props.guestFrameReady);
     const page = failure ? browserFailureDescribe(failure) : undefined;
     return (
         <>
             {props.renderContent(props.artifactId, props.live, {
                 source: props.live.url,
+                ...(guest ? { guest } : {}),
                 browserControllerReady: (next) => {
                     controllerSet(next);
                     props.captureReady?.(next?.browserCapture);
@@ -135,35 +143,39 @@ function ArtifactLiveGuest(props: {
                 browserFailed: (next) => failureSet(next),
             })}
             {page ? (
-                <div
-                    className="happy-agent-artifact-live__error"
-                    data-happy-desktop-ui="happy-agent-artifact-live-error"
-                    role="alert"
-                >
-                    <EmptyState
-                        {...(controller
-                            ? {
-                                  action: {
-                                      label: t().common.action.tryAgain,
-                                      onClick: () =>
-                                          controller.browserLoad(failure?.url ?? props.live.url),
-                                  },
-                              }
-                            : {})}
-                        description={page.description}
-                        icon={page.icon}
-                        size="inline"
-                        title={page.title}
-                    />
-                    {page.code ? (
-                        <p
-                            className="happy-agent-artifact-live__error-code"
-                            data-happy-desktop-ui="happy-agent-artifact-live-error-code"
-                        >
-                            {page.code}
-                        </p>
-                    ) : null}
-                </div>
+                <PageGuestOver frame={frame}>
+                    <div
+                        className="happy-agent-artifact-live__error"
+                        data-happy-desktop-ui="happy-agent-artifact-live-error"
+                        role="alert"
+                    >
+                        <EmptyState
+                            {...(controller
+                                ? {
+                                      action: {
+                                          label: t().common.action.tryAgain,
+                                          onClick: () =>
+                                              controller.browserLoad(
+                                                  failure?.url ?? props.live.url,
+                                              ),
+                                      },
+                                  }
+                                : {})}
+                            description={page.description}
+                            icon={page.icon}
+                            size="inline"
+                            title={page.title}
+                        />
+                        {page.code ? (
+                            <p
+                                className="happy-agent-artifact-live__error-code"
+                                data-happy-desktop-ui="happy-agent-artifact-live-error-code"
+                            >
+                                {page.code}
+                            </p>
+                        ) : null}
+                    </div>
+                </PageGuestOver>
             ) : null}
         </>
     );

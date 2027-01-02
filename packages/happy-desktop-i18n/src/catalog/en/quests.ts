@@ -34,6 +34,8 @@ export default source({
         offline:
             "Not connected. This is what was last read, and your changes are sent once you're back.",
         changeUndone: "“{title}” was changed back. {reason}",
+        changeUnconfirmed:
+            "The change to “{title}” could not be confirmed. The server did not answer, so it may already be saved.",
         moved: "{title} moved to place {position} of {count}",
         reorderHint: "Alt with the up and down arrows moves a row",
     },
@@ -180,6 +182,77 @@ export default source({
         hide: "Hide breakdown",
         unreadable: "Spending could not be read.",
     },
+    /** Which agents may name a quest, a mission or a task in the tokens they show outside services. */
+    grants: {
+        title: "Can prove this to outside services",
+        note: select("kind", {
+            quest: "The quest's own agent and all below it always can. So can agents that may prove something in the quest.",
+            mission:
+                "The quest's own agent always can. So can agents that may prove one of this mission's tasks.",
+            task: "The quest's own agent always can.",
+        }),
+        unreadable: "Who can prove it could not be read.",
+        give: "Let an agent prove it",
+        agents: "Agents in this quest",
+        find: "Find an agent",
+        noAgents: "No other agent is in this quest. An agent task has to join it first.",
+        subtask: "Subtask",
+        ask: select("kind", {
+            quest: "Let this agent prove the quest?",
+            mission: "Let this agent prove the mission?",
+            task: "Let this agent prove the task?",
+        }),
+        agent: "Agent",
+        kind: select("kind", { quest: "Quest", mission: "Mission", task: "Task" }),
+        warning:
+            "Outside services that trust this quest, mission or mission task will then trust this agent and everything below it. For a mission or mission task, that includes what is above it: its quest, and a mission task's mission. Trusting a quest trusts everyone who may write in it, through its agent.",
+        reason: "Reason (optional)",
+        allow: "Allow",
+        notNamed: "No longer available",
+        changed:
+            "Something here changed while this was open. Look at the names again before you allow it.",
+        stopped: select("why", {
+            archived: "This is archived, so no agent can be allowed to prove it.",
+            gone: "This agent left the quest, was archived, or is no longer yours to see. Choose another one.",
+            given: "This agent is allowed already.",
+        }),
+        takeBack: "Take back",
+        takeBackFrom: "Take back from {name}",
+        tokens: "Tokens it already has stay valid for up to five minutes. Access an outside service has already given in exchange lasts as long as that service allows.",
+        hiddenAsk:
+            "To take back a grant of an agent you can't see, ask this quest's agent. It ends every grant of that quest, mission or mission task at once.",
+        by: "Allowed by {name}",
+        changing: select("kind", { give: "Being allowed", take: "Being taken back" }),
+        refused: select("kind", {
+            give: "Not allowed. {reason}",
+            take: "Not taken back. {reason}",
+        }),
+        unconfirmed: select("kind", {
+            give: "Could not be confirmed. The server did not answer, so the agent may already be allowed.",
+            take: "Could not be confirmed. The server did not answer, so it may already be taken back.",
+        }),
+        hidden: plural({
+            one: "{count} agent you can't see",
+            other: "{count} for agents you can't see",
+        }),
+        showAll: "Show all {count}",
+        showFewer: "Show fewer",
+        rule: "Copy for a trust rule",
+        ruleAbout:
+            "An outside service compares this with the subject of the agent's token. Copy it exactly.",
+        recommended: "Recommended",
+        alone: select("kind", {
+            quest: "This quest",
+            mission: "This mission alone",
+            task: "This task alone",
+        }),
+        whole: select("kind", {
+            mission: "This mission with its quest",
+            task: "This task with its mission and quest",
+        }),
+        moves: "It changes if the task moves to another mission. Agents allowed to prove the task then lose that.",
+        copy: "Copy {text}",
+    },
     feed: {
         placeholder: "Post an update",
         post: "Post",
@@ -216,6 +289,17 @@ export default source({
         changed: "{label}: {from} → {to}",
         set: "{label}: {to}",
         cleared: "{label} cleared",
+        grantGiven: "can now prove this to outside services",
+        grantEnded: "can no longer prove this to outside services",
+        grantTakenBackBy: "Taken back by {name}",
+        grantCause: select("cause", {
+            left: "It is no longer in the quest.",
+            archived: "It ended when the agent, or what it could prove, was archived.",
+            moved: "It ended when the task moved to another mission.",
+            owner_changed: "It ended because whoever allowed it no longer owns the quest.",
+        }),
+        grantReason: "Reason: {reason}",
+        grantReasonThen: "It had been allowed for: {reason}",
     },
     artifacts: {
         empty: "No artifacts yet",
@@ -349,6 +433,8 @@ export default source({
         artifactGone: "An artifact in it is no longer yours to see.",
         unconfirmed:
             "Could not be confirmed. The server did not answer, so it may already be posted.",
+        changeUnconfirmed:
+            "Could not be confirmed. The server did not answer, so the change may already be saved.",
         updateBehind: "It is posted after your earlier update.",
         updateOvertaken:
             "You have changed the same field since, and it would put the older value back.",

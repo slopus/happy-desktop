@@ -148,7 +148,6 @@ const publicValues: HappyAgentCustomProviderValues = {
     ...values,
     baseUrl: "https://llm.example.com/v1",
     tunnelRoute: null,
-    keySaved: true,
 };
 
 /** A new provider with nothing filled in but where its server is. */
@@ -431,6 +430,7 @@ export function HappyCloudTunnelProvidersFlowPage() {
                 detail="editing one at a public address; choosing the tunnel says its key goes"
                 endpointModels={listed}
                 number="20"
+                keySaved
                 screen="20-edit-public"
                 values={publicValues}
             />
@@ -483,6 +483,13 @@ export function HappyCloudTunnelProvidersFlowPage() {
                 scope="team"
                 screen="24-id-taken"
                 values={{ ...publicValues, providerId: "home-ollama" }}
+            />
+            <Screen
+                detail="an endpoint a policy may keep the reader, though not their agents, from using"
+                number="25"
+                screen="25-policy"
+                tunnelEndpoints={endpointsWith("s1", { use: false })}
+                values={blank}
             />
         </ComponentPage>
     );

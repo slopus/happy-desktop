@@ -400,14 +400,6 @@
     position: relative;
 }
 
-/* The rule runs across the pane; the banner above it stands on the column. */
-.happy-agent-artifact-viewer__older {
-    display: flex;
-    flex: 0 0 auto;
-    padding: 12px var(--happy-content-inline);
-    border-bottom: 1px solid var(--divider);
-}
-
 /* Why a diff the reader asked for is not drawn, above the document shown instead. */
 .happy-agent-artifact-viewer__note {
     display: flex;

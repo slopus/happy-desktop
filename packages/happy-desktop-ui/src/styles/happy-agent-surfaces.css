@@ -158,21 +158,10 @@
     font-synthesis: none;
 }
 
-/* The picture stays put behind the column while it scrolls. */
 .happy-agent-todo-surface__scroll {
     flex: 1 1 auto;
     min-height: 0;
     width: 100%;
-    background-color: var(--surface);
-    background-image: var(--happy-todo-backdrop-source);
-    background-position: center;
-    background-size: cover;
-}
-
-/* On the chat wallpaper (chat-wallpaper.css) the page draws it, still, and the
-   cards scroll over it. */
-.happy-agent-todo-surface[data-backdrop="wallpaper"] .happy-agent-todo-surface__scroll {
-    background: none;
 }
 
 .happy-agent-todo-surface__scroll-viewport {
@@ -199,13 +188,6 @@
     padding: 24px var(--happy-agent-surface-column-inset) 48px;
 }
 
-/* Everything in the column is a card, so it reads over any part of the picture. */
-.happy-agent-todo-surface__empty {
-    border-radius: var(--happy-radius-md);
-    background: var(--surface);
-    box-shadow: 0 1px 3px var(--shadow-color);
-}
-
 .happy-agent-todo-surface__empty {
     margin: 0;
     padding: 10px 16px;
@@ -214,12 +196,11 @@
     line-height: 20px;
 }
 
-/* The add field is a card of its own, the same surface as the todos below it. */
+/* The add field is the one box in the column; the todos under it are plain rows. */
 .happy-agent-todo-surface__add .happy-text-field__control {
-    border-color: transparent;
+    border-color: var(--divider);
     border-radius: var(--happy-radius-md);
     background: var(--surface);
-    box-shadow: 0 1px 3px var(--shadow-color);
 }
 
 /* The rows, then the completed section below them. */
@@ -244,7 +225,6 @@
     border: 0;
     border-radius: var(--happy-radius-pill);
     background: var(--surface);
-    box-shadow: 0 1px 3px var(--shadow-color);
     color: var(--text-secondary);
     font: inherit;
     font-size: 13px;
@@ -275,12 +255,11 @@
     padding: 0 6px 0 12px;
     border-radius: var(--happy-radius-md);
     background: var(--surface);
-    box-shadow: 0 1px 3px var(--shadow-color);
 }
 
 .happy-agent-todo-row:hover,
 .happy-agent-todo-row:focus-within {
-    background: var(--surface-high);
+    background: var(--surface-pressed);
 }
 
 .happy-agent-todo-row__check {

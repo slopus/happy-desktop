@@ -485,6 +485,7 @@ export default translation<"ko", typeof en>()({
             "{vendor} API를 지원하는 프록시나 게이트웨이예요. {vendor}에 직접 연결하려면 비워 두세요.",
         endpoint: "엔드포인트",
         token: "토큰",
+        keyAgain: "다른 서버예요. 이 서버에서 사용하려면 키를 다시 입력하세요.",
         sendsHeaders: "{names}을(를) 보내요. 값은 숨겨져요.",
         replaceHeaders: "헤더 바꾸기",
         supportsImages: "이미지 지원",
@@ -622,7 +623,7 @@ export default translation<"ko", typeof en>()({
         personalOnly: "개인용이라 팀 제공업체에서 사용할 수 없어요.",
         teamOnlyNote:
             "팀 제공업체에는 팀 엔드포인트가 필요해요. 실수로 자기 컴퓨터를 공유하지 않도록 개인용은 선택할 수 없어요.",
-        cannotUse: "사용할 수 없어요.",
+        testRefusable: "정책에 따라 직접 하는 테스트가 거부될 수 있어요. 그래도 선택할 수 있어요.",
         noTunnelsAdd:
             "터널은 네트워크 안에서 실행되며 이 서버에 연결하는 작은 프로그램 happy-tunnel이에요. 모델 서버가 있는 머신이나 그 서버에 접근할 수 있는 머신에 추가하세요.",
         noTunnelsAsk:

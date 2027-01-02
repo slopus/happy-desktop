@@ -509,6 +509,8 @@ export default translation<"de", typeof en>()({
             "Ein Proxy oder Gateway, der die API von {vendor} spricht. Leer lassen, um {vendor} direkt zu nutzen.",
         endpoint: "Endpunkt",
         token: "Token",
+        keyAgain:
+            "Das ist ein anderer Server. Gib den Schlüssel erneut ein, um ihn dort zu verwenden.",
         sendsHeaders: "Sendet {names}; Werte verborgen.",
         replaceHeaders: "Header ersetzen",
         supportsImages: "Unterstützt Bilder",
@@ -647,7 +649,8 @@ export default translation<"de", typeof en>()({
         personalOnly: "Persönlich, daher für einen Team-Anbieter nicht nutzbar.",
         teamOnlyNote:
             "Ein Team-Anbieter braucht einen Team-Endpunkt. Persönliche sind nicht wählbar, damit niemand versehentlich den eigenen Computer teilt.",
-        cannotUse: "Du kannst ihn nicht nutzen.",
+        testRefusable:
+            "Eine Richtlinie kann deine eigenen Tests ablehnen. Auswählen kannst du ihn trotzdem.",
         noTunnelsAdd:
             "Ein Tunnel ist ein kleines Programm, happy-tunnel, das in deinem Netzwerk läuft und es mit diesem Server verbindet. Füge einen auf dem Computer mit dem Modellserver hinzu oder auf einem, der ihn erreicht.",
         noTunnelsAsk:

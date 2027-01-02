@@ -133,6 +133,40 @@ const environmentPublicInputSchema = Type.Object({
     variables: Type.Optional(Type.Array(secretEnvironmentVariableNameSchema, { maxItems: 256 })),
 });
 
+/** Printable ASCII without spaces. */
+const oidcAudienceSchema = Type.String({
+    maxLength: 256,
+    minLength: 1,
+    pattern: "^[\\x21-\\x7E]+$",
+});
+
+/**
+ * The only audiences an OIDC identity's tokens are made for, compared as whole
+ * strings. An empty list allows any audience.
+ */
+export const clusterOidcPublicSchema = Type.Object({
+    audiences: Type.Array(oidcAudienceSchema, { maxItems: 32 }),
+});
+export type ClusterOidcPublic = Static<typeof clusterOidcPublicSchema>;
+
+/** An OIDC identity's settings as sent; without `audiences` any audience is allowed. */
+export const clusterOidcPublicInputSchema = Type.Object(
+    { audiences: Type.Optional(Type.Array(oidcAudienceSchema, { maxItems: 32 })) },
+    { additionalProperties: false },
+);
+export type ClusterOidcPublicInput = Static<typeof clusterOidcPublicInputSchema>;
+
+/** What an outside service is told to trust, as the cluster signs it now. */
+export const clusterOidcIdentitySchema = Type.Object({
+    /** Empty for any audience. */
+    audiences: Type.Array(Type.String()),
+    /** `null` while the server cannot issue tokens. */
+    issuer: Nullable(Type.String()),
+    subject: Type.String(),
+    tokenSeconds: Type.Integer({ minimum: 1 }),
+});
+export type ClusterOidcIdentity = Static<typeof clusterOidcIdentitySchema>;
+
 export const clusterSecretUseSchema = Type.Union([
     Type.Literal("egress"),
     /** A tunnel endpoint that custom model providers may go through. */
@@ -141,6 +175,8 @@ export const clusterSecretUseSchema = Type.Union([
     Type.Literal("ssh"),
     Type.Literal("mcp"),
     Type.Literal("environment"),
+    /** Agents get its tokens with `get_oidc_token`. */
+    Type.Literal("oidc"),
 ]);
 export type ClusterSecretUse = Static<typeof clusterSecretUseSchema>;
 
@@ -153,11 +189,14 @@ const environmentUsesSchema = Type.Array(
     Type.Union([Type.Literal("environment"), Type.Literal("mcp")]),
 );
 
+const oidcUsesSchema = Type.Array(Type.Literal("oidc"));
+
 export const clusterSecretTypeSchema = Type.Union([
     Type.Literal("endpoint"),
     Type.Literal("ssh_key"),
     Type.Literal("git_credential"),
     Type.Literal("environment"),
+    Type.Literal("oidc"),
 ]);
 export type ClusterSecretType = Static<typeof clusterSecretTypeSchema>;
 
@@ -295,6 +334,14 @@ export const clusterSecretSchema = Type.Union([
         type: Type.Literal("environment"),
         uses: environmentUsesSchema,
     }),
+    /** Listed only when asked for with `include: "oidc"`. It stores no value. */
+    Type.Object({
+        ...clusterSecretFields,
+        oidc: clusterOidcIdentitySchema,
+        public: clusterOidcPublicSchema,
+        type: Type.Literal("oidc"),
+        uses: oidcUsesSchema,
+    }),
 ]);
 export type ClusterSecret = Static<typeof clusterSecretSchema>;
 
@@ -403,6 +450,16 @@ export const createClusterSecretRequestSchema = Type.Union([
         },
         { additionalProperties: false },
     ),
+    /** An identity has no material: the cluster signs a token each time an agent asks for one. */
+    Type.Object(
+        {
+            ...createFields,
+            public: Type.Optional(clusterOidcPublicInputSchema),
+            type: Type.Literal("oidc"),
+            uses: Type.Optional(oidcUsesSchema),
+        },
+        { additionalProperties: false },
+    ),
 ]);
 export type CreateClusterSecretRequest = Static<typeof createClusterSecretRequestSchema>;
 
@@ -419,6 +476,7 @@ export const clusterSecretPublicInputSchema = Type.Union([
         ]),
     }),
     environmentPublicInputSchema,
+    clusterOidcPublicInputSchema,
 ]);
 export type ClusterSecretPublicInput = Static<typeof clusterSecretPublicInputSchema>;
 
@@ -495,6 +553,8 @@ export const clusterSecretListQuerySchema = Type.Object(
     {
         /** The previous page's opaque `nextCursor`. */
         cursor: Type.Optional(Type.String({ minLength: 1 })),
+        /** Lists OIDC identities too. Only for servers with `capabilities.oidcSecrets`. */
+        include: Type.Optional(Type.Literal("oidc")),
         limit: Type.Optional(Type.Integer({ maximum: 100, minimum: 1 })),
     },
     { additionalProperties: false },

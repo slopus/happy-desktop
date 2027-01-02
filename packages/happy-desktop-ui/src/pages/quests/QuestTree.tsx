@@ -797,9 +797,12 @@ function QuestTreeList(props: {
             // Clear of the lanes' names, which stay over the top of the rows.
             const top = index * QUEST_ROW_PITCH;
             const bottom = headHeight + top + QUEST_ROW_HEIGHT;
+            // And of what is said over their foot.
+            const fit =
+                port.clientHeight -
+                (Number.parseFloat(getComputedStyle(port).scrollPaddingBottom) || 0);
             if (top < port.scrollTop) port.scrollTop = top;
-            else if (bottom > port.scrollTop + port.clientHeight)
-                port.scrollTop = bottom - port.clientHeight;
+            else if (bottom > port.scrollTop + fit) port.scrollTop = bottom - fit;
         }
         if (element) {
             element.focus({ preventScroll: true });

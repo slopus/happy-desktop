@@ -10,7 +10,7 @@ const SILENCE_MS = 15_000;
 const DOUBLED_MOST = 2;
 /** How long one may have been silent when the connection is made anew, and still be waited for. */
 const RECONNECT_SILENCE_MS = 1_000;
-/** The slowest a file is expected to go up: how much of it was sent is not told. */
+/** How fast a file is expected to go up at first: how much of it was sent is not told. */
 const UPLOAD_BYTES_PER_MS = 64;
 
 /** Nothing came back in time, so nobody can say whether the server did what it was asked. */
@@ -62,9 +62,12 @@ export function questRequestCreate(deps: {
     const once: HappyCloudRequest = async (method, path, body, headers, signal, progress) => {
         signal?.throwIfAborted();
         if (disposed) throw new DOMException("The connection was let go of.", "AbortError");
-        const key = `${method} ${path}`;
-        const times = unanswered.get(key) ?? 0;
         const upload = body instanceof Blob;
+        // The parts of a file go to one address, as does what is asked of it between them. How
+        // slow they go is the line's, so what one part needed the next ones get from the start.
+        const part = upload && body.size > 0;
+        const key = `${method} ${path}${part ? " part" : ""}`;
+        const times = unanswered.get(key) ?? 0;
         const limit =
             (SILENCE_MS + (upload ? body.size / UPLOAD_BYTES_PER_MS : 0)) *
             2 ** Math.min(times, DOUBLED_MOST);
@@ -109,14 +112,14 @@ export function questRequestCreate(deps: {
                 ),
                 stopped,
             ]);
-            unanswered.delete(key);
+            if (!part) unanswered.delete(key);
             // The answer began and broke off: the write is done, but nobody knows what came of it.
             if (answer === undefined && method !== "GET")
                 throw new UserError(happyAgentNetworkFailed(), "offline");
             return answer;
         } catch (error) {
             // Refused is answered too.
-            if (!own.signal.aborted && !signal?.aborted) unanswered.delete(key);
+            if (!part && !own.signal.aborted && !signal?.aborted) unanswered.delete(key);
             throw error;
         } finally {
             clearTimeout(timer);

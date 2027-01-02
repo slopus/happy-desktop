@@ -1,6 +1,7 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Button } from "./Button";
 import { escapeLayerRegister } from "./escapeLayers";
+import { LinkDraftField } from "./LinkDraftField";
 import {
     quoteOverlayPlace,
     type QuoteAnchor,
@@ -30,7 +31,7 @@ export type QuoteReplyPopoverProps = {
     /** Told the reply field, so its owner can hand the caret back to it. */
     fieldRef?: (field: HTMLTextAreaElement | null) => void;
     "data-testid"?: string;
-    /** Called with the reply as typed; empty keeps the quote without one. */
+    /** Called with the reply's Markdown; empty keeps the quote without one. */
     onSubmit: (comment: string) => void;
     /** Closed without a change, by Escape or Cancel. */
     onCancel: () => void;
@@ -56,21 +57,12 @@ export type QuoteReplyPopoverProps = {
  */
 export function QuoteReplyPopover(props: QuoteReplyPopoverProps) {
     const initial = props.initialComment ?? "";
-    const field = useRef<HTMLTextAreaElement | null>(null);
+    /** The reply as Markdown, where the field shows each link to this server as a chip. */
+    const [reply, setReply] = useState(initial);
     const placed = useRef<{ anchor: QuoteAnchor; side: QuoteOverlaySide } | undefined>(undefined);
     const dirty = useRef(false);
-    const submit = () => props.onSubmit(field.current?.value ?? initial);
+    const submit = () => props.onSubmit(reply);
 
-    // The field takes the caret once, when it appears. A ref callback runs
-    // again whenever its owner re-renders, and a transcript streaming under an
-    // open editor must not take the caret back to the end of the reply.
-    const fieldRef = (textarea: HTMLTextAreaElement | null) => {
-        props.fieldRef?.(textarea);
-        if (!textarea || field.current === textarea) return;
-        field.current = textarea;
-        textarea.focus();
-        textarea.setSelectionRange(textarea.value.length, textarea.value.length);
-    };
     // Placed beside its anchor, choosing a side once per anchor and keeping
     // it as the editor grows; closed by Escape and a press elsewhere.
     const rootRef = (node: HTMLDivElement | null) => {
@@ -141,12 +133,14 @@ export function QuoteReplyPopover(props: QuoteReplyPopoverProps) {
                     </div>
                 ) : null}
                 <div className="happy-quote-reply__field" data-happy-desktop-ui="quote-reply-field">
-                    <textarea
-                        aria-label={t().conversation.quoteReply.reply}
-                        className="happy-quote-reply__textarea"
-                        defaultValue={initial}
-                        onInput={(event) => {
-                            const changed = event.currentTarget.value !== initial;
+                    <LinkDraftField
+                        autoFocus
+                        className="happy-quote-reply__text"
+                        fieldRef={props.fieldRef}
+                        label={t().conversation.quoteReply.reply}
+                        onChange={(markdown) => {
+                            setReply(markdown);
+                            const changed = markdown !== initial;
                             if (changed !== dirty.current) {
                                 dirty.current = changed;
                                 props.onDirtyChange?.(changed);
@@ -163,8 +157,7 @@ export function QuoteReplyPopover(props: QuoteReplyPopoverProps) {
                             submit();
                         }}
                         placeholder={t().conversation.quoteReply.placeholder}
-                        ref={fieldRef}
-                        rows={1}
+                        value={reply}
                     />
                     {props.mode === "add" ? (
                         <Button onClick={submit} size="small" variant="primary">

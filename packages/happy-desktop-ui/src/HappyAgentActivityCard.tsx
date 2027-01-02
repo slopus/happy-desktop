@@ -153,7 +153,8 @@ export interface HappyAgentActivityCardProps extends HappyAgentActivityCondition
     /**
      * Whether the header names the agent with its face, name and place:
      * `hidden` where the surface already says whose work it is, such as an
-     * automaton's canvas, leaving the status pill in a slim row.
+     * automaton's canvas. Without a `caption` there is then no header, and the
+     * status pill stands in the footer.
      */
     author?: "shown" | "hidden";
     /** With the author hidden, a small muted line before the pill, such as a subtask's name. */
@@ -200,6 +201,16 @@ export function HappyAgentActivityCard(props: HappyAgentActivityCardProps) {
             </span>
         </>
     );
+    // A header holding nothing but the pill would be an empty row over the
+    // agent's own first line, which is its document's to lay out.
+    const headed = props.author !== "hidden" || Boolean(props.caption);
+    const pill = (
+        <HappyAgentActivityStatusPill
+            outcome={props.outcome}
+            state={props.state}
+            status={props.status}
+        />
+    );
     return (
         <article
             aria-label={props.title}
@@ -209,33 +220,31 @@ export function HappyAgentActivityCard(props: HappyAgentActivityCardProps) {
             data-testid={props["data-testid"]}
             style={props.style}
         >
-            <header
-                className="happy-agent-activity-card__header"
-                data-author={props.author === "hidden" ? "hidden" : undefined}
-            >
-                {props.author === "hidden" ? (
-                    <span className="happy-agent-activity-card__caption">{props.caption}</span>
-                ) : props.onAgentOpen ? (
-                    <button
-                        aria-label={t().conversation.activityCard.openNamed({
-                            name: props.agent.name,
-                        })}
-                        className="happy-agent-activity-card__agent"
-                        data-happy-desktop-ui="happy-agent-activity-card-agent"
-                        onClick={props.onAgentOpen}
-                        type="button"
-                    >
-                        {who}
-                    </button>
-                ) : (
-                    <span className="happy-agent-activity-card__agent">{who}</span>
-                )}
-                <HappyAgentActivityStatusPill
-                    outcome={props.outcome}
-                    state={props.state}
-                    status={props.status}
-                />
-            </header>
+            {headed ? (
+                <header
+                    className="happy-agent-activity-card__header"
+                    data-author={props.author === "hidden" ? "hidden" : undefined}
+                >
+                    {props.author === "hidden" ? (
+                        <span className="happy-agent-activity-card__caption">{props.caption}</span>
+                    ) : props.onAgentOpen ? (
+                        <button
+                            aria-label={t().conversation.activityCard.openNamed({
+                                name: props.agent.name,
+                            })}
+                            className="happy-agent-activity-card__agent"
+                            data-happy-desktop-ui="happy-agent-activity-card-agent"
+                            onClick={props.onAgentOpen}
+                            type="button"
+                        >
+                            {who}
+                        </button>
+                    ) : (
+                        <span className="happy-agent-activity-card__agent">{who}</span>
+                    )}
+                    {pill}
+                </header>
+            ) : null}
             <div
                 className="happy-agent-activity-card__body"
                 data-happy-desktop-ui="happy-agent-activity-card-body"
@@ -250,7 +259,10 @@ export function HappyAgentActivityCard(props: HappyAgentActivityCardProps) {
                 />
             </div>
             <footer className="happy-agent-activity-card__footer">
-                {happyAgentActivityUpdatedText(props.updatedAt, props.now)}
+                <span className="happy-agent-activity-card__updated">
+                    {happyAgentActivityUpdatedText(props.updatedAt, props.now)}
+                </span>
+                {headed ? null : pill}
             </footer>
         </article>
     );

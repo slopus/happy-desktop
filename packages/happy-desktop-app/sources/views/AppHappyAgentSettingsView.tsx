@@ -820,8 +820,6 @@ export interface AppHappyAgentSettingsViewProps {
     pluginId?: string;
     /** The installation of it whose setup the address asks for. */
     pluginInstallationId?: string;
-    /** Opens one Happy Cloud computer's system monitor inside Settings › Compute. */
-    onComputerMonitorOpen?(computerId: string): void;
     /** The computer whose system monitor is open inside Compute, when the address names one. */
     computerMonitorId?: string;
     /** Opens an agent's conversation, as a sandbox links to the agent it was made for. */
@@ -2383,6 +2381,12 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         {...(policiesShown ? { policiesStore: policiesShown } : {})}
                         onExternalLinkOpen={props.externalLinkOpen ?? openExternalLink}
                         onPluginOpen={(pluginId) => props.onPluginOpen?.(pluginId)}
+                        {...(categories.some((category) => category.id === "tunnels")
+                            ? { onTunnelsOpen: () => props.onCategorySelect("tunnels") }
+                            : {})}
+                        {...(categories.some((category) => category.id === "secrets")
+                            ? { onSecretsOpen: () => props.onCategorySelect("secrets") }
+                            : {})}
                         {...(pluginOpen === undefined ? {} : { pluginId: pluginOpen })}
                         {...(props.pluginInstallationId === undefined
                             ? {}
@@ -2456,8 +2460,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                 ) : computeShown ? (
                     <AppComputeSettings
                         policies={policies}
-                        {...(props.onComputerMonitorOpen && host?.session?.computerMonitor
-                            ? { onMachineMonitorOpen: props.onComputerMonitorOpen }
+                        {...(host?.session?.computerMonitor
+                            ? { machineMonitor: host.session.computerMonitor }
                             : {})}
                         {...(sandboxesShown
                             ? {
@@ -4451,6 +4455,7 @@ function customProviderDialogValues(
         ...(editor.test ? { test: editor.test } : {}),
         ...(definition
             ? {
+                  keySaved: definition.keySaved,
                   values: {
                       providerId: definition.providerId,
                       name: definition.name,
@@ -4460,7 +4465,6 @@ function customProviderDialogValues(
                           path: definition.tunnelRoute.path,
                           unavailable: definition.tunnelRoute.status === "unavailable",
                       },
-                      keySaved: definition.keySaved,
                       protocol: definition.protocol,
                       promptCacheKey: definition.promptCacheKey,
                       supportsImages: definition.supportsImages,

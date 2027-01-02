@@ -17,6 +17,15 @@ export default translation<"de", typeof en>()({
         diagnosticDetails: "Diagnosedetails",
         notResponding: "Der lokale Happy Agent antwortet nicht.",
     },
+    agentSettings: {
+        hostInvalid: "„{host}“ ist kein Hostname. Schreibe ihn wie example.com oder *.example.com.",
+        hostsTooMany: "Es können höchstens {count} Hosts erlaubt werden.",
+        nameNeeded: "Ein Name ist nötig.",
+        textTooLong: "Der Text ist zu lang zum Speichern. Kürze ihn.",
+        changedMeanwhile:
+            "Jemand anderes hat das geändert, während du es bearbeitet hast. Dein Text ist noch da; erneutes Speichern ersetzt die andere Fassung.",
+        notRenamed: "Der Name konnte nicht geändert werden. Versuche es noch einmal.",
+    },
     agentUpdate: {
         cameBackLate:
             "Happy Agent ist nicht innerhalb einer Minute nach dem Beenden zurückgekommen.",
@@ -247,6 +256,8 @@ export default translation<"de", typeof en>()({
             service: "Jemand hat einen Dienst mit dir geteilt",
             surface: "Jemand hat etwas mit dir geteilt",
             vault: "Jemand hat einen Tresor mit dir geteilt",
+            computer: "Jemand hat einen Computer mit dir geteilt",
+            repository: "Jemand hat ein Repository mit dir geteilt",
             user: "Jemand hat ein Profil mit dir geteilt",
             channel: "Jemand hat einen Kanal mit dir geteilt",
             file: "Jemand hat eine Datei mit dir geteilt",
@@ -281,6 +292,8 @@ export default translation<"de", typeof en>()({
             vault: "ein Tresor",
             user: "ein Profil",
             channel: "ein Kanal",
+            computer: "ein Computer",
+            repository: "ein Repository",
             file: "eine Datei",
             settings: "eine Einstellungsseite",
             message: "eine Nachricht",
@@ -711,8 +724,6 @@ export default translation<"de", typeof en>()({
         cannotChooseFolder: "Dieses Fenster kann keinen Ordner auswählen.",
         folderPickerFailed: "Die Ordnerauswahl konnte nicht geöffnet werden. Versuche es erneut.",
         githubRepoFormat: "Gib ein GitHub-Repository als owner/repository oder als GitHub-URL ein.",
-        botNeedsName: "Ein Bot braucht einen Namen.",
-        instructionsTooLong: "Anweisungen dürfen höchstens 32 KB lang sein.",
         dockerImageEmpty: "Gib das Docker-Image an, in dem es laufen soll.",
         dockerImageSpaces: "Ein Docker-Image-Name darf keine Leerzeichen enthalten.",
     },

@@ -10,7 +10,8 @@ export type HappyAgentClusterSecretType =
     | "ssh_key"
     | "git_credential"
     | "environment"
-    | "totp";
+    | "totp"
+    | "oidc";
 /** Who a person may create a secret for: the team, or only themselves. */
 export type HappyAgentClusterSecretOwner = "me" | "team";
 /**
@@ -26,7 +27,8 @@ export type HappyAgentClusterSecretUse =
     | "ssh"
     | "mcp"
     | "environment"
-    | "otp";
+    | "otp"
+    | "oidc";
 export type HappyAgentClusterGitOperation = "read" | "write";
 export type HappyAgentClusterGitMethod = "ssh_key" | "password" | "token";
 /** How a 2FA secret's codes are made. */
@@ -42,6 +44,20 @@ export interface HappyAgentClusterTotpPublic {
     readonly digits: HappyAgentClusterTotpDigits;
     /** Seconds each code lasts. */
     readonly period: number;
+}
+
+/** The only audiences an OIDC identity's tokens are made for; none listed allows any. */
+export interface HappyAgentClusterOidcPublic {
+    readonly audiences: string[];
+}
+
+/** What an outside service is told to trust to accept an identity's tokens. */
+export interface HappyAgentClusterOidcTrust {
+    /** `null` while the server can issue no tokens. */
+    readonly issuer: string | null;
+    readonly subject: string;
+    /** Empty for any audience. */
+    readonly audiences: readonly string[];
 }
 
 /** A secret's metadata by type, as the cluster publishes it. */
@@ -106,7 +122,12 @@ export type HappyAgentClusterSecretDetails =
           };
       }
     | { readonly type: "environment"; readonly public: { readonly variables: readonly string[] } }
-    | { readonly type: "totp"; readonly public: HappyAgentClusterTotpPublic };
+    | { readonly type: "totp"; readonly public: HappyAgentClusterTotpPublic }
+    | {
+          readonly type: "oidc";
+          readonly public: HappyAgentClusterOidcPublic;
+          readonly oidc: HappyAgentClusterOidcTrust;
+      };
 
 /**
  * A new secret with its write-only value, shaped as the cluster's create
@@ -164,6 +185,12 @@ export type HappyAgentClusterSecretCreateInput = {
           readonly uses: "otp"[];
           readonly material: HappyAgentClusterTotpSeed;
       }
+    /** An identity has no value: the cluster signs a token each time an agent asks for one. */
+    | {
+          readonly type: "oidc";
+          readonly public: HappyAgentClusterOidcPublic;
+          readonly uses: "oidc"[];
+      }
 );
 
 /** A 2FA seed as typed: a site's setup key, or the `otpauth://` link in its QR code. */
@@ -199,7 +226,8 @@ export type HappyAgentClusterSecretPublicChange =
       }
     | HappyAgentClusterGitPublicChange
     | { readonly variables: readonly string[] }
-    | Partial<HappyAgentClusterTotpPublic>;
+    | Partial<HappyAgentClusterTotpPublic>
+    | HappyAgentClusterOidcPublic;
 
 export interface HappyAgentClusterGitPublicChange {
     readonly server: string;
@@ -266,7 +294,9 @@ export type HappyAgentClusterSecretValueDraft =
           readonly variables: readonly HappyAgentClusterSecretVariableDraft[];
       }
     /** A 2FA setup key or `otpauth://` link, told apart by the link's prefix. */
-    | { readonly kind: "otp"; readonly key: string };
+    | { readonly kind: "otp"; readonly key: string }
+    /** An OIDC identity, which has no value to type. */
+    | { readonly kind: "none" };
 
 /** The metadata a new secret is created with, by type. */
 export type HappyAgentClusterSecretShapeDraft =
@@ -303,6 +333,13 @@ export type HappyAgentClusterSecretShapeDraft =
           readonly digits: HappyAgentClusterTotpDigits;
           /** Seconds each code lasts, as typed. */
           readonly period: string;
+      }
+    | {
+          readonly type: "oidc";
+          /** Off allows any audience, whatever is typed below it. */
+          readonly limited: boolean;
+          /** One audience per line. */
+          readonly audiences: string;
       };
 
 /** A new secret while its form is open. Its value stays in this draft and nowhere else. */
@@ -321,6 +358,7 @@ export const HAPPY_AGENT_CLUSTER_SECRET_TYPES: readonly HappyAgentClusterSecretT
     "git_credential",
     "ssh_key",
     "environment",
+    "oidc",
     "totp",
 ];
 
@@ -330,7 +368,7 @@ export const HAPPY_AGENT_CLUSTER_SECRET_TYPE_TEXT: Record<
     {
         readonly label: string;
         readonly description: string;
-        readonly icon: "globe" | "branch" | "terminal" | "braces" | "shield";
+        readonly icon: "globe" | "branch" | "terminal" | "braces" | "shield" | "identity";
     }
 > = {
     endpoint: {
@@ -378,6 +416,15 @@ export const HAPPY_AGENT_CLUSTER_SECRET_TYPE_TEXT: Record<
         },
         icon: "shield",
     },
+    oidc: {
+        get label() {
+            return t().settingsAccess.secretType.oidc;
+        },
+        get description() {
+            return t().settingsAccess.secretType.oidcDescription;
+        },
+        icon: "identity",
+    },
 };
 
 /** What each use is called, read in the window's language. */
@@ -390,6 +437,7 @@ export const HAPPY_AGENT_CLUSTER_SECRET_USE_TEXT: Record<HappyAgentClusterSecret
     },
     git: "Git",
     ssh: "SSH",
+    oidc: "OIDC",
     get mcp() {
         return t().settingsAccess.secretUse.mcp;
     },
@@ -467,7 +515,43 @@ export function happyAgentClusterSecretDraftCreate(
                 shape: { type, ...TOTP_DEFAULTS, period: String(TOTP_DEFAULTS.period) },
                 value: { kind: "otp", key: "" },
             };
+        case "oidc":
+            return {
+                ...common,
+                shape: { type, limited: false, audiences: "" },
+                value: { kind: "none" },
+            };
     }
+}
+
+/** The audiences clouds fix for everyone; the others' name the account they belong to. */
+export const HAPPY_AGENT_CLUSTER_OIDC_AUDIENCES: readonly {
+    readonly name: string;
+    readonly audience: string;
+}[] = [
+    { name: "AWS", audience: "sts.amazonaws.com" },
+    { name: "Azure", audience: "api://AzureADTokenExchange" },
+];
+
+/** The audiences typed, one per line; no audience holds a space, so any space parts them too. */
+export function happyAgentClusterOidcAudiencesFrom(typed: string): string[] {
+    return [...new Set(typed.split(/\s+/u).filter((audience) => audience !== ""))];
+}
+
+/** An identity's settings as its form has them. */
+export function happyAgentClusterOidcPublicFrom(
+    shape: Extract<HappyAgentClusterSecretShapeDraft, { type: "oidc" }>,
+): HappyAgentClusterOidcPublic {
+    return {
+        audiences: shape.limited ? happyAgentClusterOidcAudiencesFrom(shape.audiences) : [],
+    };
+}
+
+/** The audiences an identity allows, in words. */
+export function happyAgentClusterOidcAudiencesText(audiences: readonly string[]): string {
+    return audiences.length === 0
+        ? t().settingsAccess.secretOidc.anyAudience
+        : audiences.join(t().settingsAccess.list.separator);
 }
 
 /** The code settings nearly every site uses, and the cluster's defaults. */
@@ -577,6 +661,8 @@ export function happyAgentClusterSecretValueDraftOf(
             };
         case "totp":
             return { kind: "otp", key: "" };
+        case "oidc":
+            return { kind: "none" };
     }
 }
 
@@ -594,6 +680,9 @@ export type HappyAgentClusterSecretErrors = ReadonlyMap<string, string>;
 const NAME_MAX = 100;
 const DESCRIPTION_MAX = 2_000;
 const ENVIRONMENT_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/u;
+/** What the cluster takes as an audience: printable ASCII without spaces. */
+const AUDIENCES_MAX = 32;
+const AUDIENCE = /^[\x21-\x7e]{1,256}$/u;
 const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/u;
 /** Endpoint headers and git passwords and tokens: printable ASCII without brackets. */
 const INJECTABLE = /^[\x20-\x5a\x5c\x5e-\x7e]+$/u;
@@ -693,6 +782,8 @@ export function happyAgentClusterSecretValueErrors(
         case "otp":
             add("key", totpKeyError(value.key));
             break;
+        case "none":
+            break;
     }
     return errors;
 }
@@ -742,13 +833,29 @@ export function happyAgentClusterSecretCreateErrors(
         case "totp":
             add("period", totpPeriodError(shape.period));
             break;
+        case "oidc": {
+            if (!shape.limited) break;
+            /* A limit with nothing in it would allow any audience, not none. */
+            const audiences = happyAgentClusterOidcAudiencesFrom(shape.audiences);
+            add(
+                "audiences",
+                audiences.length === 0
+                    ? words.audienceEmpty
+                    : audiences.length > AUDIENCES_MAX
+                      ? words.audiencesMax({ max: AUDIENCES_MAX })
+                      : audiences.every((audience) => AUDIENCE.test(audience))
+                        ? undefined
+                        : words.audienceInvalid({ max: 256 }),
+            );
+            break;
+        }
     }
     return errors;
 }
 
 /** The value as the cluster takes it. Call only for a value without errors. */
 export function happyAgentClusterSecretMaterial(
-    value: HappyAgentClusterSecretValueDraft,
+    value: Exclude<HappyAgentClusterSecretValueDraft, { kind: "none" }>,
 ): HappyAgentClusterSecretMaterial {
     switch (value.kind) {
         case "headers":
@@ -895,6 +1002,13 @@ export function happyAgentClusterSecretCreateInput(
                 material: happyAgentClusterTotpSeed(key),
             };
         }
+        case "oidc":
+            return {
+                ...common,
+                type: "oidc",
+                public: happyAgentClusterOidcPublicFrom(shape),
+                uses: ["oidc"],
+            };
     }
 }
 
@@ -978,6 +1092,8 @@ export function happyAgentClusterSecretSummary(secret: HappyAgentClusterSecretDe
             return secret.public.variables.join(", ");
         case "totp":
             return [secret.public.issuer, secret.public.account].filter(Boolean).join(" · ");
+        case "oidc":
+            return happyAgentClusterOidcAudiencesText(secret.public.audiences);
     }
 }
 

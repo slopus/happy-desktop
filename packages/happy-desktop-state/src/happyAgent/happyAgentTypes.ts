@@ -261,10 +261,13 @@ export interface HappyAgentTask {
      */
     readonly draft?: true;
     /**
-     * Present while only its owner can ever read it, as the reader asked here
-     * ahead of the host. Final once it is published; it stays out of memory.
+     * Present while only its owner, and the people they shared it with, can
+     * read it, as the reader asked here ahead of the host. Final once it is
+     * published; it stays out of memory.
      */
     readonly private?: true;
+    /** The people a private document is shared with, its owner not among them; absent with none. */
+    readonly sharedWith?: readonly string[];
     /** When it deletes itself for good, in ms since the epoch; absent without a timer. */
     readonly selfDestructAt?: number;
     /**
@@ -1330,6 +1333,8 @@ export interface HappyAgentWorkspaceFileTreeDirectory {
     /** The last page failed; closing and reopening the directory retries it. */
     readonly error?: boolean;
     readonly loading: boolean;
+    /** What is loading is a second look at a listing already shown, which stands meanwhile. */
+    readonly refreshing?: boolean;
     readonly nextCursor?: string;
 }
 

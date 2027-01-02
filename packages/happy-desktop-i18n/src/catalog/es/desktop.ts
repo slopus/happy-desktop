@@ -17,6 +17,16 @@ export default translation<"es", typeof en>()({
         diagnosticDetails: "detalles de diagnóstico",
         notResponding: "El Happy Agent local no responde.",
     },
+    agentSettings: {
+        hostInvalid:
+            "«{host}» no es un nombre de host. Escríbelo como example.com o *.example.com.",
+        hostsTooMany: "Se pueden permitir como máximo {count} hosts.",
+        nameNeeded: "Necesita un nombre.",
+        textTooLong: "El texto es demasiado largo para guardarlo. Acórtalo.",
+        changedMeanwhile:
+            "Alguien cambió esto mientras lo editabas. Tu texto sigue aquí; si guardas de nuevo, sustituirá al suyo.",
+        notRenamed: "No se pudo cambiar el nombre. Inténtalo de nuevo.",
+    },
     agentUpdate: {
         cameBackLate: "Happy Agent no volvió en el minuto siguiente a detenerse.",
         cameBackOnVersion: "Happy Agent volvió con la versión {version}, no con la {target}.",
@@ -241,6 +251,8 @@ export default translation<"es", typeof en>()({
             service: "Alguien compartió un servicio contigo",
             surface: "Alguien compartió algo contigo",
             vault: "Alguien compartió una bóveda contigo",
+            computer: "Alguien compartió un ordenador contigo",
+            repository: "Alguien compartió un repositorio contigo",
             user: "Alguien compartió un perfil contigo",
             channel: "Alguien compartió un canal contigo",
             file: "Alguien compartió un archivo contigo",
@@ -275,6 +287,8 @@ export default translation<"es", typeof en>()({
             vault: "una bóveda",
             user: "un perfil",
             channel: "un canal",
+            computer: "un ordenador",
+            repository: "un repositorio",
             file: "un archivo",
             settings: "una página de ajustes",
             message: "un mensaje",
@@ -687,8 +701,6 @@ export default translation<"es", typeof en>()({
         folderPickerFailed: "No se pudo abrir el selector de carpetas. Inténtalo de nuevo.",
         githubRepoFormat:
             "Introduce un repositorio de GitHub como propietario/repositorio o una URL de GitHub.",
-        botNeedsName: "Un bot necesita un nombre.",
-        instructionsTooLong: "Las instrucciones pueden ocupar como máximo 32 KB.",
         dockerImageEmpty: "Indica la imagen de Docker en la que ejecutar.",
         dockerImageSpaces: "El nombre de una imagen de Docker no puede contener espacios.",
     },

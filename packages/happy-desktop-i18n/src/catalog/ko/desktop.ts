@@ -17,6 +17,16 @@ export default translation<"ko", typeof en>()({
         diagnosticDetails: "진단 세부 정보",
         notResponding: "로컬 Happy Agent가 응답하지 않아요.",
     },
+    agentSettings: {
+        hostInvalid:
+            "“{host}”은(는) 호스트 이름이 아니에요. example.com이나 *.example.com처럼 입력하세요.",
+        hostsTooMany: "호스트는 최대 {count}개까지 허용할 수 있어요.",
+        nameNeeded: "이름이 필요해요.",
+        textTooLong: "텍스트가 너무 길어서 저장할 수 없어요. 줄여 주세요.",
+        changedMeanwhile:
+            "편집하는 동안 다른 사람이 변경했어요. 입력한 내용은 그대로 있으며, 다시 저장하면 그 사람의 내용을 대체해요.",
+        notRenamed: "이름을 변경하지 못했어요. 다시 시도하세요.",
+    },
     agentUpdate: {
         cameBackLate: "Happy Agent가 중지된 후 1분 안에 다시 실행되지 않았어요.",
         cameBackOnVersion: "Happy Agent가 {target} 대신 {version} 버전으로 다시 실행되었어요.",
@@ -229,6 +239,8 @@ export default translation<"ko", typeof en>()({
             service: "누군가 서비스를 공유했어요",
             surface: "누군가 항목을 공유했어요",
             vault: "누군가 보관함을 공유했어요",
+            computer: "누군가 컴퓨터를 공유했어요",
+            repository: "누군가 저장소를 공유했어요",
             user: "누군가 프로필을 공유했어요",
             channel: "누군가 채널을 공유했어요",
             file: "누군가 파일을 공유했어요",
@@ -263,6 +275,8 @@ export default translation<"ko", typeof en>()({
             vault: "보관함",
             user: "프로필",
             channel: "채널",
+            computer: "컴퓨터",
+            repository: "저장소",
             file: "파일",
             settings: "설정 페이지",
             message: "메시지",
@@ -652,8 +666,6 @@ export default translation<"ko", typeof en>()({
         cannotChooseFolder: "이 창에서는 폴더를 선택할 수 없어요.",
         folderPickerFailed: "폴더 선택기를 열지 못했어요. 다시 시도하세요.",
         githubRepoFormat: "GitHub 저장소를 owner/repository 형식이나 GitHub URL로 입력하세요.",
-        botNeedsName: "봇 이름을 입력하세요.",
-        instructionsTooLong: "지침은 최대 32KB까지 작성할 수 있어요.",
         dockerImageEmpty: "실행할 Docker 이미지 이름을 입력하세요.",
         dockerImageSpaces: "Docker 이미지 이름에는 공백을 쓸 수 없어요.",
     },

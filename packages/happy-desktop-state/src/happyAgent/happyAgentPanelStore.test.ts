@@ -26,12 +26,11 @@ function panelCreate(memory = new Map<HappyAgentGroupId, HappyAgentPanelMemory>(
     return { store, terminalsOpened };
 }
 
-it("opens a new tab as a blank page beside Files", () => {
+it("opens a new tab as a blank page beside Activity", () => {
     const { store } = panelCreate();
     store.browserAdd();
     const panel = store.get();
     expect(panel.open).toBe(true);
-    expect(panel.filesViewOpen).toBe(true);
     expect(panel.tabs).toMatchObject([{ kind: "browser", url: "about:blank", label: "New tab" }]);
     expect(panel.activeViewId).toBe(panel.tabs[0]?.id);
 });
@@ -178,20 +177,21 @@ it("keeps recent pages per group and remembers them", () => {
     ]);
 });
 
-it("closes the pane with its last tab and brings Files back", () => {
+it("keeps Activity, and the section it was on, when the last tab closes", () => {
     const { store } = panelCreate();
+    store.filesSelect();
     store.browserAdd();
     const tab = store.get().tabs[0]!;
-    store.filesSelect();
-    store.filesClose();
-    expect(store.get()).toMatchObject({ open: true, filesViewOpen: false, activeViewId: tab.id });
+    store.activitySelect("compute");
+    expect(store.get()).toMatchObject({ activeViewId: "activity", activitySection: "compute" });
 
+    store.tabSelect(tab.id);
     store.tabClose(tab.id);
-    expect(store.get()).toMatchObject({ open: false, filesViewOpen: true, activeViewId: "files" });
-
-    store.panelToggle();
-    store.filesClose();
-    expect(store.get()).toMatchObject({ open: false, filesViewOpen: true });
+    expect(store.get()).toMatchObject({
+        open: true,
+        activeViewId: "activity",
+        activitySection: "compute",
+    });
 });
 
 it("opens a live artifact as a browser tab bound to it, and selects that tab again", () => {

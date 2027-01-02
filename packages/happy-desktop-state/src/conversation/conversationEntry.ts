@@ -1313,8 +1313,8 @@ export interface ConversationDelegationEntry {
 }
 
 /**
- * Permanent readout under a finished turn: how long it took from the request
- * and how many tools/tokens it used. Running turns use the message-list footer instead.
+ * Where a finished turn closes, with the actions of its answer. How long the turn took reads on its first row instead (`ConversationTurnEnd`). Running turns use
+ * the message-list footer.
  */
 export interface ConversationTurnStatusEntry {
     readonly kind: "turnStatus";
@@ -1322,8 +1322,8 @@ export interface ConversationTurnStatusEntry {
     readonly sequence: string;
     readonly status: "complete" | "failed" | "steered";
     readonly reason?: "completed" | "steering" | "compaction" | "abort" | "error";
-    /** Final assistant text copied by the settled footer action. */
-    readonly copyText?: string;
+    /** The turn's last message with words, which the row's actions act on. */
+    readonly answerId?: string;
     /** Final duration from request sent through completion, when known. */
     readonly durationMs?: number;
     /** When the run settled, in Unix milliseconds, when known. */
@@ -1494,7 +1494,18 @@ export type ConversationEntry = (
      * in between, a press or an event that draws no bubble of its own.
      */
     readonly opensGroup?: true;
+    /** On the row that opens a settled turn: what the whole turn took. */
+    readonly turnEnd?: ConversationTurnEnd;
 };
+
+/** What a settled turn took, shown on the line that opens it. */
+export interface ConversationTurnEnd {
+    /** From the request sent through the turn's end, in milliseconds. */
+    readonly durationMs: number;
+    readonly usedTokens?: number;
+    /** Conversation context measured when the turn settled. */
+    readonly finalContextTokens?: number;
+}
 
 /** The stable render identity of an entry; the row key React must keep. */
 export function entryKey(entry: ConversationEntry): string {
