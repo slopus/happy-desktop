@@ -500,7 +500,7 @@ export default translation<"ko", typeof en>()({
         previousNotClosed: "이전 음성 통화가 종료되었는지 확인하지 못했어요.",
     },
     task: {
-        cloudNoProjects: "Happy Cloud에는 프로젝트나 워크스페이스가 없어요.",
+        cloudNoCodeFolders: "Happy Cloud에서는 코드 폴더나 워크스페이스를 열 수 없어요.",
         endedBeforeAcceptance: "메시지 수락이 확인되기 전에 연결이 끊겼어요.",
         agentNoAnswer: "에이전트가 제시간에 응답하지 않았어요.",
         archiveForbidden: select("verb", {

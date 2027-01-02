@@ -1402,7 +1402,7 @@ export interface ConnectHappyAgentOptions {
      */
     memberProfileRequired?: boolean;
     /**
-     * A Happy Cloud server. It has no projects or workspaces: its conversations are bots and
+     * A Happy Cloud server. It has no code folders or workspaces: its conversations are bots and
      * tasks, each named by its own ID, and nothing here calls a project or workspace route.
      */
     happyCloud?: boolean;
@@ -1531,7 +1531,7 @@ export interface HappyAgentConnection {
      */
     team: () => HappyAgentTeamRoster;
     compatibility: () => ServerCompatibility;
-    /** Whether this is a Happy Cloud server, which has no projects or workspaces. */
+    /** Whether this is a Happy Cloud server, which has no code folders or workspaces. */
     readonly happyCloud: boolean;
     /**
      * The conversation of a Happy Cloud bot or task, by its ID, or one agent of their trees, by

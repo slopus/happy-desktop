@@ -517,7 +517,7 @@ export default translation<"ja", typeof en>()({
         previousNotClosed: "前回の音声通話が終了したことを確認できませんでした。",
     },
     task: {
-        cloudNoProjects: "Happy Cloud にはプロジェクトもワークスペースもありません。",
+        cloudNoCodeFolders: "Happy Cloud ではコードのフォルダーやワークスペースを開けません。",
         endedBeforeAcceptance: "メッセージの受け付けが確認される前に接続が終了しました。",
         agentNoAnswer: "エージェントが時間内に応答しませんでした。",
         archiveForbidden: select("verb", {

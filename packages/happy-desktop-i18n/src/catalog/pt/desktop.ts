@@ -516,7 +516,7 @@ export default translation<"pt", typeof en>()({
         previousNotClosed: "Não foi possível confirmar o encerramento da chamada de voz anterior.",
     },
     task: {
-        cloudNoProjects: "O Happy Cloud não tem projetos nem espaços de trabalho.",
+        cloudNoCodeFolders: "O Happy Cloud não abre pastas de código nem espaços de trabalho.",
         endedBeforeAcceptance:
             "A conexão terminou antes de a aceitação da mensagem ser confirmada.",
         agentNoAnswer: "O agente não respondeu a tempo.",

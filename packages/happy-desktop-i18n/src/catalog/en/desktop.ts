@@ -493,7 +493,7 @@ export default source({
         previousNotClosed: "The previous voice call could not be confirmed closed.",
     },
     task: {
-        cloudNoProjects: "Happy Cloud has no projects or workspaces.",
+        cloudNoCodeFolders: "Happy Cloud doesn't open code folders or workspaces.",
         endedBeforeAcceptance: "The connection ended before message acceptance was confirmed.",
         agentNoAnswer: "The agent did not answer in time.",
         archiveForbidden: select("verb", {

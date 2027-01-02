@@ -519,7 +519,7 @@ export default translation<"ru", typeof en>()({
         previousNotClosed: "Не удалось подтвердить, что предыдущий голосовой звонок закрыт.",
     },
     task: {
-        cloudNoProjects: "В Happy Cloud нет проектов и рабочих пространств.",
+        cloudNoCodeFolders: "Happy Cloud не открывает папки с кодом и рабочие пространства.",
         endedBeforeAcceptance: "Соединение прервалось до подтверждения приёма сообщения.",
         agentNoAnswer: "Агент не ответил вовремя.",
         archiveForbidden: select("verb", {

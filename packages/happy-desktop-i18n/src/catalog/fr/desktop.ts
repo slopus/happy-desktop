@@ -537,7 +537,7 @@ export default translation<"fr", typeof en>()({
         previousNotClosed: "Impossible de confirmer la fermeture de l’appel vocal précédent.",
     },
     task: {
-        cloudNoProjects: "Happy Cloud n’a ni projets ni espaces de travail.",
+        cloudNoCodeFolders: "Happy Cloud n’ouvre ni dossiers de code ni espaces de travail.",
         endedBeforeAcceptance:
             "La connexion a pris fin avant que l’acceptation du message ne soit confirmée.",
         agentNoAnswer: "L’agent n’a pas répondu à temps.",

@@ -225,8 +225,11 @@ const UPDATE_SLICE_MS = 8;
 /** How long a timestamp-only agent version may wait before it is announced. */
 const QUIET_AGENT_PUBLISH_MS = 1_000;
 
-/** Why a Happy Cloud server refuses project and workspace actions it has no routes for. */
-const happyCloudNoProjects = (): string => t().desktop.task.cloudNoProjects;
+/**
+ * Why a Happy Cloud server refuses the actions on a Happy Agent's projects, which are code
+ * folders on a computer, and their workspaces. Its own projects are tasks, and never come here.
+ */
+const happyCloudNoCodeFolders = (): string => t().desktop.task.cloudNoCodeFolders;
 
 /**
  * The desktop bootstrap as a current daemon serves it: beside the owners and their active
@@ -7863,7 +7866,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         },
         projects: {
             async add(path, addOptions = {}) {
-                if (happyCloud) throw new UserError(happyCloudNoProjects());
+                if (happyCloud) throw new UserError(happyCloudNoCodeFolders());
                 try {
                     const response = await client.registerProject(
                         {
@@ -7926,7 +7929,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     projectId,
                     () =>
                         happyCloud
-                            ? Promise.reject(new UserError(happyCloudNoProjects()))
+                            ? Promise.reject(new UserError(happyCloudNoCodeFolders()))
                             : client.cloneProject(
                                   {
                                       name: input.name,
@@ -7944,7 +7947,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             const workspaceId = nextId();
             if (happyCloud)
                 return mutation("create_workspace", workspaceId, () =>
-                    Promise.reject(new UserError(happyCloudNoProjects())),
+                    Promise.reject(new UserError(happyCloudNoCodeFolders())),
                 );
             const project = groupsStore
                 .getState()
