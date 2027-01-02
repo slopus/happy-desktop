@@ -486,7 +486,8 @@ function viewOf(route: HappyAgentRoute, session: AppHappyAgentSession): HappyAge
                     (read?.type === "ready" ? read.title : undefined),
             );
         }
-        case "group": {
+        case "group":
+        case "projectPage": {
             const project = entities().projects.get(route.groupId);
             return project
                 ? view(

@@ -23,6 +23,7 @@ import type { HappyAgentChatWindow } from "./happyAgentChatWindow";
 import {
     happyAgentRoutePageSame,
     happyAgentRoutePath,
+    happyAgentProjectPageIdParse,
     happyAgentRoutePathParse,
     happyAgentRouteQuest,
     happyAgentRouteWithQuest,
@@ -571,6 +572,25 @@ const groupRoute = createRoute({
         );
     },
     path: "/chats/$happyAgentId/$groupId",
+});
+
+/** One of a project's own pages: the project is open, and none of its conversations. */
+const projectPageRoute = createRoute({
+    getParentRoute: () => workspaceRoute,
+    loader: ({ context, params }) => {
+        const { happyAgentId, groupId } = params;
+        const page = happyAgentProjectPageIdParse(params.pageId);
+        if (page === undefined)
+            throw redirect({
+                params: { groupId, happyAgentId },
+                replace: true,
+                to: "/chats/$happyAgentId/$groupId",
+            });
+        happyAgentWorkspace(context, happyAgentId)?.groupOpen(groupId as HappyAgentGroupId, {
+            page,
+        });
+    },
+    path: "/chats/$happyAgentId/$groupId/page/$pageId",
 });
 
 /** Addressing one session materializes it, releasing the previous one. */
@@ -1161,6 +1181,7 @@ const routeTree = rootRoute.addChildren([
     workspaceRoute.addChildren([
         chatsIndexRoute,
         groupRoute,
+        projectPageRoute,
         chatRoute.addChildren([chatQuestRoute]),
         groupFileRoute.addChildren([groupFileQuestRoute]),
         chatFileRoute.addChildren([chatFileQuestRoute]),
@@ -1514,6 +1535,17 @@ function HappyAgentWorkspaceLayout() {
             {...(context.externalLinkOpen ? { onExternalLinkOpen: context.externalLinkOpen } : {})}
             chatId={params.chatId}
             groupId={params.groupId}
+            projectPageId={
+                matched.has(projectPageRoute.id)
+                    ? happyAgentProjectPageIdParse(params.pageId)
+                    : undefined
+            }
+            onProjectPageSelect={(happyAgentId, groupId, pageId) =>
+                void navigate({
+                    params: { groupId, happyAgentId, pageId },
+                    to: "/chats/$happyAgentId/$groupId/page/$pageId",
+                })
+            }
             {...(context.daemon ? { daemon: context.daemon } : {})}
             {...(context.agentUpdate ? { agentUpdate: context.agentUpdate } : {})}
             {...(context.agentOutage ? { agentOutage: context.agentOutage } : {})}
@@ -2884,7 +2916,14 @@ export function happyAgentRouterConversationOpen(
 }
 
 /** The conversation addresses, the workspace proper rather than the window's other pages. */
-const CONVERSATION_ROUTES = [chatsIndexRoute, groupRoute, chatRoute, groupFileRoute, chatFileRoute];
+const CONVERSATION_ROUTES = [
+    chatsIndexRoute,
+    groupRoute,
+    projectPageRoute,
+    chatRoute,
+    groupFileRoute,
+    chatFileRoute,
+];
 
 /**
  * The side pane of the channel on screen, and the Happy Agent it is on;
