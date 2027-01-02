@@ -119,6 +119,12 @@ export type TabbedPaneProps = {
      */
     leading?: ReactNode;
     /**
+     * What every tab of the strip is part of, before the first of them
+     * (`TabStripHeading`). It does not scroll with them, and a strip with one
+     * keeps its tabs' titles to one shorter width, ended in an ellipsis.
+     */
+    heading?: ReactNode;
+    /**
      * Keeps room for one small control at the bar's far end, where the view in
      * front stands its own `⋯` (`PaneHeader`'s `band`).
      */
@@ -461,6 +467,7 @@ export function TabbedPane(props: TabbedPaneProps) {
         "closeShortcut",
         "closePresentation",
         "closeRevealedId",
+        "heading",
         "leading",
         "onClose",
         "onDoubleClick",
@@ -541,6 +548,7 @@ export function TabbedPane(props: TabbedPaneProps) {
             data-bar-overlay={local.barOverlay ? "" : undefined}
             data-bar-unruled={local.barUnruled ? "" : undefined}
             data-happy-desktop-ui="tabbed-pane"
+            data-headed={local.heading ? "" : undefined}
             data-size={local.size ?? "small"}
             data-tab-sizing={local.tabSizing ?? "equal"}
             data-view-lane={local.viewLane ? "" : undefined}
@@ -595,6 +603,7 @@ export function TabbedPane(props: TabbedPaneProps) {
                         {local.leading}
                     </div>
                 ) : null}
+                {local.heading}
                 <div
                     className="happy-tabbed-pane__scroller"
                     data-fade-end={local.overflowFade && overflowEnd ? "" : undefined}

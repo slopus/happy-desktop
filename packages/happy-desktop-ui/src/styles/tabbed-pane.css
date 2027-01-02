@@ -596,3 +596,28 @@
         --happy-tabbed-pane-label-overflows: 1;
     }
 }
+
+/*
+ * A strip headed by what its tabs are part of has little room left for each:
+ * a title is as wide as it is, up to a width two or three still fit beside
+ * each other in, and ends in an ellipsis as the heading's own name does.
+ */
+.happy-tabbed-pane[data-tab-sizing="content"][data-headed] .happy-tabs__tab {
+    max-width: 220px;
+}
+
+.happy-tabbed-pane[data-tab-sizing="content"][data-headed] .happy-tabbed-pane__tabs {
+    padding-left: 0;
+}
+
+.happy-tabbed-pane[data-tab-sizing="content"][data-headed] .happy-tabs__tab-label {
+    text-overflow: ellipsis;
+    mask-image: none;
+    animation: none;
+}
+
+.happy-tabbed-pane[data-tab-sizing="content"][data-headed]
+    .happy-tabs__tab-label
+    > .happy-shimmer-text {
+    overflow: hidden;
+}

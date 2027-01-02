@@ -1,0 +1,66 @@
+/*
+ * C-431 TabStripHeading — the picture and name of what a strip's tabs are part
+ * of, in front of them.
+ */
+.happy-tab-strip-heading {
+    display: flex;
+    /* So far ahead of the strip's own shrink that it has given way first. */
+    flex: 0 10000 auto;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    /* The picture alone, between the paddings below. */
+    min-width: 42px;
+    margin: 0;
+    padding: 0 10px 0 12px;
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    cursor: default;
+    user-select: none;
+    /* Cut out of the band the window is held by, which shows no tooltip. */
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
+.happy-tab-strip-heading > .happy-avatar {
+    flex: none;
+}
+
+/*
+ * One line of wrapping boxes: a name with less than its flex basis left to it
+ * goes to the next line, which the box cuts off, so it is never a letter or
+ * two beside the picture.
+ */
+.happy-tab-strip-heading__box {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    min-width: 0;
+    max-width: 240px;
+    height: 18px;
+    overflow: hidden;
+}
+
+/* What holds the first line while the name is off it. */
+.happy-tab-strip-heading__box::before {
+    width: 0;
+    height: 18px;
+    content: "";
+}
+
+.happy-tab-strip-heading__name {
+    flex: 1 1 40px;
+    min-width: 0;
+    max-width: max-content;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-tab-strip-heading__name[data-placeholder] {
+    color: var(--text-secondary);
+    font-style: italic;
+}

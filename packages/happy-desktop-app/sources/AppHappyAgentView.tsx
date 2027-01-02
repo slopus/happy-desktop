@@ -598,6 +598,7 @@ import {
     type HappyAgentArtifactLabels,
     type HappyAgentArtifactSourceChoice,
     TabbedPane,
+    TabStripHeading,
     type TabbedPaneProps,
     TaskLayout,
     Badge,
@@ -2231,6 +2232,13 @@ export function botCreatingSidebarItem(
     };
 }
 
+/** The picture a project wears in its row and in front of its tabs. */
+function teamProjectFace(task: HappyAgentTask) {
+    return taskContentKindOf(task) && !task.avatar
+        ? TEAM_PROJECT_FACE
+        : (sidebarPhoto(task.avatar) ?? taskContentFace(task));
+}
+
 /** What the badge over an archived task's chat says. */
 function archiveStatusLabel(status: HappyAgentArchiveStatus): string {
     const words = t().app.rows;
@@ -2283,11 +2291,11 @@ function taskSidebarItem(
         ...taskNameShown(task),
         labelShimmer: titleShimmerEnabled,
         // What it holds, animated, where it has no picture of its own.
-        ...(content && !task.avatar
-            ? project
-                ? TEAM_PROJECT_FACE
-                : { initials: "", scene: content.animation }
-            : (sidebarPhoto(task.avatar) ?? taskContentFace(task))),
+        ...(project
+            ? teamProjectFace(task)
+            : content && !task.avatar
+              ? { initials: "", scene: content.animation }
+              : (sidebarPhoto(task.avatar) ?? taskContentFace(task))),
         ...(repositories.length > 0 ? { repositories } : {}),
         ...(changeStats ? { changeStats } : {}),
         // A draft says so in a lane of its own width, so the row keeps its
@@ -5709,6 +5717,19 @@ function teamProjectThreadRowsOf(
             undefined,
         ),
     };
+}
+
+/** A project in front of its tabs, as its row in the sidebar has it. */
+function teamProjectHeading(task: HappyAgentTask): ReactNode {
+    const { label, labelPlaceholder } = taskNameShown(task);
+    return (
+        <TabStripHeading
+            face={{ initials: "", ...teamProjectFace(task) }}
+            name={label}
+            placeholder={labelPlaceholder === true}
+            scope={task.id}
+        />
+    );
 }
 
 /** What stands in a project's conversation before its first message: whose agent it is. */
@@ -18952,7 +18973,14 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     // moves none of its rows.
                                     barFloat={taskPanes !== undefined || mainConversationDisplayed}
                                     tabSizing="content"
-                                    closePresentation="overlay"
+                                    // A person's name is short, so what their agent is doing
+                                    // stands beside it: over it, it would hide most of it.
+                                    closePresentation={
+                                        teamProject === undefined ? "overlay" : "trailing"
+                                    }
+                                    {...(teamProject === undefined
+                                        ? {}
+                                        : { heading: teamProjectHeading(teamProject) })}
                                     overflowFade
                                     size="medium"
                                     closeLabel={t().app.tabs.close}

@@ -15,6 +15,7 @@ import type { SidebarItem, SidebarSection } from "../../src/Sidebar";
 import { HappyAgentTaskContentChatEmpty } from "../../src/pages/taskContent/HappyAgentTaskContentChatEmpty";
 import { PrivateToggle } from "../../src/PrivateToggle";
 import { TabbedPane } from "../../src/TabbedPane";
+import { TabStripHeading } from "../../src/TabStripHeading";
 import type { TabItem } from "../../src/Tabs";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 import { happyAgentMenus, message } from "./happyAgentChatFixtures";
@@ -268,12 +269,24 @@ const context: FileTreeNode[] = [
     { id: "/context/brief.md", name: "brief.md", kind: "file" },
 ];
 
+const PROJECT = "Checkout redesign";
+
+const heading = (name = PROJECT, placeholder = false) => (
+    <TabStripHeading
+        face={{ initials: "", ...PROJECT_FACE }}
+        name={name}
+        placeholder={placeholder}
+        scope={name}
+    />
+);
+
 /** A project in the window: its people's tabs over main, its threads beside. */
 function project(
     active: string,
     main: ReactNode,
     options: {
         readonly tabs?: TabItem[];
+        readonly heading?: ReactNode;
         readonly threads?: readonly SidebarItem[];
         readonly controls?: ReactNode;
         readonly row?: Partial<SidebarItem>;
@@ -293,6 +306,7 @@ function project(
                     activeId={active}
                     barFloat
                     barOverlay
+                    heading={options.heading ?? heading()}
                     onSelect={noop}
                     overflowFade
                     size="medium"
@@ -360,6 +374,85 @@ function project(
     );
 }
 
+const person = (name: string, tab: Partial<TabItem> = {}): TabItem => ({
+    id: name,
+    label: name,
+    labelTooltip: true,
+    person: { initials: name.slice(0, 1), seed: name },
+    busy: false,
+    closable: false,
+    pinned: true,
+    ...tab,
+});
+
+/** One strip at a width of its own, its first tab in front. */
+function strip(title: string, width: number, name: string, items: TabItem[]) {
+    return (
+        <div key={title} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <span style={{ color: "var(--text-secondary)", font: "12px var(--happy-font-ui)" }}>
+                {title}
+            </span>
+            <div style={{ display: "flex", height: 40, width }}>
+                <TabbedPane
+                    activeId={items[0]!.id}
+                    heading={heading(name)}
+                    onSelect={noop}
+                    overflowFade
+                    size="medium"
+                    tabSizing="content"
+                    tabs={items}
+                >
+                    {null}
+                </TabbedPane>
+            </div>
+        </div>
+    );
+}
+
+/** How a project's strip gives way: its name, then its picture alone, and only then the tabs scroll. */
+function strips() {
+    const own = (name: string) => words().tabYou({ name });
+    const people = (width: number) =>
+        strip(`Three people, ${String(width)} px`, width, "Projects Feature", [
+            person(own("Steve"), { busy: true }),
+            person("Priya Raman", { unread: true }),
+            person("Jonas Lind", { awaitingInput: true }),
+        ]);
+    return (
+        <div
+            style={{
+                background: "var(--surface)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 16,
+                padding: 24,
+            }}
+        >
+            {strip("Alone, at work", 900, "Projects Feature", [
+                person(own("Steve"), { busy: true }),
+            ])}
+            {people(900)}
+            {people(500)}
+            {people(440)}
+            {people(300)}
+            {strip(
+                "Long names",
+                900,
+                "Migrate every customer to the new billing system before the spring release",
+                [
+                    person("Maximiliana Konstantinopoulou-Featherstonehaugh"),
+                    person(own("Wolfeschlegelsteinhausenbergerdorff the Younger"), { busy: true }),
+                ],
+            )}
+            {strip("Right to left", 900, "עיצוב מחדש של תהליך התשלום באתר החדש שלנו", [
+                person(own("נועה לוי"), { busy: true }),
+                person("أحمد منصور بن عبد الرحمن الهاشمي القرشي"),
+                person("Steve"),
+            ])}
+        </div>
+    );
+}
+
 /** A New Tab in the window, on Project. */
 function newTab(main: ReactNode) {
     return (
@@ -414,6 +507,7 @@ export function HappyAgentProjectsBlueprintPage() {
                     />,
                     {
                         tabs: tabs().slice(0, 1),
+                        heading: heading(words().untitled, true),
                         threads: [],
                         controls: <PrivateToggle onChange={noop} value={false} />,
                         row: { label: words().untitled, labelPlaceholder: true, status: "ready" },
@@ -525,6 +619,15 @@ export function HappyAgentProjectsBlueprintPage() {
                         ],
                     },
                 )}
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The project's name gives way first, then only its picture stays, and then the tabs scroll."
+                label="How the strip gives way"
+                number="08"
+                screen="08-strips"
+                window={{ width: 948, height: 620 }}
+            >
+                {strips()}
             </FullScreenSpecimen>
         </ComponentPage>
     );

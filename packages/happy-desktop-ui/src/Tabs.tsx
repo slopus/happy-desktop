@@ -36,6 +36,13 @@ export type TabsSize = "small" | "medium" | "large";
 export type TabItem = {
     id: string;
     label: string;
+    /**
+     * Draws the mark alone. `label` is then what it is called aloud and on its
+     * tooltip, for a fixed tab known by its mark.
+     */
+    iconOnly?: boolean;
+    /** The label in full on the tab's tooltip, and read from its own side, for one the strip may cut. */
+    labelTooltip?: boolean;
     /** Whether a busy tab shimmers its label. Defaults to true. */
     labelShimmer?: boolean;
     /**
@@ -863,6 +870,7 @@ export function Tabs(props: TabsProps) {
                 const shift = () => (drag?.moved ? tabShift(drag, index) : 0);
                 return (
                     <button
+                        aria-label={tab.iconOnly ? tab.label : undefined}
                         aria-selected={active() ? "true" : "false"}
                         key={tab.id}
                         className="happy-tabs__tab"
@@ -897,6 +905,7 @@ export function Tabs(props: TabsProps) {
                         onPointerMove={dragMove}
                         onPointerUp={dragEnd}
                         role="tab"
+                        title={tab.iconOnly || tab.labelTooltip ? tab.label : undefined}
                         style={
                             dragged()
                                 ? { transform: `translateX(${drag!.deltaX}px)` }
@@ -907,26 +916,29 @@ export function Tabs(props: TabsProps) {
                         type="button"
                     >
                         {tabLeadingMark(tab, iconSizes[size()])}
-                        <span
-                            className="happy-tabs__tab-label"
-                            data-happy-desktop-ui="tab-label"
-                            data-placeholder={tab.labelPlaceholder ? "" : undefined}
-                        >
-                            {/* The tab's own colour, with a pale band wiping
+                        {tab.iconOnly ? null : (
+                            <span
+                                className="happy-tabs__tab-label"
+                                data-happy-desktop-ui="tab-label"
+                                dir={tab.labelTooltip ? "auto" : undefined}
+                                data-placeholder={tab.labelPlaceholder ? "" : undefined}
+                            >
+                                {/* The tab's own colour, with a pale band wiping
                                 through it. Busy is a passing state, so it may
                                 not restyle the title: the active tab is already
                                 the darkest one in the strip, and painting its
                                 title again here would stack a second emphasis
                                 on top of one the tab had already earned. Only
                                 the travelling band is new. */}
-                            {tab.busy && !tab.awaitingInput && tab.labelShimmer !== false ? (
-                                <ShimmerText sweep="sheen" tone="inherit">
-                                    {tab.label}
-                                </ShimmerText>
-                            ) : (
-                                tab.label
-                            )}
-                        </span>
+                                {tab.busy && !tab.awaitingInput && tab.labelShimmer !== false ? (
+                                    <ShimmerText sweep="sheen" tone="inherit">
+                                        {tab.label}
+                                    </ShimmerText>
+                                ) : (
+                                    tab.label
+                                )}
+                            </span>
+                        )}
                         {tab.voiceFocus ? (
                             <span
                                 aria-label={t().shell.sidebar.voiceFocus}

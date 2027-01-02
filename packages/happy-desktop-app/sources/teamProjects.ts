@@ -114,9 +114,11 @@ export function teamProjectOwnAgent({
 }
 
 /**
- * The strip over main: the reader's own agent, always and first, then everyone
- * whose agent has something in it, by joining. Each tab is a person, and says
- * how that one agent stands.
+ * The strip over main, in groups: what everyone in the project shares comes
+ * before what is the reader's own. Until it has shared tabs, that is the
+ * reader's own agent, always, then everyone whose agent has something in it,
+ * by joining. Each of those tabs is a person, and says how that one agent
+ * stands; the project itself is named once, in front of them all.
  */
 export function teamProjectTabs(view: TeamProjectView, titleShimmerEnabled: boolean): TabItem[] {
     const { task, project, people, viewerId } = view;
@@ -128,6 +130,7 @@ export function teamProjectTabs(view: TeamProjectView, titleShimmerEnabled: bool
             label:
                 userId === viewerId ? t().shell.teamProject.tabYou({ name: face.name }) : face.name,
             labelShimmer: titleShimmerEnabled,
+            labelTooltip: true,
             person: face,
             pinned: true,
             closable: false,
@@ -137,16 +140,16 @@ export function teamProjectTabs(view: TeamProjectView, titleShimmerEnabled: bool
             unread: held?.unread === true,
         };
     };
-    return [
-        ...(viewerId !== undefined && viewerIn(view)
+    const own =
+        viewerId !== undefined && viewerIn(view)
             ? [tabOf(viewerId, teamProjectOwnAgent(view))]
-            : []),
-        ...(project?.members ?? []).flatMap((member) =>
-            member.userId !== viewerId && member.hasMessages && member.agentId !== null
-                ? [tabOf(member.userId, member.agentId)]
-                : [],
-        ),
-    ];
+            : [];
+    const others = (project?.members ?? []).flatMap((member) =>
+        member.userId !== viewerId && member.hasMessages && member.agentId !== null
+            ? [tabOf(member.userId, member.agentId)]
+            : [],
+    );
+    return [own, others].flat();
 }
 
 /** Whose agent a conversation of a project is, for what its composer and its empty page say. */

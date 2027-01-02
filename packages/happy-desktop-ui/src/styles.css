@@ -62,6 +62,7 @@
 @import "./styles/night-sky-shader.css";
 @import "./styles/tabs.css";
 @import "./styles/tabbed-pane.css";
+@import "./styles/tab-strip-heading.css";
 @import "./styles/task-layout.css";
 @import "./styles/shell-cards.css";
 @import "./styles/split-panes.css";

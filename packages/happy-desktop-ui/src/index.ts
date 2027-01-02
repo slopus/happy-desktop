@@ -844,6 +844,7 @@ export {
 } from "./LottieScene";
 export { type TabItem, Tabs, type TabsProps, type TabsSize } from "./Tabs";
 export { TabbedPane, type TabbedPaneProps } from "./TabbedPane";
+export { TabStripHeading, type TabStripHeadingProps } from "./TabStripHeading";
 export {
     SplitPanes,
     type SplitPaneName,
