@@ -208,7 +208,7 @@ it("lists every agent a secret is given to in its details", async () => {
             <div style={{ position: "relative", height: "760px", width: "1000px" }}>
                 <HappyAgentClusterSecretSettings
                     clock={manualClock().clock}
-                    initialDialog={{ kind: "edit", secretId: globalKey.id }}
+                    initialDialog={{ kind: "edit", secretId: globalKey.id, section: "access" }}
                     onSecretCreate={resolved}
                     onSecretDelete={resolved}
                     onSecretUpdate={resolved}

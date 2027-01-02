@@ -165,7 +165,6 @@ import {
     CloudSignInNoticeDialog,
     HappyLinkNoticeDialog,
     ConnectionSurface,
-    happyAgentSurfaceBackdropsPreload,
     OpenInAppPill,
     RenderErrorBoundary,
     themeFontsLoad,
@@ -2123,7 +2122,6 @@ if (cloudWeb) {
 }
 // A todo list is laid over a picture; fetching and decoding both of them now
 // means opening a list paints its background with it instead of a frame later.
-happyAgentSurfaceBackdropsPreload();
 
 /* The View menu owns zooming, so `bridge` is the only thing that hears of it.
    What is counted is how many times zoom was asked for, not what it came to:

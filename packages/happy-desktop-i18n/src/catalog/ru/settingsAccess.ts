@@ -673,6 +673,13 @@ export default translation<"ru", typeof en>()({
         editPolicy: "Изменить политику",
     },
     tunnels: {
+        machine: "Машина",
+        routeCount: plural({
+            one: "{count} маршрут",
+            few: "{count} маршрута",
+            many: "{count} маршрутов",
+            other: "{count} маршрута",
+        }),
         status: select("status", { online: "В сети", offline: "Не в сети" }),
         introduction:
             "Туннель — это небольшая программа happy-tunnel, которая работает внутри другой сети и сама подключается к этому серверу. Добавьте в туннель сколько угодно маршрутов: каждый позволяет агентам обращаться к HTTP-сервису в этой сети по его собственному имени.",
@@ -711,7 +718,6 @@ export default translation<"ru", typeof en>()({
         noJoinCommand: "Нет команды подключения",
         nameHint: "Необязательно. Без названия туннель получает имя своей машины.",
         namePlaceholder: "Офисная сеть",
-        renameTitle: "Переименовать туннель",
         notSaved: "Не сохранено",
         notRemoved: "Не удалено",
         revokeTunnel: "Отозвать туннель",
@@ -739,6 +745,14 @@ export default translation<"ru", typeof en>()({
         ownerMe: "Только я",
         ownerTeamHint:
             "Его видят все на сервере. Агенты используют его только через выдачу доступа.",
+    },
+    dialogSections: {
+        label: "Разделы",
+        general: "Основные",
+        access: "Доступ",
+        configuration: "Конфигурация",
+        agents: "Агенты",
+        routes: "Маршруты",
     },
     repositories: {
         unavailable: "Репозитории недоступны",
@@ -779,6 +793,7 @@ export default translation<"ru", typeof en>()({
         nameHint: "Как люди и агенты его называют. Это можно изменить позже.",
         serverCredential: "Серверные учётные данные git",
         nothingChanged: "Ничего не изменено",
+        address: "Адрес",
         copyUrl: "Скопировать URL",
         defaultBranch: "Ветка по умолчанию",
         branchesPlaceholder: "Проверьте доступ, чтобы прочитать ветки",

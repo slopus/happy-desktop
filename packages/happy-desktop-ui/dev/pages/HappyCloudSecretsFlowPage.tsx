@@ -616,6 +616,16 @@ export function HappyCloudSecretsFlowPage() {
                     secrets={[{ ...awsIdentity, oidc: { ...awsIdentity.oidc, issuer: null } }]}
                 />
             </Screen>
+            <Screen
+                detail="the agents an identity is attached to, and attaching another"
+                number="10g"
+                screen="10g-oidc-agents"
+            >
+                <Catalog
+                    dialog={{ kind: "edit", secretId: awsIdentity.id, section: "access" }}
+                    secrets={[awsIdentity]}
+                />
+            </Screen>
             <Screen detail="moving an identity to Personal" number="11f" screen="11f-oidc-move">
                 <Catalog
                     dialog={{ kind: "move", secretId: awsIdentity.id, version: "v2" }}
@@ -651,7 +661,12 @@ export function HappyCloudSecretsFlowPage() {
                 screen="09-edit"
             >
                 <Catalog
-                    dialog={{ kind: "edit", secretId: "q2k7v0x3m9bfr1tz8c4hw6na", replacing: true }}
+                    dialog={{
+                        kind: "edit",
+                        secretId: "q2k7v0x3m9bfr1tz8c4hw6na",
+                        replacing: true,
+                        section: "configuration",
+                    }}
                 />
             </Screen>
             <Screen detail="a secret the reader can only use" number="10" screen="10-view-only">
@@ -659,7 +674,11 @@ export function HappyCloudSecretsFlowPage() {
             </Screen>
             <Screen detail="every agent a secret is given to" number="10a" screen="10a-access">
                 <Catalog
-                    dialog={{ kind: "edit", secretId: "q2k7v0x3m9bfr1tz8c4hw6na" }}
+                    dialog={{
+                        kind: "edit",
+                        secretId: "q2k7v0x3m9bfr1tz8c4hw6na",
+                        section: "access",
+                    }}
                     secrets={scopedSecrets}
                 />
             </Screen>
@@ -669,7 +688,11 @@ export function HappyCloudSecretsFlowPage() {
                 screen="10b-agent-secret"
             >
                 <Catalog
-                    dialog={{ kind: "edit", secretId: "a1g2e3n4t5v6e7r8c9e0l1t2" }}
+                    dialog={{
+                        kind: "edit",
+                        secretId: "a1g2e3n4t5v6e7r8c9e0l1t2",
+                        section: "access",
+                    }}
                     secrets={scopedSecrets}
                 />
             </Screen>
@@ -702,7 +725,13 @@ export function HappyCloudSecretsFlowPage() {
                 number="11c"
                 screen="11c-move-offer"
             >
-                <Catalog dialog={{ kind: "edit", secretId: "e5n7v1r0n2m3e4n5t6s7e8n9" }} />
+                <Catalog
+                    dialog={{
+                        kind: "edit",
+                        secretId: "e5n7v1r0n2m3e4n5t6s7e8n9",
+                        section: "access",
+                    }}
+                />
             </Screen>
             <Screen
                 detail="moving a personal secret to the team"
@@ -718,7 +747,13 @@ export function HappyCloudSecretsFlowPage() {
                 number="11e"
                 screen="11e-move-personal"
             >
-                <Catalog dialog={{ kind: "edit", secretId: "q2k7v0x3m9bfr1tz8c4hw6na" }} />
+                <Catalog
+                    dialog={{
+                        kind: "edit",
+                        secretId: "q2k7v0x3m9bfr1tz8c4hw6na",
+                        section: "access",
+                    }}
+                />
             </Screen>
             <Screen detail="the catalog could not be read" number="12" screen="12-error">
                 <Catalog error="Happy Cloud did not answer. Check your connection." secrets={[]} />
@@ -850,7 +885,7 @@ export function HappyCloudSecretsFlowPage() {
                 screen="18-settings-edit-metadata"
             >
                 <Catalog
-                    dialog={{ kind: "edit", secretId: deployKey.id }}
+                    dialog={{ kind: "edit", secretId: deployKey.id, section: "configuration" }}
                     secrets={[deployKey, ...secrets]}
                 />
             </Screen>

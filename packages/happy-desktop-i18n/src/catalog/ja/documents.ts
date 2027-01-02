@@ -12,15 +12,12 @@ export default translation<"ja", typeof en>()({
     untitledQuest: "無題のクエスト",
     untitledArtifact: "無題のアーティファクト",
     artifactGone: "削除されたか、アクセスできなくなった可能性があります。",
-    titleLabel: "タイトル",
-    changePicture: "画像を変更",
     viewOnly: "閲覧のみ",
     unsaved: {
         message: "最後の変更は保存されませんでした。書いた内容はコピーできます。",
         copy: "自分のテキストをコピー",
     },
     chat: {
-        title: "エージェント",
         suggestions: "提案",
         document: {
             emptyWrite: "このドキュメントについて質問したり、変更を頼んだりできます。",

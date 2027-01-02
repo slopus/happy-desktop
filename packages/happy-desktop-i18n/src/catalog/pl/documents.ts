@@ -12,8 +12,6 @@ export default translation<"pl", typeof en>()({
     untitledQuest: "Misja bez tytułu",
     untitledArtifact: "Artefakt bez tytułu",
     artifactGone: "Mógł zostać usunięty albo nie masz już do niego dostępu.",
-    titleLabel: "Tytuł",
-    changePicture: "Zmień obraz",
     viewOnly: "Tylko podgląd",
     unsaved: {
         message:
@@ -21,7 +19,6 @@ export default translation<"pl", typeof en>()({
         copy: "Kopiuj mój tekst",
     },
     chat: {
-        title: "Agent",
         suggestions: "Sugestie",
         document: {
             emptyWrite: "Zapytaj o ten dokument albo poproś o zmiany w nim.",

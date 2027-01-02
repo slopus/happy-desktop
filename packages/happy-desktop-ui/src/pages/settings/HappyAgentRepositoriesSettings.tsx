@@ -7,10 +7,12 @@ import { Box } from "../../Box";
 import { Button } from "../../Button";
 import { CopyButton } from "../../CopyButton";
 import { EmptyState } from "../../EmptyState";
+import { FormRow } from "../../FormRow";
 import { Icon } from "../../Icon";
 import { IconTile } from "../../IconTile";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
+import { ModalSections, type ModalSection } from "../../ModalSections";
 import { Select } from "../../Select";
 import { Spinner } from "../../Spinner";
 import { TextField } from "../../TextField";
@@ -396,7 +398,12 @@ export function HappyAgentRepositoryAddDialog(props: HappyAgentRepositoryAddDial
     );
 }
 
+/** The sections of a repository's dialog; `policies` only where one covers it. */
+export type HappyAgentRepositorySectionId = "general" | "access" | "policies";
+
 export interface HappyAgentRepositoryDialogProps {
+    /** The section it opens on; `general` when absent. */
+    readonly defaultSection?: HappyAgentRepositorySectionId;
     readonly name: string;
     readonly url: string;
     readonly defaultBranch?: string;
@@ -441,7 +448,10 @@ export interface HappyAgentRepositoryDialogProps {
     };
 }
 
-/** One repository: where it is, how it is reached, checking access, and changing or deleting it. */
+/**
+ * One repository's settings, in sections: what it is and deleting it, how it
+ * is reached and whether it can be, and the policies covering it.
+ */
 export function HappyAgentRepositoryDialog(props: HappyAgentRepositoryDialogProps) {
     const words = t().settingsAccess.repositories;
     // Held only once the reader types, so an untouched field follows the name
@@ -449,6 +459,9 @@ export function HappyAgentRepositoryDialog(props: HappyAgentRepositoryDialogProp
     const [draft, setDraft] = useState<string>();
     const name = draft ?? props.name;
     const [deleting, setDeleting] = useState(false);
+    const [chosen, setChosen] = useState<HappyAgentRepositorySectionId>(
+        props.defaultSection ?? "general",
+    );
     if (deleting)
         return (
             <HappyAgentRepositoryDeleteDialog
@@ -457,167 +470,253 @@ export function HappyAgentRepositoryDialog(props: HappyAgentRepositoryDialogProp
                 onDelete={props.onDelete}
             />
         );
-    const credentialLabel =
-        props.credentialId === HAPPY_AGENT_REPOSITORY_CREDENTIAL_NONE
-            ? words.noCredential
-            : (props.credentials.find((credential) => credential.id === props.credentialId)
-                  ?.label ?? words.serverCredential);
+    const policies = props.policy?.policies ?? [];
+    // The policies may stop covering it while their section is open.
+    const section = chosen === "policies" && policies.length === 0 ? "general" : chosen;
+    const plugin = props.plugin;
+    const attention =
+        plugin?.status === "missing"
+            ? words.credentialMissing
+            : plugin?.status === "suspended"
+              ? words.suspended
+              : props.check.state === "failed"
+                ? props.check.title
+                : undefined;
+    const sections: readonly (ModalSection & { readonly id: HappyAgentRepositorySectionId })[] = [
+        { id: "general", label: t().settingsAccess.dialogSections.general, icon: "settings" },
+        {
+            id: "access",
+            label: t().settingsAccess.dialogSections.access,
+            icon: "lock",
+            ...(attention === undefined ? {} : { attention }),
+        },
+        ...(policies.length === 0
+            ? []
+            : [
+                  {
+                      id: "policies" as const,
+                      label: t().settingsAccess.policies.title,
+                      icon: "shield" as const,
+                  },
+              ]),
+    ];
     return (
         <ModalOverlay onDismiss={props.onClose}>
             <Modal
-                footer={
-                    <Button onClick={props.onClose} variant="ghost">
-                        {t().common.action.done}
-                    </Button>
-                }
+                fill
                 icon="repository"
                 onClose={props.onClose}
-                size="large"
+                size="sections"
                 title={props.name}
             >
-                <Box
-                    className="happy-agent-repositories__form"
-                    data-happy-desktop-ui="happy-agent-repository-detail"
+                <ModalSections
+                    activeSectionId={section}
+                    label={t().settingsAccess.dialogSections.label}
+                    onSectionSelect={(id) => {
+                        const next = sections.find((candidate) => candidate.id === id);
+                        if (next) setChosen(next.id);
+                    }}
+                    sections={sections}
                 >
-                    {props.error ? (
-                        <Banner tone="danger" title={words.nothingChanged}>
-                            {props.error}
-                        </Banner>
-                    ) : null}
-                    {props.icon ? (
-                        <Box className="happy-agent-repositories__inline">
-                            <Avatar
-                                {...props.icon.face}
-                                initials={props.name.slice(0, 1).toUpperCase()}
-                                size="md"
-                                type="agent"
+                    <Box
+                        className="happy-agent-repositories__section"
+                        data-happy-desktop-ui="happy-agent-repository-detail"
+                        data-section={section}
+                    >
+                        {props.error ? (
+                            <Banner tone="danger" title={words.nothingChanged}>
+                                {props.error}
+                            </Banner>
+                        ) : null}
+                        {section === "general" ? (
+                            <HappyAgentRepositoryGeneral
+                                dialog={props}
+                                name={name}
+                                onDelete={() => setDeleting(true)}
+                                onNameChange={setDraft}
                             />
-                            <Button
-                                disabled={!(props.icon.editable ?? props.manage)}
-                                icon="edit"
-                                onClick={(event) => {
-                                    const box = event.currentTarget.getBoundingClientRect();
-                                    props.icon?.onEdit({ x: box.left, y: box.bottom + 4 });
-                                }}
-                                size="small"
-                                variant="secondary"
-                            >
-                                {t().app.menu.edit}
-                            </Button>
-                        </Box>
-                    ) : null}
-                    <Box className="happy-agent-repositories__url">
-                        <code>{props.url}</code>
-                        <CopyButton label={words.copyUrl} text={props.url} />
+                        ) : section === "access" ? (
+                            <HappyAgentRepositoryAccess dialog={props} />
+                        ) : (
+                            <HappyAgentPolicySection policies={policies} />
+                        )}
                     </Box>
-                    {props.manage ? (
-                        <>
-                            {/* Where the picker edits its icon, it renames it too. */}
-                            {props.icon ? null : (
-                                <Box className="happy-agent-repositories__inline">
-                                    <TextField
-                                        disabled={props.saving}
-                                        fullWidth
-                                        label={t().common.word.name}
-                                        onSubmit={() => props.onNameSave(name)}
-                                        onValueChange={setDraft}
-                                        value={name}
-                                    />
-                                    <Button
-                                        disabled={props.saving || name.trim() === props.name}
-                                        onClick={() => props.onNameSave(name)}
-                                        variant="secondary"
-                                    >
-                                        {t().common.action.rename}
-                                    </Button>
-                                </Box>
-                            )}
-                            <Select
-                                disabled={props.saving || props.branches.length === 0}
-                                fullWidth
-                                label={words.defaultBranch}
-                                onValueChange={props.onDefaultBranchChange}
-                                options={props.branches.map((branch) => ({
-                                    value: branch,
-                                    label: branch,
-                                }))}
-                                {...(props.defaultBranch
-                                    ? { value: props.defaultBranch }
-                                    : { placeholder: words.branchesPlaceholder })}
-                            />
-                            {props.plugin ? null : (
-                                <HappyAgentRepositoryCredentialPicker
-                                    ssh={props.ssh}
-                                    credentialId={props.credentialId}
-                                    credentials={props.credentials}
-                                    disabled={props.saving}
-                                    onCredentialChange={props.onCredentialChange}
-                                    {...(props.onSecretsOpen
-                                        ? { onSecretsOpen: props.onSecretsOpen }
-                                        : {})}
-                                />
-                            )}
-                        </>
-                    ) : (
-                        <Box className="happy-agent-repositories__facts">
-                            <span>{words.defaultBranch}</span>
-                            <span>{props.defaultBranch ?? words.notKnown}</span>
-                            {props.plugin ? null : (
-                                <>
-                                    <span>{words.credential}</span>
-                                    <span>{credentialLabel}</span>
-                                </>
-                            )}
-                        </Box>
-                    )}
-                    {props.plugin ? <HappyAgentRepositoryPluginView plugin={props.plugin} /> : null}
-                    {props.policy ? (
-                        <HappyAgentPolicySection policies={props.policy.policies} />
-                    ) : null}
-                    {props.checkAllowed ? (
-                        <Box className="happy-agent-repositories__check-row">
-                            <Button
-                                loading={props.check.state === "checking"}
-                                onClick={props.onCheck}
-                                size="small"
-                                variant="secondary"
-                            >
-                                {words.checkAccess}
-                            </Button>
-                            {props.check.state === "checking" ||
-                            props.check.state === "failed" ? null : (
-                                <HappyAgentRepositoryCheckView check={props.check} />
-                            )}
-                        </Box>
-                    ) : null}
-                    {/* The plugin's warning already says why access fails. */}
-                    {props.check.state === "failed" &&
-                    (props.plugin?.status ?? "active") === "active" ? (
-                        <HappyAgentRepositoryCheckView check={props.check} />
-                    ) : null}
-                    {props.manage ? (
-                        <Box className="happy-agent-repositories__danger">
-                            <Box className="happy-agent-repositories__text">
-                                <span className="happy-agent-repositories__name">
-                                    {words.deleteTitle}
-                                </span>
-                                <span className="happy-agent-repositories__meta">
-                                    {words.deleteHint}
-                                </span>
-                            </Box>
-                            <Button
-                                disabled={props.saving}
-                                onClick={() => setDeleting(true)}
-                                size="small"
-                                variant="danger"
-                            >
-                                {words.deleteEllipsis}
-                            </Button>
-                        </Box>
-                    ) : null}
-                </Box>
+                </ModalSections>
             </Modal>
         </ModalOverlay>
+    );
+}
+
+/** What the repository is: its icon or name, address and default branch, and deleting it. */
+function HappyAgentRepositoryGeneral(props: {
+    readonly dialog: HappyAgentRepositoryDialogProps;
+    /** The name being edited. */
+    readonly name: string;
+    onNameChange: (name: string) => void;
+    onDelete: () => void;
+}) {
+    const words = t().settingsAccess.repositories;
+    const { dialog, name } = props;
+    const icon = dialog.icon;
+    return (
+        <>
+            {/* Where the picker edits its icon, it renames it too. */}
+            {icon ? (
+                <FormRow
+                    control={
+                        <Button
+                            disabled={!(icon.editable ?? dialog.manage)}
+                            icon="edit"
+                            onClick={(event) => {
+                                const box = event.currentTarget.getBoundingClientRect();
+                                icon.onEdit({ x: box.left, y: box.bottom + 4 });
+                            }}
+                            size="small"
+                            variant="secondary"
+                        >
+                            {t().app.menu.edit}
+                        </Button>
+                    }
+                    description={dialog.name}
+                    icon={
+                        <Avatar
+                            {...icon.face}
+                            initials={dialog.name.slice(0, 1).toUpperCase()}
+                            size="md"
+                            type="agent"
+                        />
+                    }
+                    label={t().common.word.name}
+                />
+            ) : dialog.manage ? (
+                <FormRow
+                    control={
+                        <Box className="happy-agent-repositories__rename">
+                            <TextField
+                                aria-label={t().common.word.name}
+                                disabled={dialog.saving}
+                                fullWidth
+                                onSubmit={() => dialog.onNameSave(name)}
+                                onValueChange={props.onNameChange}
+                                value={name}
+                            />
+                            <Button
+                                disabled={dialog.saving || name.trim() === dialog.name}
+                                onClick={() => dialog.onNameSave(name)}
+                                variant="secondary"
+                            >
+                                {t().common.action.rename}
+                            </Button>
+                        </Box>
+                    }
+                    label={t().common.word.name}
+                />
+            ) : null}
+            <FormRow
+                className="happy-agent-repositories__address"
+                control={
+                    <Box className="happy-agent-repositories__url">
+                        <code title={dialog.url}>{dialog.url}</code>
+                        <CopyButton label={words.copyUrl} text={dialog.url} />
+                    </Box>
+                }
+                label={words.address}
+            />
+            <FormRow
+                control={
+                    dialog.manage ? (
+                        <Select
+                            aria-label={words.defaultBranch}
+                            disabled={dialog.saving || dialog.branches.length === 0}
+                            onValueChange={dialog.onDefaultBranchChange}
+                            options={dialog.branches.map((branch) => ({
+                                value: branch,
+                                label: branch,
+                            }))}
+                            width={240}
+                            {...(dialog.defaultBranch
+                                ? { value: dialog.defaultBranch }
+                                : { placeholder: words.branchesPlaceholder })}
+                        />
+                    ) : (
+                        <span className="happy-agent-repositories__fact">
+                            {dialog.defaultBranch ?? words.notKnown}
+                        </span>
+                    )
+                }
+                label={words.defaultBranch}
+            />
+            {dialog.manage ? (
+                <FormRow
+                    control={
+                        <Button
+                            disabled={dialog.saving}
+                            onClick={props.onDelete}
+                            size="small"
+                            variant="danger"
+                        >
+                            {words.deleteEllipsis}
+                        </Button>
+                    }
+                    description={words.deleteHint}
+                    label={words.deleteTitle}
+                />
+            ) : null}
+        </>
+    );
+}
+
+/** How the repository is reached, and whether the last check could. */
+function HappyAgentRepositoryAccess(props: { readonly dialog: HappyAgentRepositoryDialogProps }) {
+    const words = t().settingsAccess.repositories;
+    const { dialog } = props;
+    return (
+        <Box className="happy-agent-repositories__access-form">
+            {dialog.plugin ? (
+                <HappyAgentRepositoryPluginView plugin={dialog.plugin} />
+            ) : dialog.manage ? (
+                <HappyAgentRepositoryCredentialPicker
+                    ssh={dialog.ssh}
+                    credentialId={dialog.credentialId}
+                    credentials={dialog.credentials}
+                    disabled={dialog.saving}
+                    onCredentialChange={dialog.onCredentialChange}
+                    {...(dialog.onSecretsOpen ? { onSecretsOpen: dialog.onSecretsOpen } : {})}
+                />
+            ) : (
+                <FormRow
+                    control={
+                        <span className="happy-agent-repositories__fact">
+                            {dialog.credentialId === HAPPY_AGENT_REPOSITORY_CREDENTIAL_NONE
+                                ? words.noCredential
+                                : (dialog.credentials.find(
+                                      (credential) => credential.id === dialog.credentialId,
+                                  )?.label ?? words.serverCredential)}
+                        </span>
+                    }
+                    label={words.credential}
+                />
+            )}
+            {dialog.checkAllowed ? (
+                <Box className="happy-agent-repositories__check-row">
+                    <Button
+                        loading={dialog.check.state === "checking"}
+                        onClick={dialog.onCheck}
+                        size="small"
+                        variant="secondary"
+                    >
+                        {words.checkAccess}
+                    </Button>
+                    {dialog.check.state === "checking" || dialog.check.state === "failed" ? null : (
+                        <HappyAgentRepositoryCheckView check={dialog.check} />
+                    )}
+                </Box>
+            ) : null}
+            {/* The plugin's warning already says why access fails. */}
+            {dialog.check.state === "failed" && (dialog.plugin?.status ?? "active") === "active" ? (
+                <HappyAgentRepositoryCheckView check={dialog.check} />
+            ) : null}
+        </Box>
     );
 }
 

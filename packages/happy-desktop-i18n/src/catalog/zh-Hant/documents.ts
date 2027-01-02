@@ -12,15 +12,12 @@ export default translation<"zh-Hant", typeof en>()({
     untitledQuest: "未命名征程",
     untitledArtifact: "未命名產物",
     artifactGone: "它可能已被移除，或者你已無權存取。",
-    titleLabel: "標題",
-    changePicture: "更換圖片",
     viewOnly: "僅供檢視",
     unsaved: {
         message: "你最近的變更未能儲存。你可以複製自己寫的內容。",
         copy: "複製我的文字",
     },
     chat: {
-        title: "代理程式",
         suggestions: "建議",
         document: {
             emptyWrite: "詢問這份文件的相關問題，或請它替你修改。",

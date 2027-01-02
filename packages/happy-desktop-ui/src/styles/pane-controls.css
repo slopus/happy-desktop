@@ -69,6 +69,17 @@
     border-bottom-color: var(--divider);
 }
 
+/* In the strip's own band: only the controls, over the lane the pane keeps for
+   them at the strip's far end, and no row between the strip and the view. */
+.happy-pane-header[data-layout="strip"][data-band] {
+    position: absolute;
+    top: calc(-1 * var(--happy-tabbed-pane-bar-height, 40px));
+    right: calc(var(--happy-pane-header-end-lane, 0px) + 4px);
+    height: var(--happy-tabbed-pane-bar-height, 40px);
+    padding: 0 4px;
+    border: 0;
+}
+
 .happy-pane-header__lead {
     display: flex;
     flex: 1 1 auto;

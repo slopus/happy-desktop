@@ -16,7 +16,6 @@ import {
 } from "./artifactCatalog.js";
 import {
     happyAgentArtifactMarkdownDiffOffered,
-    happyAgentArtifactMarkdownViewDefault,
     type HappyAgentArtifactMarkdownView,
 } from "./artifactMarkdownDiff.js";
 import {
@@ -236,10 +235,9 @@ export interface HappyAgentArtifactViewerSnapshot {
     readonly files: readonly HappyAgentArtifactFileLink[];
     readonly content: HappyAgentArtifactContent;
     /**
-     * How a Markdown version with one before it is shown. Decided once, when
-     * the viewer opens on an artifact, by how recently the version it opens on
-     * was made. From then on only the reader changes it: a new version or a
-     * version picked from the history is shown in the same view.
+     * How a Markdown version with one before it is shown. An artifact opens on
+     * the document, and only the reader changes it: a new version or a version
+     * picked from the history is shown in the same view.
      */
     readonly markdownView: HappyAgentArtifactMarkdownView;
     readonly deletion: HappyAgentArtifactDeletion;
@@ -436,11 +434,6 @@ export function happyAgentArtifactViewerStoreCreate(
     let deletionMutationId: string | undefined;
     /** The name being saved and the key every attempt at it reuses. */
     let renameMutationId: { readonly title: string; readonly id: string } | undefined;
-    /**
-     * Whether how Markdown is shown is settled for the open artifact: by the
-     * first version it opened on, or by the reader picking first.
-     */
-    let markdownViewSettled = false;
     let disposed = false;
     /**
      * What the reader let the open app do with memory: unread, none, or
@@ -819,26 +812,6 @@ export function happyAgentArtifactViewerStoreCreate(
     };
 
     /**
-     * The view the viewer opens on, from the first version it shows. A version
-     * whose text is the same as the one before it — a new title, say — has
-     * nothing to show as a diff, so it opens on the document.
-     */
-    const markdownViewDefault = (
-        artifact: HappyAgentArtifact,
-        version: HappyAgentArtifactVersion,
-        content: HappyAgentArtifactContent,
-    ): HappyAgentArtifactMarkdownView => {
-        if (content.type !== "markdown" || content.before === undefined) return "document";
-        if (content.before.text === content.text) return "document";
-        return happyAgentArtifactMarkdownViewDefault({
-            type: artifact.type,
-            number: version.number,
-            createdAt: version.createdAt,
-            now: (deps.now ?? Date.now)(),
-        });
-    };
-
-    /**
      * Shows the version the reader picked, or the latest. Content of a numbered
      * version never changes, so a version already on screen is not read again.
      */
@@ -880,13 +853,7 @@ export function happyAgentArtifactViewerStoreCreate(
             const content = await contentOf(of, artifact, version, signal);
             if (signal.aborted) return;
             contentNumber = number;
-            // Decided once, as the viewer opens, and never again while it stays
-            // open: the reader may be looking at it.
-            const markdownView = markdownViewSettled
-                ? snapshot.markdownView
-                : markdownViewDefault(artifact, version, content);
-            markdownViewSettled = true;
-            publish({ content, markdownView });
+            publish({ content });
             memoryAccessPublish();
         })()
             .catch((error: unknown) => {
@@ -951,7 +918,6 @@ export function happyAgentArtifactViewerStoreCreate(
         contentNumber = undefined;
         versionsCursor = null;
         deletionMutationId = undefined;
-        markdownViewSettled = false;
         memoryGrant = undefined;
         memoryGrantReading = false;
         memoryUnavailable = false;
@@ -1106,7 +1072,6 @@ export function happyAgentArtifactViewerStoreCreate(
 
     const markdownViewSelect = (view: HappyAgentArtifactMarkdownView): void => {
         if (disposed || open === undefined) return;
-        markdownViewSettled = true;
         if (view !== snapshot.markdownView) publish({ markdownView: view });
     };
 

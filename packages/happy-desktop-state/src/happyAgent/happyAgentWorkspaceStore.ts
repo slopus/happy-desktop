@@ -8228,7 +8228,7 @@ export function happyAgentWorkspaceStoreCreate(
         if (existing !== undefined) {
             if ((existing.private === true) !== options.private)
                 list.taskPrivateUpdate(existing.id, options.private);
-            writer.titleFocus(existing.conversation.id);
+            writer.contentFocus(existing.conversation.id);
             return Promise.resolve({
                 groupId: existing.workspaceId,
                 sessionId: existing.conversation.id as HappyAgentSessionId,
@@ -8268,7 +8268,7 @@ export function happyAgentWorkspaceStoreCreate(
         });
         const made = Promise.race([answered, waited])
             .then((at) => {
-                if (at !== undefined) writer.titleFocus(at.sessionId);
+                if (at !== undefined) writer.contentFocus(at.sessionId);
                 return at;
             })
             .finally(() => {

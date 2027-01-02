@@ -157,7 +157,7 @@
     .happy-modal-overlay:not([data-placement]) > .happy-modal[data-frame] > .happy-modal__dialog,
     .happy-modal-overlay:not([data-placement])
         > .happy-modal
-        > .happy-modal__dialog:is([data-size="sheet"], [data-size="wide"]) {
+        > .happy-modal__dialog:is([data-size="sheet"], [data-size="sections"], [data-size="wide"]) {
         top: 24px;
         height: auto;
         max-height: none;

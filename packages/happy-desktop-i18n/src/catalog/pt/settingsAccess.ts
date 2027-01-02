@@ -636,6 +636,8 @@ export default translation<"pt", typeof en>()({
         editPolicy: "Editar política",
     },
     tunnels: {
+        machine: "Máquina",
+        routeCount: plural({ one: "{count} rota", many: "{count} rotas", other: "{count} rotas" }),
         status: select("status", { online: "On-line", offline: "Off-line" }),
         introduction:
             "Um túnel é um pequeno programa, happy-tunnel, executado dentro de outra rede, que se conecta a este servidor. Adicione a um túnel quantas rotas precisar: cada uma permite que os agentes alcancem um serviço HTTP nessa rede pelo próprio nome.",
@@ -674,7 +676,6 @@ export default translation<"pt", typeof en>()({
         noJoinCommand: "Sem comando de conexão",
         nameHint: "Opcional. Sem nome, o túnel recebe o nome da máquina.",
         namePlaceholder: "Rede do escritório",
-        renameTitle: "Renomear túnel",
         notSaved: "Não salvo",
         notRemoved: "Não removido",
         revokeTunnel: "Revogar túnel",
@@ -701,6 +702,14 @@ export default translation<"pt", typeof en>()({
         ownerMe: "Só eu",
         ownerTeamHint:
             "Todas as pessoas no servidor podem vê-lo. Os agentes só o usam por meio de uma concessão.",
+    },
+    dialogSections: {
+        label: "Seções",
+        general: "Geral",
+        access: "Acesso",
+        configuration: "Configuração",
+        agents: "Agentes",
+        routes: "Rotas",
     },
     repositories: {
         unavailable: "Repositórios indisponíveis",
@@ -742,6 +751,7 @@ export default translation<"pt", typeof en>()({
         nameHint: "Como pessoas e agentes se referem a ele. Você pode mudar isso depois.",
         serverCredential: "Uma credencial git do servidor",
         nothingChanged: "Nada mudou",
+        address: "Endereço",
         copyUrl: "Copiar URL",
         defaultBranch: "Branch padrão",
         branchesPlaceholder: "Verifique o acesso para ler os branches",

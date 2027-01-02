@@ -46,10 +46,14 @@ export interface TaskPanes {
     readonly size?: HappyAgentTaskLayoutSize;
 }
 
-/** The panes `stored` draws, `null` being the plain chat as a lone tab in main. */
+/**
+ * The panes `stored` draws, `null` being the plain chat as a lone tab in main.
+ * `content` says whether the task holds something, such as a document.
+ */
 export function taskPanesOf(
     stored: HappyAgentTaskLayout | null,
     ownAgentId: HappyAgentSessionId,
+    content: boolean,
 ): TaskPanes {
     const layout = happyAgentTaskLayoutShown(stored, ownAgentId);
     switch (layout.kind) {
@@ -60,7 +64,7 @@ export function taskPanesOf(
                 main: layout.main,
                 side: layout.side,
                 sideCollapsed: layout.sideCollapsed,
-                size: happyAgentTaskLayoutSizeShown(layout),
+                size: happyAgentTaskLayoutSizeShown(layout, content),
             };
     }
 }

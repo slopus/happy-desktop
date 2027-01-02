@@ -186,7 +186,7 @@ it("turns an open chat into a quest in place, with documents off, keeping its dr
     turn();
     const after = workspace.get();
     expect(after.taskContent).toEqual({ kind: "quest", agentId: AGENT });
-    expect(workspace.panel.get().taskSide).toMatchObject({ shown: true, front: "conversation" });
+    expect(workspace.panel.get().taskSide).toMatchObject({ shown: true, front: "content" });
     expect(after.address).toEqual(before.address);
     const conversation = ready(workspace);
     expect(conversation.composer.get().text).toBe("A half-written thought");

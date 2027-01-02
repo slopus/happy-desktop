@@ -607,6 +607,8 @@ export default translation<"ja", typeof en>()({
         editPolicy: "ポリシーを編集",
     },
     tunnels: {
+        machine: "マシン",
+        routeCount: plural({ other: "ルート{count}件" }),
         status: select("status", { online: "オンライン", offline: "オフライン" }),
         introduction:
             "トンネルとは、別のネットワーク内で動作し、このサーバーに外向きに接続する小さなプログラム happy-tunnel です。トンネルには必要なだけルートを追加できます。各ルートにより、エージェントはそのネットワーク内の HTTP サービスに固有の名前でアクセスできます。",
@@ -645,7 +647,6 @@ export default translation<"ja", typeof en>()({
         noJoinCommand: "参加コマンドがありません",
         nameHint: "任意。指定しない場合、トンネルにはマシンの名前が付けられます。",
         namePlaceholder: "オフィスのネットワーク",
-        renameTitle: "トンネルの名前を変更",
         notSaved: "保存されませんでした",
         notRemoved: "削除されませんでした",
         revokeTunnel: "トンネルを取り消す",
@@ -673,6 +674,14 @@ export default translation<"ja", typeof en>()({
         ownerMe: "自分のみ",
         ownerTeamHint:
             "サーバーの全員が閲覧できます。エージェントは付与された場合にのみ使用できます。",
+    },
+    dialogSections: {
+        label: "セクション",
+        general: "一般",
+        access: "アクセス",
+        configuration: "構成",
+        agents: "エージェント",
+        routes: "ルート",
     },
     repositories: {
         unavailable: "リポジトリを利用できません",
@@ -713,6 +722,7 @@ export default translation<"ja", typeof en>()({
         nameHint: "人やエージェントが参照する名前。後から変更できます。",
         serverCredential: "サーバーの Git 認証情報",
         nothingChanged: "変更はありません",
+        address: "アドレス",
         copyUrl: "URL をコピー",
         defaultBranch: "デフォルトブランチ",
         branchesPlaceholder: "アクセスを確認してブランチを読み込む",

@@ -447,8 +447,8 @@ function tabShift(drag: TabDrag, index: number): number {
 /**
  * C-025 Tabs — horizontal tab bar on a bottom hairline. Each tab is a `role=tab`
  * button that optionally carries a leading Icon and a trailing CountBadge; the
- * active tab paints a 2px accent underline that overlaps the container hairline
- * and switches its label/icon to the primary text color. Sizes 32/40/48 high.
+ * active tab is told by its label and icon in the primary text color alone, and
+ * the one under the pointer stands in a bubble. Sizes 32/40/48 high.
  * With `onClose` each tab also carries a close control that reveals on hover,
  * and with `onReorder` the tabs can be dragged into a different order: the
  * dragged tab follows the pointer while its neighbours slide aside, and the new
@@ -1001,13 +1001,6 @@ export function Tabs(props: TabsProps) {
                                cell, so it reports at the sidebar's size. */
                             tabActivityMark(tab, local.closePresentation === "overlay" ? 14 : 12),
                         )}
-                        {active() ? (
-                            <span
-                                aria-hidden="true"
-                                className="happy-tabs__tab-underline"
-                                data-happy-desktop-ui="tab-underline"
-                            />
-                        ) : null}
                     </button>
                 );
             })}

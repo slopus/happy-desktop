@@ -3,7 +3,6 @@ import {
     HappyAgentSettingsShell,
     HappyAgentTunnelAddDialog,
     HappyAgentTunnelRemoveDialog,
-    HappyAgentTunnelRenameDialog,
     HappyAgentTunnelRouteAddDialog,
     HappyAgentTunnelRouteRemoveDialog,
     HappyAgentTunnelsSettings,
@@ -114,7 +113,9 @@ function List(props: Partial<HappyAgentTunnelsSettingsProps>) {
             onRouteRemove={noop}
             onTunnelAdd={noop}
             onTunnelRemove={noop}
-            onTunnelRename={noop}
+            onTunnelClose={noop}
+            onTunnelNameChange={noop}
+            onTunnelNameSave={noop}
             routes
             tunnels={tunnels}
             {...props}
@@ -176,7 +177,7 @@ export function HappyCloudTunnelsFlowPage() {
             <Screen detail="no tunnels, for a viewer" number="02" screen="02-empty-viewer">
                 <List add={false} tunnels={[]} />
             </Screen>
-            <Screen detail="tunnels and their routes" number="03" screen="03-list">
+            <Screen detail="the tunnels" number="03" screen="03-list">
                 <List />
             </Screen>
             <Screen detail="tunnels, for a viewer" number="04" screen="04-viewer">
@@ -206,14 +207,29 @@ export function HappyCloudTunnelsFlowPage() {
                     }}
                 />
             </Screen>
-            <Screen detail="renaming a tunnel" number="07" screen="07-rename">
-                <List />
-                <HappyAgentTunnelRenameDialog
-                    name="Office network"
-                    onClose={noop}
-                    onNameChange={noop}
-                    onSave={noop}
-                    saving={false}
+            <Screen
+                detail="one tunnel, on General, its name being changed"
+                number="07"
+                screen="07-rename"
+            >
+                <List
+                    initialOpen={{ tunnelId: "t1" }}
+                    rename={{ tunnelId: "t1", name: "Berlin office", saving: false }}
+                />
+            </Screen>
+            <Screen detail="one tunnel, on Routes" number="07a" screen="07a-routes">
+                <List initialOpen={{ tunnelId: "t1", section: "routes" }} />
+            </Screen>
+            <Screen
+                detail="a tunnel with no routes, for a viewer who can't use it"
+                number="07b"
+                screen="07b-routes-viewer"
+            >
+                <List
+                    add={false}
+                    initialOpen={{ tunnelId: "t2", section: "routes" }}
+                    routes={false}
+                    tunnels={viewed}
                 />
             </Screen>
             <Screen detail="revoking a tunnel" number="08" screen="08-revoke">

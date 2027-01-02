@@ -132,6 +132,14 @@ export const HAPPY_AGENT_TASK_LAYOUT_FILE_SIZE: HappyAgentTaskLayoutSize = {
     side: 1,
 };
 
+/**
+ * What a split is drawn at before anyone has sized it. Beside what a task
+ * holds, such as a document, it is the half an opened file is given.
+ */
+export function happyAgentTaskLayoutSizeDefault(content: boolean): HappyAgentTaskLayoutSize {
+    return content ? HAPPY_AGENT_TASK_LAYOUT_FILE_SIZE : HAPPY_AGENT_TASK_LAYOUT_DEFAULT_SIZE;
+}
+
 /** The plain chat's one tab carries this id when it is drawn without a stored layout. */
 const PLAIN_CHAT_TAB = "chat" as HappyAgentTaskLayoutTabId;
 
@@ -188,12 +196,13 @@ export function happyAgentTaskLayoutShown(
 /**
  * What a split is drawn at: its stored size, or the default where it has
  * none. Which tab is in front never changes it, so switching tabs never
- * resizes the split.
+ * resizes the split. `content` says whether the task holds something.
  */
 export function happyAgentTaskLayoutSizeShown(
     layout: Extract<HappyAgentTaskLayout, { kind: "split" }>,
+    content: boolean,
 ): HappyAgentTaskLayoutSize {
-    return layout.size ?? HAPPY_AGENT_TASK_LAYOUT_DEFAULT_SIZE;
+    return layout.size ?? happyAgentTaskLayoutSizeDefault(content);
 }
 
 /**

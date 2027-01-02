@@ -106,6 +106,7 @@ async function open(props: Omit<Parameters<typeof Server>[0], "calls">): Promise
 }
 
 const edit: HappyAgentClusterSecretDialog = { kind: "edit", secretId: identity.id };
+const access: HappyAgentClusterSecretDialog = { ...edit, section: "access" };
 const button = (name: string) => page.getByRole("button", { name, exact: true });
 const textbox = (name: string) => page.getByRole("textbox", { name, exact: true });
 
@@ -151,7 +152,7 @@ it("says so when the server can issue no tokens", async () => {
 });
 
 it("attaches an agent from the picker, detaches it, and still saves the form after", async () => {
-    const calls = await open({ dialog: edit, start: identity });
+    const calls = await open({ dialog: access, start: identity });
     await button("Attach to agent").click();
     await page.getByPlaceholder("Find a bot or task").fill("deploy");
     await expect.element(page.getByText("Deploy bot")).toBeVisible();
@@ -164,6 +165,7 @@ it("attaches an agent from the picker, detaches it, and still saves the form aft
 
     // The grants moved the version, which is no change to what the form holds.
     expect(page.getByText("Changed since you opened it").elements()).toHaveLength(0);
+    await page.getByText("Configuration", { exact: true }).click();
     await textbox("Audience").fill("vault");
     await button("Save").click();
     await expect.poll(() => calls.saved.length).toBe(1);
@@ -175,7 +177,7 @@ it("attaches an agent from the picker, detaches it, and still saves the form aft
 
 it("shows the server's reason when it refuses an attach", async () => {
     const refusal = "Only the platform team may attach deploy identities.";
-    await open({ dialog: edit, start: identity, refusal });
+    await open({ dialog: access, start: identity, refusal });
     await button("Attach to agent").click();
     await page.getByText("Deploy bot").click();
     await expect.element(page.getByText(refusal)).toBeVisible();
@@ -184,7 +186,7 @@ it("shows the server's reason when it refuses an attach", async () => {
 
 it("offers no attach to a reader who may not", async () => {
     await open({
-        dialog: edit,
+        dialog: access,
         start: {
             ...identity,
             access: { use: false, manage: false, attach: false, delete: false },

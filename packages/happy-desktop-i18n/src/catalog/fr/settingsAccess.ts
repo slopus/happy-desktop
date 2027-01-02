@@ -657,6 +657,12 @@ export default translation<"fr", typeof en>()({
         editPolicy: "Modifier la règle",
     },
     tunnels: {
+        machine: "Machine",
+        routeCount: plural({
+            one: "{count} route",
+            many: "{count} routes",
+            other: "{count} routes",
+        }),
         status: select("status", { online: "En ligne", offline: "Hors ligne" }),
         introduction:
             "Un tunnel est un petit programme, happy-tunnel, qui tourne dans un autre réseau et se connecte à ce serveur. Ajoutez autant de routes que nécessaire à un tunnel\u00a0: chacune permet aux agents d’atteindre un service HTTP de ce réseau par son propre nom.",
@@ -695,7 +701,6 @@ export default translation<"fr", typeof en>()({
         noJoinCommand: "Aucune commande de rattachement",
         nameHint: "Facultatif. Sans nom, le tunnel prend le nom de sa machine.",
         namePlaceholder: "Réseau du bureau",
-        renameTitle: "Renommer le tunnel",
         notSaved: "Non enregistré",
         notRemoved: "Non retiré",
         revokeTunnel: "Révoquer le tunnel",
@@ -723,6 +728,14 @@ export default translation<"fr", typeof en>()({
         ownerMe: "Moi uniquement",
         ownerTeamHint:
             "Tout le monde sur le serveur peut le voir. Les agents ne l’utilisent que par attribution.",
+    },
+    dialogSections: {
+        label: "Sections",
+        general: "Général",
+        access: "Accès",
+        configuration: "Configuration",
+        agents: "Agents",
+        routes: "Routes",
     },
     repositories: {
         unavailable: "Dépôts indisponibles",
@@ -765,6 +778,7 @@ export default translation<"fr", typeof en>()({
             "Comment les personnes et les agents le désignent. Vous pourrez le modifier plus tard.",
         serverCredential: "Des identifiants Git du serveur",
         nothingChanged: "Aucune modification",
+        address: "Adresse",
         copyUrl: "Copier l’URL",
         defaultBranch: "Branche par défaut",
         branchesPlaceholder: "Vérifiez l’accès pour lire les branches",

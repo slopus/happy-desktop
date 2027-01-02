@@ -675,6 +675,13 @@ export default translation<"pl", typeof en>()({
         editPolicy: "Edytuj zasadę",
     },
     tunnels: {
+        machine: "Maszyna",
+        routeCount: plural({
+            one: "{count} trasa",
+            few: "{count} trasy",
+            many: "{count} tras",
+            other: "{count} trasy",
+        }),
         status: select("status", { online: "Online", offline: "Offline" }),
         introduction:
             "Tunel to mały program, happy-tunnel, działający w innej sieci i łączący się z tym serwerem. Dodaj do tunelu tyle tras, ile potrzebujesz: każda pozwala agentom docierać do usługi HTTP w tej sieci pod jej własną nazwą.",
@@ -713,7 +720,6 @@ export default translation<"pl", typeof en>()({
         noJoinCommand: "Brak polecenia dołączenia",
         nameHint: "Opcjonalnie. Bez nazwy tunel otrzyma nazwę swojej maszyny.",
         namePlaceholder: "Sieć biurowa",
-        renameTitle: "Zmień nazwę tunelu",
         notSaved: "Nie zapisano",
         notRemoved: "Nie usunięto",
         revokeTunnel: "Unieważnij tunel",
@@ -741,6 +747,14 @@ export default translation<"pl", typeof en>()({
         ownerMe: "Tylko ja",
         ownerTeamHint:
             "Widzą go wszyscy na serwerze. Agenci używają go tylko przez nadanie dostępu.",
+    },
+    dialogSections: {
+        label: "Sekcje",
+        general: "Ogólne",
+        access: "Dostęp",
+        configuration: "Konfiguracja",
+        agents: "Agenci",
+        routes: "Trasy",
     },
     repositories: {
         unavailable: "Repozytoria niedostępne",
@@ -781,6 +795,7 @@ export default translation<"pl", typeof en>()({
         nameHint: "Jak odnoszą się do niego ludzie i agenci. Można to później zmienić.",
         serverCredential: "Serwerowe poświadczenia git",
         nothingChanged: "Nic nie zmieniono",
+        address: "Adres",
         copyUrl: "Kopiuj URL",
         defaultBranch: "Gałąź domyślna",
         branchesPlaceholder: "Sprawdź dostęp, aby odczytać gałęzie",

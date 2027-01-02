@@ -592,6 +592,8 @@ export default source({
         editPolicy: "Edit policy",
     },
     tunnels: {
+        machine: "Machine",
+        routeCount: plural({ one: "{count} route", other: "{count} routes" }),
         status: select("status", { online: "Online", offline: "Offline" }),
         introduction:
             "A tunnel is a small program, happy-tunnel, running inside another network that dials out to this server. Add as many routes to a tunnel as you need: each one lets agents reach an HTTP service in that network by its own name.",
@@ -630,7 +632,6 @@ export default source({
         noJoinCommand: "No join command",
         nameHint: "Optional. Without one, the tunnel is named after its machine.",
         namePlaceholder: "Office network",
-        renameTitle: "Rename tunnel",
         notSaved: "Not saved",
         notRemoved: "Not removed",
         revokeTunnel: "Revoke tunnel",
@@ -656,6 +657,14 @@ export default source({
         ownerTeam: "Server",
         ownerMe: "Only me",
         ownerTeamHint: "Everyone on the server can see it. Agents use it only through a grant.",
+    },
+    dialogSections: {
+        label: "Sections",
+        general: "General",
+        access: "Access",
+        configuration: "Configuration",
+        agents: "Agents",
+        routes: "Routes",
     },
     repositories: {
         unavailable: "Repositories unavailable",
@@ -695,6 +704,7 @@ export default source({
         nameHint: "How people and agents refer to it. You can change it later.",
         serverCredential: "A server git credential",
         nothingChanged: "Nothing changed",
+        address: "Address",
         copyUrl: "Copy URL",
         defaultBranch: "Default branch",
         branchesPlaceholder: "Check access to read the branches",

@@ -18,6 +18,7 @@ import {
     EntityEditContext,
     HappyAgentQuestCard as QuestCard,
     HappyAgentTaskContentPage,
+    type HappyAgentTaskContentPageProps,
     type IconName,
     type NewTabCreate,
 } from "happy-desktop-ui";
@@ -29,10 +30,10 @@ import {
 import { HappyAgentQuestTab, QuestWindowContext } from "./views/HappyAgentQuestMissionsSurface";
 
 /**
- * The task's own page around its content, with the content's own `tools` in its
- * header, or `gone` in place of all the header says of a task the reader has lost.
+ * The task's own page around its content, or with what is said, `gone`, over
+ * one the reader has lost.
  */
-export type TaskContentPage = (content: ReactNode, tools?: ReactNode, gone?: string) => ReactNode;
+export type TaskContentPage = (content: ReactNode, gone?: string) => ReactNode;
 
 /** What the view of a task's content is drawn with. */
 interface TaskContentViewProps {
@@ -41,13 +42,13 @@ interface TaskContentViewProps {
     readonly agentId: string;
     /** The reader may only look at it. */
     readonly readOnly: boolean;
-    /** Whether it is the window's place to type. */
-    readonly focusOnType: boolean;
     /** Who the reader is to the others writing in it. */
     readonly user: DocumentEditorUser;
     readonly onLinkOpen: (url: string) => void;
     /** Draws an artifact's viewer on `page`, with what the window around it supplies. */
     readonly artifact: (store: HappyAgentArtifactViewerStore, page: TaskContentPage) => ReactNode;
+    /** It was just made here, so the caret goes where it is written in. */
+    readonly made: boolean;
 }
 
 /** One kind of content a task can hold: everything this app needs to know to show it. */
@@ -113,12 +114,14 @@ export const TASK_CONTENT_KINDS: Readonly<
         view: (props, page) =>
             page(
                 <HappyAgentDocumentSurface
-                    focusOnType={props.focusOnType}
+                    // The conversation's composer is the place to type.
+                    focusOnType={false}
                     onLinkOpen={props.onLinkOpen}
                     readOnly={props.readOnly}
                     store={props.contents.document(props.agentId)}
-                    // The caret starts in a new one's title instead.
-                    titled
+                    made={props.made}
+                    // Its page says what the server refused.
+                    paged
                     user={props.user}
                 />,
             ),
@@ -146,8 +149,8 @@ export const TASK_CONTENT_KINDS: Readonly<
         view: (props, page) =>
             page(
                 <HappyAgentTodoSurface
-                    backdrop="wallpaper"
-                    focusOnType={props.focusOnType}
+                    made={props.made}
+                    focusOnType={false}
                     readOnly={props.readOnly}
                     store={props.contents.todoList(props.agentId)}
                 />,
@@ -217,11 +220,7 @@ function HappyAgentQuestCard(
     const { page, questId, ...card } = props;
     const window = use(QuestWindowContext);
     return window ? (
-        <HappyAgentQuestTab
-            page={(content, gone) => page(content, undefined, gone)}
-            questId={questId}
-            window={window}
-        />
+        <HappyAgentQuestTab page={page} questId={questId} window={window} />
     ) : (
         page(<QuestCard {...card} />)
     );
@@ -309,9 +308,9 @@ export function taskContentsShown<
 }
 
 /**
- * What a task holds, as the main content of that task's page: its editor or
- * list under a header with the task's own name, picture and controls. The
- * task's conversation stands in the side pane of the layout around it.
+ * What a task holds, as the first tab of that task's side pane: its editor or
+ * list alone, named by its tab. The task's conversation stands in main, as any
+ * task's does.
  */
 export function HappyAgentTaskContentSurface(props: {
     readonly contents: HappyAgentTaskContents;
@@ -319,36 +318,39 @@ export function HappyAgentTaskContentSurface(props: {
     readonly task: HappyAgentTask;
     /** Whether the reader may change it, its name and its picture. */
     readonly writable: boolean;
-    readonly focusOnType: boolean;
     readonly user: DocumentEditorUser;
-    /** The task's own header controls: who else is here, sharing, its privacy. */
-    readonly actions: ReactNode;
     readonly onRename: (name: string) => void;
     readonly onLinkOpen: (url: string) => void;
     /** Draws an artifact's viewer on the page it is given. */
-    readonly artifact: TaskContentViewProps["artifact"];
+    readonly artifact: (
+        store: HappyAgentArtifactViewerStore,
+        page: TaskContentPage,
+        edit: HappyAgentTaskContentPageProps["edit"],
+    ) => ReactNode;
 }) {
     const { content, contents, task, writable } = props;
     const { agentId } = content;
     const snapshot = useSyncExternalStore(contents.subscribe, contents.get, contents.get);
     const picture = use(EntityEditContext)({ kind: "task", id: task.id });
-    const kind = TASK_CONTENT_KINDS[content.kind];
     const failure = snapshot.failures.get(agentId);
     const unsaved = snapshot.unsaved.get(agentId);
-    const tile = task.avatar?.icon ? happyAgentEntityTile(task.avatar.icon) : undefined;
-    const page: TaskContentPage = (shown, tools, gone) => (
+    const edit = picture
+        ? {
+              disabled: picture.disabled,
+              // Hung from the pane's top right, where its `…` stands.
+              onOpen: () => picture.open({ x: window.innerWidth - 320, y: 48 }),
+          }
+        : undefined;
+    const made = snapshot.contentFocus === agentId;
+    const page: TaskContentPage = (shown, gone) => (
         <HappyAgentTaskContentPage
             {...(gone === undefined ? {} : { gone })}
-            actions={
-                tools ? (
-                    <>
-                        {tools}
-                        {props.actions}
-                    </>
-                ) : (
-                    props.actions
-                )
-            }
+            name={taskNameShown(task).label}
+            // An artifact's viewer has the one `…` of its tab.
+            {...(content.kind === "artifact"
+                ? {}
+                : { ...(edit ? { edit } : {}), viewOnly: !writable })}
+            {...(made ? { onContentFocused: contents.contentFocused } : {})}
             {...(failure === undefined
                 ? {}
                 : {
@@ -357,15 +359,6 @@ export function HappyAgentTaskContentSurface(props: {
                           onDismiss: () => contents.failureDismiss(agentId),
                       },
                   })}
-            icon={kind.icon}
-            {...(task.avatar ? { imageUrl: task.avatar.url } : {})}
-            {...(tile ? { imageTile: tile } : {})}
-            {...(writable ? { onTitleCommit: props.onRename } : {})}
-            {...(writable && picture && !picture.disabled ? { onPictureEdit: picture.open } : {})}
-            onTitleFocused={contents.titleFocused}
-            {...(task.name === HAPPY_AGENT_TASK_UNNAMED ? {} : { title: task.name })}
-            titleFocus={snapshot.titleFocus === agentId}
-            titlePlaceholder={kind.words().untitled}
             {...(unsaved === undefined
                 ? {}
                 : {
@@ -378,16 +371,16 @@ export function HappyAgentTaskContentSurface(props: {
             {shown}
         </HappyAgentTaskContentPage>
     );
-    return kind.view(
+    return TASK_CONTENT_KINDS[content.kind].view(
         {
             task,
             contents,
             agentId,
             readOnly: !writable,
-            focusOnType: props.focusOnType,
             user: props.user,
+            made,
             onLinkOpen: props.onLinkOpen,
-            artifact: props.artifact,
+            artifact: (store, shown) => props.artifact(store, shown, edit),
         },
         page,
     );

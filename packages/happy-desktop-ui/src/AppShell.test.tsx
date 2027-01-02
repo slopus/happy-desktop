@@ -39,7 +39,7 @@ function nativeDragAt(x: number, y: number): boolean {
     return drag;
 }
 
-it("keeps both integrated tab strips underlined across pane focus in light and dark", async () => {
+it("marks the active tab by ink and the hovered one by a bubble, in both strips, in light and dark", async () => {
     const pane = (id: string) => (
         <TabbedPane
             data-testid={id}
@@ -75,17 +75,8 @@ it("keeps both integrated tab strips underlined across pane focus in light and d
                 const root = `[data-testid="${id}"]`;
                 const tab = view.$(`${root} [data-tab-id="active"]`);
                 const inactive = view.$(`${root} [data-tab-id="inactive"]`);
-                const underline = view.$(`${root} [data-happy-desktop-ui="tab-underline"]`);
-                const band = view.$(`${root} .happy-tabbed-pane__bar`).bounds();
-                const mark = underline.bounds();
-                expect(mark.height).toBe(2);
-                expect(mark.y + mark.height).toBe(band.y + band.height);
-                expect(mark.width).toBe(tab.bounds().width);
-                expect(mark.x).toBe(band.x);
-                expect(underline.computedStyle("background-color")).toBe(
-                    theme === "light" ? "rgb(26, 26, 26)" : "rgb(255, 255, 255)",
-                );
-                await expect.poll(() => underline.computedStyle("opacity")).toBe("1");
+                const bubble = (of: typeof tab) =>
+                    getComputedStyle(of.element, "::after").backgroundColor;
                 expect(
                     tab.computedStyles([
                         "background-color",
@@ -103,14 +94,19 @@ it("keeps both integrated tab strips underlined across pane focus in light and d
                 });
                 expect(inactive.bounds().width).toBeGreaterThan(tab.bounds().width);
                 expect(inactive.computedStyle("color")).toBe(
-                    theme === "light" ? "rgb(80, 80, 80)" : "rgb(202, 196, 208)",
+                    theme === "light" ? "rgb(115, 115, 115)" : "rgb(142, 142, 147)",
                 );
                 const before = inactive.bounds();
+                expect(bubble(inactive)).toBe("rgba(0, 0, 0, 0)");
                 await userEvent.hover(inactive.element);
                 await expect
                     .poll(() => inactive.computedStyle("color"))
                     .toBe(tab.computedStyle("color"));
-                expect(inactive.computedStyle("background-color")).toBe("rgba(0, 0, 0, 0)");
+                expect(bubble(inactive)).toBe(
+                    theme === "light" ? "rgb(243, 243, 243)" : "rgb(44, 44, 46)",
+                );
+                // The tab in front shows nothing until the pointer is over it.
+                expect(bubble(tab)).toBe("rgba(0, 0, 0, 0)");
                 expect(inactive.bounds()).toEqual(before);
             }
         }

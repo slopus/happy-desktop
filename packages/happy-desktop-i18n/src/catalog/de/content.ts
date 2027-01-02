@@ -95,11 +95,8 @@ export default translation<"de", typeof en>()({
         showOlder: "Ältere anzeigen",
     },
     artifactViewer: {
-        markdownView: "Darstellung dieser Version",
-        diff: "Diff",
         changesSince: "Änderungen seit Version {number}",
         latest: "Neueste",
-        fullScreenTitle: "Im Vollbild anzeigen · Esc beendet",
         fullScreen: "Vollbild",
         renameType: select("type", {
             rich_document: "Dokument umbenennen",
@@ -107,8 +104,6 @@ export default translation<"de", typeof en>()({
             calendar: "Kalender umbenennen",
             other: "Artefakt umbenennen",
         }),
-        app: "App",
-        subtitle: "{kind} · {author}",
         deletedTitle: "Dieses Artefakt wurde gelöscht",
         fullScreenHint: "Drücke Esc, um das Vollbild zu beenden",
         artifact: "Artefakt",
@@ -135,10 +130,6 @@ export default translation<"de", typeof en>()({
         deletedBy: "Gelöscht von {who}. Seine Versionen werden nicht mehr bereitgestellt.",
         deletedByOn:
             "Gelöscht von {who} am {time}. Seine Versionen werden nicht mehr bereitgestellt.",
-        showLatest: "Neueste anzeigen",
-        showingVersion: "Version {number} wird angezeigt",
-        olderMadeBy: "Erstellt von {who} · {time}.",
-        olderVersion: "Eine ältere Version dieses Artefakts.",
         versionLoadingDescription: "Die Dateien dieser Version werden gelesen.",
         versionErrorTitle: "Diese Version konnte nicht angezeigt werden",
         noDiffTitle: "Kein Diff vorhanden",
