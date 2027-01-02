@@ -89,6 +89,9 @@ export type HappyCloudEventType =
     | "quests.changed"
     /** A project's members or their main agents changed (feature flag `projects`). */
     | "project.updated"
+    /** A project's task list changed (feature flag `projects`). */
+    | "project.task.changed"
+    | "project.task.deleted"
     /** A todo of a task's todo list was made or changed (`features.documents`). */
     | "todoList.todo.created"
     | "todoList.todo.updated"

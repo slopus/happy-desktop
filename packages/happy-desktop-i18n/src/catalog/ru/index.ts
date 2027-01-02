@@ -11,6 +11,7 @@ import app from "./app.js";
 import desktop from "./desktop.js";
 import documents from "./documents.js";
 import quests from "./quests.js";
+import projectTasks from "./projectTasks.js";
 
 export default {
     common,
@@ -25,4 +26,5 @@ export default {
     desktop,
     documents,
     quests,
+    projectTasks,
 } satisfies CatalogTranslation<"ru">;
