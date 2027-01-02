@@ -1,5 +1,5 @@
 import { t } from "happy-desktop-i18n";
-import { useCallback, useId, useRef, useState } from "react";
+import { useCallback, useId, useRef, useState, type ReactNode } from "react";
 import { Button, type ButtonSize, type ButtonVariant } from "./Button";
 import { Icon, type IconName, type IconProps } from "./Icon";
 import { escapeLayerRef } from "./escapeLayers";
@@ -21,6 +21,8 @@ export interface MenuButtonProps {
      * the two inks match. Defaults to the button's size for its own family.
      */
     readonly iconSize?: IconProps["size"];
+    /** Drawn in place of `icon`, for a trigger that shows the value it changes, such as a status. */
+    readonly glyph?: ReactNode;
     /** A quiet glyph after `text`, such as a chevron saying it opens a menu. */
     readonly trailingIcon?: IconName;
     /** Static rows, or a catalog materialized only when the menu opens. */
@@ -291,7 +293,11 @@ export function MenuButton(props: MenuButtonProps) {
                 aria-haspopup="menu"
                 aria-label={props.label}
                 disabled={props.disabled}
-                {...(props.iconSize === undefined ? { icon: props.icon } : {})}
+                {...(props.glyph !== undefined
+                    ? { glyph: props.glyph }
+                    : props.iconSize === undefined
+                      ? { icon: props.icon }
+                      : {})}
                 {...(props.text === undefined ? { iconOnly: true } : {})}
                 {...(props.trailingIcon === undefined ? {} : { trailingIcon: props.trailingIcon })}
                 onClick={(event) => {
@@ -316,7 +322,7 @@ export function MenuButton(props: MenuButtonProps) {
                 variant={props.selected ? "secondary" : (props.variant ?? "ghost")}
                 {...(props.selected ? { "aria-pressed": true } : {})}
             >
-                {props.iconSize === undefined ? null : (
+                {props.glyph !== undefined || props.iconSize === undefined ? null : (
                     <Icon name={props.icon} size={props.iconSize} />
                 )}
                 {props.text}

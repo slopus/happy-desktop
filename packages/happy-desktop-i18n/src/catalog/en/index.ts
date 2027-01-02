@@ -10,6 +10,7 @@ import app from "./app.js";
 import desktop from "./desktop.js";
 import documents from "./documents.js";
 import quests from "./quests.js";
+import projectTasks from "./projectTasks.js";
 
 /** English, the source every other catalog is checked against. */
 export default {
@@ -25,4 +26,5 @@ export default {
     desktop,
     documents,
     quests,
+    projectTasks,
 };

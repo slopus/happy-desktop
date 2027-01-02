@@ -1,5 +1,5 @@
 import { partitionComponentProps } from "./componentProps";
-import { type Ref, type ButtonHTMLAttributes, type CSSProperties } from "react";
+import { type ButtonHTMLAttributes, type CSSProperties, type ReactNode, type Ref } from "react";
 import { KeyCap } from "./Badge";
 import type { Dimension } from "./dimensions";
 import { toCssDimension } from "./dimensions";
@@ -12,6 +12,8 @@ export type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "style">
     ref?: Ref<HTMLButtonElement>;
     fullWidth?: boolean;
     icon?: IconName;
+    /** Drawn in the icon's place, for a mark of a value no house icon is, such as a status or a face. */
+    glyph?: ReactNode;
     iconOnly?: boolean;
     /**
      * The button's own work is running: a spinner takes the icon's place and the
@@ -57,6 +59,7 @@ export function Button(props: ButtonProps) {
         "children",
         "className",
         "fullWidth",
+        "glyph",
         "icon",
         "iconOnly",
         "loading",
@@ -132,6 +135,10 @@ export function Button(props: ButtonProps) {
                             <Icon name={name} size={iconSizes[size()]} />
                         </span>
                     ))(local.icon)
+                ) : local.glyph !== undefined ? (
+                    <span className="happy-button__icon" data-happy-desktop-ui="button-icon">
+                        {local.glyph}
+                    </span>
                 ) : local.iconOnly ? (
                     <span className="happy-button__icon" data-happy-desktop-ui="button-icon">
                         {local.children}

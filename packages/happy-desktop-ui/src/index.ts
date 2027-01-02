@@ -1475,6 +1475,15 @@ export {
     QuestNotices,
     type QuestTreePageActions,
 } from "./pages/quests/HappyAgentQuestMissionsPage";
+export {
+    HappyAgentProjectTasksPage,
+    type HappyAgentProjectTasksPageProps,
+} from "./pages/projectTasks/HappyAgentProjectTasksPage";
+export type {
+    ProjectTaskHost,
+    ProjectTaskPerson,
+    ProjectTaskThread,
+} from "./pages/projectTasks/projectTaskPresentation";
 export { type QuestArtifactsActions, QuestArtifacts } from "./pages/quests/QuestArtifacts";
 export { QuestBoard, type QuestBoardActions } from "./pages/quests/QuestBoard";
 export { QuestChildren } from "./pages/quests/QuestChildren";

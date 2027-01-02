@@ -8,6 +8,10 @@ import type { HappyAgentSessionId } from "../happyAgent/happyAgentTypes.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { UserError } from "../types.js";
 import { teamProjectRead, type HappyAgentTeamProject } from "./teamProject.js";
+import {
+    teamProjectTasksCreate,
+    type HappyAgentProjectTasksStore,
+} from "./teamProjectTasksStore.js";
 
 /** How often a change is sent before it is given up. */
 const ATTEMPTS = 3;
@@ -38,6 +42,8 @@ export interface HappyAgentTeamProjects {
     /** The reader; undefined until the server has said. */
     viewerId(): string | undefined;
     project(projectId: string): HappyAgentTeamProjectStore;
+    /** The task list everyone in a project shares. */
+    tasks(projectId: string): HappyAgentProjectTasksStore;
     /**
      * One person's main agent there, made when they have none yet; asked again
      * while it is being made, the same answer. Undefined when it was not made,
@@ -59,6 +65,7 @@ export function teamProjectsCreate(deps: {
     const { request, sync, idCreate } = deps;
     let disposed = false;
     const entries = new Map<string, ReturnType<typeof entryCreate>>();
+    const lists = new Map<string, ReturnType<typeof teamProjectTasksCreate>>();
     const life = new AbortController();
 
     const entryCreate = (projectId: string) => {
@@ -225,6 +232,14 @@ export function teamProjectsCreate(deps: {
     return {
         viewerId: deps.viewerId,
         project: (projectId) => entryOf(projectId).store,
+        tasks(projectId) {
+            let list = lists.get(projectId);
+            if (list === undefined) {
+                list = teamProjectTasksCreate({ ...deps, projectId });
+                lists.set(projectId, list);
+            }
+            return list;
+        },
         agentEnsure: (projectId, userId) =>
             disposed ? Promise.resolve(undefined) : entryOf(projectId).agentEnsure(userId),
         [Symbol.dispose]() {
@@ -233,6 +248,8 @@ export function teamProjectsCreate(deps: {
             life.abort();
             for (const entry of entries.values()) entry[Symbol.dispose]();
             entries.clear();
+            for (const list of lists.values()) list[Symbol.dispose]();
+            lists.clear();
         },
     };
 }

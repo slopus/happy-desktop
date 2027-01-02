@@ -441,6 +441,20 @@ export type {
     HappyAgentTeamProjectStore,
 } from "./teamProjects/teamProjectStore.js";
 export {
+    HAPPY_AGENT_PROJECT_TASK_DETAILS_MAX,
+    HAPPY_AGENT_PROJECT_TASK_TITLE_MAX,
+    HAPPY_AGENT_PROJECT_TASK_WAITING_FOR_MAX,
+    type HappyAgentProjectTask,
+    type HappyAgentProjectTaskAutonomy,
+    type HappyAgentProjectTaskPriority,
+    type HappyAgentProjectTaskStatus,
+} from "./teamProjects/teamProjectTask.js";
+export type {
+    HappyAgentProjectTaskOpened,
+    HappyAgentProjectTasksSnapshot,
+    HappyAgentProjectTasksStore,
+} from "./teamProjects/teamProjectTasksStore.js";
+export {
     happyAgentTaskContentShown,
     type HappyAgentTaskContents,
     type HappyAgentTaskContentsSnapshot,
