@@ -1,0 +1,127 @@
+{
+  "providers": [
+    {
+      "id": "gemini",
+      "name": "Google Gemini",
+      "scope": "team",
+      "source": "tenant",
+      "vendors": [
+        "gemini"
+      ],
+      "models": [
+        "google/gemini-4-carbon",
+        "google/gemini-4-neon",
+        "google/gemini-helium"
+      ],
+      "enabled": true,
+      "credentialCount": 1,
+      "version": null,
+      "updatedAt": null,
+      "credentials": [
+        {
+          "lastErrorAt": null,
+          "lastErrorKind": null,
+          "id": "default",
+          "label": "Google Gemini key",
+          "usage": {
+            "priority": 0,
+            "budget": {
+              "kind": "metered"
+            },
+            "models": null,
+            "reservedFor": null
+          },
+          "enabled": true,
+          "state": "ready",
+          "reason": null,
+          "coolingUntil": null,
+          "lastUsedAt": 1798749689653,
+          "version": "01a2cdd6-169a-76af-a7e2-17332a4e11ad",
+          "baseUrl": null,
+          "auth": "default",
+          "supportsImages": false,
+          "headerNames": [],
+          "vendor": "gemini",
+          "kind": "api_key",
+          "position": 0,
+          "type": "api_key",
+          "imported": null
+        }
+      ],
+      "serviceTiers": {},
+      "group": {
+        "id": "api:gemini",
+        "name": "Google Gemini",
+        "kind": "api",
+        "image": null
+      }
+    },
+    {
+      "id": "private",
+      "name": "My account",
+      "scope": "private",
+      "source": "tenant",
+      "vendors": [
+        "gemini"
+      ],
+      "models": [
+        "google/gemini-4-carbon",
+        "google/gemini-4-neon",
+        "google/gemini-helium"
+      ],
+      "enabled": true,
+      "credentialCount": 1,
+      "version": null,
+      "updatedAt": null,
+      "credentials": [
+        {
+          "lastErrorAt": null,
+          "lastErrorKind": null,
+          "id": "ffi4ehqfaklv78rol95iteal",
+          "label": "Google Gemini key",
+          "usage": {
+            "priority": 0,
+            "budget": {
+              "kind": "metered"
+            },
+            "models": null,
+            "reservedFor": null
+          },
+          "enabled": true,
+          "state": "ready",
+          "reason": null,
+          "coolingUntil": null,
+          "lastUsedAt": null,
+          "version": "01a2cdd6-16b3-761f-9051-4e2522c1e018",
+          "baseUrl": null,
+          "auth": "default",
+          "supportsImages": false,
+          "headerNames": [],
+          "vendor": "gemini",
+          "kind": "api_key",
+          "position": 0,
+          "type": "api_key",
+          "imported": null
+        }
+      ],
+      "serviceTiers": {},
+      "group": {
+        "id": "api:gemini",
+        "name": "Google Gemini",
+        "kind": "api",
+        "image": null
+      }
+    }
+  ],
+  "capabilities": {
+    "apiKeys": true,
+    "claudeSetupToken": false,
+    "codexSignIn": false,
+    "claudeSignIn": false,
+    "credentialEndpoints": true,
+    "credentialMove": true,
+    "credentialOrder": true,
+    "endpointImages": true,
+    "geminiApiKey": true
+  }
+}

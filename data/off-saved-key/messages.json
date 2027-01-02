@@ -1,0 +1,149 @@
+{
+  "hasMore": false,
+  "cursor": "01a2cdd6-1786-7000-8000-00002a000000",
+  "runs": [
+    {
+      "id": "zkhn5alhpfy6x9e9ji9w12jw",
+      "status": "completed",
+      "reason": "completed",
+      "startedAt": 1798749689541,
+      "endedAt": 1798749689665,
+      "usage": {
+        "gemini": {
+          "google/gemini-4-carbon": {
+            "input": 62,
+            "output": 468,
+            "cacheRead": 40,
+            "reasoning": 297,
+            "cacheWrite": 0
+          }
+        }
+      },
+      "costUsd": null,
+      "messages": [
+        {
+          "id": "first",
+          "role": "user",
+          "createdAt": 1798749689537,
+          "content": [
+            {
+              "type": "text",
+              "text": "Do task first."
+            }
+          ],
+          "metadata": {
+            "userId": "ostr5ucx8mpuppqdy2g4wqk1"
+          },
+          "mode": {
+            "providerId": "gemini",
+            "modelId": "google/gemini-4-carbon",
+            "effort": "low",
+            "serviceTier": null,
+            "permissionMode": "auto"
+          },
+          "profile": null,
+          "delivery": "queue",
+          "status": "accepted",
+          "runId": "zkhn5alhpfy6x9e9ji9w12jw"
+        },
+        {
+          "id": "oscb3pdqy2gw400h9g43lz14",
+          "role": "agent",
+          "createdAt": 1798749689612,
+          "content": [
+            {
+              "type": "text",
+              "text": "Done."
+            }
+          ],
+          "metadata": {
+            "providerId": "gemini",
+            "modelId": "google/gemini-4-carbon"
+          }
+        }
+      ]
+    },
+    {
+      "id": "yy0iqu4h2dfmsakky383z7jn",
+      "status": "failed",
+      "reason": "error",
+      "startedAt": 1798749689713,
+      "endedAt": 1798749689731,
+      "usage": {},
+      "costUsd": null,
+      "messages": [
+        {
+          "id": "waiting",
+          "role": "user",
+          "createdAt": 1798749689711,
+          "content": [
+            {
+              "type": "text",
+              "text": "Do task waiting."
+            }
+          ],
+          "metadata": {
+            "userId": "ostr5ucx8mpuppqdy2g4wqk1"
+          },
+          "mode": {
+            "providerId": "gemini",
+            "modelId": "google/gemini-4-carbon",
+            "effort": "low",
+            "serviceTier": null,
+            "permissionMode": "full_access"
+          },
+          "profile": null,
+          "delivery": "queue",
+          "status": "accepted",
+          "runId": "yy0iqu4h2dfmsakky383z7jn"
+        },
+        {
+          "id": "imbge9hxpvys7w8aka2gd1x9",
+          "role": "service",
+          "createdAt": 1798749689715,
+          "content": [
+            {
+              "type": "configuration",
+              "before": {
+                "providerId": "gemini",
+                "modelId": "google/gemini-4-carbon",
+                "effort": "low",
+                "serviceTier": null,
+                "permissionMode": "auto"
+              },
+              "after": {
+                "providerId": "gemini",
+                "modelId": "google/gemini-4-carbon",
+                "effort": "low",
+                "serviceTier": null,
+                "permissionMode": "full_access"
+              },
+              "beforeMessageId": "waiting"
+            }
+          ],
+          "metadata": {}
+        },
+        {
+          "id": "ncxpvr3nuzg0a3kbwa3fowlz",
+          "role": "service",
+          "createdAt": 1798749689728,
+          "content": [
+            {
+              "type": "text",
+              "text": "Google Gemini isn't turned on for this server. Pick another model to continue."
+            }
+          ],
+          "metadata": {},
+          "failure": {
+            "kind": "internal",
+            "detail": "Google Gemini isn't turned on for this server. Pick another model to continue.",
+            "message": "Google Gemini isn't turned on for this server. Pick another model to continue.",
+            "fallbackProviders": []
+          }
+        }
+      ]
+    }
+  ],
+  "artifacts": [],
+  "linkPreviews": []
+}

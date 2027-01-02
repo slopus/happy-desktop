@@ -1,0 +1,1612 @@
+{
+  "config": {
+    "privateCustomProviders": true,
+    "defaults": {
+      "providerId": "anthropic",
+      "modelId": "anthropic/opus-5-6",
+      "effort": "medium",
+      "permissionMode": "auto"
+    },
+    "features": {
+      "crossWorkspace": false,
+      "workflows": false,
+      "workspaces": false
+    },
+    "featureFlags": [],
+    "mcpServers": {},
+    "happyMcp": {
+      "enabled": false
+    },
+    "network": {
+      "allowedDomains": [],
+      "deniedDomains": [],
+      "allowedPorts": [],
+      "allowedLoopbackPorts": [],
+      "allowLocalBinding": false
+    },
+    "node": {
+      "name": "Happy Cluster",
+      "avatar": null,
+      "canEdit": true
+    },
+    "p2p": {
+      "name": "happy-cluster",
+      "role": "primary",
+      "enableIroh": false,
+      "enableDirect": false,
+      "enableSsh": false,
+      "exposeApi": false
+    },
+    "permissions": {
+      "protectedPaths": []
+    },
+    "compute": {
+      "idleDetachMinutes": 1440
+    },
+    "tasks": {
+      "autoArchiveMinutes": 1440
+    },
+    "presence": {
+      "current": "online",
+      "fallback": "online",
+      "states": {
+        "online": {
+          "title": "Online",
+          "emoji": "🟢",
+          "prompt": "The user is at the keyboard.",
+          "answerWaitMs": null
+        }
+      }
+    },
+    "models": {
+      "openai/gpt-6.3-astra": {
+        "name": "GPT-6.3 Astra",
+        "contextWindow": 272000,
+        "autoCompactWindow": 244800,
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max",
+          "persistent"
+        ],
+        "defaultEffort": "high",
+        "serviceTiers": [
+          "priority"
+        ],
+        "inputTypes": [
+          "text",
+          "image",
+          "audio"
+        ],
+        "serviceTierOptions": [
+          {
+            "id": null,
+            "label": "Regular"
+          },
+          {
+            "id": "priority",
+            "label": "Fast"
+          }
+        ],
+        "enabled": false
+      },
+      "openai/gpt-6.2-astra": {
+        "name": "GPT-6.2 Astra",
+        "contextWindow": 272000,
+        "autoCompactWindow": 244800,
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "defaultEffort": "high",
+        "serviceTiers": [
+          "priority"
+        ],
+        "inputTypes": [
+          "text",
+          "image"
+        ],
+        "serviceTierOptions": [
+          {
+            "id": null,
+            "label": "Regular"
+          },
+          {
+            "id": "priority",
+            "label": "Fast"
+          }
+        ],
+        "enabled": false
+      },
+      "openai/gpt-6.2-sol": {
+        "name": "GPT-6.2 Sol",
+        "contextWindow": 500000,
+        "autoCompactWindow": 450000,
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "defaultEffort": "high",
+        "serviceTiers": [
+          "priority"
+        ],
+        "inputTypes": [
+          "text",
+          "image"
+        ],
+        "serviceTierOptions": [
+          {
+            "id": null,
+            "label": "Regular"
+          },
+          {
+            "id": "priority",
+            "label": "Fast"
+          }
+        ],
+        "enabled": false
+      },
+      "openai/gpt-6.1-terra": {
+        "name": "GPT-6.1 Terra",
+        "contextWindow": 500000,
+        "autoCompactWindow": 450000,
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "defaultEffort": "low",
+        "serviceTiers": [
+          "priority"
+        ],
+        "inputTypes": [
+          "text",
+          "image"
+        ],
+        "serviceTierOptions": [
+          {
+            "id": null,
+            "label": "Regular"
+          },
+          {
+            "id": "priority",
+            "label": "Fast"
+          }
+        ],
+        "enabled": false
+      },
+      "openai/gpt-6-luna": {
+        "name": "GPT-6 Luna",
+        "contextWindow": 272000,
+        "autoCompactWindow": 244800,
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "defaultEffort": "medium",
+        "serviceTiers": [
+          "priority"
+        ],
+        "inputTypes": [
+          "text",
+          "image"
+        ],
+        "serviceTierOptions": [
+          {
+            "id": null,
+            "label": "Regular"
+          },
+          {
+            "id": "priority",
+            "label": "Fast"
+          }
+        ],
+        "enabled": false
+      },
+      "anthropic/fable-5-2": {
+        "name": "Fable 5.2",
+        "contextWindow": 1000000,
+        "autoCompactWindow": 400000,
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "defaultEffort": "medium",
+        "serviceTiers": [],
+        "inputTypes": [
+          "text",
+          "image"
+        ],
+        "serviceTierOptions": [
+          {
+            "id": null,
+            "label": "Regular"
+          }
+        ],
+        "enabled": false
+      },
+      "anthropic/opus-5-6": {
+        "name": "Opus 5.6",
+        "contextWindow": 1000000,
+        "autoCompactWindow": 400000,
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "defaultEffort": "medium",
+        "serviceTiers": [],
+        "inputTypes": [
+          "text",
+          "image"
+        ],
+        "serviceTierOptions": [
+          {
+            "id": null,
+            "label": "Regular"
+          }
+        ],
+        "enabled": false
+      },
+      "anthropic/opus-5-5": {
+        "name": "Opus 5.5",
+        "contextWindow": 1000000,
+        "autoCompactWindow": 400000,
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "defaultEffort": "medium",
+        "serviceTiers": [],
+        "inputTypes": [
+          "text",
+          "image"
+        ],
+        "serviceTierOptions": [
+          {
+            "id": null,
+            "label": "Regular"
+          }
+        ],
+        "enabled": false
+      },
+      "anthropic/sonnet-5-6": {
+        "name": "Sonnet 5.6",
+        "contextWindow": 1000000,
+        "autoCompactWindow": 400000,
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "defaultEffort": "medium",
+        "serviceTiers": [],
+        "inputTypes": [
+          "text",
+          "image"
+        ],
+        "serviceTierOptions": [
+          {
+            "id": null,
+            "label": "Regular"
+          }
+        ],
+        "enabled": false
+      },
+      "anthropic/sonnet-5-5": {
+        "name": "Sonnet 5.5",
+        "contextWindow": 1000000,
+        "autoCompactWindow": 400000,
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "defaultEffort": "medium",
+        "serviceTiers": [],
+        "inputTypes": [
+          "text",
+          "image"
+        ],
+        "serviceTierOptions": [
+          {
+            "id": null,
+            "label": "Regular"
+          }
+        ],
+        "enabled": false
+      },
+      "anthropic/haiku-5-5": {
+        "name": "Haiku 5.5",
+        "contextWindow": 1000000,
+        "autoCompactWindow": 400000,
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "defaultEffort": "medium",
+        "serviceTiers": [],
+        "inputTypes": [
+          "text",
+          "image"
+        ],
+        "serviceTierOptions": [
+          {
+            "id": null,
+            "label": "Regular"
+          }
+        ],
+        "enabled": false
+      },
+      "xai/grok-4.7": {
+        "name": "Grok 4.7",
+        "contextWindow": 500000,
+        "autoCompactWindow": 450000,
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ],
+        "defaultEffort": "high",
+        "serviceTiers": [],
+        "inputTypes": [
+          "text",
+          "image"
+        ],
+        "serviceTierOptions": [
+          {
+            "id": null,
+            "label": "Regular"
+          }
+        ],
+        "enabled": false
+      },
+      "xai/grok-4.6": {
+        "name": "Grok 4.6",
+        "contextWindow": 500000,
+        "autoCompactWindow": 450000,
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ],
+        "defaultEffort": "high",
+        "serviceTiers": [],
+        "inputTypes": [
+          "text",
+          "image"
+        ],
+        "serviceTierOptions": [
+          {
+            "id": null,
+            "label": "Regular"
+          }
+        ],
+        "enabled": false
+      },
+      "xai/grok-build": {
+        "name": "Grok Build",
+        "contextWindow": 500000,
+        "autoCompactWindow": 450000,
+        "efforts": [
+          "medium"
+        ],
+        "defaultEffort": "medium",
+        "serviceTiers": [],
+        "inputTypes": [
+          "text",
+          "image"
+        ],
+        "serviceTierOptions": [
+          {
+            "id": null,
+            "label": "Regular"
+          }
+        ],
+        "enabled": false
+      },
+      "xai/grok-4.5": {
+        "name": "Grok 4.5",
+        "contextWindow": 500000,
+        "autoCompactWindow": 450000,
+        "efforts": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "defaultEffort": "high",
+        "serviceTiers": [],
+        "inputTypes": [
+          "text",
+          "image"
+        ],
+        "serviceTierOptions": [
+          {
+            "id": null,
+            "label": "Regular"
+          }
+        ],
+        "enabled": false
+      },
+      "xai/grok-composer-2.5-fast": {
+        "name": "Composer 2.5",
+        "contextWindow": 200000,
+        "autoCompactWindow": 180000,
+        "efforts": [
+          "off"
+        ],
+        "defaultEffort": "off",
+        "serviceTiers": [],
+        "inputTypes": [
+          "text",
+          "image"
+        ],
+        "serviceTierOptions": [
+          {
+            "id": null,
+            "label": "Regular"
+          }
+        ],
+        "enabled": false
+      }
+    },
+    "providers": {
+      "openai": {
+        "name": "OpenAI",
+        "type": "openai",
+        "enabled": false,
+        "hidden": false,
+        "credentials": "missing",
+        "source": null,
+        "credentialList": [],
+        "group": {
+          "id": "api:openai",
+          "name": "OpenAI",
+          "kind": "api",
+          "image": null
+        },
+        "models": [
+          {
+            "id": "openai/gpt-6.3-astra",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              "persistent"
+            ],
+            "defaultEffort": "high",
+            "inputTypes": [
+              "text",
+              "image",
+              "audio"
+            ],
+            "serviceTiers": [
+              "priority"
+            ],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              },
+              {
+                "id": "priority",
+                "label": "Fast"
+              }
+            ]
+          },
+          {
+            "id": "openai/gpt-6.2-astra",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultEffort": "high",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [
+              "priority"
+            ],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              },
+              {
+                "id": "priority",
+                "label": "Fast"
+              }
+            ]
+          },
+          {
+            "id": "openai/gpt-6.2-sol",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultEffort": "high",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [
+              "priority"
+            ],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              },
+              {
+                "id": "priority",
+                "label": "Fast"
+              }
+            ]
+          },
+          {
+            "id": "openai/gpt-6.1-terra",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultEffort": "low",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [
+              "priority"
+            ],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              },
+              {
+                "id": "priority",
+                "label": "Fast"
+              }
+            ]
+          },
+          {
+            "id": "openai/gpt-6-luna",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultEffort": "medium",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [
+              "priority"
+            ],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              },
+              {
+                "id": "priority",
+                "label": "Fast"
+              }
+            ]
+          }
+        ]
+      },
+      "anthropic": {
+        "name": "Anthropic",
+        "type": "anthropic",
+        "enabled": false,
+        "hidden": false,
+        "credentials": "missing",
+        "source": null,
+        "credentialList": [],
+        "group": {
+          "id": "api:anthropic",
+          "name": "Anthropic",
+          "kind": "api",
+          "image": null
+        },
+        "models": [
+          {
+            "id": "anthropic/fable-5-2",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultEffort": "medium",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              }
+            ]
+          },
+          {
+            "id": "anthropic/opus-5-6",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultEffort": "medium",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              }
+            ]
+          },
+          {
+            "id": "anthropic/opus-5-5",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultEffort": "medium",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              }
+            ]
+          },
+          {
+            "id": "anthropic/sonnet-5-6",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultEffort": "medium",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              }
+            ]
+          },
+          {
+            "id": "anthropic/sonnet-5-5",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultEffort": "medium",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              }
+            ]
+          },
+          {
+            "id": "anthropic/haiku-5-5",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultEffort": "medium",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              }
+            ]
+          }
+        ]
+      },
+      "codex": {
+        "name": "Codex",
+        "type": "codex",
+        "enabled": false,
+        "hidden": false,
+        "credentials": "missing",
+        "source": null,
+        "credentialList": [],
+        "group": {
+          "id": "subscription:codex",
+          "name": "ChatGPT",
+          "kind": "subscription",
+          "image": null
+        },
+        "models": [
+          {
+            "id": "openai/gpt-6.3-astra",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              "persistent"
+            ],
+            "defaultEffort": "high",
+            "inputTypes": [
+              "text",
+              "image",
+              "audio"
+            ],
+            "serviceTiers": [
+              "priority"
+            ],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              },
+              {
+                "id": "priority",
+                "label": "Fast"
+              }
+            ]
+          },
+          {
+            "id": "openai/gpt-6.2-astra",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultEffort": "high",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [
+              "priority"
+            ],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              },
+              {
+                "id": "priority",
+                "label": "Fast"
+              }
+            ]
+          },
+          {
+            "id": "openai/gpt-6.2-sol",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultEffort": "high",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [
+              "priority"
+            ],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              },
+              {
+                "id": "priority",
+                "label": "Fast"
+              }
+            ]
+          },
+          {
+            "id": "openai/gpt-6.1-terra",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultEffort": "low",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [
+              "priority"
+            ],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              },
+              {
+                "id": "priority",
+                "label": "Fast"
+              }
+            ]
+          },
+          {
+            "id": "openai/gpt-6-luna",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultEffort": "medium",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [
+              "priority"
+            ],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              },
+              {
+                "id": "priority",
+                "label": "Fast"
+              }
+            ]
+          }
+        ]
+      },
+      "grok": {
+        "name": "Grok",
+        "type": "grok",
+        "enabled": false,
+        "hidden": false,
+        "credentials": "missing",
+        "source": null,
+        "credentialList": [],
+        "group": {
+          "id": "api:grok",
+          "name": "Grok",
+          "kind": "api",
+          "image": null
+        },
+        "models": [
+          {
+            "id": "xai/grok-4.7",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh"
+            ],
+            "defaultEffort": "high",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              }
+            ]
+          },
+          {
+            "id": "xai/grok-4.6",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh"
+            ],
+            "defaultEffort": "high",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              }
+            ]
+          },
+          {
+            "id": "xai/grok-build",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "medium"
+            ],
+            "defaultEffort": "medium",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              }
+            ]
+          },
+          {
+            "id": "xai/grok-4.5",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "defaultEffort": "high",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              }
+            ]
+          },
+          {
+            "id": "xai/grok-composer-2.5-fast",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "off"
+            ],
+            "defaultEffort": "off",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              }
+            ]
+          }
+        ]
+      },
+      "bedrock": {
+        "name": "Amazon Bedrock",
+        "type": "bedrock",
+        "enabled": false,
+        "hidden": false,
+        "credentials": "missing",
+        "source": null,
+        "credentialList": [],
+        "group": {
+          "id": "api:bedrock",
+          "name": "Amazon Bedrock",
+          "kind": "api",
+          "image": null
+        },
+        "models": [
+          {
+            "id": "anthropic/fable-5-2",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultEffort": "medium",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              }
+            ]
+          },
+          {
+            "id": "anthropic/opus-5-6",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultEffort": "medium",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              }
+            ]
+          },
+          {
+            "id": "anthropic/opus-5-5",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultEffort": "medium",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              }
+            ]
+          },
+          {
+            "id": "anthropic/sonnet-5-6",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultEffort": "medium",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              }
+            ]
+          },
+          {
+            "id": "anthropic/sonnet-5-5",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultEffort": "medium",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              }
+            ]
+          }
+        ]
+      },
+      "claude-code": {
+        "name": "Claude Code",
+        "type": "claude-code",
+        "enabled": false,
+        "hidden": false,
+        "credentials": "missing",
+        "source": null,
+        "credentialList": [],
+        "group": {
+          "id": "subscription:claude-code",
+          "name": "Claude",
+          "kind": "subscription",
+          "image": null
+        },
+        "models": [
+          {
+            "id": "anthropic/fable-5-2",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultEffort": "medium",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              }
+            ]
+          },
+          {
+            "id": "anthropic/opus-5-6",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultEffort": "medium",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              }
+            ]
+          },
+          {
+            "id": "anthropic/opus-5-5",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultEffort": "medium",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              }
+            ]
+          },
+          {
+            "id": "anthropic/sonnet-5-6",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultEffort": "medium",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              }
+            ]
+          },
+          {
+            "id": "anthropic/sonnet-5-5",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultEffort": "medium",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              }
+            ]
+          },
+          {
+            "id": "anthropic/haiku-5-5",
+            "enabled": false,
+            "hidden": false,
+            "efforts": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "defaultEffort": "medium",
+            "inputTypes": [
+              "text",
+              "image"
+            ],
+            "serviceTiers": [],
+            "serviceTierOptions": [
+              {
+                "id": null,
+                "label": "Regular"
+              }
+            ]
+          }
+        ]
+      },
+      "operator:openai": {
+        "name": "Happy",
+        "type": "openai",
+        "enabled": false,
+        "hidden": false,
+        "credentials": "missing",
+        "source": "operator",
+        "credentialList": [],
+        "models": []
+      },
+      "operator:anthropic": {
+        "name": "Happy",
+        "type": "anthropic",
+        "enabled": false,
+        "hidden": false,
+        "credentials": "missing",
+        "source": "operator",
+        "credentialList": [],
+        "models": []
+      }
+    },
+    "settings": {
+      "onboarding.gates.computer": "optional",
+      "onboarding.gates.mobileApp": "optional",
+      "onboarding.gates.notifications": "optional",
+      "compactCompletedTurns": false,
+      "completionChime": false,
+      "inferenceMaxRetries": 10,
+      "showReasoning": false,
+      "showUsage": false,
+      "receipts.enabled": true,
+      "receipts.readTimesDays": 30,
+      "receipts.smallGroupMaxMembers": 100,
+      "toolResultRetentionDays": 7
+    },
+    "operatorSettings": {
+      "onboarding.gates.inference": "optional",
+      "onboarding.gates.plugins": "optional",
+      "onboarding.requiredPlugins": [],
+      "onboarding.gates.teammates": "optional",
+      "onboarding.gates.paymentMethod": "optional",
+      "onboarding.gates.payment": "optional",
+      "onboarding.mobileApp.appStoreUrl": "https://apps.apple.com/us/app/happy-claude-code-client/id6748571505",
+      "onboarding.mobileApp.playStoreUrl": "https://play.google.com/store/apps/details?id=com.ex3ndr.happy",
+      "titles.enabled": true,
+      "titles.provider": null,
+      "titles.model": null,
+      "titles.timeoutSecs": 10,
+      "plugins.prices": null,
+      "sandboxes.providers": null,
+      "sandboxes.tiers": null,
+      "payments.signupCredits": null
+    },
+    "settingLayers": {
+      "onboarding.gates.inference": {
+        "source": "operator-tenant",
+        "scope": "per-tenant",
+        "editable": false
+      },
+      "onboarding.gates.plugins": {
+        "source": "default",
+        "scope": "per-tenant",
+        "editable": false
+      },
+      "onboarding.requiredPlugins": {
+        "source": "default",
+        "scope": "per-tenant",
+        "editable": false
+      },
+      "onboarding.gates.computer": {
+        "source": "default",
+        "scope": "tenant-editable",
+        "editable": true
+      },
+      "onboarding.gates.teammates": {
+        "source": "default",
+        "scope": "per-tenant",
+        "editable": false
+      },
+      "onboarding.gates.mobileApp": {
+        "source": "default",
+        "scope": "tenant-editable",
+        "editable": true
+      },
+      "onboarding.gates.notifications": {
+        "source": "default",
+        "scope": "tenant-editable",
+        "editable": true
+      },
+      "onboarding.gates.paymentMethod": {
+        "source": "default",
+        "scope": "per-tenant",
+        "editable": false
+      },
+      "onboarding.gates.payment": {
+        "source": "default",
+        "scope": "per-tenant",
+        "editable": false
+      },
+      "onboarding.mobileApp.appStoreUrl": {
+        "source": "default",
+        "scope": "global",
+        "editable": false
+      },
+      "onboarding.mobileApp.playStoreUrl": {
+        "source": "default",
+        "scope": "global",
+        "editable": false
+      },
+      "titles.enabled": {
+        "source": "default",
+        "scope": "per-tenant",
+        "editable": false
+      },
+      "titles.provider": {
+        "source": "default",
+        "scope": "per-tenant",
+        "editable": false
+      },
+      "titles.model": {
+        "source": "default",
+        "scope": "per-tenant",
+        "editable": false
+      },
+      "titles.timeoutSecs": {
+        "source": "default",
+        "scope": "per-tenant",
+        "editable": false
+      },
+      "compactCompletedTurns": {
+        "source": "default",
+        "scope": "tenant-editable",
+        "editable": true
+      },
+      "completionChime": {
+        "source": "default",
+        "scope": "tenant-editable",
+        "editable": true
+      },
+      "inferenceMaxRetries": {
+        "source": "default",
+        "scope": "tenant-editable",
+        "editable": true
+      },
+      "showReasoning": {
+        "source": "default",
+        "scope": "tenant-editable",
+        "editable": true
+      },
+      "showUsage": {
+        "source": "default",
+        "scope": "tenant-editable",
+        "editable": true
+      },
+      "receipts.enabled": {
+        "source": "default",
+        "scope": "tenant-editable",
+        "editable": true
+      },
+      "receipts.readTimesDays": {
+        "source": "default",
+        "scope": "tenant-editable",
+        "editable": true
+      },
+      "receipts.smallGroupMaxMembers": {
+        "source": "default",
+        "scope": "tenant-editable",
+        "editable": true
+      },
+      "toolResultRetentionDays": {
+        "source": "default",
+        "scope": "tenant-editable",
+        "editable": true
+      },
+      "plugins.prices": {
+        "source": "default",
+        "scope": "per-tenant",
+        "editable": false
+      },
+      "sandboxes.providers": {
+        "source": "default",
+        "scope": "global",
+        "editable": false
+      },
+      "sandboxes.tiers": {
+        "source": "default",
+        "scope": "per-tenant",
+        "editable": false
+      },
+      "payments.signupCredits": {
+        "source": "default",
+        "scope": "global",
+        "editable": false
+      }
+    },
+    "theme": {
+      "primary": "default",
+      "secondary": "dim",
+      "accent": "cyan",
+      "brand": "ansi:202",
+      "success": "green",
+      "warning": "yellow",
+      "error": "red"
+    },
+    "taskContentKinds": []
+  }
+}
