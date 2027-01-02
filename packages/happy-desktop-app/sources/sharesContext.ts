@@ -6,6 +6,7 @@ import {
     type HappyAgentSharesStore,
     type HappyMessagingSnapshot,
 } from "happy-desktop-state";
+import type { MessageReferenceResources } from "./messageReferences";
 
 /**
  * The addressed server's Share sheet, for anything drawn under it to open:
@@ -49,6 +50,13 @@ export function messageShareTarget(
 export const AppChannelNamesContext = createContext<ReadonlyMap<string, string> | undefined>(
     undefined,
 );
+
+/**
+ * The computers and repositories of the server on screen, which a link to one
+ * reads as and opens; absent anywhere but on a Happy Cloud server. The window
+ * subscribes to their names once, for every surface that shows messages.
+ */
+export const AppResourcesContext = createContext<MessageReferenceResources | undefined>(undefined);
 
 const channelNamesHeld = new WeakMap<HappyMessagingSnapshot, ReadonlyMap<string, string>>();
 

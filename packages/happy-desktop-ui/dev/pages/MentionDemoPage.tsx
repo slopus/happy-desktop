@@ -31,6 +31,34 @@ const people: Mentionable[] = TEAM.filter((person) => person.id !== VIEWER).map(
     person: true,
 }));
 
+/** The server's computers and repositories, which an `@` names after everyone and everything else. */
+const resources: Mentionable[] = [
+    {
+        description: "Linux · Online",
+        icon: "computer",
+        id: "computer:c_core",
+        initials: "C",
+        insertion: "[core](happy://computers/c_core)",
+        name: "core",
+    },
+    {
+        description: "macOS · Offline",
+        icon: "computer",
+        id: "computer:c_mini",
+        initials: "M",
+        insertion: "[mac-mini](happy://computers/c_mini)",
+        name: "mac-mini",
+    },
+    {
+        description: "github.com/slopus/happy-desktop",
+        icon: "repository",
+        id: "repository:r_desktop",
+        initials: "H",
+        insertion: "[happy-desktop](happy://repositories/r_desktop)",
+        name: "happy-desktop",
+    },
+];
+
 /** The reader's channels, then the server's other public ones. */
 const CHANNELS = [
     { id: "c_general", name: "general", topic: "Everything else" },
@@ -62,6 +90,8 @@ const PLACES = new Map<string, string>([
     ["agent:a_chat", "Fix the checkout bug"],
     ["artifact:art1", "Q3 pricing deck"],
     ["surface:s1", "Roadmap"],
+    ["computer:c_core", "core"],
+    ["repository:r_desktop", "happy-desktop"],
 ]);
 
 const references: MessageReferences = {
@@ -93,6 +123,7 @@ const references: MessageReferences = {
 export function MentionDemoPage() {
     const [value, setValue] = useState("");
     const [sent, setSent] = useState<string[]>([
+        "Build it on [old name](happy://computers/c_core) from [desktop](happy://repositories/r_desktop).",
         "[Alice](happy://users/u_alice) can you sign off on the annual discount?",
         "Moved to [pricing](happy://channels/c_pricing); old notes are in [archive](happy://channels/c_gone).",
         "Plan in [Launch](happy://agents/a_task) with [Release](happy://agents/a_bot) and [Triage](happy://agents/a_auto), from [checkout](happy://agents/a_chat); see [deck](happy://artifacts/art1), [Pricing calculator](happy://spaces/spcabcdefghijklmnopqrstu) and [Roadmap](happy://surfaces/s1). Gone: [old](happy://agents/a_gone). Web: [docs](https://example.com).",
@@ -123,9 +154,8 @@ export function MentionDemoPage() {
                 ))}
                 <div style={{ marginTop: 160 }}>
                     <Composer
-                        mentionPickerLabel="People"
                         {...(channelQuery === undefined
-                            ? { mentions: people }
+                            ? { mentions: [...people, ...resources] }
                             : { mentions: channelsOf(channelQuery), mentionQuery: channelQuery })}
                         onSend={() => {
                             if (typed.length === 0) return;

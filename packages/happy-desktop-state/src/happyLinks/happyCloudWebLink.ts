@@ -136,6 +136,8 @@ export type HappyCloudWebLinkKind =
     | "vault"
     | "user"
     | "channel"
+    | "computer"
+    | "repository"
     | "file"
     | "settings"
     | "message";

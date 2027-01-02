@@ -894,6 +894,21 @@ const agentChannel: HappyMessagingChannelSnapshot = {
             subject: { kind: "surface", type: { kind: "vault" } },
             insertion: "[Design files](happy://surfaces/designvault)",
         },
+        // Last, the server's computers and repositories.
+        {
+            id: "computer:core",
+            label: "core",
+            detail: "Linux · Online",
+            subject: { kind: "computer" },
+            insertion: "[core](happy://computers/core)",
+        },
+        {
+            id: "repository:desktop",
+            label: "happy-desktop",
+            detail: "github.com/slopus/happy-desktop",
+            subject: { kind: "repository" },
+            insertion: "[happy-desktop](happy://repositories/desktop)",
+        },
     ],
 };
 const agentInlinePages: ConversationInlinePages = {

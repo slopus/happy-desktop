@@ -15,6 +15,8 @@ import {
     type HappyAgentGroupId,
     type HappyAgentHandbookItem,
     type HappyAgentHandbookSnapshot,
+    type HappyAgentResourceKind,
+    type HappyAgentResourceNamesSnapshot,
     type HappyAgentSessionListSnapshot,
     type HappyAgentSurfaceCatalogSnapshot,
     type HappyAgentSurfaceId,
@@ -218,6 +220,19 @@ export interface MessageReferenceChannels {
     readonly open: (channelId: HappyMessagingChannelId) => void;
 }
 
+/**
+ * The computers and repositories of the Happy Cloud server a reference can
+ * name, by their current names, and where opening one goes. A kind is absent
+ * from `names` until `request` has had its list read.
+ */
+export interface MessageReferenceResources {
+    readonly names: HappyAgentResourceNamesSnapshot;
+    /** Has a kind's list read, for the first reference to name one of it; publishes nothing. */
+    readonly request: (kind: HappyAgentResourceKind) => void;
+    /** Goes to it in Settings. It only navigates. */
+    readonly open: (reference: HappyReference) => void;
+}
+
 const channelNamesCache = new WeakMap<HappyMessagingSnapshot, ReadonlyMap<string, string>>();
 
 /**
@@ -298,6 +313,32 @@ export function messageReferenceHandbookPages(
 
 function inert(reference: HappyReference): MessageReferenceView {
     return { type: "text", label: happyReferencePlaceholder(reference) };
+}
+
+/**
+ * A computer or repository under the name the server lists it by now. One it
+ * does not list reads as a vault the reader cannot see does, whether it is
+ * hidden from them, deleted, or never was.
+ */
+function resourceView(
+    kind: HappyAgentResourceKind,
+    id: string,
+    resources: MessageReferenceResources,
+): MessageReferenceView {
+    const names = resources.names[kind];
+    if (names === undefined) {
+        // Records what is wanted; the read answers through the subscription.
+        resources.request(kind);
+        return {
+            type: "link",
+            label: t().conversation.messageReferences.linkCard.kind({ kind }),
+            busy: false,
+            reading: true,
+        };
+    }
+    const name = names.get(id);
+    if (name === undefined) return { type: "text", label: t().app.view.notAvailable };
+    return { type: "link", label: name.trim() || t().app.references.untitled, busy: false };
 }
 
 function artifactView(
@@ -463,6 +504,8 @@ export function messageReferencesCreate(input: {
     readonly onGroupOpen?: (groupId: HappyAgentGroupId, agentId?: string) => void;
     /** The Surfaces a reference can name; absent, every one stays inert. */
     readonly surfaces?: MessageReferenceSurfaces;
+    /** The computers and repositories a reference can name; absent, every one reads as written. */
+    readonly resources?: MessageReferenceResources | undefined;
     /** The handbook pages a link can name; absent, every one reads as unavailable. */
     readonly handbook?: MessageHandbookPages;
     /** The names of the people a message can mention, and how to read one not known yet. */
@@ -523,6 +566,10 @@ export function messageReferencesCreate(input: {
                 if (name === undefined) return inert(reference);
                 return { type: "link", label: `#${name}`, busy: false };
             }
+            if (reference.kind === "computer" || reference.kind === "repository")
+                return input.resources === undefined
+                    ? inert(reference)
+                    : resourceView(reference.kind, reference.id, input.resources);
             if (reference.kind === "surface" || reference.kind === "vault") {
                 const name =
                     input.surfaces?.names.get(reference.id) ??
@@ -579,6 +626,11 @@ export function messageReferencesCreate(input: {
             if (reference.kind === "channel") {
                 if (input.surfaces?.channels?.names.has(reference.id))
                     input.surfaces.channels.open(reference.id as HappyMessagingChannelId);
+                return;
+            }
+            if (reference.kind === "computer" || reference.kind === "repository") {
+                if (input.resources?.names[reference.kind]?.has(reference.id))
+                    input.resources.open(reference);
                 return;
             }
             if (reference.kind === "surface" || reference.kind === "vault") {

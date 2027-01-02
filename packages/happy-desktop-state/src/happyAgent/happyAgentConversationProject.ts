@@ -1673,11 +1673,20 @@ function happyAgentConnectGroupProject(
      * the row is how the reader reaches it. A tool-only turn with no child keeps
      * its last real activity row instead of fabricating an empty agent reply.
      *
-     * And it hides the work, never what the agent said: every reply the turn
-     * wrote stays, in order, not only the last. The answer often builds on
-     * what was said along the way ("the scoped one above"), and the reader
-     * has to have seen that to follow it.
+     * Of what the agent wrote, only the last text stays: it is the answer, and
+     * what was said along the way folds with the steps it told about. Files
+     * the agent sent are results, and stay wherever they were sent.
      */
+    let answerIndex = finalAgentIndex;
+    for (; answerIndex >= 0; answerIndex -= 1) {
+        const entry = entries[answerIndex];
+        if (
+            entry?.kind === "message" &&
+            entry.message.sender?.kind === "agent" &&
+            entry.message.text.trim().length > 0
+        )
+            break;
+    }
     const firstDelegationIndex = entries.findIndex((entry) => entry.kind === "delegation");
     let lastActivityIndex = -1;
     if (finalAgentIndex < 0 && firstDelegationIndex < 0)
@@ -1714,8 +1723,8 @@ function happyAgentConnectGroupProject(
             entry.kind === "delegation" ||
             index === actualAnchorIndex ||
             (entry.kind === "message" && entry.message.sender?.kind !== "agent") ||
-            (entry.kind === "message" &&
-                (entry.message.text.trim().length > 0 || entry.message.attachments.length > 0)) ||
+            index === answerIndex ||
+            (entry.kind === "message" && entry.message.attachments.length > 0) ||
             // An answered question is the reader's own decision, so it stays with
             // their messages rather than folding away with the work it steered.
             entry.kind === "request" ||

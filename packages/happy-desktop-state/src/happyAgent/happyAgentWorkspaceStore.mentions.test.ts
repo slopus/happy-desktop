@@ -86,6 +86,8 @@ function store(
                     artifacts: [],
                     spaces: [],
                     catalog: undefined,
+                    computers: [],
+                    repositories: [],
                 }),
                 hold: () => () => undefined,
             }),

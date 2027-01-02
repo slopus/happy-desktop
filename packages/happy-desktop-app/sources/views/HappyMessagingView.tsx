@@ -1,6 +1,6 @@
 import { t } from "happy-desktop-i18n";
 import { use, useSyncExternalStore, type ReactNode } from "react";
-import { AppChannelNamesContext } from "../sharesContext";
+import { AppChannelNamesContext, AppResourcesContext } from "../sharesContext";
 import { imageCopy } from "../imageCopy";
 import { useLinkPreviews } from "../linkPreviews";
 import { useStickers } from "../stickersContext";
@@ -705,6 +705,7 @@ export function HappyMessagingView(props: {
         () => agentTitlesStore?.get(),
     );
     const channelNames = use(AppChannelNamesContext);
+    const resources = use(AppResourcesContext);
     const inlineStore = artifacts?.inline ?? inlineArtifactsStoreNoop;
     const inlineArtifacts = useSyncExternalStore(
         inlineStore.subscribe,
@@ -729,7 +730,8 @@ export function HappyMessagingView(props: {
         !props.onSpaceOpen &&
         !props.onHappyLinkOpen &&
         !props.referenceSurfaces &&
-        !props.referenceAgents
+        !props.referenceAgents &&
+        !resources
             ? undefined
             : messageReferencesCreate({
                   ...(artifacts?.instanceId === undefined
@@ -749,6 +751,7 @@ export function HappyMessagingView(props: {
                   onSpaceOpen: props.onSpaceOpen,
                   ...(props.onHappyLinkOpen ? { onMessageLinkOpen: props.onHappyLinkOpen } : {}),
                   ...(props.referenceSurfaces ? { surfaces: props.referenceSurfaces } : {}),
+                  resources,
                   onArtifactOpen: artifactOpen,
               });
     // What an agent's reply shows under it: its artifacts and Spaces as cards

@@ -761,11 +761,11 @@ it("renders one author header across inference messages and tools, expanded or c
                 (node) => node.textContent === "Happy",
             ),
         ).toHaveLength(1);
-        /* Folding keeps everything the agent said, so the turn's first reply
-           is the row that survives it, and carries the control. */
+        /* Folding keeps only the last text the agent wrote, so the answer is
+           the row that survives it. */
         const lead = store
             .get()
-            .entries.find((entry) => entry.kind === "message" && entry.message.id === "a:opening");
+            .entries.find((entry) => entry.kind === "message" && entry.message.id === "a:answer");
         expect(lead?.traceFoldAnchorId).toBe("a");
         const status = store.get().entries.filter((entry) => entry.kind === "turnStatus");
         expect(status).toHaveLength(1);
@@ -781,6 +781,9 @@ it("renders one author header across inference messages and tools, expanded or c
         ).toEqual(["Worked for\u00a015s"]);
     };
     assertTurn();
+    expect(rowWith(viewport, "I will inspect the repo.")).toBeUndefined();
+    expect(rowWith(viewport, "Now checking the result.")).toBeUndefined();
+    expect(rowWith(viewport, "Everything is ready.")).toBeDefined();
     store.turnTraceToggle("a");
     await frames();
     expect(rowWith(viewport, "I will inspect the repo.")).toBeDefined();

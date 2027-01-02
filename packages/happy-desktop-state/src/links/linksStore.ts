@@ -69,7 +69,8 @@ function recordOf(value: unknown): Record<string, unknown> | undefined {
         : undefined;
 }
 
-function computersRead(answer: unknown): ReadonlyMap<string, string> {
+/** What each computer in a `GET /v0/computers` answer is called, by its ID. */
+export function happyAgentComputerNamesRead(answer: unknown): ReadonlyMap<string, string> {
     const list = recordOf(answer)?.computers;
     const names = new Map<string, string>();
     for (const entry of Array.isArray(list) ? list : []) {
@@ -130,7 +131,7 @@ export function happyAgentLinksStoreCreate(deps: {
             while (again && !signal.aborted) {
                 again = false;
                 try {
-                    const computers = computersRead(
+                    const computers = happyAgentComputerNamesRead(
                         await deps.request("GET", "v0/computers", undefined, undefined, signal),
                     );
                     if (!signal.aborted && !deepEqual(state.getState().computers, computers))
