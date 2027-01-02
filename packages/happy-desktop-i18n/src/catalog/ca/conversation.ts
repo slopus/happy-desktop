@@ -1510,6 +1510,8 @@ export default translation<"ca", typeof en>()({
         label: "Activitat de treball",
     },
     userInputPrompt: {
+        ownWords: "O amb les teves paraules",
+        yourAnswer: "La teva resposta",
         waitingForReply: "Esperant la teva resposta",
         noAnswer: "Sense resposta",
         skipped: "Omès",

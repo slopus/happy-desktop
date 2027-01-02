@@ -270,8 +270,52 @@
     display: flex;
     flex-direction: row;
     justify-content: flex-start;
+    align-items: center;
+    gap: 12px;
     width: 100%;
     padding: 4px 0;
+}
+
+.happy-agent-input__note {
+    flex: 1 1 0;
+    min-width: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+}
+
+/* A field for words of one's own, one line that grows with them. */
+.happy-agent-input__words {
+    field-sizing: content;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 36px;
+    max-height: 200px;
+    margin: 8px 0 0;
+    padding: 7px 11px;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-sm);
+    outline: none;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+    resize: none;
+}
+
+.happy-agent-input__words:focus {
+    border-color: var(--radio-active);
+}
+
+.happy-agent-input__words:read-only {
+    border-color: var(--divider);
+}
+
+.happy-agent-input__words::placeholder {
+    color: var(--text-secondary);
 }
 
 .happy-agent-input__answers {

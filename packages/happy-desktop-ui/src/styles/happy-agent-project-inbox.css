@@ -1,0 +1,316 @@
+/*
+ * A project's Inbox — what waits for an answer, and the log of decisions.
+ *
+ *   column     the content column, 960px, 16px gutter, 16px apart
+ *   entry      a card: 1px rim, 10px radius, 16px inset; who asks over it
+ *   decision   a row under a rule, 12px above and below
+ */
+
+.happy-project-inbox,
+.happy-project-inbox * {
+    box-sizing: border-box;
+}
+
+.happy-project-inbox {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    min-height: 0;
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+.happy-project-inbox__scroll {
+    flex: 1 1 0;
+    min-height: 0;
+}
+
+.happy-project-inbox__column {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+    max-width: var(--happy-content-measure);
+    margin: 0 auto;
+    /* Below the strip that floats over the pane, and its fade. */
+    padding: calc(var(--happy-main-veil-top, 0px) + 16px) var(--happy-content-gutter) 48px;
+}
+
+.happy-project-inbox__parts {
+    align-self: flex-start;
+}
+
+/* ---- What waits ------------------------------------------------------------ */
+
+.happy-project-inbox__entries,
+.happy-project-inbox__slot {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.happy-project-inbox__heading {
+    margin: 8px 0 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+.happy-project-inbox__more {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.happy-project-inbox-entry {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    max-width: 720px;
+    padding: 15px;
+    border: 1px solid var(--gen-ui-card-rim);
+    border-radius: var(--happy-radius-md);
+    background: var(--gen-ui-card);
+    box-shadow: var(--gen-ui-card-shadow);
+}
+
+.happy-project-inbox-entry__head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.happy-project-inbox-entry__who {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+    min-width: 0;
+}
+
+.happy-project-inbox-entry__agent,
+.happy-project-decision__agent {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.happy-project-inbox-entry__agent {
+    flex: 0 1 auto;
+    color: var(--text);
+    font-weight: 600;
+}
+
+.happy-project-inbox-entry__agent:hover,
+.happy-project-decision__agent:hover {
+    text-decoration: underline;
+}
+
+.happy-project-inbox-entry__agent:focus-visible,
+.happy-project-decision__agent:focus-visible {
+    border-radius: 2px;
+    outline: 2px solid var(--surface-selected);
+    outline-offset: 2px;
+}
+
+.happy-project-inbox-entry__time {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+}
+
+/* The transcript's type is a size up from a pane's. */
+.happy-project-inbox-entry .happy-agent-input__context,
+.happy-project-inbox-entry .happy-agent-input__prompt,
+.happy-project-inbox-entry .happy-agent-input__option-label {
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.happy-project-inbox-entry .happy-agent-input__option-description {
+    font-size: 13px;
+}
+
+.happy-project-inbox-entry .happy-agent-input__option > .happy-checkbox {
+    margin-top: 1px;
+}
+
+.happy-project-inbox-entry__elsewhere {
+    display: flex;
+    gap: 12px;
+}
+
+.happy-project-inbox-entry__icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: 20px;
+    color: var(--text-secondary);
+}
+
+.happy-project-inbox-entry__words {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    font-size: 14px;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+}
+
+.happy-project-inbox-entry__detail,
+.happy-project-inbox-entry__note {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.happy-project-inbox-entry__action {
+    display: flex;
+    padding-top: 4px;
+}
+
+.happy-project-inbox-entry__written {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-top: 12px;
+    border-top: 1px solid var(--divider);
+}
+
+.happy-project-inbox-entry__written > p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    user-select: text;
+}
+
+/* ---- What was decided ------------------------------------------------------- */
+
+.happy-project-decisions {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.happy-project-decisions__list {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.happy-project-decisions__list > li + li {
+    border-top: 1px solid var(--divider);
+}
+
+.happy-project-decisions__older {
+    display: flex;
+}
+
+.happy-project-decision {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 12px 0;
+}
+
+.happy-project-decision__words {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.happy-project-decision__topic,
+.happy-project-decision__note,
+.happy-project-decision__line {
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.happy-project-decision__confirm {
+    display: flex;
+    padding-block: 4px;
+}
+
+.happy-project-decision__text,
+.happy-project-decision__quote {
+    margin: 0;
+    font-size: 14px;
+    line-height: 20px;
+    white-space: pre-wrap;
+    user-select: text;
+}
+
+.happy-project-decision__text {
+    font-weight: 600;
+}
+
+.happy-project-decision__quote {
+    padding-inline-start: 12px;
+    border-inline-start: 2px solid var(--divider);
+    color: var(--text-secondary);
+}
+
+/* Not in force any more: there to read, and quieter. */
+.happy-project-decision[data-replaced] .happy-project-decision__text {
+    color: var(--text-secondary);
+    font-weight: 400;
+}
+
+.happy-project-decision__line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 12px;
+}
+
+/* Held in place and shown with the pointer or focus on the row, so nothing moves. */
+.happy-project-decision__menu {
+    flex: none;
+    opacity: 0;
+}
+
+.happy-project-decision:is(:hover, :focus-within) .happy-project-decision__menu,
+.happy-project-decision__menu:has([aria-expanded="true"]) {
+    opacity: 1;
+}
+
+.happy-project-decision-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px 0;
+}
+
+.happy-project-decision-editor__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}

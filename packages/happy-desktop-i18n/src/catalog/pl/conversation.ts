@@ -1578,6 +1578,8 @@ export default translation<"pl", typeof en>()({
         label: "Aktywność pracy",
     },
     userInputPrompt: {
+        ownWords: "Lub własnymi słowami",
+        yourAnswer: "Twoja odpowiedź",
         waitingForReply: "Czekamy na Twoją odpowiedź",
         noAnswer: "Brak odpowiedzi",
         skipped: "Pominięto",

@@ -98,18 +98,33 @@ export function happyAgentTeamProjectConversations(
 }
 
 /**
- * How a project stands for its reader, wherever it is one item. A question
- * waiting for an answer shows whoever's agent asks it. Work, and a wait, are
- * the reader's own main agent's alone: what the threads, the coordinator and
- * the other people's agents do is said where each of them is listed.
+ * The conversations of a project that wait for an answer of one person: of the
+ * agents that act for them, which for its coordinator is the project's owner.
+ */
+export function happyAgentTeamProjectAsks(
+    task: Pick<HappyAgentTask, "conversation" | "subtasks" | "owner">,
+    viewerId: string | undefined,
+): readonly ConversationSummary[] {
+    if (viewerId === undefined) return [];
+    return [
+        ...(task.owner?.userId === viewerId ? [task.conversation] : []),
+        ...happyAgentBotSubtasks([task])
+            .filter((entry) => entry.actsForUserId === viewerId)
+            .map((entry) => entry.conversation),
+    ].filter((conversation) => conversation.activity === "awaitingInput");
+}
+
+/**
+ * How a project stands for its reader, wherever it is one item: a question
+ * that waits for their answer first. Work, and a wait, are their own main
+ * agent's alone: what the threads, the coordinator and the other people's
+ * agents do, or ask others, is said where each of them is listed.
  */
 export function happyAgentTeamProjectActivity(
-    task: Pick<HappyAgentTask, "conversation" | "subtasks">,
+    task: Pick<HappyAgentTask, "conversation" | "subtasks" | "owner">,
     viewerId: string | undefined,
 ): ConversationSummary["activity"] {
-    return happyAgentTeamProjectConversations(task).some(
-        (conversation) => conversation.activity === "awaitingInput",
-    )
+    return happyAgentTeamProjectAsks(task, viewerId).length > 0
         ? "awaitingInput"
         : (happyAgentTeamProjectAgentOf(task, viewerId)?.conversation.activity ?? "idle");
 }

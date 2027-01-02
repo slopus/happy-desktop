@@ -1505,6 +1505,8 @@ export default translation<"it", typeof en>()({
         label: "Attività di lavoro",
     },
     userInputPrompt: {
+        ownWords: "Oppure con parole tue",
+        yourAnswer: "La tua risposta",
         waitingForReply: "In attesa della tua risposta",
         noAnswer: "Nessuna risposta",
         skipped: "Saltato",

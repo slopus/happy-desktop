@@ -241,21 +241,23 @@ export interface HappyAgentPanelSnapshot {
 /**
  * The addressed Cloud task's side pane as this viewer has it: shown or folded,
  * and what is in front. Activity is its pinned tab and is always there, so the
- * pane is never empty; a project's Overview stands before it while there is
- * one, and the new tab is there while `startOpen`.
+ * pane is never empty; a project's Overview, while there is one, and its Inbox
+ * stand before it, and the new tab is there while `startOpen`.
  */
 export interface HappyAgentTaskSideSnapshot {
     readonly owner: HappyAgentSessionId;
     readonly shown: boolean;
     /**
-     * The project's Overview, Activity, the new tab, one of this viewer's own
-     * views, the layout's side tab, or what the task holds.
+     * The project's Overview or Inbox, Activity, the new tab, one of this
+     * viewer's own views, the layout's side tab, or what the task holds.
      */
-    readonly front: "overview" | "activity" | "start" | "local" | "shared" | "content";
+    readonly front: "overview" | "inbox" | "activity" | "start" | "local" | "shared" | "content";
     /** The task holds something, such as a document: it is this pane's first tab. */
     readonly content: boolean;
     /** The conversation's project has an Overview: it is this pane's first tab. */
     readonly overview: boolean;
+    /** The conversation is one of a project, whose Inbox is always in this pane. */
+    readonly inbox: boolean;
     /** Whether the new tab, which offers what can be started, is in the strip. */
     readonly startOpen: boolean;
     /** Where the page the new tab becomes is browsed from. */
@@ -298,6 +300,10 @@ export interface HappyAgentPanelStore {
     taskSideContentShow(): void;
     /** Shows the project's Overview, in its own tab. */
     taskSideOverviewShow(): void;
+    /** Shows the project's Inbox, in its own tab. */
+    taskSideInboxShow(): void;
+    /** Shows a project's Inbox: now where it is open, else the moment it next is. */
+    taskProjectInboxAsk(projectId: string): void;
     /**
      * Says whether a project has an Overview. One that appears moves nobody;
      * one that goes leaves who was on it with Activity.
@@ -739,12 +745,15 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
     const overviews = new Set<string>();
     /** The projects whose pane was open here, so what is in front is its reader's own choice. */
     const overviewsPassed = new Set<string>();
-    /** What a pane shows in front, where it may be an Overview that is gone. */
+    /** The project whose Inbox was asked for before it was open. */
+    let inboxAsked: string | undefined;
+    /** What a pane shows in front, where it may be an Overview or an Inbox that is not there. */
     const frontStanding = (
         front: HappyAgentTaskSideSnapshot["front"],
         overview: boolean,
+        inbox: boolean,
     ): HappyAgentTaskSideSnapshot["front"] =>
-        front === "overview" && !overview ? "activity" : front;
+        (front === "overview" && !overview) || (front === "inbox" && !inbox) ? "activity" : front;
     /**
      * The widths taken over from the conversation beside, each with what the
      * layout had stored then: one it stores later is the reader's own.
@@ -767,6 +776,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             taskSide.front === next.front &&
             taskSide.content === next.content &&
             taskSide.overview === next.overview &&
+            taskSide.inbox === next.inbox &&
             taskSide.startOpen === next.startOpen &&
             taskSide.startPlace === next.startPlace &&
             happyAgentTaskLayoutSizeSame(taskSide.size, next.size)
@@ -792,6 +802,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             return;
         }
         const overview = project !== undefined && overviews.has(project);
+        const inbox = project !== undefined;
         if (beside !== undefined) {
             if (shared === null) sharedTaskSides.delete(owner);
             else sharedTaskSides.set(owner, shared);
@@ -800,6 +811,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                 owner,
                 content,
                 overview,
+                inbox,
                 front: "activity" as const,
                 startOpen: false,
                 startPlace: "local" as const,
@@ -808,13 +820,17 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                 ...left,
                 content,
                 overview,
+                inbox,
                 shown: beside.shown,
-                // These two are of the whole project, so each stays where it was.
+                // These are of the whole project, so each stays where it was.
                 front: frontStanding(
-                    beside.front === "activity" || beside.front === "overview"
+                    beside.front === "activity" ||
+                        beside.front === "overview" ||
+                        beside.front === "inbox"
                         ? beside.front
                         : left.front,
                     overview,
+                    inbox,
                 ),
                 ...(beside.size === undefined ? {} : { size: beside.size }),
             });
@@ -838,6 +854,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             owner,
             content,
             overview,
+            inbox,
             shown: arriving
                 ? true
                 : shared !== null && shared.collapsed !== before?.collapsed
@@ -849,11 +866,17 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                   ? "shared"
                   : left?.front === "content" && !content
                     ? "activity"
-                    : frontStanding(left?.front ?? "activity", overview),
+                    : frontStanding(left?.front ?? "activity", overview, inbox),
             startOpen: left?.startOpen ?? false,
             startPlace: left?.startPlace ?? "local",
             ...(size === undefined ? {} : { size }),
         });
+    };
+    /** Turns the pane to the Inbox where that was asked of the project it is of. */
+    const inboxAskedShow = (): void => {
+        if (inboxAsked === undefined || inboxAsked !== taskSideProject || !taskSide?.inbox) return;
+        inboxAsked = undefined;
+        taskSideSet({ ...taskSide, shown: true, front: "inbox" });
     };
     const localShow = (): void => {
         open = true;
@@ -1494,6 +1517,17 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             taskSideSet({ ...taskSide, shown: true, front: "overview" });
             recompute();
         },
+        taskSideInboxShow() {
+            if (disposed || !taskSide?.inbox) return;
+            taskSideSet({ ...taskSide, shown: true, front: "inbox" });
+            recompute();
+        },
+        taskProjectInboxAsk(projectId) {
+            if (disposed) return;
+            inboxAsked = projectId;
+            inboxAskedShow();
+            recompute();
+        },
         taskProjectOverviewApply(projectId, has) {
             if (disposed || overviews.has(projectId) === has) return;
             if (has) overviews.add(projectId);
@@ -1502,7 +1536,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             taskSideSet({
                 ...taskSide,
                 overview: has,
-                front: frontStanding(taskSide.front, has),
+                front: frontStanding(taskSide.front, has, taskSide.inbox),
             });
             recompute();
         },
@@ -1904,6 +1938,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             if (disposed) return;
             terminalRefusal = nextTerminalRefusal;
             taskSideApply(nextConversationId, sharedTaskSide, taskContent, taskProject);
+            inboxAskedShow();
             const conversationChanged = conversationId !== nextConversationId;
             conversationId = nextConversationId;
             if (conversationChanged) {

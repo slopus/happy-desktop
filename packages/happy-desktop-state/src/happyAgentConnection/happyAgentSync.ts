@@ -91,6 +91,8 @@ export type HappyCloudEventType =
     | "project.updated"
     /** A project's Overview changed, and nothing of how (feature flag `projects`). */
     | "project.overview.updated"
+    /** A project's log of decisions changed, and nothing of how (feature flag `projects`). */
+    | "project.decisions.updated"
     /** A todo of a task's todo list was made or changed (`features.documents`). */
     | "todoList.todo.created"
     | "todoList.todo.updated"

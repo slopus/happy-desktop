@@ -426,6 +426,7 @@ export {
 export {
     happyAgentBotSubtaskName,
     happyAgentTeamProjectActivity,
+    happyAgentTeamProjectAsks,
     happyAgentTeamProjectAgentOf,
     happyAgentTeamProjectAgents,
     happyAgentTeamProjectConversations,
@@ -452,6 +453,23 @@ export type {
     HappyAgentProjectOverviewSnapshot,
     HappyAgentProjectOverviewStore,
 } from "./teamProjects/projectOverviewStore.js";
+export type {
+    HappyAgentProjectDecision,
+    HappyAgentProjectInboxAsk,
+    HappyAgentProjectInboxItem,
+} from "./teamProjects/projectInbox.js";
+export {
+    happyAgentProjectInboxDraftValues,
+    type HappyAgentProjectInboxDraft,
+    type HappyAgentProjectInboxEntry,
+    type HappyAgentProjectInboxSettled,
+    type HappyAgentProjectInboxSnapshot,
+    type HappyAgentProjectInboxStore,
+} from "./teamProjects/projectInboxStore.js";
+export type {
+    HappyAgentProjectDecisionsSnapshot,
+    HappyAgentProjectDecisionsStore,
+} from "./teamProjects/projectDecisionsStore.js";
 export {
     happyAgentTaskContentShown,
     type HappyAgentTaskContents,

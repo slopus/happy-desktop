@@ -1577,6 +1577,8 @@ export default translation<"ru", typeof en>()({
         label: "Ход работы",
     },
     userInputPrompt: {
+        ownWords: "Или своими словами",
+        yourAnswer: "Ваш ответ",
         waitingForReply: "Ожидается ваш ответ",
         noAnswer: "Нет ответа",
         skipped: "Пропущено",

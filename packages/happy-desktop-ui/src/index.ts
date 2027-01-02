@@ -2278,6 +2278,12 @@ export {
     type HappyAgentProjectOverviewPick,
 } from "./pages/projectOverview/HappyAgentProjectOverviewPicker";
 export {
+    HappyAgentProjectInbox,
+    type HappyAgentProjectInboxHost,
+    type HappyAgentProjectInboxProps,
+} from "./pages/projectInbox/HappyAgentProjectInbox";
+export type { HappyAgentProjectDecisionActions } from "./pages/projectInbox/HappyAgentProjectDecisions";
+export {
     HappyAgentWidgetsPage,
     type HappyAgentWidgetsPageEntry,
     type HappyAgentWidgetsPageProps,

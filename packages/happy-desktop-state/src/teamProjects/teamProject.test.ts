@@ -15,6 +15,7 @@ interface States {
 const conversation = (activity = "idle") => ({ activity });
 const project = ({ coordinator, mine, mineThread, bobs, bobsThread }: States) =>
     ({
+        owner: { userId: "ann" },
         conversation: conversation(coordinator),
         subtasks: [
             {
@@ -67,13 +68,19 @@ it("stops when the reader's own agent finishes, though its thread goes on", () =
     expect(forAnn({ mine: "idle", mineThread: "running" })).toBe("idle");
 });
 
-it("asks for an answer whoever's agent waits for one", () => {
+it("asks for an answer where an agent that acts for the reader waits for one", () => {
     for (const states of [
         { mine: "awaitingInput" },
-        { mine: "running", bobsThread: "awaitingInput" },
+        { mine: "running", mineThread: "awaitingInput" },
         { coordinator: "awaitingInput" },
     ] satisfies States[])
         expect(forAnn(states)).toBe("awaitingInput");
+    const others = { bobs: "awaitingInput", bobsThread: "awaitingInput" };
+    expect(forAnn(others)).toBe("idle");
+    expect(forAnn({ ...others, mine: "running" })).toBe("running");
+    // The coordinator asks the project's owner alone.
+    const asks = project({ coordinator: "awaitingInput" });
+    expect(happyAgentTeamProjectActivity(asks, "bob")).toBe("idle");
 });
 
 it("does not work for a reader with no agent there", () => {

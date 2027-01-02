@@ -1373,6 +1373,8 @@ export default translation<"ja", typeof en>()({
         label: "作業アクティビティ",
     },
     userInputPrompt: {
+        ownWords: "または自分の言葉で",
+        yourAnswer: "回答",
         waitingForReply: "返信を待っています",
         noAnswer: "回答なし",
         skipped: "スキップ",

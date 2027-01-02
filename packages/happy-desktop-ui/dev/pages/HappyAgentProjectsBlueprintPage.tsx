@@ -25,6 +25,7 @@ import {
     overviewWithClosedCards,
     overviewWithoutApps,
 } from "./projectOverviewFixtures";
+import { inboxAnswering, inboxDecisions, inboxEmpty, inboxOpen } from "./projectInboxFixtures";
 import { TaskWindow } from "./taskWindowFixture";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
@@ -281,12 +282,15 @@ function project(
         readonly openThreadId?: string;
         /** The project's Overview, in front of the pane. */
         readonly overview?: ReactNode;
+        /** The project's Inbox, in front of the pane, and how many wait there for the reader. */
+        readonly inbox?: ReactNode;
+        readonly inboxCount?: number;
         readonly side?: number;
     } = {},
 ) {
     return (
         <TaskWindow
-            front={options.overview ? "overview" : "activity"}
+            front={options.inbox ? "inbox" : options.overview ? "overview" : "activity"}
             main={
                 <TabbedPane
                     activeId={active}
@@ -324,7 +328,7 @@ function project(
             side={options.side ?? 340}
             sidebar={{ sections: sidebar(options.row), activeId: "checkout" }}
             tabs={[
-                ...(options.overview
+                ...(options.overview || options.inbox
                     ? [
                           {
                               id: "overview",
@@ -334,10 +338,21 @@ function project(
                           },
                       ]
                     : []),
+                ...(options.inbox
+                    ? [
+                          {
+                              id: "inbox",
+                              label: t().surfaces.projectInbox.title,
+                              closable: false,
+                              pinned: true,
+                              ...(options.inboxCount ? { badge: options.inboxCount } : {}),
+                          },
+                      ]
+                    : []),
                 { id: "activity", label: "Activity", closable: false, pinned: true },
             ]}
         >
-            {options.overview ?? (
+            {options.inbox ?? options.overview ?? (
                 <HappyAgentActivitySections
                     computeShown={options.computer === true}
                     contextShown
@@ -707,6 +722,74 @@ export function HappyAgentProjectsBlueprintPage() {
                         viewerId="happy-agent:owner"
                     />,
                     { overview: overviewFaces(), side: 820 },
+                )}
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="What the project’s agents wait for: the reader’s own first, answered in place, then what waits for others. Allowing something is done in its conversation alone."
+                label="Inbox"
+                number="15"
+                screen="15-inbox"
+                window={OVERVIEW}
+            >
+                {project(
+                    "me",
+                    <ConversationView
+                        dock={dock(words().messageOwn)}
+                        entries={mine}
+                        viewerId="happy-agent:owner"
+                    />,
+                    { inbox: inboxOpen(), inboxCount: 2 },
+                )}
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="One somebody else answered first, which keeps what the reader had written, and one on its way."
+                label="Answering in the Inbox"
+                number="16"
+                screen="16-inbox-answering"
+                window={OVERVIEW}
+            >
+                {project(
+                    "me",
+                    <ConversationView
+                        dock={dock(words().messageOwn)}
+                        entries={mine}
+                        viewerId="happy-agent:owner"
+                    />,
+                    { inbox: inboxAnswering(), inboxCount: 1 },
+                )}
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The log of what was decided, by whom and where. A later decision names the one it replaces, and both stay."
+                label="Decisions"
+                number="17"
+                screen="17-inbox-decisions"
+                window={OVERVIEW}
+            >
+                {project(
+                    "me",
+                    <ConversationView
+                        dock={dock(words().messageOwn)}
+                        entries={mine}
+                        viewerId="happy-agent:owner"
+                    />,
+                    { inbox: inboxDecisions() },
+                )}
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Nothing waits."
+                label="Inbox, empty"
+                number="18"
+                screen="18-inbox-empty"
+                window={OVERVIEW}
+            >
+                {project(
+                    "me",
+                    <ConversationView
+                        dock={dock(words().messageOwn)}
+                        entries={mine}
+                        viewerId="happy-agent:owner"
+                    />,
+                    { inbox: inboxEmpty() },
                 )}
             </FullScreenSpecimen>
         </ComponentPage>

@@ -1369,6 +1369,8 @@ export default translation<"ko", typeof en>()({
         label: "작업 활동",
     },
     userInputPrompt: {
+        ownWords: "또는 직접 입력",
+        yourAnswer: "답변",
         waitingForReply: "답변을 기다리는 중",
         noAnswer: "답변 없음",
         skipped: "건너뜀",

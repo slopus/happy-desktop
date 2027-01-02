@@ -52,6 +52,7 @@ import {
     happyAgentPeopleShareFolderTarget,
     happyAgentTaskSharedPrivately,
     happyAgentTeamProjectActivity,
+    happyAgentTeamProjectAsks,
     happyAgentTeamProjectConversations,
     happyAgentTeamProjectIs,
     happyAgentTeamProjectThreads,
@@ -145,6 +146,7 @@ import { AppWidgetsContext, useConversationWidgets, type AppWidgetsHost } from "
 import { HappyAgentPictureCropDialog } from "./views/HappyAgentPictureCropDialog";
 import { HappyAgentWidgetsSurface } from "./views/HappyAgentWidgetsSurface";
 import { HappyAgentMemorySurface } from "./views/HappyAgentMemorySurface";
+import { HappyAgentProjectInboxSurface } from "./views/HappyAgentProjectInboxSurface";
 import { HappyAgentProjectOverviewSurface } from "./views/HappyAgentProjectOverviewSurface";
 import { AppHandbookTab } from "./views/AppHandbookTab";
 import {
@@ -3060,7 +3062,7 @@ function taskContentTabId(agentId: string): string {
 }
 
 /** The tabs a project's side pane has before Activity. */
-type HappyAgentPanelFixedId = "overview";
+type HappyAgentPanelFixedId = "overview" | "inbox";
 
 /**
  * A task's shared side pane, drawn by the panel ahead of this viewer's own
@@ -8602,9 +8604,16 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         const row = happyAgentItemParse(id);
         const happyAgent = happyAgentOf(row.happyAgentId);
         if (!happyAgent) return;
+        // A project that waits for the reader leads to what waits, before any mention.
+        const project = happyAgent.tasks?.find(
+            (task) => task.workspaceId === row.id && happyAgentTeamProjectIs(task),
+        );
+        const asks = project
+            ? happyAgentTeamProjectAsks(project, teamProjectViewer(happyAgent))
+            : [];
         // A row holding a mention of the reader opens at the oldest one.
         const mention =
-            happyAgent.id === active?.id
+            happyAgent.id === active?.id && asks.length === 0
                 ? rowMentionTarget(happyAgent, row.id, conversationReads)
                 : undefined;
         if (mention) {
@@ -8615,6 +8624,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             return;
         }
         const destination = rowDestination(happyAgent, row.id);
+        // Not where it opens on the very conversation that asks.
+        if (project && asks.some((conversation) => conversation.id !== destination?.chatId))
+            happyAgent.session?.workspace.panel.taskProjectInboxAsk(project.id);
         workspaceFilesShowOnOpen(
             happyAgent.session?.workspace,
             happyAgent.projects
@@ -14924,6 +14936,21 @@ function useModelPins(
     };
 }
 
+/** A project's Inbox with the surface's forms, which its entries share with their conversations. */
+function ProjectInboxHosted(
+    props: Omit<Parameters<typeof HappyAgentProjectInboxSurface>[0], "forms">,
+) {
+    const machine = useGenUiMachine();
+    return (
+        <HappyAgentProjectInboxSurface
+            {...props}
+            {...("forms" in machine && machine.forms
+                ? { forms: { ...machine.forms, writable: props.writable } }
+                : {})}
+        />
+    );
+}
+
 function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     const modelUsageWatch = useComposerModelUsageWatch(
         props.providerUsage,
@@ -15000,6 +15027,14 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         const name = projectAppNames?.get(projectOverviewAppTabId(app));
         return name && { title: name.title, imageUrl: name.icon?.url, imageTile: name.icon?.tile };
     };
+    // How much waits for the reader in the project open here, on its Inbox's tab.
+    const projectInboxStore = teamProject && props.teamProjects?.inbox(teamProject.conversation.id);
+    const projectInboxYours = () => projectInboxStore?.get().yours ?? 0;
+    const projectInboxCount = useSyncExternalStore(
+        projectInboxStore?.subscribe ?? SUBSCRIBE_NONE,
+        projectInboxYours,
+        projectInboxYours,
+    );
     const teamProjectRead = useSyncExternalStore(
         teamProjectStore?.subscribe ?? SUBSCRIBE_NONE,
         teamProjectStore?.get ?? teamProjectNone,
@@ -15748,6 +15783,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         !taskSideLocal &&
         taskSideFront === undefined &&
         taskSide?.front !== "overview" &&
+        taskSide?.front !== "inbox" &&
         taskSide?.front !== "activity" &&
         taskSide?.front !== "start";
     // A document a new tab asked for in this conversation, which the Happy
@@ -17995,17 +18031,19 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                       ? { own: "start" as const }
                       : taskSide?.front === "overview" && taskSide.overview
                         ? { own: "overview" as const }
-                        : !taskSideLocal && taskSideFront === undefined && !taskSideContent
-                          ? { own: "activity" as const }
-                          : {}),
-                  fixed:
-                      taskSide?.overview === true &&
+                        : taskSide?.front === "inbox" && taskSide.inbox
+                          ? { own: "inbox" as const }
+                          : !taskSideLocal && taskSideFront === undefined && !taskSideContent
+                            ? { own: "activity" as const }
+                            : {}),
+                  fixed: [
+                      ...(taskSide?.overview === true &&
                       props.teamProjects !== undefined &&
                       teamProjectView?.project !== undefined
                           ? [
                                 {
                                     tab: {
-                                        id: "overview",
+                                        id: "overview" as const,
                                         label: t().surfaces.projectOverview.title,
                                         closable: false,
                                         pinned: true,
@@ -18034,7 +18072,51 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     ),
                                 },
                             ]
-                          : [],
+                          : []),
+                      ...(taskSide?.inbox === true &&
+                      props.teamProjects !== undefined &&
+                      teamProjectView !== undefined
+                          ? [
+                                {
+                                    tab: {
+                                        id: "inbox" as const,
+                                        label: t().surfaces.projectInbox.title,
+                                        closable: false,
+                                        pinned: true,
+                                        ...(projectInboxCount > 0
+                                            ? { badge: projectInboxCount }
+                                            : {}),
+                                    },
+                                    onSelect: () => props.workspace.panel.taskSideInboxShow(),
+                                    content: () => (
+                                        <ProjectInboxHosted
+                                            now={now}
+                                            onAgentOpen={(agentId) =>
+                                                props.onChatSelect(openGroup?.id, agentId)
+                                            }
+                                            personName={(userId) =>
+                                                teamProjectFaceOf(
+                                                    userId,
+                                                    teamProjectView.people,
+                                                    teamProjectView.task,
+                                                ).name || undefined
+                                            }
+                                            projects={props.teamProjects!}
+                                            task={teamProjectView.task}
+                                            {...(teamProjectView.viewerId === undefined
+                                                ? {}
+                                                : { viewerId: teamProjectView.viewerId })}
+                                            writable={
+                                                availability.online &&
+                                                teamProjectView.task.canEdit !== false &&
+                                                !teamProjectView.task.archived
+                                            }
+                                        />
+                                    ),
+                                },
+                            ]
+                          : []),
+                  ],
                   startOpen: taskSide?.startOpen === true,
                   onStart: () => props.workspace.panel.taskSideStartShow(),
                   onStartClose: () => props.workspace.panel.taskSideStartClose(),

@@ -1383,6 +1383,8 @@ export default source({
         label: "Work activity",
     },
     userInputPrompt: {
+        ownWords: "Or in your own words",
+        yourAnswer: "Your answer",
         waitingForReply: "Waiting for your reply",
         noAnswer: "No answer",
         skipped: "Skipped",

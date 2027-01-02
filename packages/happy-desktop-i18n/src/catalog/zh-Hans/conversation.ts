@@ -1364,6 +1364,8 @@ export default translation<"zh-Hans", typeof en>()({
         label: "工作活动",
     },
     userInputPrompt: {
+        ownWords: "或用自己的话回答",
+        yourAnswer: "你的回答",
         waitingForReply: "正在等待你的回复",
         noAnswer: "无回答",
         skipped: "已跳过",

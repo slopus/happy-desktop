@@ -1364,6 +1364,8 @@ export default translation<"zh-Hant", typeof en>()({
         label: "工作活動",
     },
     userInputPrompt: {
+        ownWords: "或用自己的話回答",
+        yourAnswer: "你的回答",
         waitingForReply: "正在等待你的回覆",
         noAnswer: "無回答",
         skipped: "已略過",

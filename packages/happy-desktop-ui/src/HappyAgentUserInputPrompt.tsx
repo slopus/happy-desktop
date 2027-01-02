@@ -42,6 +42,20 @@ export type HappyAgentUserInputPromptProps = {
     error?: UserError;
     /** The complete failed payload, including any text submitted through a composer. */
     retryAnswers?: Readonly<Record<string, readonly string[]>>;
+    /**
+     * A field under each question for words of the person's own, by question ID,
+     * where no composer below takes them: an answer is then the options ticked,
+     * those words, or both, and Submit sends the two together. The owner joins
+     * them; settled, the field keeps its place and holds what was said.
+     */
+    ownWords?: {
+        readonly values: Readonly<Record<string, string>>;
+        readonly onChange: (questionId: string, text: string) => void;
+    };
+    /** Settled without an answer: nothing was submitted, and nothing can be. */
+    withdrawn?: boolean;
+    /** Said beside Submit, such as who answered. */
+    note?: string;
     /** Defaults to `card`; see `HappyAgentUserInputPromptVariant`. */
     variant?: HappyAgentUserInputPromptVariant;
     className?: string;
@@ -110,7 +124,10 @@ export function HappyAgentUserInputPrompt(props: HappyAgentUserInputPromptProps)
        free-form question beside them included. */
     const frozen = resolved;
     const complete = request.questions.every(
-        (question) => !question.required || (answers[question.id]?.length ?? 0) > 0,
+        (question) =>
+            !question.required ||
+            (answers[question.id]?.length ?? 0) > 0 ||
+            (props.ownWords?.values[question.id] ?? "").trim() !== "",
     );
 
     return (
@@ -143,7 +160,7 @@ export function HappyAgentUserInputPrompt(props: HappyAgentUserInputPromptProps)
                     );
                     const replyText = formatList(reply, { type: "unit", style: "short" });
                     const replyLine =
-                        question.options.length > 0
+                        question.options.length > 0 || props.ownWords !== undefined
                             ? undefined
                             : !resolved
                               ? { text: words.waitingForReply, placeholder: true }
@@ -173,12 +190,15 @@ export function HappyAgentUserInputPrompt(props: HappyAgentUserInputPromptProps)
                                     >
                                         {question.header}
                                     </span>
-                                    <span
-                                        className="happy-agent-input__rule"
-                                        data-happy-desktop-ui="happy-agent-user-input-rule"
-                                    >
-                                        {userInputRuleText(question, props.variant ?? "card")}
-                                    </span>
+                                    {/* The field itself says that the reply goes into it. */}
+                                    {props.ownWords && question.options.length === 0 ? null : (
+                                        <span
+                                            className="happy-agent-input__rule"
+                                            data-happy-desktop-ui="happy-agent-user-input-rule"
+                                        >
+                                            {userInputRuleText(question, props.variant ?? "card")}
+                                        </span>
+                                    )}
                                 </span>
                                 <span className="happy-agent-input__prompt">
                                     {question.question}
@@ -230,6 +250,31 @@ export function HappyAgentUserInputPrompt(props: HappyAgentUserInputPromptProps)
                                     );
                                 })}
                             </div>
+                            {props.ownWords ? (
+                                <textarea
+                                    aria-label={`${question.question} ${words.ownWords}`}
+                                    className="happy-agent-input__words"
+                                    data-happy-desktop-ui="happy-agent-user-input-words"
+                                    onChange={(event) =>
+                                        props.ownWords?.onChange(
+                                            question.id,
+                                            event.currentTarget.value,
+                                        )
+                                    }
+                                    placeholder={
+                                        question.options.length > 0
+                                            ? words.ownWords
+                                            : words.yourAnswer
+                                    }
+                                    readOnly={frozen || props.pending}
+                                    rows={1}
+                                    value={
+                                        resolved
+                                            ? replyText
+                                            : (props.ownWords.values[question.id] ?? "")
+                                    }
+                                />
+                            ) : null}
                             {replyLine ? (
                                 <div
                                     className="happy-agent-input__answers"
@@ -281,7 +326,8 @@ export function HappyAgentUserInputPrompt(props: HappyAgentUserInputPromptProps)
             ) : null}
             {/* Free-form replies are normal chat messages from the composer.
                 A Submit on a question with no options could only send nothing. */}
-            {request.questions.some((question) => question.options.length === 0) ? null : (
+            {props.ownWords === undefined &&
+            request.questions.some((question) => question.options.length === 0) ? null : (
                 <div className="happy-agent-input__footer">
                     <Button
                         aria-busy={props.pending || undefined}
@@ -306,7 +352,7 @@ export function HappyAgentUserInputPrompt(props: HappyAgentUserInputPromptProps)
                     >
                         {/* As wide as "Submitted" from the start, so answering moves nothing. */}
                         <span className="happy-agent-input__submit-label">
-                            {resolved ? (
+                            {resolved && !props.withdrawn ? (
                                 words.submitted
                             ) : props.pending ? (
                                 <ShimmerText tone="inherit">{words.submit}</ShimmerText>
@@ -318,6 +364,11 @@ export function HappyAgentUserInputPrompt(props: HappyAgentUserInputPromptProps)
                             </span>
                         </span>
                     </Button>
+                    {props.note === undefined ? null : (
+                        <span aria-live="polite" className="happy-agent-input__note">
+                            {props.note}
+                        </span>
+                    )}
                 </div>
             )}
         </section>

@@ -13,6 +13,11 @@ import {
     type HappyAgentSpaceCatalogStore,
 } from "../spaces/spaceCatalogStore.js";
 import {
+    projectDecisionsStoreCreate,
+    type HappyAgentProjectDecisionsStore,
+} from "./projectDecisionsStore.js";
+import { projectInboxStoreCreate, type HappyAgentProjectInboxStore } from "./projectInboxStore.js";
+import {
     projectOverviewStoreCreate,
     type HappyAgentProjectOverviewStore,
 } from "./projectOverviewStore.js";
@@ -49,6 +54,10 @@ export interface HappyAgentTeamProjects {
     project(projectId: string): HappyAgentTeamProjectStore;
     /** What the coordinator put on a project's Overview. */
     overview(projectId: string): HappyAgentProjectOverviewStore;
+    /** What a project's agents wait for people to answer. */
+    inbox(projectId: string): HappyAgentProjectInboxStore;
+    /** What was decided in a project. */
+    decisions(projectId: string): HappyAgentProjectDecisionsStore;
     /** The Spaces there are to pin, in a list of its own, so the Spaces page keeps its search. */
     spaces(): HappyAgentSpaceCatalogStore;
     /** Told whether a project has an Overview, by its task's ID: now, and whenever one comes or goes. */
@@ -221,6 +230,8 @@ export function teamProjectsCreate(deps: {
             },
         };
         let overview: HappyAgentProjectOverviewStore | undefined;
+        let inbox: HappyAgentProjectInboxStore | undefined;
+        let decisions: HappyAgentProjectDecisionsStore | undefined;
         return {
             store,
             overview: () =>
@@ -232,6 +243,16 @@ export function teamProjectsCreate(deps: {
                     projectId,
                     ...(deps.response === undefined ? {} : { response: deps.response }),
                 })),
+            inbox: () =>
+                (inbox ??= projectInboxStoreCreate({
+                    request,
+                    sync,
+                    idCreate,
+                    viewerId: deps.viewerId,
+                    projectId,
+                })),
+            decisions: () =>
+                (decisions ??= projectDecisionsStoreCreate({ request, sync, idCreate, projectId })),
             agentEnsure(userId: string): Promise<HappyAgentSessionId | undefined> {
                 const held = makes.get(userId);
                 if (held !== undefined) return held;
@@ -248,6 +269,8 @@ export function teamProjectsCreate(deps: {
                 clearTimeout(letGo);
                 stop();
                 overview?.[Symbol.dispose]();
+                inbox?.[Symbol.dispose]();
+                decisions?.[Symbol.dispose]();
             },
         };
     };
@@ -264,6 +287,8 @@ export function teamProjectsCreate(deps: {
         viewerId: deps.viewerId,
         project: (projectId) => entryOf(projectId).store,
         overview: (projectId) => entryOf(projectId).overview(),
+        inbox: (projectId) => entryOf(projectId).inbox(),
+        decisions: (projectId) => entryOf(projectId).decisions(),
         spaces: () => (spaces ??= spaceCatalogStoreCreate(request, sync)),
         overviewsFollow(listener) {
             const own = (taskId: string, has: boolean) => listener(taskId, has);
