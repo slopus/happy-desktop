@@ -341,8 +341,8 @@ const MODELS_FAILURE_KINDS: ReadonlySet<string> = new Set([
 function customProviderVerificationRead(value: unknown): HappyAgentCustomProviderVerification {
     const answer = (value ?? {}) as Record<string, unknown>;
     if (answer.status === "passed") return { passed: true };
-    const error = (answer.error ?? {}) as Record<string, unknown>;
-    return { passed: false, message: typeof error.message === "string" ? error.message : null };
+    const failure = (answer.failure ?? {}) as Record<string, unknown>;
+    return { passed: false, message: typeof failure.message === "string" ? failure.message : null };
 }
 
 function customProviderModelsAnswerRead(value: unknown): HappyAgentCustomProviderModelsAnswer {

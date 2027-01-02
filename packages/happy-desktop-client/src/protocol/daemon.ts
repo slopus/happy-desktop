@@ -806,6 +806,8 @@ export const providerVerificationFailureKindSchema = Type.Union([
     Type.Literal("quota"),
     Type.Literal("provider_error"),
     Type.Literal("no_model"),
+    /** The server answers, but refuses the notices Happy adds to a conversation. */
+    Type.Literal("notices_refused"),
     Type.Literal("unknown"),
 ]);
 export type ProviderVerificationFailureKind = Static<typeof providerVerificationFailureKindSchema>;
