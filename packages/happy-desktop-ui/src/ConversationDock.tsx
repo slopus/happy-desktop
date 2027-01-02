@@ -261,6 +261,9 @@ function mentionSubjectOf(subject: ComposerMentionSubject): {
             return { icon: "computer", description: t().conversation.dock.computer };
         case "repository":
             return { icon: "repository", description: t().conversation.dock.repository };
+        case "project":
+            // Its own picture, or the mark its row wears without one.
+            return { description: t().shell.teamProject.label };
         case "person":
             // A person wears their photo, or their initials, as everywhere else.
             return { description: t().conversation.dock.teammate };
@@ -295,6 +298,18 @@ function mentionsOf(composer: ComposerSnapshot): Mentionable[] {
                       ...(candidate.subject.imageUrl === undefined
                           ? {}
                           : { imageUrl: candidate.subject.imageUrl }),
+                  }
+                : {}),
+            ...(candidate.subject.kind === "project"
+                ? {
+                      project: {
+                          ...(candidate.subject.imageUrl === undefined
+                              ? {}
+                              : { imageUrl: candidate.subject.imageUrl }),
+                          ...(candidate.subject.imageTile === undefined
+                              ? {}
+                              : { imageTile: candidate.subject.imageTile }),
+                      },
                   }
                 : {}),
             insertion: candidate.insertion,

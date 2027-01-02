@@ -16,6 +16,7 @@ import {
     composerDraftEdit,
     composerDraftLinked,
     composerDraftMarkdown,
+    composerDraftNamed,
     composerDraftParse,
     composerDraftReplace,
     composerMentionLayerText,
@@ -68,7 +69,9 @@ export function LinkDraftField(props: LinkDraftFieldProps) {
     });
     // The draft handed out last; a value from anywhere else is read afresh.
     const draft =
-        held.markdown === props.value ? held.draft : composerDraftParse(props.value, home);
+        held.markdown === props.value
+            ? composerDraftNamed(held.draft, home)
+            : composerDraftParse(props.value, home);
     const [history] = useState(composerHistoryCreate);
     /** Whether the edit now raising `input` was recorded by its `beforeinput`. */
     const recorded = useRef(false);

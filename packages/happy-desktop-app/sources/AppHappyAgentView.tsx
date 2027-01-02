@@ -231,6 +231,7 @@ import {
     messageReferenceHandbookPages,
     messageReferenceAgentIsChat,
     messageReferencesCreate,
+    messageReferenceProjectName,
     type MessageReferenceResources,
     type MessageReferenceEntities,
     type MessageReferenceSurfaces,
@@ -9572,7 +9573,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       props.onArtifactOpen?.(entry.id, artifactId),
               }
             : {}),
-        onChatMain: (groupId: HappyAgentGroupId, agentId: HappyAgentSessionId) =>
+        onChatMain: (groupId: HappyAgentGroupId, agentId?: HappyAgentSessionId) =>
             props.onChatSelect(entry.id, groupId, agentId),
         onExternalLinkOpen: props.onExternalLinkOpen ?? openExternalLink,
         place: workspacePlace,
@@ -10972,9 +10973,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // instance has no such link. Anything else is copied as it is.
     const linkHome: LinkHome = { instanceId: active?.instanceId, webOrigin: active?.webOrigin };
     // What a link in any composer of the window is read against.
+    const composerEntities = messageReferenceEntities(active?.session?.workspace.get().list);
     const composerLinksHome: ComposerLinksHome = {
         ...(active?.instanceId === undefined ? {} : { instanceId: active.instanceId }),
         ...(active?.webOrigin === undefined ? {} : { webOrigin: active.webOrigin }),
+        projectName: (agentId) => messageReferenceProjectName(composerEntities, agentId),
     };
     const linkCopy = (href: string): string | undefined =>
         isHappyUrl(href) ? shareLink(linkHome, href) : href;
@@ -16660,7 +16663,15 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             (openGroup?.conversations.length === 0 && workspace.groupComposer !== undefined));
     // A workspace or project a reference names opens where the reader left it,
     // the way its sidebar row does; an agent opens on its own conversation.
-    const referenceGroupOpen = (groupId: HappyAgentGroupId, agentId?: string): void =>
+    const referenceGroupOpen = (groupId: HappyAgentGroupId, agentId?: string): void => {
+        // A Happy Cloud project takes its reader to their own agent there, as its row does.
+        if (
+            agentId === undefined &&
+            tasksOpenable(workspace.list).some(
+                (task) => task.workspaceId === groupId && happyAgentTeamProjectIs(task),
+            )
+        )
+            return props.onChatSelect(groupId);
         props.onChatSelect(
             groupId,
             agentId ??
@@ -16668,6 +16679,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 openGroupFind(rows, workspace.list.bots, workspace.list.tasks, [], groupId)
                     ?.conversations[0]?.id,
         );
+    };
     // The `happy://` links a document names read and open the way a message's
     // do, from the same snapshots this surface already holds.
     const documentReferences = messageReferencesCreate({
@@ -24636,8 +24648,8 @@ function HappyAgentWindowPeekHost(props: {
         artifactId: HappyAgentArtifactId,
         version: number | undefined,
     ) => string | undefined;
-    /** Opens an agent's chat, for good. */
-    readonly onChatMain: (groupId: HappyAgentGroupId, agentId: HappyAgentSessionId) => void;
+    /** Opens a conversation in main; a group without one where its row opens it. */
+    readonly onChatMain: (groupId: HappyAgentGroupId, agentId?: HappyAgentSessionId) => void;
     /** Opens a Gen UI card's link that names nothing the peek shows, as a chat's card does. */
     readonly linkOpen: (url: string) => void;
     readonly children: (links: HappyAgentAutomatonLinks) => ReactNode;
@@ -24816,6 +24828,8 @@ function HappyAgentWindowPeekHost(props: {
                     groupId,
                     agentId: agentId as HappyAgentSessionId,
                 });
+            // A project is a place, not a chat: it opens as its row does.
+            else props.onChatMain(groupId);
         },
         ...(props.artifacts
             ? {

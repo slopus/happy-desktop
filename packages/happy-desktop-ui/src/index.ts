@@ -463,6 +463,7 @@ export {
     type MessageArtifactPreview,
     type MessageHandbookPages,
     type MessageHandbookPageView,
+    type MessageProjectFace,
     type MessageReferences,
     type MessageReferenceView,
 } from "./messageReferences";

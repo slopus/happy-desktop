@@ -1,5 +1,6 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { HappyAgentArtifactType } from "../../artifacts/artifactTypes.js";
+import type { HappyAgentEntityTile } from "../../happyAgent/happyAgentTypes.js";
 import type { HappyAgentSurfaceType } from "../../surfaces/surfaceTypes.js";
 import type {
     HappyMessagingForwarding,
@@ -38,6 +39,12 @@ export type ComposerMentionSubject =
      * summons.
      */
     | { readonly kind: "agent"; readonly owner: "bot" | "task" | "conversation" | "channel" }
+    /** A Happy Cloud project, by the picture its row wears; never a local one, which is a folder. */
+    | {
+          readonly kind: "project";
+          readonly imageUrl?: string;
+          readonly imageTile?: HappyAgentEntityTile;
+      }
     /** Someone on the team; mentioning them in a task's chat brings them into it. */
     | { readonly kind: "person"; readonly userId: string; readonly imageUrl?: string }
     /** A published artifact, of its type. */

@@ -2708,6 +2708,38 @@ button.happy-message__forwarded:focus-visible {
     opacity: 1;
 }
 
+/* A project's chip: its picture stands over the room the words leave for it, so
+   the chip is exactly as wide as its row was measured. */
+.happy-message__project-space {
+    position: relative;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.happy-message__project-space > .happy-avatar {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 1px;
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    transform: translateY(-50%);
+}
+
+/* One that is not the reader's to read, or is gone, says only that it is a
+   project. */
+.happy-message__body--markdown a.happy-message__project[data-neutral],
+.happy-message__project[data-neutral] {
+    color: var(--text-secondary);
+    background: var(--surface-ripple);
+    box-shadow: 0 0 0 1px var(--surface-ripple);
+}
+
+.happy-message__project[data-neutral] .happy-avatar {
+    background: transparent;
+    color: inherit;
+}
+
 /* A tag that opens the person's profile says so under the pointer. */
 .happy-message__body--markdown a.happy-message__person[data-opens],
 .happy-message__person[data-opens] {

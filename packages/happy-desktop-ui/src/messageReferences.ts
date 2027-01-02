@@ -1,4 +1,5 @@
 import {
+    HAPPY_AGENT_TEAM_PROJECT_LABEL,
     formatHappyFileUrl,
     formatHappyUrl,
     formatHappyVaultFileUrl,
@@ -27,6 +28,7 @@ import {
     happyBareLinksRewrite,
     replaceHappyLinks,
     type HappyAgentArtifactType,
+    type HappyAgentEntityTile,
     type HappyAgentFileLink,
     type HappyAgentSpaceLink,
     type HappyLink,
@@ -58,6 +60,10 @@ export type MessageReferenceView =
           readonly reading?: boolean;
           /** What it names is a vault, though the link may be an older one that names a Surface. */
           readonly vault?: boolean;
+          /** It is a Happy Cloud project the reader may read, in this picture. */
+          readonly project?: MessageProjectFace;
+          /** It is there, and not the reader's to read: `label` says only that. */
+          readonly noAccess?: boolean;
       }
     | { readonly type: "text"; readonly label: string }
     | {
@@ -71,6 +77,20 @@ export type MessageReferenceView =
           /** The reader themselves. */
           readonly self: boolean;
       };
+
+/** The picture a Happy Cloud project wears; without one, the mark every project has. */
+export interface MessageProjectFace {
+    readonly imageUrl?: string;
+    readonly imageTile?: HappyAgentEntityTile;
+}
+
+/**
+ * The room a project's picture takes in front of its name, as characters a line
+ * never breaks at. They stand in the words a row is measured from, so a chip is
+ * as wide as it was measured, and the link component draws the picture over
+ * them. They also say to it that a link is a project's chip.
+ */
+export const MESSAGE_PROJECT_SPACE = "\u00a0\u00a0\u00a0\u00a0";
 
 /**
  * An artifact a message links to, as its preview card shows it: what the feed
@@ -298,6 +318,29 @@ function referenceHref(reference: HappyReference): string | undefined {
 }
 
 /**
+ * What a link to a project reads as: its name now, for a reader who may read
+ * it, whatever the link was written with. A link labelled `Project`, as every
+ * mention of one is written, reads as that one word in any other case: it is
+ * still being read, it is not the reader's to read, or it is gone. Nothing for
+ * any other link.
+ */
+function projectWords(
+    link: HappyLink | undefined,
+    references: MessageReferences | undefined,
+    written: string,
+): string | undefined {
+    if (link?.type !== "reference" || link.reference.kind !== "agent") return undefined;
+    if (references === undefined || !linkHere(link, references)) return undefined;
+    const view = references.view(link.reference);
+    const readable = view.type === "link" && view.reading !== true && view.noAccess !== true;
+    if (readable && view.project === undefined) return undefined;
+    if (readable) return view.label;
+    return labelPlain(written) === HAPPY_AGENT_TEAM_PROJECT_LABEL
+        ? t().shell.teamProject.label
+        : undefined;
+}
+
+/**
  * The words one Happy link to a thing reads as, whatever label it was written
  * with: what the references say the thing is called now — its live title, a
  * person's `@name`. A label goes stale the moment the thing is renamed, so it
@@ -502,6 +545,8 @@ function unlistedSettingsLink(match: HappyLinkMatch): string | undefined {
 export function messageLinkWords(
     href: string | undefined,
     references: MessageReferences | undefined,
+    /** The label it was written with, where the surface holds it. */
+    written = "",
 ): string | undefined {
     if (href === undefined) return undefined;
     const space = spaceLink(href, "");
@@ -518,7 +563,7 @@ export function messageLinkWords(
         return undefined;
     const link = shared ? shareLinkParse(href) : parseHappyUrl(href);
     if (link?.type === "file" || link?.type === "settings") return undefined;
-    return linkWords(link, "", references) ?? href;
+    return projectWords(link, references, written) ?? linkWords(link, "", references) ?? href;
 }
 
 /**
@@ -690,6 +735,11 @@ export function messageReferencesResolve(
                     : `[${label}](${href})`;
             }
             const reference = link.reference;
+            const project = match.image ? undefined : projectWords(link, references, match.label);
+            if (project !== undefined) {
+                const label = `${MESSAGE_PROJECT_SPACE}${labelEscape(project)}`;
+                return linkRelabel(match, label) ?? `[${label}](${referenceHref(reference)})`;
+            }
             const view = referenceView(reference, references);
             const words = referenceWords(link, references, match.label);
             if (words === undefined)
@@ -713,6 +763,19 @@ export function messageReferencesResolve(
 }
 
 /**
+ * A plain body as the characters its message shows, which its row is measured
+ * from: `messageReferencesPlainText` with the room of every project's picture.
+ */
+export function messageReferencesBodyText(
+    text: string,
+    references: MessageReferences | undefined,
+): string {
+    return messagePlainTextSegments(text, references)
+        .map((segment) => (segment.type === "text" ? segment.text : segment.label))
+        .join("");
+}
+
+/**
  * One line of a body as plain words, for a one-line summary that is not
  * rendered as Markdown: every Happy link reads as its words.
  */
@@ -721,8 +784,17 @@ export function messageReferencesPlainText(
     references: MessageReferences | undefined,
 ): string {
     return messagePlainTextSegments(text, references)
-        .map((segment) => (segment.type === "text" ? segment.text : segment.label))
+        .map((segment) =>
+            segment.type === "text" ? segment.text : messageProjectLabelWords(segment.label),
+        )
         .join("");
+}
+
+/** A link's label without the room a project's picture takes in it. */
+export function messageProjectLabelWords(label: string): string {
+    return label.startsWith(MESSAGE_PROJECT_SPACE)
+        ? label.slice(MESSAGE_PROJECT_SPACE.length)
+        : label;
 }
 
 /** A link in the body, including Spaces which the published client does not parse yet. */
@@ -755,7 +827,7 @@ const SHARE_URL_TRAILING = /[?!.,:*_~']+$/u;
  * shown as typed and for one-line summaries: each link with brackets reads as
  * its words (see `messageReferencesResolve`), a link when it names something
  * openable here; a bare share link stays its address, a link on the same
- * terms. Joined, the runs are `messageReferencesPlainText`, which is what its
+ * terms. Joined, the runs are `messageReferencesBodyText`, which is what its
  * row is measured from.
  */
 export function messagePlainTextSegments(
@@ -793,6 +865,12 @@ export function messagePlainTextSegments(
                     reference: { kind: "space", ...space.target },
                 });
             else wordsAdd(space.label);
+            return;
+        }
+        const project = projectWords(link, references, written);
+        if (project !== undefined && link?.type === "reference" && href !== undefined) {
+            const label = `${MESSAGE_PROJECT_SPACE}${project}`;
+            segments.push({ type: "reference", reference: link.reference, href, label });
             return;
         }
         const reference =
@@ -913,7 +991,16 @@ export function messageReferencesSignature(
                 return `handbook:${page ? (page.private ? "private" : "team") : "text"}:${handbookWords(reference.id, references) ?? ""}`;
             }
             const view = referenceView(reference, references);
-            return `${view.type}:${view.label}`;
+            // A project takes room for its picture, and one that cannot be read has its own words.
+            const project =
+                view.type !== "link"
+                    ? ""
+                    : view.project !== undefined
+                      ? "project:"
+                      : view.reading || view.noAccess
+                        ? "unread:"
+                        : "";
+            return `${view.type}:${project}${view.label}`;
         })
         .join("\u0000");
 }
@@ -1017,6 +1104,14 @@ export function messageCardLink(
     )) {
         const link = segment.type === "link" && !segment.image ? segment.link : undefined;
         if (link === undefined || !linkHere(link, references)) continue;
+        // A mention of a project stays its chip, as a person's and a channel's does.
+        if (
+            link.type === "reference" &&
+            link.reference.kind === "agent" &&
+            segment.type === "link" &&
+            labelPlain(segment.label) === HAPPY_AGENT_TEAM_PROJECT_LABEL
+        )
+            continue;
         if (
             (link.type === "reference" &&
                 link.reference.kind !== "service" &&

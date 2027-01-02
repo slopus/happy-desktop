@@ -9,6 +9,7 @@ import {
 } from "react";
 import { Button } from "../Button";
 import { CodeBlock } from "../CodeBlock";
+import { ComposerLinksHomeContext } from "../Composer";
 import { ComputerNamesContext } from "../computerNames";
 import { CopyButton } from "../CopyButton";
 import { Lightbox, type LightboxProps } from "../Lightbox";
@@ -29,7 +30,12 @@ import {
     genUiFormDraftOf,
     genUiFormInputs,
 } from "./genUiForm";
-import type { HappyAgentGenUiActionResult, HappyAgentWidgetMedia } from "happy-desktop-state";
+import {
+    HAPPY_AGENT_TEAM_PROJECT_LABEL,
+    parseHappyUrl,
+    type HappyAgentGenUiActionResult,
+    type HappyAgentWidgetMedia,
+} from "happy-desktop-state";
 import { GenUiHtmlView } from "./GenUiHtmlView";
 import { GenUiMovingPicture, usePictureBytes } from "./GenUiMovingPicture";
 import {
@@ -414,6 +420,19 @@ function TextView(props: { node: GenUiText }) {
     const { node } = props;
     const host = useContext(HostContext);
     const key = useContext(KeyContext);
+    const home = useContext(ComposerLinksHomeContext);
+    // A card names a project by one word, as a message does: it reads as what it is called now.
+    const words = (span: GenUiText["spans"][number]): string => {
+        const link =
+            span.text === HAPPY_AGENT_TEAM_PROJECT_LABEL && span.link !== undefined
+                ? parseHappyUrl(span.link)
+                : undefined;
+        return (
+            (link?.type === "reference" && link.reference.kind === "agent"
+                ? home?.projectName?.(link.reference.id)
+                : undefined) ?? span.text
+        );
+    };
     return (
         <p
             className="gen-ui-text"
@@ -425,7 +444,7 @@ function TextView(props: { node: GenUiText }) {
             style={node.tone ? { color: genUiText(node.tone) } : undefined}
         >
             {node.spans.map((span, index) => {
-                let body: ReactNode = key ? underscoreBreaks(span.text) : span.text;
+                let body: ReactNode = key ? underscoreBreaks(words(span)) : words(span);
                 if (span.code) body = <code className="gen-ui-inline-code">{body}</code>;
                 if (span.emphasis) body = <em>{body}</em>;
                 if (span.strong) body = <strong>{body}</strong>;

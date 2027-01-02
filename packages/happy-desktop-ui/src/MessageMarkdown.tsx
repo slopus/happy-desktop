@@ -36,13 +36,16 @@ import { FILE_REFERENCE_LINK_ATTRIBUTE } from "./messageFileReferences";
 import { MESSAGE_MARKDOWN_REMARK_PLUGINS, type MessageMarkdownAst } from "./messageMarkdownAst";
 import { messageInlineLayoutKey } from "./conversationInlineLayouts";
 import { MessageMention } from "./MessageMention";
+import { MessageProjectIcon } from "./MessageProjectIcon";
 import { rehypeAgentMentions, rehypeChannelMentions } from "./messageAgentMentions";
 import {
     messageFileLinkFromHref,
     messageHandbookPageFromHref,
     messageReferenceFromHref,
     messageReferenceShown,
+    messageProjectLabelWords,
     messageReferencesResolve,
+    MESSAGE_PROJECT_SPACE,
     messageSettingsPageFromHref,
     type MessageReferences,
     type MessageLinkReference,
@@ -191,6 +194,14 @@ const CHIP_KINDS: ReadonlySet<MessageLinkReference["kind"]> = new Set([
     "repository",
 ]);
 
+/** The words of a project's chip, when a link's words leave room for its picture. */
+function projectChipWords(children: ReactNode): string | undefined {
+    const words = Array.isArray(children) && children.length === 1 ? children[0] : children;
+    return typeof words === "string" && words.startsWith(MESSAGE_PROJECT_SPACE)
+        ? messageProjectLabelWords(words)
+        : undefined;
+}
+
 export const MessageReferenceLink = ({
     children,
     href,
@@ -245,6 +256,37 @@ export const MessageReferenceLink = ({
                 {children}
             </a>
         );
+    // A project in its picture and name; one that is not the reader's to read,
+    // or is gone, in neither. It is a reference only, so it never peeks or shimmers.
+    const words = projectChipWords(children);
+    if (words !== undefined) {
+        const face = view?.type === "link" ? view.project : undefined;
+        return (
+            <a
+                className="happy-message__person happy-message__project"
+                data-happy-desktop-ui="message-project"
+                data-neutral={face === undefined ? "" : undefined}
+                data-opens={face === undefined ? undefined : ""}
+                data-reference-kind="project"
+                href={href}
+                onClick={(event) => {
+                    event.preventDefault();
+                    open();
+                }}
+                onAuxClick={(event) => {
+                    event.preventDefault();
+                    if (event.button === 1) open();
+                }}
+                onDragStart={(event) => event.preventDefault()}
+            >
+                <span aria-hidden="true" className="happy-message__project-space">
+                    {MESSAGE_PROJECT_SPACE}
+                    <MessageProjectIcon face={face ?? {}} neutral={face === undefined} size="xxs" />
+                </span>
+                {words}
+            </a>
+        );
+    }
     const busy = view?.type === "link" && view.busy;
     // A task, bot, chat, artifact, Space, Surface, computer, or repository named by its own
     // `happy://` link wears the tag a person's mention does, in its live name;
@@ -460,7 +502,8 @@ const MarkdownLink = ({
     if (
         reference !== undefined &&
         references !== undefined &&
-        messageReferenceShown(references.view(reference))
+        (messageReferenceShown(references.view(reference)) ||
+            projectChipWords(children) !== undefined)
     )
         return (
             <MessageReferenceLink href={href!} reference={reference} references={references}>

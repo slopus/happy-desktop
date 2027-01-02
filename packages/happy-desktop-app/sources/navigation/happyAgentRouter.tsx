@@ -142,6 +142,7 @@ import type {
     AppHappyAgentReleaseNotesStore,
     AppHappyAgentUpdateStore,
 } from "../agentUpdate";
+import { taskOpens } from "../teamProjects";
 import type { AppSidebarAnnouncementStore } from "../sidebarAnnouncement";
 
 /**
@@ -2783,7 +2784,11 @@ export function happyAgentRouterHappyLinkOpen(
                 attention.botHiddenUpdate(happyAgentId, bot.id, false);
             // A workspace or project opens where the reader left it, the way
             // its sidebar row does; an agent opens on its own conversation.
-            const chatId = entity.agentId ?? workspace.groupResume.get(entity.groupId);
+            // A Happy Cloud project, by its own agent's link, opens as its row does.
+            const chatId =
+                entity.place === undefined
+                    ? (entity.agentId ?? workspace.groupResume.get(entity.groupId))
+                    : taskOpens({ session }, entity.place);
             if (chatId === undefined)
                 happyAgentRouterGroupOpen(router, happyAgentId, entity.groupId);
             else

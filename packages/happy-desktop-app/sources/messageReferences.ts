@@ -1,6 +1,7 @@
 import { t } from "happy-desktop-i18n";
 import {
     happyAgentBotSubtasks,
+    happyAgentEntityTile,
     happyAgentSessionGroupIdOf,
     happyAgentTaskContentShown,
     happyAgentTeamProjectIs,
@@ -33,6 +34,7 @@ import type {
     MessageArtifactPreview,
     MessageHandbookPages,
     MessageHandbookPageView,
+    MessageProjectFace,
     MessageReferences,
     MessageReferenceView,
 } from "happy-desktop-ui";
@@ -65,6 +67,13 @@ interface ReferenceEntity {
     readonly agentId?: string;
     /** What the task whose own agent this is holds besides its conversation. */
     readonly about?: HappyAgentTask["about"];
+    /** The picture of the Happy Cloud project whose own agent this is, by its row. */
+    readonly face?: MessageProjectFace;
+    /**
+     * That project, while it is not archived: it opens as its row does, on the
+     * reader's own agent there. An archived one opens on its own conversation.
+     */
+    readonly place?: HappyAgentTask;
     /** The project it is an agent in, a person's or a thread's; absent for any other. */
     readonly project?: HappyAgentTask["about"];
 }
@@ -88,6 +97,25 @@ const ENTITIES_EMPTY: MessageReferenceEntities = {
  */
 function agentBusy(conversation: ConversationSummary): boolean {
     return conversation.activity === "running";
+}
+
+/** The picture a project's row wears; nothing in it where it wears the mark every project has. */
+function projectFace(task: HappyAgentTask): MessageProjectFace {
+    const avatar = task.avatar;
+    if (!avatar) return {};
+    return {
+        imageUrl: avatar.url,
+        ...(avatar.icon ? { imageTile: happyAgentEntityTile(avatar.icon) } : {}),
+    };
+}
+
+/** What a project the reader may read is called, by its agent's ID; undefined for anything else. */
+export function messageReferenceProjectName(
+    entities: MessageReferenceEntities,
+    agentId: string,
+): string | undefined {
+    const entity = entities.agents.get(agentId);
+    return entity?.face === undefined ? undefined : entity.label;
 }
 
 const entitiesCache = new WeakMap<HappyAgentSessionListSnapshot, MessageReferenceEntities>();
@@ -116,6 +144,8 @@ export function messageReferenceEntities(
         label = conversation.title,
         about?: HappyAgentTask["about"],
         project?: HappyAgentTask["about"],
+        face?: MessageProjectFace,
+        place?: HappyAgentTask,
     ) =>
         agents.set(conversation.id, {
             label,
@@ -124,6 +154,8 @@ export function messageReferenceEntities(
             agentId: conversation.id,
             ...(about === undefined ? {} : { about }),
             ...(project === undefined ? {} : { project }),
+            ...(face === undefined ? {} : { face }),
+            ...(place === undefined ? {} : { place }),
         });
     for (const project of list.projects.type === "ready" ? list.projects.value : []) {
         projects.set(project.id, {
@@ -146,13 +178,18 @@ export function messageReferenceEntities(
     // task listed twice keeps the entry the sidebar draws. An archived task
     // opens alone, without the subtasks it had.
     const openable = [...list.bots, ...list.tasks, ...list.taskDirectory];
+    const archived = new Set<unknown>(list.tasksArchived);
     for (const owner of [...openable, ...list.tasksArchived]) {
         if (agents.has(owner.conversation.id)) continue;
+        const project = "about" in owner && happyAgentTeamProjectIs(owner) ? owner : undefined;
         agentAdd(
             owner.conversation,
             owner.workspaceId,
             owner.name,
             "about" in owner ? owner.about : undefined,
+            undefined,
+            project && projectFace(project),
+            archived.has(owner) ? undefined : project,
         );
         workspaces.set(owner.workspaceId, {
             label: owner.name,
@@ -203,7 +240,8 @@ export function messageReferenceEntities(
  * Whether a link to this agent is a link to its chat, which a peek can show.
  * The agent of a document, todo list, quest or artifact opens what its task
  * holds instead, and one whose conversation is not the reader's says so. An
- * agent in a project, a person's or a thread's, opens as its tab there.
+ * agent in a project, a person's or a thread's, opens as its tab there, and the
+ * project's own opens the project.
  */
 export function messageReferenceAgentIsChat(
     agentId: string,
@@ -218,9 +256,7 @@ export function messageReferenceAgentIsChat(
     const about = entity?.about ?? (read?.type === "ready" ? read.about : undefined);
     if (contents === undefined) return true;
     if (happyAgentTaskContentShown(entity?.project, contents)?.kind === "project") return false;
-    const held = happyAgentTaskContentShown(about, contents);
-    // A project's own agent is its coordinator, which is talked to as any is.
-    return held === undefined || held.kind === "project";
+    return happyAgentTaskContentShown(about, contents) === undefined;
 }
 
 /** The Surfaces a reference can name, by ID, and where opening one goes. */
@@ -448,6 +484,7 @@ function agentNoAccess(): MessageReferenceView {
         type: "link",
         label: t().app.references.agentNoAccess,
         busy: false,
+        noAccess: true,
     };
 }
 
@@ -471,7 +508,12 @@ function agentFetchedView(
     if (agent.type === "missing") return inert(reference);
     // It is there, and not the reader's to open: said so, never as deleted.
     if (agent.type === "private") return agentNoAccess();
-    return { type: "link", label: agent.title || t().app.references.untitledAgent, busy: false };
+    return {
+        type: "link",
+        label: agent.title || t().app.references.untitledAgent,
+        busy: false,
+        ...(agent.about?.kind === "project" ? { project: {} } : {}),
+    };
 }
 
 /** A quest is its own task's agent, by the same ID, so a link to one is a link to that agent. */
@@ -637,6 +679,7 @@ export function messageReferencesCreate(input: {
                     entity.label.trim() ||
                     t().app.references.untitledKind({ kind: reference.kind }),
                 busy: entity.busy,
+                ...(entity.face === undefined ? {} : { project: entity.face }),
             };
         },
         open(named) {
@@ -671,12 +714,19 @@ export function messageReferencesCreate(input: {
             }
             const entity = entityOf(reference, input.entities);
             if (entity !== undefined) {
-                input.onGroupOpen?.(entity.groupId, entity.agentId);
+                // A project opens where its row does, never on its coordinator's chat.
+                input.onGroupOpen?.(
+                    entity.groupId,
+                    entity.place === undefined ? entity.agentId : undefined,
+                );
                 return;
             }
             const read = reference.kind === "agent" ? agentTitles?.get(reference.id) : undefined;
             if (read?.type === "ready")
-                input.onGroupOpen?.(read.workspaceId as HappyAgentGroupId, reference.id);
+                input.onGroupOpen?.(
+                    read.workspaceId as HappyAgentGroupId,
+                    read.about?.kind === "project" && !read.archived ? undefined : reference.id,
+                );
             else if (read?.type === "private") input.onAgentNoAccess?.();
         },
     };

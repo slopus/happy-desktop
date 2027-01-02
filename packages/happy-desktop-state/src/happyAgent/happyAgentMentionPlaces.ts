@@ -14,9 +14,18 @@ import {
     happyAgentComputeOsName,
     type HappyAgentComputeMachine,
 } from "./happyAgentComputeStore.js";
+import { happyAgentTeamProjectIs } from "../teamProjects/teamProject.js";
+import { happyAgentEntityTile } from "./happyAgentEntityIcon.js";
 import type { HappyAgentRepository } from "./happyAgentRepositoriesStore.js";
 import type { HappyAgentSessionListSnapshot } from "./happyAgentSessionListStore.js";
 import type { HappyAgentSessionId } from "./happyAgentTypes.js";
+
+/**
+ * The one label a link to a Happy Cloud project is ever written with. Never its
+ * name, which a reader without access must not learn: whoever may read the
+ * project is shown what it is called now.
+ */
+export const HAPPY_AGENT_TEAM_PROJECT_LABEL = "Project";
 
 /** How many of each group one `@` token offers at most. */
 const MENTION_PLACES_LIMIT = 5;
@@ -54,10 +63,10 @@ export interface HappyAgentMentionSources {
 /**
  * What an `@` token names before the files it does, in one order wherever it
  * is typed: people, those already in this chat first, then tasks, bots,
- * automata, the reader's project chats, artifacts, Spaces, Surfaces, computers,
+ * automata, the reader's project chats, Happy Cloud projects, artifacts, Spaces, Surfaces, computers,
  * and repositories, at most five of each, whose name holds the typed text. Each is written as the
  * link that names it, labelled with its name so the words read on any surface
- * that cannot look it up. The chat the draft is written in is not offered to
+ * that cannot look it up; a Happy Cloud project's says only that it is one. The chat the draft is written in is not offered to
  * itself; a draft that starts a chat has none.
  */
 export function happyAgentMentionPlaces(input: {
@@ -127,8 +136,9 @@ export function happyAgentMentionPlaces(input: {
                       label,
                   ),
               };
+    // A project is a task of its own kind, offered apart from the others.
     const tasks = group(
-        lists.list.tasks,
+        lists.list.tasks.filter((task) => !happyAgentTeamProjectIs(task)),
         (task) => task.name,
         (task, label) => chat(task.conversation.id, label, "task"),
     );
@@ -156,6 +166,30 @@ export function happyAgentMentionPlaces(input: {
         projectChats,
         (conversation) => conversation.title,
         (conversation, label) => chat(conversation.id, label, "conversation", conversation.place),
+    );
+    const teamProjects = group(
+        // Every one the reader may read, those in their own list first.
+        [...lists.list.tasks, ...lists.list.taskDirectory].filter(happyAgentTeamProjectIs),
+        (task) => task.name,
+        (task, label) => ({
+            id: `project:${task.id}`,
+            label,
+            subject: {
+                kind: "project",
+                ...(task.avatar
+                    ? {
+                          imageUrl: task.avatar.url,
+                          ...(task.avatar.icon
+                              ? { imageTile: happyAgentEntityTile(task.avatar.icon) }
+                              : {}),
+                      }
+                    : {}),
+            },
+            insertion: formatHappyMarkdownLink(
+                { type: "reference", reference: { kind: "agent", id: task.conversation.id } },
+                HAPPY_AGENT_TEAM_PROJECT_LABEL,
+            ),
+        }),
     );
     const artifacts = group(
         lists.artifacts.filter((artifact) => artifact.status === "active"),
@@ -249,6 +283,7 @@ export function happyAgentMentionPlaces(input: {
         ...bots,
         ...automata,
         ...chats,
+        ...teamProjects,
         ...artifacts,
         ...spaces,
         ...surfaces,

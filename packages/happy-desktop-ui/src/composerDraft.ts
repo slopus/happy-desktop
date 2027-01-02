@@ -1,11 +1,13 @@
 import {
     findMarkdownLinks,
+    HAPPY_AGENT_TEAM_PROJECT_LABEL,
     happyAgentComputerMonitorPageOf,
     happyAgentHandbookLinkParse,
     happyAgentProviderAddPageOf,
     happyAgentSpaceLinkParse,
     parseHappyUrl,
 } from "happy-desktop-state";
+import { t } from "happy-desktop-i18n";
 import { messageHrefHere, type MessageReferences } from "./messageReferences";
 
 /**
@@ -33,7 +35,13 @@ export interface ComposerDraft {
  * instance neither does a share link. What another server holds stays a link
  * as written.
  */
-export type ComposerLinksHome = Pick<MessageReferences, "instanceId" | "webOrigin">;
+export type ComposerLinksHome = Pick<MessageReferences, "instanceId" | "webOrigin"> & {
+    /**
+     * What a Happy Cloud project the writer may read is called now, by its
+     * agent's ID; undefined for anything else. Its link never holds its name.
+     */
+    projectName?(agentId: string): string | undefined;
+};
 
 const HOME_NONE: ComposerLinksHome = {};
 
@@ -45,12 +53,17 @@ const HOME_NONE: ComposerLinksHome = {};
 function linkNamed(
     url: string,
     home: ComposerLinksHome,
-): { readonly channel: boolean } | undefined {
+): { readonly channel: boolean; readonly agentId?: string } | undefined {
     const here = messageHrefHere(url, home) ?? url;
     const link = parseHappyUrl(here);
     if (link !== undefined)
         return link.instanceId === undefined || link.instanceId === home.instanceId
-            ? { channel: link.type === "reference" && link.reference.kind === "channel" }
+            ? {
+                  channel: link.type === "reference" && link.reference.kind === "channel",
+                  ...(link.type === "reference" && link.reference.kind === "agent"
+                      ? { agentId: link.reference.id }
+                      : {}),
+              }
             : undefined;
     // Forms with a strict reader of their own beside the grammar.
     return happyAgentSpaceLinkParse(here) !== undefined ||
@@ -74,12 +87,24 @@ function linksNamed(markdown: string, home: ComposerLinksHome): ComposerLink[] {
     if (!/\]\(\s*<?(?:happy|https:\/\/)/iu.test(markdown)) return [];
     return findMarkdownLinks(markdown, (url) => linkNamed(url, home) !== undefined).flatMap(
         ({ start, end, label, url }) => {
-            const words = labelWords(label);
+            const named = linkNamed(url, home);
+            const words =
+                named?.agentId === undefined
+                    ? labelWords(label)
+                    : agentWords(named.agentId, labelWords(label), home);
             // Share names a channel by its `#name`, whichever address it gives it.
-            const sigil = linkNamed(url, home)?.channel || words.startsWith("#") ? "#" : "@";
+            const sigil = named?.channel || words.startsWith("#") ? "#" : "@";
             const name = words.startsWith(sigil) ? words.slice(1) : words;
             return name.length === 0 ? [] : [{ start, end, shown: `${sigil}${name}` }];
         },
+    );
+}
+
+/** An agent's link reads as written, but a project's as what it is called now, or as one. */
+function agentWords(agentId: string, written: string, home: ComposerLinksHome): string {
+    const name = home.projectName?.(agentId)?.replace(/\s+/gu, " ").trim();
+    return (
+        name || (written === HAPPY_AGENT_TEAM_PROJECT_LABEL ? t().shell.teamProject.label : written)
     );
 }
 
@@ -145,6 +170,42 @@ export function composerDraftLinked(
         shift += shorter;
     }
     return { draft: next, caret: caretNext };
+}
+
+/**
+ * The draft with each project it mentions under the name it has now: the same
+ * draft when none changed. What it is sent and saved as stays as it was.
+ */
+export function composerDraftNamed(draft: ComposerDraft, home: ComposerLinksHome): ComposerDraft {
+    let next = draft;
+    let shift = 0;
+    for (const tag of draft.tags) {
+        if (!/\/agents\//u.test(tag.source)) continue;
+        const [link] = linksNamed(tag.source, home);
+        if (link === undefined || link.shown === draft.text.slice(tag.start, tag.end)) continue;
+        next = composerDraftReplace(next, tag.start + shift, tag.end + shift, link.shown, {
+            length: link.shown.length,
+            source: tag.source,
+        });
+        shift += link.shown.length - (tag.end - tag.start);
+    }
+    return next;
+}
+
+/** Where a position in `from` stands in `to`, the same draft under other names. */
+export function composerDraftPosition(
+    from: ComposerDraft,
+    to: ComposerDraft,
+    position: number,
+): number {
+    let shift = 0;
+    for (const [index, tag] of from.tags.entries()) {
+        const moved = to.tags[index];
+        if (moved === undefined || position <= tag.start) break;
+        if (position < tag.end) return moved.end;
+        shift = moved.end - tag.end;
+    }
+    return position + shift;
 }
 
 /** The Markdown a draft is sent and saved as: each mention written as its source. */

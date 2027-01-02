@@ -22,6 +22,7 @@ import {
     happyShareLinkParse,
     isHappyUrl,
     type HappyReference,
+    HAPPY_AGENT_TEAM_PROJECT_LABEL,
 } from "happy-desktop-state";
 import { CodeBlock } from "./CodeBlock";
 import {
@@ -385,7 +386,13 @@ const DocumentLink = ({ children, href, node }: ComponentPropsWithoutRef<"a"> & 
     const labelled = (node?.children ?? []).some(
         (child) => child.type !== "text" || child.value.trim().length > 0,
     );
-    const words = (labelled ? undefined : messageLinkWords(href, entities)) ?? children;
+    // A mention of a project is written as one word, never its name, so it reads
+    // as what it is called now, too.
+    const written = typeof children === "string" ? children : undefined;
+    const words =
+        (labelled && written !== HAPPY_AGENT_TEAM_PROJECT_LABEL
+            ? undefined
+            : messageLinkWords(href, entities, written)) ?? children;
     const web = shared ? undefined : webHref(href);
     if (web !== undefined)
         return (

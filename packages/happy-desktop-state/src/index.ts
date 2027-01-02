@@ -435,6 +435,7 @@ export {
     type HappyAgentTeamProject,
     type HappyAgentTeamProjectMember,
 } from "./teamProjects/teamProject.js";
+export { HAPPY_AGENT_TEAM_PROJECT_LABEL } from "./happyAgent/happyAgentMentionPlaces.js";
 export type {
     HappyAgentTeamProjects,
     HappyAgentTeamProjectSnapshot,

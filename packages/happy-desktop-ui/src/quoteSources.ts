@@ -14,8 +14,9 @@
  */
 
 import { createContext } from "react";
-import type { ComposerQuoteSource } from "happy-desktop-state";
+import { HAPPY_AGENT_TEAM_PROJECT_LABEL, type ComposerQuoteSource } from "happy-desktop-state";
 import { revealRange } from "./findInPage";
+import { messageProjectLabelWords } from "./messageReferences";
 import type { QuoteAnchor, QuoteOverlaySide } from "./quoteOverlayPlacement";
 
 /** The passage a reply is being written for, before it is quoted. */
@@ -132,6 +133,25 @@ function quoteTextMatches(drawn: string, quoted: string): boolean {
     return have === want || (want.endsWith("…") && have === want.slice(0, -1));
 }
 
+/** A project's chip in a message, which shows a name its message never holds. */
+export const PROJECT_CHIP_SELECTOR = '[data-happy-desktop-ui="message-project"]';
+
+/**
+ * `text`, read from `range`, as a quote may carry it: a project mentioned in it
+ * by the one word its link holds, never the name only this reader may see.
+ */
+export function quoteTextUnnamed(range: Range, text: string): string {
+    const within = range.commonAncestorContainer;
+    const root = within instanceof Element ? within : within.parentElement;
+    let words = text;
+    for (const chip of root?.querySelectorAll(PROJECT_CHIP_SELECTOR) ?? []) {
+        const name = messageProjectLabelWords(chip.textContent ?? "");
+        if (name !== "" && range.intersectsNode(chip))
+            words = words.replaceAll(name, HAPPY_AGENT_TEAM_PROJECT_LABEL);
+    }
+    return words;
+}
+
 /** The range of `body`'s text from `start` to `end`, counted in characters of its text nodes. */
 export function quoteRangeAt(body: Element, start: number, end: number): Range | undefined {
     const document = body.ownerDocument;
@@ -242,7 +262,7 @@ export function quoteSourcesCreate(): QuoteSources {
 
     const bind = (quote: QuoteSourceQuote, body = bodyOf(quote)): void => {
         const range = body && quoteRangeAt(body, quote.source!.start, quote.source!.end);
-        if (range && quoteTextMatches(range.toString(), quote.text)) {
+        if (range && quoteTextMatches(quoteTextUnnamed(range, range.toString()), quote.text)) {
             ranges.set(quote.id, range);
             missed.delete(quote.id);
         } else {
@@ -254,7 +274,8 @@ export function quoteSourcesCreate(): QuoteSources {
     /** The passage's range, bound again when the transcript redrew it. */
     const rangeOf = (quote: QuoteSourceQuote): Range | undefined => {
         const range = ranges.get(quote.id);
-        if (live(range) && quoteTextMatches(range.toString(), quote.text)) return range;
+        if (live(range) && quoteTextMatches(quoteTextUnnamed(range, range.toString()), quote.text))
+            return range;
         if (missed.has(quote.id)) return undefined;
         bind(quote);
         return ranges.get(quote.id);

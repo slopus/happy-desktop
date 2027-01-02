@@ -31,7 +31,9 @@ import {
     composerDraftEdit,
     composerDraftLinked,
     composerDraftMarkdown,
+    composerDraftNamed,
     composerDraftParse,
+    composerDraftPosition,
     composerDraftReplace,
     composerMentionLayerText,
     COMPOSER_RECALLING_INPUT,
@@ -55,6 +57,8 @@ import { type ComposerStickers, EmojiStickerPicker, StickerSuggestions } from ".
 import { stickerEmojiOf, stickersFind } from "./stickerSearch";
 import { EmojiPicker, type EmojiItem } from "./EmojiPicker";
 import { Icon, type IconName } from "./Icon";
+import { MessageProjectIcon } from "./MessageProjectIcon";
+import type { MessageProjectFace } from "./messageReferences";
 import { commandModifier, commandModifierHeld } from "./keyboardShortcut";
 import { focusUnlessWritingElsewhere, useFocusOnType } from "./useFocusOnType";
 import { t } from "happy-desktop-i18n";
@@ -158,6 +162,8 @@ export type Mentionable = {
     name: string;
     /** A person rather than an agent, a chat, or a file: pictured round. */
     person?: boolean;
+    /** A Happy Cloud project, in the picture its row wears. */
+    project?: MessageProjectFace;
     status?: "ready" | "working";
     tone?: ToneName;
 };
@@ -213,7 +219,9 @@ export function MentionPicker(props: MentionPickerProps) {
             role="option"
             type="button"
         >
-            {mention.icon ? (
+            {mention.project ? (
+                <MessageProjectIcon face={mention.project} size="xs" />
+            ) : mention.icon ? (
                 <span
                     aria-hidden="true"
                     className="happy-mention-picker__icon"
@@ -708,8 +716,28 @@ export function Composer(props: ComposerProps) {
     const draft: ComposerDraft = !tagged()
         ? { text: props.value, tags: NO_TAGS }
         : draftHeld.markdown === props.value
-          ? draftHeld.draft
+          ? // A project it mentions reads as what it is called now.
+            composerDraftNamed(draftHeld.draft, linksHome ?? {})
           : composerDraftParse(props.value, linksHome);
+    const draftDrawn = useRef(draft);
+    const draftDrawnAnew = useEffectEvent(() => {
+        const before = draftDrawn.current;
+        draftDrawn.current = draft;
+        const el = textareaEl.current;
+        if (
+            el === null ||
+            before.text === draft.text ||
+            el.value !== draft.text ||
+            composerDraftMarkdown(before) !== composerDraftMarkdown(draft)
+        )
+            return;
+        const start = composerDraftPosition(before, draft, selection.start);
+        const end = composerDraftPosition(before, draft, selection.end);
+        el.setSelectionRange(start, end);
+        setSelection({ start, end });
+    });
+    // eslint-disable-next-line happy-react/no-layout-effect -- a mentioned project renamed elsewhere changes the textarea's value under the reader, and only the committed element can hold their caret where it was
+    useLayoutEffect(() => draftDrawnAnew(), [draft.text]);
     /* The mentions deleted lately, by the words they read as, so pasting
        those words back brings each back as the mention it was. Newest last. */
     const tagMemory = useRef(new Map<string, string>());
@@ -1045,11 +1073,15 @@ export function Composer(props: ComposerProps) {
         if (!target) return;
         // Written before the draft is committed, so the controlled value
         // already matches and the selection set here is the one that stays.
-        el.value = target.draft.text;
-        el.setSelectionRange(target.start, target.end);
-        draftCommit(target.draft);
+        const next = composerDraftNamed(target.draft, linksHome ?? {});
+        el.value = next.text;
+        el.setSelectionRange(
+            composerDraftPosition(target.draft, next, target.start),
+            composerDraftPosition(target.draft, next, target.end),
+        );
+        draftCommit(next);
         rememberSelection();
-        detectMention(el, target.draft);
+        detectMention(el, next);
     };
     /*
      * Every edit the browser makes is recorded before it happens, from

@@ -7,8 +7,10 @@ import { quoteOverlayPlace } from "./quoteOverlayPlacement";
 import {
     QUOTE_SOURCE_ATTRIBUTE,
     quoteAnchorOf,
+    PROJECT_CHIP_SELECTOR,
     quoteRangeAt,
     quoteTextKey,
+    quoteTextUnnamed,
     type QuoteCapture,
     type QuoteEditorRequest,
     type QuoteSources,
@@ -118,7 +120,17 @@ function selectionStage(root: HTMLElement): Staged | undefined {
         selected.setEnd(last, last.data.length);
     }
     if (!root.contains(body)) return undefined;
-    const text = selection.toString();
+    // A project's chip is taken whole, and quoted as the one word its link holds.
+    const chipAt = (node: Node) => elementOf(node)?.closest(PROJECT_CHIP_SELECTOR);
+    const first = chipAt(selected.startContainer);
+    const last = chipAt(selected.endContainer);
+    if (first) selected.setStartBefore(first);
+    if (last) selected.setEndAfter(last);
+    if (first || last) {
+        selection.removeAllRanges();
+        selection.addRange(selected.cloneRange());
+    }
+    const text = quoteTextUnnamed(selected, selection.toString());
     if (text.trim().length === 0) return undefined;
     const pre = elementOf(selected.startContainer)?.closest("pre");
     const codeBlock = !!pre && body.contains(pre) && pre.contains(selected.endContainer);
