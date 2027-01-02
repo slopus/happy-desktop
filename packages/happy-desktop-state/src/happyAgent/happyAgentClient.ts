@@ -291,6 +291,10 @@ import {
 } from "../quests/questMissions.js";
 import { questRequestCreate } from "../quests/questRequest.js";
 import type { QuestFoldsPersistence } from "../quests/questTreeStore.js";
+import {
+    happyAgentResourceNamesStoreCreate,
+    type HappyAgentResourceNamesStore,
+} from "./happyAgentResourceNamesStore.js";
 import { happyAgentLinksStoreCreate, type HappyAgentLinksStore } from "../links/linksStore.js";
 import {
     happyAgentSandboxesStoreCreate,
@@ -665,6 +669,11 @@ export interface HappyAgentWorkspaceClient {
     questMissions(): HappyAgentQuestMissions | undefined;
     /** Whether links are drawn here, and how one opens. Undefined on a Happy Agent daemon. */
     links(): HappyAgentLinksStore | undefined;
+    /**
+     * The current names of the server's computers and repositories, for the
+     * links messages carry to them; undefined anywhere but Happy Cloud.
+     */
+    resourceNames(): HappyAgentResourceNamesStore | undefined;
     /**
      * The documents and todo lists that tasks of a Happy Cloud server hold,
      * and whether it shows them; undefined anywhere else.
@@ -1692,6 +1701,7 @@ export function happyAgentWorkspaceClientCreate(
           })
         : undefined;
     let linksStore: HappyAgentLinksStore | undefined;
+    let resourceNamesStore: HappyAgentResourceNamesStore | undefined;
     // Cloud includes the same effective settings in bootstrap and GET /v0/config.
     const configFollow = (listener: (config: DaemonConfig) => void) => {
         const stop = deps.connection.configSubscribe(listener);
@@ -2335,6 +2345,10 @@ export function happyAgentWorkspaceClientCreate(
         teammates: () => deps.connection.teammates(),
         mentionSources() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
+            // An older app shows a link to either as unavailable, its name lost, so
+            // they are offered only once the server says links may name them.
+            const computeLinks = (): boolean =>
+                happyAgentHealthCapability(deps.connection.sync.health(), "computeLinks");
             return (mentionSources ??= {
                 get: () => ({
                     teammates: deps.connection.teammates(),
@@ -2343,6 +2357,9 @@ export function happyAgentWorkspaceClientCreate(
                     artifacts: workspace.artifacts().search().get().artifacts,
                     spaces: workspace.spaces()?.catalog().get().spaces ?? [],
                     catalog: workspace.surfaces().catalog().get(),
+                    computers: (computeLinks() && workspace.compute()?.get().machines) || [],
+                    repositories:
+                        (computeLinks() && workspace.repositories()?.get().repositories) || [],
                 }),
                 // Each list is read and followed while a token holds it, as
                 // its own screen does while shown.
@@ -2356,6 +2373,32 @@ export function happyAgentWorkspaceClientCreate(
                     if (spaceCatalog) releases.push(spaceCatalog.subscribe(listener));
                     const automataList = automataOf()?.list();
                     if (automataList) releases.push(automataList.subscribe(listener));
+                    // Both lists are polled while held, and their stores hold more than
+                    // the list, so only a list that changed answers the token again.
+                    const compute = computeLinks() ? workspace.compute() : undefined;
+                    if (compute) {
+                        let { machines } = compute.get();
+                        releases.push(
+                            compute.subscribe(() => {
+                                const next = compute.get().machines;
+                                if (next === machines) return;
+                                machines = next;
+                                listener();
+                            }),
+                        );
+                    }
+                    const repositoryList = computeLinks() ? workspace.repositories() : undefined;
+                    if (repositoryList) {
+                        let { repositories } = repositoryList.get();
+                        releases.push(
+                            repositoryList.subscribe(() => {
+                                const next = repositoryList.get().repositories;
+                                if (next === repositories) return;
+                                repositories = next;
+                                listener();
+                            }),
+                        );
+                    }
                     return () => {
                         for (const release of releases) release();
                     };
@@ -2820,6 +2863,15 @@ export function happyAgentWorkspaceClientCreate(
                 sync: deps.connection.sync,
             });
             return linksStore;
+        },
+        resourceNames() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            return (resourceNamesStore ??= happyAgentResourceNamesStoreCreate({
+                request,
+                sync: deps.connection.sync,
+            }));
         },
         taskContents: () => taskContentsHost()?.store,
         taskContentsWriter: () => taskContentsHost()?.writer,
@@ -3819,6 +3871,8 @@ export function happyAgentWorkspaceClientCreate(
             toolMediaDocument?.[Symbol.dispose]();
             agentTitles?.[Symbol.dispose]();
             agentTitles = undefined;
+            resourceNamesStore?.[Symbol.dispose]();
+            resourceNamesStore = undefined;
             for (const store of deviceBridgeStores.values()) store[Symbol.dispose]();
             deviceBridgeStores.clear();
             deviceBridgeSupport?.[Symbol.dispose]();

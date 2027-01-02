@@ -42,6 +42,11 @@
  * quest itself by its own ID, opened over whatever is shown rather than as a tab. `?post=<postId>`
  * after it, or straight after `happy://quests/<questId>`, names one post of that node's board.
  *
+ * A computer, `happy://computers/<computerId>`, and a repository,
+ * `happy://repositories/<repositoryId>`, are a Happy Cloud server's own: one of the machines its
+ * agents join, and one of the code sources they check out. Opening either only navigates to it in
+ * settings; it never grants, joins, or attaches anything.
+ *
  * A sidebar folder, `happy://folders/<folderId>`, names a group of tabs that everyone who has the
  * link may add to their sidebar; its ID is unguessable, so the link is the only way to it. It has
  * an instance and a share form too.
@@ -64,6 +69,8 @@ export const HAPPY_REFERENCE_KINDS = [
     "vault",
     "user",
     "channel",
+    "computer",
+    "repository",
 ] as const;
 export type HappyReferenceKind = (typeof HAPPY_REFERENCE_KINDS)[number];
 
@@ -229,10 +236,12 @@ const HOSTS: Record<HappyReferenceKind, string> = {
     vault: "vaults",
     user: "users",
     channel: "channels",
+    computer: "computers",
+    repository: "repositories",
 };
 
 const ENTITY_URL = new RegExp(
-    `^happy://(artifacts|agents|workspaces|projects|quests|surfaces|vaults|users|channels)/(${ID_PATTERN})` +
+    `^happy://(artifacts|agents|workspaces|projects|quests|surfaces|vaults|users|channels|computers|repositories)/(${ID_PATTERN})` +
         `(?:\\?version=(${VERSION_PATTERN}))?$`,
 );
 const SERVICE_URL = new RegExp(`^happy://workspaces/(${ID_PATTERN})/services/(${ID_PATTERN})$`);
