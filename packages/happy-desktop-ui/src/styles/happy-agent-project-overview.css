@@ -1,0 +1,301 @@
+/*
+ * A project's Overview — what it is at a glance, then the apps pinned there.
+ *
+ *   column     the content column, 960px, 16px gutter
+ *   facts      12px/16px in secondary ink, 16px apart
+ *   cards      three columns, 16px apart, rows of 184px; two columns under
+ *              760px of lane; under 520px, as in a side pane at its usual
+ *              width, one column of cards 152, 200 or 320px high
+ *   card       1px rim, 10px radius; a 44px head, then the app's face
+ */
+
+.happy-project-overview,
+.happy-project-overview * {
+    box-sizing: border-box;
+}
+
+.happy-project-overview {
+    container-type: inline-size;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    min-height: 0;
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+.happy-project-overview__scroll {
+    flex: 1 1 0;
+    min-height: 0;
+}
+
+.happy-project-overview__column {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    width: 100%;
+    max-width: var(--happy-content-measure);
+    margin: 0 auto;
+    /* Below the strip that floats over the pane, and its fade. */
+    padding: calc(var(--happy-main-veil-top, 0px) + 16px) var(--happy-content-gutter) 48px;
+}
+
+/* ---- Summary ------------------------------------------------------------- */
+
+.happy-project-overview__summary {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.happy-project-overview__facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
+.happy-project-overview__facts > [data-working] {
+    color: var(--text);
+}
+
+.happy-project-overview__text {
+    max-width: 720px;
+}
+
+/* ---- Cards ---------------------------------------------------------------- */
+
+/* Cards of one, two and four cells in rows and columns: a grid, not a row. */
+.happy-project-overview__cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: 184px;
+    gap: 16px;
+}
+
+.happy-project-overview-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--gen-ui-card-rim);
+    border-radius: var(--happy-radius-md);
+    background: var(--gen-ui-card);
+    box-shadow: var(--gen-ui-card-shadow);
+}
+
+.happy-project-overview-card[data-size="wide"] {
+    grid-column: span 2;
+}
+
+.happy-project-overview-card[data-size="large"] {
+    grid-column: span 2;
+    grid-row: span 2;
+}
+
+@container (max-width: 760px) {
+    .happy-project-overview__cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* One column: every card is as wide as it, and its size is its height. */
+@container (max-width: 520px) {
+    .happy-project-overview__cards {
+        grid-template-columns: minmax(0, 1fr);
+        grid-auto-rows: auto;
+    }
+
+    .happy-project-overview-card {
+        height: 152px;
+    }
+
+    .happy-project-overview-card[data-size="wide"] {
+        grid-column: auto;
+        height: 200px;
+    }
+
+    .happy-project-overview-card[data-size="large"] {
+        grid-column: auto;
+        grid-row: auto;
+        height: 320px;
+    }
+}
+
+/* The whole card opens its app, under its own menu. */
+.happy-project-overview-card__open {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: inherit;
+    background: none;
+    cursor: pointer;
+}
+
+.happy-project-overview-card__open:hover {
+    background: var(--happy-hover-fill);
+}
+
+.happy-project-overview-card__open:focus-visible {
+    outline: 2px solid var(--surface-selected);
+    outline-offset: -2px;
+}
+
+.happy-project-overview-card__head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 8px 0 16px;
+}
+
+.happy-project-overview-card__icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    color: var(--text-secondary);
+}
+
+.happy-project-overview-card__title {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-project-overview-card:not([data-state="shown"]) .happy-project-overview-card__title {
+    color: var(--text-secondary);
+}
+
+/* Held in place and shown with the pointer or focus on the card, so nothing moves. */
+.happy-project-overview-card__menu {
+    position: relative;
+    z-index: 2;
+    flex: none;
+    opacity: 0;
+}
+
+.happy-project-overview-card:is(:hover, :focus-within) .happy-project-overview-card__menu,
+.happy-project-overview-card__menu:has([aria-expanded="true"]) {
+    opacity: 1;
+}
+
+.happy-project-overview-card__face {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    min-height: 0;
+}
+
+.happy-project-overview-card__face > p {
+    display: -webkit-box;
+    overflow: hidden;
+    align-self: flex-start;
+    margin: 0;
+    padding: 0 16px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 5;
+}
+
+.happy-project-overview-card__face > img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* An app's own page, with the card's inset, over its picture or words once it is drawn. */
+.happy-project-overview-card__live {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    padding: 0 16px 16px;
+    background: var(--gen-ui-card);
+    pointer-events: none;
+}
+
+.happy-project-overview-card__live:not([data-drawn]) {
+    visibility: hidden;
+}
+
+.happy-project-overview-card__frame {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    background: transparent;
+}
+
+.happy-project-overview__pin {
+    display: flex;
+}
+
+/* ---- Pinning an app ------------------------------------------------------- */
+
+.happy-project-overview-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+.happy-project-overview-picker__empty {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.happy-project-overview-picker__list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.happy-project-overview-picker__row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    height: 36px;
+}
+
+.happy-project-overview-picker__title {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

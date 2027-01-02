@@ -25,14 +25,14 @@ export interface HappyAgentWidgetMediaSource {
     [Symbol.dispose](): void;
 }
 
-interface Resource<T> {
+export interface Resource<T> {
     get(): T | undefined;
     subscribe(listener: () => void): () => void;
     close(): void;
 }
 
 /** Loads while anything subscribes, and lets go of what it loaded `keep` ms after the last one leaves. */
-function resourceCreate<T>(input: {
+export function resourceCreate<T>(input: {
     readonly load: (signal: AbortSignal) => Promise<T>;
     readonly release?: (value: T) => void;
     readonly keep: number;

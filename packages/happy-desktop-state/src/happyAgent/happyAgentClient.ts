@@ -2932,6 +2932,8 @@ export function happyAgentWorkspaceClientCreate(
                 sync: deps.connection.sync,
                 idCreate: () => globalThis.crypto.randomUUID(),
                 viewerId: () => deps.connection.team().viewerId,
+                endpoint: deps.client.endpoint,
+                ...(deps.spaceTransport ? { response: deps.spaceTransport.response } : {}),
             }));
         },
         cloudDevices() {

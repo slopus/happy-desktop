@@ -7,6 +7,15 @@ import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import type { HappyAgentSessionId } from "../happyAgent/happyAgentTypes.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { UserError } from "../types.js";
+import type { AppApiResponse } from "../spaces/appApi.js";
+import {
+    spaceCatalogStoreCreate,
+    type HappyAgentSpaceCatalogStore,
+} from "../spaces/spaceCatalogStore.js";
+import {
+    projectOverviewStoreCreate,
+    type HappyAgentProjectOverviewStore,
+} from "./projectOverviewStore.js";
 import { teamProjectRead, type HappyAgentTeamProject } from "./teamProject.js";
 
 /** How often a change is sent before it is given up. */
@@ -38,6 +47,12 @@ export interface HappyAgentTeamProjects {
     /** The reader; undefined until the server has said. */
     viewerId(): string | undefined;
     project(projectId: string): HappyAgentTeamProjectStore;
+    /** What the coordinator put on a project's Overview. */
+    overview(projectId: string): HappyAgentProjectOverviewStore;
+    /** The Spaces there are to pin, in a list of its own, so the Spaces page keeps its search. */
+    spaces(): HappyAgentSpaceCatalogStore;
+    /** Told whether a project has an Overview, by its task's ID: now, and whenever one comes or goes. */
+    overviewsFollow(listener: (taskId: string, has: boolean) => void): () => void;
     /**
      * One person's main agent there, made when they have none yet; asked again
      * while it is being made, the same answer. Undefined when it was not made,
@@ -55,9 +70,17 @@ export function teamProjectsCreate(deps: {
     readonly sync: HappyAgentSync;
     readonly idCreate: () => string;
     readonly viewerId: () => string | undefined;
+    /** Where the server serves pictures from. */
+    readonly endpoint: string;
+    /** Sends what the apps on an Overview ask; absent leaves their cards without a live face. */
+    readonly response?: AppApiResponse;
 }): HappyAgentTeamProjects {
     const { request, sync, idCreate } = deps;
+    /** The projects known to have an Overview or not, by their tasks. */
+    const overviews = new Map<string, boolean>();
+    const overviewsListeners = new Set<(taskId: string, has: boolean) => void>();
     let disposed = false;
+    let spaces: HappyAgentSpaceCatalogStore | undefined;
     const entries = new Map<string, ReturnType<typeof entryCreate>>();
     const life = new AbortController();
 
@@ -79,6 +102,10 @@ export function teamProjectsCreate(deps: {
         const adopt = (project: HappyAgentTeamProject): void => {
             adopted += 1;
             state.setState({ project });
+            const has = project.overview === true;
+            if (overviews.get(project.taskId) === has) return;
+            overviews.set(project.taskId, has);
+            for (const listener of overviewsListeners) listener(project.taskId, has);
         };
         const read = async (signal: AbortSignal): Promise<void> => {
             if (signal.aborted) return;
@@ -193,8 +220,18 @@ export function teamProjectsCreate(deps: {
                     state.setState({ agentFailure: undefined });
             },
         };
+        let overview: HappyAgentProjectOverviewStore | undefined;
         return {
             store,
+            overview: () =>
+                (overview ??= projectOverviewStoreCreate({
+                    request,
+                    sync,
+                    idCreate,
+                    endpoint: deps.endpoint,
+                    projectId,
+                    ...(deps.response === undefined ? {} : { response: deps.response }),
+                })),
             agentEnsure(userId: string): Promise<HappyAgentSessionId | undefined> {
                 const held = makes.get(userId);
                 if (held !== undefined) return held;
@@ -210,6 +247,7 @@ export function teamProjectsCreate(deps: {
             [Symbol.dispose]() {
                 clearTimeout(letGo);
                 stop();
+                overview?.[Symbol.dispose]();
             },
         };
     };
@@ -225,12 +263,22 @@ export function teamProjectsCreate(deps: {
     return {
         viewerId: deps.viewerId,
         project: (projectId) => entryOf(projectId).store,
+        overview: (projectId) => entryOf(projectId).overview(),
+        spaces: () => (spaces ??= spaceCatalogStoreCreate(request, sync)),
+        overviewsFollow(listener) {
+            const own = (taskId: string, has: boolean) => listener(taskId, has);
+            overviewsListeners.add(own);
+            for (const [taskId, has] of overviews) own(taskId, has);
+            return () => overviewsListeners.delete(own);
+        },
         agentEnsure: (projectId, userId) =>
             disposed ? Promise.resolve(undefined) : entryOf(projectId).agentEnsure(userId),
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;
             life.abort();
+            overviewsListeners.clear();
+            spaces?.[Symbol.dispose]();
             for (const entry of entries.values()) entry[Symbol.dispose]();
             entries.clear();
         },

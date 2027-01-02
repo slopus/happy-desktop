@@ -435,11 +435,23 @@ export {
     type HappyAgentTeamProject,
     type HappyAgentTeamProjectMember,
 } from "./teamProjects/teamProject.js";
+export type { HappyAgentTeamProjectTab } from "./happyAgent/happyAgentWorkspaceMemory.js";
 export type {
     HappyAgentTeamProjects,
     HappyAgentTeamProjectSnapshot,
     HappyAgentTeamProjectStore,
 } from "./teamProjects/teamProjectStore.js";
+export {
+    projectOverviewAppTabId,
+    type HappyAgentProjectOverview,
+    type HappyAgentProjectOverviewApp,
+    type HappyAgentProjectOverviewAppCard,
+    type HappyAgentProjectOverviewAppSize,
+} from "./teamProjects/projectOverview.js";
+export type {
+    HappyAgentProjectOverviewSnapshot,
+    HappyAgentProjectOverviewStore,
+} from "./teamProjects/projectOverviewStore.js";
 export {
     happyAgentTaskContentShown,
     type HappyAgentTaskContents,
