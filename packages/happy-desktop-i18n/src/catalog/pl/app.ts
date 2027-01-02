@@ -390,7 +390,7 @@ export default translation<"pl", typeof en>()({
         edit: "Edytuj",
         removeIcon: "Usuń ikonę",
         changeIcon: "Zmień ikonę…",
-        botSettings: "Ustawienia bota…",
+        settings: "Ustawienia…",
         archiveBot: "Archiwizuj bota",
         newSession: "Nowa sesja",
         renameWorkspace: "Zmień nazwę obszaru roboczego",

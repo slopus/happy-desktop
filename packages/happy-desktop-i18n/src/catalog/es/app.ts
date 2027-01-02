@@ -366,7 +366,7 @@ export default translation<"es", typeof en>()({
         edit: "Editar",
         removeIcon: "Quitar icono",
         changeIcon: "Cambiar icono…",
-        botSettings: "Ajustes del bot…",
+        settings: "Ajustes…",
         archiveBot: "Archivar bot",
         newSession: "Nueva sesión",
         renameWorkspace: "Cambiar nombre del espacio de trabajo",

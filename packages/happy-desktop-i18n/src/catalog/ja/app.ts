@@ -334,7 +334,7 @@ export default translation<"ja", typeof en>()({
         edit: "編集",
         removeIcon: "アイコンを削除",
         changeIcon: "アイコンを変更…",
-        botSettings: "ボットの設定…",
+        settings: "設定…",
         archiveBot: "ボットをアーカイブ",
         newSession: "新規セッション",
         renameWorkspace: "ワークスペース名を変更",

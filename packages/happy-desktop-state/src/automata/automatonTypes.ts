@@ -112,25 +112,6 @@ export interface HappyAgentAutomaton {
     readonly canShare: boolean;
 }
 
-/** The most UTF-8 bytes an automaton's instructions may take. */
-export const HAPPY_AGENT_AUTOMATON_INSTRUCTIONS_MAX_BYTES = 32 * 1024;
-
-/**
- * An automaton's settings while the reader has them open: its name and its
- * instructions. A draft is `null` until the reader edits it, and the field
- * shows the automaton's own value meanwhile, so a rewrite it makes itself
- * reaches an open, untouched editor.
- */
-export interface HappyAgentAutomatonSettingsSnapshot {
-    readonly automatonId: HappyAgentAutomatonId;
-    readonly nameDraft: string | null;
-    readonly instructionsDraft: string | null;
-    /** True while the server is being told; the editor stays up and inert. */
-    readonly submitting: boolean;
-    /** Why the last save was refused, in the server's words. */
-    readonly error: UserError | null;
-}
-
 /**
  * Whether this server keeps automata: not known until the list has been read,
  * and `unsupported` for one that has no automata route.
@@ -157,8 +138,6 @@ export interface HappyAgentAutomataSnapshot {
     readonly modelsPending: ReadonlyMap<HappyAgentAutomatonId, HappyAgentAutomatonModel>;
     /** The last model change the server refused, by automaton, until the next one. */
     readonly modelErrors: ReadonlyMap<HappyAgentAutomatonId, UserError>;
-    /** The settings the reader has open, if any. */
-    readonly settings: HappyAgentAutomatonSettingsSnapshot | null;
     /**
      * A reply this window awaits since it sent a message, by automaton, until
      * the server's automaton changes and says itself whether one waits.
@@ -205,16 +184,14 @@ export interface HappyAgentAutomataStore {
      * `modelsPending`; a refusal lands in `modelErrors` with the server's words.
      */
     modelUpdate(automatonId: HappyAgentAutomatonId, model: HappyAgentAutomatonModel): void;
-    /** Opens an automaton's settings, its name and instructions, in the editor. */
-    settingsOpen(automatonId: HappyAgentAutomatonId): void;
-    settingsNameUpdate(name: string): void;
-    settingsInstructionsUpdate(instructions: string): void;
-    settingsCancel(): void;
     /**
-     * Saves what the reader changed and closes the editor; a refusal keeps it
-     * open with the server's words in `settings.error`.
+     * Saves an automaton's name, its instructions, or both; rejects with the
+     * server's words.
      */
-    settingsSubmit(): void;
+    automatonUpdate(
+        automatonId: HappyAgentAutomatonId,
+        changes: { readonly name?: string; readonly instructions?: string },
+    ): Promise<void>;
     /** Renames an automaton, as the icon picker's name field does; refusals show as the list's error. */
     automatonRename(automatonId: HappyAgentAutomatonId, name: string): void;
     /**

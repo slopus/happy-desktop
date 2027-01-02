@@ -326,7 +326,7 @@ export default source({
         edit: "Edit",
         removeIcon: "Remove icon",
         changeIcon: "Change icon…",
-        botSettings: "Bot settings…",
+        settings: "Settings…",
         archiveBot: "Archive bot",
         newSession: "New session",
         renameWorkspace: "Rename workspace",

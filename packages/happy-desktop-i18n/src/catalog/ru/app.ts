@@ -390,7 +390,7 @@ export default translation<"ru", typeof en>()({
         edit: "Изменить",
         removeIcon: "Удалить значок",
         changeIcon: "Изменить значок…",
-        botSettings: "Настройки бота…",
+        settings: "Настройки…",
         archiveBot: "Архивировать бота",
         newSession: "Новый сеанс",
         renameWorkspace: "Переименовать рабочее пространство",

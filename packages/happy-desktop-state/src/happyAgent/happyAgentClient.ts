@@ -417,6 +417,9 @@ import type { HappyAgentMemory } from "../memory/memoryTypes.js";
 import { happyAgentPreviewsCreate } from "../previews/previews.js";
 import type { HappyAgentPreviews } from "../previews/previewTypes.js";
 import { happyAgentAutomataCreate } from "../automata/automata.js";
+import { happyAgentAgentSettingsStoreCreate } from "../agentSettings/agentSettingsStore.js";
+import { happyAgentAgentSettingsSubjectsCreate } from "../agentSettings/agentSettingsSubjects.js";
+import type { HappyAgentAgentSettingsStore } from "../agentSettings/agentSettingsTypes.js";
 import { conversationReadsStoreCreate } from "../conversationReads/conversationReadsStore.js";
 import type { HappyAgentConversationReadsStore } from "../conversationReads/conversationReadTypes.js";
 import type { HappyAgentAutomata } from "../automata/automatonTypes.js";
@@ -786,6 +789,11 @@ export interface HappyAgentWorkspaceClient {
      * undefined without `capabilities.entityAvatars`.
      */
     entityAvatars(): HappyAgentEntityAvatarsStore | undefined;
+    /**
+     * The one dialog that edits a task, a bot or an automaton: its name,
+     * instructions, security, network and usage, as far as its server keeps them.
+     */
+    agentSettings(): HappyAgentAgentSettingsStore;
     /**
      * The crop every picture set on a task, a Space, a channel, an artifact, a
      * bot, or a team goes through, which then sends the square chosen;
@@ -1808,6 +1816,7 @@ export function happyAgentWorkspaceClientCreate(
     let sharesStore: HappyAgentSharesStore | undefined;
     let peopleShareStore: HappyAgentPeopleShareStore | undefined;
     let entityAvatarsStore: HappyAgentEntityAvatarsStore | undefined;
+    let agentSettingsStore: HappyAgentAgentSettingsStore | undefined;
     let pictureCropStore: HappyAgentPictureCropStore | undefined;
     /** Each conversation's pins, by kind and ID; each opens nothing until shown. */
     const messagePinsStores = new Map<string, HappyMessagePinsStore>();
@@ -3450,6 +3459,21 @@ export function happyAgentWorkspaceClientCreate(
             });
             return entityAvatarsStore;
         },
+        agentSettings() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            agentSettingsStore ??= happyAgentAgentSettingsStoreCreate({
+                request: deps.cloudRequest,
+                sync: deps.connection.sync,
+                idCreate: () => globalThis.crypto.randomUUID(),
+                offered: () =>
+                    happyAgentHealthCapability(deps.connection.sync.health(), "agentSettings"),
+                subjects: happyAgentAgentSettingsSubjectsCreate({
+                    list: () => workspace.sessionList(),
+                    automata: () => automataOf()?.list(),
+                }),
+            });
+            return agentSettingsStore;
+        },
         pictureCrop() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const codec = deps.profilePhotoCodec;
@@ -3836,6 +3860,8 @@ export function happyAgentWorkspaceClientCreate(
             peopleShareStore = undefined;
             entityAvatarsStore?.[Symbol.dispose]();
             entityAvatarsStore = undefined;
+            agentSettingsStore?.[Symbol.dispose]();
+            agentSettingsStore = undefined;
             pictureCropStore?.[Symbol.dispose]();
             pictureCropStore = undefined;
             for (const store of messagePinsStores.values()) store[Symbol.dispose]();

@@ -322,7 +322,7 @@ export default translation<"zh-Hant", typeof en>()({
         edit: "編輯",
         removeIcon: "移除圖示",
         changeIcon: "更換圖示…",
-        botSettings: "機器人設定…",
+        settings: "設定…",
         archiveBot: "封存機器人",
         newSession: "新增工作階段",
         renameWorkspace: "重新命名工作區",

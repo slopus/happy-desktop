@@ -57,6 +57,8 @@ export function TaskWindow(props: {
     readonly sidebarCollapsed?: boolean;
     /** The chat in main; a stand-in for one where absent. */
     readonly main?: ReactNode;
+    /** The chat's header controls; its link alone where absent. */
+    readonly mainControls?: ReactNode;
     /** The tab in front stands its own `⋯` in the strip, as an artifact does. */
     readonly viewLane?: boolean;
     readonly children: ReactNode;
@@ -98,7 +100,7 @@ export function TaskWindow(props: {
                 }
                 mainControls={{
                     label: "People and sharing",
-                    content: (
+                    content: props.mainControls ?? (
                         <Tooltip label="Copy link" placement="bottom">
                             <Button
                                 aria-label="Copy link"

@@ -370,7 +370,7 @@ export default translation<"it", typeof en>()({
         edit: "Modifica",
         removeIcon: "Rimuovi icona",
         changeIcon: "Cambia icona…",
-        botSettings: "Impostazioni del bot…",
+        settings: "Impostazioni…",
         archiveBot: "Archivia bot",
         newSession: "Nuova sessione",
         renameWorkspace: "Rinomina area di lavoro",

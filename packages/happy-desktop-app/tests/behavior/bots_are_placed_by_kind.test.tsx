@@ -1,9 +1,10 @@
 import { act, fireEvent, render } from "@testing-library/react";
 import { beforeAll, expect, it, vi } from "vitest";
 import type {
+    HappyAgentAgentSettingsOpen,
+    HappyAgentAgentSettingsStore,
     HappyAgentBot,
     HappyAgentBotId,
-    HappyAgentBotSettingsSnapshot,
     HappyAgentClockStore,
     HappyAgentConnectionStore,
     HappyAgentModelStore,
@@ -83,21 +84,23 @@ const READER = bot("reader", "Reader", { kind: "personal", editable: false });
 const CHIEF_LEGACY = bot("chief", "Chief of Staff", { systemKey: "chief_of_staff" });
 const HELPER = bot("helper", "Helper");
 
-interface BotActions {
-    botSettingsOpen: (botId: string) => void;
-    botSettingsInstructionsUpdate: (value: string) => void;
-    botSettingsNameUpdate: (value: string) => void;
-    botSettingsSubmit: () => Promise<void>;
-    botSettingsCancel: () => void;
+/** The settings dialog's store, open on `open` where given, noting what it is asked. */
+function agentSettings(open: HappyAgentAgentSettingsOpen | null) {
+    const snapshot = { open };
+    return {
+        get: () => snapshot,
+        subscribe: () => () => undefined,
+        offered: () => false,
+        settingsOpen: vi.fn(),
+        nameUpdate: vi.fn(),
+        instructionsUpdate: vi.fn(),
+        settingsSubmit: vi.fn(),
+        settingsClose: vi.fn(),
+    };
 }
 
-function workspace(
-    bots: readonly HappyAgentBot[],
-    actions: BotActions,
-    botSettings?: HappyAgentBotSettingsSnapshot,
-): HappyAgentWorkspaceStore {
+function workspace(bots: readonly HappyAgentBot[]): HappyAgentWorkspaceStore {
     const snapshot = {
-        ...(botSettings ? { botSettings } : {}),
         list: {
             bots,
             tasks: [],
@@ -135,7 +138,6 @@ function workspace(
             [Symbol.dispose]: () => undefined,
         } as unknown as HappyAgentPanelStore,
         subscribe: () => () => undefined,
-        ...actions,
         [Symbol.dispose]: () => undefined,
     } as unknown as HappyAgentWorkspaceStore;
 }
@@ -144,16 +146,10 @@ function view(
     bots: readonly HappyAgentBot[],
     options: {
         happyCloud?: true;
-        botSettings?: HappyAgentBotSettingsSnapshot;
+        settings?: HappyAgentAgentSettingsOpen;
     } = {},
 ) {
-    const actions: BotActions = {
-        botSettingsOpen: vi.fn(),
-        botSettingsInstructionsUpdate: vi.fn(),
-        botSettingsNameUpdate: vi.fn(),
-        botSettingsSubmit: vi.fn(() => Promise.resolve()),
-        botSettingsCancel: vi.fn(),
-    };
+    const settings = agentSettings(options.settings ?? null);
     const entry: AppHappyAgentEntry = {
         bots,
         tasks: [],
@@ -180,7 +176,8 @@ function view(
                 subscribe: () => () => undefined,
                 [Symbol.dispose]: () => undefined,
             } as unknown as HappyAgentModelStore,
-            workspace: workspace(bots, actions, options.botSettings),
+            workspace: workspace(bots),
+            agentSettings: () => settings as unknown as HappyAgentAgentSettingsStore,
         },
         status: "connected",
     };
@@ -204,7 +201,7 @@ function view(
             happyAgents={directory}
         />,
     );
-    return { ...rendered, actions, onChatSelect };
+    return { ...rendered, settings, onChatSelect };
 }
 
 /** Each section's heading, or null for the first group, with the rows under it. */
@@ -255,31 +252,31 @@ it("offers a new bot on Happy Cloud's Bots heading and omits an empty bot sectio
 });
 
 it("offers an admin bot no edits and an editable personal bot its settings", () => {
-    const { container, actions } = view([CHIEF, WRITER, READER], { happyCloud: true });
+    const { container, settings } = view([CHIEF, WRITER, READER], { happyCloud: true });
 
     fireEvent.contextMenu(row(container, "ws_chief"), { clientX: 40, clientY: 40 });
     const chief = menuLabels();
     expect(chief).toEqual(expect.arrayContaining(["Mute bot", "Hide from sidebar"]));
-    for (const edit of ["Rename bot", "Bot settings…", "Archive bot"])
+    for (const edit of ["Rename bot", "Settings…", "Archive bot"])
         expect(chief).not.toContain(edit);
     menuClose();
 
     fireEvent.contextMenu(row(container, "ws_reader"), { clientX: 40, clientY: 40 });
     const locked = menuLabels();
-    for (const edit of ["Rename bot", "Bot settings…", "Archive bot"])
+    for (const edit of ["Rename bot", "Settings…", "Archive bot"])
         expect(locked).not.toContain(edit);
     menuClose();
 
     fireEvent.contextMenu(row(container, "ws_writer"), { clientX: 40, clientY: 40 });
-    expect(menuLabels()).toContain("Bot settings…");
+    expect(menuLabels()).toContain("Settings…");
     expect(menuLabels()).not.toContain("Rename bot");
     expect(menuLabels()).not.toContain("Archive bot");
     fireEvent.click(
         document.querySelector(
-            '[data-happy-desktop-ui="sidebar-item-menu"] [data-item-id="bot-settings"]',
+            '[data-happy-desktop-ui="sidebar-item-menu"] [data-item-id="agent-settings"]',
         )!,
     );
-    expect(actions.botSettingsOpen).toHaveBeenCalledExactlyOnceWith("writer");
+    expect(settings.settingsOpen).toHaveBeenCalledExactlyOnceWith({ kind: "bot", botId: "writer" });
 });
 
 it("lists a daemon's bots, which carry no kind, under Bots with New bot and Rename as before", () => {
@@ -296,41 +293,50 @@ it("lists a daemon's bots, which carry no kind, under Bots with New bot and Rena
     expect(menuLabels()).toEqual(
         expect.arrayContaining(["Rename bot", "Mute bot", "Hide from sidebar", "Archive bot"]),
     );
-    expect(menuLabels()).not.toContain("Bot settings…");
+    expect(menuLabels()).not.toContain("Settings…");
 });
 
 it("edits a personal bot's name and instructions in its settings and saves them", () => {
-    const { actions } = view([CHIEF, WRITER], {
+    const { settings } = view([CHIEF, WRITER], {
         happyCloud: true,
-        botSettings: {
-            botId: WRITER.id,
+        settings: {
+            target: { kind: "bot", botId: WRITER.id },
+            agentId: WRITER.conversation.id,
+            section: "general",
+            currentName: "Writer",
             name: "Writer",
-            instructions: "Write release notes.",
-            submitting: false,
+            nameEditable: true,
+            instructions: {
+                value: "Write release notes.",
+                bytes: 20,
+                maximumBytes: 32 * 1024,
+                editable: true,
+            },
+            settings: "unsupported",
+            changed: new Set(["general"]),
+            errors: new Map(),
+            editable: true,
+            saving: false,
         },
     });
     const field = (id: string) =>
         document.querySelector<HTMLInputElement | HTMLTextAreaElement>(
             `[data-testid="${id}"] input, [data-testid="${id}"] textarea, input[data-testid="${id}"], textarea[data-testid="${id}"]`,
         )!;
-    expect(field("happy-agent-bot-settings-name").value).toBe("Writer");
-    const instructions = field("happy-agent-bot-settings-instructions");
+    expect(field("agent-settings-name").value).toBe("Writer");
+    const instructions = field("agent-settings-instructions");
     expect(instructions.tagName).toBe("TEXTAREA");
     expect(instructions.value).toBe("Write release notes.");
 
     fireEvent.input(instructions, { target: { value: "Write short release notes." } });
-    expect(actions.botSettingsInstructionsUpdate).toHaveBeenLastCalledWith(
-        "Write short release notes.",
-    );
-    fireEvent.input(field("happy-agent-bot-settings-name"), { target: { value: "Scribe" } });
-    expect(actions.botSettingsNameUpdate).toHaveBeenLastCalledWith("Scribe");
+    expect(settings.instructionsUpdate).toHaveBeenLastCalledWith("Write short release notes.");
+    fireEvent.input(field("agent-settings-name"), { target: { value: "Scribe" } });
+    expect(settings.nameUpdate).toHaveBeenLastCalledWith("Scribe");
 
     act(() => {
         fireEvent.click(
-            document.querySelector<HTMLButtonElement>(
-                '[data-testid="happy-agent-bot-settings-save"]',
-            )!,
+            document.querySelector<HTMLButtonElement>('[data-testid="agent-settings-save"]')!,
         );
     });
-    expect(actions.botSettingsSubmit).toHaveBeenCalledOnce();
+    expect(settings.settingsSubmit).toHaveBeenCalledOnce();
 });

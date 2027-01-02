@@ -369,7 +369,7 @@ export default translation<"ca", typeof en>()({
         edit: "Edita",
         removeIcon: "Elimina la icona",
         changeIcon: "Canvia la icona…",
-        botSettings: "Configuració del bot…",
+        settings: "Configuració…",
         archiveBot: "Arxiva el bot",
         newSession: "Sessió nova",
         renameWorkspace: "Canvia el nom de l'espai de treball",

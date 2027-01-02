@@ -405,7 +405,6 @@ import {
     happyAgentSidebarVisibilityStoreNoop,
     happyAgentAttentionStoreNoop,
     happyAgentBotAttention,
-    HAPPY_AGENT_BOT_INSTRUCTIONS_MAX_BYTES,
     happyAgentHumanMessageAuthor,
     happyAgentSessionGroupIdOf,
     happyAgentOwnerAuthor,
@@ -501,7 +500,6 @@ import {
     ConfirmPopover,
     ENTITY_EDIT_MENU_ID,
     type EntityEdit,
-    EntityEditButton,
     EntityEditContext,
     entityEditMenuItem,
     type EntityEditSubject,
@@ -565,7 +563,7 @@ import {
     type HappyAgentSurfaceMemberView,
     type HappyAgentSurfaceView,
     HappyAgentProjectSettingsDialog,
-    HappyAgentBotSettingsDialog,
+    HappyAgentAgentSettingsButton,
     HappyAgentSessionControls,
     type HappyAgentSessionControlsProps,
     type HappyAgentUserInputAnswerMap,
@@ -735,6 +733,7 @@ import {
     AUTOMATA_ITEM,
     automataSidebarItems,
     automatonRowId,
+    automatonFace,
     automatonRowParse,
     HappyAgentAutomatonSurface,
     HappyAgentAutomationsSurface,
@@ -753,6 +752,10 @@ import {
     ComputerPreviewTabView,
 } from "./views/ComputerPreviewSurfaces";
 import { HappyAgentActivityHeaderStatusSurface } from "./views/HappyAgentActivityHeaderStatusSurface";
+import {
+    HappyAgentAgentSettingsWindow,
+    type HappyAgentAgentSettingsAbout,
+} from "./views/HappyAgentAgentSettingsWindow";
 import { HappyAgentViewersSlot } from "./views/HappyAgentViewersSlot";
 import { HappyAgentPeopleShareSurface } from "./views/HappyAgentPeopleShareSurface";
 import { HappyAgentShareSurface } from "./views/HappyAgentShareSurface";
@@ -1438,6 +1441,8 @@ export interface AppHappyAgentSession {
     readonly entityAvatars?: () =>
         | import("happy-desktop-state").HappyAgentEntityAvatarsStore
         | undefined;
+    /** The one settings dialog of its tasks, bots and automata. */
+    readonly agentSettings?: () => import("happy-desktop-state").HappyAgentAgentSettingsStore;
     /**
      * The crop every picture set on a task, a Space, a channel, an artifact,
      * a bot, or a team goes through before it is sent.
@@ -2531,8 +2536,8 @@ const ROW_MENU_ARCHIVE = "archive";
 /** Edits the existing sidebar label without changing the row's layout. */
 const ROW_MENU_RENAME = "rename";
 const ROW_MENU_SETTINGS = "settings";
-/** Opens a Happy Cloud bot's name, picture, and instructions. */
-const ROW_MENU_BOT_SETTINGS = "bot-settings";
+/** Opens the settings of a task, a bot or an automaton, where its name and icon are too. */
+const ROW_MENU_AGENT_SETTINGS = "agent-settings";
 /** A bot's picture, on a server that keeps no icons, where the picker is not offered. */
 const ROW_MENU_BOT_PICTURE_CHANGE = "bot-picture-change";
 const ROW_MENU_BOT_PICTURE_REMOVE = "bot-picture-remove";
@@ -2545,16 +2550,33 @@ const ROW_MENU_SESSION_CREATE = "session-create";
 /** Takes a task off the reader's own list; it carries on for everyone else. */
 const ROW_MENU_LEAVE = "leave";
 /**
- * Opens the picker of a task's, a Happy Space's, a channel's or a bot's name
- * and icon where its menu stood, on a server that keeps icons
- * (`HappyAgentEntityAvatarsStore`): the one item for renaming it, giving it
- * an icon or a picture, and taking that away.
+ * Opens the picker of a Happy Space's or a channel's name and icon where its
+ * menu stood, on a server that keeps icons (`HappyAgentEntityAvatarsStore`):
+ * the one item for renaming it, giving it an icon or a picture, and taking
+ * that away.
  */
 const ROW_MENU_EDIT = ENTITY_EDIT_MENU_ID;
+
+/** Settings as one row of a task's, a bot's or an automaton's menu; whoever may not change it reads them. */
+function agentSettingsMenuItem(): MenuItem {
+    return {
+        kind: "item",
+        id: ROW_MENU_AGENT_SETTINGS,
+        label: t().app.menu.settings,
+        icon: "settings",
+    };
+}
 
 /** Whether the reader may not change a bot's name or its picture. */
 function botEditRefused(bot: HappyAgentBot): boolean {
     return bot.kind !== undefined && bot.canRename !== true && bot.canEdit !== true;
+}
+/**
+ * Whether a bot can be put away from here: a Happy Agent daemon's own, and
+ * never a server's Chief of Staff or a bot Happy Cloud places.
+ */
+function botArchivable(bot: HappyAgentBot, chiefOfStaffKept: boolean): boolean {
+    return bot.kind === undefined && !(chiefOfStaffKept && bot.systemKey === "chief_of_staff");
 }
 /** Mutes or unmutes a bot: its unread stops counting anywhere but its own row. */
 const ROW_MENU_MUTE = "mute";
@@ -2717,8 +2739,8 @@ export function rowMenuItems(
     chiefOfStaffKept: boolean,
     /**
      * Whether a task or a bot may be given an icon of its own here, so its
-     * name and icon are edited in the picker. Offered to anyone in a task;
-     * the server refuses whoever may not, and says why.
+     * name and icon are edited in its settings. Offered to anyone in a task;
+     * whoever may not change them reads them there.
      */
     iconsOffered = false,
     /** The task open in the window that the reader has not joined, which `tasks` lists too. */
@@ -2743,14 +2765,13 @@ export function rowMenuItems(
     const task = tasks.find((entry) => entry.workspaceId === item.id);
     // One only being looked at is not the reader's to leave, but its name and
     // picture may still be theirs to change.
-    if (task && task.id === taskVisitingId)
-        return iconsOffered ? [entityEditMenuItem(task.canEdit === false)] : [];
+    if (task && task.id === taskVisitingId) return iconsOffered ? [agentSettingsMenuItem()] : [];
     // A draft is the reader's alone: there is nobody to leave it to, so it is
     // discarded rather than left, which archives it.
     if (task?.draft === true)
         return [
             ...(iconsOffered
-                ? ([entityEditMenuItem(task.canEdit === false), { kind: "separator" }] as const)
+                ? ([agentSettingsMenuItem(), { kind: "separator" }] as const)
                 : taskRenamable
                   ? ([
                         {
@@ -2773,7 +2794,7 @@ export function rowMenuItems(
     if (task)
         return [
             ...(iconsOffered
-                ? [entityEditMenuItem(task.canEdit === false)]
+                ? [agentSettingsMenuItem()]
                 : taskRenamable
                   ? ([
                         {
@@ -2809,17 +2830,16 @@ export function rowMenuItems(
         // renamed and given a new face, and Happy Cloud's Chief of Staff from
         // before kinds too, but never archived.
         const placed = bot.kind !== undefined;
-        const archivable = !placed && !(chiefOfStaffKept && bot.systemKey === "chief_of_staff");
         // Whoever may rename a bot may change or take away its icon too;
-        // Happy Cloud says so with `canRename`. Where icons are kept, one
-        // item opens the picker for both; elsewhere they stay separate.
+        // Happy Cloud says so with `canRename`. Where icons are kept, its
+        // settings hold both; elsewhere they stay separate.
         const renamable = placed ? bot.canRename === true : true;
         const groups: MenuItem[][] = [
             [
-                // Where icons are kept, Edit is there for every bot, the Chief
-                // of Staff too, and greyed out for whoever may not change it.
+                // Where icons are kept, every bot has its settings, the Chief
+                // of Staff too, read-only for whoever may not change it.
                 ...(iconsOffered
-                    ? [entityEditMenuItem(botEditRefused(bot))]
+                    ? [agentSettingsMenuItem()]
                     : renamable
                       ? ([
                             {
@@ -2846,19 +2866,12 @@ export function rowMenuItems(
                                   ] as const)),
                         ] as const)
                       : []),
-                ...(bot.kind === "personal" && bot.editable === true
-                    ? ([
-                          {
-                              kind: "item",
-                              id: ROW_MENU_BOT_SETTINGS,
-                              label: t().app.menu.botSettings,
-                              icon: "settings",
-                          },
-                      ] as const)
+                ...(!iconsOffered && bot.kind === "personal" && bot.editable === true
+                    ? [agentSettingsMenuItem()]
                     : []),
             ],
             botAttention ? botAttentionMenuItems(botAttention(bot)) : [],
-            archivable
+            botArchivable(bot, chiefOfStaffKept)
                 ? [
                       {
                           kind: "item",
@@ -6879,6 +6892,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       messageId,
                       errors,
                   });
+    /** The one settings dialog of the addressed server's tasks, bots and automata. */
+    const agentSettings = active?.session?.agentSettings?.();
     /** A task this window offers to edit: one it shows, or a quest on the page of them all. */
     const taskEditable = (taskId: string): HappyAgentTask | undefined =>
         (active && tasksShown(active).find((entry) => entry.id === taskId)) ??
@@ -7743,9 +7758,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         return key.startsWith("space:") ? key.slice("space:".length) : undefined;
     };
     /**
-     * What Edit changes on a row that stands for a Happy Space, an automaton,
-     * an artifact, a vault or a folder. A bot's and a task's Edit is among the items of
-     * `rowMenuItems`, and a channel's and a project's among their own.
+     * What Edit changes on a row that stands for a Happy Space, an artifact, a
+     * vault or a folder. A bot, a task and an automaton have settings instead,
+     * and a channel's and a project's items are among their own.
      */
     const rowEditSubject = (rowId: string): EntityEditSubject | undefined => {
         const spaceId = spaceIdOfRow(rowId);
@@ -7760,8 +7775,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         t().app.spaces.space,
                 },
             };
-        const automatonId = automatonRowParse(rowId);
-        if (automatonId !== undefined) return { kind: "automaton", id: automatonId };
         const key = sidebarLayoutKeyOf(rowId);
         if (key?.startsWith("vault:")) return { kind: "vault", id: key.slice("vault:".length) };
         const folderId = key && happyAgentSidebarFolderIdOf(key);
@@ -7789,6 +7802,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     entry.channel.canEdit ?? (messaging.owner || entry.membership.role === "admin"),
                 ),
             ];
+        if (automatonRowParse(item.id) !== undefined)
+            return agentSettings ? [agentSettingsMenuItem()] : [];
         const subject = rowEditSubject(item.id);
         if (subject !== undefined) {
             const edit = entityEditOf(subject);
@@ -7840,6 +7855,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         actionId: string,
         at: { readonly x: number; readonly y: number },
     ): void => {
+        const automatonId = automatonRowParse(item.id);
+        if (automatonId !== undefined && actionId === ROW_MENU_AGENT_SETTINGS)
+            return agentSettings?.settingsOpen({ kind: "automaton", automatonId });
         const subject = rowEditSubject(item.id);
         if (subject !== undefined && actionId === ROW_MENU_EDIT)
             return entityEditOf(subject)?.open(at);
@@ -7946,21 +7964,18 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 void workspace.taskLeave(task.id).catch(() => undefined);
             if (actionId === ROW_MENU_ARCHIVE && task.canArchive)
                 void workspace.taskArchive(task.id).catch(() => undefined);
-            const icons = happyAgent.session?.entityAvatars?.();
-            if (icons && actionId === ROW_MENU_EDIT)
-                entityIconChange(
-                    icons,
-                    { kind: "task", taskId: task.id, name: task.name },
-                    at,
-                    task.avatar?.icon ?? task.avatar !== undefined,
-                );
+            if (actionId === ROW_MENU_AGENT_SETTINGS)
+                happyAgent.session
+                    ?.agentSettings?.()
+                    .settingsOpen({ kind: "task", taskId: task.id });
             return;
         }
         const bot = happyAgent.bots.find((candidate) => candidate.workspaceId === row.id);
         if (bot) {
             if (actionId === ROW_MENU_ARCHIVE)
                 void workspace.botArchive(bot.id).catch(() => undefined);
-            if (actionId === ROW_MENU_BOT_SETTINGS) workspace.botSettingsOpen(bot.id);
+            if (actionId === ROW_MENU_AGENT_SETTINGS)
+                happyAgent.session?.agentSettings?.().settingsOpen({ kind: "bot", botId: bot.id });
             if (actionId === ROW_MENU_BOT_PICTURE_CHANGE)
                 filePick(PICTURE_PICKER_ACCEPT, (file) =>
                     happyAgent.session
@@ -7968,14 +7983,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         ?.pictureChoose({ kind: "bot", botId: bot.id }, file),
                 );
             if (actionId === ROW_MENU_BOT_PICTURE_REMOVE) workspace.botAvatarRemove(bot.id);
-            const icons = happyAgent.session?.entityAvatars?.();
-            if (icons && actionId === ROW_MENU_EDIT)
-                entityIconChange(
-                    icons,
-                    { kind: "bot", botId: bot.id, name: bot.name },
-                    at,
-                    bot.avatar?.icon ?? bot.avatar !== undefined,
-                );
             return;
         }
         const owner = rowOwnerFind(happyAgent.projects, row.id);
@@ -10061,7 +10068,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 <HappyAgentAutomatonSurface
                     key={props.automatonId}
                     automata={serverAutomata}
-                    nameInPicker={session.entityAvatars?.()?.everywhereOffered() === true}
+                    {...(agentSettings
+                        ? {
+                              onSettingsOpen: (
+                                  automatonId: import("happy-desktop-state").HappyAgentAutomatonId,
+                              ) => agentSettings.settingsOpen({ kind: "automaton", automatonId }),
+                          }
+                        : {})}
                     team={session.team?.()}
                     viewers={session.viewers}
                     shares={session.shares?.()}
@@ -10401,6 +10414,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         ? { previews: active.session.previews() }
                         : {})}
                     onActivityAgentOpen={(agentId) => activityAgentOpen(active, agentId)}
+                    {...(agentSettings && (entityAvatars !== undefined || agentSettings.offered())
+                        ? { onAgentSettingsOpen: agentSettings.settingsOpen }
+                        : {})}
                     {...(active.taskRepositories
                         ? { taskRepositories: active.taskRepositories }
                         : {})}
@@ -10880,8 +10896,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 active.session?.workspace.taskBrowseClose();
                 props.onChatSelect(active.id, task.workspaceId, task.conversation.id);
             }}
-            pictureCrop={active.session.pictureCrop?.()}
-            nameInPicker={active.session.entityAvatars?.() !== undefined}
             workspace={active.session.workspace}
             {...(activeAvailability?.refusal === undefined
                 ? {}
@@ -10890,6 +10904,97 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   })}
         />
     ) : null;
+    /** What the window knows of whose settings are open: what it wears, and the ways out of it. */
+    const agentSettingsAboutOf = (
+        target: import("happy-desktop-state").HappyAgentAgentSettingsTarget,
+    ): HappyAgentAgentSettingsAbout => {
+        const workspace = active?.session?.workspace;
+        switch (target.kind) {
+            case "task": {
+                const joined = active?.tasks?.find((entry) => entry.id === target.taskId);
+                const list = workspace?.get().list;
+                const task =
+                    joined ??
+                    taskEditable(target.taskId) ??
+                    (list && tasksOpenable(list).find((entry) => entry.id === target.taskId)) ??
+                    list?.tasksArchived.find((entry) => entry.id === target.taskId);
+                if (!task || !workspace) return { face: { placeholderSeed: target.taskId } };
+                const { initials: _initials, ...face } = taskFace(task);
+                // A draft is the reader's alone, with nobody to leave it to;
+                // its row discards it.
+                const live = task.draft !== true && !task.archived;
+                return {
+                    face,
+                    edit: entityEditOf({ kind: "task", id: task.id }),
+                    ...(live && joined
+                        ? {
+                              onLeave: () =>
+                                  void workspace.taskLeave(task.id).catch(() => undefined),
+                          }
+                        : {}),
+                    ...(live && task.canArchive
+                        ? {
+                              onArchive: () =>
+                                  void workspace.taskArchive(task.id).catch(() => undefined),
+                          }
+                        : {}),
+                };
+            }
+            case "bot": {
+                const bot = active?.bots.find((entry) => entry.id === target.botId);
+                if (!active || !bot || !workspace)
+                    return { face: { placeholderSeed: target.botId } };
+                return {
+                    face: botFace(bot),
+                    edit: entityEditOf({ kind: "bot", id: bot.id }),
+                    ...(props.attention
+                        ? {
+                              mute: {
+                                  muted:
+                                      happyAgentBotAttention(attention, active.id, bot.id) ===
+                                      "muted",
+                                  onChange: (muted: boolean) =>
+                                      attentionStore.botMutedUpdate(active.id, bot.id, muted),
+                              },
+                          }
+                        : {}),
+                    ...(botArchivable(bot, active.happyCloud === true)
+                        ? {
+                              onArchive: () =>
+                                  void workspace.botArchive(bot.id).catch(() => undefined),
+                          }
+                        : {}),
+                };
+            }
+            case "automaton": {
+                const automaton = automata.automata.find(
+                    (entry) => entry.id === target.automatonId,
+                );
+                if (!automaton) return { face: { placeholderSeed: target.automatonId } };
+                const { initials: _initials, ...face } = automatonFace(automaton);
+                return { face, edit: entityEditOf({ kind: "automaton", id: automaton.id }) };
+            }
+        }
+    };
+    // The window's own, like the icon picker it opens: a split's other half draws neither.
+    const agentSettingsDialog =
+        props.pane === "beside" || !active || !agentSettings ? null : (
+            <HappyAgentAgentSettingsWindow
+                aboutOf={agentSettingsAboutOf}
+                online={activeHappyAgentOnline}
+                store={agentSettings}
+                {...(props.onHappyLinkOpen
+                    ? {
+                          onAgentOpen: (agentId: string) =>
+                              props.onHappyLinkOpen?.(`happy://agents/${agentId}`),
+                      }
+                    : {})}
+                {...(props.onHandbookOpen ? { onHandbookOpen: () => handbookOpen() } : {})}
+                {...(activeAvailability?.refusal === undefined
+                    ? {}
+                    : { unavailable: activeAvailability.refusal })}
+            />
+        );
     const questOverlays = questWindow ? (
         <HappyAgentQuestOverlays
             media={props.pane !== "beside"}
@@ -11220,6 +11325,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                                                             }
                                                                                             {
                                                                                                 pictureCropDialogs
+                                                                                            }
+                                                                                            {
+                                                                                                agentSettingsDialog
                                                                                             }
                                                                                             {
                                                                                                 windowEntityPicker
@@ -14334,6 +14442,10 @@ interface HappyAgentWorkspaceSurfaceProps {
     previews?: import("happy-desktop-state").HappyAgentPreviews;
     /** Opens the conversation of the agent an activity belongs to. */
     onActivityAgentOpen?: (agentId: string) => void;
+    /** Opens the settings of a task or a bot, where its server keeps any. */
+    onAgentSettingsOpen?: (
+        target: import("happy-desktop-state").HappyAgentAgentSettingsTarget,
+    ) => void;
     /** Shows an HTML artifact opened beside the conversation as a site of its own. */
     artifactPage?: HtmlPreviewRenderer;
     /** Opens one artifact in the viewer. */
@@ -17829,16 +17941,26 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             }
         />
     ) : null;
-    /** Edit for the bot or task whose own chat the header stands over; a draft has nothing to edit yet. */
-    const chatEditSubject: EntityEditSubject | undefined =
+    /**
+     * The settings of the bot or task whose own chat the header stands over; a
+     * subtask's are its root's, and a draft's are on its row.
+     */
+    const chatSettingsTarget:
+        | import("happy-desktop-state").HappyAgentAgentSettingsTarget
+        | undefined =
         openBot !== undefined && openBot.conversation.id === props.chatId
-            ? { kind: "bot", id: openBot.id }
+            ? { kind: "bot", botId: openBot.id }
             : openTask !== undefined && openTask.draft !== true
-              ? { kind: "task", id: openTask.id }
+              ? { kind: "task", taskId: openTask.id }
               : undefined;
-    const chatEdit =
-        chatEditSubject !== undefined && mainConversationDisplayed ? (
-            <EntityEditButton subject={chatEditSubject} />
+    const onAgentSettingsOpen = props.onAgentSettingsOpen;
+    const chatSettings =
+        onAgentSettingsOpen !== undefined &&
+        chatSettingsTarget !== undefined &&
+        mainConversationDisplayed ? (
+            <HappyAgentAgentSettingsButton
+                onClick={() => onAgentSettingsOpen(chatSettingsTarget)}
+            />
         ) : null;
     // It leads the header, whatever stands after it.
     const chatFeedback =
@@ -17861,8 +17983,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     variant={archiveStatus === "archived" ? "neutral" : "warning"}
                 />
             ) : null}
-            {chatEdit}
-            {chatShare}
             {props.chatId !== undefined && mainConversationDisplayed ? (
                 <HappyAgentViewersSlot
                     compact
@@ -17897,6 +18017,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             ) : null}
             {openTaskAudience}
             {openTaskPrivateBar}
+            {chatShare}
+            {chatSettings}
         </>
     );
     const peek = place.peek;
@@ -18386,8 +18508,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                                 motionScope={props.chatId}
                                             >
                                                 {chatFeedback}
-                                                {chatEdit}
-                                                {chatShare}
                                                 <HappyAgentViewersSlot
                                                     compact
                                                     target={{
@@ -18396,6 +18516,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                                     }}
                                                     viewers={props.viewers}
                                                 />
+                                                {chatShare}
+                                                {chatSettings}
                                             </HeaderPill>
                                         ) : undefined
                                     }
@@ -21700,10 +21822,6 @@ function HappyAgentWindowDialogs(props: {
     onTaskOpen: (task: HappyAgentTask) => void;
     unavailable?: string;
     workspace: HappyAgentWorkspaceStore;
-    /** Where a picture picked for a bot in its settings is cropped. */
-    pictureCrop: import("happy-desktop-state").HappyAgentPictureCropStore | undefined;
-    /** The icon picker renames bots, so their settings show no name field. */
-    nameInPicker?: boolean;
 }) {
     const workspace = useSyncExternalStore(
         reactFrameSubscribe(props.workspace),
@@ -21726,15 +21844,6 @@ function HappyAgentWindowDialogs(props: {
                 props.workspace,
                 props.happyAgentOnline,
                 props.unavailable,
-            )}
-            {happyAgentBotSettingsDialog(
-                workspace.botSettings,
-                workspace.list.bots,
-                props.workspace,
-                props.pictureCrop,
-                props.happyAgentOnline,
-                props.unavailable,
-                props.nameInPicker === true,
             )}
             {workspace.projectClone ? (
                 <HappyAgentProjectCloneDialog
@@ -21882,57 +21991,6 @@ function happyAgentGroupArchiveDialog(
                 </p>
             </Modal>
         </ModalOverlay>
-    );
-}
-
-/**
- * A Happy Cloud personal bot's settings, while the reader has them open. The
- * face is the bot's row's own, which wears a newly chosen picture at once.
- */
-function happyAgentBotSettingsDialog(
-    settings: HappyAgentWorkspaceSnapshot["botSettings"],
-    bots: readonly HappyAgentBot[],
-    store: HappyAgentWorkspaceStore,
-    crop: import("happy-desktop-state").HappyAgentPictureCropStore | undefined,
-    happyAgentOnline: () => boolean,
-    unavailable?: string,
-    /** The icon picker renames bots here, so this dialog does not. */
-    nameInPicker = false,
-): ReactNode {
-    if (!settings) return null;
-    const bot = bots.find((candidate) => candidate.id === settings.botId);
-    return (
-        <HappyAgentBotSettingsDialog
-            instructions={settings.instructions}
-            instructionsBytes={new TextEncoder().encode(settings.instructions).byteLength}
-            instructionsMaximumBytes={HAPPY_AGENT_BOT_INSTRUCTIONS_MAX_BYTES}
-            name={bot?.name ?? settings.name}
-            nameDraft={settings.name}
-            onAvatarChoose={(file) => {
-                if (happyAgentOnline())
-                    crop?.pictureChoose({ kind: "bot", botId: settings.botId }, file);
-            }}
-            onAvatarRemove={() => {
-                if (happyAgentOnline()) store.botAvatarRemove(settings.botId);
-            }}
-            onClose={() => store.botSettingsCancel()}
-            onInstructionsChange={(value) =>
-                reactFrameInputUpdate(store, () => store.botSettingsInstructionsUpdate(value))
-            }
-            {...(nameInPicker
-                ? {}
-                : {
-                      onNameChange: (value: string) =>
-                          reactFrameInputUpdate(store, () => store.botSettingsNameUpdate(value)),
-                  })}
-            onSubmit={() => {
-                if (happyAgentOnline()) void store.botSettingsSubmit();
-            }}
-            submitting={settings.submitting}
-            {...(bot ? botFace(bot) : { placeholderSeed: settings.botId })}
-            {...(settings.error === undefined ? {} : { error: settings.error })}
-            {...(unavailable === undefined ? {} : { submitDisabledReason: unavailable })}
-        />
     );
 }
 

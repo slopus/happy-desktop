@@ -104,7 +104,6 @@ export function automataListStoreCreate(deps: {
         chatsClosed: CHATS_CLOSED_NONE,
         modelsPending: MODELS_PENDING_NONE,
         modelErrors: MODEL_ERRORS_NONE,
-        settings: null,
         repliesAwaited: REPLIES_AWAITED_NONE,
         hidden: HIDDEN_NONE,
         stopping: STOPPING_NONE,
@@ -136,7 +135,6 @@ export function automataListStoreCreate(deps: {
             merged.chatsClosed === snapshot.chatsClosed &&
             merged.modelsPending === snapshot.modelsPending &&
             merged.modelErrors === snapshot.modelErrors &&
-            merged.settings === snapshot.settings &&
             merged.repliesAwaited === snapshot.repliesAwaited &&
             merged.hidden === snapshot.hidden &&
             merged.stopping === snapshot.stopping &&
@@ -198,7 +196,6 @@ export function automataListStoreCreate(deps: {
             publish({
                 automata: snapshot.automata.filter((entry) => entry.id !== id),
                 hidden: hiddenWith([id], []),
-                settings: snapshot.settings?.automatonId === id ? null : snapshot.settings,
             });
             hiddenTell([id]);
             return;
@@ -277,10 +274,6 @@ export function automataListStoreCreate(deps: {
             loading: false,
             error: null,
             hidden: hiddenWith(gone, [...listed]),
-            settings:
-                snapshot.settings && gone.includes(snapshot.settings.automatonId)
-                    ? null
-                    : snapshot.settings,
         });
         hiddenTell(gone);
     };
@@ -383,72 +376,15 @@ export function automataListStoreCreate(deps: {
             });
             void modelsSend(automatonId);
         },
-        settingsOpen(automatonId) {
-            if (disposed || !snapshot.automata.some((entry) => entry.id === automatonId)) return;
-            publish({
-                settings: {
-                    automatonId,
-                    nameDraft: null,
-                    instructionsDraft: null,
-                    submitting: false,
-                    error: null,
-                },
-            });
-        },
-        settingsNameUpdate(name) {
-            const settings = snapshot.settings;
-            if (!settings || settings.submitting) return;
-            publish({ settings: { ...settings, nameDraft: name } });
-        },
-        settingsInstructionsUpdate(instructions) {
-            const settings = snapshot.settings;
-            if (!settings || settings.submitting) return;
-            publish({ settings: { ...settings, instructionsDraft: instructions } });
-        },
-        settingsCancel() {
-            if (snapshot.settings && !snapshot.settings.submitting) publish({ settings: null });
-        },
-        settingsSubmit() {
-            const settings = snapshot.settings;
-            const automaton = snapshot.automata.find((entry) => entry.id === settings?.automatonId);
-            if (disposed || !settings || settings.submitting) return;
-            if (!automaton) {
-                publish({ settings: null });
-                return;
+        async automatonUpdate(automatonId, changes) {
+            const automaton = snapshot.automata.find((entry) => entry.id === automatonId);
+            if (disposed || !automaton) return;
+            try {
+                adopt(automatonId, await api.update(automaton, changes, crypto.randomUUID()));
+            } catch (error) {
+                if (happyAgentAutomatonMissing(error)) verify(automatonId);
+                throw happyAgentUserError(error);
             }
-            const name = settings.nameDraft?.trim();
-            const changes = {
-                ...(name === undefined || name === "" || name === automaton.name ? {} : { name }),
-                ...(settings.instructionsDraft === null ||
-                settings.instructionsDraft === (automaton.instructions ?? "")
-                    ? {}
-                    : { instructions: settings.instructionsDraft }),
-            };
-            if (Object.keys(changes).length === 0) {
-                publish({ settings: null });
-                return;
-            }
-            publish({ settings: { ...settings, submitting: true, error: null } });
-            const current = () =>
-                !disposed && snapshot.settings?.automatonId === settings.automatonId;
-            void api.update(automaton, changes, crypto.randomUUID()).then(
-                (changed) => {
-                    adopt(automaton.id, changed);
-                    if (current()) publish({ settings: null });
-                },
-                (error: unknown) => {
-                    if (happyAgentAutomatonMissing(error)) verify(automaton.id);
-                    const held = snapshot.settings;
-                    if (current() && held)
-                        publish({
-                            settings: {
-                                ...held,
-                                submitting: false,
-                                error: happyAgentUserError(error),
-                            },
-                        });
-                },
-            );
         },
         automatonRename(automatonId, name) {
             const automaton = snapshot.automata.find((entry) => entry.id === automatonId);

@@ -17,6 +17,15 @@ export default translation<"zh-Hans", typeof en>()({
         diagnosticDetails: "诊断详细信息",
         notResponding: "本地 Happy Agent 无响应。",
     },
+    agentSettings: {
+        hostInvalid: "“{host}”不是主机名。请写成 example.com 或 *.example.com 的形式。",
+        hostsTooMany: "最多可允许 {count} 个主机。",
+        nameNeeded: "需要一个名称。",
+        textTooLong: "文本过长，无法保存。请缩短。",
+        changedMeanwhile:
+            "你编辑期间，其他人更改了此内容。你的文本仍在这里；再次保存会替换对方的内容。",
+        notRenamed: "无法更改名称。请重试。",
+    },
     agentUpdate: {
         cameBackLate: "Happy Agent 停止后一分钟内未恢复。",
         cameBackOnVersion: "Happy Agent 恢复后的版本为 {version}，而非 {target}。",
@@ -623,8 +632,6 @@ export default translation<"zh-Hans", typeof en>()({
         cannotChooseFolder: "此窗口无法选择文件夹。",
         folderPickerFailed: "无法打开文件夹选择器。请重试。",
         githubRepoFormat: "请以 owner/repository 格式或 GitHub URL 输入 GitHub 仓库。",
-        botNeedsName: "机器人需要名称。",
-        instructionsTooLong: "指令最多 32 KB。",
         dockerImageEmpty: "请指定要在其中运行的 Docker 镜像。",
         dockerImageSpaces: "Docker 镜像名称不能包含空格。",
     },

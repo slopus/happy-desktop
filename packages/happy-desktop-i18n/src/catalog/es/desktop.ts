@@ -17,6 +17,16 @@ export default translation<"es", typeof en>()({
         diagnosticDetails: "detalles de diagnóstico",
         notResponding: "El Happy Agent local no responde.",
     },
+    agentSettings: {
+        hostInvalid:
+            "«{host}» no es un nombre de host. Escríbelo como example.com o *.example.com.",
+        hostsTooMany: "Se pueden permitir como máximo {count} hosts.",
+        nameNeeded: "Necesita un nombre.",
+        textTooLong: "El texto es demasiado largo para guardarlo. Acórtalo.",
+        changedMeanwhile:
+            "Alguien cambió esto mientras lo editabas. Tu texto sigue aquí; si guardas de nuevo, sustituirá al suyo.",
+        notRenamed: "No se pudo cambiar el nombre. Inténtalo de nuevo.",
+    },
     agentUpdate: {
         cameBackLate: "Happy Agent no volvió en el minuto siguiente a detenerse.",
         cameBackOnVersion: "Happy Agent volvió con la versión {version}, no con la {target}.",
@@ -691,8 +701,6 @@ export default translation<"es", typeof en>()({
         folderPickerFailed: "No se pudo abrir el selector de carpetas. Inténtalo de nuevo.",
         githubRepoFormat:
             "Introduce un repositorio de GitHub como propietario/repositorio o una URL de GitHub.",
-        botNeedsName: "Un bot necesita un nombre.",
-        instructionsTooLong: "Las instrucciones pueden ocupar como máximo 32 KB.",
         dockerImageEmpty: "Indica la imagen de Docker en la que ejecutar.",
         dockerImageSpaces: "El nombre de una imagen de Docker no puede contener espacios.",
     },

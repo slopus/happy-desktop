@@ -120,6 +120,8 @@ export type HappyCloudEventType =
     | "automaton.shown"
     | "automaton.hidden"
     | "automaton.canvas"
+    /** A root agent's settings changed (`capabilities.agentSettings`). */
+    | "agent.settings.updated"
     | "bot.access.changed"
     | "conversation.read.updated"
     | "conversation.pins.updated"

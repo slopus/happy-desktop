@@ -537,7 +537,7 @@ it("edits an artifact from its row, and leaves a deleted one alone", () => {
     ).toBeNull();
 });
 
-it("offers Edit on a task's row whether or not the reader joined it, greyed out by the server's answer", () => {
+it("offers a task's settings on its row whether or not the reader joined it, or may change it", () => {
     const task = (id: string, extra: Partial<HappyAgentTask>): HappyAgentTask =>
         ({
             id,
@@ -561,18 +561,20 @@ it("offers Edit on a task's row whether or not the reader joined it, greyed out 
             visitingId,
         ).flatMap((item) => (item.kind === "item" ? [[item.id, item.disabled === true]] : []));
 
-    // Just created, before the server has said anything: not greyed out.
     expect(items(task("fresh", {}))).toEqual([
-        ["edit", false],
+        ["agent-settings", false],
         ["leave", false],
         ["archive", false],
     ]);
-    expect(items(task("told", { canEdit: false }))[0]).toEqual(["edit", true]);
+    // Whoever may not change it reads its settings.
+    expect(items(task("told", { canEdit: false }))[0]).toEqual(["agent-settings", false]);
     // One only looked at is not the reader's to leave.
-    expect(items(task("visited", { canEdit: true }), "visited")).toEqual([["edit", false]]);
+    expect(items(task("visited", { canEdit: true }), "visited")).toEqual([
+        ["agent-settings", false],
+    ]);
 });
 
-it("greys Edit out on a bot whose name and picture are both the server's to keep", () => {
+it("offers a bot's settings on its row, whose name and picture are the server's to keep included", () => {
     const bot = (extra: Partial<HappyAgentBot>) =>
         ({
             id: "bot",
@@ -583,7 +585,7 @@ it("greys Edit out on a bot whose name and picture are both the server's to keep
             subtasks: [],
             ...extra,
         }) as unknown as HappyAgentBot;
-    const edit = (shown: HappyAgentBot) =>
+    const settings = (shown: HappyAgentBot) =>
         rowMenuItems(
             [],
             [shown],
@@ -593,10 +595,11 @@ it("greys Edit out on a bot whose name and picture are both the server's to keep
             undefined,
             true,
             true,
-        ).find((item) => item.kind === "item" && item.id === "edit");
-    expect(edit(bot({ canRename: false }))).toMatchObject({ disabled: true });
-    expect(edit(bot({ canRename: false, canEdit: true }))).not.toHaveProperty("disabled");
-    expect(edit(bot({ canRename: true }))).not.toHaveProperty("disabled");
+        ).find((item) => item.kind === "item" && item.id === "agent-settings");
+    for (const shown of [bot({ canRename: false }), bot({ canRename: true })]) {
+        expect(settings(shown)).toBeDefined();
+        expect(settings(shown)).not.toHaveProperty("disabled");
+    }
 });
 
 const quest = (

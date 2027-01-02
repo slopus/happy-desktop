@@ -327,7 +327,7 @@ export default translation<"ko", typeof en>()({
         edit: "편집",
         removeIcon: "아이콘 삭제",
         changeIcon: "아이콘 변경…",
-        botSettings: "봇 설정…",
+        settings: "설정…",
         archiveBot: "봇 보관",
         newSession: "새 세션",
         renameWorkspace: "워크스페이스 이름 바꾸기",

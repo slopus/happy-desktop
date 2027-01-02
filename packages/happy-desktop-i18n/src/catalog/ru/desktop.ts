@@ -18,6 +18,15 @@ export default translation<"ru", typeof en>()({
         diagnosticDetails: "диагностические сведения",
         notResponding: "Локальный Happy Agent не отвечает.",
     },
+    agentSettings: {
+        hostInvalid: "«{host}» — не имя хоста. Напишите в виде example.com или *.example.com.",
+        hostsTooMany: "Предел разрешённых хостов: {count}.",
+        nameNeeded: "Нужно имя.",
+        textTooLong: "Текст слишком длинный. Сократите его.",
+        changedMeanwhile:
+            "Пока вы редактировали, это изменил кто-то другой. Ваш текст на месте; повторное сохранение заменит чужой.",
+        notRenamed: "Не удалось изменить имя. Попробуйте ещё раз.",
+    },
     agentUpdate: {
         cameBackLate: "Happy Agent не запустился снова в течение минуты после остановки.",
         cameBackOnVersion: "Happy Agent запустился с версией {version}, а не {target}.",
@@ -679,8 +688,6 @@ export default translation<"ru", typeof en>()({
         cannotChooseFolder: "В этом окне нельзя выбрать папку.",
         folderPickerFailed: "Не удалось открыть выбор папки. Попробуйте снова.",
         githubRepoFormat: "Укажите репозиторий GitHub в виде владелец/репозиторий или URL GitHub.",
-        botNeedsName: "Боту нужно имя.",
-        instructionsTooLong: "Инструкции могут занимать не более 32 КБ.",
         dockerImageEmpty: "Укажите образ Docker для запуска.",
         dockerImageSpaces: "Имя образа Docker не может содержать пробелы.",
     },

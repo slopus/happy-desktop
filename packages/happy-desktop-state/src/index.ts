@@ -154,6 +154,7 @@ export * from "./stickers/stickers.js";
 export * from "./memory/memory.js";
 export * from "./previews/previews.js";
 export * from "./automata/automata.js";
+export * from "./agentSettings/agentSettings.js";
 export * from "./conversationReads/conversationReadTypes.js";
 export type {
     HappyAgentInlineArtifact,

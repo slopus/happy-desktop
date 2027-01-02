@@ -1,7 +1,6 @@
 import { formatList, t } from "happy-desktop-i18n";
-import { use, useSyncExternalStore, type ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import {
-    HAPPY_AGENT_AUTOMATON_INSTRUCTIONS_MAX_BYTES,
     HAPPY_AGENT_CANVAS_BASE_ID,
     HAPPY_AGENT_GEN_UI_FORM_EMPTY,
     happyAgentAutomatonIdRead,
@@ -34,11 +33,9 @@ import {
     Button,
     ComposerModelControl,
     EmptyState,
-    EntityEditButton,
-    EntityEditContext,
     HappyAgentAutomatonPage,
     HappyAgentAutomationsPage,
-    HappyAgentBotSettingsDialog,
+    HappyAgentAgentSettingsButton,
     type FileLinkOpenHandler,
     type GenUiActionHandler,
     type GenUiActionType,
@@ -116,7 +113,6 @@ export const AUTOMATA_NONE: HappyAgentAutomataSnapshot = {
     chatsClosed: new Set(),
     modelsPending: new Map(),
     modelErrors: new Map(),
-    settings: null,
     repliesAwaited: new Map(),
     hidden: new Set(),
     stopping: new Set(),
@@ -380,8 +376,8 @@ export interface HappyAgentAutomatonSurfaceProps {
     readonly activities?: HappyAgentActivities | undefined;
     /** Whether the server can take a change now. */
     readonly online: () => boolean;
-    /** The icon picker renames it, so its settings show no name field. */
-    readonly nameInPicker?: boolean;
+    /** Opens its settings, where its instructions, name and icon are, in the window's one dialog. */
+    readonly onSettingsOpen?: (automatonId: HappyAgentAutomatonId) => void;
     /** Who else views what this window views; the automaton on screen is one of those. */
     readonly viewers?: HappyAgentViewers | undefined;
     /** Sharing with people on the server, whose dialog the window draws; absent without `capabilities.shares`. */
@@ -428,8 +424,6 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
         props.workspace.get,
     );
     const id = happyAgentAutomatonIdRead(props.automatonId);
-    const editable =
-        use(EntityEditContext)({ kind: "automaton", id: props.automatonId }) !== undefined;
     const automaton =
         id === undefined ? undefined : snapshot.automata.find((entry) => entry.id === id);
     // Its tree's open activities: its root agent's, and its subtasks' and helpers'.
@@ -644,63 +638,31 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
     // Whether any agent in its tree has a run going, as the server last said;
     // until it has, Stop stays live.
     const running = usage.running ?? true;
-    // Its settings, in the editor a bot's use; an untouched field follows the
-    // automaton's own value, so a rewrite it makes itself shows at once.
-    const settings = snapshot.settings?.automatonId === automaton.id ? snapshot.settings : null;
-    const instructions = settings?.instructionsDraft ?? automaton.instructions ?? "";
-    const settingsDialog = settings ? (
-        <HappyAgentBotSettingsDialog
-            instructions={instructions}
-            instructionsBytes={new TextEncoder().encode(instructions).byteLength}
-            instructionsMaximumBytes={HAPPY_AGENT_AUTOMATON_INSTRUCTIONS_MAX_BYTES}
-            name={automaton.name}
-            nameDraft={settings.nameDraft ?? automaton.name}
-            onClose={() => list.settingsCancel()}
-            onInstructionsChange={(value) => list.settingsInstructionsUpdate(value)}
-            {...(props.nameInPicker
-                ? {}
-                : { onNameChange: (value: string) => list.settingsNameUpdate(value) })}
-            onSubmit={() => {
-                if (props.online()) list.settingsSubmit();
-            }}
-            subject="automaton"
-            submitting={settings.submitting}
-            {...(automaton.avatar
-                ? {
-                      imageUrl: automaton.avatar.url,
-                      ...(automaton.avatar.icon
-                          ? { imageTile: happyAgentEntityTile(automaton.avatar.icon) }
-                          : {}),
-                  }
-                : { placeholderSeed: automaton.id })}
-            {...(settings.error ? { error: settings.error.message } : {})}
-        />
-    ) : null;
+    const settingsOpen = props.onSettingsOpen && (() => props.onSettingsOpen?.(automaton.id));
     const shares = props.shares;
     // Being on screen is what says the reader views it, and marks a share of it seen.
     const headerControls =
-        editable || props.viewers || (shares && automaton.canShare) ? (
+        settingsOpen || props.viewers || (shares && automaton.canShare) ? (
             <>
                 <HappyAgentViewersSlot
                     compact
                     target={{ type: "automaton", id: automaton.id }}
                     viewers={props.viewers}
                 />
-                <EntityEditButton subject={{ kind: "automaton", id: automaton.id }} />
                 {shares ? (
                     <ShareButton
                         onClick={() => shares.shareOpen(happyAgentShareAutomatonTarget(automaton))}
                         text
                     />
                 ) : null}
+                {settingsOpen ? <HappyAgentAgentSettingsButton onClick={settingsOpen} /> : null}
             </>
         ) : undefined;
     const pageOf = (links: HappyAgentAutomatonLinks | undefined) => (
         <>
-            {settingsDialog}
             <HappyAgentAutomatonPage
                 {...(headerControls ? { headerControls } : {})}
-                onInstructionsOpen={() => list.settingsOpen(automaton.id)}
+                {...(settingsOpen ? { onInstructionsOpen: settingsOpen } : {})}
                 canvas={{
                     widgets: canvasWidgetsOf(links),
                     arrows: canvasArrows,

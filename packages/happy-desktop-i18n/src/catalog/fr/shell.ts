@@ -204,21 +204,81 @@ export default translation<"fr", typeof en>()({
         megabytes: "{size}\u00a0Mo",
         gigabytes: "{size}\u00a0Go",
     },
-    botSettings: {
-        botTitle: "Réglages du bot",
+    agentSettings: {
         botReach:
             "Les modifications enregistrées s’appliquent à la conversation de chaque personne avec ce bot dès son prochain tour.",
         botPlaceholder: "À quoi sert ce bot, et comment il doit travailler.",
-        automatonTitle: "Réglages de l’automate",
         automatonReach:
             "Les modifications enregistrées s’appliquent dès sa prochaine exécution. Il peut les réécrire lui-même.",
         automatonPlaceholder: "À quoi sert cet automate, et comment il doit travailler.",
-        replacePicture: "Remplacer l’image",
-        choosePicture: "Choisir une image",
-        removePicture: "Retirer l’image",
         instructions: "Instructions",
-        instructionsHint: "{reach} {used} sur {maximum}.",
         tooLong: "Trop long pour être conservé. Raccourcissez les instructions.",
+        security: "Sécurité",
+        network: "Réseau",
+        notifications: "Notifications",
+        usage: "Utilisation",
+        unsaved: "Modifications non enregistrées",
+        changeIcon: "Changer l’icône",
+        taskReach: "Toute la tâche les suit, sous-tâches comprises, dès son prochain tour.",
+        taskPlaceholder: "Ce qu’il faut garder à l’esprit pendant toute cette tâche.",
+        bytesUsed: "{used} sur {maximum}",
+        readOnly: "Vous pouvez voir ces réglages, mais pas les modifier.",
+        reading: "Lecture des réglages…",
+        failed: "Réglages indisponibles",
+        leaveHint:
+            "Elle quitte votre liste et continue pour les autres personnes qui y participent.",
+        archiveHint:
+            "Y met fin pour toutes les personnes qui y participent. On peut la restaurer depuis les archives.",
+        reviewer:
+            "En mode Auto, un second agent, le vérificateur, contrôle chaque action qui demande plus d’accès avant son exécution. Il reçoit ce que vous écrivez ici.",
+        guidance: "Consignes pour le vérificateur",
+        guidancePlaceholder:
+            "Par exemple : ne jamais publier de paquet. Pousser sur les branches qui commencent par docs/ est permis.",
+        guidanceReach:
+            "Interdisez quelque chose ou approuvez-le à l’avance. Les sous-tâches et les sous-agents suivent aussi ces consignes.",
+        pages: "Pages de sécurité du serveur",
+        pagesHint:
+            "Elles passent toujours en premier. Rien de ce qui est écrit ici ne peut les contourner.",
+        pagesOpen: "Ouvrir le manuel",
+        access: "Accès à Internet",
+        hosts: "Hôtes autorisés",
+        hostsHint: "Un par ligne. *.example.com couvre tous les sous-domaines.",
+        packageManagers: "Autoriser les gestionnaires de paquets",
+        packageHostsShow: "Afficher les hôtes",
+        packageHostsHide: "Masquer les hôtes",
+        fullAccess:
+            "Cela ne limite pas les commandes en accès complet, la recherche web, les plug-ins ni les serveurs MCP. Les règles du serveur peuvent toujours bloquer un hôte sur n’importe quel ordinateur.",
+        done: "Agents ayant terminé",
+        doneOf: "{done} sur {total}",
+        artifacts: "Artefacts",
+        tokens: "Jetons",
+        input: "Entrée",
+        output: "Sortie",
+        cacheRead: "Lectures du cache",
+        cacheWrite: "Écritures en cache",
+        agent: "Agent",
+        share: "Part",
+        running: "Au travail",
+        archived: "Archivé",
+        truncated:
+            "Ce ne sont pas tous les agents : le serveur ne liste que les premiers, et les totaux ne comptent que ceux-là.",
+        usageReading: "Décompte des jetons…",
+        usageFailed: "Utilisation indisponible",
+        usageNone: "Aucun jeton utilisé pour l’instant.",
+        muteHint: "Ses messages non lus ne comptent alors que sur sa propre ligne. Effet immédiat.",
+        mode: select("mode", {
+            default: "Par défaut",
+            none: "Aucun",
+            limited: "Limité",
+            full: "Complet",
+        }),
+        modeHint: select("mode", {
+            default:
+                "Comme le serveur et l’ordinateur le prévoient déjà. Une demande est faite pour chaque nouvel hôte.",
+            none: "Aucun hôte sur Internet. Git continue de fonctionner pour les dépôts du serveur.",
+            limited: "Uniquement les hôtes que vous autorisez, sans demande pour chaque commande.",
+            full: "Tout hôte public, sans demande. Les fichiers restent aussi protégés qu’avant.",
+        }),
     },
     createBot: {
         replay: "Animer le robot",
