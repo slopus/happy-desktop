@@ -2048,6 +2048,12 @@ export {
     type HappyAgentClusterSecretEditDialogProps,
 } from "./pages/settings/HappyAgentClusterSecretDialogs";
 export {
+    HappyAgentClusterSecretAgentsPanel,
+    type HappyAgentClusterSecretAgentChoice,
+    type HappyAgentClusterSecretAgentsSource,
+} from "./pages/settings/HappyAgentClusterSecretAgentsPanel";
+export { HappyAgentClusterOidcTrustPanel } from "./pages/settings/HappyAgentClusterOidcTrustPanel";
+export {
     HappyAgentClusterSecretCodePanel,
     type HappyAgentClusterSecretCode,
     type HappyAgentClusterSecretCodeSource,

@@ -7,6 +7,7 @@ import { Button } from "../../Button";
 import { Checkbox } from "../../Checkbox";
 import { DotEnvDrop } from "../../DotEnvDrop";
 import type { DotEnvVariable } from "../../dotEnv";
+import { Icon } from "../../Icon";
 import { MarkdownDiff } from "../../MarkdownDiff";
 import { markdownDiffCompute } from "../../markdownDiffModel";
 import { renderMessageMarkdown } from "../../MessageMarkdown";
@@ -25,6 +26,7 @@ import {
 import {
     endpointHeaders,
     gitValueDraft,
+    HAPPY_AGENT_CLUSTER_OIDC_AUDIENCES,
     HAPPY_AGENT_CLUSTER_SECRET_TYPE_TEXT,
     HAPPY_AGENT_CLUSTER_SECRET_TYPES,
     HAPPY_AGENT_CLUSTER_SECRET_USE_TEXT,
@@ -38,6 +40,7 @@ import {
     happyAgentClusterTotpSettingsText,
     type HappyAgentClusterGitMethod,
     type HappyAgentClusterGitOperation,
+    type HappyAgentClusterOidcAlgorithm,
     type HappyAgentClusterSecretCreateDraft,
     type HappyAgentClusterSecretCreateInput,
     type HappyAgentClusterSecretErrors,
@@ -49,6 +52,11 @@ import {
     type HappyAgentClusterTotpAlgorithm,
     type HappyAgentClusterTotpDigits,
 } from "./happyAgentClusterSecretDraft";
+import {
+    HappyAgentClusterSecretAgentsPanel,
+    type HappyAgentClusterSecretAgentsSource,
+} from "./HappyAgentClusterSecretAgentsPanel";
+import { HappyAgentClusterOidcTrustPanel } from "./HappyAgentClusterOidcTrustPanel";
 import {
     HappyAgentClusterSecretCodePanel,
     type HappyAgentClusterSecretCodeSource,
@@ -105,6 +113,8 @@ const EXAMPLES = {
     privateKey: "-----BEGIN OPENSSH PRIVATE KEY-----",
     variable: "SENTRY_DSN",
     totpKey: "JBSW Y3DP EHPK 3PXP",
+    audience: "sts.amazonaws.com",
+    oidcVariable: "OIDC_TOKEN",
 } as const;
 
 function messageOf(reason: unknown): string {
@@ -116,6 +126,8 @@ export interface HappyAgentClusterSecretCreateDialogProps {
     readonly ownersOnly?: boolean;
     /** The owners the reader's role may create for; the first is chosen first. */
     readonly owners: readonly HappyAgentClusterSecretOwner[];
+    /** Offers the OIDC identity type, which only some servers keep. */
+    readonly oidc?: boolean;
     /** Opens on a filled form instead of the type picker, for restored and fixture state. */
     readonly initialDraft?: HappyAgentClusterSecretCreateDraft;
     /** Opens with the values shown, for fixtures. */
@@ -249,7 +261,9 @@ export function HappyAgentClusterSecretCreateDialog(
                             className="happy-agent-cluster-secret-types"
                             role="radiogroup"
                         >
-                            {HAPPY_AGENT_CLUSTER_SECRET_TYPES.map((candidate) => (
+                            {HAPPY_AGENT_CLUSTER_SECRET_TYPES.filter(
+                                (candidate) => candidate !== "oidc" || props.oidc === true,
+                            ).map((candidate) => (
                                 <button
                                     aria-checked={type === candidate}
                                     className="happy-agent-cluster-secret-type"
@@ -381,7 +395,9 @@ export function HappyAgentClusterSecretCreateDialog(
                                 onSubmit={submit}
                             />
                             <span className="happy-agent-cluster-secret-form__hint">
-                                {words.valuesHidden}
+                                {draft.shape.type === "oidc"
+                                    ? words.oidcNoValue
+                                    : words.valuesHidden}
                             </span>
                         </>
                     )}
@@ -888,8 +904,117 @@ function ShapeFields(props: ShapeFieldsProps) {
                 </>
             );
         }
+        case "oidc":
+            return (
+                <>
+                    <Box className="happy-agent-cluster-secret-form__field happy-agent-cluster-secret-form__field--wide">
+                        <TextField
+                            autoComplete="off"
+                            disabled={disabled}
+                            error={error("audience")}
+                            fullWidth
+                            hint={words.audienceHint}
+                            label={field.audience}
+                            labelAside={aside(field.audience)}
+                            onSubmit={props.onSubmit}
+                            onValueChange={(audience) =>
+                                props.onChange({ ...draft, shape: { ...shape, audience } })
+                            }
+                            placeholder={EXAMPLES.audience}
+                            value={shape.audience}
+                        />
+                        <Box className="happy-agent-cluster-secret-form__checks">
+                            {HAPPY_AGENT_CLUSTER_OIDC_AUDIENCES.map(({ name, audience }) => (
+                                <Button
+                                    aria-pressed={shape.audience.trim() === audience}
+                                    disabled={disabled}
+                                    key={name}
+                                    onClick={() =>
+                                        props.onChange({ ...draft, shape: { ...shape, audience } })
+                                    }
+                                    size="small"
+                                    title={audience}
+                                    variant="secondary"
+                                >
+                                    {name}
+                                </Button>
+                            ))}
+                        </Box>
+                    </Box>
+                    {diff(field.audience)}
+                    <TextField
+                        autoComplete="off"
+                        disabled={disabled}
+                        error={error("variable")}
+                        fullWidth
+                        hint={words.oidcVariableHint}
+                        label={field.variable}
+                        labelAside={aside(field.variable)}
+                        onSubmit={props.onSubmit}
+                        onValueChange={(variable) =>
+                            props.onChange({ ...draft, shape: { ...shape, variable } })
+                        }
+                        placeholder={EXAMPLES.oidcVariable}
+                        value={shape.variable}
+                    />
+                    {diff(field.variable)}
+                    <OidcAdvanced initialOpen={shape.algorithm !== ""}>
+                        <Select
+                            disabled={disabled}
+                            hint={words.algorithmHint}
+                            label={field.algorithm}
+                            onValueChange={(next) =>
+                                props.onChange({
+                                    ...draft,
+                                    shape: {
+                                        ...shape,
+                                        algorithm:
+                                            OIDC_ALGORITHMS.find(
+                                                (candidate) => candidate === next,
+                                            ) ?? "",
+                                    },
+                                })
+                            }
+                            options={[
+                                { value: "", label: words.algorithmAutomatic },
+                                ...OIDC_ALGORITHMS.map((algorithm) => ({
+                                    value: algorithm,
+                                    label: algorithm,
+                                })),
+                            ]}
+                            size="small"
+                            value={shape.algorithm}
+                        />
+                        {diff(field.algorithm)}
+                    </OidcAdvanced>
+                </>
+            );
     }
 }
+
+/** The settings few identities need, shut until asked for or already chosen. */
+function OidcAdvanced(props: { readonly initialOpen: boolean; readonly children: ReactNode }) {
+    const [open, setOpen] = useState(props.initialOpen);
+    return (
+        <Box
+            className="happy-agent-cluster-secret-form__group"
+            data-happy-desktop-ui="happy-agent-cluster-secret-oidc-advanced"
+        >
+            <button
+                aria-expanded={open}
+                className="happy-agent-cluster-secret-form__more"
+                onClick={() => setOpen(!open)}
+                type="button"
+            >
+                <Icon name={open ? "chevron-down" : "chevron-right"} size={12} />
+                {t().settingsAccess.secretForm.advanced}
+            </button>
+            {open ? props.children : null}
+        </Box>
+    );
+}
+
+const OIDC_ALGORITHMS: readonly HappyAgentClusterOidcAlgorithm[] = ["ES256", "RS256"];
 
 const TOTP_ALGORITHMS: readonly HappyAgentClusterTotpAlgorithm[] = ["SHA1", "SHA256", "SHA512"];
 const TOTP_DIGITS: readonly HappyAgentClusterTotpDigits[] = [6, 7, 8];
@@ -1338,6 +1463,8 @@ function ValueFields(props: ValueFieldsProps) {
                     value={value.key}
                 />
             );
+        case "none":
+            return null;
     }
 }
 
@@ -1386,6 +1513,11 @@ export interface HappyAgentClusterSecretEditDialogProps {
     readonly now?: number;
     /** Where a 2FA secret's codes come from; without it the form shows none. */
     readonly code?: HappyAgentClusterSecretCodeSource;
+    /**
+     * Gives the secret to agents and takes it back from the form; without it
+     * the form only says who has it.
+     */
+    readonly agents?: HappyAgentClusterSecretAgentsSource;
     onClose(): void;
     /** Saves what changed against `version`, the one the form stands on; rejects with the reason to show. */
     onSave(version: string, input: HappyAgentClusterSecretUpdateInput): Promise<void>;
@@ -1458,6 +1590,22 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
         setRebase(false);
         setBase(secret);
     }
+    /*
+     * Giving an identity to an agent moves its version too. It has no value, so
+     * its metadata is all of it: when that is as the form opened on it, nothing
+     * was changed that a save would undo.
+     */
+    if (
+        !rebase &&
+        base.version !== secret.version &&
+        base.type === "oidc" &&
+        secret.type === "oidc" &&
+        base.name === secret.name &&
+        base.description === secret.description &&
+        base.owner === secret.owner &&
+        happyAgentClusterSecretPublicSame(base, secret)
+    )
+        setBase(secret);
     const changedMeanwhile = !rebase && base.version !== secret.version;
     const stored = happyAgentClusterSecretPublicOf(base);
     /*
@@ -1552,7 +1700,7 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
             ...(description === base.description ? {} : { description }),
             ...(publicChanged ? { public: next.public.public } : {}),
             ...(usesChanged ? { uses: next.uses } : {}),
-            ...(next.typing
+            ...(next.typing && form.value.kind !== "none"
                 ? { material: happyAgentClusterSecretMaterial(form.value) }
                 : totp && publicChanged
                   ? /* New settings over the stored seed. */
@@ -1634,25 +1782,41 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                             {words.changedBody}
                         </Banner>
                     ) : null}
+                    {secret.type === "oidc" ? (
+                        <HappyAgentClusterOidcTrustPanel trust={secret.oidc} />
+                    ) : null}
                     <Box
                         className="happy-agent-cluster-secret-facts"
                         data-happy-desktop-ui="happy-agent-cluster-secret-facts"
                     >
-                        {secretFacts(secret, props.now, manage).map(([label, fact]) => (
-                            <Box className="happy-agent-cluster-secret-facts__row" key={label}>
-                                <span className="happy-agent-cluster-secret-facts__label">
-                                    {label}
-                                </span>
-                                <span className="happy-agent-cluster-secret-facts__value">
-                                    {fact}
-                                </span>
-                            </Box>
-                        ))}
+                        {secretFacts(secret, props.now, manage, props.agents !== undefined).map(
+                            ([label, fact]) => (
+                                <Box className="happy-agent-cluster-secret-facts__row" key={label}>
+                                    <span className="happy-agent-cluster-secret-facts__label">
+                                        {label}
+                                    </span>
+                                    <span className="happy-agent-cluster-secret-facts__value">
+                                        {fact}
+                                    </span>
+                                </Box>
+                            ),
+                        )}
                     </Box>
                     {secret.type === "totp" && secret.access.use && props.code ? (
                         <HappyAgentClusterSecretCodePanel
                             digits={secret.public.digits}
                             source={props.code}
+                        />
+                    ) : null}
+                    {props.agents ? (
+                        <HappyAgentClusterSecretAgentsPanel
+                            {...(secret.type === "oidc"
+                                ? {
+                                      note: `${t().settingsAccess.secretAgents.oidcNote} ${secret.owner === "me" ? t().settingsAccess.secretAgents.oidcMyRuns : t().settingsAccess.secretAgents.oidcTeamRuns}`,
+                                  }
+                                : {})}
+                            secret={secret}
+                            source={props.agents}
                         />
                     ) : null}
                     {secret.policy ? (
@@ -1789,8 +1953,12 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                                 <span className="happy-agent-cluster-secret-form__hint">
                                     {props.ownerMove.unavailable ??
                                         (props.ownerMove.owner === "team"
-                                            ? words.moveToTeamHint
-                                            : words.moveToMeHint)}
+                                            ? secret.type === "oidc"
+                                                ? words.moveToTeamOidcHint
+                                                : words.moveToTeamHint
+                                            : secret.type === "oidc"
+                                              ? words.moveToMeOidcHint
+                                              : words.moveToMeHint)}
                                 </span>
                             </Box>
                             <Button
@@ -1874,9 +2042,13 @@ function secretFacts(
     now: number | undefined,
     /** A manager edits the rest in the form below. */
     manage: boolean,
+    /** The agents it is given to have a section of their own. */
+    agentsShown: boolean,
 ): readonly (readonly [string, string])[] {
     const words = t().settingsAccess.secretFacts;
-    const facts = allFacts(secret, now);
+    const facts = allFacts(secret, now).filter(
+        ([label]) => !agentsShown || (label !== words.agents && label !== words.notShown),
+    );
     if (!manage) return facts;
     const context = contextFacts();
     const method = secret.type === "git_credential" ? secret.public.method : undefined;
@@ -2010,6 +2182,12 @@ function allFacts(
             if (secret.public.account) facts.push([field.account, secret.public.account]);
             facts.push([words.codes, happyAgentClusterTotpSettingsText(secret.public)]);
             break;
+        case "oidc":
+            facts.push(
+                [field.variable, secret.public.variable],
+                [field.algorithm, secret.oidc.algorithm],
+            );
+            break;
     }
     facts.push(
         [
@@ -2074,6 +2252,8 @@ export interface HappyAgentClusterSecretDeleteDialogProps {
     readonly name: string;
     /** An agent's own secret, which only that agent and its subagents lose. */
     readonly agent?: boolean;
+    /** An OIDC identity, whose last tokens outlive it by minutes. */
+    readonly oidc?: boolean;
     onClose(): void;
     /** Deletes it; rejects with the reason to show. */
     onDelete(): Promise<void>;
@@ -2126,6 +2306,7 @@ export function HappyAgentClusterSecretDeleteDialog(
                 >
                     <p className="happy-agent-cluster-secret-form__hint">
                         {props.agent ? words.deleteAgentBody : words.deleteBody}
+                        {props.oidc ? ` ${words.deleteOidcNote}` : null}
                     </p>
                     {error ? (
                         <Banner tone="danger" title={words.notDeleted}>
@@ -2144,6 +2325,8 @@ export interface HappyAgentClusterSecretMoveDialogProps {
     readonly owner: HappyAgentClusterSecretOwner;
     /** Said first, such as the agent that asked for the move. */
     readonly intro?: string;
+    /** An OIDC identity, which has no values but which outside services trust. */
+    readonly oidc?: boolean;
     onClose(): void;
     /** Moves it; rejects with the server's reason to show. */
     onMove(): Promise<void>;
@@ -2205,7 +2388,13 @@ export function HappyAgentClusterSecretMoveDialog(props: HappyAgentClusterSecret
                     ) : null}
                     <span className="happy-agent-cluster-secret-form__label">{props.name}</span>
                     <p className="happy-agent-cluster-secret-form__hint">
-                        {toTeam ? words.moveToTeamBody : words.makePersonalBody}
+                        {props.oidc
+                            ? toTeam
+                                ? words.moveToTeamOidcBody
+                                : words.makePersonalOidcBody
+                            : toTeam
+                              ? words.moveToTeamBody
+                              : words.makePersonalBody}
                     </p>
                 </Box>
             </Modal>

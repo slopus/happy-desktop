@@ -42,6 +42,9 @@ export default translation<"ja", typeof en>()({
         andMore: plural({ other: "{names}、ほか{count}件" }),
     },
     secretField: {
+        audience: "オーディエンス",
+        subject: "サブジェクト",
+        variable: "変数名",
         name: "名前",
         description: "説明",
         usedBy: "使用先",
@@ -71,6 +74,9 @@ export default translation<"ja", typeof en>()({
         port: "ポート {port}",
     },
     secretType: {
+        oidc: "OIDC ID",
+        oidcDescription:
+            "キーを保存せずに、エージェントを AWS、Google Cloud、Azure、Vault にサインインさせます。使用のたびに、5分間有効な新しいトークンが発行されます。",
         endpoint: "エンドポイント",
         endpointDescription:
             "選択したホストへのエージェントのリクエストに、ネットワークプロキシが追加するヘッダー。エージェントは値を見ることなく API を呼び出せます。",
@@ -103,6 +109,8 @@ export default translation<"ja", typeof en>()({
         totpSettings: "{digits}桁、{period}秒ごと",
     },
     secretErrors: {
+        audienceEmpty: "オーディエンスを入力してください。",
+        audienceInvalid: "空白を含まない英数字と記号を{max}文字以内で入力してください。",
         totpKeyEmpty: "セットアップキーまたはセットアップリンクを貼り付けてください。",
         totpLinkKind:
             "Happy が生成できるのは時間ベースのコードのみです。このリンクは別の種類のものです。",
@@ -133,6 +141,31 @@ export default translation<"ja", typeof en>()({
         serverEmpty: "サーバーを入力してください。",
         usernameEmpty: "ユーザー名を入力してください。",
         operationsEmpty: "操作を1つ以上選択してください。",
+    },
+    secretOidc: {
+        title: "信頼ルール",
+        note: "これらをクラウドの信頼ルールに追加してください。サブジェクトはワイルドカードを使わず、全体を完全一致で照合してください。",
+        noIssuerTitle: "現在、発行元がありません",
+        noIssuerBody:
+            "このサーバーはトークンを発行できないため、エージェントはこの ID を使用できません。サーバーのオーナーに確認してください。",
+        copyIssuer: "発行元をコピー",
+        copySubject: "サブジェクトをコピー",
+        copyAudience: "オーディエンスをコピー",
+    },
+    secretAgents: {
+        oidcNote:
+            "アタッチしたエージェントは、この ID として動作できます。そのサブタスクやヘルパーには渡されません。",
+        oidcTeamRuns: "このシークレットを使える人なら、誰のための実行でも機能します。",
+        oidcMyRuns: "あなたのための実行でのみ機能します。",
+        attach: "エージェントにアタッチ",
+        find: "ボットまたはタスクを検索",
+        noneFound: "アタッチできるボットやタスクはありません",
+        bot: "ボット",
+        task: "タスク",
+        detach: "解除",
+        detachNamed: "{name}を解除",
+        notAttached: "アタッチできませんでした",
+        notDetached: "解除できませんでした",
     },
     secretCode: {
         title: "サインインコード",
@@ -351,12 +384,19 @@ export default translation<"ja", typeof en>()({
         viewOnly: "閲覧のみ",
     },
     secretForm: {
+        audienceHint:
+            "クラウド側が想定するオーディエンスです。Google Cloud と Vault では独自の値を設定します。",
+        oidcVariableHint: "トークンが入る環境変数です。",
+        oidcNoValue: "保存する値はありません。信頼ルールは作成後に表示されます。",
+        algorithmAutomatic: "自動",
+        algorithmHint: "自動は AWS、Google Cloud、Azure、Vault で使えます。",
         ownerHintTeam: "チーム全体で使用できます。エージェントは付与された場合にのみ使用できます。",
         ownerHintMe:
             "あなた専用です。使用できるのはあなたが開始した実行だけで、ほかの人には表示されません。",
         valuesHidden:
             "値は一度だけ送信され、あなたもほかの誰も読み戻すことはできません。この一覧に表示されることもありません。",
         newTitle: select("type", {
+            oidc: "新しい OIDC ID",
             endpoint: "新しいエンドポイント",
             git_credential: "新しい Git 認証情報",
             ssh_key: "新しい SSH 鍵",
@@ -364,6 +404,7 @@ export default translation<"ja", typeof en>()({
             totp: "新しい 2FA コード",
         }),
         namePlaceholder: select("type", {
+            oidc: "AWS デプロイ",
             endpoint: "Stripe API",
             git_credential: "GitLab デプロイトークン",
             ssh_key: "Bastion",
@@ -430,6 +471,13 @@ export default translation<"ja", typeof en>()({
         totpKey: "セットアップキーまたはリンク",
     },
     secretEdit: {
+        moveToTeamOidcHint: "チーム全体と共有します。",
+        moveToMeOidcHint: "あなた専用にします。使用できるのはあなたの実行だけです。",
+        moveToTeamOidcBody:
+            "チームの全員が使用でき、付与済みのエージェントも引き続き使用できます。この ID を信頼しているクラウドは、そのまま信頼し続けます。",
+        makePersonalOidcBody:
+            "あなただけが閲覧でき、あなたが開始した実行だけが使用できます。付与済みのエージェントも引き続き使用できます。この ID を信頼しているクラウドは、そのまま信頼し続けます。",
+        deleteOidcNote: "発行済みのトークンは最長5分間有効です。",
         notSaved: "保存されませんでした",
         changedTitle: "開いた後に変更されました",
         changedBody:

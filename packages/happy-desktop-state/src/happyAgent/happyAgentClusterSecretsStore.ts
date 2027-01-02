@@ -5,6 +5,8 @@ import {
     type ClusterEndpointPublic,
     type ClusterEnvironmentPublic,
     type ClusterGitCredentialPublic,
+    type ClusterOidcIdentity,
+    type ClusterOidcPublic,
     type ClusterSecret,
     type ClusterSecretAccess,
     type ClusterSecretMaterial,
@@ -16,6 +18,7 @@ import {
 } from "happy-desktop-client";
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
+import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import { UserError } from "../types.js";
 import { happyAgentPolicyStatusField, type HappyAgentPolicyStatus } from "./happyAgentPolicies.js";
 import {
@@ -243,7 +246,21 @@ export type HappyAgentClusterSecret = HappyAgentClusterSecretFields &
         | { readonly type: "git_credential"; readonly public: HappyAgentClusterGitCredentialPublic }
         | { readonly type: "environment"; readonly public: ClusterEnvironmentPublic }
         | { readonly type: "totp"; readonly public: HappyAgentClusterTotpPublic }
+        | {
+              readonly type: "oidc";
+              readonly public: ClusterOidcPublic;
+              /** What an outside service is told to trust; its issuer is `null` while the server can issue no tokens. */
+              readonly oidc: ClusterOidcIdentity;
+          }
     );
+
+/** A bot or a task a person may give a secret to. */
+export interface HappyAgentClusterSecretAgentChoice {
+    /** The ID of the bot's or the task's own agent, which a grant names. */
+    readonly agentId: string;
+    readonly name: string;
+    readonly kind: "bot" | "task";
+}
 
 /**
  * One 2FA code as the cluster made it. `expiresAt` and `startedAt` are moved
@@ -330,7 +347,8 @@ export type HappyAgentClusterSecretPublicChange =
           readonly expiresAt?: number;
       }
     | { readonly variables: readonly string[] }
-    | Partial<HappyAgentClusterTotpPublic>;
+    | Partial<HappyAgentClusterTotpPublic>
+    | ClusterOidcPublic;
 
 /**
  * What an edit changes; an omitted field stays as it is. Material replaces the
@@ -353,6 +371,8 @@ export interface HappyAgentClusterSecretsSnapshot {
     readonly secrets: readonly HappyAgentClusterSecret[];
     /** The owners the reader's role may create a secret for; empty when it may create none. */
     readonly owners: readonly HappyAgentClusterSecretOwner[];
+    /** Whether the server keeps OIDC identities; without it the type is not offered. */
+    readonly oidcSupported: boolean;
     /**
      * How far the cluster's clock is ahead of this one, in milliseconds, as of
      * the last read: a secret expires at `expiresAt - serverClockOffset` here.
@@ -364,8 +384,8 @@ export interface HappyAgentClusterSecretsSnapshot {
 export interface HappyAgentClusterSecretsStore {
     get(): HappyAgentClusterSecretsSnapshot;
     subscribe(listener: () => void): () => void;
-    /** Creates one secret and rejects with a displayable refusal. */
-    secretCreate(input: HappyAgentClusterSecretCreateInput): Promise<void>;
+    /** Creates one secret and gives its ID when the cluster names it; rejects with a displayable refusal. */
+    secretCreate(input: HappyAgentClusterSecretCreateInput): Promise<string | undefined>;
     /**
      * Changes one secret at `version`, the one the person's form was opened
      * at. When someone changed it since, the current secret replaces the stale
@@ -393,6 +413,14 @@ export interface HappyAgentClusterSecretsStore {
         owner: HappyAgentClusterSecretOwner,
     ): Promise<void>;
     /**
+     * Gives one secret to an agent, or takes it back. Rejects with the
+     * server's own reason, such as a policy that refuses it.
+     */
+    secretAttach(secretId: string, agentId: string): Promise<void>;
+    secretDetach(secretId: string, agentId: string): Promise<void>;
+    /** The live bots and tasks the reader may see, bots first, read as a picker opens. */
+    agentChoicesRead(): Promise<readonly HappyAgentClusterSecretAgentChoice[]>;
+    /**
      * A 2FA secret's current code, for a reader who may use it. Read only
      * while the code is on screen; the seed never leaves the cluster.
      */
@@ -403,7 +431,15 @@ export interface HappyAgentClusterSecretsStore {
 export interface HappyAgentClusterSecretsStoreDeps {
     readonly client: Pick<
         HappyAgentClient,
-        "createClusterSecret" | "deleteClusterSecret" | "listClusterSecrets" | "updateClusterSecret"
+        | "createClusterSecret"
+        | "deleteClusterSecret"
+        | "getClusterSecret"
+        | "grantClusterSecret"
+        | "listBots"
+        | "listClusterSecrets"
+        | "listTasks"
+        | "revokeClusterSecret"
+        | "updateClusterSecret"
     >;
     /** The cluster's own routes, for the reader's role permissions. */
     readonly request: HappyCloudRequest;
@@ -417,6 +453,7 @@ const EMPTY: HappyAgentClusterSecretsSnapshot = {
     loading: true,
     secrets: [],
     owners: [],
+    oidcSupported: false,
     serverClockOffset: 0,
 };
 /**
@@ -532,13 +569,17 @@ export function happyAgentClusterSecretsStoreCreate(
         }, delay);
     };
 
-    const pagesRead = async (signal: AbortSignal) => {
+    const pagesRead = async (signal: AbortSignal, oidc: boolean) => {
         const secrets: HappyAgentClusterSecret[] = [];
         let cursor: string | undefined;
         let serverClockOffset: number | undefined;
         do {
             const page = await deps.client.listClusterSecrets(
-                { limit: PAGE_SIZE, ...(cursor === undefined ? {} : { cursor }) },
+                {
+                    limit: PAGE_SIZE,
+                    ...(oidc ? { include: "oidc" as const } : {}),
+                    ...(cursor === undefined ? {} : { cursor }),
+                },
                 { signal },
             );
             // The first page's clock is the one the whole list was read at.
@@ -547,7 +588,12 @@ export function happyAgentClusterSecretsStoreCreate(
                 serverClockOffset = serverTime - now();
             // A 2FA secret is listed too, though the protocol package's page type has none.
             const listed: readonly HappyAgentClusterSecretWire[] = page.secrets;
-            secrets.push(...listed.map(happyAgentClusterSecretProject));
+            // A newer server may list a type this window cannot draw; the rest still show.
+            secrets.push(
+                ...listed
+                    .filter((secret) => Object.hasOwn(SECRET_TYPES, secret.type))
+                    .map(happyAgentClusterSecretProject),
+            );
             const next = page.nextCursor ?? undefined;
             if (next !== undefined && next === cursor)
                 throw new Error("Happy Cloud returned a repeating secrets cursor.");
@@ -557,12 +603,14 @@ export function happyAgentClusterSecretsStoreCreate(
     };
 
     const readAll = async (signal: AbortSignal) => {
+        const oidcSupported = happyAgentHealthCapability(deps.sync?.health(), "oidcSecrets");
         const [permissions, { secrets, serverClockOffset }] = await Promise.all([
             deps.request("GET", "v0/permissions"),
-            pagesRead(signal),
+            pagesRead(signal, oidcSupported),
         ]);
         return {
             secrets,
+            oidcSupported,
             serverClockOffset,
             owners: happyAgentClusterSecretOwnersRead(permissions),
         };
@@ -581,7 +629,7 @@ export function happyAgentClusterSecretsStoreCreate(
         const startedAt = writes;
         void readAll(controller.signal)
             .then(
-                ({ secrets, owners, serverClockOffset }) => {
+                ({ secrets, owners, oidcSupported, serverClockOffset }) => {
                     if (disposed || reading !== controller) return;
                     // A change settled while this read was out, so it may predate it.
                     if (writes !== startedAt) {
@@ -594,6 +642,7 @@ export function happyAgentClusterSecretsStoreCreate(
                             loading: false,
                             secrets: referencesPreserve(current.secrets, secrets),
                             owners: referencesPreserve(current.owners, owners),
+                            oidcSupported,
                             serverClockOffset,
                         },
                         true,
@@ -720,6 +769,34 @@ export function happyAgentClusterSecretsStoreCreate(
         }
     };
 
+    /**
+     * Shows who has a secret as soon as a grant changed it. The list is read
+     * after every change anyway, so a failure here only leaves that to it.
+     */
+    const reachRead = async (secretId: string, signal: AbortSignal): Promise<void> => {
+        try {
+            const answer = await deps.client.getClusterSecret(secretId, { signal });
+            const secret = happyAgentClusterSecretRead(answer.secret);
+            if (secret && !disposed) secretAdopt(happyAgentClusterSecretProject(secret));
+        } catch {
+            // The change itself was made.
+        }
+    };
+
+    const grantChange = (secretId: string, agentId: string, kind: "grant" | "revoke") =>
+        mutate(async (signal) => {
+            const target = { type: "agent" as const, id: agentId };
+            const request = { mutationId: globalThis.crypto.randomUUID() };
+            try {
+                if (kind === "grant")
+                    await deps.client.grantClusterSecret(secretId, target, request, { signal });
+                else await deps.client.revokeClusterSecret(secretId, target, request, { signal });
+            } catch (error) {
+                throw happyAgentUserError(error);
+            }
+            await reachRead(secretId, signal);
+        });
+
     return {
         get: () => store.getState(),
         subscribe(listener) {
@@ -757,7 +834,7 @@ export function happyAgentClusterSecretsStoreCreate(
                         (answer as { readonly secret?: unknown } | undefined)?.secret,
                     );
                     if (secret && !disposed) secretAdopt(happyAgentClusterSecretProject(secret));
-                    return;
+                    return secret?.id;
                 }
                 try {
                     const response = await deps.client.createClusterSecret(
@@ -765,10 +842,42 @@ export function happyAgentClusterSecretsStoreCreate(
                         { signal },
                     );
                     if (!disposed) secretAdopt(happyAgentClusterSecretProject(response.secret));
+                    return response.secret.id;
                 } catch (error) {
                     throw happyAgentUserError(error);
                 }
             }),
+        secretAttach: (secretId, agentId) => grantChange(secretId, agentId, "grant"),
+        secretDetach: (secretId, agentId) => grantChange(secretId, agentId, "revoke"),
+        async agentChoicesRead() {
+            if (disposed) throw new UserError(t().desktop.secrets.storeUnavailable);
+            try {
+                const [{ bots }, { tasks }] = await Promise.all([
+                    deps.client.listBots(),
+                    deps.client.listTasks({ scope: "all" }),
+                ]);
+                return [
+                    ...bots
+                        .filter((bot) => bot.archivedAt === null)
+                        .map((bot) => ({
+                            agentId: bot.agent.id,
+                            name: bot.name,
+                            kind: "bot" as const,
+                        })),
+                    // The server lists tasks oldest first; the newest are likelier wanted.
+                    ...tasks
+                        .filter((task) => task.archivedAt === null && !task.archivingAt)
+                        .reverse()
+                        .map((task) => ({
+                            agentId: task.agent.id,
+                            name: task.name,
+                            kind: "task" as const,
+                        })),
+                ];
+            } catch (error) {
+                throw happyAgentUserError(error);
+            }
+        },
         secretUpdate: (secretId, version, input) =>
             mutate(async (signal) => {
                 const totp =
@@ -887,6 +996,16 @@ type ClusterTotpSecret = Omit<
 
 /** One secret as the cluster sends it, of a type the protocol package knows or a 2FA secret. */
 export type HappyAgentClusterSecretWire = ClusterSecret | ClusterTotpSecret;
+
+/** Every type this window can draw; the type checker keeps it complete. */
+const SECRET_TYPES: Readonly<Record<HappyAgentClusterSecretWire["type"], true>> = {
+    endpoint: true,
+    ssh_key: true,
+    git_credential: true,
+    environment: true,
+    totp: true,
+    oidc: true,
+};
 
 /**
  * One secret off the wire, or `undefined` when it is not one. The protocol
@@ -1009,6 +1128,19 @@ export function happyAgentClusterSecretProject(
             };
         case "environment":
             return { ...fields, type: secret.type, public: secret.public };
+        case "oidc":
+            return {
+                ...fields,
+                type: secret.type,
+                public: secret.public,
+                oidc: {
+                    issuer: secret.oidc.issuer,
+                    subject: secret.oidc.subject,
+                    audience: secret.oidc.audience,
+                    algorithm: secret.oidc.algorithm,
+                    tokenSeconds: secret.oidc.tokenSeconds,
+                },
+            };
         case "totp": {
             const totp = totpPublicRead(secret.public);
             if (totp === undefined) throw new Error("Happy Cloud sent an unreadable 2FA secret.");
@@ -1125,6 +1257,7 @@ const UNAVAILABLE: HappyAgentClusterSecretsSnapshot = {
     loading: false,
     secrets: [],
     owners: [],
+    oidcSupported: false,
     serverClockOffset: 0,
 };
 
@@ -1136,6 +1269,9 @@ export const happyAgentClusterSecretsStoreNoop: HappyAgentClusterSecretsStore = 
     secretUpdate: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
     secretDelete: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
     secretOwnerChange: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
+    secretAttach: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
+    secretDetach: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
+    agentChoicesRead: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
     secretCodeRead: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
     [Symbol.dispose]: () => undefined,
 };

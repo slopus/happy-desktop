@@ -230,5 +230,5 @@ it("lists every agent a secret is given to in its details", async () => {
     expect(facts.get("Visible to")).toBe("Everyone in the cluster, by each role’s rule");
     expect(facts.get("Agents")).toBe("Chief of Staff, Helper, Billing agent, Agent f7k3x9q2");
     expect(facts.has("Workspaces")).toBe(false);
-    expect(facts.get("Not shown")).toBe("1 grant in Surfaces you can’t see");
+    expect(facts.get("Not shown")).toBe("1 grant in places you can’t see");
 });

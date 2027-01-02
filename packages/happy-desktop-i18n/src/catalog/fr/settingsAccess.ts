@@ -70,6 +70,9 @@ export default translation<"fr", typeof en>()({
         }),
     },
     secretField: {
+        audience: "Audience",
+        subject: "Sujet (subject)",
+        variable: "Nom de variable",
         name: "Nom",
         description: "Description",
         usedBy: "Utilisé par",
@@ -99,6 +102,9 @@ export default translation<"fr", typeof en>()({
         port: "port {port}",
     },
     secretType: {
+        oidc: "Identité OIDC",
+        oidcDescription:
+            "Connecte les agents à AWS, Google Cloud, Azure ou Vault sans clé enregistrée. Chaque utilisation reçoit un nouveau jeton valable 5 minutes.",
         endpoint: "Point de terminaison",
         endpointDescription:
             "Des en-têtes que le proxy réseau ajoute aux requêtes des agents vers les hôtes choisis. Les agents appellent l’API sans voir la valeur.",
@@ -136,6 +142,8 @@ export default translation<"fr", typeof en>()({
         totpSettings: "{digits} chiffres, toutes les {period} secondes",
     },
     secretErrors: {
+        audienceEmpty: "Saisissez une audience.",
+        audienceInvalid: "Utilisez jusqu’à {max} lettres, chiffres et symboles, sans espaces.",
         totpKeyEmpty: "Collez la clé ou le lien de configuration.",
         totpLinkKind:
             "Happy ne génère que des codes basés sur le temps. Ce lien est d’un autre type.",
@@ -166,6 +174,32 @@ export default translation<"fr", typeof en>()({
         serverEmpty: "Saisissez le serveur.",
         usernameEmpty: "Saisissez le nom d’utilisateur.",
         operationsEmpty: "Choisissez au moins une opération.",
+    },
+    secretOidc: {
+        title: "Règle de confiance",
+        note: "Ajoutez ces valeurs à la règle de confiance de votre cloud. Comparez le sujet entier et exact, sans caractères génériques.",
+        noIssuerTitle: "Aucun émetteur pour le moment",
+        noIssuerBody:
+            "Ce serveur ne peut pas émettre de jetons, donc les agents ne peuvent pas utiliser cette identité. Adressez-vous à un propriétaire du serveur.",
+        copyIssuer: "Copier l’émetteur",
+        copySubject: "Copier le sujet",
+        copyAudience: "Copier l’audience",
+    },
+    secretAgents: {
+        oidcNote:
+            "Un agent auquel vous la rattachez peut agir sous cette identité. Ses sous-tâches et assistants ne la reçoivent pas.",
+        oidcTeamRuns:
+            "Elle fonctionne quand l’agent travaille pour toute personne autorisée à utiliser ce secret.",
+        oidcMyRuns: "Elle ne fonctionne que quand l’agent travaille pour vous.",
+        attach: "Rattacher à un agent",
+        find: "Rechercher un bot ou une tâche",
+        noneFound: "Aucun bot ni aucune tâche à rattacher",
+        bot: "Bot",
+        task: "Tâche",
+        detach: "Détacher",
+        detachNamed: "Détacher {name}",
+        notAttached: "Non rattachée",
+        notDetached: "Non détachée",
     },
     secretCode: {
         title: "Code de connexion",
@@ -391,12 +425,20 @@ export default translation<"fr", typeof en>()({
         viewOnly: "Lecture seule",
     },
     secretForm: {
+        audienceHint:
+            "L’audience attendue par votre cloud. Google Cloud et Vault définissent la leur.",
+        oidcVariableHint: "La variable d’environnement qui contient le jeton.",
+        oidcNoValue:
+            "Il n’y a aucune valeur à enregistrer. La règle de confiance s’affiche après la création.",
+        algorithmAutomatic: "Automatique",
+        algorithmHint: "Automatique fonctionne avec AWS, Google Cloud, Azure et Vault.",
         ownerHintTeam: "Toute l’équipe peut l’utiliser. Un agent ne l’obtient que par attribution.",
         ownerHintMe:
             "Rien qu’à vous. Seules les exécutions que vous lancez peuvent l’utiliser, et personne d’autre ne le voit.",
         valuesHidden:
             "Les valeurs sont envoyées une seule fois et ne peuvent être relues, ni par vous ni par personne. Elles n’apparaissent jamais dans cette liste.",
         newTitle: select("type", {
+            oidc: "Nouvelle identité OIDC",
             endpoint: "Nouveau point de terminaison",
             git_credential: "Nouveaux identifiants Git",
             ssh_key: "Nouvelle clé SSH",
@@ -404,6 +446,7 @@ export default translation<"fr", typeof en>()({
             totp: "Nouveau code 2FA",
         }),
         namePlaceholder: select("type", {
+            oidc: "Déploiement AWS",
             endpoint: "API Stripe",
             git_credential: "Jeton de déploiement GitLab",
             ssh_key: "Bastion",
@@ -471,6 +514,13 @@ export default translation<"fr", typeof en>()({
         totpKey: "Clé ou lien de configuration",
     },
     secretEdit: {
+        moveToTeamOidcHint: "Partagez-la avec toute l’équipe.",
+        moveToMeOidcHint: "Gardez-la rien que pour vous. Seules vos exécutions peuvent l’utiliser.",
+        moveToTeamOidcBody:
+            "Tout le monde dans l’équipe peut l’utiliser, et les agents à qui elle a été attribuée la conservent. Les clouds qui lui font confiance continuent de le faire.",
+        makePersonalOidcBody:
+            "Elle n’est visible que par vous, et seules les exécutions que vous lancez peuvent l’utiliser. Les agents à qui elle a été attribuée la conservent. Les clouds qui lui font confiance continuent de le faire.",
+        deleteOidcNote: "Les jetons déjà émis restent valables jusqu’à 5 minutes.",
         notSaved: "Non enregistré",
         changedTitle: "Modifié depuis son ouverture",
         changedBody:

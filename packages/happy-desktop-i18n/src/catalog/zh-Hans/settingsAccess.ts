@@ -42,6 +42,9 @@ export default translation<"zh-Hans", typeof en>()({
         andMore: plural({ other: "{names}等 {count} 项" }),
     },
     secretField: {
+        audience: "受众",
+        subject: "主体",
+        variable: "变量名称",
         name: "名称",
         description: "描述",
         usedBy: "使用方",
@@ -71,6 +74,9 @@ export default translation<"zh-Hans", typeof en>()({
         port: "端口 {port}",
     },
     secretType: {
+        oidc: "OIDC 身份",
+        oidcDescription:
+            "无需存储密钥，即可让智能体登录 AWS、Google Cloud、Azure 或 Vault。每次使用都会获得一个有效期 5 分钟的新令牌。",
         endpoint: "端点",
         endpointDescription:
             "网络代理在智能体向你所选主机发出的请求中添加的标头。智能体调用 API 时看不到其值。",
@@ -103,6 +109,8 @@ export default translation<"zh-Hans", typeof en>()({
         totpSettings: "{digits} 位，每 {period} 秒",
     },
     secretErrors: {
+        audienceEmpty: "请输入受众。",
+        audienceInvalid: "请使用最多 {max} 个字母、数字和符号，不含空格。",
         totpKeyEmpty: "请粘贴设置密钥或设置链接。",
         totpLinkKind: "Happy 仅生成基于时间的验证码。此链接属于其他类型。",
         totpLinkUnreadable: "无法读取此链接。请从网站重新复制。",
@@ -130,6 +138,29 @@ export default translation<"zh-Hans", typeof en>()({
         serverEmpty: "请输入服务器。",
         usernameEmpty: "请输入用户名。",
         operationsEmpty: "请至少选择一项操作。",
+    },
+    secretOidc: {
+        title: "信任规则",
+        note: "将这些值添加到云服务的信任规则中。请完整且精确地匹配整个主体，不要使用通配符。",
+        noIssuerTitle: "当前没有签发方",
+        noIssuerBody: "此服务器无法签发令牌，因此智能体无法使用此身份。请联系服务器所有者。",
+        copyIssuer: "复制签发方",
+        copySubject: "复制主体",
+        copyAudience: "复制受众",
+    },
+    secretAgents: {
+        oidcNote: "你关联的智能体可以用此身份行事。它的子任务和助手不会获得此身份。",
+        oidcTeamRuns: "智能体为任何可使用此密钥的人运行时均有效。",
+        oidcMyRuns: "仅在智能体为你运行时有效。",
+        attach: "关联到智能体",
+        find: "查找机器人或任务",
+        noneFound: "没有可关联的机器人或任务",
+        bot: "机器人",
+        task: "任务",
+        detach: "取消关联",
+        detachNamed: "取消关联 {name}",
+        notAttached: "未关联",
+        notDetached: "未取消关联",
     },
     secretCode: {
         title: "登录验证码",
@@ -334,10 +365,16 @@ export default translation<"zh-Hans", typeof en>()({
         viewOnly: "仅查看",
     },
     secretForm: {
+        audienceHint: "你的云服务所要求的受众。Google Cloud 和 Vault 使用各自设定的值。",
+        oidcVariableHint: "存放令牌的环境变量。",
+        oidcNoValue: "无需存储任何值。创建后会显示信任规则。",
+        algorithmAutomatic: "自动",
+        algorithmHint: "自动适用于 AWS、Google Cloud、Azure 和 Vault。",
         ownerHintTeam: "整个团队都可以使用。智能体只能通过授权获得。",
         ownerHintMe: "仅限你本人。只有你启动的运行可以使用，其他人看不到。",
         valuesHidden: "值只发送一次，你和其他任何人都无法回读，也永远不会显示在此列表中。",
         newTitle: select("type", {
+            oidc: "新建 OIDC 身份",
             endpoint: "新建端点",
             git_credential: "新建 Git 凭据",
             ssh_key: "新建 SSH 密钥",
@@ -345,6 +382,7 @@ export default translation<"zh-Hans", typeof en>()({
             totp: "新建 2FA 验证码",
         }),
         namePlaceholder: select("type", {
+            oidc: "AWS 部署",
             endpoint: "Stripe API",
             git_credential: "GitLab 部署令牌",
             ssh_key: "Bastion",
@@ -406,6 +444,13 @@ export default translation<"zh-Hans", typeof en>()({
         totpKey: "设置密钥或链接",
     },
     secretEdit: {
+        moveToTeamOidcHint: "与整个团队共享。",
+        moveToMeOidcHint: "设为仅你可用。只有你的运行可以使用。",
+        moveToTeamOidcBody:
+            "团队中的所有人都可以使用，已获授予的智能体仍会保留。信任它的云服务会继续信任它。",
+        makePersonalOidcBody:
+            "只有你能看到，只有你启动的运行可以使用。已获授予的智能体仍会保留。信任它的云服务会继续信任它。",
+        deleteOidcNote: "已签发的令牌最多还能使用 5 分钟。",
         notSaved: "未保存",
         changedTitle: "打开后已被更改",
         changedBody: "有人更改了此机密。保存时会先向你显示其更改。",

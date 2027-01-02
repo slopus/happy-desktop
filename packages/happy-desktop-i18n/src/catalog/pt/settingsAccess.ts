@@ -58,6 +58,9 @@ export default translation<"pt", typeof en>()({
         }),
     },
     secretField: {
+        audience: "Audiência",
+        subject: "Sujeito (subject)",
+        variable: "Nome da variável",
         name: "Nome",
         description: "Descrição",
         usedBy: "Usado por",
@@ -87,6 +90,9 @@ export default translation<"pt", typeof en>()({
         port: "porta {port}",
     },
     secretType: {
+        oidc: "Identidade OIDC",
+        oidcDescription:
+            "Conecta os agentes à AWS, ao Google Cloud, ao Azure ou ao Vault sem chave armazenada. Cada uso recebe um novo token que dura 5 minutos.",
         endpoint: "Endpoint",
         endpointDescription:
             "Cabeçalhos que o proxy de rede adiciona às solicitações dos agentes para os hosts que você escolher. Os agentes chamam a API sem ver o valor.",
@@ -124,6 +130,8 @@ export default translation<"pt", typeof en>()({
         totpSettings: "{digits} dígitos, a cada {period} segundos",
     },
     secretErrors: {
+        audienceEmpty: "Digite uma audiência.",
+        audienceInvalid: "Use até {max} letras, números e símbolos, sem espaços.",
         totpKeyEmpty: "Cole a chave ou o link de configuração.",
         totpLinkKind: "O Happy só gera códigos baseados em tempo. Este link é de outro tipo.",
         totpLinkUnreadable: "Não é possível ler este link. Copie-o de novo do site.",
@@ -153,6 +161,32 @@ export default translation<"pt", typeof en>()({
         serverEmpty: "Digite o servidor.",
         usernameEmpty: "Digite o nome de usuário.",
         operationsEmpty: "Escolha pelo menos uma operação.",
+    },
+    secretOidc: {
+        title: "Regra de confiança",
+        note: "Adicione estes valores à regra de confiança da sua nuvem. Compare o sujeito inteiro e exato, sem curingas.",
+        noIssuerTitle: "Sem emissor no momento",
+        noIssuerBody:
+            "Este servidor não pode emitir tokens, então os agentes não podem usar esta identidade. Fale com quem é responsável pelo servidor.",
+        copyIssuer: "Copiar emissor",
+        copySubject: "Copiar sujeito",
+        copyAudience: "Copiar audiência",
+    },
+    secretAgents: {
+        oidcNote:
+            "Um agente ao qual você a anexar pode agir com esta identidade. As subtarefas e os ajudantes dele não a recebem.",
+        oidcTeamRuns:
+            "Funciona quando o agente trabalha para qualquer pessoa que possa usar este segredo.",
+        oidcMyRuns: "Funciona apenas quando o agente trabalha para você.",
+        attach: "Anexar a um agente",
+        find: "Buscar um bot ou uma tarefa",
+        noneFound: "Nenhum bot ou tarefa para anexar",
+        bot: "Bot",
+        task: "Tarefa",
+        detach: "Desanexar",
+        detachNamed: "Desanexar {name}",
+        notAttached: "Não anexada",
+        notDetached: "Não desanexada",
     },
     secretCode: {
         title: "Código de login",
@@ -376,6 +410,12 @@ export default translation<"pt", typeof en>()({
         viewOnly: "Somente visualização",
     },
     secretForm: {
+        audienceHint:
+            "A audiência que sua nuvem espera. O Google Cloud e o Vault definem a própria.",
+        oidcVariableHint: "A variável de ambiente que guarda o token.",
+        oidcNoValue: "Não há valor para armazenar. A regra de confiança aparece depois da criação.",
+        algorithmAutomatic: "Automático",
+        algorithmHint: "Automático funciona com AWS, Google Cloud, Azure e Vault.",
         ownerHintTeam:
             "A equipe inteira pode usá-lo. Os agentes só o recebem por meio de uma concessão.",
         ownerHintMe:
@@ -383,6 +423,7 @@ export default translation<"pt", typeof en>()({
         valuesHidden:
             "Os valores são enviados uma vez e não podem ser lidos de volta, nem por você nem por ninguém. Eles nunca aparecem nesta lista.",
         newTitle: select("type", {
+            oidc: "Nova identidade OIDC",
             endpoint: "Novo endpoint",
             git_credential: "Nova credencial git",
             ssh_key: "Nova chave SSH",
@@ -390,6 +431,7 @@ export default translation<"pt", typeof en>()({
             totp: "Novo código 2FA",
         }),
         namePlaceholder: select("type", {
+            oidc: "Deploy na AWS",
             endpoint: "Stripe API",
             git_credential: "Token de deploy do GitLab",
             ssh_key: "Bastion",
@@ -457,6 +499,13 @@ export default translation<"pt", typeof en>()({
         totpKey: "Chave ou link de configuração",
     },
     secretEdit: {
+        moveToTeamOidcHint: "Compartilhe com a equipe inteira.",
+        moveToMeOidcHint: "Torne-a só sua. Só as suas execuções podem usá-la.",
+        moveToTeamOidcBody:
+            "Todas as pessoas da equipe podem usá-la, e os agentes a quem ela foi dada a mantêm. As nuvens que confiam nela continuam confiando.",
+        makePersonalOidcBody:
+            "Só você pode vê-la, e só as execuções que você inicia podem usá-la. Os agentes a quem ela foi dada a mantêm. As nuvens que confiam nela continuam confiando.",
+        deleteOidcNote: "Os tokens já emitidos funcionam por até 5 minutos.",
         notSaved: "Não salvo",
         changedTitle: "Alterado desde que você abriu",
         changedBody: "Alguém alterou este segredo. Ao salvar, você vê essa alteração primeiro.",

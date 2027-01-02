@@ -41,6 +41,9 @@ export default source({
         andMore: plural({ one: "{names} and {count} more", other: "{names} and {count} more" }),
     },
     secretField: {
+        audience: "Audience",
+        subject: "Subject",
+        variable: "Variable name",
         name: "Name",
         description: "Description",
         usedBy: "Used by",
@@ -70,6 +73,9 @@ export default source({
         port: "port {port}",
     },
     secretType: {
+        oidc: "OIDC identity",
+        oidcDescription:
+            "Signs agents in to AWS, Google Cloud, Azure or Vault with no stored key. Each use gets a new token that lasts 5 minutes.",
         endpoint: "Endpoint",
         endpointDescription:
             "Headers the network proxy adds to agents’ requests to the hosts you choose. Agents call the API without seeing the value.",
@@ -102,6 +108,8 @@ export default source({
         totpSettings: "{digits} digits, every {period} seconds",
     },
     secretErrors: {
+        audienceEmpty: "Enter an audience.",
+        audienceInvalid: "Use up to {max} letters, digits and symbols, without spaces.",
         totpKeyEmpty: "Paste the setup key or the setup link.",
         totpLinkKind: "Happy makes time-based codes only. This link is for another kind.",
         totpLinkUnreadable: "This link can’t be read. Copy it again from the site.",
@@ -130,6 +138,31 @@ export default source({
         serverEmpty: "Enter the server.",
         usernameEmpty: "Enter the username.",
         operationsEmpty: "Choose at least one operation.",
+    },
+    secretOidc: {
+        title: "Trust rule",
+        note: "Add these to your cloud’s trust rule. Match the whole subject exactly, without wildcards.",
+        noIssuerTitle: "No issuer right now",
+        noIssuerBody:
+            "This server can’t issue tokens, so agents can’t use this identity. Ask a server owner.",
+        copyIssuer: "Copy issuer",
+        copySubject: "Copy subject",
+        copyAudience: "Copy audience",
+    },
+    secretAgents: {
+        oidcNote:
+            "An agent you attach can act as this identity. Its subtasks and helpers don’t get it.",
+        oidcTeamRuns: "It works when the agent runs for anyone who may use this secret.",
+        oidcMyRuns: "It works only when the agent runs for you.",
+        attach: "Attach to agent",
+        find: "Find a bot or task",
+        noneFound: "No bots or tasks to attach",
+        bot: "Bot",
+        task: "Task",
+        detach: "Detach",
+        detachNamed: "Detach {name}",
+        notAttached: "Not attached",
+        notDetached: "Not detached",
     },
     secretCode: {
         title: "Sign-in code",
@@ -343,11 +376,17 @@ export default source({
         viewOnly: "View only",
     },
     secretForm: {
+        audienceHint: "The audience your cloud expects. Google Cloud and Vault set their own.",
+        oidcVariableHint: "The environment variable that holds the token.",
+        oidcNoValue: "There is no value to store. You get the trust rule after creating it.",
+        algorithmAutomatic: "Automatic",
+        algorithmHint: "Automatic works with AWS, Google Cloud, Azure and Vault.",
         ownerHintTeam: "The whole team can use it. Agents get it only through a grant.",
         ownerHintMe: "Yours alone. Only runs you start can use it, and nobody else sees it.",
         valuesHidden:
             "Values are sent once and can’t be read back, by you or anyone else. They never appear in this list.",
         newTitle: select("type", {
+            oidc: "New OIDC identity",
             endpoint: "New endpoint",
             git_credential: "New git credential",
             ssh_key: "New SSH key",
@@ -355,6 +394,7 @@ export default source({
             totp: "New 2FA code",
         }),
         namePlaceholder: select("type", {
+            oidc: "AWS deploy",
             endpoint: "Stripe API",
             git_credential: "GitLab deploy token",
             ssh_key: "Bastion",
@@ -418,6 +458,13 @@ export default source({
         totpKey: "Setup key or link",
     },
     secretEdit: {
+        moveToTeamOidcHint: "Share it with the whole team.",
+        moveToMeOidcHint: "Make it yours alone. Only your runs can use it.",
+        moveToTeamOidcBody:
+            "Everyone on the team can use it, and agents it was given to keep it. Clouds that trust it keep trusting it.",
+        makePersonalOidcBody:
+            "Only you can see it, and only runs you start can use it. Agents it was given to keep it. Clouds that trust it keep trusting it.",
+        deleteOidcNote: "Tokens already issued work for up to 5 minutes.",
         notSaved: "Not saved",
         changedTitle: "Changed since you opened it",
         changedBody: "Someone changed this secret. Saving shows you their change first.",

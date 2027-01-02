@@ -1,5 +1,5 @@
 import { t } from "happy-desktop-i18n";
-import { useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
@@ -14,6 +14,7 @@ import {
     HappyAgentClusterSecretMoveDialog,
     type HappyAgentClusterSecretOwnerMove,
 } from "./HappyAgentClusterSecretDialogs";
+import type { HappyAgentClusterSecretAgentChoice } from "./HappyAgentClusterSecretAgentsPanel";
 import type { HappyAgentClusterSecretCode } from "./HappyAgentClusterSecretCodePanel";
 import {
     happyAgentClusterSecretExpirySoon,
@@ -99,12 +100,15 @@ export interface HappyAgentClusterSecretSettingsProps {
     readonly secrets: readonly HappyAgentClusterSecretRow[];
     /** The owners the reader's role may create a secret for; empty hides creating. */
     readonly owners: readonly HappyAgentClusterSecretOwner[];
+    /** Whether the server keeps OIDC identities; the type is not offered without it. */
+    readonly oidc?: boolean;
     /** What expiry countdowns read; one clock ticks every row, and only while one expires. */
     readonly clock: HappyAgentClusterSecretClock;
     readonly initialDialog?: HappyAgentClusterSecretDialog;
     /** Told when a dialog closes, so a page that opened one by its address can leave it. */
     onDialogClose?(): void;
-    onSecretCreate(input: HappyAgentClusterSecretCreateInput): Promise<void>;
+    /** Creates it, and gives its ID when known: an identity's details open on it, for its trust rule. */
+    onSecretCreate(input: HappyAgentClusterSecretCreateInput): Promise<string | undefined | void>;
     onSecretUpdate(
         secretId: string,
         version: string,
@@ -117,6 +121,16 @@ export interface HappyAgentClusterSecretSettingsProps {
         version: string,
         owner: HappyAgentClusterSecretOwner,
     ): Promise<void>;
+    /**
+     * Gives a secret to an agent and takes it back; each rejects with the
+     * server's reason. Without them, nothing offers it.
+     */
+    readonly agents?: {
+        /** The bots and tasks the reader may see. */
+        choicesRead(): Promise<readonly HappyAgentClusterSecretAgentChoice[]>;
+        attach(secretId: string, agentId: string): Promise<void>;
+        detach(secretId: string, agentId: string): Promise<void>;
+    };
     /** A 2FA secret's current code, on the reader's clock; without it no code is offered. */
     onSecretCodeRead?(secretId: string): Promise<HappyAgentClusterSecretCode>;
 }
@@ -142,7 +156,15 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
             secrets: props.secrets.filter((secret) => secret.scope === group.scope),
         }))
         .filter((group) => group.secrets.length > 0);
+    /* The identity just created, whose details take the form's place. */
+    const created = useRef<string>(undefined);
     const close = () => {
+        const secretId = created.current;
+        created.current = undefined;
+        if (secretId !== undefined) {
+            setDialog({ kind: "edit", secretId });
+            return;
+        }
         setDialog(undefined);
         props.onDialogClose?.();
     };
@@ -231,7 +253,11 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
                     {...(dialog.attempted ? { initialAttempted: true } : {})}
                     {...(dialog.valuesShown ? { initialValuesShown: true } : {})}
                     onClose={close}
-                    onSubmit={props.onSecretCreate}
+                    onSubmit={async (input) => {
+                        const secretId = await props.onSecretCreate(input);
+                        if (input.type === "oidc" && secretId) created.current = secretId;
+                    }}
+                    {...(props.oidc ? { oidc: true } : {})}
                     owners={props.owners}
                     {...(props.unavailable ? { unavailable: props.unavailable } : {})}
                 />
@@ -257,6 +283,22 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
                               },
                           }
                         : {})}
+                    {
+                        /* Only identities are given to agents by hand for now; the panel takes any type. */
+                        ...(props.agents && opened.type === "oidc" && opened.scope === "global"
+                            ? {
+                                  agents: {
+                                      choicesRead: props.agents.choicesRead,
+                                      attach: (agentId: string) =>
+                                          props.agents?.attach(opened.id, agentId) ??
+                                          Promise.resolve(),
+                                      detach: (agentId: string) =>
+                                          props.agents?.detach(opened.id, agentId) ??
+                                          Promise.resolve(),
+                                  },
+                              }
+                            : {})
+                    }
                     {...(props.onSecretOwnerChange && move
                         ? {
                               ownerMove: move,
@@ -271,6 +313,7 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
                 <HappyAgentClusterSecretDeleteDialog
                     agent={opened.scope === "agent"}
                     name={opened.name}
+                    {...(opened.type === "oidc" ? { oidc: true } : {})}
                     onClose={() => setDialog({ kind: "edit", secretId: opened.id })}
                     onDelete={() => props.onSecretDelete(opened.id, open.version)}
                 />
@@ -278,6 +321,7 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
             {open?.kind === "move" && opened && move && props.onSecretOwnerChange ? (
                 <HappyAgentClusterSecretMoveDialog
                     name={opened.name}
+                    {...(opened.type === "oidc" ? { oidc: true } : {})}
                     onClose={() => setDialog({ kind: "edit", secretId: opened.id })}
                     onMove={() =>
                         props.onSecretOwnerChange?.(opened.id, open.version, move.owner) ??
@@ -456,4 +500,5 @@ const TYPE_TONE = {
     ssh_key: "gray",
     environment: "green",
     totp: "indigo",
+    oidc: "teal",
 } as const;

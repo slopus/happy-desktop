@@ -40,6 +40,11 @@ export function AppClusterSecretSettings(props: {
                 ? {}
                 : { initialDialog: { kind: "edit", secretId: openSecretId } })}
             {...(props.onSecretClose ? { onDialogClose: props.onSecretClose } : {})}
+            agents={{
+                choicesRead: () => store.agentChoicesRead(),
+                attach: (secretId, agentId) => store.secretAttach(secretId, agentId),
+                detach: (secretId, agentId) => store.secretDetach(secretId, agentId),
+            }}
             clock={props.clock ?? CLOCK_STOPPED}
             loading={snapshot.loading}
             {...(snapshot.error ? { error: snapshot.error.message } : {})}
@@ -53,6 +58,7 @@ export function AppClusterSecretSettings(props: {
             onSecretUpdate={(secretId, version, input) =>
                 store.secretUpdate(secretId, version, input)
             }
+            oidc={snapshot.oidcSupported}
             owners={snapshot.owners}
             secrets={snapshot.secrets.map((secret) =>
                 clusterSecretRow(secret, snapshot.serverClockOffset, props.policies),

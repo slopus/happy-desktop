@@ -85,7 +85,8 @@ export type HappyAgentHealthCapabilityName =
     | "vaultsApi"
     | "vaultLinks"
     | "questMissions"
-    | "questGrants";
+    | "questGrants"
+    | "oidcSecrets";
 
 /** Whether this daemon said it can; a daemon that has not said, or has not answered yet, cannot. */
 export function happyAgentHealthCapability(

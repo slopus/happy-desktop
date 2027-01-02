@@ -92,6 +92,9 @@ export default translation<"ru", typeof en>()({
         }),
     },
     secretField: {
+        audience: "Аудитория",
+        subject: "Субъект (subject)",
+        variable: "Имя переменной",
         name: "Название",
         description: "Описание",
         usedBy: "Где используется",
@@ -121,6 +124,9 @@ export default translation<"ru", typeof en>()({
         port: "порт {port}",
     },
     secretType: {
+        oidc: "OIDC-идентичность",
+        oidcDescription:
+            "Даёт агентам вход в AWS, Google Cloud, Azure или Vault без сохранённого ключа. При каждом использовании выдаётся новый токен на 5 минут.",
         endpoint: "Эндпоинт",
         endpointDescription:
             "Заголовки, которые сетевой прокси добавляет к запросам агентов к выбранным хостам. Агенты вызывают API, не видя значения.",
@@ -159,6 +165,8 @@ export default translation<"ru", typeof en>()({
         totpSettings: "{digits} цифр, каждые {period} секунд",
     },
     secretErrors: {
+        audienceEmpty: "Введите аудиторию.",
+        audienceInvalid: "Не более {max} букв, цифр и символов, без пробелов.",
         totpKeyEmpty: "Вставьте ключ или ссылку настройки.",
         totpLinkKind: "Happy создаёт только коды на основе времени. Эта ссылка для другого типа.",
         totpLinkUnreadable: "Не удаётся прочитать ссылку. Скопируйте её с сайта ещё раз.",
@@ -187,6 +195,32 @@ export default translation<"ru", typeof en>()({
         serverEmpty: "Введите сервер.",
         usernameEmpty: "Введите имя пользователя.",
         operationsEmpty: "Выберите хотя бы одну операцию.",
+    },
+    secretOidc: {
+        title: "Правило доверия",
+        note: "Добавьте эти значения в правило доверия вашего облака. Сравнивайте субъект целиком и точно, без подстановочных знаков.",
+        noIssuerTitle: "Сейчас нет издателя",
+        noIssuerBody:
+            "Этот сервер не может выдавать токены, поэтому агенты не могут использовать эту идентичность. Обратитесь к владельцу сервера.",
+        copyIssuer: "Скопировать издателя",
+        copySubject: "Скопировать субъект",
+        copyAudience: "Скопировать аудиторию",
+    },
+    secretAgents: {
+        oidcNote:
+            "Подключённый агент сможет действовать от имени этой идентичности. Его подзадачи и помощники её не получают.",
+        oidcTeamRuns:
+            "Работает, когда агент действует для любого, кому разрешено использовать этот секрет.",
+        oidcMyRuns: "Работает, только когда агент действует для вас.",
+        attach: "Подключить к агенту",
+        find: "Найти бота или задачу",
+        noneFound: "Нет ботов или задач для подключения",
+        bot: "Бот",
+        task: "Задача",
+        detach: "Отключить",
+        detachNamed: "Отключить: {name}",
+        notAttached: "Не подключено",
+        notDetached: "Не отключено",
     },
     secretCode: {
         title: "Код входа",
@@ -411,6 +445,11 @@ export default translation<"ru", typeof en>()({
         viewOnly: "Только просмотр",
     },
     secretForm: {
+        audienceHint: "Аудитория, которую ожидает ваше облако. В Google Cloud и Vault она своя.",
+        oidcVariableHint: "Переменная окружения, в которой будет токен.",
+        oidcNoValue: "Сохранять значение не нужно. Правило доверия появится после создания.",
+        algorithmAutomatic: "Автоматически",
+        algorithmHint: "Автоматический выбор подходит для AWS, Google Cloud, Azure и Vault.",
         ownerHintTeam:
             "Использовать его может вся команда. Агенты получают его только через выдачу доступа.",
         ownerHintMe:
@@ -418,6 +457,7 @@ export default translation<"ru", typeof en>()({
         valuesHidden:
             "Значения передаются один раз, и их нельзя прочитать обратно ни вам, ни кому-либо ещё. В этом списке они никогда не показываются.",
         newTitle: select("type", {
+            oidc: "Новая OIDC-идентичность",
             endpoint: "Новый эндпоинт",
             git_credential: "Новые учётные данные git",
             ssh_key: "Новый SSH-ключ",
@@ -425,6 +465,7 @@ export default translation<"ru", typeof en>()({
             totp: "Новый код 2FA",
         }),
         namePlaceholder: select("type", {
+            oidc: "Деплой в AWS",
             endpoint: "Stripe API",
             git_credential: "Токен деплоя GitLab",
             ssh_key: "Bastion",
@@ -490,6 +531,13 @@ export default translation<"ru", typeof en>()({
         totpKey: "Ключ или ссылка настройки",
     },
     secretEdit: {
+        moveToTeamOidcHint: "Поделиться со всей командой.",
+        moveToMeOidcHint: "Сделать только вашей. Использовать её смогут только ваши запуски.",
+        moveToTeamOidcBody:
+            "Её смогут использовать все в команде, а агенты, которым она выдана, сохранят её. Облака, которые ей доверяют, продолжат доверять.",
+        makePersonalOidcBody:
+            "Видеть её сможете только вы, и использовать её смогут только ваши запуски. Агенты, которым она выдана, сохранят её. Облака, которые ей доверяют, продолжат доверять.",
+        deleteOidcNote: "Уже выданные токены действуют ещё до 5 минут.",
         notSaved: "Не сохранено",
         changedTitle: "Изменено после открытия",
         changedBody: "Этот секрет изменили. При сохранении сначала будет показано это изменение.",

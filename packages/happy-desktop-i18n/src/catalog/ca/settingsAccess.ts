@@ -58,6 +58,9 @@ export default translation<"ca", typeof en>()({
         }),
     },
     secretField: {
+        audience: "Audiència",
+        subject: "Subjecte (subject)",
+        variable: "Nom de la variable",
         name: "Nom",
         description: "Descripció",
         usedBy: "Ús",
@@ -87,6 +90,9 @@ export default translation<"ca", typeof en>()({
         port: "port {port}",
     },
     secretType: {
+        oidc: "Identitat OIDC",
+        oidcDescription:
+            "Inicia la sessió dels agents a AWS, Google Cloud, Azure o Vault sense cap clau desada. Cada ús rep un testimoni nou que dura 5 minuts.",
         endpoint: "Endpoint",
         endpointDescription:
             "Capçaleres que el servidor intermediari de xarxa afegeix a les sol·licituds dels agents als hosts que triïs. Els agents criden l'API sense veure el valor.",
@@ -124,6 +130,8 @@ export default translation<"ca", typeof en>()({
         totpSettings: "{digits} dígits, cada {period} segons",
     },
     secretErrors: {
+        audienceEmpty: "Introdueix una audiència.",
+        audienceInvalid: "Fes servir fins a {max} lletres, xifres i símbols, sense espais.",
         totpKeyEmpty: "Enganxa la clau o l'enllaç de configuració.",
         totpLinkKind:
             "Happy només genera codis basats en el temps. Aquest enllaç és d'un altre tipus.",
@@ -154,6 +162,32 @@ export default translation<"ca", typeof en>()({
         serverEmpty: "Introdueix el servidor.",
         usernameEmpty: "Introdueix el nom d'usuari.",
         operationsEmpty: "Tria almenys una operació.",
+    },
+    secretOidc: {
+        title: "Regla de confiança",
+        note: "Afegeix aquests valors a la regla de confiança del teu núvol. Compara el subjecte sencer i exacte, sense comodins.",
+        noIssuerTitle: "Ara mateix no hi ha emissor",
+        noIssuerBody:
+            "Aquest servidor no pot emetre testimonis, de manera que els agents no poden fer servir aquesta identitat. Consulta-ho amb la propietat del servidor.",
+        copyIssuer: "Copia l'emissor",
+        copySubject: "Copia el subjecte",
+        copyAudience: "Copia l'audiència",
+    },
+    secretAgents: {
+        oidcNote:
+            "Un agent a qui l'adjuntis pot actuar amb aquesta identitat. Les seves subtasques i ajudants no la reben.",
+        oidcTeamRuns:
+            "Funciona quan treballa per a qualsevol persona que pugui utilitzar aquest secret.",
+        oidcMyRuns: "Només funciona quan treballa per a tu.",
+        attach: "Adjunta a un agent",
+        find: "Cerca un bot o una tasca",
+        noneFound: "No hi ha bots ni tasques per adjuntar",
+        bot: "Bot",
+        task: "Tasca",
+        detach: "Desvincula",
+        detachNamed: "Desvincula {name}",
+        notAttached: "No s'ha adjuntat",
+        notDetached: "No s'ha desvinculat",
     },
     secretCode: {
         title: "Codi d'inici de sessió",
@@ -377,6 +411,13 @@ export default translation<"ca", typeof en>()({
         viewOnly: "Només lectura",
     },
     secretForm: {
+        audienceHint:
+            "L'audiència que espera el teu núvol. Google Cloud i Vault defineixen la seva.",
+        oidcVariableHint: "La variable d'entorn que conté el testimoni.",
+        oidcNoValue:
+            "No hi ha cap valor per desar. Veuràs la regla de confiança després de crear-la.",
+        algorithmAutomatic: "Automàtic",
+        algorithmHint: "Automàtic funciona amb AWS, Google Cloud, Azure i Vault.",
         ownerHintTeam:
             "Tot l'equip el pot fer servir. Els agents només el reben mitjançant una concessió.",
         ownerHintMe:
@@ -384,6 +425,7 @@ export default translation<"ca", typeof en>()({
         valuesHidden:
             "Els valors s'envien una vegada i no es poden tornar a llegir, ni tu ni ningú. No apareixen mai en aquesta llista.",
         newTitle: select("type", {
+            oidc: "Identitat OIDC nova",
             endpoint: "Endpoint nou",
             git_credential: "Credencial de git nova",
             ssh_key: "Clau SSH nova",
@@ -391,6 +433,7 @@ export default translation<"ca", typeof en>()({
             totp: "Codi 2FA nou",
         }),
         namePlaceholder: select("type", {
+            oidc: "Desplegament a AWS",
             endpoint: "Stripe API",
             git_credential: "Testimoni de desplegament de GitLab",
             ssh_key: "Bastion",
@@ -461,6 +504,13 @@ export default translation<"ca", typeof en>()({
         totpKey: "Clau o enllaç de configuració",
     },
     secretEdit: {
+        moveToTeamOidcHint: "Comparteix-la amb tot l'equip.",
+        moveToMeOidcHint: "Fes-la només teva. Només les teves execucions la poden fer servir.",
+        moveToTeamOidcBody:
+            "Tothom de l'equip la podrà fer servir, i els agents a qui s'ha donat la conserven. Els núvols que hi confien hi continuen confiant.",
+        makePersonalOidcBody:
+            "Només tu la podràs veure, i només les execucions que iniciïs la podran fer servir. Els agents a qui s'ha donat la conserven. Els núvols que hi confien hi continuen confiant.",
+        deleteOidcNote: "Els testimonis ja emesos funcionen fins a 5 minuts més.",
         notSaved: "No s'ha desat",
         changedTitle: "Ha canviat des que l'has obert",
         changedBody: "Algú ha canviat aquest secret. En desar, primer veuràs el canvi.",
