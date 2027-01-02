@@ -207,7 +207,7 @@ import {
     messagingUnreadStoreCreate,
     type MessagingUnreadStore,
 } from "./dockUnread";
-import { happyAgentListedConversations } from "./happyAgentListed";
+import { happyAgentEntryWorking } from "./happyAgentListed";
 import { completionChimePlay, completionChimeWanted } from "./completionChime";
 import { humanChimePlay, humanChimeWanted } from "./humanChime";
 import {
@@ -1475,11 +1475,6 @@ function DesktopScreens(props: DesktopRendererProps) {
                     : directory.happyAgents
                 ).map((entry) => {
                     // Muted bots remain listed and working; hidden bots leave this set.
-                    const listed = happyAgentListedConversations(
-                        entry,
-                        projectsVisibility,
-                        attention,
-                    );
                     const cloudName = cloudServerNameOf(entry.id);
                     return {
                         id: entry.id,
@@ -1491,7 +1486,7 @@ function DesktopScreens(props: DesktopRendererProps) {
                         label: entry.node?.name ?? entry.label,
                         local: entry.id === LOCAL_HAPPY_AGENT_ID,
                         status: entry.status,
-                        working: listed.some((conversation) => conversation.activity === "running"),
+                        working: happyAgentEntryWorking(entry, projectsVisibility, attention),
                         unread:
                             messagingUnread.has(entry.id) ||
                             happyAgentEntryUnreadCount(

@@ -95,22 +95,21 @@ export function happyAgentTeamProjectConversations(
     return [task.conversation, ...happyAgentBotSubtasks([task]).map((entry) => entry.conversation)];
 }
 
-const ACTIVITY_ORDER = ["awaitingInput", "running", "waiting"] as const;
-
 /**
- * How a project stands as a whole, for the one row it has. Each of its agents
- * says only what it does itself, so all of them are asked: a question waiting
- * for an answer first, then work, then a wait.
+ * How a project stands for its reader, wherever it is one item. A question
+ * waiting for an answer shows whoever's agent asks it. Work, and a wait, are
+ * the reader's own main agent's alone: what the threads, the coordinator and
+ * the other people's agents do is said where each of them is listed.
  */
 export function happyAgentTeamProjectActivity(
     task: Pick<HappyAgentTask, "conversation" | "subtasks">,
+    viewerId: string | undefined,
 ): ConversationSummary["activity"] {
-    const conversations = happyAgentTeamProjectConversations(task);
-    return (
-        ACTIVITY_ORDER.find((activity) =>
-            conversations.some((conversation) => conversation.activity === activity),
-        ) ?? "idle"
-    );
+    return happyAgentTeamProjectConversations(task).some(
+        (conversation) => conversation.activity === "awaitingInput",
+    )
+        ? "awaitingInput"
+        : (happyAgentTeamProjectAgentOf(task, viewerId)?.conversation.activity ?? "idle");
 }
 
 /**

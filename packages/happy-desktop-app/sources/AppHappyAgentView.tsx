@@ -2287,8 +2287,7 @@ function taskPrivateReaders(
  * task for everybody, waits in the row's menu for the people allowed to. A
  * draft is the reader's alone, so it says "Draft" and its control discards it.
  *
- * A project is its icon and name alone, whatever is worked on inside it, and
- * says how the whole of it stands.
+ * A project is its icon and name alone, whatever is worked on inside it.
  */
 function taskSidebarItem(
     task: HappyAgentTask,
@@ -2345,9 +2344,11 @@ function taskSidebarItem(
                       reveal: "hover" as const,
                   },
               }),
-        // A project is one row for all the agents in it.
+        // A project is one row for all the agents in it, and works when the reader's own does.
         ...sidebarActivity(
-            project ? happyAgentTeamProjectActivity(task) : task.conversation.activity,
+            project
+                ? happyAgentTeamProjectActivity(task, viewerUserId)
+                : task.conversation.activity,
         ),
         ...sidebarUnread(project ? happyAgentTeamProjectConversations(task) : [task.conversation]),
     };

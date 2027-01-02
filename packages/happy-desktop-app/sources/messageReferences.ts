@@ -119,7 +119,8 @@ export function messageReferenceEntities(
     ) =>
         agents.set(conversation.id, {
             label,
-            busy: agentBusy(conversation),
+            // A project is not at work because its coordinator is.
+            busy: about?.kind !== "project" && agentBusy(conversation),
             groupId,
             agentId: conversation.id,
             ...(about === undefined ? {} : { about }),

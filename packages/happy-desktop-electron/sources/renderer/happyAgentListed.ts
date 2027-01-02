@@ -1,6 +1,8 @@
 import {
     happyAgentBotAttention,
     happyAgentBotSubtasks,
+    happyAgentTeamProjectAgentOf,
+    happyAgentTeamProjectConversations,
     happyAgentTeamProjectIs,
     projectsVisibilityConnection,
     type HappyAgentAttentionSnapshot,
@@ -66,6 +68,29 @@ export function happyAgentListedConversations(
                 for (const conversation of worktree.conversations) add(conversation);
     }
     return [...listed.values()];
+}
+
+/**
+ * Whether anything the sidebar lists is at work, which the connection rail
+ * spins for. Of a project that is the reader's own main agent, as its row says.
+ */
+export function happyAgentEntryWorking(
+    entry: HappyAgentDirectoryEntry,
+    visibility: ProjectsVisibilitySnapshot,
+    attention: HappyAgentAttentionSnapshot,
+): boolean {
+    const projects = entry.tasks.filter(happyAgentTeamProjectIs);
+    const viewerId = entry.session?.teamProjects?.()?.viewerId();
+    const quiet = new Set(
+        projects.flatMap(happyAgentTeamProjectConversations).map((conversation) => conversation.id),
+    );
+    for (const project of projects) {
+        const own = happyAgentTeamProjectAgentOf(project, viewerId);
+        if (own !== undefined) quiet.delete(own.conversation.id);
+    }
+    return happyAgentListedConversations(entry, visibility, attention).some(
+        (conversation) => conversation.activity === "running" && !quiet.has(conversation.id),
+    );
 }
 
 /**
