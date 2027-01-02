@@ -7267,10 +7267,14 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 // for the chat since, and only to one picked: never to a default.
                 if (item.kind !== "message" || config === undefined) return item;
                 const { providers } = config;
-                const offered = (mode: MessageMode): boolean =>
-                    providers[mode.providerId]?.models.some(
-                        (model) => model.id === mode.modelId,
-                    ) === true;
+                // One the server turned off stays listed, as the picker knows too.
+                const offered = (mode: MessageMode): boolean => {
+                    const provider = providers[mode.providerId];
+                    return (
+                        provider?.enabled === true &&
+                        provider.models.some((model) => model.enabled && model.id === mode.modelId)
+                    );
+                };
                 const mode = item.request.mode;
                 const draft = agentDrafts.get(item.agentId);
                 const stored = agentModes.get(item.agentId);
