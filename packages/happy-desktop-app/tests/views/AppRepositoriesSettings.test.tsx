@@ -1,4 +1,4 @@
-import { render, waitFor } from "@testing-library/react";
+import { fireEvent, render, waitFor, within } from "@testing-library/react";
 import {
     happyAgentPluginsStoreCreate,
     happyAgentPoliciesStoreNoop,
@@ -72,8 +72,17 @@ it("names the managing plugin with its catalog picture on the row and in the dia
         />,
     );
 
-    const pictures = [...document.querySelectorAll("img.happy-agent-plugin-mark__image")];
-    expect(pictures.map((picture) => picture.getAttribute("src"))).toEqual([PICTURE, PICTURE]);
+    const pictures = () =>
+        [...document.querySelectorAll("img.happy-agent-plugin-mark__image")].map((picture) =>
+            picture.getAttribute("src"),
+        );
+    // The dialog opens on General, and marks Access as what needs the reader.
+    expect(pictures()).toEqual([PICTURE]);
+    const access = within(view.getByRole("navigation")).getByRole("button", { name: /^Access/ });
+    expect(within(access).getByRole("img", { name: "Credential missing" })).not.toBeNull();
+    fireEvent.click(access);
+    expect(access.getAttribute("aria-current")).toBe("page");
+    expect(pictures()).toEqual([PICTURE, PICTURE]);
     expect(document.querySelector(".happy-agent-repositories__access")?.textContent).toBe(
         "Credential missing",
     );
