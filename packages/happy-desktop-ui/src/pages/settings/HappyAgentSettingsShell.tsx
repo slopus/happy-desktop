@@ -1,5 +1,6 @@
 import { t } from "happy-desktop-i18n";
 import {
+    createContext,
     startTransition,
     useContext,
     useRef,
@@ -7,6 +8,7 @@ import {
     useSyncExternalStore,
     type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { APP_SHELL_SIDEBAR_DEFAULT_WIDTH, AppShell } from "../../AppShell";
 import { Box } from "../../Box";
 import { Icon, type IconName } from "../../Icon";
@@ -22,6 +24,20 @@ import {
 import { HappyAgentSettingSearchContext } from "../../happyAgentSettingSearch";
 import { Sidebar, type SidebarSection } from "../../Sidebar";
 import { SidebarSearchField, SidebarSearchLauncher } from "../../SidebarSearchField";
+
+/** The header's trailing edge: `null` while it is on its way, `undefined` outside a shell. */
+const HeaderTrailing = createContext<HTMLElement | null | undefined>(undefined);
+
+/**
+ * A control the open page owns, such as the button that creates what it lists,
+ * shown at the trailing edge of the shell's header. Outside a shell it stands
+ * where it is written.
+ */
+export function HappyAgentSettingsHeaderAction(props: { children: ReactNode }) {
+    const trailing = useContext(HeaderTrailing);
+    if (trailing === undefined) return props.children;
+    return trailing && createPortal(props.children, trailing);
+}
 
 export interface HappyAgentSettingsCategory {
     readonly id: string;
@@ -135,6 +151,7 @@ export type HappyAgentSettingsShellProps = {
 export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
     const narrow = useSyncExternalStore(narrowSubscribe, narrowRead, narrowServer);
     const single = props.panes === "single" || (narrow && props.windowControls !== true);
+    const [trailing, setTrailing] = useState<HTMLElement | null>(null);
     const [categoriesShown, setCategoriesShown] = useState(props.defaultCategoriesShown ?? false);
     const words = t().settingsGeneral.shell;
     const search = props.activeCategoryId === undefined ? props.search : undefined;
@@ -289,9 +306,9 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
                     )
                 }
                 trailing={
-                    props.trailing ? (
-                        <Box className="happy-agent-settings__trailing">{props.trailing}</Box>
-                    ) : undefined
+                    <div className="happy-agent-settings__trailing" ref={setTrailing}>
+                        {props.trailing}
+                    </div>
                 }
                 // Esc leaves settings wherever focus is, once whatever is open
                 // over the page has had the key.
@@ -331,7 +348,9 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
                     className="happy-agent-settings__body happy-agent-settings__body--fill"
                     data-happy-desktop-ui="happy-agent-settings-body"
                 >
-                    {props.children}
+                    <HeaderTrailing.Provider value={trailing}>
+                        {props.children}
+                    </HeaderTrailing.Provider>
                 </Box>
             ) : (
                 <ScrollArea
@@ -343,7 +362,13 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
                 >
                     <HappyAgentLinkedSettingContext.Provider value={props.linkedSetting}>
                         <Box className="happy-agent-settings__content">
-                            {search ? search.list(applied) : props.children}
+                            {search ? (
+                                search.list(applied)
+                            ) : (
+                                <HeaderTrailing.Provider value={trailing}>
+                                    {props.children}
+                                </HeaderTrailing.Provider>
+                            )}
                         </Box>
                     </HappyAgentLinkedSettingContext.Provider>
                 </ScrollArea>

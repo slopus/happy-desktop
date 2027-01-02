@@ -33,7 +33,10 @@ import {
     type HappyAgentClusterSecretUse,
 } from "./happyAgentClusterSecretDraft";
 import { HappyAgentPolicyBadge, type HappyAgentPolicyNotice } from "./HappyAgentPolicyNotices";
-import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
+import {
+    HappyAgentSettingsHeaderAction,
+    HappyAgentSettingsSection,
+} from "./HappyAgentSettingsShell";
 
 /** An agent a secret names, by its title where the reader may see it. */
 export interface HappyAgentClusterSecretAgent {
@@ -168,20 +171,22 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
     const canCreate = props.owners.length > 0;
     const move = opened ? happyAgentClusterSecretOwnerMove(opened, props.owners) : undefined;
     const words = t().settingsAccess.clusterSecrets;
-    const createButton = (
-        <Button
-            disabled={props.unavailable !== undefined}
-            icon="plus"
-            onClick={() => setDialog({ kind: "create" })}
-            size="small"
-            title={props.unavailable}
-            variant="secondary"
-        >
-            {t().settingsAccess.secrets.newSecret}
-        </Button>
-    );
     return (
         <>
+            {canCreate && !props.error && !props.loading ? (
+                <HappyAgentSettingsHeaderAction>
+                    <Button
+                        disabled={props.unavailable !== undefined}
+                        icon="plus"
+                        onClick={() => setDialog({ kind: "create" })}
+                        size="small"
+                        title={props.unavailable}
+                        variant="secondary"
+                    >
+                        {t().settingsAccess.secrets.newSecret}
+                    </Button>
+                </HappyAgentSettingsHeaderAction>
+            ) : null}
             {props.unavailable ? (
                 <Banner tone="neutral" title={words.reconnecting}>
                     {props.unavailable}
@@ -214,7 +219,7 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
                     />
                 </Box>
             ) : (
-                groups.map((group, index) => (
+                groups.map((group) => (
                     <HappyAgentSettingsSection
                         description={group.description}
                         key={group.scope}
@@ -234,11 +239,6 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
                                 />
                             ))}
                         </Box>
-                        {canCreate && index === groups.length - 1 ? (
-                            <Box className="happy-agent-cluster-secrets__actions">
-                                {createButton}
-                            </Box>
-                        ) : null}
                     </HappyAgentSettingsSection>
                 ))
             )}
