@@ -4,6 +4,7 @@ import {
     type FileDownloadId,
     type FileDownloadsStore,
 } from "happy-desktop-state";
+import { addressRead } from "./addressRead";
 
 /**
  * How long a download runs before it is shown. A file that arrives sooner was
@@ -206,7 +207,7 @@ async function urlDownload(name: string, address: string | Promise<string>): Pro
                 : undefined;
         try {
             writable = await target?.createWritable();
-            const response = await fetch(url, { signal: abort.signal });
+            const response = await addressRead(url, { signal: abort.signal });
             if (!response.ok) throw new Error(await refusalRead(response));
             // A preview may stream ranges, but a save must contain the whole file.
             // `ok` includes 206, which would silently save a truncated recording.

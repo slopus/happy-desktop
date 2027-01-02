@@ -431,17 +431,6 @@ button.happy-message__forwarded:focus-visible {
     white-space: nowrap;
 }
 
-/* An undrawn name still gives the line its height and baseline, and none of its
-   width or the 6px gap after it, so what hovering shows starts on the text column. */
-.happy-message__author[data-undrawn] {
-    width: 0;
-    margin-right: -6px;
-    overflow: hidden;
-    opacity: 0;
-    -webkit-user-select: none;
-    user-select: none;
-}
-
 /* The dangling mark is tight to its hit target; the gutter supplies all
  * surrounding air, keeping the avatar clear of the name and bubble. */
 .happy-message__avatar-dangling {
