@@ -92,7 +92,7 @@ export const TASK_CONTENT_KINDS: Readonly<
     // What it holds is its people's agents, over main: it has no page of its own.
     project: {
         icon: TEAM_PROJECT_FACE.icon,
-        animation: "seedling",
+        animation: "alien-monster",
         words: () => {
             const words = t().shell.teamProject;
             return { label: words.label, untitled: words.untitled };

@@ -194,7 +194,8 @@ actually needs, and each is used for that one meaning and nothing else:
 
 - 👾 **alien monster** — _people and agents are together in one live session._
   Multiplayer is a shared working room, not a transcript handed around after
-  the work is finished.
+  the work is finished. So it is a project's picture on a New Tab: several
+  people, each with an agent, in one piece of work.
 - 🌸 **cherry blossom** — _a new friendship has begun._ It marks the settled
   connection, not a request that still needs an answer.
 - 🔒 **closed lock** — _access is secured._ It is the settled state after a
