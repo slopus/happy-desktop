@@ -173,9 +173,11 @@ function HappyAgentTunnelRoute(props: {
                         {route.upstream}
                     </code>
                 </span>
-                <span className="happy-agent-tunnels__meta">
-                    {[credential, used].filter(Boolean).join(" · ")}
-                </span>
+                <span className="happy-agent-tunnels__meta">{credential}</span>
+                {/* Its own line, so allowing models never makes the row taller. */}
+                {used === undefined ? null : (
+                    <span className="happy-agent-tunnels__meta">{used}</span>
+                )}
             </span>
             <span className="happy-agent-tunnels__row-actions">
                 {changeable && props.onModelsChange ? (
