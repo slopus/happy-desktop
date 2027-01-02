@@ -1302,6 +1302,10 @@ export interface HappyAgentWorkspaceFileTreeEntry {
     readonly kind: "directory" | "file";
     readonly name: string;
     readonly path: string;
+    /** In bytes. Only a task's Context says it. */
+    readonly size?: number;
+    /** When it last changed, in epoch milliseconds. Only a task's Context says it. */
+    readonly modified?: number;
 }
 
 /** One bounded page read from a checkout directory. */
@@ -1326,7 +1330,9 @@ export type HappyAgentWorkspaceFilesUnavailable =
 /** What reading one checkout directory answered. */
 export type HappyAgentWorkspaceFileTreeRead =
     | { readonly kind: "page"; readonly page: HappyAgentWorkspaceFileTreePage }
-    | { readonly kind: "unavailable"; readonly reason: HappyAgentWorkspaceFilesUnavailable };
+    | { readonly kind: "unavailable"; readonly reason: HappyAgentWorkspaceFilesUnavailable }
+    /** A folder of a task's Context that is not there any more, or is a file now. */
+    | { readonly kind: "gone" };
 
 /**
  * The materialized part of one checkout directory. A directory enters this map

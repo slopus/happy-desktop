@@ -1,6 +1,7 @@
 import { HappyAgentApiError, type HappyAgentClient } from "happy-desktop-client";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+    happyAgentCloudFileTreeRead,
     happyAgentWorkspaceFileTreeRead,
     type HappyAgentWorkspaceClient,
     type HappyAgentWorkspaceFilesChanged,
@@ -38,10 +39,16 @@ function checkout() {
     let held: Array<() => void> | undefined;
     let changed: ((change: HappyAgentWorkspaceFilesChanged) => void) | undefined;
     let runnersChanged: (() => void) | undefined;
-    const entry = (path: string, kind: "file" | "directory"): HappyAgentWorkspaceFileTreeEntry => ({
+    const gone = new Set<string>();
+    const entry = (
+        path: string,
+        kind: "file" | "directory",
+        modified?: number,
+    ): HappyAgentWorkspaceFileTreeEntry => ({
         kind,
         name: path.slice(path.lastIndexOf("/") + 1),
         path,
+        ...(modified === undefined ? {} : { modified, size: 1 }),
     });
     return {
         reads,
@@ -50,11 +57,26 @@ function checkout() {
         unavailableSet(reason: HappyAgentWorkspaceFilesUnavailable | undefined): void {
             unavailable = reason;
         },
-        add(path: string, kind: "file" | "directory" = "file"): void {
+        add(path: string, kind: "file" | "directory" = "file", modified?: number): void {
             const slash = path.lastIndexOf("/");
             const parent = slash < 0 ? "" : path.slice(0, slash);
-            directories.get(parent)!.push(entry(path, kind));
+            directories.get(parent)!.push(entry(path, kind, modified));
             if (kind === "directory") directories.set(path, []);
+        },
+        /** Writes a file again, or takes a file or folder away with all it held. */
+        change(path: string, modified: number | undefined): void {
+            const siblings = directories.get(path.slice(0, path.lastIndexOf("/")))!;
+            const at = siblings.findIndex((held) => held.path === path);
+            if (modified !== undefined) {
+                siblings[at] = entry(path, siblings[at]!.kind, modified);
+                return;
+            }
+            siblings.splice(at, 1);
+            for (const held of [...directories.keys()])
+                if (held === path || held.startsWith(`${path}/`)) {
+                    directories.delete(held);
+                    gone.add(held);
+                }
         },
         hold(): void {
             held = [];
@@ -84,6 +106,7 @@ function checkout() {
             if (held) await new Promise<void>((resume) => held!.push(resume));
             if (failing.has(path)) throw new Error(`cannot read ${path}`);
             if (unavailable !== undefined) return { kind: "unavailable", reason: unavailable };
+            if (gone.has(path)) return { kind: "gone" };
             return { kind: "page", page: { entries } };
         },
         subscribe(listener: (change: HappyAgentWorkspaceFilesChanged) => void): () => void {
@@ -784,5 +807,199 @@ describe("Reading a checkout directory names why nothing can be listed", () => {
         await expect(answering(failure)).rejects.toBe(failure);
         const offline = new Error("socket closed");
         await expect(answering(offline)).rejects.toBe(offline);
+    });
+});
+
+describe("A task's Context is browsed one folder at a time", () => {
+    const TASK = "ses_cloud" as HappyAgentSessionId;
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    /** A task with its Context open, over `/context/a/b` with files at each level. */
+    async function browse() {
+        vi.useFakeTimers();
+        const disk = checkout();
+        disk.add("/context", "directory");
+        disk.add("/context/note10.md", "file", 1);
+        disk.add("/context/note9.md", "file", 1);
+        disk.add("/context/a", "directory", 1);
+        disk.add("/context/a/one.md", "file", 1);
+        disk.add("/context/a/b", "directory", 1);
+        disk.add("/context/a/b/deep.md", "file", 1);
+        const opened = store(disk, storage(), cloudChat({ kind: "none" }), TASK);
+        opened.workspace.conversationOpen(TASK, GROUP);
+        await settle();
+        opened.workspace.panel.activitySelect("context");
+        await settle();
+        const context = () => opened.workspace.get().taskContext!;
+        return {
+            ...opened,
+            disk,
+            context,
+            rows: () => context().rows.map((row) => row.id),
+            /** What agents did since is read by the next look at the folder. */
+            async later(): Promise<void> {
+                vi.advanceTimersByTime(5_000);
+                await settle();
+            },
+        };
+    }
+
+    it("lists folders and then names as a vault does, and reads only the folder gone into", async () => {
+        const { context, disk, rows, unsubscribe, workspace } = await browse();
+        expect(context()).toMatchObject({ folder: null, status: "ready" });
+        expect(rows()).toEqual(["/context/a", "/context/note9.md", "/context/note10.md"]);
+        expect(disk.reads).toEqual(["/context"]);
+
+        workspace.taskContextFolderOpen("/context/a");
+        expect(context()).toMatchObject({ folder: "/context/a", status: "loading", rows: [] });
+        await settle();
+        workspace.taskContextFolderOpen("/context/a/b");
+        await settle();
+        expect(disk.reads).toEqual(["/context", "/context/a", "/context/a/b"]);
+        expect(rows()).toEqual(["/context/a/b/deep.md"]);
+        expect(context().crumbs).toEqual([
+            { id: null, name: "" },
+            { id: "/context/a", name: "a" },
+            { id: "/context/a/b", name: "b" },
+        ]);
+
+        // Out again is at once what was there, read again behind it.
+        workspace.taskContextFolderOpen(null);
+        expect(context()).toMatchObject({ folder: null, status: "ready" });
+        expect(rows()).toHaveLength(3);
+        unsubscribe();
+    });
+
+    it("follows files added, written and deleted, leaving every other row as it was", async () => {
+        const { context, disk, later, rows, unsubscribe, workspace } = await browse();
+        const [folder, nine, ten] = context().rows;
+        const before = context();
+        await later();
+        expect(context()).toBe(before);
+
+        workspace.taskContextSelect("/context/note10.md");
+        disk.add("/context/brief.md", "file", 2);
+        disk.change("/context/note9.md", 7);
+        await later();
+        expect(rows()).toEqual([
+            "/context/a",
+            "/context/brief.md",
+            "/context/note9.md",
+            "/context/note10.md",
+        ]);
+        expect(context().rows[0]).toBe(folder);
+        expect(context().rows[2]).not.toBe(nine);
+        expect(context().rows[2]).toMatchObject({ item: { updatedAt: 7, size: 1 } });
+        expect(context().rows[3]).toBe(ten);
+        expect(context().selection).toEqual({ path: "/context/note10.md" });
+
+        disk.change("/context/brief.md", undefined);
+        await later();
+        expect(rows()).toEqual(["/context/a", "/context/note9.md", "/context/note10.md"]);
+        unsubscribe();
+    });
+
+    it("goes up to the nearest folder left when the one shown is deleted", async () => {
+        const { context, disk, later, rows, unsubscribe, workspace } = await browse();
+        workspace.taskContextFolderOpen("/context/a");
+        await settle();
+        workspace.taskContextFolderOpen("/context/a/b");
+        await settle();
+
+        const shown: (string | null)[] = [];
+        const stop = workspace.subscribe(() => shown.push(context().folder));
+        disk.change("/context/a", undefined);
+        await later();
+        stop();
+        expect(context()).toMatchObject({ folder: null, status: "ready" });
+        expect(rows()).toEqual(["/context/note9.md", "/context/note10.md"]);
+        // Only ever up.
+        expect(shown.filter((folder, index) => folder !== shown[index - 1])).toEqual([
+            ...(shown[0] === "/context/a/b" ? ["/context/a/b"] : []),
+            "/context/a",
+            null,
+        ]);
+        unsubscribe();
+    });
+
+    it("keeps the folder and the reader's place over other sections, and stops reading there", async () => {
+        const { context, disk, later, unsubscribe, workspace } = await browse();
+        workspace.taskContextFolderOpen("/context/a");
+        await settle();
+        const place = { rowId: "/context/a/one.md", index: 1, offset: 12 };
+        workspace.taskContextPlaceUpdate(context(), place);
+
+        workspace.panel.activitySelect("threads");
+        const reads = disk.reads.length;
+        await later();
+        expect(disk.reads).toHaveLength(reads);
+
+        workspace.panel.activitySelect("context");
+        await settle();
+        expect(context().folder).toBe("/context/a");
+        expect(workspace.taskContextPlaceRead(context())).toEqual(place);
+        expect(disk.reads.slice(reads)).toEqual(["/context/a"]);
+        workspace.taskContextFolderOpen(null);
+        expect(workspace.taskContextPlaceRead(context())).toBeUndefined();
+        unsubscribe();
+    });
+
+    it("keeps the rows when a later read fails, and says so until one succeeds", async () => {
+        const { context, disk, later, rows, unsubscribe, workspace } = await browse();
+        const listed = rows();
+        disk.failing.add("/context");
+        await later();
+        expect(rows()).toEqual(listed);
+        expect(context()).toMatchObject({ status: "ready", stale: true });
+        disk.failing.clear();
+        await later();
+        expect(context().stale).toBeUndefined();
+
+        disk.failing.add("/context/a");
+        workspace.taskContextFolderOpen("/context/a");
+        await settle();
+        expect(context()).toMatchObject({ status: "failed", rows: [] });
+        disk.failing.clear();
+        await later();
+        expect(rows()).toEqual(["/context/a/b", "/context/a/one.md"]);
+        unsubscribe();
+    });
+
+    it("reveals a file in its folder, picked, whatever folder the reader was in", async () => {
+        const { context, rows, unsubscribe, workspace } = await browse();
+        const { placeKey } = context();
+        workspace.taskContextReveal("/context/a/b/deep.md");
+        await settle();
+        expect(rows()).toEqual(["/context/a/b/deep.md"]);
+        expect(context()).toMatchObject({
+            folder: "/context/a/b",
+            selection: { path: "/context/a/b/deep.md" },
+        });
+        expect(context().placeKey).not.toBe(placeKey);
+        expect(workspace.taskContextPlaceRead(context())?.rowId).toBe("/context/a/b/deep.md");
+        unsubscribe();
+    });
+});
+
+describe("Reading a task's Context from the server", () => {
+    const answering = (answer: () => unknown) =>
+        ({ getAgentFileTree: () => Promise.resolve().then(answer) }) as unknown as Pick<
+            HappyAgentClient,
+            "getAgentFileTree"
+        >;
+    const refused = (status: number) => () => {
+        throw new HappyAgentApiError(status, "No such folder.", "not_found", null);
+    };
+    const at = { agentId: "ses_cloud", computerId: null };
+    const read = (answer: () => unknown, path: string) =>
+        happyAgentCloudFileTreeRead(answering(answer) as never, at as never, path);
+
+    it("says a folder is gone, and that the whole listing failed, apart", async () => {
+        await expect(read(refused(404), "/context/old")).resolves.toEqual({ kind: "gone" });
+        await expect(read(refused(400), "/context/old")).resolves.toEqual({ kind: "gone" });
+        await expect(read(refused(404), "/context")).rejects.toThrow();
+        await expect(read(refused(500), "/context/old")).rejects.toThrow();
     });
 });

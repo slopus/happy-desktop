@@ -27,7 +27,6 @@ import { EmptyState } from "../../../EmptyState";
 import { EntityEditButton } from "../../../EntityEdit";
 import { fileMenuItems, fileMenuTextual } from "../../../FileMenu";
 import type { HtmlPreviewRenderer } from "../../../htmlPreview";
-import { Icon } from "../../../Icon";
 import { ShareOpenContext } from "../../../ShareOpenContext";
 import { SHARE_MENU_ID, shareMenuItem } from "../../../shareMenu";
 import type { LocalTimeZone } from "../../../localTime";
@@ -41,6 +40,7 @@ import type { GenUiInlineHost } from "../../artifacts/genUiInlineHost";
 import { VaultMoveDialog, VaultNameDialog, VaultSettingsDialog } from "./VaultDialogs";
 import { VaultItemList } from "./VaultItemList";
 import { FilesVaultTile } from "../../files/FilesVaultTile";
+import { VaultPathBar } from "./VaultPathBar";
 import { VaultPreviewPane } from "./VaultPreviewPane";
 import {
     VAULT_ENTRY_DRAG_TYPE,
@@ -670,64 +670,26 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                     }}
                 >
                     {back === undefined ? null : (
-                        <nav aria-label={words.whereYouAre} className="happy-vault__bar">
-                            <Button
-                                aria-label={back.label}
-                                className="happy-vault__back"
-                                icon="chevron-left"
-                                iconOnly
-                                onClick={back.go}
-                                size="small"
-                                title={back.label}
-                                variant="ghost"
-                            />
-                            <span className="happy-vault__crumbs">
-                                {vault.crumbs.map((crumb, index) => {
-                                    const current =
-                                        index === vault.crumbs.length - 1 &&
-                                        !inTrash &&
-                                        preview === undefined;
-                                    return (
-                                        <span
-                                            className="happy-vault__crumb-step"
-                                            key={crumb.id ?? ""}
-                                        >
-                                            {index === 0 ? null : <CrumbSeparator />}
-                                            <button
-                                                aria-current={current ? "location" : undefined}
-                                                className="happy-vault__crumb"
-                                                data-vault-drop={crumb.id ?? ""}
-                                                onClick={() => props.onFolderOpen(crumb.id)}
-                                                title={crumbName(crumb)}
-                                                type="button"
-                                            >
-                                                {crumbName(crumb)}
-                                            </button>
-                                        </span>
-                                    );
-                                })}
-                                {inTrash || preview !== undefined ? (
-                                    <span className="happy-vault__crumb-step">
-                                        <CrumbSeparator />
-                                        <span
-                                            aria-current="location"
-                                            className="happy-vault__crumb"
-                                            data-static=""
-                                        >
-                                            {preview !== undefined
-                                                ? happyAgentVaultNameShown(
-                                                      preview.file?.name ??
-                                                          preview.path.slice(
-                                                              preview.path.lastIndexOf("/") + 1,
-                                                          ),
-                                                      vault.artifactsPlain,
-                                                  )
-                                                : words.trash}
-                                        </span>
-                                    </span>
-                                ) : null}
-                            </span>
-                        </nav>
+                        <VaultPathBar
+                            back={back}
+                            drops
+                            onFolderOpen={props.onFolderOpen}
+                            steps={vault.crumbs.map((crumb) => ({
+                                id: crumb.id,
+                                name: crumbName(crumb),
+                            }))}
+                            {...(preview !== undefined
+                                ? {
+                                      open: happyAgentVaultNameShown(
+                                          preview.file?.name ??
+                                              preview.path.slice(preview.path.lastIndexOf("/") + 1),
+                                          vault.artifactsPlain,
+                                      ),
+                                  }
+                                : inTrash
+                                  ? { open: words.trash }
+                                  : {})}
+                        />
                     )}
                     {preview ? (
                         <div className="happy-vault__preview">
@@ -817,14 +779,6 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                 />
             ) : null}
         </div>
-    );
-}
-
-function CrumbSeparator() {
-    return (
-        <span aria-hidden="true" className="happy-vault__crumb-separator">
-            <Icon name="chevron-right" size={12} />
-        </span>
     );
 }
 

@@ -5,8 +5,6 @@ import { Button } from "../../src/Button";
 import { ComposerModelControl } from "../../src/ComposerModelControl";
 import { ConversationDock } from "../../src/ConversationDock";
 import { ConversationView } from "../../src/ConversationView";
-import { FileBrowser } from "../../src/FileBrowser";
-import type { FileTreeNode } from "../../src/FileTree";
 import { HappyAgentActivitySections } from "../../src/HappyAgentActivitySections";
 import { HappyAgentThreadsPanel } from "../../src/HappyAgentThreadsPanel";
 import { HeaderPill } from "../../src/HeaderPill";
@@ -16,6 +14,7 @@ import { PrivateToggle } from "../../src/PrivateToggle";
 import { TabbedPane } from "../../src/TabbedPane";
 import { TabStripHeading } from "../../src/TabStripHeading";
 import type { TabItem } from "../../src/Tabs";
+import { ContextFixture } from "../contextFixtures";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 import { happyAgentMenus, message } from "./happyAgentChatFixtures";
 import { newTabWithProjectScreen } from "./NewTabPickerPage";
@@ -245,29 +244,6 @@ const dock = (placeholder: string) => (
     />
 );
 
-const file = (folder: string, name: string): FileTreeNode => ({
-    id: `/context/${folder}/${name}`,
-    name,
-    kind: "file",
-});
-
-const folder = (name: string, files: readonly string[] = []): FileTreeNode => ({
-    id: `/context/${name}`,
-    name,
-    kind: "directory",
-    expanded: files.length > 0,
-    children: files.map((entry) => file(name, entry)),
-});
-
-/** What the project's agents share, a folder for each piece of work. */
-const context: FileTreeNode[] = [
-    folder("address-form", ["design.md", "field-mapping.csv", "prototype.png"]),
-    folder("copy", ["error-messages.md"]),
-    folder("funnel", ["drop-off-by-step.csv", "findings.md"]),
-    folder("wallets"),
-    { id: "/context/brief.md", name: "brief.md", kind: "file" },
-];
-
 const PROJECT = "Checkout redesign";
 
 const heading = (name = PROJECT, placeholder = false) => (
@@ -346,17 +322,7 @@ function project(
                 section={options.section ?? "threads"}
             >
                 {options.section === "context" ? (
-                    <FileBrowser
-                        count={undefined}
-                        emptyLabel={t().conversation.activityPanel.contextEmpty}
-                        label={t().conversation.activityPanel.context}
-                        layout="tree"
-                        nodes={context}
-                        onDownload={noop}
-                        onSelect={noop}
-                        onToggle={noop}
-                        scope="all"
-                    />
+                    <ContextFixture />
                 ) : (
                     <HappyAgentThreadsPanel
                         coordinator={options.coordinator ?? coordinatorRow()}

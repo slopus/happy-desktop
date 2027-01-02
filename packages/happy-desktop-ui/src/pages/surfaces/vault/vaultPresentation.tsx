@@ -1,7 +1,7 @@
 import type {
     HappyAgentVaultActor,
     HappyAgentVaultFolderRole,
-    HappyAgentVaultItem,
+    HappyAgentVaultListItem,
     HappyAgentVaultUploadFile,
 } from "happy-desktop-state";
 import { FileTreeFamilyIcon, fileTreeFamily, type FileTreeFamily } from "../../../FileTree";
@@ -71,7 +71,7 @@ export type VaultTileSubject =
 
 /** What an item's tile is drawn from; where `artifactsPlain`, a `.artifact` wears a file's. */
 export function vaultTileSubject(
-    item: HappyAgentVaultItem,
+    item: HappyAgentVaultListItem,
     artifactsPlain: boolean | undefined,
 ): VaultTileSubject {
     return item.kind === "artifact" && artifactsPlain

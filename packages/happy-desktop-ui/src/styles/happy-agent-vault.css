@@ -167,6 +167,11 @@
     gap: 8px;
 }
 
+/* A task's Context has its notices under the list, on the card's edges. */
+.happy-context-browser > .happy-vault__notices {
+    padding: 8px 24px 16px 16px;
+}
+
 .happy-vault__trash-note,
 .happy-vault__folder-note {
     flex: none;

@@ -190,8 +190,3 @@
     flex-direction: column;
     min-height: 0;
 }
-
-/* With no control row over it, the listing stands off the pane's top edge itself. */
-.happy-file-browser[data-controls="none"] > .happy-file-browser__body {
-    padding-top: 8px;
-}

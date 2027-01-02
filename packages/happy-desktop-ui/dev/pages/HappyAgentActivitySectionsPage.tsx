@@ -4,6 +4,7 @@ import { FileBrowser } from "../../src/FileBrowser";
 import { HappyAgentActivitySections } from "../../src/HappyAgentActivitySections";
 import { HappyAgentComputePanel } from "../../src/HappyAgentComputePanel";
 import { TabbedPane } from "../../src/TabbedPane";
+import { ContextFixture } from "../contextFixtures";
 import { ComponentPage, Specimen } from "../kit";
 import { ThreadsFixture } from "./HappyAgentThreadsPanelPage";
 
@@ -46,29 +47,7 @@ function SidePane(props: {
                 {section === "threads" ? (
                     <ThreadsFixture />
                 ) : section === "context" ? (
-                    <FileBrowser
-                        count={undefined}
-                        label="Context"
-                        layout="tree"
-                        nodes={[
-                            {
-                                id: "/context/research",
-                                kind: "directory",
-                                name: "research",
-                                expanded: true,
-                                children: [
-                                    {
-                                        id: "/context/research/notes.md",
-                                        kind: "file",
-                                        name: "notes.md",
-                                    },
-                                ],
-                            },
-                            { id: "/context/report.pdf", kind: "file", name: "report.pdf" },
-                            { id: "/context/threads.png", kind: "file", name: "threads.png" },
-                        ]}
-                        scope="all"
-                    />
+                    <ContextFixture />
                 ) : section === "files" ? (
                     <FileBrowser
                         count={3}

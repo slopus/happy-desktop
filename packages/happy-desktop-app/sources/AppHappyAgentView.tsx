@@ -180,6 +180,7 @@ import {
     happyAgentTabsOrdered,
     happyAgentLayoutOwnerEntry,
     HAPPY_AGENT_TASK_CONTEXT_PATH,
+    type HappyAgentTaskContextSnapshot,
     happyAgentTaskFileDisplayPath,
     happyAgentTaskLayoutFilePathValid,
     happyAgentTaskLayoutSideCollapsedSet,
@@ -519,6 +520,7 @@ import {
     HappyAgentActivityHeading,
     HappyAgentActivityPanel,
     HappyAgentActivitySections,
+    HappyAgentContextBrowser,
     HappyAgentComputePanel,
     type HappyAgentActivityCompute,
     type HappyAgentActivityRepository,
@@ -15818,16 +15820,20 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 view: itemId.slice(TASK_TAB_MENU_VIEW.length) as HappyAgentFileTabKind,
             });
         else if (tab.kind === "file" && itemId === taskTabMenuRevealFilesItem().id) {
-            // Files opens on every file, or Context on the task's own, its
-            // folders open down to this one, which it marks for this viewer.
+            // Files opens on every file, or Context in the folder of the task's
+            // own. Files has its folders open down to this one, which it marks for this viewer.
+            if (tab.path.startsWith(`${HAPPY_AGENT_TASK_CONTEXT_PATH}/`)) {
+                props.workspace.taskContextReveal(tab.path);
+                props.workspace.panel.filesRevealPathSet(tab.path);
+                taskActivityShow("context");
+                return;
+            }
             if (openGroup) props.workspace.fileScopeUpdate(openGroup.id, "all");
             const parts = tab.path.split("/");
             for (let end = 1; end < parts.length; end += 1)
                 props.workspace.fileTreeExpandedUpdate(parts.slice(0, end).join("/"), true);
             props.workspace.panel.filesRevealPathSet(tab.path);
-            taskActivityShow(
-                tab.path.startsWith(`${HAPPY_AGENT_TASK_CONTEXT_PATH}/`) ? "context" : "files",
-            );
+            taskActivityShow("files");
         }
     };
     /**
@@ -17446,6 +17452,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 : {}),
         workspaceFiles: workspace.workspaceFiles,
         workspaceFilesLoading: workspace.workspaceFilesLoading,
+        ...(workspace.taskContext === undefined ? {} : { taskContext: workspace.taskContext }),
     };
 
     // The task's shared tabs as each pane draws them: in its strip, ahead of
@@ -23158,8 +23165,6 @@ function workspaceFileTreeNodes(
     });
 }
 
-/** The task's own folder is no checkout, so Git says nothing about its files. */
-const NO_CHANGES_BY_PATH: ReadonlyMap<string, HappyAgentPanelChange> = new Map();
 const changeTiersEmpty: HappyAgentChangeTiersSnapshot = { tiers: [] };
 const changeTiersNone = (): HappyAgentChangeTiersSnapshot => changeTiersEmpty;
 const changeTiersNoSubscribe = (): (() => void) => () => undefined;
@@ -23469,41 +23474,41 @@ function HappyAgentFilesView(props: HappyAgentFilesViewProps) {
  * Activity's Context section: the folder a task's agents share, which the
  * server keeps, so it is there with or without a computer.
  */
-function HappyAgentContextView(props: HappyAgentFilesViewProps) {
-    const root = props.workspaceFiles?.directories.get(HAPPY_AGENT_TASK_CONTEXT_PATH);
-    const nodes = workspaceFileTreeNodes(
-        props.workspaceFiles,
-        HAPPY_AGENT_TASK_CONTEXT_PATH,
-        { opened: props.expanded, closed: props.collapsed, defaultDepth: 0 },
-        NO_CHANGES_BY_PATH,
-    );
+function HappyAgentContextView(
+    props: Pick<
+        HappyAgentFilesViewProps,
+        | "happyAgentAvailability"
+        | "happyAgentAvailabilityReason"
+        | "onFileDownload"
+        | "onFilePreprocess"
+        | "onFileSelect"
+        | "selectedPath"
+        | "taskContext"
+    > & { now: number; workspace: HappyAgentWorkspaceStore },
+) {
+    const { selectedPath: front, taskContext, workspace } = props;
+    const available = props.happyAgentAvailability === undefined;
     return (
-        <FileBrowser
-            count={undefined}
-            emptyLabel={
-                root?.error ? t().app.files.loadFailed : t().conversation.activityPanel.contextEmpty
-            }
-            label={t().conversation.activityPanel.context}
-            layout="tree"
-            loading={
-                root === undefined ||
-                (root.loading && !root.refreshing && root.entries.length === 0)
-            }
-            nodes={nodes}
-            {...(props.happyAgentAvailability === undefined
-                ? { onOpen: props.onFileOpen }
+        <HappyAgentContextBrowser
+            {...(taskContext === undefined ? {} : { context: taskContext })}
+            {...(available
+                ? {}
                 : {
-                      fileActionsUnavailable:
+                      filesUnavailable:
                           props.happyAgentAvailabilityReason ?? t().app.files.reconnectToOpen,
                   })}
-            onDirectoryPrefetch={props.onDirectoryPrefetch}
-            onDownload={props.onFileDownload}
-            onFilePrefetch={props.onFilePreprocess}
-            onLoadMore={props.onLoadMore}
-            onSelect={props.onFileSelect}
-            onToggle={props.onToggle}
-            scope="all"
-            selectedId={props.selectedPath}
+            {...(front === undefined ? {} : { frontPath: front })}
+            now={props.now}
+            onApproach={(item) => {
+                if (item.kind === "folder") workspace.fileTreeDirectoryPrefetch(item.id);
+                else if (available) props.onFilePreprocess(item.id);
+            }}
+            {...(props.onFileDownload ? { onFileDownload: props.onFileDownload } : {})}
+            onFileOpen={props.onFileSelect}
+            onFolderOpen={(folder) => workspace.taskContextFolderOpen(folder)}
+            onSelect={(path) => workspace.taskContextSelect(path, front)}
+            placeRead={(context) => workspace.taskContextPlaceRead(context)}
+            placeWrite={(context, place) => workspace.taskContextPlaceUpdate(context, place)}
         />
     );
 }
@@ -23554,6 +23559,8 @@ interface HappyAgentFilesViewProps {
     selectedPath?: string;
     workspaceFiles?: HappyAgentWorkspaceFiles;
     workspaceFilesLoading: boolean;
+    /** The open task's Context, which Activity's Context section draws. */
+    taskContext?: HappyAgentTaskContextSnapshot;
 }
 
 function HappyAgentPanelBody(

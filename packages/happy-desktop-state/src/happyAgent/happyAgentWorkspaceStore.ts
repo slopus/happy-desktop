@@ -138,6 +138,17 @@ import {
     happyAgentScrollMemoryParse,
     type HappyAgentScrollMemoryPersistence,
 } from "./happyAgentScrollMemory.js";
+import {
+    HAPPY_AGENT_TASK_CONTEXT_PATH,
+    taskContextBrowseStart,
+    taskContextEntriesKeep,
+    taskContextParent,
+    taskContextProject,
+    taskContextWithin,
+    type HappyAgentTaskContextPlace,
+    type HappyAgentTaskContextSnapshot,
+    type TaskContextBrowse,
+} from "./happyAgentTaskContext.js";
 import type { HappyAgentHost } from "./happyAgentHost.js";
 import type {
     HappyAgentChatSnapshot,
@@ -725,6 +736,8 @@ const TEAM_PROJECT_AGENT_LISTED_MS = 10_000;
 const OPEN_IN_TARGETS_REFRESH_MS = 60 * 60 * 1_000;
 /** How often the task's own files are read again while their listing is on screen. */
 const CONTEXT_REFRESH_MS = 5_000;
+/** How far under the top of its listing a file revealed in Context stands, in pixels. */
+const TASK_CONTEXT_REVEAL_INSET = 96;
 /**
  * The renderer/UI uses the same ceiling when deciding whether to retain a
  * Pierre AST. A changed document at or above it must already carry the
@@ -1088,6 +1101,8 @@ export interface HappyAgentWorkspaceSnapshot {
     readonly fileTreeCollapsed: ReadonlySet<string>;
     /** The lazily materialized directories of the open group's all-files tree. */
     readonly workspaceFiles?: HappyAgentWorkspaceFiles;
+    /** The open task's Context as the reader browses it; absent outside a task. */
+    readonly taskContext?: HappyAgentTaskContextSnapshot;
     /** True while the all-files root directory is being read. */
     readonly workspaceFilesLoading: boolean;
     /** The bot being made, while that surface is open. */
@@ -1324,9 +1339,6 @@ export interface HappyAgentFileComments {
 }
 
 const FILE_COMMENTS_IDLE: HappyAgentFileComments = { comments: [] };
-
-/** The folder a task's agents share, which the server keeps and no computer holds. */
-export const HAPPY_AGENT_TASK_CONTEXT_PATH = "/context";
 
 /** Presentation only. Requests, tab identity and links always keep the original path. */
 export function happyAgentTaskFileDisplayPath(path: string): string {
@@ -2330,6 +2342,24 @@ export interface HappyAgentWorkspaceStore {
     fileTreeExpandedUpdate(path: string, expanded: boolean): void;
     /** Warms one all-files directory after pointer or keyboard interest. */
     fileTreeDirectoryPrefetch(path: string): void;
+    /** Goes into a folder of the open task's Context, or to its top with `null`. */
+    taskContextFolderOpen(folder: string | null): void;
+    /**
+     * Picks a row of the folder shown, or none. `front` is the file in front of
+     * the reader as they pick it, which the row's mark gives way to as it changes.
+     */
+    taskContextSelect(path: string | undefined, front?: string): void;
+    /** Goes to the folder holding a file of the open task's Context, with the file picked and in view. */
+    taskContextReveal(path: string): void;
+    /** Where the reader last was in the folder a Context shows; absent at its start. */
+    taskContextPlaceRead(
+        context: Pick<HappyAgentTaskContextSnapshot, "agentId" | "folder">,
+    ): HappyAgentTaskContextPlace | undefined;
+    /** Remembers where the reader is in it. Nothing is announced: nothing shown changes. */
+    taskContextPlaceUpdate(
+        context: Pick<HappyAgentTaskContextSnapshot, "agentId" | "folder">,
+        place: HappyAgentTaskContextPlace | undefined,
+    ): void;
     /** Reads the next page of one already expanded all-files directory. */
     fileTreeLoadMore(path: string): void;
     /** Records an unsaved edit to one file's working-tree text. */
@@ -3481,6 +3511,26 @@ export function happyAgentWorkspaceStoreCreate(
     let workspaceFilesLoading = false;
     let workspaceFilesGroupId: HappyAgentGroupId | undefined;
     let workspaceContextAgent: HappyAgentSessionId | undefined;
+    /** Where the reader is in each task's Context they browsed. */
+    const contextBrowses = new Map<HappyAgentSessionId, TaskContextBrowse>();
+    const contextBrowseOf = (agentId: HappyAgentSessionId): TaskContextBrowse => {
+        const held = contextBrowses.get(agentId);
+        if (held) return held;
+        const started = taskContextBrowseStart();
+        contextBrowses.set(agentId, started);
+        return started;
+    };
+    let taskContext: HappyAgentTaskContextSnapshot | undefined;
+    const taskContextRecompute = (): HappyAgentTaskContextSnapshot | undefined =>
+        (taskContext =
+            workspaceContextAgent === undefined || workspaceFilesGroupId !== addressedGroupId
+                ? undefined
+                : taskContextProject(
+                      taskContext,
+                      workspaceContextAgent,
+                      contextBrowseOf(workspaceContextAgent),
+                      workspaceFiles,
+                  ));
     /** The agent whose computer's files are listed, where the group has several. */
     let workspaceFilesAgent: HappyAgentSessionId | undefined;
     let workspaceFilesGeneration = 0;
@@ -4417,6 +4467,7 @@ export function happyAgentWorkspaceStoreCreate(
         const panelFile = fileTabs.find((tab) => tab.placement === "panel");
         // The connection records health before it publishes anything that
         // follows from it, so every rebuild after a reconnect reads it fresh.
+        const nextTaskContext = taskContextRecompute();
         const taskDraftsSupported = client.taskDraftsSupported() === true;
         const privateTasksSupported = client.privateTasksSupported() === true;
         // Returning the previous snapshot keeps its identity and announces
@@ -4469,6 +4520,7 @@ export function happyAgentWorkspaceStoreCreate(
                 snapshot.fileTreeExpanded === fileTreeExpanded &&
                 snapshot.fileTreeCollapsed === fileTreeCollapsed &&
                 snapshot.workspaceFiles === workspaceFiles &&
+                snapshot.taskContext === nextTaskContext &&
                 snapshot.workspaceFilesLoading === workspaceFilesLoading &&
                 snapshot.botCreate === botCreate &&
                 snapshot.taskCreate === taskCreate &&
@@ -4506,6 +4558,7 @@ export function happyAgentWorkspaceStoreCreate(
                           fileTreeExpanded,
                           fileTreeCollapsed,
                           ...(workspaceFiles ? { workspaceFiles } : {}),
+                          ...(nextTaskContext ? { taskContext: nextTaskContext } : {}),
                           ...(openInRecent ? { openInRecent } : {}),
                           workspaceFilesLoading,
                           projectAdd,
@@ -9242,9 +9295,9 @@ export function happyAgentWorkspaceStoreCreate(
     };
 
     /**
-     * Starts one queued directory read. A listing's root follows all of its
-     * pages because it has no parent row on which to place a "Show more"
-     * affordance; every child reads exactly one page and exposes the rest
+     * Starts one queued directory read. The root, and any folder of a task's
+     * Context, follows all of its pages because it has no row on which to place
+     * a "Show more" affordance; every other reads exactly one page and exposes the rest
      * explicitly. A refresh reads as far as the reader had already come.
      */
     function workspaceFilesDirectoryLoadStart(
@@ -9281,7 +9334,7 @@ export function happyAgentWorkspaceStoreCreate(
 
         const finish = (
             failed: boolean,
-            unavailable?: HappyAgentWorkspaceFilesUnavailable,
+            unavailable?: HappyAgentWorkspaceFilesUnavailable | "gone",
         ): void => {
             workspaceFileTreeLoadsActive -= 1;
             if (
@@ -9289,6 +9342,12 @@ export function happyAgentWorkspaceStoreCreate(
                 request.generation === workspaceFilesGeneration &&
                 request.groupId === workspaceFilesGroupId
             ) {
+                if (unavailable === "gone") {
+                    workspaceFilesRefreshPending.delete(request.path);
+                    workspaceContextFolderGone(request.groupId, request.path);
+                    workspaceFilesDirectoryLoadPump();
+                    return;
+                }
                 // Nothing in this checkout can be listed, so what was listed
                 // before is no longer shown either.
                 if (unavailable !== undefined) {
@@ -9298,7 +9357,12 @@ export function happyAgentWorkspaceStoreCreate(
                     return;
                 }
                 // A refresh that failed leaves the last good listing standing.
-                const settled = failed && request.refresh ? shown : entries;
+                const settled =
+                    failed && request.refresh
+                        ? shown
+                        : contextDirectory(request.path)
+                          ? taskContextEntriesKeep(shown, entries)
+                          : entries;
                 const cursor = failed && request.refresh ? previous?.nextCursor : nextCursor;
                 workspaceFilesDirectorySet(request.path, {
                     entries: settled,
@@ -9318,7 +9382,7 @@ export function happyAgentWorkspaceStoreCreate(
             workspaceFilesDirectoryLoadPump();
         };
 
-        void (async (): Promise<HappyAgentWorkspaceFilesUnavailable | undefined> => {
+        void (async (): Promise<HappyAgentWorkspaceFilesUnavailable | "gone" | undefined> => {
             do {
                 const context =
                     workspaceContextAgent !== undefined && contextDirectory(request.path);
@@ -9328,6 +9392,7 @@ export function happyAgentWorkspaceStoreCreate(
                     nextCursor,
                     context ? workspaceContextAgent : undefined,
                 );
+                if (read.kind === "gone") return "gone";
                 if (read.kind === "unavailable") {
                     // An unavailable context directory must not reset the computer tree.
                     if (context) throw new UserError(t().desktop.fileLink.noSuchFile);
@@ -9338,7 +9403,7 @@ export function happyAgentWorkspaceStoreCreate(
             } while (
                 nextCursor !== undefined &&
                 (request.path === "" ||
-                    request.path === HAPPY_AGENT_TASK_CONTEXT_PATH ||
+                    contextDirectory(request.path) ||
                     (request.refresh === true && entries.length < shown.length))
             );
             return undefined;
@@ -9471,7 +9536,6 @@ export function happyAgentWorkspaceStoreCreate(
             }
         };
         if (fileScopeOf(groupId) === "all") visit("");
-        visit(HAPPY_AGENT_TASK_CONTEXT_PATH);
     }
 
     /**
@@ -9586,25 +9650,56 @@ export function happyAgentWorkspaceStoreCreate(
             workspaceFilesEnsure(groupId);
     };
 
-    /** Reads the task's folder and every folder standing open in it again. */
+    /** Reads the folder of the task's own files the reader is in again. */
     function workspaceContextRefresh(): void {
         const groupId = workspaceFilesGroupId;
         if (groupId === undefined || groupId !== addressedGroupId) return;
         if (workspaceContextAgent === undefined) return;
-        const visit = (path: string): void => {
-            const directory = workspaceFiles?.directories.get(path);
-            // One being read already answers with what is there now.
-            if (directory?.loading) return;
-            workspaceFilesDirectoryLoadSchedule(
-                groupId,
-                path,
-                directory === undefined ? {} : { refresh: true },
-            );
-            for (const entry of directory?.entries ?? [])
-                if (entry.kind === "directory" && fileTreeExpanded.has(entry.path))
-                    visit(entry.path);
-        };
-        visit(HAPPY_AGENT_TASK_CONTEXT_PATH);
+        const { folder } = contextBrowseOf(workspaceContextAgent);
+        const directory = workspaceFiles?.directories.get(folder);
+        // One being read already answers with what is there now.
+        if (directory?.loading) return;
+        workspaceFilesDirectoryLoadSchedule(
+            groupId,
+            folder,
+            directory === undefined ? {} : { refresh: true },
+        );
+    }
+
+    /** Shows the task's own files as the reader now browses them, and reads what is shown again. */
+    const contextBrowseSet = (change: Partial<TaskContextBrowse>): void => {
+        if (workspaceContextAgent === undefined) return;
+        const browse = contextBrowseOf(workspaceContextAgent);
+        const next = { ...browse, ...change };
+        contextBrowses.set(workspaceContextAgent, next);
+        if (next.folder !== browse.folder) workspaceContextRefresh();
+        recompute();
+    };
+
+    /**
+     * Takes a folder that is not there any more out of the task's own files.
+     * A reader in it, or deeper, is taken to the folder that held it, which
+     * is read again too, and so on up to one that is still there.
+     */
+    function workspaceContextFolderGone(groupId: HappyAgentGroupId, path: string): void {
+        const parent = taskContextParent(path);
+        const directories = new Map(workspaceFiles?.directories ?? []);
+        for (const held of directories.keys())
+            if (taskContextWithin(path, held)) directories.delete(held);
+        const listed = directories.get(parent);
+        if (listed?.entries.some((entry) => entry.path === path))
+            directories.set(parent, {
+                ...listed,
+                entries: listed.entries.filter((entry) => entry.path !== path),
+            });
+        workspaceFiles = { ...workspaceFiles, directories };
+        if (
+            workspaceContextAgent !== undefined &&
+            groupId === addressedGroupId &&
+            taskContextWithin(path, contextBrowseOf(workspaceContextAgent).folder)
+        )
+            contextBrowseSet({ folder: parent, selection: undefined });
+        else recompute();
     }
 
     /**
@@ -11819,6 +11914,42 @@ export function happyAgentWorkspaceStoreCreate(
             const groupId = addressedGroupId;
             if (groupId === undefined || !fileTreeShown(groupId, path)) return;
             workspaceFilesDirectoryEnsure(groupId, path);
+        },
+        taskContextFolderOpen(folder) {
+            const next = folder ?? HAPPY_AGENT_TASK_CONTEXT_PATH;
+            if (!contextDirectory(next)) return;
+            contextBrowseSet({ folder: next, selection: undefined });
+        },
+        taskContextSelect(path, front) {
+            contextBrowseSet({
+                selection:
+                    path === undefined
+                        ? undefined
+                        : { path, ...(front === undefined ? {} : { front }) },
+            });
+        },
+        taskContextReveal(path) {
+            const groupId = addressedGroupId;
+            if (groupId === undefined || !taskContextFile(path)) return;
+            // Asked for from a file's tab, which may be before Context was ever open.
+            workspaceFilesOwnerSet(groupId);
+            if (workspaceContextAgent === undefined) return;
+            const { places, reveals } = contextBrowseOf(workspaceContextAgent);
+            const folder = taskContextParent(path);
+            // A little under the top, so what stands above it shows too.
+            places.set(folder, { rowId: path, index: 0, offset: -TASK_CONTEXT_REVEAL_INSET });
+            contextBrowseSet({ folder, selection: { path }, reveals: reveals + 1 });
+        },
+        taskContextPlaceRead(context) {
+            return contextBrowses
+                .get(context.agentId)
+                ?.places.get(context.folder ?? HAPPY_AGENT_TASK_CONTEXT_PATH);
+        },
+        taskContextPlaceUpdate(context, place) {
+            const { places } = contextBrowseOf(context.agentId);
+            const folder = context.folder ?? HAPPY_AGENT_TASK_CONTEXT_PATH;
+            if (place === undefined) places.delete(folder);
+            else places.set(folder, place);
         },
         fileTreeLoadMore(path) {
             const groupId = addressedGroupId;

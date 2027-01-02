@@ -658,6 +658,15 @@ export * from "./happyAgent/happyAgentWorkspacePlace.js";
 export * from "./happyAgent/happyAgentWorkspaceMemory.js";
 export * from "./happyAgent/happyAgentWorkspaceStore.js";
 export {
+    HAPPY_AGENT_TASK_CONTEXT_PATH,
+    type HappyAgentTaskContextCrumb,
+    type HappyAgentTaskContextItem,
+    type HappyAgentTaskContextPlace,
+    type HappyAgentTaskContextRow,
+    type HappyAgentTaskContextSelection,
+    type HappyAgentTaskContextSnapshot,
+} from "./happyAgent/happyAgentTaskContext.js";
+export {
     happyAgentAttachmentCompressionsNone,
     type HappyAgentAttachmentCompression,
     type HappyAgentAttachmentCompressionsStore,

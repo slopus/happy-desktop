@@ -3,6 +3,7 @@ import type {
     HappyAgentVaultCrumb,
     HappyAgentVaultItem,
     HappyAgentVaultItemId,
+    HappyAgentVaultListItem,
     HappyAgentVaultRow,
     HappyAgentVaultRowUploads,
     HappyAgentVaultUpload,
@@ -44,12 +45,18 @@ export function vaultLive(items: Entries): Entries {
     return live;
 }
 
-function nameCompare(left: HappyAgentVaultItem, right: HappyAgentVaultItem): number {
+/** The listing's order: folders first, then by name. */
+export function vaultItemCompare(
+    left: HappyAgentVaultListItem,
+    right: HappyAgentVaultListItem,
+): number {
     return (
+        Number(right.kind === "folder") - Number(left.kind === "folder") ||
         nameOrder(
             happyAgentVaultNameShown(left.name, false),
             happyAgentVaultNameShown(right.name, false),
-        ) || (left.id < right.id ? -1 : 1)
+        ) ||
+        (left.id < right.id ? -1 : 1)
     );
 }
 
@@ -63,12 +70,7 @@ export function vaultChildren(
         if (list) list.push(entry);
         else children.set(entry.parentId, [entry]);
     }
-    for (const list of children.values())
-        list.sort(
-            (left, right) =>
-                Number(right.kind === "folder") - Number(left.kind === "folder") ||
-                nameCompare(left, right),
-        );
+    for (const list of children.values()) list.sort(vaultItemCompare);
     return children;
 }
 

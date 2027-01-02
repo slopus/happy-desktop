@@ -1372,31 +1372,67 @@ export async function happyAgentCloudFileTreeRead(
     )
         return { kind: "unavailable", reason: "noCompute" };
     const directory = cloudDirectoryQuery(at, path);
+    if (directory.computerId === undefined)
+        return contextTreeRead(client, at.agentId, path, cursor);
     return happyAgentWorkspaceFileTreeRead(
         {
-            getFileTree: async (_groupId, query, options) => {
-                const page = await client.getAgentFileTree(
-                    at.agentId,
-                    { ...query, ...directory },
-                    options,
-                );
-                if (directory.computerId !== undefined) return page;
-                return {
-                    ...page,
-                    entries: page.entries.filter(
-                        (entry) =>
-                            (entry.type === "file" || entry.type === "directory") &&
-                            !entry.name.includes("/") &&
-                            entry.path === `${path}/${entry.name}` &&
-                            agentContextFilePathValid(entry.path),
-                    ),
-                };
-            },
+            getFileTree: (_groupId, query, options) =>
+                client.getAgentFileTree(at.agentId, { ...query, ...directory }, options),
         },
         at.agentId as HappyAgentGroupId,
         path,
         cursor,
     );
+}
+
+/** Reads one page of a task's Context, whose server says each file's size and time. */
+async function contextTreeRead(
+    client: Pick<HappyAgentClient, "getAgentFileTree">,
+    agentId: string,
+    path: string,
+    cursor?: string,
+): Promise<HappyAgentWorkspaceFileTreeRead> {
+    let page: Awaited<ReturnType<typeof client.getAgentFileTree>>;
+    try {
+        page = await client.getAgentFileTree(agentId, {
+            path: path as "/context" | `/context/${string}`,
+            ...(cursor === undefined ? {} : { cursor }),
+            limit: 500,
+        });
+    } catch (error) {
+        // The folder itself always exists, so its own refusal is about the task.
+        if (
+            path !== "/context" &&
+            error instanceof HappyAgentApiError &&
+            (error.status === 404 || error.status === 400)
+        )
+            return { kind: "gone" };
+        if (error instanceof HappyAgentApiError && error.status === 501)
+            return { kind: "unavailable", reason: "unsupported" };
+        throw error;
+    }
+    const entries = page.entries.flatMap(({ name, path: entryPath, type, size, modified }) =>
+        (type === "file" || type === "directory") &&
+        !name.includes("/") &&
+        entryPath === `${path}/${name}` &&
+        agentContextFilePathValid(entryPath)
+            ? [{ kind: type, name, path: entryPath, size, modified }]
+            : [],
+    );
+    return {
+        kind: "page",
+        page: {
+            entries,
+            ...(page.nextCursor === null ? {} : { nextCursor: page.nextCursor }),
+        },
+    };
+}
+
+/** What a file's name says it is; `application/octet-stream` when it says nothing known. */
+export function happyAgentFileMediaType(name: string): string {
+    const dot = name.lastIndexOf(".");
+    const extension = dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
+    return CLOUD_PREVIEW_CONTENT_TYPE[extension] ?? "application/octet-stream";
 }
 
 /**
@@ -1470,12 +1506,10 @@ export async function happyAgentCloudFileBytesRead(
             // A sandbox without `stat` leaves both unknown (`null`).
             const size = entry.size ?? 0;
             const version = `${entry.size ?? ""}:${entry.modified ?? ""}`;
-            const dot = name.lastIndexOf(".");
-            const extension = dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
             const url = client.agentFileDownloadUrl(at.agentId, file);
             return {
                 path,
-                contentType: CLOUD_PREVIEW_CONTENT_TYPE[extension] ?? "application/octet-stream",
+                contentType: happyAgentFileMediaType(name),
                 // The fragment never reaches the server; it only makes a new
                 // version a new address.
                 url: `${url}#v=${encodeURIComponent(version)}`,

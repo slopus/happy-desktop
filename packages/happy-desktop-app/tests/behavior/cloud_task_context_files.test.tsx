@@ -131,7 +131,13 @@ it("pages through the requested chat's context only, without compute", async () 
         kind: "page",
         page: {
             entries: [
-                { name: "report one.pdf", path: "/context/output/report one.pdf", kind: "file" },
+                {
+                    name: "report one.pdf",
+                    path: "/context/output/report one.pdf",
+                    kind: "file",
+                    size: 23,
+                    modified: 1,
+                },
             ],
         },
     });

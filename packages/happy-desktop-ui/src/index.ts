@@ -723,6 +723,10 @@ export {
     type HappyAgentActivitySectionsProps,
 } from "./HappyAgentActivitySections";
 export {
+    HappyAgentContextBrowser,
+    type HappyAgentContextBrowserProps,
+} from "./HappyAgentContextBrowser";
+export {
     HappyAgentComputePanel,
     type HappyAgentActivityCompute,
     type HappyAgentActivityRepository,

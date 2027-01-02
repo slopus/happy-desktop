@@ -1,10 +1,18 @@
-import { useId, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import {
+    useId,
+    useLayoutEffect,
+    useRef,
+    type KeyboardEvent,
+    type MouseEvent,
+    type ReactNode,
+} from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
     happyAgentVaultNameShown,
     happyAgentVaultPathShown,
     type HappyAgentVaultItem,
     type HappyAgentVaultItemId,
+    type HappyAgentVaultListItem,
     type HappyAgentVaultRow,
     type HappyAgentVaultRowUploads,
     type HappyAgentVaultUpload,
@@ -35,13 +43,34 @@ export type VaultItemListMode =
     /** Deleted items, each with where it was. */
     | { readonly kind: "trash"; readonly paths: ReadonlyMap<HappyAgentVaultItemId, string> };
 
-export interface VaultItemListProps {
+/** The row at the top of the viewport: which, where it stood, and how far it is scrolled past. */
+export interface VaultListPlace {
+    readonly rowId: string;
+    readonly index: number;
+    readonly offset: number;
+}
+
+/** Where the reader is in a listing, kept by its owner. */
+export interface VaultListPlaceMemory {
+    /** Another key is another listing, whose own place is gone to. */
+    readonly key: string;
+    /** `undefined` is the listing's start. */
+    readonly read: () => VaultListPlace | undefined;
+    readonly write: (place: VaultListPlace | undefined) => void;
+}
+
+export interface VaultItemListProps<Item extends HappyAgentVaultListItem = HappyAgentVaultItem> {
     /** A `.artifact` is a file like any other here; see the vault snapshot's `artifactsPlain`. */
     artifactsPlain?: boolean | undefined;
     mode: VaultItemListMode;
     /** The folder's rows, uploads among its items where they will stand; the Trash's items. */
-    rows: readonly HappyAgentVaultRow[];
-    selectedId?: HappyAgentVaultItemId;
+    rows: readonly HappyAgentVaultRow<Item>[];
+    selectedId?: Item["id"];
+    /**
+     * Keeps the reader's place: across leaving the listing and coming back,
+     * and as rows come and go above it, which then move nothing on screen.
+     */
+    place?: VaultListPlaceMemory;
     /**
      * The folder a drop on the list's own space lands in, `null` being the
      * root; absent where nothing can be dropped, as in the Trash.
@@ -54,35 +83,55 @@ export interface VaultItemListProps {
     label: string;
     now: number;
     zone: LocalTimeZone;
-    thumbnailOf?: (entry: HappyAgentVaultItem) => string | undefined;
-    onSelect: (itemId: HappyAgentVaultItemId | undefined) => void;
-    onOpen: (entry: HappyAgentVaultItem) => void;
-    onMenu: (entry: HappyAgentVaultItem, x: number, y: number) => void;
-    onDelete: (itemId: HappyAgentVaultItemId) => void;
-    onRestore: (itemId: HappyAgentVaultItemId) => void;
+    thumbnailOf?: (entry: Item) => string | undefined;
+    onSelect: (itemId: Item["id"] | undefined) => void;
+    onOpen: (entry: Item) => void;
+    /** The pointer or the arrow keys came to an item, which is likely opened next. */
+    onApproach?: (entry: Item) => void;
+    onMenu: (entry: Item, x: number, y: number) => void;
+    /** Absent where the reader can only look: nothing is deleted, and no row is carried. */
+    onDelete?: (itemId: Item["id"]) => void;
+    /** The Trash's. */
+    onRestore?: (itemId: Item["id"]) => void;
     /** Sends a failed upload again. */
     onUploadRetry?: (uploadId: string) => void;
     /** Cancels an upload still going, or takes a failed one off its row. */
     onUploadDismiss?: (uploadId: string) => void;
 }
 
+/** How far down a place is in `rows`, its row found again or, gone, the one now where it stood. */
+function placeTop(
+    place: VaultListPlace | undefined,
+    rows: readonly { readonly id: string }[],
+): number | undefined {
+    if (place === undefined) return undefined;
+    const found = rows.findIndex((row) => row.id === place.rowId);
+    const index = found === -1 ? Math.min(place.index, rows.length - 1) : found;
+    return Math.max(0, index * ROW_HEIGHT + place.offset);
+}
+
 /** What a row says under its name: when, and how big or what it is. */
-function rowDetail(props: VaultItemListProps, entry: HappyAgentVaultItem): string {
+function rowDetail(
+    props: Pick<VaultItemListProps, "artifactsPlain" | "mode" | "now" | "zone">,
+    entry: HappyAgentVaultListItem,
+): string {
     const mode = props.mode;
     const words = t().surfaces.vault.row;
     if (mode.kind === "trash") {
-        const at = entry.deletedAt ?? entry.updatedAt;
+        const at = entry.deletedAt ?? entry.updatedAt ?? props.now;
         const from = happyAgentVaultPathShown(
-            vaultParentPath(mode.paths.get(entry.id) ?? ""),
+            vaultParentPath(mode.paths.get(entry.id as HappyAgentVaultItemId) ?? ""),
             props.artifactsPlain,
         );
         const when = vaultTimeText(at, props.now, props.zone);
         return from === "" ? words.deleted({ when }) : words.deletedFrom({ when, from });
     }
-    const when = vaultTimeText(entry.updatedAt, props.now, props.zone);
+    const when =
+        entry.updatedAt === null ? "" : vaultTimeText(entry.updatedAt, props.now, props.zone);
     if (entry.kind === "folder") return when;
     if (entry.kind === "artifact" && !props.artifactsPlain) return words.app({ when });
-    return `${when} · ${vaultSizeText(entry.size)}`;
+    const size = entry.size === null ? "" : vaultSizeText(entry.size);
+    return [when, size].filter(Boolean).join(" · ");
 }
 
 /** Where an upload stands, in words. */
@@ -165,8 +214,14 @@ function uploadSubject(
  * The listing is one tab stop. The arrow keys move the selection, Enter opens
  * it, and Command-Backspace or Delete moves it to the Trash; the selected row
  * is announced as the active option rather than taking the focus itself.
+ *
+ * A task's Context lists its files here too. It gives no `onDelete`, so its
+ * rows are only looked at, and a `place`, so the reader's stays put while
+ * agents add and delete files around it.
  */
-export function VaultItemList(props: VaultItemListProps) {
+export function VaultItemList<Item extends HappyAgentVaultListItem = HappyAgentVaultItem>(
+    props: VaultItemListProps<Item>,
+) {
     const mode = props.mode;
     const viewport = useRef<HTMLDivElement | null>(null);
     const baseId = useId();
@@ -178,16 +233,43 @@ export function VaultItemList(props: VaultItemListProps) {
         estimateSize: () => ROW_HEIGHT,
         getItemKey: (index) => props.rows[index]?.id ?? index,
         getScrollElement: () => viewport.current,
+        initialOffset: () => placeTop(props.place?.read(), props.rows) ?? 0,
         initialRect: { width: 0, height: 480 },
         overscan: 6,
         useFlushSync: false,
     });
+    const place = props.place;
+    const placeKey = place?.key;
+    // The place is a row, so wherever that row now stands is scrolled to before
+    // the change is painted.
+    // eslint-disable-next-line happy-react/no-layout-effect -- A scroll position cannot be rendered; it is set between layout and paint.
+    useLayoutEffect(() => {
+        const element = viewport.current;
+        if (element === null || place === undefined || props.rows.length === 0) return;
+        const top = placeTop(place.read(), props.rows) ?? 0;
+        if (Math.abs(element.scrollTop - top) < 1) return;
+        element.scrollTop = top;
+        // The browser says so only later; told now, the rows there are drawn in this same frame.
+        element.dispatchEvent(new Event("scroll"));
+        // Only another listing or other rows move the reader, never a new `place` object.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [placeKey, props.rows]);
+    const placeWrite = () => {
+        const top = viewport.current?.scrollTop;
+        if (place === undefined || top === undefined || props.rows.length === 0) return;
+        const index = Math.min(props.rows.length - 1, Math.floor(top / ROW_HEIGHT));
+        place.write(
+            top <= 0
+                ? undefined
+                : { rowId: props.rows[index]!.id, index, offset: top - index * ROW_HEIGHT },
+        );
+    };
     const selectedIndex =
         props.selectedId === undefined
             ? -1
             : props.rows.findIndex((row) => row.id === props.selectedId);
     /** The item `index` stands for, and none for a file still being sent: it cannot be picked. */
-    const itemAt = (index: number): HappyAgentVaultItem | undefined => {
+    const itemAt = (index: number): Item | undefined => {
         const row = props.rows[index];
         return row?.kind === "item" ? row.item : undefined;
     };
@@ -202,7 +284,7 @@ export function VaultItemList(props: VaultItemListProps) {
         const count = props.rows.length;
         const selected = itemAt(selectedIndex);
         if ((event.key === "Backspace" && event.metaKey) || event.key === "Delete") {
-            if (selected && mode.kind !== "trash") {
+            if (selected && mode.kind !== "trash" && props.onDelete) {
                 event.preventDefault();
                 props.onDelete(selected.id);
             }
@@ -236,11 +318,12 @@ export function VaultItemList(props: VaultItemListProps) {
         const entry = itemAt(next);
         if (!entry) return;
         props.onSelect(entry.id);
+        props.onApproach?.(entry);
         virtualizer.scrollToIndex(next, { align: "auto" });
     };
-    const optionId = (itemId: HappyAgentVaultItemId) => `${baseId}-${itemId}`;
+    const optionId = (itemId: string) => `${baseId}-${itemId}`;
     const last = props.rows.length - 1;
-    const row = (entry: HappyAgentVaultRow, index: number): ReactNode => {
+    const row = (entry: HappyAgentVaultRow<Item>, index: number): ReactNode => {
         // One element tree for an item and an upload alike, so the row an
         // upload is drawn in is the one its item takes over when it lands.
         const item = entry.kind === "item" ? entry.item : undefined;
@@ -300,7 +383,9 @@ export function VaultItemList(props: VaultItemListProps) {
                 {...(item?.kind === "folder" && mode.kind !== "trash"
                     ? { "data-vault-drop": item.id }
                     : {})}
-                draggable={item !== undefined && mode.kind !== "trash"}
+                draggable={
+                    item !== undefined && mode.kind !== "trash" && props.onDelete !== undefined
+                }
                 id={optionId(entry.id)}
                 onClick={() => {
                     if (!item) return;
@@ -312,6 +397,9 @@ export function VaultItemList(props: VaultItemListProps) {
                     if (!item) return;
                     props.onSelect(item.id);
                     props.onMenu(item, event.clientX, event.clientY);
+                }}
+                onPointerEnter={() => {
+                    if (item) props.onApproach?.(item);
                 }}
                 role="option"
             >
@@ -359,7 +447,7 @@ export function VaultItemList(props: VaultItemListProps) {
                     <Button
                         onClick={(event) => {
                             event.stopPropagation();
-                            props.onRestore(item.id);
+                            props.onRestore?.(item.id);
                         }}
                         size="small"
                         tabIndex={-1}
@@ -415,9 +503,10 @@ export function VaultItemList(props: VaultItemListProps) {
             viewportClassName="happy-vault-list__viewport"
             viewportProps={{
                 "aria-activedescendant":
-                    props.selectedId === undefined ? undefined : optionId(props.selectedId),
+                    selectedIndex === -1 ? undefined : optionId(props.rows[selectedIndex]!.id),
                 "aria-label": props.label,
                 onKeyDown: keyDown,
+                ...(place === undefined ? {} : { onScroll: placeWrite }),
                 role: "listbox",
                 tabIndex: 0,
             }}

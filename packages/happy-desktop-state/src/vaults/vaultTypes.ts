@@ -236,16 +236,32 @@ export interface HappyAgentVaultRowUploads {
 }
 
 /**
+ * What a listing draws of one item, whatever keeps it: a vault, or a task's
+ * Context, whose `id` is the item's path. Every `HappyAgentVaultItem` is one.
+ */
+export type HappyAgentVaultListItem = {
+    readonly id: string;
+    readonly name: string;
+    /** `null` where what keeps the item does not say. */
+    readonly updatedAt: number | null;
+    readonly deletedAt: number | null;
+} & (
+    | { readonly kind: "folder"; readonly role: HappyAgentVaultFolderRole | null }
+    | { readonly kind: "file"; readonly size: number | null; readonly mediaType: string }
+    | { readonly kind: "artifact"; readonly size: number | null }
+);
+
+/**
  * One row of the folder shown, in the listing's order: folders first, then
  * by name. An upload is drawn where its item will stand, under the ID and
  * name it will have, so placing it changes the row in place: nothing moves
  * and nothing is drawn twice.
  */
-export type HappyAgentVaultRow =
+export type HappyAgentVaultRow<Item extends HappyAgentVaultListItem = HappyAgentVaultItem> =
     | {
           readonly kind: "item";
-          readonly id: HappyAgentVaultItemId;
-          readonly item: HappyAgentVaultItem;
+          readonly id: Item["id"];
+          readonly item: Item;
           /** Sending a new version of this file or app, or placing it as this item. */
           readonly upload?: HappyAgentVaultUpload;
           /** For a folder, the uploads going somewhere inside it. */
@@ -255,7 +271,7 @@ export type HappyAgentVaultRow =
           /** A file not in the vault yet. */
           readonly kind: "upload";
           /** The ID its item will have. */
-          readonly id: HappyAgentVaultItemId;
+          readonly id: Item["id"];
           /** The name it will have: its own, or the next free one when an item of another kind holds it. */
           readonly name: string;
           readonly upload: HappyAgentVaultUpload;
