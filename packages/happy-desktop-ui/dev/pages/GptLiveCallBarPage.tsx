@@ -4,7 +4,7 @@ import { DevBuildMenu } from "../../src/DevBuildMenu";
 import { GptLiveCallBar, type GptLiveCallBarProps } from "../../src/GptLiveCallBar";
 import { GptLivePhone, type GptLivePhoneProps } from "../../src/GptLivePhone";
 import { Sidebar } from "../../src/Sidebar";
-import { SidebarBugReport } from "../../src/SidebarBugReport";
+import { FeedbackFixture } from "../feedbackFixtures";
 import { SidebarFooter } from "../../src/SidebarFooter";
 import { ThemeScope } from "../../src/ThemeScope";
 import { gptLiveSyntheticLevels } from "../gptLiveSyntheticLevels";
@@ -116,14 +116,7 @@ function StatusBar(props: {
                     activeItemId=""
                     footer={
                         <SidebarFooter
-                            bugReport={
-                                <SidebarBugReport
-                                    discordUrl="https://discord.gg/fX9WBAhyfD"
-                                    onLinkOpen={() => undefined}
-                                    onReport={() => Promise.resolve()}
-                                    xPostUrl="https://x.com/intent/post?text=%40happy__eng"
-                                />
-                            }
+                            feedback={<FeedbackFixture />}
                             {...(call === undefined ? {} : { call: <GptLiveCallBar {...call} /> })}
                             {...(props.devBuild
                                 ? {

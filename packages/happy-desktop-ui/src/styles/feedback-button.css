@@ -1,0 +1,148 @@
+/*
+ * C-341 FeedbackButton — the megaphone and its card, which hangs in the
+ * window's overlay lane on the popover's own surface (popover-button.css).
+ * One size in every state: the thank-you is laid over the form, which keeps
+ * its room, and the line beside Send is always there.
+ */
+.happy-feedback-button[data-open] > .happy-button {
+    background: var(--surface-ripple);
+    color: var(--text);
+}
+
+/* The popover caps the card at the room beside its button; past it, it scrolls. */
+.happy-feedback-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-gutter: auto;
+    font-synthesis: none;
+}
+
+.happy-feedback-card__content {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 16px;
+    box-sizing: border-box;
+    padding: 16px;
+}
+
+.happy-feedback-card__stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+}
+
+.happy-feedback-card__form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.happy-feedback-card[data-phase="sent"] .happy-feedback-card__form {
+    visibility: hidden;
+}
+
+.happy-feedback-card__head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.happy-feedback-card__title {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+.happy-feedback-card__line {
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+}
+
+.happy-feedback-card__actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 36px;
+}
+
+/* Two lines of it fit beside Send without the row growing. */
+.happy-feedback-card__problem {
+    flex: 1 1 0%;
+    min-width: 0;
+    color: var(--box-error-text);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-feedback-card__actions > .happy-button {
+    flex: none;
+    min-width: 88px;
+}
+
+/* Laid over the form it takes the place of, out of its layout. */
+.happy-feedback-card__thanks {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    text-align: center;
+}
+
+.happy-feedback-card__links {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 16px;
+    border-top: 1px solid var(--divider);
+}
+
+.happy-feedback-card__link {
+    display: flex;
+    gap: 8px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+    text-decoration: none;
+}
+
+.happy-feedback-card__link-icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 18px;
+}
+
+.happy-feedback-card__link-copy {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    column-gap: 6px;
+    min-width: 0;
+}
+
+.happy-feedback-card__link-name {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.happy-feedback-card__link:hover .happy-feedback-card__link-name {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.happy-feedback-card__link:focus-visible {
+    border-radius: 2px;
+    outline: 2px solid var(--radio-active);
+    outline-offset: 2px;
+}

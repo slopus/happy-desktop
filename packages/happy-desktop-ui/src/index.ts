@@ -504,7 +504,12 @@ export {
     WorkCoordinationSummary,
     type WorkCoordinationSummaryProps,
 } from "./WorkCoordinationSummary";
-export { SidebarBugReport, type SidebarBugReportProps } from "./SidebarBugReport";
+export {
+    FeedbackButton,
+    FeedbackCard,
+    type FeedbackButtonProps,
+    type FeedbackCardProps,
+} from "./FeedbackButton";
 export {
     SidebarFooter,
     type SidebarFooterProps,

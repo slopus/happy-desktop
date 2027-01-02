@@ -368,6 +368,8 @@ import type {
     KeepAwakeStore,
     HappyNetworkDiagnosis,
     StatusBarStore,
+    FeedbackPlace,
+    FeedbackStore,
     DesktopNotificationsStore,
 } from "happy-desktop-state";
 import {
@@ -579,7 +581,6 @@ import {
     SidebarErrorNotice,
     MenuButton,
     SidebarAgentUpdate,
-    SidebarBugReport,
     composerTypingFocusAtEnd,
     SidebarUpdateAction,
     Switch,
@@ -690,10 +691,9 @@ import {
 } from "./commandPaletteResults";
 import { documentPersonTone } from "./documentPersonTone";
 import { openExternalLink } from "./externalLink";
+import { AppFeedbackButton } from "./views/AppFeedbackButton";
 import { happyNetworkPortalSignInOpen } from "./happyNetworkBrowser";
 import {
-    BUG_REPORT_DISCORD_URL,
-    BUG_REPORT_X_URL,
     bugReportDraft,
     bugReportPlaceLink,
     type BugReportInvalidMessage,
@@ -1045,6 +1045,8 @@ export interface AppHappyAgentEntry {
      * of Staff, so nothing here offers to.
      */
     readonly happyCloud?: true;
+    /** A Happy Cloud server's name in its directory: the first label of its address. */
+    readonly happyCloudName?: string;
     /**
      * A Happy Cloud server's web app, `https://<name>.happybases.com`: its
      * links leave the app as plain links into it rather than share links.
@@ -1648,6 +1650,12 @@ export interface AppHappyAgentViewProps {
     buildIdentity?: AppBuildIdentity;
     /** What the host knows about this app, written into a bug report's context line. */
     bugReportHost?: AppBugReportHost;
+    /**
+     * The report to the Happy team this window is writing, behind the
+     * megaphone of the sidebar and of a chat's header. Absent in a host that
+     * cannot send one, which shows neither.
+     */
+    feedback?: FeedbackStore;
     /** Live renderer diagnostics, supplied only by an explicitly debug-launched desktop window. */
     performance?: LivePerformanceStore;
     /** The console mark's source; absent from production builds. */
@@ -6775,26 +6783,51 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         happyAgentTaskCreateSupported(active)
             ? active
             : undefined;
-    /* The sidebar's Report bug, and a message that failed to display, open the
-       same report; the message adds what names it. */
-    const bugReportOpen = (invalidMessage?: BugReportInvalidMessage): void => {
+    /** The link to what is on screen: the open chat, else the open vault, Surface or artifact. */
+    const shownLink = bugReportPlaceLink({
+        ...(props.chatId === undefined ? {} : { chatId: props.chatId }),
+        ...(props.surfaceId === undefined ? {} : { surfaceId: props.surfaceId }),
+        ...(props.vaultId === undefined
+            ? {}
+            : { vaultUrl: happyAgentVaultUrl(props.vaultId, surfaceCatalog.vaultLinkHost) }),
+        ...(props.artifactId === undefined ? {} : { artifactId: props.artifactId }),
+    });
+    /** The megaphone, over the one report this window writes, sent from the place a link names. */
+    const feedbackButton = (
+        align: "start" | "end",
+        kind: FeedbackPlace["kind"],
+        link: string | undefined,
+    ): ReactNode =>
+        props.feedback === undefined ? null : (
+            <AppFeedbackButton
+                align={align}
+                context={{
+                    agentVersion: active?.version ?? null,
+                    place:
+                        link === undefined
+                            ? null
+                            : {
+                                  kind,
+                                  link,
+                                  serverName: active?.happyCloudName ?? null,
+                                  serverId: active?.happyCloud ? (active.instanceId ?? null) : null,
+                              },
+                }}
+                onLinkOpen={props.onExternalLinkOpen ?? openExternalLink}
+                store={props.feedback}
+            />
+        );
+    /** A message that failed to display opens a report of it. */
+    const bugReportOpen = (invalidMessage: BugReportInvalidMessage): void => {
         if (!bugReportWorkspace || !bugReportTaskTarget) return;
-        const bugReportStartedFrom = bugReportPlaceLink({
-            ...(props.chatId === undefined ? {} : { chatId: props.chatId }),
-            ...(props.surfaceId === undefined ? {} : { surfaceId: props.surfaceId }),
-            ...(props.vaultId === undefined
-                ? {}
-                : { vaultUrl: happyAgentVaultUrl(props.vaultId, surfaceCatalog.vaultLinkHost) }),
-            ...(props.artifactId === undefined ? {} : { artifactId: props.artifactId }),
-        });
         const draft = bugReportDraft({
             ...props.bugReportHost,
             agent: {
                 label: bugReportTaskTarget.label,
                 ...(bugReportTaskTarget.version ? { version: bugReportTaskTarget.version } : {}),
             },
-            ...(bugReportStartedFrom === undefined ? {} : { startedFrom: bugReportStartedFrom }),
-            ...(invalidMessage === undefined ? {} : { invalidMessage }),
+            ...(shownLink === undefined ? {} : { startedFrom: shownLink }),
+            invalidMessage,
         });
         if (bugReportWorkspace.get().taskDraftsSupported === true) {
             bugReportWorkspace.taskDraftOpen(draft);
@@ -7263,17 +7296,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         );
     const sidebarFooter = (
         <SidebarFooter
-            bugReport={
-                <SidebarBugReport
-                    discordUrl={BUG_REPORT_DISCORD_URL}
-                    onLinkOpen={props.onExternalLinkOpen ?? openExternalLink}
-                    onReport={async () => bugReportOpen()}
-                    {...(bugReportTaskTarget
-                        ? {}
-                        : { reportUnavailable: t().app.view.reportUnavailable })}
-                    xPostUrl={BUG_REPORT_X_URL}
-                />
-            }
+            feedback={feedbackButton(
+                "start",
+                props.chatId === undefined ? "page" : "chat",
+                shownLink,
+            )}
             call={
                 callsStore || (props.gptLive && gptLiveCallHeld) ? (
                     <>
@@ -10324,6 +10351,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         ? { onInvalidMessageReport: invalidMessageReport }
                         : {})}
                     {...(active.session.viewers ? { viewers: active.session.viewers } : {})}
+                    // The window's own pane has it; a second one beside would repeat it.
+                    {...(props.feedback && props.pane !== "beside"
+                        ? {
+                              chatFeedback: (chatId: string) =>
+                                  feedbackButton("end", "chat", bugReportPlaceLink({ chatId })),
+                          }
+                        : {})}
                     {...(active.session.checkouts ? { checkoutsOf: active.session.checkouts } : {})}
                     {...(active.session.taskCheckouts
                         ? { taskCheckoutsOf: active.session.taskCheckouts }
@@ -14240,6 +14274,8 @@ interface HappyAgentWorkspaceSurfaceProps {
     workspacesUnavailable?: true;
     /** Who else is looking at the session on screen, for its tab strip. */
     viewers?: HappyAgentViewers;
+    /** The megaphone that leads the header of the chat named; absent in the pane beside. */
+    chatFeedback?: (chatId: string) => ReactNode;
     /**
      * The instance this machine's health named, which a link naming an
      * instance must match to resolve here; absent while it has not said.
@@ -17777,8 +17813,12 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         chatEditSubject !== undefined && mainConversationDisplayed ? (
             <EntityEditButton subject={chatEditSubject} />
         ) : null;
+    // It leads the header, whatever stands after it.
+    const chatFeedback =
+        chatShareAgentId === undefined ? null : props.chatFeedback?.(chatShareAgentId);
     const taskHeaderPeople = (
         <>
+            {chatFeedback}
             {previewStore !== undefined && taskPanes !== undefined ? (
                 <ComputerPreviewHeaderButtonSurface onOpen={previewOpen} store={previewStore} />
             ) : null}
@@ -18298,7 +18338,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                             <HeaderPill
                                                 appearance={CHAT_HEADER_PILL}
                                                 label={t().app.view.peopleAndSharing}
+                                                motionScope={props.chatId}
                                             >
+                                                {chatFeedback}
                                                 {chatEdit}
                                                 {chatShare}
                                                 <HappyAgentViewersSlot

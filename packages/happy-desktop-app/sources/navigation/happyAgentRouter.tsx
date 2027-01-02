@@ -84,6 +84,7 @@ import type {
     HappyAgentVaultItemId,
     TitleShimmerStore,
     HappyAgentWindowStore,
+    FeedbackStore,
     HappyAgentWorkspaceStore,
     HappyMessagingChannelId,
     HappyMessagingMessageId,
@@ -215,6 +216,8 @@ export interface HappyAgentRouterContext {
     readonly buildIdentity?: AppBuildIdentity;
     /** What the host knows about this app, for a bug report's context line. */
     readonly bugReportHost?: AppBugReportHost;
+    /** The report to the Happy team this window is writing. */
+    readonly feedback?: FeedbackStore;
     readonly appearance: AppearanceStore;
     /** The window's own local preferences: default model, effort, and permissions. */
     readonly settings: HappyAgentSettingsStore;
@@ -1502,6 +1505,7 @@ function HappyAgentWorkspaceLayout() {
             browserContent={context.browserContent}
             buildIdentity={context.buildIdentity}
             {...(context.bugReportHost ? { bugReportHost: context.bugReportHost } : {})}
+            {...(context.feedback ? { feedback: context.feedback } : {})}
             performance={context.performance}
             {...(context.consoleWatch ? { consoleWatch: context.consoleWatch } : {})}
             htmlPreview={context.htmlPreview}

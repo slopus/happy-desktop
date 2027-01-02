@@ -1206,7 +1206,6 @@ export default translation<"ca", typeof en>()({
         signInEndedDescription:
             "La teva sessió en aquest servidor ha acabat. Inicia la sessió per veure'n la feina.",
         signInFailed: "No s'ha pogut iniciar la sessió",
-        reportUnavailable: "Connecta un Happy Agent per informar des d'aquí.",
         messagingUnsupported: "Aquest servidor no ofereix missatgeria.",
         automationsUnsupported: "Aquest servidor no executa automatitzacions.",
         automataUnsupported: "Aquest servidor no executa autòmats.",

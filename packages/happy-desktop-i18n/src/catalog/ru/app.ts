@@ -1252,7 +1252,6 @@ export default translation<"ru", typeof en>()({
         signInEndedDescription:
             "Сеанс входа на этот сервер завершён. Войдите, чтобы видеть его работу.",
         signInFailed: "Не удалось войти",
-        reportUnavailable: "Подключите Happy Agent, чтобы отправлять отчёты отсюда.",
         messagingUnsupported: "Этот сервер не поддерживает сообщения.",
         automationsUnsupported: "Этот сервер не запускает автоматизации.",
         automataUnsupported: "Этот сервер не запускает автоматы.",

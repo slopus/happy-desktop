@@ -1106,7 +1106,6 @@ export default source({
         signInTitle: "Sign in to this server",
         signInEndedDescription: "Your sign-in to this server ended. Sign in to see its work.",
         signInFailed: "Couldn't sign in",
-        reportUnavailable: "Connect a Happy Agent to report from here.",
         messagingUnsupported: "This server does not offer messaging.",
         automationsUnsupported: "This server does not run automations.",
         automataUnsupported: "This server does not run automata.",

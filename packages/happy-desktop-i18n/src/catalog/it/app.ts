@@ -1200,7 +1200,6 @@ export default translation<"it", typeof en>()({
         signInEndedDescription:
             "Il tuo accesso a questo server è terminato. Accedi per vederne il lavoro.",
         signInFailed: "Impossibile accedere",
-        reportUnavailable: "Collega un Happy Agent per inviare segnalazioni da qui.",
         messagingUnsupported: "Questo server non offre la messaggistica.",
         automationsUnsupported: "Questo server non esegue automazioni.",
         automataUnsupported: "Questo server non esegue automi.",

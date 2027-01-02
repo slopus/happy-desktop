@@ -63,7 +63,7 @@
 .happy-header-pill:not(:has(> :not([data-empty]) ~ :not([data-empty])))
     > :is(.happy-button, .happy-copy-button),
 .happy-header-pill:not(:has(> :not([data-empty]) ~ :not([data-empty])))
-    > .happy-tooltip
+    > :is(.happy-tooltip, .happy-popover-button)
     > :is(.happy-button, .happy-copy-button) {
     width: var(--happy-header-pill-size);
     height: var(--happy-header-pill-size);
@@ -119,7 +119,7 @@
 /* Circles at the pill's control size, so a hover fill is concentric with
    the pill's ends rather than a rounded square inside them. */
 .happy-header-pill > .happy-button,
-.happy-header-pill > .happy-tooltip > .happy-button,
+.happy-header-pill > :is(.happy-tooltip, .happy-popover-button) > .happy-button,
 .happy-header-pill > .happy-copy-button,
 .happy-header-pill > .happy-tooltip > .happy-copy-button {
     width: var(--happy-header-pill-control);

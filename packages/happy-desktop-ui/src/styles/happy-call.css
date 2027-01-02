@@ -511,8 +511,8 @@ button.happy-call-bar:hover {
 
 /*
  * The cards that stand over the status bar — a call ringing, a call without
- * its microphone — hang from the sidebar footer, their containing block, as
- * the bug report's panel does (sidebar-bug-report.css), so they move nothing.
+ * its microphone — hang from the sidebar footer, their containing block,
+ * so they move nothing.
  */
 .happy-call-float {
     position: absolute;

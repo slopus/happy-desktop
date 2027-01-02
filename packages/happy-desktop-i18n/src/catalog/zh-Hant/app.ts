@@ -1086,7 +1086,6 @@ export default translation<"zh-Hant", typeof en>()({
         signInTitle: "登入此伺服器",
         signInEndedDescription: "你在此伺服器的登入已失效。請登入以查看其工作。",
         signInFailed: "無法登入",
-        reportUnavailable: "連接 Happy Agent 後才能從這裡回報。",
         messagingUnsupported: "此伺服器不提供訊息功能。",
         automationsUnsupported: "此伺服器不執行自動化。",
         automataUnsupported: "此伺服器不執行自動機。",

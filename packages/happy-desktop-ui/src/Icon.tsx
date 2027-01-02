@@ -90,6 +90,7 @@ export type IconName =
     | "archive"
     | "alert"
     | "bug"
+    | "megaphone"
     | "unlink"
     | "swap"
     | "plugin"
@@ -400,6 +401,8 @@ const glyphs: Record<IconName, IconGlyph> = {
     alert: { set: "ionicons", name: "alert-circle-outline" },
     // Something wrong with Happy itself, being reported to the people who make it.
     bug: { set: "ionicons", name: "bug-outline" },
+    // A word to the people who make Happy: a bug, an idea, anything.
+    megaphone: { set: "octicons", name: "megaphone" },
     // The thing is still listed but what it pointed at is no longer there: a
     // checkout removed outside Happy, a link with nothing on the other end.
     unlink: { set: "ionicons", name: "unlink-outline" },
