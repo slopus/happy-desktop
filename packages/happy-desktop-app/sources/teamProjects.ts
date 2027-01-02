@@ -175,14 +175,18 @@ export function teamProjectChatOf(
         : { kind: "other", name: teamProjectFaceOf(userId, people, task).name };
 }
 
-/** The composer's prompt and the empty page's line; nothing for a thread, which reads as any does. */
+/**
+ * The composer's prompt and the empty page's line; nothing for a thread, which
+ * reads as any does. The reader's own agent has no line: before the first
+ * message its page is empty but for the composer.
+ */
 export function teamProjectChatWords(
     chat: TeamProjectChat,
-): { readonly placeholder: string; readonly empty: string } | undefined {
+): { readonly placeholder: string; readonly empty?: string } | undefined {
     const words = t().shell.teamProject;
     switch (chat.kind) {
         case "own":
-            return { placeholder: words.messageOwn, empty: words.ownEmpty };
+            return { placeholder: words.messageOwn };
         case "other":
             return {
                 placeholder: words.messageOther({ name: chat.name }),

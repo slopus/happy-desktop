@@ -12,7 +12,6 @@ import { HappyAgentThreadsPanel } from "../../src/HappyAgentThreadsPanel";
 import { HeaderPill } from "../../src/HeaderPill";
 import { happyAgentComposerModelControlProps } from "../../src/happyAgentComposerModelControl";
 import type { SidebarItem, SidebarSection } from "../../src/Sidebar";
-import { HappyAgentTaskContentChatEmpty } from "../../src/pages/taskContent/HappyAgentTaskContentChatEmpty";
 import { PrivateToggle } from "../../src/PrivateToggle";
 import { TabbedPane } from "../../src/TabbedPane";
 import { TabStripHeading } from "../../src/TabStripHeading";
@@ -485,7 +484,7 @@ export function HappyAgentProjectsBlueprintPage() {
                 {newTab(newTabWithProjectScreen())}
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="Just opened: a draft, unnamed, on the reader's own agent. Until the first message a lock makes it private."
+                detail="Just opened: a draft, unnamed, on the reader's own agent, with nothing over the composer. Until the first message a lock makes it private."
                 label="Blank project"
                 number="02"
                 screen="02-blank-project"
@@ -495,14 +494,7 @@ export function HappyAgentProjectsBlueprintPage() {
                     "me",
                     <ConversationView
                         dock={dock(words().messageOwn)}
-                        emptyContent={
-                            <HappyAgentTaskContentChatEmpty
-                                onSuggestionChoose={noop}
-                                suggestions={[]}
-                                suggestionsLabel=""
-                                text={words().ownEmpty}
-                            />
-                        }
+                        emptyContent={<></>}
                         entries={[]}
                     />,
                     {

@@ -986,8 +986,6 @@ export default translation<"ko", typeof en>()({
         messageOwn: "내 에이전트에게 메시지 보내기",
         messageOther: "{name}의 에이전트에게 메시지 보내기",
         messageCoordinator: "코디네이터에게 메시지 보내기",
-        ownEmpty:
-            "이 프로젝트에서 내가 쓰는 에이전트예요. 간단한 내용은 바로 찾아보고, 본격적인 작업은 스레드를 시작해 진행해요.",
         otherEmpty: "이 프로젝트에서 {name}의 에이전트예요. 아직 아무도 메시지를 보내지 않았어요.",
         coordinatorEmpty:
             "코디네이터는 모두가 함께 일하도록 도와요. 누가 무엇을 하는지 묻거나, 합의한 일의 스레드를 시작해 달라고 요청하세요.",

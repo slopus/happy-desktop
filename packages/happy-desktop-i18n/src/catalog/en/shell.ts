@@ -1018,8 +1018,6 @@ export default source({
         messageOwn: "Message your agent",
         messageOther: "Message {name}’s agent",
         messageCoordinator: "Message the coordinator",
-        ownEmpty:
-            "This is your agent in the project. It looks things up and starts threads for the real work.",
         otherEmpty: "This is {name}’s agent in the project. Nobody has written to it yet.",
         coordinatorEmpty:
             "The coordinator helps everyone work together. Ask who is doing what, or ask it to start a thread for something you agreed on.",

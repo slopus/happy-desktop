@@ -968,7 +968,6 @@ export default translation<"zh-Hant", typeof en>()({
         messageOwn: "傳訊息給你的代理程式",
         messageOther: "傳訊息給 {name} 的代理程式",
         messageCoordinator: "傳訊息給協調者",
-        ownEmpty: "這是你在此專案中的代理程式。它會快速查詢資訊，並為實際工作開啟討論串。",
         otherEmpty: "這是 {name} 在此專案中的代理程式。還沒有人傳訊息給它。",
         coordinatorEmpty:
             "協調者協助大家一起工作。你可以問它誰在做什麼，或請它為你們談定的事開啟討論串。",

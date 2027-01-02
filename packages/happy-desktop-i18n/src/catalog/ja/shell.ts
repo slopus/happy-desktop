@@ -992,8 +992,6 @@ export default translation<"ja", typeof en>()({
         messageOwn: "自分のエージェントにメッセージ",
         messageOther: "{name}のエージェントにメッセージ",
         messageCoordinator: "コーディネーターにメッセージ",
-        ownEmpty:
-            "このプロジェクトでのあなたのエージェントです。簡単な調べものをし、本格的な作業はスレッドを作って進めます。",
         otherEmpty:
             "このプロジェクトでの{name}のエージェントです。まだ誰もメッセージを送っていません。",
         coordinatorEmpty:

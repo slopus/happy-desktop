@@ -1115,8 +1115,6 @@ export default translation<"ca", typeof en>()({
         messageOwn: "Escriu al teu agent",
         messageOther: "Escriu a l'agent de {name}",
         messageCoordinator: "Escriu a la coordinació",
-        ownEmpty:
-            "Aquest és el teu agent al projecte. Fa consultes ràpides i obre fils per a la feina de debò.",
         otherEmpty: "Aquest és l'agent de {name} al projecte. Encara no li ha escrit ningú.",
         coordinatorEmpty:
             "L'agent de coordinació ajuda tothom a treballar plegats. Pregunta-li qui fa què o demana-li que obri un fil per a allò que heu acordat.",

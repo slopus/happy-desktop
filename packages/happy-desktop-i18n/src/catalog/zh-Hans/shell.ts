@@ -968,7 +968,6 @@ export default translation<"zh-Hans", typeof en>()({
         messageOwn: "给你的智能体发消息",
         messageOther: "给 {name} 的智能体发消息",
         messageCoordinator: "给协调者发消息",
-        ownEmpty: "这是你在此项目中的智能体。它会快速查找信息，并为实际工作开启话题。",
         otherEmpty: "这是 {name} 在此项目中的智能体。还没有人给它发过消息。",
         coordinatorEmpty:
             "协调者帮助大家协同工作。你可以问它谁在做什么，或请它为你们商定的事开启话题。",

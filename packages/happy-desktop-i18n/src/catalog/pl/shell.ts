@@ -1154,8 +1154,6 @@ export default translation<"pl", typeof en>()({
         messageOwn: "Napisz do swojego agenta",
         messageOther: "Napisz do agenta osoby {name}",
         messageCoordinator: "Napisz do agenta koordynującego",
-        ownEmpty:
-            "To twój agent w tym projekcie. Szybko sprawdza różne rzeczy, a do właściwej pracy uruchamia wątki.",
         otherEmpty: "To agent osoby {name} w tym projekcie. Nikt jeszcze do niego nie napisał.",
         coordinatorEmpty:
             "Agent koordynujący pomaga wszystkim pracować razem. Zapytaj, kto co robi, albo poproś o uruchomienie wątku do ustalonej pracy.",
