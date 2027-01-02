@@ -1035,8 +1035,6 @@ export default translation<"de", typeof en>()({
         messageOwn: "Nachricht an deinen Agenten",
         messageOther: "Nachricht an den Agenten von {name}",
         messageCoordinator: "Nachricht an die Koordination",
-        ownEmpty:
-            "Das ist dein Agent im Projekt. Er schlägt Dinge nach und startet Threads für die eigentliche Arbeit.",
         otherEmpty: "Das ist der Agent von {name} im Projekt. Bisher hat ihm niemand geschrieben.",
         coordinatorEmpty:
             "Der Koordinationsagent hilft allen, zusammenzuarbeiten. Frag ihn, wer woran arbeitet, oder lass ihn einen Thread für etwas starten, das ihr vereinbart habt.",

@@ -98,7 +98,8 @@ export const TASK_CONTENT_KINDS: Readonly<
             return { label: words.label, untitled: words.untitled };
         },
         detail: () => t().shell.teamProject.detail,
-        chat: () => ({ text: t().shell.teamProject.ownEmpty, suggestions: [] }),
+        // Its conversation says nothing before the first message.
+        chat: () => ({ text: "", suggestions: [] }),
         view: () => null,
     },
     document: {

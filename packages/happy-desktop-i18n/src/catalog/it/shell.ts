@@ -1103,8 +1103,6 @@ export default translation<"it", typeof en>()({
         messageOwn: "Scrivi al tuo agente",
         messageOther: "Scrivi all’agente di {name}",
         messageCoordinator: "Scrivi al coordinamento",
-        ownEmpty:
-            "Questo è il tuo agente nel progetto. Fa ricerche veloci e avvia thread per il lavoro vero e proprio.",
         otherEmpty: "Questo è l’agente di {name} nel progetto. Nessuno gli ha ancora scritto.",
         coordinatorEmpty:
             "L’agente di coordinamento aiuta tutti a lavorare insieme. Chiedigli chi sta facendo cosa o di avviare un thread per qualcosa che avete concordato.",

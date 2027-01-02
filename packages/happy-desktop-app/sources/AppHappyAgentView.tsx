@@ -5711,9 +5711,15 @@ function teamProjectThreadRowsOf(
     };
 }
 
-/** What stands in a project's conversation before its first message: whose agent it is. */
-function teamProjectEmpty(text: string): ReactNode {
-    return (
+/**
+ * What stands in a project's conversation before its first message: whose agent
+ * it is, or nothing at all with the reader's own. Never nullish, which would
+ * ask for the picture every other empty conversation shows.
+ */
+function teamProjectEmpty(text: string | undefined): ReactNode {
+    return text === undefined ? (
+        <></>
+    ) : (
         <HappyAgentTaskContentChatEmpty
             onSuggestionChoose={() => undefined}
             suggestions={[]}

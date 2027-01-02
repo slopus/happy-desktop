@@ -1153,8 +1153,6 @@ export default translation<"ru", typeof en>()({
         messageOwn: "Написать своему агенту",
         messageOther: "Написать агенту: {name}",
         messageCoordinator: "Написать координатору",
-        ownEmpty:
-            "Это ваш агент в проекте. Он быстро находит нужное, а для настоящей работы запускает ветки.",
         otherEmpty:
             "Это агент в проекте, который действует от имени: {name}. Ему ещё никто не писал.",
         coordinatorEmpty:
