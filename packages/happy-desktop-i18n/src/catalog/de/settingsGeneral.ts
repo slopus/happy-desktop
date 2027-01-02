@@ -657,6 +657,7 @@ export default translation<"de", typeof en>()({
         endpoint: "Endpunkt",
         token: "Token",
         vendorApiKey: "API-Schlüssel für {vendor}",
+        keyPaste: "Füge den API-Schlüssel ein",
         bedrockRegionHint:
             "Jeder Bedrock-Schlüssel des Servers wird in diese Region geleitet. Leer lassen, um die aktuelle zu behalten.",
         setupTokenHint:

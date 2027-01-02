@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { Button } from "./Button";
 import {
     CloudOnboardingProviderMark,
+    type CloudAccountProvider,
     type CloudOnboardingProvider,
 } from "./CloudOnboardingProviderRows";
 import { CopyButton } from "./CopyButton";
@@ -25,11 +26,16 @@ import { Ionicon } from "./vectorIcons/VectorIcon";
 /** A provider that is connected in this dialog: every one but a custom endpoint. */
 export type CloudOnboardingProviderDialogProvider = Exclude<CloudOnboardingProvider, "custom">;
 
+/** A provider whose form Settings' "Add account" shows: onboarding's, and Google Gemini. */
+export type CloudAccountDialogProvider = Exclude<CloudAccountProvider, "custom">;
+
 /** One way to connect a provider: its plan, a Claude setup token, or an API key. */
 export type CloudOnboardingProviderWay = "plan" | "token" | "key";
 
-export interface CloudOnboardingProviderDialogProps {
-    readonly provider: CloudOnboardingProviderDialogProvider;
+export interface CloudOnboardingProviderDialogProps<
+    Provider extends CloudAccountDialogProvider = CloudOnboardingProviderDialogProvider,
+> {
+    readonly provider: Provider;
     /** The ways this server offers for the provider, plan first. */
     readonly ways: readonly CloudOnboardingProviderWay[];
     readonly way: CloudOnboardingProviderWay;
@@ -120,8 +126,9 @@ interface Vendor {
     readonly tallest: number;
 }
 
-function vendors(): Readonly<Record<CloudOnboardingProviderDialogProvider, Vendor>> {
+function vendors(): Readonly<Record<CloudAccountDialogProvider, Vendor>> {
     const words = t().onboarding.providerDialog;
+    const settings = t().settingsGeneral.providerAdd;
     return {
         chatgpt: {
             name: "ChatGPT",
@@ -157,9 +164,9 @@ function vendors(): Readonly<Record<CloudOnboardingProviderDialogProvider, Vendo
             name: "Google Gemini",
             site: "Google",
             keyVendor: "Google AI Studio",
-            keyLabel: words.geminiKey,
+            keyLabel: settings.vendorApiKey({ vendor: "Gemini" }),
             // Google documents no shape for its keys, so none is hinted.
-            keyPlaceholder: words.keyPaste,
+            keyPlaceholder: settings.keyPaste,
             keysUrl: "https://aistudio.google.com/apikey",
             tallest: 362,
         },
@@ -175,10 +182,7 @@ function vendors(): Readonly<Record<CloudOnboardingProviderDialogProvider, Vendo
     };
 }
 
-function wayLabel(
-    provider: CloudOnboardingProviderDialogProvider,
-    way: CloudOnboardingProviderWay,
-) {
+function wayLabel(provider: CloudAccountDialogProvider, way: CloudOnboardingProviderWay) {
     const vendor = vendors()[provider];
     const words = t().onboarding.providerDialog;
     if (way === "plan") return vendor.planLabel ?? vendor.name;
@@ -186,7 +190,7 @@ function wayLabel(
     return provider === "bedrock" ? words.awsKeys : vendor.keyLabel;
 }
 
-function wayNote(provider: CloudOnboardingProviderDialogProvider, way: CloudOnboardingProviderWay) {
+function wayNote(provider: CloudAccountDialogProvider, way: CloudOnboardingProviderWay) {
     const vendor = vendors()[provider];
     const words = t().onboarding.providerDialog;
     if (way === "plan") return words.planNote({ plan: vendor.planLabel ?? vendor.name });
@@ -378,7 +382,7 @@ export interface CloudOnboardingProviderForm {
  * picks one keeps one card throughout.
  */
 export function useCloudOnboardingProviderForm(
-    props: CloudOnboardingProviderDialogProps | undefined,
+    props: CloudOnboardingProviderDialogProps<CloudAccountDialogProvider> | undefined,
 ): CloudOnboardingProviderForm | undefined {
     const [text, setText] = useState("");
     const [region, setRegion] = useState("");
@@ -397,7 +401,7 @@ interface Draft {
 }
 
 function providerForm(
-    props: CloudOnboardingProviderDialogProps,
+    props: CloudOnboardingProviderDialogProps<CloudAccountDialogProvider>,
     draft: Draft,
 ): CloudOnboardingProviderForm {
     const { text, setText, region, setRegion, aws, setAws } = draft;

@@ -29,11 +29,8 @@ import { SetupPage, type SetupPageProps } from "./SetupPage";
 import { SetupAssistantsReason } from "./SetupAssistants";
 import { Spinner } from "./Spinner";
 
-/** The providers offered on this computer: Google Gemini connects on Happy Cloud only. */
-type LocalOnboardingProvider = Exclude<CloudOnboardingProviderDialogProvider, "gemini">;
-
 /** Which row's dialog is open: a provider, or the custom setup. */
-export type LocalOnboardingAiDialog = LocalOnboardingProvider | "custom";
+export type LocalOnboardingAiDialog = CloudOnboardingProviderDialogProvider | "custom";
 
 export interface LocalOnboardingAiProps {
     /** The page the rows are the body of; the dialogs open beside it, not in its scroll area. */
@@ -68,7 +65,7 @@ export interface LocalOnboardingAiProps {
 }
 
 /** Each provider as Happy Agent types its accounts. */
-const TYPE: Readonly<Record<LocalOnboardingProvider, LocalOnboardingAccountType>> = {
+const TYPE: Readonly<Record<CloudOnboardingProviderDialogProvider, LocalOnboardingAccountType>> = {
     chatgpt: "codex",
     claude: "claude",
     xai: "grok",
@@ -79,7 +76,7 @@ const TYPE: Readonly<Record<LocalOnboardingProvider, LocalOnboardingAccountType>
 const PROGRAM: Readonly<
     Partial<
         Record<
-            LocalOnboardingProvider,
+            CloudOnboardingProviderDialogProvider,
             { readonly id: LocalOnboardingAssistantId; readonly name: string }
         >
     >
@@ -90,7 +87,9 @@ const PROGRAM: Readonly<
 };
 
 /** The ways each provider connects on this computer, plan first. */
-const WAYS: Readonly<Record<LocalOnboardingProvider, readonly CloudOnboardingProviderWay[]>> = {
+const WAYS: Readonly<
+    Record<CloudOnboardingProviderDialogProvider, readonly CloudOnboardingProviderWay[]>
+> = {
     // ChatGPT plan authorization belongs to Happy Cloud, which standalone setup lacks.
     chatgpt: ["key"],
     claude: ["token", "key"],
@@ -99,13 +98,13 @@ const WAYS: Readonly<Record<LocalOnboardingProvider, readonly CloudOnboardingPro
 };
 
 /** What a row offers here where it differs from Happy Cloud's: Grok signs in with its plan too. */
-function offers(): Readonly<Partial<Record<LocalOnboardingProvider, string>>> {
+function offers(): Readonly<Partial<Record<CloudOnboardingProviderDialogProvider, string>>> {
     const words = t().onboarding.localAi;
     return { chatgpt: words.openAiKey, xai: words.grokOffer };
 }
 
 /** What a row offers where Happy Agent cannot add accounts of its own: no API keys. */
-function offersProgram(): Readonly<Record<LocalOnboardingProvider, string>> {
+function offersProgram(): Readonly<Record<CloudOnboardingProviderDialogProvider, string>> {
     const words = t().onboarding.localAi;
     return {
         chatgpt: words.chatGptProgram,
@@ -115,7 +114,12 @@ function offersProgram(): Readonly<Record<LocalOnboardingProvider, string>> {
     };
 }
 
-const ROWS: readonly LocalOnboardingProvider[] = ["chatgpt", "claude", "xai", "bedrock"];
+const ROWS: readonly CloudOnboardingProviderDialogProvider[] = [
+    "chatgpt",
+    "claude",
+    "xai",
+    "bedrock",
+];
 
 /** A configured account that is not a program's own sign-in, by the provider it counts for. */
 function providerOf(account: LocalOnboardingCustomProvider): LocalOnboardingAiDialog {
@@ -158,7 +162,7 @@ export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
     const addable = props.accountsAddable === true;
     // Without Happy Agent's own accounts a key cannot be added here, and
     // Bedrock, which is only ever keys, is set up by the coding agent instead.
-    const ways = (provider: LocalOnboardingProvider) =>
+    const ways = (provider: CloudOnboardingProviderDialogProvider) =>
         addable ? WAYS[provider] : WAYS[provider].filter((each) => each !== "key");
     const dialogFor = (id: LocalOnboardingAiDialog): LocalOnboardingAiDialog =>
         id !== "custom" && ways(id).length === 0 ? "custom" : id;
@@ -175,12 +179,12 @@ export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
     const [refusal, refusalSet] = useState<string | undefined>(undefined);
     const assistants = props.assistants;
     const accounts = props.custom?.providers ?? [];
-    const program = (provider: LocalOnboardingProvider) => {
+    const program = (provider: CloudOnboardingProviderDialogProvider) => {
         const known = PROGRAM[provider];
         return known ? assistants?.find((assistant) => assistant.id === known.id) : undefined;
     };
     /** The program's own sign-in does not work yet: what is added now is the first account. */
-    const first = (provider: LocalOnboardingProvider) => {
+    const first = (provider: CloudOnboardingProviderDialogProvider) => {
         const assistant = program(provider);
         return assistant !== undefined && assistant.authentication !== "valid";
     };

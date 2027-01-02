@@ -598,6 +598,7 @@ export default translation<"zh-Hant", typeof en>()({
         endpoint: "端點",
         token: "權杖",
         vendorApiKey: "{vendor} API 金鑰",
+        keyPaste: "貼上 API 金鑰",
         bedrockRegionHint: "所有伺服器 Bedrock 金鑰都會路由到此區域。留空則保留目前的區域。",
         setupTokenHint: "在你的電腦上執行 claude setup-token，然後貼上它輸出的內容。",
         setupTokenLabel: "設定權杖",

@@ -16,6 +16,8 @@ import type {
     HappyAgentProvidersSnapshot,
 } from "happy-desktop-state";
 import type {
+    CloudAccountDialogProvider,
+    CloudAccountProvider,
     CloudOnboardingComputerOs,
     CloudOnboardingComputerProgress,
     CloudOnboardingDiscover,
@@ -46,7 +48,6 @@ const ROW_VENDORS: Readonly<Record<CloudOnboardingProviderDialogProvider, readon
     chatgpt: ["codex", "openai"],
     claude: ["claude-code", "anthropic"],
     xai: ["grok"],
-    gemini: ["gemini"],
     bedrock: ["bedrock"],
 };
 
@@ -65,7 +66,6 @@ function providerWays(
                 "key",
             ];
         case "xai":
-        case "gemini":
         case "bedrock":
             return ["key"];
     }
@@ -82,45 +82,40 @@ function initialWay(
         : providerWays(provider, providers)[0]!;
 }
 
-/**
- * The store's flow for each way of each provider. A way a provider doesn't
- * have is absent, so it opens nothing rather than another vendor's.
- */
-const PROVIDER_FLOWS: Readonly<
-    Record<
-        CloudOnboardingProviderDialogProvider,
-        Readonly<Partial<Record<CloudOnboardingProviderWay, HappyAgentCloudProviderAddFlow>>>
-    >
-> = {
-    chatgpt: { plan: { kind: "chatgpt" }, key: { kind: "apiKey", vendor: "openai" } },
-    claude: {
-        plan: { kind: "claude", setupToken: false },
-        token: { kind: "claude", setupToken: true },
-        key: { kind: "apiKey", vendor: "anthropic" },
-    },
-    xai: { key: { kind: "apiKey", vendor: "grok" } },
-    gemini: { key: { kind: "apiKey", vendor: "gemini" } },
-    bedrock: { key: { kind: "apiKey", vendor: "bedrock" } },
-};
+/** The store's flow for one way of one provider. */
+function providerFlow(
+    provider: CloudOnboardingProviderDialogProvider,
+    way: CloudOnboardingProviderWay,
+): HappyAgentCloudProviderAddFlow {
+    if (way === "plan")
+        return provider === "chatgpt" ? { kind: "chatgpt" } : { kind: "claude", setupToken: false };
+    if (way === "token") return { kind: "claude", setupToken: true };
+    const vendor = (
+        { chatgpt: "openai", claude: "anthropic", xai: "grok", bedrock: "bedrock" } as const
+    )[provider];
+    return { kind: "apiKey", vendor };
+}
 
-/** The provider and way an open flow is. */
-function flowProvider(flow: HappyAgentCloudProviderAddFlow): {
-    readonly provider: CloudOnboardingProviderDialogProvider;
-    readonly way: CloudOnboardingProviderWay;
-} {
+/** The provider and way an open flow is; none for Gemini's, which only Settings shows. */
+function flowProvider(flow: HappyAgentCloudProviderAddFlow):
+    | {
+          readonly provider: CloudOnboardingProviderDialogProvider;
+          readonly way: CloudOnboardingProviderWay;
+      }
+    | undefined {
     switch (flow.kind) {
         case "chatgpt":
             return { provider: "chatgpt", way: "plan" };
         case "claude":
             return { provider: "claude", way: flow.setupToken ? "token" : "plan" };
         case "apiKey":
+            if (flow.vendor === "gemini") return undefined;
             return {
                 provider: (
                     {
                         openai: "chatgpt",
                         anthropic: "claude",
                         grok: "xai",
-                        gemini: "gemini",
                         bedrock: "bedrock",
                     } as const
                 )[flow.vendor],
@@ -142,9 +137,7 @@ function providerOpen(
     onboarding: boolean,
     browserOpen?: (url: string) => void,
 ): void {
-    const flow = PROVIDER_FLOWS[provider][way];
-    if (!flow) return;
-    store.addOpen({ flow, to });
+    store.addOpen({ flow: providerFlow(provider, way), to });
     if (
         way === "plan" &&
         (provider !== "chatgpt" || !onboarding || store.get().browserSignIns.has("codex"))
@@ -510,8 +503,7 @@ export function appCloudDiscovered(
 /**
  * Each provider with the accounts the reader may see, the
  * reader's own and the team's. Bedrock's keys can only be the team's, so it
- * is offered only to a reader who may add for the team; Gemini only while the
- * server takes its keys.
+ * is offered only to a reader who may add for the team.
  */
 export function appCloudProviderRows(
     providers: HappyAgentCloudProvidersSnapshot | undefined,
@@ -640,7 +632,6 @@ export function appCloudProviderRows(
                   )
             : []),
         row("xai"),
-        ...(providers?.geminiApiKey ? [row("gemini")] : []),
         ...((to === "team" && providers?.teamAllowed) || (verified && bedrock.accounts.length > 0)
             ? [bedrock]
             : []),
@@ -728,11 +719,12 @@ export function appCloudProviderDialogProps(
     const add = providers.add;
     if (!add || add.anchor) return undefined;
     const opened = flowProvider(add.flow);
+    if (!opened) return undefined;
     // A custom endpoint is added to a provider of its own name, with a key alone.
     const customName =
         providers.endpoints && add.destination.kind === "new" ? add.destination.name : undefined;
     return {
-        ...(customName === undefined && (opened.provider !== "gemini" || providers.geminiApiKey)
+        ...(customName === undefined
             ? {
                   onAddAnother: () =>
                       providerOpen(
@@ -804,6 +796,89 @@ export function appCloudProviderDialogProps(
                   },
               }
             : {}),
+        ...(add.error ? { error: add.error.message } : {}),
+        ...(onExternalOpen ? { onExternalOpen } : {}),
+    };
+}
+
+const GEMINI_FLOW: HappyAgentCloudProviderAddFlow = { kind: "apiKey", vendor: "gemini" };
+
+/**
+ * The rows of Settings' "Add account": onboarding's, and Google Gemini after
+ * xAI while the server takes its keys.
+ */
+export function appCloudAccountRows(
+    providers: HappyAgentCloudProvidersSnapshot,
+    store: HappyAgentCloudProvidersStore,
+    custom: HappyAgentProvidersSnapshot | undefined,
+    create: ((scope: HappyAgentCloudScope) => void) | undefined,
+    to: "team" | "private" = providers.teamAllowed ? "team" : "private",
+): readonly CloudOnboardingProviderRow<CloudAccountProvider>[] {
+    const rows = appCloudProviderRows(providers, store, custom, create, to);
+    if (!providers.geminiApiKey) return rows;
+    const accounts = providers.connections
+        .filter((connection) => connection.scope === to)
+        .flatMap((connection): CloudOnboardingProviderAccount[] => {
+            const label = happyAgentCloudConnectionName(connection);
+            if (!connection.credentials)
+                return connection.enabled && connection.vendors.includes("gemini")
+                    ? [{ id: connection.id, label }]
+                    : [];
+            return connection.credentials
+                .filter(
+                    (credential) => credential.vendor === "gemini" && credentialListed(credential),
+                )
+                .map((credential) => ({
+                    id: `${connection.id}/${credential.id}`,
+                    label: credential.label || label,
+                }));
+        });
+    const allowed = to === "private" ? providers.privateAllowed : providers.teamAllowed;
+    return rows.flatMap((row): CloudOnboardingProviderRow<CloudAccountProvider>[] =>
+        row.id === "xai"
+            ? [
+                  row,
+                  {
+                      id: "gemini",
+                      accounts,
+                      ...(allowed
+                          ? { onOpen: () => store.addOpen({ flow: GEMINI_FLOW, to }) }
+                          : {}),
+                  },
+              ]
+            : [row],
+    );
+}
+
+/** The form "Add account" shows in Settings: onboarding's own, and Google Gemini's key. */
+export function appCloudAccountDialogProps(
+    providers: HappyAgentCloudProvidersSnapshot,
+    store: HappyAgentCloudProvidersStore,
+    team: string,
+    onExternalOpen: ((url: string) => void) | undefined,
+): CloudOnboardingProviderDialogProps<CloudAccountDialogProvider> | undefined {
+    const add = providers.add;
+    if (!add || add.anchor || add.flow.kind !== "apiKey" || add.flow.vendor !== "gemini")
+        return appCloudProviderDialogProps(providers, store, team, onExternalOpen);
+    const open = (to: "team" | "private") => store.addOpen({ flow: GEMINI_FLOW, to });
+    return {
+        ...(providers.geminiApiKey ? { onAddAnother: () => open(add.to) } : {}),
+        onApiKeySubmit: (secret) => store.apiKeySubmit(secret),
+        onAwsKeysSubmit: store.awsKeysSubmit,
+        onClose: store.addClose,
+        onSaveToChange: open,
+        onSetupTokenSubmit: store.setupTokenSubmit,
+        onSignInCodeSubmit: store.signInCodeSubmit,
+        onSignInStart: () => store.signInStart(),
+        onWaySelect: () => open(add.to),
+        phase: add.phase,
+        provider: "gemini",
+        regionEditable: false,
+        saveTo: add.to,
+        saveToSwitchable: providers.privateAllowed && providers.teamAllowed,
+        team,
+        way: "key",
+        ways: ["key"],
         ...(add.error ? { error: add.error.message } : {}),
         ...(onExternalOpen ? { onExternalOpen } : {}),
     };

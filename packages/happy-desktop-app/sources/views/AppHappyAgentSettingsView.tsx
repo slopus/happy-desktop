@@ -230,11 +230,11 @@ import { openExternalLink } from "../externalLink";
 import { APP_VENDOR_TILES } from "../components/appVendorTile";
 import {
     appAnthropicEndpointAdd,
-    appCloudProviderDialogProps,
+    appCloudAccountDialogProps,
     appPluginProviderDialogProps,
     appCloudProviderPlanBrowser,
     appCloudProviderSignInCodeInstead,
-    appCloudProviderRows,
+    appCloudAccountRows,
 } from "../components/appCloudProviderConnect";
 import {
     appInferenceDiscoveryChosen,
@@ -2144,7 +2144,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                 ? { saveError: cloudProviders.saveError.message }
                                 : {})}
                             {...((dialog) => (dialog ? { provider: dialog } : {}))(
-                                appCloudProviderDialogProps(
+                                appCloudAccountDialogProps(
                                     cloudProviders,
                                     cloudProvidersStore,
                                     t().app.cloudOnboarding.thisServer,
@@ -2155,11 +2155,12 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                             {...(cloudProviders.privateAllowed || cloudProviders.teamAllowed
                                 ? {
                                       // "Add account" lists what onboarding connects AI
-                                      // with; each group's own "Add account" keeps it there,
-                                      // the team's where the reader may.
+                                      // with, and Google Gemini; each group's own
+                                      // "Add account" keeps it there, the team's where the
+                                      // reader may.
                                       connect: {
                                           rows: (to?: "team" | "private") =>
-                                              appCloudProviderRows(
+                                              appCloudAccountRows(
                                                   cloudProviders,
                                                   cloudProvidersStore,
                                                   providers,

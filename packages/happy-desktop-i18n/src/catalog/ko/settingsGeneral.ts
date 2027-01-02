@@ -629,6 +629,7 @@ export default translation<"ko", typeof en>()({
         endpoint: "엔드포인트",
         token: "토큰",
         vendorApiKey: "{vendor} API 키",
+        keyPaste: "API 키를 붙여넣으세요",
         bedrockRegionHint:
             "모든 서버 Bedrock 키가 이 리전으로 연결돼요. 현재 리전을 유지하려면 비워 두세요.",
         setupTokenHint: "컴퓨터에서 claude setup-token을 실행하고 출력된 내용을 붙여넣으세요.",

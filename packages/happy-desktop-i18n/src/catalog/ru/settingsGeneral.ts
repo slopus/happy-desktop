@@ -671,6 +671,7 @@ export default translation<"ru", typeof en>()({
         endpoint: "Эндпоинт",
         token: "Токен",
         vendorApiKey: "API-ключ {vendor}",
+        keyPaste: "Вставьте API-ключ",
         bedrockRegionHint:
             "Все серверные ключи Bedrock направляются в этот регион. Оставьте пустым, чтобы сохранить текущий.",
         setupTokenHint: "Выполните claude setup-token на компьютере и вставьте результат.",
