@@ -1,5 +1,10 @@
 import { useState } from "react";
-import { Sidebar, type SidebarItem, type SidebarSection } from "../../src/Sidebar";
+import {
+    Sidebar,
+    type SidebarCardTint,
+    type SidebarItem,
+    type SidebarSection,
+} from "../../src/Sidebar";
 import { SidebarIconGrid } from "../../src/SidebarIconGrid";
 import { SidebarSpaceBar, type SidebarSpaceBarSpace } from "../../src/SidebarSpaceBar";
 import { FeedbackFixture } from "../feedbackFixtures";
@@ -382,18 +387,20 @@ const folderPicture = new URL("../assets/cloud-web-server-picture.webp", import.
 interface BlueprintFolder {
     readonly id: string;
     readonly name: string;
-    /** The picture the folder wears: its own, else its first item's. */
+    /** The picture the folder was given; without one it draws no icon. */
     readonly imageUrl?: string;
     /** Says it wears an icon, art or an emoji. */
     readonly imageTile?: SidebarItem["imageTile"];
+    /** The tint of its card; neutral without one. */
+    readonly tint?: SidebarCardTint;
     readonly items: readonly SidebarItem[];
     /** Someone shared it with the reader, who has not opened it since. */
     readonly sharedBy?: string;
 }
 
 /**
- * Folders among rows, as the app draws them: a folder's row, its items one
- * level in. Tap a folder to fold it; hold a row over a folder's row to put it
+ * Folders among rows, as the app draws them: a folder's row and its items on
+ * one card. Tap a folder to fold it; hold a row over a folder's row to put it
  * in, drag inside to reorder, past the folder's rows to take it out.
  */
 function FolderSidebar(props: { readonly folded?: readonly string[] }) {
@@ -408,6 +415,7 @@ function FolderSidebar(props: { readonly folded?: readonly string[] }) {
         {
             id: "folder:people",
             name: "People",
+            tint: "teal",
             items: [splitAnna, splitBuild].map(removable),
             sharedBy: "Anna",
         },
@@ -432,7 +440,8 @@ function FolderSidebar(props: { readonly folded?: readonly string[] }) {
                 label: folder.name,
                 ...(folder.imageUrl || folder.imageTile
                     ? { imageUrl: folder.imageUrl, imageTile: folder.imageTile }
-                    : { icon: folded.has(folder.id) ? "folder" : "folder-open" }),
+                    : { iconless: true }),
+                ...(folder.tint ? { cardTint: folder.tint } : {}),
                 ...(folded.has(folder.id) ? { collapsed: true } : {}),
                 ...(folder.sharedBy
                     ? {
@@ -519,6 +528,117 @@ function FolderSidebar(props: { readonly folded?: readonly string[] }) {
             }}
             rowSize="roomy"
             sections={[{ id: "rows", acceptsDrops: true, items: rows }]}
+            style={{ height: "100%", width: "100%" }}
+        />
+    );
+}
+
+const cardTints: readonly (SidebarCardTint | undefined)[] = [
+    undefined,
+    "blue",
+    "teal",
+    "green",
+    "orange",
+    "red",
+    "purple",
+];
+
+const cardTintNames = {
+    neutral: "Neutral",
+    blue: "Blue",
+    teal: "Teal",
+    green: "Green",
+    orange: "Orange",
+    red: "Red",
+    purple: "Purple",
+};
+
+/** One folder among loose rows, in each state its card has to carry. */
+function FolderCardSidebar(props: {
+    readonly tint?: SidebarCardTint;
+    readonly activeItemId?: string;
+    readonly folded?: boolean;
+    readonly iconless?: boolean;
+    readonly long?: boolean;
+}) {
+    const [folded, setFolded] = useState(props.folded === true);
+    const [tint, setTint] = useState(props.tint);
+    const folder: SidebarItem = {
+        id: "folder:cluster",
+        kind: "folder",
+        label: props.long ? "Cluster, regions and everything that runs in them" : "Cluster",
+        ...(props.iconless ? { iconless: true } : { imageUrl: folderPicture }),
+        ...(folded ? { collapsed: true } : {}),
+        ...(tint ? { cardTint: tint } : {}),
+        action: { icon: "close", label: "Remove from sidebar", reveal: "hover" },
+    };
+    const held: SidebarItem[] = [
+        {
+            id: "card-monitoring",
+            kind: "project",
+            label: props.long
+                ? "Production monitoring for every region we run in"
+                : "Production Monitoring",
+            icon: "terminal",
+            tint: "blue",
+        },
+        {
+            id: "card-metrics",
+            kind: "project",
+            label: "Production metrics",
+            icon: "space",
+            tint: "purple",
+            unread: true,
+        },
+        {
+            id: "card-changes",
+            kind: "project",
+            label: "Critical Production Changes",
+            icon: "check",
+            tint: "red",
+            changeStats: { added: 7120, deleted: 451 },
+        },
+    ];
+    return (
+        <Sidebar
+            activeItemId={props.activeItemId ?? ""}
+            brand={false}
+            keyboardNavigation
+            itemMenuItems={(item) =>
+                item.id === folder.id
+                    ? [
+                          { kind: "label", label: "Background" },
+                          ...cardTints.map((choice) => ({
+                              kind: "item" as const,
+                              id: choice ?? "neutral",
+                              label: cardTintNames[choice ?? "neutral"],
+                              swatch: choice ?? ("gray" as const),
+                              checked: choice === tint,
+                          })),
+                      ]
+                    : []
+            }
+            onItemAction={noop}
+            onItemCollapseToggle={() => setFolded(!folded)}
+            onItemMenuSelect={(_, actionId) =>
+                setTint(cardTints.find((choice) => choice === actionId))
+            }
+            onItemSelect={(id) => {
+                if (id === folder.id) setFolded(!folded);
+            }}
+            rowSize="roomy"
+            sections={[
+                {
+                    id: "rows",
+                    items: [
+                        splitRest[0]!,
+                        folder,
+                        ...held.map((item) => removable({ ...item, depth: 1 })),
+                        splitRest[1]!,
+                        splitRest[2]!,
+                    ],
+                },
+            ]}
             style={{ height: "100%", width: "100%" }}
         />
     );
@@ -662,7 +782,7 @@ export function SidebarSpacesPage() {
             </Specimen>
             <Specimen
                 label="Folders"
-                detail="Tabs grouped under one row that travels with them. A folder wears its first tab's own picture, else a folder; tap it to fold it. Hold a row over a folder's row to put it in, drag inside to reorder, past the folder's rows to take it out."
+                detail="Tabs grouped under one row that travels with them, all on one card. A folder wears the icon it was given, or none; tap it to fold it. Hold a row over a folder's row to put it in, drag inside to reorder, past the folder's rows to take it out."
                 number="06"
                 stage="chrome"
             >
@@ -676,6 +796,61 @@ export function SidebarSpacesPage() {
                     >
                         <FolderSidebar folded={["folder:people"]} />
                     </div>
+                </div>
+            </Specimen>
+            <Specimen
+                label="Folder cards"
+                detail="Open, shut, with a row selected, without an icon, and with names too long for a narrow sidebar."
+                number="07"
+                stage="chrome"
+            >
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 24 }}>
+                    {(
+                        [
+                            ["expanded", {}, 288],
+                            ["collapsed", { folded: true }, 288],
+                            ["selected", { activeItemId: "card-monitoring" }, 288],
+                            ["no-icon", { iconless: true }, 288],
+                            ["no-icon-collapsed", { iconless: true, folded: true }, 288],
+                            [
+                                "narrow-long",
+                                { long: true, iconless: true, activeItemId: "card-monitoring" },
+                                226,
+                            ],
+                        ] as const
+                    ).map(([name, state, width]) => (
+                        <div
+                            data-screen={`card-${name}`}
+                            key={name}
+                            style={{ display: "flex", width, height: 320 }}
+                        >
+                            <FolderCardSidebar {...state} />
+                        </div>
+                    ))}
+                </div>
+            </Specimen>
+            <Specimen
+                label="Folder card tints"
+                detail="Neutral, then each tint, with a selected row, an unread one and a diff on the card. Right-click a folder to change its tint."
+                number="08"
+                stage="chrome"
+            >
+                <div
+                    data-screen="card-tints"
+                    style={{ display: "flex", flexWrap: "wrap", gap: 24 }}
+                >
+                    {cardTints.map((tint) => (
+                        <div
+                            data-tint={tint ?? "neutral"}
+                            key={tint ?? "neutral"}
+                            style={{ display: "flex", width: 288, height: 320 }}
+                        >
+                            <FolderCardSidebar
+                                activeItemId="card-monitoring"
+                                {...(tint ? { tint } : {})}
+                            />
+                        </div>
+                    ))}
                 </div>
             </Specimen>
         </ComponentPage>

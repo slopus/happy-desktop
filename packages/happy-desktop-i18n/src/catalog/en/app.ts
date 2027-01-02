@@ -886,6 +886,8 @@ export default source({
         addToFolder: "Add to folder",
         removeFromFolder: "Remove from folder",
         ungroup: "Ungroup",
+        folderBackground: "Background",
+        folderBackgroundNeutral: "Neutral",
         sharedFolder: "Shared folder",
         sharedFolderDetail: "Other people have it in their sidebar too",
     },

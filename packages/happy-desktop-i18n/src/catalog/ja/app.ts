@@ -895,6 +895,8 @@ export default translation<"ja", typeof en>()({
         addToFolder: "フォルダに追加",
         removeFromFolder: "フォルダから取り出す",
         ungroup: "グループ解除",
+        folderBackground: "背景",
+        folderBackgroundNeutral: "標準",
         sharedFolder: "共有フォルダ",
         sharedFolderDetail: "ほかの人のサイドバーにもあります",
     },

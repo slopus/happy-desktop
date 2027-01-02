@@ -2,6 +2,7 @@ import { type CSSProperties } from "react";
 import { Avatar, type AvatarProps } from "./Avatar";
 import { KeyCap } from "./Badge";
 import { Icon, type IconName } from "./Icon";
+import type { IconTileTone } from "./IconTile";
 export type MenuItem =
     | {
           kind: "item";
@@ -25,6 +26,8 @@ export type MenuItem =
               readonly seed: string;
               readonly imageUrl?: string;
           };
+          /** A dot of the hue the row chooses, among rows that offer colours. */
+          swatch?: IconTileTone;
           danger?: boolean;
           disabled?: boolean;
           checked?: boolean;
@@ -76,6 +79,7 @@ export function Menu(props: MenuProps) {
                 item.iconUrl !== undefined ||
                 item.avatar !== undefined ||
                 item.person !== undefined ||
+                item.swatch !== undefined ||
                 (item.checked !== undefined && item.toggle !== true)),
     );
     return (
@@ -166,6 +170,12 @@ export function Menu(props: MenuProps) {
                                                 className="happy-menu__item-image"
                                                 data-happy-desktop-ui="menu-item-image"
                                                 src={item.iconUrl}
+                                            />
+                                        ) : item.swatch ? (
+                                            <span
+                                                className="happy-menu__item-swatch"
+                                                data-happy-desktop-ui="menu-item-swatch"
+                                                data-tone={item.swatch}
                                             />
                                         ) : item.icon ? (
                                             <Icon name={item.icon} size={16} />

@@ -251,6 +251,9 @@
        from each theme's own ink. */
     --happy-drop-option-ink: color-mix(in srgb, var(--text) 22%, transparent);
 
+    /* What a sidebar row's corner badges are ringed in; a folder's card sets its own. */
+    --happy-sidebar-ground: var(--surface);
+
     /* A proposed sidebar change washes its row far down in the change's
        colour: green for a row added or brought by a move, red for an
        archive. Its mark takes the same hue into the secondary ink.
@@ -789,6 +792,9 @@
            from each theme's own ink. */
         --happy-drop-option-ink: color-mix(in srgb, var(--text) 22%, transparent);
 
+        /* What a sidebar row's corner badges are ringed in; a folder's card sets its own. */
+        --happy-sidebar-ground: var(--surface);
+
         /* A proposed sidebar change washes its row far down in the change's
            colour: green for a row added or brought by a move, red for an
            archive. Its mark takes the same hue into the secondary ink.
@@ -1078,6 +1084,9 @@
     /* The grey a drop option's face and name are blocked in with, mixed
        from each theme's own ink. */
     --happy-drop-option-ink: color-mix(in srgb, var(--text) 22%, transparent);
+
+    /* What a sidebar row's corner badges are ringed in; a folder's card sets its own. */
+    --happy-sidebar-ground: var(--surface);
 
     /* A proposed sidebar change washes its row far down in the change's
        colour: green for a row added or brought by a move, red for an

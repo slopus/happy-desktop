@@ -1,8 +1,10 @@
 import { t } from "happy-desktop-i18n";
 import {
+    HAPPY_AGENT_SIDEBAR_FOLDER_TINTS,
     HAPPY_AGENT_SIDEBAR_LIMITS,
     happyAgentEntityTile,
     happyAgentSidebarFolderIdOf,
+    happyAgentSidebarFolderSaved,
     happyAgentSidebarFolderOf,
     happyAgentSidebarFoldersIn,
     happyAgentSidebarSplitIdOf,
@@ -11,6 +13,7 @@ import {
     happyAgentSidebarWidgetAccepts,
     happyAgentSidebarWidgetOf,
     type HappyAgentSidebarFolder,
+    type HappyAgentSidebarFolderTint,
     type HappyAgentSidebarItemKey,
     type HappyAgentSidebarShared,
     type HappyAgentSidebarLayoutSnapshot,
@@ -37,12 +40,6 @@ export interface SidebarLayoutEntries {
      */
     readonly listed: readonly HappyAgentSidebarItemKey[];
     /**
-     * The picture each entry wears that it was given, rather than one drawn
-     * for it: a bot's avatar, a task's, channel's or Space's icon. A folder
-     * without a picture of its own wears its first item's.
-     */
-    readonly faces?: ReadonlyMap<HappyAgentSidebarItemKey, SidebarLayoutFace>;
-    /**
      * What a share puts on the row of an entry the layout draws itself, a
      * folder, which has no block here: its unread dot, "New" pill and mark.
      */
@@ -52,26 +49,19 @@ export interface SidebarLayoutEntries {
     >;
 }
 
-/** A picture an entry was given, as its row draws it. */
+/** A picture a folder was given, as its row draws it. */
 export interface SidebarLayoutFace {
     readonly imageUrl: string;
     readonly imageTile?: EntityIconTile;
 }
 
-/**
- * The picture a folder wears wherever it is drawn: its own, else that of the
- * first item in it this window holds; undefined for the folder glyph.
- */
+/** The picture a folder wears wherever it is drawn; undefined for one given none. */
 export function sidebarLayoutFolderFace(
     folder: HappyAgentSidebarFolder,
-    entries: SidebarLayoutEntries,
 ): SidebarLayoutFace | undefined {
-    if (folder.avatar !== null) {
-        const imageTile = happyAgentEntityTile(folder.avatar.icon);
-        return { imageUrl: folder.avatar.url, ...(imageTile ? { imageTile } : {}) };
-    }
-    const first = folder.items.find((item) => entries.blocks.get(item)?.[0] !== undefined);
-    return first && entries.faces?.get(first);
+    if (folder.avatar === null) return undefined;
+    const imageTile = happyAgentEntityTile(folder.avatar.icon);
+    return { imageUrl: folder.avatar.url, ...(imageTile ? { imageTile } : {}) };
 }
 
 /** The sidebar as one space draws it, and how its rows are told back apart. */
@@ -247,8 +237,8 @@ export function sidebarLayoutHalfFocused(
 export function sidebarLayoutView(
     layout: HappyAgentSidebarLayoutSnapshot,
     entries: SidebarLayoutEntries,
-    /** The rows folded shut, so a shut folder wears a shut folder's glyph. */
-    folded: ReadonlySet<string> = new Set(),
+    /** The tint of each folder's card, by the folder's ID; neutral without one. */
+    tints: ReadonlyMap<string, HappyAgentSidebarFolderTint> = new Map(),
 ): SidebarLayoutView {
     const keyOfRow = new Map<string, HappyAgentSidebarItemKey>();
     for (const [key, block] of entries.blocks) for (const row of block) keyOfRow.set(row.id, key);
@@ -284,8 +274,8 @@ export function sidebarLayoutView(
     /**
      * A folder's row, named by its key, and under it, one level in, the rows
      * of the items in it that this window holds, in the folder's order. It
-     * wears its picture (`sidebarLayoutFolderFace`), else a folder, and says
-     * after its name that other people have it too.
+     * wears the picture it was given, or none, and says after its name that
+     * other people have it too. All of them stand on one card, in its tint.
      */
     const folderBlock = (
         key: HappyAgentSidebarItemKey,
@@ -297,13 +287,14 @@ export function sidebarLayoutView(
             const block = entries.blocks.get(item);
             return block?.[0] ? [{ item, block }] : [];
         });
-        const face = sidebarLayoutFolderFace(folder, entries);
+        const cardTint = tints.get(folderId);
         keyOfRow.set(key, key);
         const row: SidebarItem = {
             id: key,
             kind: "folder",
             label: folder.name,
-            ...(face ?? { icon: folded.has(key) && held.length > 0 ? "folder" : "folder-open" }),
+            ...(sidebarLayoutFolderFace(folder) ?? { iconless: true }),
+            ...(cardTint ? { cardTint } : {}),
             action: { icon: "close", label: t().app.sidebar.remove, reveal: "hover" },
             ...(folder.shared
                 ? {
@@ -674,23 +665,40 @@ const MENU_FOLDER_UNGROUP = "layout:folder-ungroup";
 const MENU_FOLDER_LEAVE = "layout:folder-leave";
 const MENU_FOLDER_NEW = "layout:folder-new";
 const MENU_FOLDER_ADD_PREFIX = "layout:folder-add:";
+const MENU_FOLDER_TINT_PREFIX = "layout:folder-tint:";
+const FOLDER_TINT_NEUTRAL = "neutral";
+
+function folderTintLabel(tint: HappyAgentSidebarFolderTint): string {
+    const words = t().settingsGeneral.teams;
+    const labels: Readonly<Record<HappyAgentSidebarFolderTint, string>> = {
+        blue: words.colorBlue,
+        teal: words.colorTeal,
+        green: words.colorGreen,
+        orange: words.colorOrange,
+        red: words.colorRed,
+        purple: words.colorPurple,
+    };
+    return labels[tint];
+}
 
 /**
  * What a row's menu offers about folders. A folder's own row offers to
- * share it with people and ungroup it, under the Edit every entity has; any other
+ * share it with people, ungroup it and tint its card, under the Edit every entity has; any other
  * entry, to go into one of the folders this space holds or a new one, and to
  * leave the one it is in. A split stands whole in no folder. Nothing where the
  * server keeps no folders.
  */
 export function sidebarLayoutFolderMenuItems(
     layout: HappyAgentSidebarLayoutSnapshot,
-    entries: SidebarLayoutEntries,
     key: HappyAgentSidebarItemKey,
     /** Whether the reader may share the folder with people, which offers Share. */
     shareable = false,
+    /** Every folder's tint, where this window keeps them; without it none is offered. */
+    tints?: ReadonlyMap<string, HappyAgentSidebarFolderTint>,
 ): MenuItem[] {
     if (!layout.foldersOffered || happyAgentSidebarSplitIdOf(key) !== undefined) return [];
-    if (happyAgentSidebarFolderIdOf(key) !== undefined)
+    const folderId = happyAgentSidebarFolderIdOf(key);
+    if (folderId !== undefined)
         return [
             ...(shareable ? [shareMenuItem(SIDEBAR_LAYOUT_MENU_SHARE)] : []),
             {
@@ -700,6 +708,29 @@ export function sidebarLayoutFolderMenuItems(
                 icon: "unlink",
             },
             { kind: "separator" },
+            // One just made is known by a passing ID until the server names it.
+            ...(tints && happyAgentSidebarFolderSaved(folderId)
+                ? ([
+                      { kind: "label", label: t().app.sidebar.folderBackground },
+                      {
+                          kind: "item",
+                          id: `${MENU_FOLDER_TINT_PREFIX}${FOLDER_TINT_NEUTRAL}`,
+                          label: t().app.sidebar.folderBackgroundNeutral,
+                          swatch: "gray",
+                          checked: !tints.has(folderId),
+                      },
+                      ...HAPPY_AGENT_SIDEBAR_FOLDER_TINTS.map(
+                          (tint): MenuItem => ({
+                              kind: "item",
+                              id: `${MENU_FOLDER_TINT_PREFIX}${tint}`,
+                              label: folderTintLabel(tint),
+                              swatch: tint,
+                              checked: tints.get(folderId) === tint,
+                          }),
+                      ),
+                      { kind: "separator" },
+                  ] satisfies MenuItem[])
+                : []),
         ];
     const holder = happyAgentSidebarFolderOf(layout.space, layout.folders, key);
     const others = happyAgentSidebarFoldersIn(layout.space, layout.folders).filter(
@@ -718,7 +749,7 @@ export function sidebarLayoutFolderMenuItems(
             : []),
         { kind: "label", label: t().app.sidebar.addToFolder },
         ...others.map((folder): MenuItem => {
-            const avatar = sidebarLayoutFolderFace(folder, entries);
+            const avatar = sidebarLayoutFolderFace(folder);
             return {
                 kind: "item",
                 id: `${MENU_FOLDER_ADD_PREFIX}${folder.id}`,
@@ -739,6 +770,9 @@ export function sidebarLayoutFolderMenuSelect(
         folderItemRemove(folderId: string, key: HappyAgentSidebarItemKey): void;
         folderDelete(folderId: string): void;
     },
+    tintStore: {
+        folderTintUpdate(folderId: string, tint: HappyAgentSidebarFolderTint | undefined): void;
+    },
     layout: HappyAgentSidebarLayoutSnapshot,
     key: HappyAgentSidebarItemKey,
     actionId: string,
@@ -746,6 +780,13 @@ export function sidebarLayoutFolderMenuSelect(
     const folderId = happyAgentSidebarFolderIdOf(key);
     if (actionId === MENU_FOLDER_UNGROUP) {
         if (folderId !== undefined) store.folderDelete(folderId);
+    } else if (actionId.startsWith(MENU_FOLDER_TINT_PREFIX)) {
+        const name = actionId.slice(MENU_FOLDER_TINT_PREFIX.length);
+        if (folderId !== undefined)
+            tintStore.folderTintUpdate(
+                folderId,
+                HAPPY_AGENT_SIDEBAR_FOLDER_TINTS.find((tint) => tint === name),
+            );
     } else if (actionId === MENU_FOLDER_LEAVE) {
         const holder = happyAgentSidebarFolderOf(layout.space, layout.folders, key);
         if (holder) store.folderItemRemove(holder.id, key);

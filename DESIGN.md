@@ -1065,8 +1065,13 @@ server's answer redraws the entity.
 
 Edit is greyed out, never hidden, for someone who may not change the entity.
 
-A sidebar folder without a picture of its own wears its first item's, else the
-folder glyph, on its row and in every menu that lists it.
+A sidebar folder's icon is optional. Without one its row draws no icon and keeps
+no room for it: the name starts where the icon would. A menu that lists folders,
+and the picker's preview, show the folder glyph in its place.
+
+A top-level folder and its rows stand on one card, shut or open, with the rows'
+icons level with the folder's own. The card is neutral, or one of six thin tints
+of the tile hues, picked from the folder's menu.
 
 How the artwork is generated, and the contract agents use, are in
 `/docs/happy/entity-icons.md`.

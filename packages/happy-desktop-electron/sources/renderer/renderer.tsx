@@ -96,6 +96,7 @@ import {
     welcomeStoreCreate,
     happyAgentNavigationOrderStoreCreate,
     happyAgentSidebarCollapseStoreCreate,
+    happyAgentSidebarFolderTintStoreCreate,
     happyAgentSidebarVisibilityStoreCreate,
     happyAgentSettingsStoreOwnedCreate,
     happyAgentAttentionConnection,
@@ -129,6 +130,7 @@ import {
     type WelcomeStore,
     type HappyAgentNavigationOrderStore,
     type HappyAgentSidebarCollapseStore,
+    type HappyAgentSidebarFolderTintStore,
     type HappyAgentSidebarVisibilityStore,
     type HappyAgentSettingsStore,
     type TitleShimmerStore,
@@ -329,6 +331,7 @@ import {
 import { desktopWelcomeCloudRestore, desktopWelcomePersistence } from "./desktopWelcome";
 import { desktopNavigationOrderPersistence } from "./desktopNavigationOrder";
 import { desktopSidebarCollapsePersistence } from "./desktopSidebarCollapse";
+import { desktopSidebarFolderTintPersistence } from "./desktopSidebarFolderTints";
 import { DesktopBootGate, desktopBootSkip } from "./DesktopBootGate";
 import { desktopAnalyticsCreate, type DesktopAnalytics } from "./desktopAnalytics";
 import { desktopOs } from "./desktopOs";
@@ -790,6 +793,7 @@ function HappyAgentBoundary(props: {
     usageAnalytics?: UsageAnalyticsStore;
     /** Set where the window shows one conversation; those above are the main window's. */
     chatWindow?: HappyAgentChatWindow;
+    sidebarFolderTints?: HappyAgentSidebarFolderTintStore;
     router: HappyAgentRouter;
     navigationOrder: HappyAgentNavigationOrderStore;
     sidebarCollapse: HappyAgentSidebarCollapseStore;
@@ -871,6 +875,9 @@ function HappyAgentBoundary(props: {
                 ...(callMicrophone ? { callMicrophone } : {}),
                 navigationOrder: props.navigationOrder,
                 sidebarCollapse: props.sidebarCollapse,
+                ...(props.sidebarFolderTints
+                    ? { sidebarFolderTints: props.sidebarFolderTints }
+                    : {}),
                 sidebarVisibility: props.sidebarVisibility,
                 attention: props.attention,
                 clientToolsAllowed: props.clientToolsAllowed,
@@ -1182,6 +1189,7 @@ interface DesktopRendererProps {
     keepAwake: KeepAwakeStore;
     navigationOrder: HappyAgentNavigationOrderStore;
     sidebarCollapse: HappyAgentSidebarCollapseStore;
+    sidebarFolderTints: HappyAgentSidebarFolderTintStore;
     sidebarVisibility: HappyAgentSidebarVisibilityStore;
     attention: HappyAgentAttentionStore;
     /** What agents may always do in this window, for Settings. */
@@ -1692,6 +1700,7 @@ function DesktopScreens(props: DesktopRendererProps) {
                                             mediaWindow={props.mediaWindow}
                                             navigationOrder={ui.navigationOrder}
                                             sidebarCollapse={ui.sidebarCollapse}
+                                            sidebarFolderTints={props.sidebarFolderTints}
                                             sidebarVisibility={ui.sidebarVisibility}
                                             attention={props.attention}
                                             clientToolsAllowed={props.clientToolsAllowed}
@@ -2026,6 +2035,7 @@ function DesktopRuntimeContent(
             usageAnalytics={props.usageAnalytics}
             navigationOrder={props.navigationOrder}
             sidebarCollapse={props.sidebarCollapse}
+            sidebarFolderTints={props.sidebarFolderTints}
             sidebarVisibility={props.sidebarVisibility}
             attention={props.attention}
             clientToolsAllowed={props.clientToolsAllowed}
@@ -2979,6 +2989,11 @@ if (cloudWebJoinOpened) {
         // sidebar, so no machine coming or going may undo it.
         const sidebarCollapse = happyAgentSidebarCollapseStoreCreate(
             desktopSidebarCollapsePersistence(),
+        );
+        // The tints given to sidebar folders, which the servers keep no place
+        // for: one record for every connection, since a folder's ID is unique.
+        const sidebarFolderTints = happyAgentSidebarFolderTintStoreCreate(
+            desktopSidebarFolderTintPersistence(),
         );
         // Whether the window's left side — sidebar and connection rail — is
         // folded away. Also the window's own: switching machines does not
@@ -4160,6 +4175,7 @@ if (cloudWebJoinOpened) {
                                         keepAwake={keepAwake}
                                         navigationOrder={navigationOrder}
                                         sidebarCollapse={sidebarCollapse}
+                                        sidebarFolderTints={sidebarFolderTints}
                                         sidebarVisibility={sidebarVisibility}
                                         attention={attentionShown}
                                         clientToolsAllowed={clientTools.allowed}

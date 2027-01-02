@@ -116,6 +116,42 @@
     color: var(--text-secondary);
 }
 
+.happy-menu__item-swatch {
+    display: block;
+    width: 10px;
+    height: 10px;
+    border-radius: var(--happy-radius-pill);
+    background: var(--happy-tile-gray);
+}
+
+.happy-menu__item-swatch[data-tone="blue"] {
+    background: var(--happy-tile-blue);
+}
+
+.happy-menu__item-swatch[data-tone="green"] {
+    background: var(--happy-tile-green);
+}
+
+.happy-menu__item-swatch[data-tone="orange"] {
+    background: var(--happy-tile-orange);
+}
+
+.happy-menu__item-swatch[data-tone="indigo"] {
+    background: var(--happy-tile-indigo);
+}
+
+.happy-menu__item-swatch[data-tone="purple"] {
+    background: var(--happy-tile-purple);
+}
+
+.happy-menu__item-swatch[data-tone="red"] {
+    background: var(--happy-tile-red);
+}
+
+.happy-menu__item-swatch[data-tone="teal"] {
+    background: var(--happy-tile-teal);
+}
+
 /* An application's own artwork, sized to the same gutter as a house glyph and
    rounded so it reads as an app tile rather than a loose bitmap. */
 .happy-menu__item-image {

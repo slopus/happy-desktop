@@ -1428,6 +1428,154 @@
     color: var(--text);
 }
 
+/* ---- Folder cards ----------------------------------------------------- */
+
+/*
+ * A top-level folder and the rows in it stand on one card, its header's own
+ * child: it runs down under the rows after it, so it goes wherever the header
+ * is carried or glides without a place of its own to keep. Shut, the folder is
+ * its header on the same card. The rows keep the list's rhythm and width, so a
+ * card moves no row: a selected row's pill is as wide as the card and turns its
+ * corners with it.
+ */
+.happy-sidebar {
+    --happy-sidebar-row-height: 32px;
+    /* What a card holds starts as far from its side as from its top. */
+    --happy-sidebar-card-inset: calc((var(--happy-sidebar-row-height) - 20px) / 2);
+}
+
+.happy-sidebar__item[data-card] {
+    /* The card's own colour, opaque, which the corner badges are ringed in. */
+    --happy-sidebar-ground: color-mix(
+        in srgb,
+        var(--happy-sidebar-card-hue, var(--text)) var(--happy-sidebar-card-strength, 3%),
+        var(--groupped-background)
+    );
+    padding-left: var(--happy-sidebar-card-inset);
+}
+
+.happy-sidebar__card {
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: calc(
+        var(--happy-sidebar-row-height) + var(--happy-sidebar-card-rows) *
+            (var(--happy-sidebar-row-height) + 2px) + var(--happy-sidebar-card-extra, 0px)
+    );
+    border-radius: inherit;
+    background: var(--happy-sidebar-ground);
+    pointer-events: none;
+}
+
+.happy-sidebar__item[data-card-tint] {
+    --happy-sidebar-card-strength: 11%;
+}
+
+.happy-sidebar__item[data-card-tint="blue"] {
+    --happy-sidebar-card-hue: var(--happy-tile-blue);
+}
+
+.happy-sidebar__item[data-card-tint="teal"] {
+    --happy-sidebar-card-hue: var(--happy-tile-teal);
+}
+
+.happy-sidebar__item[data-card-tint="green"] {
+    --happy-sidebar-card-hue: var(--happy-tile-green);
+}
+
+.happy-sidebar__item[data-card-tint="orange"] {
+    --happy-sidebar-card-hue: var(--happy-tile-orange);
+}
+
+.happy-sidebar__item[data-card-tint="red"] {
+    --happy-sidebar-card-hue: var(--happy-tile-red);
+}
+
+.happy-sidebar__item[data-card-tint="purple"] {
+    --happy-sidebar-card-hue: var(--happy-tile-purple);
+}
+
+/* The header's own fill lies over its card, which covers its background. */
+.happy-sidebar__item[data-card="header"]::after {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: inherit;
+    content: "";
+    pointer-events: none;
+}
+
+.happy-sidebar__item[data-card="header"]:hover:not([data-dragging]) {
+    background: transparent;
+}
+
+.happy-sidebar__item[data-card="header"]:hover:not([data-dragging])::after {
+    background: var(--happy-hover-fill);
+}
+
+/* On a card the selected row is a step of the card's own colour, not the list's
+   grey, which would sink into a neutral card and sit as a patch on a tinted one. */
+.happy-sidebar__item[data-card="item"][data-active]:not([data-dragging]) {
+    background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+
+.happy-sidebar__item[data-card]:focus-visible {
+    outline-color: color-mix(in srgb, var(--text) 30%, transparent);
+}
+
+/* Carried whole, the card goes with the header over the lift's own opaque
+   backing, and the rows on it show it. */
+.happy-sidebar__tree.happy-sidebar__tree[data-connector-dragging]
+    > [data-card="header"][data-dragging]
+    ~ [data-card="item"][data-dragging] {
+    background: none;
+    box-shadow: none;
+}
+
+.happy-sidebar__tree.happy-sidebar__tree[data-connector-dragging]
+    > [data-card="header"][data-dragging]
+    ~ [data-card="item"][data-dragging][data-active] {
+    background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+
+/* The picture of a carried folder is its row alone. */
+.happy-sidebar__carry-object .happy-sidebar__card {
+    display: none;
+}
+
+/* Without a mark, a folder's fold and the count of what it hides share a cell
+   right after the name, as they share the mark's: the count at rest while it is
+   shut, the chevron while the pointer is on the row. */
+.happy-sidebar__item-fold-slot {
+    position: relative;
+    width: 20px;
+    height: 20px;
+}
+
+.happy-sidebar__item-fold-slot > .happy-sidebar__item-folded {
+    top: 50%;
+    left: 50%;
+    border: 0;
+    background: none;
+    font-size: 11px;
+    font-weight: 500;
+    transform: translate(-50%, -50%);
+}
+
+.happy-sidebar__item:is(:hover, :focus-visible)
+    .happy-sidebar__item-fold-slot
+    > .happy-sidebar__item-fold {
+    opacity: 1;
+}
+
+.happy-sidebar__item:is(:hover, :focus-visible)
+    .happy-sidebar__item-fold-slot
+    > .happy-sidebar__item-folded {
+    opacity: 0;
+}
+
 /* A nested row's own curved elbow: it drops from under the parent's glyph and
    turns into the row. Each child draws one, unjoined to its siblings. */
 .happy-sidebar__item-branch {
@@ -1632,7 +1780,7 @@
     min-width: var(--happy-sidebar-corner-badge);
     height: var(--happy-sidebar-corner-badge);
     padding: 0 2px;
-    border: 1px solid var(--surface);
+    border: 1px solid var(--happy-sidebar-ground);
     border-width: var(--happy-sidebar-corner-ring);
     border-radius: var(--happy-radius-pill);
     background: var(--input-background);
@@ -1810,6 +1958,11 @@
 .happy-sidebar__item-leading .happy-repository-stack__tile > *,
 .happy-sidebar__item-leading .happy-repository-stack__more {
     box-shadow: 0 0 0 2px var(--groupped-background);
+}
+
+.happy-sidebar__item[data-card] .happy-repository-stack__tile > *,
+.happy-sidebar__item[data-card] .happy-repository-stack__more {
+    box-shadow: 0 0 0 2px var(--happy-sidebar-ground);
 }
 
 .happy-sidebar__item[data-active] .happy-sidebar__item-leading .happy-repository-stack__tile > *,
@@ -2075,7 +2228,7 @@
     box-sizing: border-box;
     width: var(--happy-sidebar-corner-dot);
     height: var(--happy-sidebar-corner-dot);
-    border: 1px solid var(--surface);
+    border: 1px solid var(--happy-sidebar-ground);
     border-width: var(--happy-sidebar-corner-ring);
     border-radius: var(--happy-radius-pill);
     background: var(--status-error);

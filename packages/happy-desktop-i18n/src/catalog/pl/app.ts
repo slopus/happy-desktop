@@ -980,6 +980,8 @@ export default translation<"pl", typeof en>()({
         addToFolder: "Dodaj do folderu",
         removeFromFolder: "Usuń z folderu",
         ungroup: "Rozgrupuj",
+        folderBackground: "Tło",
+        folderBackgroundNeutral: "Neutralne",
         sharedFolder: "Udostępniony folder",
         sharedFolderDetail: "Inne osoby też mają go na pasku bocznym",
     },

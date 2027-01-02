@@ -955,6 +955,8 @@ export default translation<"ca", typeof en>()({
         addToFolder: "Afegeix a una carpeta",
         removeFromFolder: "Treu de la carpeta",
         ungroup: "Desagrupa",
+        folderBackground: "Fons",
+        folderBackgroundNeutral: "Neutre",
         sharedFolder: "Carpeta compartida",
         sharedFolderDetail: "Altres persones també la tenen a la barra lateral",
     },

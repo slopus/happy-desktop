@@ -499,6 +499,7 @@
     /* As far as a 20px face stands from the row's top and bottom, so the face
        sits beside the curve rather than in it. */
     --happy-sidebar-row-radius: 10px;
+    --happy-sidebar-row-height: 40px;
 }
 
 .happy-sidebar[data-row-size="roomy"] .happy-sidebar__item {

@@ -1,13 +1,17 @@
 import { expect, it } from "vitest";
-import type {
-    HappyAgentSidebarItemKey,
-    HappyAgentSidebarLayoutSnapshot,
-    HappyAgentSidebarSpace,
+import {
+    happyAgentSidebarFolderTintStoreCreate,
+    type HappyAgentSidebarFolder,
+    type HappyAgentSidebarItemKey,
+    type HappyAgentSidebarLayoutSnapshot,
+    type HappyAgentSidebarSpace,
 } from "happy-desktop-state";
 import type { SidebarItem } from "happy-desktop-ui";
 import {
     SIDEBAR_LAYOUT_RECENTS_SECTION,
     sidebarLayoutAfterOf,
+    sidebarLayoutFolderMenuItems,
+    sidebarLayoutFolderMenuSelect,
     sidebarLayoutMenuItems,
     sidebarLayoutView,
     type SidebarLayoutEntries,
@@ -152,4 +156,95 @@ it("states a drop against rows the server has placed", () => {
     expect(sidebarLayoutAfterOf(layout, view, "layout:widget:w1", "task:draft", "t1-sub")).toBe(
         "task:t1",
     );
+});
+
+/** The layout with one folder on top of the recents, holding two tasks. */
+const foldered = (avatar: HappyAgentSidebarFolder["avatar"]): HappyAgentSidebarLayoutSnapshot => ({
+    ...space({ recents: ["folder:f1", "channel:c1"] }),
+    foldersOffered: true,
+    folderAvatarsOffered: true,
+    folders: new Map([
+        [
+            "f1",
+            {
+                id: "f1",
+                name: "Cluster",
+                avatar,
+                items: ["task:t2", "task:t3"],
+                createdBy: "u1",
+                revision: 1,
+                shared: false,
+            },
+        ],
+    ]),
+});
+
+const folderRow = (view: ReturnType<typeof sidebarLayoutView>): SidebarItem =>
+    view.sections.flatMap((section) => section.items).find((item) => item.kind === "folder")!;
+
+it("draws a folder's own icon, and none for a folder given none", () => {
+    const bare = folderRow(sidebarLayoutView(foldered(null), entries([])));
+    expect(bare).toMatchObject({ label: "Cluster", iconless: true });
+    expect(bare.icon).toBeUndefined();
+    expect(bare.imageUrl).toBeUndefined();
+
+    const worn = folderRow(
+        sidebarLayoutView(foldered({ url: "/folder.png", thumbhash: "" }), entries([])),
+    );
+    expect(worn.imageUrl).toBe("/folder.png");
+    expect(worn.iconless).toBeUndefined();
+});
+
+it("tints a folder's card from its menu, and takes it back to neutral", () => {
+    const layout = foldered(null);
+    const tintStore = happyAgentSidebarFolderTintStoreCreate();
+    const calls: string[] = [];
+    const store = {
+        folderCreate: () => calls.push("create"),
+        folderItemMove: () => calls.push("move"),
+        folderItemRemove: () => calls.push("remove"),
+        folderDelete: () => calls.push("delete"),
+    };
+    const menu = () =>
+        sidebarLayoutFolderMenuItems(layout, "folder:f1", false, tintStore.get().tints).flatMap(
+            (item) => (item.kind === "item" && item.swatch ? [item] : []),
+        );
+    const drawn = () =>
+        folderRow(sidebarLayoutView(layout, entries([]), tintStore.get().tints)).cardTint;
+    const choose = (label: string) =>
+        sidebarLayoutFolderMenuSelect(
+            store,
+            tintStore,
+            layout,
+            "folder:f1",
+            menu().find((item) => item.label === label)!.id,
+        );
+    const checked = () => menu().flatMap((item) => (item.checked ? [item.label] : []));
+
+    expect(menu().map((item) => item.label)).toEqual([
+        "Neutral",
+        "Blue",
+        "Teal",
+        "Green",
+        "Orange",
+        "Red",
+        "Purple",
+    ]);
+    expect(checked()).toEqual(["Neutral"]);
+    expect(drawn()).toBeUndefined();
+    expect(choose("Teal")).toBe(true);
+    expect(checked()).toEqual(["Teal"]);
+    expect(drawn()).toBe("teal");
+    expect(choose("Neutral")).toBe(true);
+    expect(checked()).toEqual(["Neutral"]);
+    expect(drawn()).toBeUndefined();
+    expect(calls).toEqual([]);
+});
+
+it("offers no tint where the window keeps none, nor on a row that is no folder", () => {
+    const layout = foldered(null);
+    const swatches = (items: ReturnType<typeof sidebarLayoutFolderMenuItems>) =>
+        items.filter((item) => item.kind === "item" && item.swatch !== undefined);
+    expect(swatches(sidebarLayoutFolderMenuItems(layout, "folder:f1"))).toEqual([]);
+    expect(swatches(sidebarLayoutFolderMenuItems(layout, "task:t2", false, new Map()))).toEqual([]);
 });

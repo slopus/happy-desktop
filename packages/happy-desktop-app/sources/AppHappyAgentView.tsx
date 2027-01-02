@@ -293,6 +293,7 @@ import type {
     HappyAgentModelSelection,
     HappyAgentNavigationOrderStore,
     HappyAgentSidebarCollapseStore,
+    HappyAgentSidebarFolderTintStore,
     HappyAgentSidebarVisibilityStore,
     HappyAgentAttentionSnapshot,
     HappyAgentAttentionStore,
@@ -408,6 +409,7 @@ import {
     happyAgentAvailabilityProject,
     happyAgentNavigationOrderStoreNoop,
     happyAgentSidebarCollapseStoreNoop,
+    happyAgentSidebarFolderTintStoreNoop,
     happyAgentSidebarVisibilityStoreNoop,
     happyAgentAttentionStoreNoop,
     happyAgentBotAttention,
@@ -1752,6 +1754,11 @@ export interface AppHappyAgentViewProps {
      * open rather than offering a fold the next launch would forget.
      */
     sidebarCollapse?: HappyAgentSidebarCollapseStore;
+    /**
+     * The tints the reader gave their sidebar folders, kept on this device. A
+     * host that keeps no such record supplies none, and no folder offers one.
+     */
+    sidebarFolderTints?: HappyAgentSidebarFolderTintStore;
     /**
      * Which bots the reader muted or hid, per connection. A host that keeps no
      * such record supplies none, and the bot rows offer neither.
@@ -4849,46 +4856,7 @@ function sidebarLayoutEntriesOf(
     if (links.offered)
         for (const link of sidebarLinks.values())
             add(happyAgentSidebarLinkKey(link.id), [linkSidebarItem(link, links.computers)], false);
-    // The pictures entries were given, which a folder holding one first wears.
-    const faces = new Map<HappyAgentSidebarItemKey, SidebarLayoutFace>();
-    const faceOf = (
-        avatar: { readonly url: string; readonly icon?: HappyAgentEntityIcon } | null | undefined,
-    ): SidebarLayoutFace | undefined => {
-        if (!avatar) return undefined;
-        const imageTile = happyAgentEntityTile(avatar.icon);
-        return { imageUrl: avatar.url, ...(imageTile ? { imageTile } : {}) };
-    };
-    const taskAvatars = new Map<string, HappyAgentTask["avatar"]>(
-        happyAgent.tasks?.map((task) => [task.id, task.avatar]),
-    );
-    for (const key of blocks.keys()) {
-        const at = key.indexOf(":");
-        const kind = key.slice(0, at);
-        const id = key.slice(at + 1);
-        const face =
-            kind === "bot"
-                ? faceOf(bots.find((bot) => bot.id === id)?.avatar)
-                : kind === "task"
-                  ? faceOf(taskAvatars.get(id))
-                  : kind === "channel"
-                    ? faceOf(
-                          [...messaging.channels, ...messaging.dms].find(
-                              (entry) => entry.channel.id === id,
-                          )?.channel.avatar,
-                      )
-                    : kind === "automaton"
-                      ? faceOf(automata.automata.find((automaton) => automaton.id === id)?.avatar)
-                      : kind === "space" && navigation.avatars.has(id)
-                        ? faceOf({
-                              url: navigation.avatars.get(id)!,
-                              ...(navigation.icons.has(id)
-                                  ? { icon: navigation.icons.get(id)! }
-                                  : {}),
-                          })
-                        : undefined;
-        if (face) faces.set(key, face);
-    }
-    return { blocks, listed, faces };
+    return { blocks, listed };
 }
 
 /**
@@ -6234,6 +6202,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         navigationOrderStore.get,
         navigationOrderStore.get,
     );
+    // The tints of the reader's sidebar folders, this device's own record.
+    const sidebarFolderTintStore = props.sidebarFolderTints ?? happyAgentSidebarFolderTintStoreNoop;
+    const sidebarFolderTints = useSyncExternalStore(
+        sidebarFolderTintStore.subscribe,
+        sidebarFolderTintStore.get,
+        sidebarFolderTintStore.get,
+    ).tints;
     // Which projects and folders the reader folded shut. Like the order above it
     // this belongs to the window: a machine going away must not unfold the tree
     // somebody arranged, and coming back must not fold it again.
@@ -7439,11 +7414,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 return {
                     key: `folder:${target.folderId}`,
                     title: folder?.name ?? target.name,
-                    face: (folder &&
-                        sidebarLayoutEntries &&
-                        sidebarLayoutFolderFace(folder, sidebarLayoutEntries)) ?? {
-                        icon: "folder",
-                    },
+                    // Without one its row draws no icon, and the preview says what it is.
+                    face: (folder && sidebarLayoutFolderFace(folder)) ?? { icon: "folder" },
                     rename: folder
                         ? (name) => sidebarLayoutStore.folderRename(target.folderId, name)
                         : undefined,
@@ -7754,7 +7726,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         ]);
     };
     const sidebarLayoutShown = sidebarLayoutEntries
-        ? sidebarLayoutView(sidebarLayout, sidebarLayoutEntries, sidebarCollapse.collapsed)
+        ? sidebarLayoutView(sidebarLayout, sidebarLayoutEntries, sidebarFolderTints)
         : undefined;
     // Until a Happy Cloud server has said which sidebar it draws, and the new
     // one has read its layout, the sidebar holds its body empty: drawing the
@@ -8867,9 +8839,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         ? [
                               ...sidebarLayoutFolderMenuItems(
                                   sidebarLayout,
-                                  sidebarLayoutEntries,
                                   layoutKey,
                                   sidebarShareOf(layoutKey) !== undefined,
+                                  props.sidebarFolderTints ? sidebarFolderTints : undefined,
                               ),
                               ...sidebarLayoutMenuItems(
                                   sidebarLayout,
@@ -9050,6 +9022,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     layoutKey &&
                     sidebarLayoutFolderMenuSelect(
                         sidebarLayoutStore,
+                        sidebarFolderTintStore,
                         sidebarLayout,
                         layoutKey,
                         actionId,

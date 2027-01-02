@@ -73,6 +73,11 @@ export type SidebarItemAction = {
     /** Shift-Command-N discovery for the current project's new-workspace control. */
     shortcut?: KeyboardShortcut;
 };
+/** The tints a folder's card can wear: hues of the `--happy-tile-*` roles, laid on thinly. */
+export type SidebarCardTint = Extract<
+    IconTileTone,
+    "blue" | "teal" | "green" | "orange" | "red" | "purple"
+>;
 export type SidebarItem = {
     /** False for parent-owned entries whose ordering cannot be changed locally. */
     reorderable?: boolean;
@@ -183,6 +188,14 @@ export type SidebarItem = {
      * task wears its owner's once they have left it (`Avatar`).
      */
     grayscale?: boolean;
+    /**
+     * A top-level `folder` row nobody gave an icon: it draws no mark and keeps
+     * no room for one, so its name starts where the mark would. What a fold
+     * hides, and the fold itself, then follow the name.
+     */
+    iconless?: boolean;
+    /** The tint of the card a top-level `folder` row and the rows in it stand on; absent is neutral. */
+    cardTint?: SidebarCardTint;
     id: string;
     imageUrl?: string;
     /** Says `imageUrl` is an entity icon, drawn on its tinted (icon) or neutral (art, emoji) tile (`Avatar`). */
@@ -212,7 +225,8 @@ export type SidebarItem = {
      * as the card is, in place of a row; in an `icons` section it is a tile.
      * `split` is two entries joined into one row, `halves`, side by side.
      * `folder` holds the rows nested under it; one wearing `imageUrl` draws
-     * that picture as its face, as a `project` row does.
+     * that picture as its face, as a `project` row does. At the top level it
+     * and its rows stand on one card, the rows level with the folder's own.
      */
     kind:
         | "view"
@@ -889,10 +903,12 @@ function leadingIcon(item: SidebarItem): IconName {
  * it is the mark the reader picked for this row and nothing else in the column
  * carries it.
  */
-function showsLeadingSlot(item: SidebarItem): boolean {
+function showsLeadingSlot(item: SidebarItem, onCard = false): boolean {
+    if (item.iconless) return false;
     if (item.report) return true;
     if (item.contextAvatars?.length || item.repositories?.length) return true;
-    if ((item.depth ?? 0) === 0) return true;
+    // On a folder's card no branch introduces the rows directly in it.
+    if ((item.depth ?? 0) <= (onCard ? 1 : 0)) return true;
     if (item.kind === "person" || item.kind === "agent" || item.kind === "project") return true;
     return item.icon !== undefined || item.emoji !== undefined;
 }
@@ -1382,6 +1398,41 @@ function joinSideAt(row: SidebarJoinRow, x: number): SidebarSplitSide | "into" {
     return x < (row.left + row.right) / 2 ? "leading" : "trailing";
 }
 
+/**
+ * Where a row stands on a folder's card: its `header` draws the card, under
+ * itself and every row in the folder, so the card goes wherever the header does.
+ */
+type SidebarCardPlace = "header" | "item";
+
+/** Each shown row's place on a folder's card, its tint, and how many rows a header's card runs on under. */
+function cardPlacesOf(items: readonly SidebarItem[]): readonly (
+    | {
+          readonly place: SidebarCardPlace;
+          readonly rows?: number;
+          readonly tint?: SidebarCardTint;
+      }
+    | undefined
+)[] {
+    let folder: SidebarItem | undefined;
+    return items.map((item, index) => {
+        if ((item.depth ?? 0) > 0)
+            return folder ? { place: "item", tint: folder.cardTint } : undefined;
+        folder = itemTakesInto(item) ? item : undefined;
+        return folder
+            ? {
+                  place: "header",
+                  rows: subtreeOf(items, index).length - 1,
+                  tint: folder.cardTint,
+              }
+            : undefined;
+    });
+}
+
+/** Whether a row is as tall as its own content, rather than one plain row. */
+function rowSizesItself(item: SidebarItem): boolean {
+    return item.kind === "widget" || item.report !== undefined;
+}
+
 /** Whether a row is a top-level folder another can be carried into. */
 function itemTakesInto(item: SidebarItem | undefined): boolean {
     return item !== undefined && item.kind === "folder" && (item.depth ?? 0) === 0;
@@ -1858,10 +1909,13 @@ function shiftGlide(
     to: number,
     timing: KeyframeAnimationOptions,
 ): Animation {
-    const glide = node.animate(
-        [{ translate: shiftText(from) }, { translate: shiftText(to) }],
-        timing,
+    return glideBegin(
+        node.animate([{ translate: shiftText(from) }, { translate: shiftText(to) }], timing),
     );
+}
+
+/** Begins a glide as every other one in the commit begins, so they keep step. */
+function glideBegin(glide: Animation): Animation {
     // Held at its first pose, then begun with the next frame. Chromium would wait
     // until the compositor has it, stalling a row handed on mid-glide; WebKit
     // begins it at the frame before, so a slow frame would eat it unseen.
@@ -1901,6 +1955,26 @@ function glideSight(viewport: HTMLElement | null): (from: number, to: number) =>
     const top = view.top - view.height;
     const bottom = view.bottom + view.height;
     return (from, to) => Math.max(from, to) >= top && Math.min(from, to) <= bottom;
+}
+
+/**
+ * How much taller than plain rows the rows on a folder's card stand, told to
+ * the header that draws it. Only a card holding a row that sizes itself, such
+ * as a widget, is measured: the stylesheet knows a plain row's height.
+ */
+function cardsFit(tree: HTMLElement, items: readonly SidebarItem[]): void {
+    if (!items.some((item) => (item.depth ?? 0) > 0 && rowSizesItself(item))) return;
+    const rows = [...tree.querySelectorAll<HTMLElement>(":scope > .happy-sidebar__item")];
+    if (rows.length !== items.length) return;
+    for (const [index, item] of items.entries()) {
+        if (!itemTakesInto(item)) continue;
+        const plain = rows[index]!.getBoundingClientRect().height;
+        const extra = subtreeOf(items, index)
+            .slice(1)
+            .filter((row) => rowSizesItself(items[row]!))
+            .reduce((sum, row) => sum + rows[row]!.getBoundingClientRect().height - plain, 0);
+        rows[index]!.style.setProperty("--happy-sidebar-card-extra", `${String(extra)}px`);
+    }
 }
 
 interface SidebarTreeGeometryProps {
@@ -1951,6 +2025,7 @@ function SidebarTreeGeometry(props: SidebarTreeGeometryProps) {
         )
             return;
         const align = (): void => {
+            cardsFit(tree, props.items);
             const surface = tree.querySelector<HTMLSpanElement>(
                 ":scope > .happy-sidebar__tree-carried-surface",
             );
@@ -2413,6 +2488,9 @@ const SidebarListRow = memo(function SidebarListRow({
     foldControlPlacement?: "leading" | "trailing";
     dragging: boolean;
     expandable: boolean;
+    cardPlace?: SidebarCardPlace;
+    cardRows?: number;
+    cardTint?: SidebarCardTint;
     folded: number;
     grabbed: boolean;
     item: SidebarItem;
@@ -2544,6 +2622,10 @@ function SidebarRow({
      * or not it draws a fold control: it says so to assistive technology.
      */
     expandable?: boolean;
+    /** Where the row stands on a folder's card, a header's count of rows under it there, and its tint. */
+    cardPlace?: SidebarCardPlace;
+    cardRows?: number;
+    cardTint?: SidebarCardTint;
     /** How many rows the row's fold is hiding while it is shut; see `SidebarVisibleRow`. */
     folded?: number;
     foldControlPlacement?: "leading" | "trailing";
@@ -2602,10 +2684,11 @@ function SidebarRow({
             : item().unreadMentioned === true
               ? "mentioned"
               : "unread";
+    const onCard = props.cardPlace === "item";
     const leading = () =>
         item().imageMark !== undefined ||
         item().scene !== undefined ||
-        showsLeadingSlot(item()) ||
+        showsLeadingSlot(item(), onCard) ||
         activityLeading();
     /* The unread mark sits on the corner of the row's own mark, where the eye
        already is when it picks a row out, opposite the folded count. A row with
@@ -2670,7 +2753,8 @@ function SidebarRow({
             ))}
         </span>
     );
-    const depth = () => Math.max(0, item().depth ?? 0);
+    /** How far in the row is drawn: on a card, a folder's own rows are level with its header. */
+    const depth = () => Math.max(0, (item().depth ?? 0) - (onCard ? 1 : 0));
     const lifecycle = () => item().lifecycle;
     const showStatus = () =>
         item().kind === "agent" &&
@@ -2851,7 +2935,8 @@ function SidebarRow({
             ? 0
             : controls * SIDEBAR_SLOT_CELL + (controls - 1) * SIDEBAR_CONTROL_GAP;
     };
-    const foldInBranch = () => !showsLeadingSlot(item()) && !activityLeading();
+    const foldInBranch = () =>
+        !item().iconless && !showsLeadingSlot(item(), onCard) && !activityLeading();
     const markFolds = () => props.onCollapseToggle !== undefined;
     // A trailing fold puts the row in fixed lanes: name and marks, then controls, then the fold.
     const lanes = props.foldControlPlacement === "trailing";
@@ -2886,6 +2971,9 @@ function SidebarRow({
                 {props.folded}
             </span>
         ) : null;
+    // Without a mark to hold them, a folder's fold and its count follow the name.
+    const foldAfterName = () =>
+        item().iconless === true && !leading() && markFolds() && !lanes && !props.rename;
     if (item().kind === "widget")
         return (
             /* A widget is its live card, as tall as the card. It is carried
@@ -3119,7 +3207,9 @@ function SidebarRow({
             data-fold-placement={props.foldControlPlacement}
             data-fold-reveal={item().foldReveal}
             data-fold-in-branch={props.onCollapseToggle && foldInBranch() ? "" : undefined}
-            data-depth={depth() > 0 ? String(depth()) : undefined}
+            data-depth={(item().depth ?? 0) > 0 ? String(item().depth) : undefined}
+            data-card={props.cardPlace}
+            data-card-tint={props.cardTint}
             data-item-id={item().id}
             data-kind={item().kind}
             data-report={item().report ? "" : undefined}
@@ -3182,7 +3272,11 @@ function SidebarRow({
             }}
             style={{
                 ...(depth() > 0
-                    ? { paddingLeft: SIDEBAR_ROW_PADDING_X + depth() * SIDEBAR_ROW_INDENT }
+                    ? {
+                          paddingLeft: onCard
+                              ? `calc(var(--happy-sidebar-card-inset) + ${String(depth() * SIDEBAR_ROW_INDENT)}px)`
+                              : SIDEBAR_ROW_PADDING_X + depth() * SIDEBAR_ROW_INDENT,
+                      }
                     : {}),
                 ...shiftStyle(props.shift),
                 ...(!lanes && swapsTrailing()
@@ -3198,6 +3292,14 @@ function SidebarRow({
             }
             type={props.rename ? undefined : "button"}
         >
+            {props.cardPlace === "header" ? (
+                <span
+                    aria-hidden="true"
+                    className="happy-sidebar__card"
+                    data-happy-desktop-ui="sidebar-folder-card"
+                    style={{ "--happy-sidebar-card-rows": props.cardRows ?? 0 } as CSSProperties}
+                />
+            ) : null}
             {depth() > 0 ? (
                 <span
                     aria-hidden="true"
@@ -3296,10 +3398,10 @@ function SidebarRow({
                                 />
                             </span>
                         ))
-                    ) : !showsLeadingSlot(item()) ? null : item().kind === "person" ||
+                    ) : !showsLeadingSlot(item(), onCard) ? null : item().kind === "person" ||
                       item().kind === "agent" ||
                       item().kind === "project" ||
-                      // A folder wears a picture, its own or its first item's, when it has one.
+                      // A folder wears its picture when it has one.
                       (item().kind === "folder" &&
                           (item().imageUrl !== undefined || item().imageTile !== undefined)) ? (
                         identityMark()
@@ -3443,7 +3545,8 @@ function SidebarRow({
                                 (item().kindMark ||
                                     item().mark ||
                                     item().tag ||
-                                    item().voiceFocus) ? (
+                                    item().voiceFocus ||
+                                    foldAfterName()) ? (
                                     <span
                                         className="happy-sidebar__item-name"
                                         data-happy-desktop-ui="sidebar-item-name"
@@ -3602,6 +3705,15 @@ function SidebarRow({
                                             data-testid="sidebar-item-tag"
                                         >
                                             {item().tag}
+                                        </span>
+                                    ) : null}
+                                    {foldAfterName() ? (
+                                        <span
+                                            className="happy-sidebar__item-fold-slot"
+                                            data-happy-desktop-ui="sidebar-item-fold-slot"
+                                        >
+                                            {foldedCount()}
+                                            {foldControl()}
                                         </span>
                                     ) : null}
                                     {item().attention ? (
@@ -5612,6 +5724,9 @@ export function Sidebar(props: SidebarProps) {
     // Where every row last stood at rest, and the arrangement that was.
     const restTops = useRef<Map<string, number> | undefined>(undefined);
     const restArrangement = useRef<string | undefined>(undefined);
+    // How tall each folder's card last stood, by its row's ID, and the glides of those changing.
+    const cardHeights = useRef<ReadonlyMap<string, number>>(new Map());
+    const cardGlides = useRef(new WeakMap<HTMLElement, Animation>());
     const contentTopOf = (node: Element | null | undefined): number | undefined => {
         const origin = previewRoot.current?.getBoundingClientRect().top;
         return node && origin !== undefined ? node.getBoundingClientRect().top - origin : undefined;
@@ -6635,6 +6750,40 @@ export function Sidebar(props: SidebarProps) {
             if (Math.abs(delta) >= 0.5 && seen(rootTop + top + delta, rootTop + top))
                 glides.push([node, delta]);
         }
+        // A card whose folder gained or lost a row grows or shrinks with the rows'
+        // own glide, so its edge never leaves the last of them.
+        const heights = new Map<string, number>();
+        const resized: [HTMLElement, number, number][] = [];
+        for (const card of root.querySelectorAll<HTMLElement>(".happy-sidebar__card")) {
+            const id = card.parentElement?.dataset.itemId;
+            if (id === undefined) continue;
+            const painted = card.getBoundingClientRect().height;
+            const last = cardHeights.current.get(id);
+            const glide = cardGlides.current.get(card);
+            const gliding = glide?.playState === "running" || glide?.playState === "paused";
+            if (!previous) {
+                // Mid-glide, its box is not yet the height it is going to.
+                heights.set(id, gliding && last !== undefined ? last : painted);
+                continue;
+            }
+            if (gliding) glide.cancel();
+            const height = card.getBoundingClientRect().height;
+            heights.set(id, height);
+            const from = gliding ? painted : last;
+            if (from !== undefined && Math.abs(from - height) >= 0.5)
+                resized.push([card, from, height]);
+        }
+        cardHeights.current = heights;
+        for (const [card, from, to] of resized)
+            cardGlides.current.set(
+                card,
+                glideBegin(
+                    card.animate([{ height: `${String(from)}px` }, { height: `${String(to)}px` }], {
+                        duration: SETTLE_MS,
+                        easing: GLIDE_EASING,
+                    }),
+                ),
+            );
         for (const [node, delta] of glides)
             shiftGlide(node, delta, 0, { duration: SETTLE_MS, easing: GLIDE_EASING });
         restTops.current = tops;
@@ -7503,6 +7652,7 @@ export function Sidebar(props: SidebarProps) {
                                   )
                                 : 0;
                             const shownItems = shown.map((row) => row.item);
+                            const cards = cardPlacesOf(shownItems);
                             const sectionDrag = sectionDragOf(section.id, shownItems);
                             // The lift belongs to the live gesture while there is one
                             // — from the moment a row is touched, so the shadow has a
@@ -8021,6 +8171,9 @@ export function Sidebar(props: SidebarProps) {
                                                             foldable && item.collapsed !== undefined
                                                         }
                                                         folded={folded}
+                                                        cardPlace={cards[index]?.place}
+                                                        cardRows={cards[index]?.rows}
+                                                        cardTint={cards[index]?.tint}
                                                         canRename={local.itemRename !== undefined}
                                                         tabStop={
                                                             local.keyboardNavigation

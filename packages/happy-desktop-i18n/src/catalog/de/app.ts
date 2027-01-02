@@ -917,6 +917,8 @@ export default translation<"de", typeof en>()({
         addToFolder: "Zu Ordner hinzufügen",
         removeFromFolder: "Aus Ordner entfernen",
         ungroup: "Gruppierung aufheben",
+        folderBackground: "Hintergrund",
+        folderBackgroundNeutral: "Neutral",
         sharedFolder: "Geteilter Ordner",
         sharedFolderDetail: "Andere haben ihn auch in der Seitenleiste",
     },

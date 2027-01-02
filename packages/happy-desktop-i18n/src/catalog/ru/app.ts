@@ -986,6 +986,8 @@ export default translation<"ru", typeof en>()({
         addToFolder: "Добавить в папку",
         removeFromFolder: "Убрать из папки",
         ungroup: "Разгруппировать",
+        folderBackground: "Фон",
+        folderBackgroundNeutral: "Нейтральный",
         sharedFolder: "Общая папка",
         sharedFolderDetail: "Она есть в боковом меню и у других",
     },

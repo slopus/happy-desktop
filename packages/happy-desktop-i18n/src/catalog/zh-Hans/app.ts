@@ -872,6 +872,8 @@ export default translation<"zh-Hans", typeof en>()({
         addToFolder: "添加到文件夹",
         removeFromFolder: "移出文件夹",
         ungroup: "取消分组",
+        folderBackground: "背景",
+        folderBackgroundNeutral: "中性",
         sharedFolder: "共享文件夹",
         sharedFolderDetail: "其他人的侧边栏中也有它",
     },

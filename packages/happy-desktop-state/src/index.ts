@@ -600,6 +600,7 @@ export type {
     HappyAgentUserSettingsSource,
 } from "./happyAgent/happyAgentUserSettings.js";
 export * from "./happyAgent/happyAgentSidebarCollapseStore.js";
+export * from "./happyAgent/happyAgentSidebarFolderTintStore.js";
 export * from "./happyAgent/happyAgentAttentionStore.js";
 export * from "./happyAgent/happyAgentTaskSettingsStore.js";
 export * from "./happyAgent/happyAgentSidebarSettingsStore.js";

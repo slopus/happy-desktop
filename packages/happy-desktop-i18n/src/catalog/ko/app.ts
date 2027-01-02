@@ -884,6 +884,8 @@ export default translation<"ko", typeof en>()({
         addToFolder: "폴더에 추가",
         removeFromFolder: "폴더에서 빼기",
         ungroup: "그룹 해제",
+        folderBackground: "배경",
+        folderBackgroundNeutral: "기본",
         sharedFolder: "공유 폴더",
         sharedFolderDetail: "다른 사람의 사이드바에도 있어요",
     },

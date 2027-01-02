@@ -482,6 +482,7 @@ export { haptic, type HapticSignal } from "./haptics";
 export {
     Sidebar,
     sidebarReorderMove,
+    type SidebarCardTint,
     type SidebarHeaderAction,
     type SidebarItem,
     type SidebarItemAction,

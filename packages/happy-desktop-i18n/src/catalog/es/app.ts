@@ -954,6 +954,8 @@ export default translation<"es", typeof en>()({
         addToFolder: "Añadir a carpeta",
         removeFromFolder: "Quitar de la carpeta",
         ungroup: "Desagrupar",
+        folderBackground: "Fondo",
+        folderBackgroundNeutral: "Neutro",
         sharedFolder: "Carpeta compartida",
         sharedFolderDetail: "Otras personas también la tienen en su barra lateral",
     },

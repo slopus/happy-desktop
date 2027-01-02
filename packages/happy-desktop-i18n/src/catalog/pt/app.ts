@@ -942,6 +942,8 @@ export default translation<"pt", typeof en>()({
         addToFolder: "Adicionar à pasta",
         removeFromFolder: "Remover da pasta",
         ungroup: "Desagrupar",
+        folderBackground: "Fundo",
+        folderBackgroundNeutral: "Neutro",
         sharedFolder: "Pasta compartilhada",
         sharedFolderDetail: "Outras pessoas também a têm na barra lateral",
     },
