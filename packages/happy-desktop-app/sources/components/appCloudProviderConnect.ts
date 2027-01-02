@@ -631,7 +631,7 @@ export function appCloudProviderRows(
             ? [bedrock]
             : []),
         ...(verified
-            ? customCreate || custom?.providers.some((entry) => entry.custom)
+            ? customCreate || custom?.providers.some(endpointPublic)
                 ? [customRowVerified(custom, customCreate, verified)]
                 : []
             : customCreate
@@ -648,6 +648,11 @@ export function appCloudProviderRows(
     ];
 }
 
+/** One through a tunnel belongs to Settings alone: onboarding passes it over. */
+function endpointPublic(provider: HappyAgentProvidersSnapshot["providers"][number]): boolean {
+    return provider.custom !== undefined && !provider.custom.tunnelled;
+}
+
 /**
  * The custom endpoint's row while the AI gate decides Continue: only an
  * endpoint whose request passed counts. One saved that does not work yet says
@@ -658,7 +663,7 @@ function customRowVerified(
     customCreate: (() => void) | undefined,
     verified: NonNullable<Parameters<typeof appCloudProviderRows>[5]>,
 ): CloudOnboardingProviderRow {
-    const own = (custom?.providers ?? []).filter((provider) => provider.custom);
+    const own = (custom?.providers ?? []).filter(endpointPublic);
     const checks = custom?.customProviderChecks;
     const working = own.filter(
         (provider) =>

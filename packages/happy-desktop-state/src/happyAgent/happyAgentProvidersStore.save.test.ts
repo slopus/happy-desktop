@@ -122,7 +122,7 @@ async function serverOpen(options: { readonly empty?: boolean } = {}) {
         writes,
         edit: async () => {
             await vi.waitFor(() => {
-                providers.customProviderEditOpen("acme");
+                providers.customProviderEditOpen("acme", { movable: true });
                 expect(editor()?.definition).toBeDefined();
             });
         },

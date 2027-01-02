@@ -2268,7 +2268,9 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                           if (!happyAgentOnline()) return;
                                           // The editor takes the details' place rather than stacking on them.
                                           providersStore.providerDetailClose();
-                                          providersStore.customProviderEditOpen(providerId);
+                                          providersStore.customProviderEditOpen(providerId, {
+                                              movable: true,
+                                          });
                                       },
                                   }
                                 : {})}

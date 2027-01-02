@@ -47,6 +47,8 @@ export interface HappyAgentCustomProviderEditor {
     readonly privateId?: string;
     /** The provider being edited; absent while a new one is being added. */
     readonly providerId?: string;
+    /** It was opened where it can be moved to a tunnel. */
+    readonly movable?: true;
     /** What the server stores for the provider being edited, once read. */
     readonly definition?: HappyAgentCustomProviderDefinition;
     /**
@@ -172,8 +174,11 @@ export interface HappyAgentProvidersStore {
         scope: HappyAgentCloudScope,
         prefill?: HappyAgentCustomProviderPrefill,
     ): void;
-    /** Opens the dialog for a custom provider and reads what it stores. */
-    customProviderEditOpen(providerId: string): void;
+    /**
+     * Opens the dialog for a custom provider and reads what it stores. Where
+     * it can be `movable` to a tunnel, the keys that deletes are read too.
+     */
+    customProviderEditOpen(providerId: string, options?: { readonly movable: true }): void;
     customProviderEditorClose(): void;
     /**
      * Subscribes the dialog itself, for as long as it is on screen. As the last
@@ -652,6 +657,7 @@ export function happyAgentProvidersStoreCreate(
         const editor = store.getState().customProviderEditor;
         if (
             editor?.providerId !== providerId ||
+            !editor.movable ||
             editor.scope !== "team" ||
             editor.definition?.tunnelRoute !== null ||
             !store.getState().tunnelProviders
@@ -1007,7 +1013,7 @@ export function happyAgentProvidersStoreCreate(
             if (prefill)
                 modelsLoad(undefined, publicQuery(undefined, prefill.baseUrl, prefill.apiKey));
         },
-        customProviderEditOpen(providerId) {
+        customProviderEditOpen(providerId, options) {
             const api = deps.credentials;
             const scope = customProviders.get(providerId)?.scope;
             if (
@@ -1026,6 +1032,7 @@ export function happyAgentProvidersStoreCreate(
                     customProviderEditor: {
                         scope,
                         providerId,
+                        ...options,
                         loading: true,
                         saving: false,
                         removing: false,

@@ -374,6 +374,8 @@ function protocolOf(value: unknown): HappyAgentCustomProviderProtocol | undefine
 export interface HappyAgentCustomProvider {
     readonly scope: HappyAgentCloudScope;
     readonly protocol: HappyAgentCustomProviderProtocol;
+    /** It goes through a Happy tunnel. */
+    readonly tunnelled?: true;
 }
 
 /** Before the private endpoint API, every custom provider belonged to the team. */
@@ -388,7 +390,11 @@ export function happyAgentCustomProvidersProject(
                 ? "team"
                 : provider.scope;
         if (protocol && (scope === "team" || scope === "private"))
-            projected.set(providerId, { protocol, scope });
+            projected.set(providerId, {
+                protocol,
+                scope,
+                ...(provider.tunnelRoute ? { tunnelled: true } : {}),
+            });
     }
     return projected;
 }
