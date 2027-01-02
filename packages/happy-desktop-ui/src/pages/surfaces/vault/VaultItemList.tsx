@@ -279,13 +279,29 @@ export function VaultItemList<Item extends HappyAgentVaultListItem = HappyAgentV
             if (itemAt(at) !== undefined) return at;
         return undefined;
     };
+    // A screen may draw a pick a frame after it was made. A key pressed before
+    // then goes on from the pick, for as long as the list still shows what it was made on.
+    const picked = useRef<
+        | { readonly id: Item["id"] | undefined; readonly rows: unknown; readonly shown: unknown }
+        | undefined
+    >(undefined);
+    const pick = (id: Item["id"] | undefined) => {
+        picked.current = { id, rows: props.rows, shown: props.selectedId };
+        props.onSelect(id);
+    };
     const keyDown = (event: KeyboardEvent<HTMLDivElement>) => {
         if (event.target !== event.currentTarget) return;
         const count = props.rows.length;
-        const selected = itemAt(selectedIndex);
+        const held = picked.current;
+        const at =
+            held !== undefined && held.rows === props.rows && held.shown === props.selectedId
+                ? props.rows.findIndex((row) => row.id === held.id)
+                : selectedIndex;
+        const selected = itemAt(at);
         if ((event.key === "Backspace" && event.metaKey) || event.key === "Delete") {
             if (selected && mode.kind !== "trash" && props.onDelete) {
                 event.preventDefault();
+                picked.current = undefined;
                 props.onDelete(selected.id);
             }
             return;
@@ -294,30 +310,28 @@ export function VaultItemList<Item extends HappyAgentVaultListItem = HappyAgentV
         if (event.key === "Enter") {
             if (selected) {
                 event.preventDefault();
+                picked.current = undefined;
                 props.onOpen(selected);
             }
             return;
         }
         if (event.key === "Escape" && selected) {
             event.preventDefault();
-            props.onSelect(undefined);
+            pick(undefined);
             return;
         }
         const step: Record<string, 1 | -1> = { ArrowUp: -1, ArrowDown: 1 };
         let next: number | undefined;
         if (event.key in step) {
             const direction = step[event.key]!;
-            next =
-                selectedIndex === -1
-                    ? itemFrom(0, 1)
-                    : (itemFrom(selectedIndex + direction, direction) ?? selectedIndex);
+            next = at === -1 ? itemFrom(0, 1) : (itemFrom(at + direction, direction) ?? at);
         } else if (event.key === "Home") next = itemFrom(0, 1);
         else if (event.key === "End") next = itemFrom(count - 1, -1);
         if (next === undefined || count === 0) return;
         event.preventDefault();
         const entry = itemAt(next);
         if (!entry) return;
-        props.onSelect(entry.id);
+        pick(entry.id);
         props.onApproach?.(entry);
         virtualizer.scrollToIndex(next, { align: "auto" });
     };
@@ -389,12 +403,14 @@ export function VaultItemList<Item extends HappyAgentVaultListItem = HappyAgentV
                 id={optionId(entry.id)}
                 onClick={() => {
                     if (!item) return;
+                    picked.current = undefined;
                     props.onSelect(item.id);
                     props.onOpen(item);
                 }}
                 onContextMenu={(event: MouseEvent) => {
                     event.preventDefault();
                     if (!item) return;
+                    picked.current = undefined;
                     props.onSelect(item.id);
                     props.onMenu(item, event.clientX, event.clientY);
                 }}

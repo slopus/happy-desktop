@@ -41,8 +41,14 @@ const subscribe = (listener: () => void) => {
     listeners.add(listener);
     return () => listeners.delete(listener);
 };
+/** How long after a change the screen draws it; the app draws a task once a frame. */
+let drawnAfter = 0;
 const emit = () => {
-    for (const listener of listeners) listener();
+    const tell = () => {
+        for (const listener of listeners) listener();
+    };
+    if (drawnAfter === 0) tell();
+    else setTimeout(tell, drawnAfter);
 };
 function update(change: Partial<HappyAgentTaskContextSnapshot>): void {
     snapshot = { ...snapshot, ...change };
@@ -118,6 +124,7 @@ beforeEach(() => {
         ["/context/wallets", []],
     ]);
     shown = true;
+    drawnAfter = 0;
     opened = [];
     places = new Map();
     snapshot = {
@@ -195,6 +202,27 @@ it("is one tab stop the arrow keys and Enter walk, and nothing in it deletes or 
     expect(list.hasAttribute("aria-activedescendant")).toBe(false);
     await userEvent.keyboard("{ArrowDown}{Enter}");
     expect(opened).toEqual(["/context/brief.md", "/context/logs/run-000.txt"]);
+});
+
+it("goes on from a pick the screen has not drawn yet", async () => {
+    const view = await open();
+    const list = view.list();
+    list.focus();
+    drawnAfter = 60;
+    const press = (key: string) =>
+        list.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    for (const key of ["Home", "ArrowDown", "ArrowDown", "ArrowDown", "Enter"]) press(key);
+    expect(opened).toEqual(["/context/brief.md"]);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    for (const key of ["Home", "Enter"]) press(key);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(snapshot.folder).toBe("/context/logs");
+    // Out again, nothing is picked, so Enter opens nothing.
+    folderOpen(null);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    press("Enter");
+    expect(snapshot.folder).toBeNull();
+    expect(opened).toHaveLength(1);
 });
 
 it("moves nothing on screen as files come and go above the reader among hundreds", async () => {
