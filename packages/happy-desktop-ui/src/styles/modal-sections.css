@@ -17,11 +17,19 @@
     display: flex;
     flex: none;
     flex-direction: column;
-    gap: 2px;
     width: 192px;
-    padding: 12px;
     overflow-y: auto;
     border-inline-end: 1px solid var(--divider);
+}
+
+/* The column's insets, inside what scrolls. */
+.happy-modal-sections__list {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px;
 }
 
 .happy-modal-sections__item {
@@ -115,10 +123,13 @@
     }
 
     .happy-modal-sections__nav {
-        flex-flow: row wrap;
         width: auto;
         border-inline-end: 0;
         border-bottom: 1px solid var(--divider);
+    }
+
+    .happy-modal-sections__list {
+        flex-flow: row wrap;
     }
 
     .happy-modal-sections__item {

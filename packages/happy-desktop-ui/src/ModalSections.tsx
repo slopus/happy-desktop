@@ -33,37 +33,42 @@ export function ModalSections(props: ModalSectionsProps) {
     return (
         <div className="happy-modal-sections" data-happy-desktop-ui="modal-sections">
             <nav aria-label={props.label} className="happy-modal-sections__nav">
-                {props.sections.map((section) => (
-                    <button
-                        aria-current={section.id === props.activeSectionId ? "page" : undefined}
-                        className="happy-modal-sections__item"
-                        data-section={section.id}
-                        key={section.id}
-                        onClick={() => props.onSectionSelect(section.id)}
-                        type="button"
-                    >
-                        <Icon name={section.icon} size={16} />
-                        <span className="happy-modal-sections__item-label">{section.label}</span>
-                        {section.changed === undefined || section.attention !== undefined ? null : (
-                            <span
-                                aria-label={section.changed}
-                                className="happy-modal-sections__changed"
-                                role="img"
-                                title={section.changed}
-                            />
-                        )}
-                        {section.attention === undefined ? null : (
-                            <span
-                                aria-label={section.attention}
-                                className="happy-modal-sections__attention"
-                                role="img"
-                                title={section.attention}
-                            >
-                                <Icon name="alert" size={14} />
+                <div className="happy-modal-sections__list">
+                    {props.sections.map((section) => (
+                        <button
+                            aria-current={section.id === props.activeSectionId ? "page" : undefined}
+                            className="happy-modal-sections__item"
+                            data-section={section.id}
+                            key={section.id}
+                            onClick={() => props.onSectionSelect(section.id)}
+                            type="button"
+                        >
+                            <Icon name={section.icon} size={16} />
+                            <span className="happy-modal-sections__item-label">
+                                {section.label}
                             </span>
-                        )}
-                    </button>
-                ))}
+                            {section.changed === undefined ||
+                            section.attention !== undefined ? null : (
+                                <span
+                                    aria-label={section.changed}
+                                    className="happy-modal-sections__changed"
+                                    role="img"
+                                    title={section.changed}
+                                />
+                            )}
+                            {section.attention === undefined ? null : (
+                                <span
+                                    aria-label={section.attention}
+                                    className="happy-modal-sections__attention"
+                                    role="img"
+                                    title={section.attention}
+                                >
+                                    <Icon name="alert" size={14} />
+                                </span>
+                            )}
+                        </button>
+                    ))}
+                </div>
             </nav>
             {/* Keyed by section: another section opens at its top, not at the last one's scroll. */}
             <ScrollArea
