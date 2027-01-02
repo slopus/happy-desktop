@@ -15143,8 +15143,13 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             draftCopied ||
             (draft !== undefined && draft.text.trim() === "" && draft.attachments.length === 0);
         go();
-        if (openTask && empty && happyAgentOnline())
-            void props.workspace.taskArchive(openTask.id).catch(() => undefined);
+        if (!openTask || !empty || !happyAgentOnline()) return;
+        // Once what opened is on screen: both at once would cost it frames.
+        const { id } = openTask;
+        setTimeout(
+            () => void props.workspace.taskArchive(id).catch(() => undefined),
+            NEW_TAB_DISCARD_MS,
+        );
     };
     const newTabMessagingRefusal =
         newTabMessaging.status === "unavailable" || newTabHost === undefined
@@ -20465,6 +20470,9 @@ function HappyAgentGroupComposer(props: {
         />
     );
 }
+
+/** How long a New Tab's spent draft stays in the sidebar after the window left it. */
+const NEW_TAB_DISCARD_MS = 300;
 
 /** The open conversation's materialization states, inside the directory's tabs. */
 /** What a New Tab writing to a channel or person makes of a draft's composer. */
