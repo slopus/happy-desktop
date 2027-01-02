@@ -1,5 +1,5 @@
 import type { SetupActivity } from "../SetupActivity";
-import { useLayoutEffect, useState } from "react";
+import { useState } from "react";
 import type { HappyAgentGenUiSource } from "happy-desktop-state";
 import { Button } from "../Button";
 import { Modal } from "../Modal";
@@ -116,10 +116,9 @@ async function save(report: SecretReport, submit: () => Promise<void>) {
     }
 }
 
-/** The form a secret action opened, or why it could not open. */
+/** The form a secret action opened, or why it could not open; its report says which was shown. */
 export function GenUiSecretFormView(props: { readonly open: GenUiSecretFormOpen }) {
     const open = props.open;
-    const { finish } = open;
     const error =
         "error" in open.opened
             ? open.opened.error
@@ -132,10 +131,29 @@ export function GenUiSecretFormView(props: { readonly open: GenUiSecretFormOpen 
                     : open.opened.form.owners.length === 0)
               ? t().conversation.genUiSecretForms.roleCannotAdd
               : undefined;
-    // This is the same decision as the dialog below, including role refusals.
-    useLayoutEffect(() => {
-        open.report?.(error === undefined ? "form_opened" : "open_failed");
-    }, [open, error]);
+    const { report } = open;
+    return (
+        <>
+            {/* Reported from a mark drawn with the dialog, on the same decision, role refusals
+                included: a form whose card left before it opened was never shown. */}
+            <span
+                hidden
+                ref={(mark) => {
+                    if (mark) report?.(error === undefined ? "form_opened" : "open_failed");
+                }}
+            />
+            <SecretFormDialog error={error} open={open} />
+        </>
+    );
+}
+
+/** The dialog itself: the form, or `error` in its place. */
+function SecretFormDialog(props: {
+    readonly open: GenUiSecretFormOpen;
+    readonly error: string | undefined;
+}) {
+    const { open, error } = props;
+    const { finish } = open;
     if (error !== undefined)
         return (
             <ModalOverlay onDismiss={() => finish(false)}>
