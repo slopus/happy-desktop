@@ -46,6 +46,10 @@ export function HappyAgentPluginsSurface(props: {
     onPluginOpen(pluginId: string): void;
     /** Sends the person's browser to a provider's sign-in. */
     onExternalLinkOpen(url: string): void;
+    /** Opens Settings › Tunnels, for a new route to pick in a setup form; absent without the page. */
+    onTunnelsOpen?(): void;
+    /** Opens Settings › Secrets, for a new endpoint secret to pick in a setup form. */
+    onSecretsOpen?(): void;
     /** Drawn inside Settings, which supplies the header and the scrolling. */
     readonly embedded?: boolean;
     /** The server's members, to name and picture who installed one of their own. */
@@ -94,6 +98,12 @@ export function HappyAgentPluginsSurface(props: {
         onDefaultToolGroupsChange: store.installationDefaultToolGroupsUpdate,
         onDisconnect: store.installationDisconnect,
         onLinkOpen: props.onExternalLinkOpen,
+        formSource: {
+            endpoints: store.pluginEndpoints,
+            current: store.installationCurrent,
+            ...(props.onTunnelsOpen ? { onTunnelsOpen: props.onTunnelsOpen } : {}),
+            ...(props.onSecretsOpen ? { onSecretsOpen: props.onSecretsOpen } : {}),
+        },
     };
     const { policies, policiesStore } = props;
     // A server too old to answer what applies to an installation offers no way in.

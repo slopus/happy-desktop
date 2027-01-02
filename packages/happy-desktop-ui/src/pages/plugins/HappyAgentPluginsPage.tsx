@@ -54,6 +54,7 @@ export interface HappyAgentPluginsPageProps {
         | "onDisconnect"
         | "onDefaultToolGroupsChange"
         | "onLinkOpen"
+        | "formSource"
     >;
     /**
      * Shows which policies apply to a custom plugin and its tools; absent
@@ -293,6 +294,7 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
                         ? { onDefaultToolGroupsChange: setup.onDefaultToolGroupsChange }
                         : {})}
                     {...(setup.onLinkOpen ? { onLinkOpen: setup.onLinkOpen } : {})}
+                    {...(setup.formSource ? { formSource: setup.formSource } : {})}
                 />
             ) : null}
         </div>

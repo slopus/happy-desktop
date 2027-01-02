@@ -2373,6 +2373,12 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         {...(policiesShown ? { policiesStore: policiesShown } : {})}
                         onExternalLinkOpen={props.externalLinkOpen ?? openExternalLink}
                         onPluginOpen={(pluginId) => props.onPluginOpen?.(pluginId)}
+                        {...(categories.some((category) => category.id === "tunnels")
+                            ? { onTunnelsOpen: () => props.onCategorySelect("tunnels") }
+                            : {})}
+                        {...(categories.some((category) => category.id === "secrets")
+                            ? { onSecretsOpen: () => props.onCategorySelect("secrets") }
+                            : {})}
                         {...(pluginOpen === undefined ? {} : { pluginId: pluginOpen })}
                         {...(props.pluginInstallationId === undefined
                             ? {}

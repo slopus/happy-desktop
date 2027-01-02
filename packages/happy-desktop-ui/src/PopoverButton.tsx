@@ -24,6 +24,8 @@ export interface PopoverButtonProps {
     readonly kind?: "dialog" | "menu";
     readonly align?: "start" | "end";
     readonly width?: number;
+    /** Makes the card as wide as its trigger, as a field's list of choices is. */
+    readonly triggerWidth?: boolean;
     readonly onOpenChange?: (open: boolean) => void;
     /** Drawn open from the start, for a fixture. */
     readonly defaultOpen?: boolean;
@@ -69,6 +71,7 @@ export function PopoverButton(props: PopoverButtonProps) {
     const id = useId();
     const kind = props.kind ?? "dialog";
     const alignEnd = props.align === "end";
+    const triggerWidth = props.triggerWidth === true;
     const change = (next: boolean): void => {
         setOpen(next);
         props.onOpenChange?.(next);
@@ -85,6 +88,7 @@ export function PopoverButton(props: PopoverButtonProps) {
             if (!card || !trigger) return undefined;
             const place = (): void => {
                 const at = trigger.getBoundingClientRect();
+                if (triggerWidth) card.style.width = `${String(at.width)}px`;
                 const block = fixedBlockMeasure(card.parentElement ?? card);
                 const below = window.innerHeight - at.bottom - TRIGGER_GAP - VIEWPORT_MARGIN;
                 const above = at.top - TRIGGER_GAP - VIEWPORT_MARGIN;
@@ -113,7 +117,7 @@ export function PopoverButton(props: PopoverButtonProps) {
             window.addEventListener("resize", place);
             return () => window.removeEventListener("resize", place);
         },
-        [alignEnd],
+        [alignEnd, triggerWidth],
     );
     return (
         <span
