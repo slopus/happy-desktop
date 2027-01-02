@@ -145,9 +145,7 @@ import { AppWidgetsContext, useConversationWidgets, type AppWidgetsHost } from "
 import { HappyAgentPictureCropDialog } from "./views/HappyAgentPictureCropDialog";
 import { HappyAgentWidgetsSurface } from "./views/HappyAgentWidgetsSurface";
 import { HappyAgentMemorySurface } from "./views/HappyAgentMemorySurface";
-import {
-    HappyAgentProjectOverviewSurface,
-} from "./views/HappyAgentProjectOverviewSurface";
+import { HappyAgentProjectOverviewSurface } from "./views/HappyAgentProjectOverviewSurface";
 import { AppHandbookTab } from "./views/AppHandbookTab";
 import {
     happyAgentComputeStoreNoop,
@@ -16534,7 +16532,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             return;
         }
         const current = props.workspace.get();
-        const tabId = current.activeMainViewId ?? current.address.conversationId;
+        const tabId =
+            current.teamProjectApp === undefined
+                ? (current.activeMainViewId ?? current.address.conversationId)
+                : projectOverviewAppTabId(current.teamProjectApp);
         if (props.chatWindow && (!tabId || tabId === props.chatId)) props.chatWindow.close();
         else if (tabId) tabCloseRequest(tabId);
         else if (openGroup) props.workspace.groupArchiveOpen(openGroup.id);
@@ -19193,8 +19194,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                             : workspace.teamProjectApp !== undefined
                                               ? projectOverviewAppTabId(workspace.teamProjectApp)
                                               : teamProjectChat?.kind === "own"
-                                              ? TEAM_PROJECT_OWN_TAB
-                                              : (props.chatId ?? "")
+                                                ? TEAM_PROJECT_OWN_TAB
+                                                : (props.chatId ?? "")
                                     }
                                     // Who else is looking at the session, while the
                                     // session is what the main pane shows, in the pill
@@ -24825,13 +24826,7 @@ function HappyAgentTaskArtifactView(props: {
             places={props.places}
             pane={props.pane}
             {...(props.peeked ? { peeked: true } : {})}
-            tab={{
-                id: props.viewerId as HappyAgentPanelTabId,
-                kind: "artifact",
-                label: "",
-                placement: "main",
-                artifactId: props.artifactId,
-            }}
+            tab={{ id: props.viewerId, artifactId: props.artifactId }}
         />
     );
 }

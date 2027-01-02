@@ -787,9 +787,7 @@ export function happyAgentWorkspaceMemoryStoreCreate(
             const { threadTabs: _dropped, ...rest } = groupOr(groupId);
             merge(
                 groupId,
-                tabs.length === 0
-                    ? rest
-                    : { ...rest, threadTabs: tabs.slice(-THREAD_TABS_LIMIT) },
+                tabs.length === 0 ? rest : { ...rest, threadTabs: tabs.slice(-THREAD_TABS_LIMIT) },
             );
         },
         groupForget(groupId) {
