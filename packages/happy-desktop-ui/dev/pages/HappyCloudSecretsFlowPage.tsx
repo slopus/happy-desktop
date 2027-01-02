@@ -55,6 +55,32 @@ const githubTotp: HappyAgentClusterSecretRow = {
     updatedAt: "Nov 20, 2026",
 };
 
+/** A team identity a cloud trusts, given to two agents. */
+const awsIdentity: Extract<HappyAgentClusterSecretRow, { type: "oidc" }> = {
+    id: "w7x2k9q4m1r8t5y3u6i0o2pa",
+    type: "oidc",
+    name: "AWS deploy",
+    description: "Deploys to the production account",
+    public: { audiences: [] },
+    oidc: {
+        issuer: "https://acme.happy-clusters.com/oidc/3f9ac1d27be84056a1f2c3d4e5f607e1",
+        subject: "secret:w7x2k9q4m1r8t5y3u6i0o2pa",
+        audiences: [],
+    },
+    uses: ["environment"],
+    scope: "global",
+    reach: {
+        agents: [
+            { id: "d1e2p3l4o5y6b7o8t9a0g1e2", name: "Deploy bot", via: "grant" },
+            { id: "m1i2g3r4a5t6i7o8n9a0g1e2", name: "Billing migration", via: "grant" },
+        ],
+        hidden: 0,
+    },
+    owner: "team",
+    access: MANAGE,
+    version: "v2",
+    updatedAt: "Dec 31, 2026",
+};
 /** A code 18 seconds from its end at the blueprint's now; it is read only when asked again. */
 const totpCode = { code: "492039", startedAt: NOW - 12_000, expiresAt: NOW + 18_000 };
 const totpSource = {
@@ -344,6 +370,20 @@ const totpLinkDraft = filled(happyAgentClusterSecretDraftCreate("totp", "me"), {
     },
 });
 
+const oidcDraft = filled(happyAgentClusterSecretDraftCreate("oidc", "team"), {
+    name: "AWS deploy",
+    description: "Deploys to the production account",
+    shape: {
+        type: "oidc",
+        limited: false,
+        audiences: "",
+    },
+});
+
+const oidcLimitedDraft = filled(oidcDraft, {
+    shape: { type: "oidc", limited: true, audiences: "sts.amazonaws.com" },
+});
+
 const gitDraft = filled(happyAgentClusterSecretDraftCreate("git_credential", "team"), {
     name: "GitLab deploy token",
     shape: {
@@ -547,6 +587,48 @@ export function HappyCloudSecretsFlowPage() {
             <Screen detail="a 2FA secret's code, counting down" number="10d" screen="10d-totp-code">
                 <Catalog />
                 <TotpDetail shown />
+            </Screen>
+            <Screen detail="a new OIDC identity" number="06e" screen="06e-create-oidc">
+                <Catalog dialog={{ kind: "create", draft: oidcDraft }} />
+            </Screen>
+            <Screen
+                detail="a new OIDC identity for only some audiences"
+                number="06f"
+                screen="06f-create-oidc-limited"
+            >
+                <Catalog dialog={{ kind: "create", draft: oidcLimitedDraft }} />
+            </Screen>
+            <Screen
+                detail="an OIDC identity: what a cloud trusts, and its agents"
+                number="10e"
+                screen="10e-oidc"
+            >
+                <Catalog
+                    dialog={{ kind: "edit", secretId: awsIdentity.id }}
+                    secrets={[awsIdentity, ...secrets]}
+                />
+            </Screen>
+            <Screen
+                detail="an OIDC identity while the server can issue no tokens"
+                number="10f"
+                screen="10f-oidc-no-issuer"
+            >
+                <Catalog
+                    dialog={{ kind: "edit", secretId: awsIdentity.id }}
+                    secrets={[{ ...awsIdentity, oidc: { ...awsIdentity.oidc, issuer: null } }]}
+                />
+            </Screen>
+            <Screen detail="the agents that have an identity" number="10g" screen="10g-oidc-agents">
+                <Catalog
+                    dialog={{ kind: "edit", secretId: awsIdentity.id, section: "access" }}
+                    secrets={[awsIdentity]}
+                />
+            </Screen>
+            <Screen detail="moving an identity to Personal" number="11f" screen="11f-oidc-move">
+                <Catalog
+                    dialog={{ kind: "move", secretId: awsIdentity.id, version: "v2" }}
+                    secrets={[awsIdentity]}
+                />
             </Screen>
             <Screen
                 detail="a new environment bundle, hidden"
@@ -826,6 +908,7 @@ function Catalog(props: {
     return (
         <HappyAgentClusterSecretSettings
             clock={clock}
+            oidc
             {...(props.dialog ? { initialDialog: props.dialog } : {})}
             {...(props.error ? { error: props.error } : {})}
             onSecretCreate={resolved}

@@ -5,6 +5,8 @@ import {
     type ClusterEndpointPublic,
     type ClusterEnvironmentPublic,
     type ClusterGitCredentialPublic,
+    type ClusterOidcIdentity,
+    type ClusterOidcPublic,
     type ClusterSecret,
     type ClusterSecretAccess,
     type ClusterSecretMaterial,
@@ -16,6 +18,7 @@ import {
 } from "happy-desktop-client";
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
+import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import { UserError } from "../types.js";
 import { happyAgentPolicyStatusField, type HappyAgentPolicyStatus } from "./happyAgentPolicies.js";
 import {
@@ -243,6 +246,12 @@ export type HappyAgentClusterSecret = HappyAgentClusterSecretFields &
         | { readonly type: "git_credential"; readonly public: HappyAgentClusterGitCredentialPublic }
         | { readonly type: "environment"; readonly public: ClusterEnvironmentPublic }
         | { readonly type: "totp"; readonly public: HappyAgentClusterTotpPublic }
+        | {
+              readonly type: "oidc";
+              readonly public: ClusterOidcPublic;
+              /** What an outside service is told to trust; its issuer is `null` while the server can issue no tokens. */
+              readonly oidc: ClusterOidcIdentity;
+          }
     );
 
 /**
@@ -330,7 +339,8 @@ export type HappyAgentClusterSecretPublicChange =
           readonly expiresAt?: number;
       }
     | { readonly variables: readonly string[] }
-    | Partial<HappyAgentClusterTotpPublic>;
+    | Partial<HappyAgentClusterTotpPublic>
+    | ClusterOidcPublic;
 
 /**
  * What an edit changes; an omitted field stays as it is. Material replaces the
@@ -353,6 +363,8 @@ export interface HappyAgentClusterSecretsSnapshot {
     readonly secrets: readonly HappyAgentClusterSecret[];
     /** The owners the reader's role may create a secret for; empty when it may create none. */
     readonly owners: readonly HappyAgentClusterSecretOwner[];
+    /** Whether the server keeps OIDC identities; without it the type is not offered. */
+    readonly oidcSupported: boolean;
     /**
      * How far the cluster's clock is ahead of this one, in milliseconds, as of
      * the last read: a secret expires at `expiresAt - serverClockOffset` here.
@@ -364,8 +376,8 @@ export interface HappyAgentClusterSecretsSnapshot {
 export interface HappyAgentClusterSecretsStore {
     get(): HappyAgentClusterSecretsSnapshot;
     subscribe(listener: () => void): () => void;
-    /** Creates one secret and rejects with a displayable refusal. */
-    secretCreate(input: HappyAgentClusterSecretCreateInput): Promise<void>;
+    /** Creates one secret and gives its ID when the cluster names it; rejects with a displayable refusal. */
+    secretCreate(input: HappyAgentClusterSecretCreateInput): Promise<string | undefined>;
     /**
      * Changes one secret at `version`, the one the person's form was opened
      * at. When someone changed it since, the current secret replaces the stale
@@ -417,6 +429,7 @@ const EMPTY: HappyAgentClusterSecretsSnapshot = {
     loading: true,
     secrets: [],
     owners: [],
+    oidcSupported: false,
     serverClockOffset: 0,
 };
 /**
@@ -532,13 +545,17 @@ export function happyAgentClusterSecretsStoreCreate(
         }, delay);
     };
 
-    const pagesRead = async (signal: AbortSignal) => {
+    const pagesRead = async (signal: AbortSignal, oidc: boolean) => {
         const secrets: HappyAgentClusterSecret[] = [];
         let cursor: string | undefined;
         let serverClockOffset: number | undefined;
         do {
             const page = await deps.client.listClusterSecrets(
-                { limit: PAGE_SIZE, ...(cursor === undefined ? {} : { cursor }) },
+                {
+                    limit: PAGE_SIZE,
+                    ...(oidc ? { include: "oidc" as const } : {}),
+                    ...(cursor === undefined ? {} : { cursor }),
+                },
                 { signal },
             );
             // The first page's clock is the one the whole list was read at.
@@ -547,7 +564,12 @@ export function happyAgentClusterSecretsStoreCreate(
                 serverClockOffset = serverTime - now();
             // A 2FA secret is listed too, though the protocol package's page type has none.
             const listed: readonly HappyAgentClusterSecretWire[] = page.secrets;
-            secrets.push(...listed.map(happyAgentClusterSecretProject));
+            // A newer server may list a type this window cannot draw; the rest still show.
+            secrets.push(
+                ...listed
+                    .filter((secret) => Object.hasOwn(SECRET_TYPES, secret.type))
+                    .map(happyAgentClusterSecretProject),
+            );
             const next = page.nextCursor ?? undefined;
             if (next !== undefined && next === cursor)
                 throw new Error("Happy Cloud returned a repeating secrets cursor.");
@@ -557,12 +579,14 @@ export function happyAgentClusterSecretsStoreCreate(
     };
 
     const readAll = async (signal: AbortSignal) => {
+        const oidcSupported = happyAgentHealthCapability(deps.sync?.health(), "oidcSecrets");
         const [permissions, { secrets, serverClockOffset }] = await Promise.all([
             deps.request("GET", "v0/permissions"),
-            pagesRead(signal),
+            pagesRead(signal, oidcSupported),
         ]);
         return {
             secrets,
+            oidcSupported,
             serverClockOffset,
             owners: happyAgentClusterSecretOwnersRead(permissions),
         };
@@ -581,7 +605,7 @@ export function happyAgentClusterSecretsStoreCreate(
         const startedAt = writes;
         void readAll(controller.signal)
             .then(
-                ({ secrets, owners, serverClockOffset }) => {
+                ({ secrets, owners, oidcSupported, serverClockOffset }) => {
                     if (disposed || reading !== controller) return;
                     // A change settled while this read was out, so it may predate it.
                     if (writes !== startedAt) {
@@ -594,6 +618,7 @@ export function happyAgentClusterSecretsStoreCreate(
                             loading: false,
                             secrets: referencesPreserve(current.secrets, secrets),
                             owners: referencesPreserve(current.owners, owners),
+                            oidcSupported,
                             serverClockOffset,
                         },
                         true,
@@ -665,19 +690,20 @@ export function happyAgentClusterSecretsStoreCreate(
         }
     };
 
+    /** Shows the current secret a `409` carries. */
+    const conflictShow = (current: HappyAgentClusterSecretWire): void => {
+        const secret = happyAgentClusterSecretProject(current);
+        // A conflict's secret carries no reach; the shown one stands until the read after it.
+        const shown = store.getState().secrets.find((each) => each.id === secret.id);
+        secretAdopt(
+            "reach" in current || shown === undefined ? secret : { ...secret, reach: shown.reach },
+        );
+    };
+
     /** Adopts the current secret a `409` carries and says why nothing changed. */
     const conflictAdopt = (error: HappyAgentApiError): UserError => {
         const current = happyAgentClusterSecretRead(error.body?.secret);
-        if (current) {
-            const secret = happyAgentClusterSecretProject(current);
-            // A conflict's secret carries no reach; the shown one stands until the read after it.
-            const shown = store.getState().secrets.find((each) => each.id === secret.id);
-            secretAdopt(
-                "reach" in current || shown === undefined
-                    ? secret
-                    : { ...secret, reach: shown.reach },
-            );
-        }
+        if (current) conflictShow(current);
         return new UserError(CONFLICT_MESSAGE, "conflict", error);
     };
 
@@ -709,7 +735,7 @@ export function happyAgentClusterSecretsStoreCreate(
                 const current = happyAgentClusterSecretRead(
                     (error.body as { readonly secret?: unknown } | undefined)?.secret,
                 );
-                if (current) secretAdopt(happyAgentClusterSecretProject(current));
+                if (current) conflictShow(current);
                 throw new UserError(CONFLICT_MESSAGE, "conflict", error);
             }
             if (error instanceof HappyCloudRequestRefusal && error.status === 404) {
@@ -757,7 +783,7 @@ export function happyAgentClusterSecretsStoreCreate(
                         (answer as { readonly secret?: unknown } | undefined)?.secret,
                     );
                     if (secret && !disposed) secretAdopt(happyAgentClusterSecretProject(secret));
-                    return;
+                    return secret?.id;
                 }
                 try {
                     const response = await deps.client.createClusterSecret(
@@ -765,6 +791,7 @@ export function happyAgentClusterSecretsStoreCreate(
                         { signal },
                     );
                     if (!disposed) secretAdopt(happyAgentClusterSecretProject(response.secret));
+                    return response.secret.id;
                 } catch (error) {
                     throw happyAgentUserError(error);
                 }
@@ -837,7 +864,7 @@ export function happyAgentClusterSecretsStoreCreate(
                         const current = happyAgentClusterSecretRead(
                             (error.body as { readonly secret?: unknown } | undefined)?.secret,
                         );
-                        if (current) secretAdopt(happyAgentClusterSecretProject(current));
+                        if (current) conflictShow(current);
                         throw new UserError(CONFLICT_MESSAGE, "conflict", error);
                     }
                     if (error instanceof HappyCloudRequestRefusal && error.status === 404) {
@@ -887,6 +914,16 @@ type ClusterTotpSecret = Omit<
 
 /** One secret as the cluster sends it, of a type the protocol package knows or a 2FA secret. */
 export type HappyAgentClusterSecretWire = ClusterSecret | ClusterTotpSecret;
+
+/** Every type this window can draw; the type checker keeps it complete. */
+const SECRET_TYPES: Readonly<Record<HappyAgentClusterSecretWire["type"], true>> = {
+    endpoint: true,
+    ssh_key: true,
+    git_credential: true,
+    environment: true,
+    totp: true,
+    oidc: true,
+};
 
 /**
  * One secret off the wire, or `undefined` when it is not one. The protocol
@@ -1009,6 +1046,18 @@ export function happyAgentClusterSecretProject(
             };
         case "environment":
             return { ...fields, type: secret.type, public: secret.public };
+        case "oidc":
+            return {
+                ...fields,
+                type: secret.type,
+                public: secret.public,
+                oidc: {
+                    issuer: secret.oidc.issuer,
+                    subject: secret.oidc.subject,
+                    audiences: secret.oidc.audiences,
+                    tokenSeconds: secret.oidc.tokenSeconds,
+                },
+            };
         case "totp": {
             const totp = totpPublicRead(secret.public);
             if (totp === undefined) throw new Error("Happy Cloud sent an unreadable 2FA secret.");
@@ -1125,6 +1174,7 @@ const UNAVAILABLE: HappyAgentClusterSecretsSnapshot = {
     loading: false,
     secrets: [],
     owners: [],
+    oidcSupported: false,
     serverClockOffset: 0,
 };
 

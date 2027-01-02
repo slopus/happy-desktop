@@ -97,6 +97,8 @@ export default translation<"pl", typeof en>()({
         }),
     },
     secretField: {
+        audiences: "Odbiorcy (audience)",
+        subject: "Podmiot (subject)",
         name: "Nazwa",
         description: "Opis",
         usedBy: "Używane przez",
@@ -126,6 +128,9 @@ export default translation<"pl", typeof en>()({
         port: "port {port}",
     },
     secretType: {
+        oidc: "Tożsamość OIDC",
+        oidcDescription:
+            "Loguje agentów do AWS, Google Cloud, Azure lub Vault bez zapisanego klucza. Agenci proszą o token, gdy go potrzebują. Jest ważny 5 minut.",
         endpoint: "Endpoint",
         endpointDescription:
             "Nagłówki, które proxy sieciowe dodaje do żądań agentów kierowanych do wybranych hostów. Agenci wywołują API, nie widząc wartości.",
@@ -163,6 +168,9 @@ export default translation<"pl", typeof en>()({
         totpSettings: "cyfry: {digits}, co {period} s",
     },
     secretErrors: {
+        audienceEmpty: "Wpisz odbiorcę.",
+        audienceInvalid: "Użyj najwyżej {max} liter, cyfr i symboli, bez spacji.",
+        audiencesMax: "Użyj najwyżej {max} odbiorców.",
         totpKeyEmpty: "Wklej klucz konfiguracji lub link konfiguracji.",
         totpLinkKind:
             "Happy generuje tylko kody oparte na czasie. Ten link jest dla innego rodzaju kodów.",
@@ -191,6 +199,16 @@ export default translation<"pl", typeof en>()({
         serverEmpty: "Wpisz serwer.",
         usernameEmpty: "Wpisz nazwę użytkownika.",
         operationsEmpty: "Wybierz co najmniej jedną operację.",
+    },
+    secretOidc: {
+        title: "Reguła zaufania",
+        note: "Dodaj te wartości do reguły zaufania w swojej chmurze. Porównuj cały podmiot dokładnie, bez symboli wieloznacznych.",
+        noIssuerTitle: "Obecnie brak wystawcy",
+        noIssuerBody:
+            "Agenci nie mogą teraz używać tej tożsamości. Nazwa serwera może nie pasować do adresu internetowego; właściciel serwera może ją zmienić.",
+        copyIssuer: "Kopiuj wystawcę",
+        copySubject: "Kopiuj podmiot",
+        anyAudience: "Dowolny odbiorca",
     },
     secretCode: {
         title: "Kod logowania",
@@ -413,12 +431,17 @@ export default translation<"pl", typeof en>()({
         viewOnly: "Tylko podgląd",
     },
     secretForm: {
+        limitAudiences: "Ogranicz odbiorców",
+        limitAudiencesHint: "Agenci mogą dostać token dla dowolnego odbiorcy.",
+        audiencesHint: "Jeden w wierszu. Agenci dostają tokeny tylko dla tych odbiorców.",
+        oidcNoValue: "Nie ma wartości do zapisania. Reguła zaufania pojawi się po utworzeniu.",
         ownerHintTeam: "Może go używać cały zespół. Agenci dostają go tylko przez nadanie dostępu.",
         ownerHintMe:
             "Tylko Twój. Mogą go używać wyłącznie uruchomienia rozpoczęte przez Ciebie i nikt inny go nie widzi.",
         valuesHidden:
             "Wartości są wysyłane raz i nie można ich odczytać — ani Ty, ani nikt inny. Nigdy nie pojawiają się na tej liście.",
         newTitle: select("type", {
+            oidc: "Nowa tożsamość OIDC",
             endpoint: "Nowy endpoint",
             git_credential: "Nowe poświadczenia git",
             ssh_key: "Nowy klucz SSH",
@@ -426,6 +449,7 @@ export default translation<"pl", typeof en>()({
             totp: "Nowy kod 2FA",
         }),
         namePlaceholder: select("type", {
+            oidc: "Wdrożenie AWS",
             endpoint: "Stripe API",
             git_credential: "Token wdrożeniowy GitLab",
             ssh_key: "Bastion",
@@ -492,6 +516,13 @@ export default translation<"pl", typeof en>()({
         totpKey: "Klucz lub link konfiguracji",
     },
     secretEdit: {
+        moveToTeamOidcHint: "Udostępnij ją całemu zespołowi.",
+        moveToMeOidcHint: "Tylko dla Ciebie. Mogą jej używać tylko Twoje uruchomienia.",
+        moveToTeamOidcBody:
+            "Będzie mógł jej używać każdy w zespole, a agenci, którym ją przekazano, zachowają ją. Chmury, które jej ufają, nadal będą jej ufać.",
+        makePersonalOidcBody:
+            "Tylko Ty będziesz ją widzieć i tylko Twoje uruchomienia będą mogły jej używać. Agenci, którym ją przekazano, zachowają ją. Chmury, które jej ufają, nadal będą jej ufać.",
+        deleteOidcNote: "Wydane już tokeny działają jeszcze do 5 minut.",
         notSaved: "Nie zapisano",
         changedTitle: "Zmieniono od otwarcia",
         changedBody: "Ten sekret został zmieniony. Przy zapisie najpierw zobaczysz tę zmianę.",
