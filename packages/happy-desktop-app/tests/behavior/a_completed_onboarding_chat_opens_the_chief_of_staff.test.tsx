@@ -25,8 +25,6 @@ beforeEach(() => {
         addEventListener: () => undefined,
         removeEventListener: () => undefined,
     }));
-    // jsdom lays nothing out and scrolls nothing.
-    Element.prototype.scrollTo ??= () => undefined;
 });
 afterEach(() => {
     vi.unstubAllGlobals();

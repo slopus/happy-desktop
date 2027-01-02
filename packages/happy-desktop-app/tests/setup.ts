@@ -24,4 +24,7 @@ if (typeof window.matchMedia !== "function") {
         });
 }
 
+// jsdom lays nothing out and scrolls nothing, and has no `scrollTo` on an element.
+Element.prototype.scrollTo ??= () => undefined;
+
 afterEach(cleanup);
