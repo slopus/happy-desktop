@@ -11,9 +11,26 @@
     box-sizing: border-box;
 }
 
+/* Takes the press beside the picker, so that it closes the picker and nothing
+   under it, such as the dialog that opened it. */
+.happy-entity-icon-picker-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--happy-z-overlay);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: default;
+}
+
+/* At the dialogs' level: it is mounted after the one that opened it, and so
+   paints above it. It owns its hit surface (app-shell.css, drag regions, rule 2). */
 .happy-entity-icon-picker-layer {
     position: fixed;
-    z-index: 40;
+    z-index: var(--happy-z-overlay);
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
     left: 0;
     top: 0;
     /* Shown once it has been placed inside the window, before the first paint. */

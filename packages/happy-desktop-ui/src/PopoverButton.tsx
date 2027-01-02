@@ -1,4 +1,12 @@
-import { useCallback, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import {
+    useCallback,
+    useId,
+    useRef,
+    useState,
+    type CSSProperties,
+    type KeyboardEvent,
+    type ReactNode,
+} from "react";
 import { t } from "happy-desktop-i18n";
 import { escapeLayerRef } from "./escapeLayers";
 import { fixedBlockMeasure } from "./fixedBlock";
@@ -53,6 +61,20 @@ export function popoverFocusFirst(card: HTMLElement): void {
         card.querySelector<HTMLElement>(FOCUSABLE) ??
         card
     ).focus();
+}
+
+/** Turns Tab round at either end of a card, so it never walks out to what the card covers. */
+export function popoverTabHold(event: KeyboardEvent<HTMLElement>): void {
+    if (event.key !== "Tab") return;
+    const card = event.currentTarget;
+    const active = document.activeElement;
+    const stops = [...card.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (stop) => stop.getClientRects().length > 0,
+    );
+    const edge = event.shiftKey ? stops[0] : stops.at(-1);
+    if (edge !== undefined && active !== edge && active !== card) return;
+    event.preventDefault();
+    (event.shiftKey ? stops.at(-1) : stops[0])?.focus();
 }
 
 /**
@@ -168,14 +190,7 @@ export function PopoverButton(props: PopoverButtonProps) {
                             const card = event.currentTarget;
                             const active = document.activeElement;
                             if (event.key === "Tab") {
-                                const stops = [
-                                    ...card.querySelectorAll<HTMLElement>(FOCUSABLE),
-                                ].filter((stop) => stop.getClientRects().length > 0);
-                                const edge = event.shiftKey ? stops[0] : stops.at(-1);
-                                if (edge !== undefined && active !== edge && active !== card)
-                                    return;
-                                event.preventDefault();
-                                (event.shiftKey ? stops.at(-1) : stops[0])?.focus();
+                                popoverTabHold(event);
                                 return;
                             }
                             const step =
