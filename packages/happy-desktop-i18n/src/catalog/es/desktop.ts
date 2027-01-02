@@ -1194,6 +1194,8 @@ export default translation<"es", typeof en>()({
             "Un intento anterior sí guardó este proveedor, y ha cambiado desde entonces. Esta vez no se guardó nada. Cierra para verlo en la lista o pulsa de nuevo para añadir otro proveedor.",
         providerChanged:
             "Este proveedor ha cambiado desde que lo abriste, así que no se guardó nada. Lo que escribiste sigue aquí; si guardas ahora, sustituye lo que hay guardado.",
+        providerKeysChanged:
+            "Las claves guardadas de este proveedor han cambiado desde que lo abriste, así que no se guardó nada. Lo que escribiste sigue aquí; si guardas ahora, se eliminan las claves que tiene ahora.",
         providerMoved:
             "Este proveedor pasó al endpoint {endpoint} del túnel {tunnel} después de que lo abrieras, así que no se guardó nada. Lo que escribiste sigue aquí; si guardas ahora, sustituye ese cambio.",
         providerMovedUnnamed:

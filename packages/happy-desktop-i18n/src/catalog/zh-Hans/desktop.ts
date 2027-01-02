@@ -1084,6 +1084,8 @@ export default translation<"zh-Hans", typeof en>()({
             "之前的一次尝试已保存此提供商，此后它又被更改。这次未保存任何内容。关闭后可在列表中查看它，或再次点按以添加另一个提供商。",
         providerChanged:
             "你打开此提供商后，它已被更改，因此未保存任何内容。你输入的内容仍在这里，现在保存会替换已存储的内容。",
+        providerKeysChanged:
+            "你打开此提供商后，它已保存的密钥发生了更改，因此未保存任何内容。你输入的内容仍在这里，现在保存会删除它当前的密钥。",
         providerMoved:
             "你打开此提供商后，它已改为使用隧道 {tunnel} 上的端点 {endpoint}，因此未保存任何内容。你输入的内容仍在这里，现在保存会替换该更改。",
         providerMovedUnnamed:

@@ -616,6 +616,8 @@ export default source({
             "For a server on a private network, such as Ollama, vLLM or LM Studio. Happy reaches it through a tunnel running inside that network.",
         keyDeleted:
             "This provider's saved key will be deleted. A tunnel endpoint uses its own key, if it has one.",
+        keysDeleted:
+            "These saved keys of this provider will be deleted: {keys}. A tunnel endpoint uses its own key, if it has one.",
         keyNotCopied:
             "Enter an API key if this server needs one. The tunnel endpoint's key is not copied.",
         endpoint: "Endpoint",

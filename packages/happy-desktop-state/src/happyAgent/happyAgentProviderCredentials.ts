@@ -159,8 +159,25 @@ export type HappyAgentCustomProviderInput = Omit<
         | { readonly tunnelRoute: HappyAgentCustomProviderTunnelRouteInput }
     );
 
-/** What a save knows of what is stored under its ID: nothing yet, or the version it was read at. */
-export type HappyAgentCustomProviderKnown = "new" | { readonly version: string | undefined };
+/** A key saved for a custom provider at a public address. Never the key itself. */
+export interface HappyAgentCustomProviderKey {
+    readonly id: string;
+    readonly label: string;
+    /** Changes whenever the key's value is saved, and only then. */
+    readonly secretVersion: string;
+}
+
+/**
+ * What a save knows of what is stored under its ID: nothing yet, or the version
+ * it was read at. A team's provider moving to a tunnel loses its saved keys, so
+ * `removes` names those the person was shown.
+ */
+export type HappyAgentCustomProviderKnown =
+    | "new"
+    | {
+          readonly version: string | undefined;
+          readonly removes?: readonly HappyAgentCustomProviderKey[];
+      };
 
 /** One model an endpoint lists at `GET /models`, as Happy Cloud reports it. */
 export interface HappyAgentCustomProviderListedModel {
@@ -242,7 +259,8 @@ export interface HappyAgentProviderCredentialsApi {
     /**
      * Creates or replaces a custom provider. Known to be `"new"`, the server
      * refuses with `provider_exists` where its ID is taken; with the `version`
-     * it was read at, with `conflict` once it has changed since.
+     * it was read at, with `conflict` once it has changed since, and with
+     * `credentials_changed` unless its keys are exactly those in `removes`.
      */
     customProviderSave(
         scope: HappyAgentCloudScope,
@@ -250,6 +268,8 @@ export interface HappyAgentProviderCredentialsApi {
         input: HappyAgentCustomProviderInput,
         known: HappyAgentCustomProviderKnown,
     ): Promise<HappyAgentCustomProviderDefinition>;
+    /** The keys saved for one of the team's custom providers. */
+    customProviderKeysRead(providerId: string): Promise<readonly HappyAgentCustomProviderKey[]>;
     customProviderRemove(scope: HappyAgentCloudScope, providerId: string): Promise<void>;
     /**
      * Runs one real request through a custom provider with its key. Only
@@ -450,6 +470,22 @@ function customProviderRead(value: unknown): HappyAgentCustomProviderDefinition 
             : {}),
         ...(typeof provider.version === "string" ? { version: provider.version } : {}),
     };
+}
+
+function customProviderKeysRead(value: unknown): readonly HappyAgentCustomProviderKey[] {
+    const list = ((value ?? {}) as Record<string, unknown>).credentials;
+    // One that can't be read can't be named as going, so none of them is.
+    if (!Array.isArray(list)) throw new UserError(t().desktop.providerCredentials.noProvider);
+    return list.map((entry: unknown) => {
+        const key = (entry ?? {}) as Record<string, unknown>;
+        if (
+            typeof key.id !== "string" ||
+            typeof key.label !== "string" ||
+            typeof key.secretVersion !== "string"
+        )
+            throw new UserError(t().desktop.providerCredentials.noProvider);
+        return { id: key.id, label: key.label, secretVersion: key.secretVersion };
+    });
 }
 
 const MODELS_FAILURE_KINDS: ReadonlySet<string> =
@@ -760,6 +796,13 @@ export function happyAgentProviderCredentialsApiCreate(options: {
                                   secretId: input.tunnelRoute.secretId,
                                   path: input.tunnelRoute.path,
                               },
+                              ...(known !== "new" && known.removes?.length
+                                  ? {
+                                        removesCredentials: known.removes.map(
+                                            ({ id, secretVersion }) => ({ id, secretVersion }),
+                                        ),
+                                    }
+                                  : {}),
                           }),
                     protocol: input.protocol,
                     promptCacheKey: input.promptCacheKey,
@@ -774,6 +817,8 @@ export function happyAgentProviderCredentialsApiCreate(options: {
                     })),
                 }),
             ),
+        customProviderKeysRead: async (providerId) =>
+            customProviderKeysRead(await send("GET", credentials(providerId))),
         customProviderRemove: (scope, providerId) =>
             unit(send("DELETE", provider(scope, providerId))),
         customProviderVerify: async (scope, providerId) =>

@@ -1236,6 +1236,8 @@ export default translation<"fr", typeof en>()({
             "Un essai précédent a bien enregistré ce fournisseur, et il a changé depuis. Rien n’a été enregistré cette fois. Fermez pour le voir dans la liste, ou appuyez de nouveau pour ajouter un autre fournisseur.",
         providerChanged:
             "Ce fournisseur a changé depuis que vous l’avez ouvert : rien n’a été enregistré. Votre saisie est toujours là ; si vous enregistrez maintenant, elle remplace ce qui est stocké.",
+        providerKeysChanged:
+            "Les clés enregistrées de ce fournisseur ont changé depuis que vous l’avez ouvert : rien n’a été enregistré. Votre saisie est toujours là ; si vous enregistrez maintenant, ses clés actuelles sont supprimées.",
         providerMoved:
             "Ce fournisseur est passé au point de terminaison {endpoint} du tunnel {tunnel} après que vous l’avez ouvert : rien n’a été enregistré. Votre saisie est toujours là ; si vous enregistrez maintenant, elle remplace ce changement.",
         providerMovedUnnamed:

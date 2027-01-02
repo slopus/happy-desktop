@@ -580,6 +580,7 @@ export default translation<"zh-Hant", typeof en>()({
         throughHint:
             "適用於私人網路中的伺服器，例如 Ollama、vLLM 或 LM Studio。Happy 透過在該網路中執行的通道連線。",
         keyDeleted: "此供應商已儲存的金鑰將被刪除。通道端點使用自己的金鑰（如果有）。",
+        keysDeleted: "此供應商的以下已儲存金鑰將被刪除：{keys}。通道端點使用自己的金鑰（如果有）。",
         keyNotCopied: "如果此伺服器需要 API 金鑰，請輸入。通道端點的金鑰不會被複製。",
         endpoint: "端點",
         noEndpoints: "還沒有端點",

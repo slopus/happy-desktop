@@ -637,6 +637,8 @@ export default translation<"de", typeof en>()({
             "Für einen Server in einem privaten Netzwerk, etwa Ollama, vLLM oder LM Studio. Happy erreicht ihn über einen Tunnel, der in diesem Netzwerk läuft.",
         keyDeleted:
             "Der gespeicherte Schlüssel dieses Anbieters wird gelöscht. Ein Tunnel-Endpunkt verwendet seinen eigenen Schlüssel, falls er einen hat.",
+        keysDeleted:
+            "Diese gespeicherten Schlüssel des Anbieters werden gelöscht: {keys}. Ein Tunnel-Endpunkt verwendet seinen eigenen Schlüssel, falls er einen hat.",
         keyNotCopied:
             "Gib einen API-Schlüssel ein, falls dieser Server einen benötigt. Der Schlüssel des Tunnel-Endpunkts wird nicht übernommen.",
         endpoint: "Endpunkt",

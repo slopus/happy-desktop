@@ -8,7 +8,9 @@ import {
     happyCloudAnswerLost,
     type HappyAgentCustomProviderDefinition,
     type HappyAgentCustomProviderInput,
+    type HappyAgentCustomProviderKey,
     type HappyAgentCustomProviderListedModel,
+    type HappyAgentCustomProviderKnown,
     type HappyAgentCustomProviderModelsQuery,
     type HappyAgentCustomProvider,
     type HappyAgentCustomProviderTunnelRouteInput,
@@ -47,13 +49,18 @@ export interface HappyAgentCustomProviderEditor {
     readonly providerId?: string;
     /** What the server stores for the provider being edited, once read. */
     readonly definition?: HappyAgentCustomProviderDefinition;
+    /**
+     * The keys saved for the team's provider being edited, read with it: a move
+     * to a tunnel deletes them. Absent where a save deletes none.
+     */
+    readonly keys?: readonly HappyAgentCustomProviderKey[];
     readonly loading: boolean;
     readonly saving: boolean;
     readonly removing: boolean;
     /** Why reading, saving, or removing was refused. Cleared by the next attempt. */
     readonly error?: UserError;
     /**
-     * Why a save was refused because someone else changed the provider, while what
+     * Why a save was refused because someone else changed the provider or its keys, while what
      * it is now could not be read. Saving reads it first, and stores nothing.
      */
     readonly conflict?: UserError;
@@ -238,6 +245,17 @@ function providerChangeText(
         ? words.providerMovedUnnamed
         : words.providerMoved({ endpoint: route.name, tunnel: route.tunnel.name });
 }
+
+/**
+ * What a save is refused with once the provider is not what the form was opened
+ * on. Without its route, one says it is not known to go through a tunnel.
+ */
+const CHANGED_CODES: ReadonlySet<string | undefined> = new Set([
+    "conflict",
+    "credentials_changed",
+    "tunnel_route_required",
+    "version_required",
+]);
 
 function privateIdCreate(): string {
     return `private_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
@@ -614,6 +632,24 @@ export function happyAgentProvidersStoreCreate(
         return { ...rest, ...change };
     };
 
+    /** The provider as stored, and the keys a move to a tunnel would delete. */
+    const editorRead = async (
+        api: HappyAgentProviderCredentialsApi,
+        scope: HappyAgentCloudScope,
+        providerId: string,
+    ): Promise<
+        Pick<HappyAgentCustomProviderEditor, "definition" | "keys"> & {
+            readonly definition: HappyAgentCustomProviderDefinition;
+        }
+    > => {
+        const definition = await api.customProviderRead(scope, providerId);
+        return scope === "team" &&
+            definition.tunnelRoute === null &&
+            store.getState().tunnelProviders
+            ? { definition, keys: await api.customProviderKeysRead(providerId) }
+            : { definition };
+    };
+
     /**
      * Someone else changed the provider while it was being saved, and nothing was
      * stored. Reads what it is now and shows it together with why, so that saving
@@ -626,15 +662,18 @@ export function happyAgentProvidersStoreCreate(
         conflict: UserError,
         editorUpdate = editorHere(),
     ): void => {
-        void api.customProviderRead(scope, providerId).then(
-            (definition) =>
-                editorUpdate(providerId, ({ conflict: _read, ...current }) => ({
+        void editorRead(api, scope, providerId).then(
+            (read) =>
+                editorUpdate(providerId, ({ conflict: _read, keys: _shown, ...current }) => ({
                     ...current,
-                    definition,
+                    ...read,
                     saving: false,
                     // The server's own words ask to load what is loaded by now.
                     error: new UserError(
-                        providerChangeText(current.definition, definition),
+                        conflict.code === "credentials_changed" &&
+                            read.definition.version === current.definition?.version
+                            ? t().desktop.providerCredentials.providerKeysChanged
+                            : providerChangeText(current.definition, read.definition),
                         conflict.code,
                         conflict,
                     ),
@@ -682,7 +721,7 @@ export function happyAgentProvidersStoreCreate(
         editorUpdate(key, (current) => {
             if (!tested) return undefined;
             // Stored, or of no use through a tunnel: a key it began with goes.
-            const { prefill: _begun, ...kept } = current;
+            const { prefill: _begun, keys: _deleted, ...kept } = current;
             return editorClean(kept, { providerId: id, definition, saving: false });
         });
         if (disposed) return;
@@ -702,15 +741,14 @@ export function happyAgentProvidersStoreCreate(
         scope: HappyAgentCloudScope,
         providerId: string,
         input: HappyAgentCustomProviderInput,
-        version: string | undefined,
+        known: Exclude<HappyAgentCustomProviderKnown, "new">,
         editorUpdate: EditorUpdate,
     ): void => {
-        void api.customProviderSave(scope, providerId, input, { version }).then(
+        void api.customProviderSave(scope, providerId, input, known).then(
             (definition) => editorSaved(api, scope, providerId, definition, editorUpdate),
             (error: unknown) => {
                 const refused = happyAgentUserError(error);
-                // Without its route, a save says it is not known to go through a tunnel.
-                if (refused.code === "conflict" || refused.code === "tunnel_route_required")
+                if (CHANGED_CODES.has(refused.code))
                     editorConflictRead(api, scope, providerId, refused, editorUpdate);
                 else editorRefused(providerId, refused, editorUpdate);
             },
@@ -778,7 +816,14 @@ export function happyAgentProvidersStoreCreate(
                 // Typed over since that try: stored now, over what that try stored.
                 createsLost = new Map();
                 editorUpdate(undefined, (current) => {
-                    editorReplace(api, scope, id, input, definition.version, editorUpdate);
+                    editorReplace(
+                        api,
+                        scope,
+                        id,
+                        input,
+                        { version: definition.version },
+                        editorUpdate,
+                    );
                     return { ...current, providerId: id, definition };
                 });
             },
@@ -967,10 +1012,11 @@ export function happyAgentProvidersStoreCreate(
                 },
                 false,
             );
-            void api.customProviderRead(scope, providerId).then(
-                (definition) => {
+            void editorRead(api, scope, providerId).then(
+                (read) => {
+                    const { definition } = read;
                     editorUpdate(providerId, (editor) =>
-                        editorTested(editorClean(editor, { definition, loading: false })),
+                        editorTested(editorClean(editor, { ...read, loading: false })),
                     );
                     // Its stored endpoint and key say what it serves, to pick more from; a
                     // tunnel endpoint that can't be used now has nothing to say.
@@ -1040,7 +1086,10 @@ export function happyAgentProvidersStoreCreate(
                     editor.scope,
                     key,
                     input,
-                    editor.definition?.version,
+                    {
+                        version: editor.definition?.version,
+                        ...(editor.keys === undefined ? {} : { removes: editor.keys }),
+                    },
                     editorUpdate,
                 );
         },

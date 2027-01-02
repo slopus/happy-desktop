@@ -1087,6 +1087,8 @@ export default translation<"zh-Hant", typeof en>()({
             "先前的一次嘗試已儲存此供應商，此後它又被變更。這次未儲存任何內容。關閉後可在清單中查看它，或再按一次以新增另一個供應商。",
         providerChanged:
             "你開啟此供應商後，它已被變更，因此未儲存任何內容。你輸入的內容仍在這裡，現在儲存會取代已儲存的內容。",
+        providerKeysChanged:
+            "你開啟此供應商後，它已儲存的金鑰有所變更，因此未儲存任何內容。你輸入的內容仍在這裡，現在儲存會刪除它目前的金鑰。",
         providerMoved:
             "你開啟此供應商後，它已改為使用通道 {tunnel} 上的端點 {endpoint}，因此未儲存任何內容。你輸入的內容仍在這裡，現在儲存會取代該變更。",
         providerMovedUnnamed:

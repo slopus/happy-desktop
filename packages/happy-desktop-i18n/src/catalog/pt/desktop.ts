@@ -1182,6 +1182,8 @@ export default translation<"pt", typeof en>()({
             "Uma tentativa anterior salvou este provedor, e ele mudou desde então. Desta vez, nada foi salvo. Feche para vê-lo na lista ou pressione de novo para adicionar outro provedor.",
         providerChanged:
             "Este provedor mudou desde que você o abriu, então nada foi salvo. O que você digitou continua aqui; se salvar agora, isso substitui o que está armazenado.",
+        providerKeysChanged:
+            "As chaves salvas deste provedor mudaram desde que você o abriu, então nada foi salvo. O que você digitou continua aqui; se salvar agora, as chaves atuais dele serão excluídas.",
         providerMoved:
             "Este provedor passou para o endpoint {endpoint} do túnel {tunnel} depois que você o abriu, então nada foi salvo. O que você digitou continua aqui; se salvar agora, isso substitui essa mudança.",
         providerMovedUnnamed:

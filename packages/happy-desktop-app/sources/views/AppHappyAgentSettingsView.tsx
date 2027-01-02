@@ -4461,6 +4461,7 @@ function customProviderDialogValues(
         ...(definition
             ? {
                   keySaved: definition.keySaved,
+                  ...(editor.keys ? { savedKeys: editor.keys.map(({ label }) => label) } : {}),
                   values: {
                       providerId: definition.providerId,
                       name: definition.name,

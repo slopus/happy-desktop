@@ -1207,6 +1207,8 @@ export default translation<"ca", typeof en>()({
             "Un intent anterior sí que va desar aquest proveïdor, i ha canviat des d'aleshores. Aquesta vegada no s'ha desat res. Tanca per veure'l a la llista o torna a prémer per afegir un altre proveïdor.",
         providerChanged:
             "Aquest proveïdor ha canviat des que l'has obert, així que no s'ha desat res. El que has escrit continua aquí; si deses ara, substitueix el que hi ha desat.",
+        providerKeysChanged:
+            "Les claus desades d'aquest proveïdor han canviat des que l'has obert, així que no s'ha desat res. El que has escrit continua aquí; si deses ara, s'eliminen les claus que té ara.",
         providerMoved:
             "Aquest proveïdor ha passat al punt d'accés {endpoint} del túnel {tunnel} després que l'obrissis, així que no s'ha desat res. El que has escrit continua aquí; si deses ara, substitueix aquest canvi.",
         providerMovedUnnamed:

@@ -651,6 +651,8 @@ export default translation<"ca", typeof en>()({
             "Per a un servidor en una xarxa privada, com Ollama, vLLM o LM Studio. Happy hi arriba a través d'un túnel que s'executa dins d'aquella xarxa.",
         keyDeleted:
             "La clau desada d'aquest proveïdor s'eliminarà. Un punt d'accés de túnel fa servir la seva pròpia clau, si en té.",
+        keysDeleted:
+            "S'eliminaran aquestes claus desades del proveïdor: {keys}. Un punt d'accés de túnel fa servir la seva pròpia clau, si en té.",
         keyNotCopied:
             "Introdueix una clau d'API si aquest servidor en necessita. La clau del punt d'accés del túnel no es copia.",
         endpoint: "Punt d'accés",

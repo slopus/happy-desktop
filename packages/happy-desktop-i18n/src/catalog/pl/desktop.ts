@@ -1180,6 +1180,8 @@ export default translation<"pl", typeof en>()({
             "Wcześniejsza próba zapisała tego dostawcę, a od tego czasu został on zmieniony. Tym razem nic nie zapisano. Zamknij okno, aby zobaczyć go na liście, albo naciśnij ponownie, aby dodać kolejnego dostawcę.",
         providerChanged:
             "Ten dostawca zmienił się od czasu otwarcia formularza, więc nic nie zapisano. Wpisane dane nadal tu są. Zapisanie teraz zastąpi to, co jest na serwerze.",
+        providerKeysChanged:
+            "Zapisane klucze tego dostawcy zmieniły się od czasu otwarcia formularza, więc nic nie zapisano. Wpisane dane nadal tu są. Zapisanie teraz usunie jego obecne klucze.",
         providerMoved:
             "Tego dostawcę przeniesiono na punkt końcowy {endpoint} tunelu {tunnel} po otwarciu formularza, więc nic nie zapisano. Wpisane dane nadal tu są. Zapisanie teraz zastąpi tę zmianę.",
         providerMovedUnnamed:

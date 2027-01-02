@@ -1138,6 +1138,8 @@ export default source({
             "An earlier try did save this provider, and it has changed since. Nothing was saved this time. Close this to see it in the list, or press again to add another provider.",
         providerChanged:
             "This provider has changed since you opened it, so nothing was saved. What you typed is still here, and saving now replaces what is stored.",
+        providerKeysChanged:
+            "This provider's saved keys have changed since you opened it, so nothing was saved. What you typed is still here, and saving now deletes the keys it has now.",
         providerMoved:
             "This provider was moved to the endpoint {endpoint} on the tunnel {tunnel} after you opened it, so nothing was saved. What you typed is still here, and saving now replaces that.",
         providerMovedUnnamed:

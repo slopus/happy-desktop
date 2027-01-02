@@ -1233,6 +1233,8 @@ export default translation<"de", typeof en>()({
             "Ein früherer Versuch hat diesen Anbieter bereits gespeichert, und er wurde seitdem geändert. Diesmal wurde nichts gespeichert. Schließe dies, um ihn in der Liste zu sehen, oder drücke erneut, um einen weiteren Anbieter hinzuzufügen.",
         providerChanged:
             "Dieser Anbieter wurde geändert, seit du ihn geöffnet hast, daher wurde nichts gespeichert. Deine Eingaben sind noch hier. Wenn du jetzt speicherst, ersetzen sie den gespeicherten Stand.",
+        providerKeysChanged:
+            "Die gespeicherten Schlüssel dieses Anbieters wurden geändert, seit du ihn geöffnet hast, daher wurde nichts gespeichert. Deine Eingaben sind noch hier. Wenn du jetzt speicherst, werden die aktuellen Schlüssel gelöscht.",
         providerMoved:
             "Dieser Anbieter wurde auf den Endpunkt {endpoint} am Tunnel {tunnel} umgestellt, nachdem du ihn geöffnet hast, daher wurde nichts gespeichert. Deine Eingaben sind noch hier. Wenn du jetzt speicherst, ersetzen sie das.",
         providerMovedUnnamed:

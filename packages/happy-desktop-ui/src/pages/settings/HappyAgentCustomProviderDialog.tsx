@@ -126,6 +126,8 @@ export interface HappyAgentCustomProviderDialogProps {
     readonly values?: HappyAgentCustomProviderValues;
     /** Whether the provider being edited has a key; another server asks for it again, and a tunnel endpoint has its own. */
     readonly keySaved?: boolean;
+    /** The names of the keys a move to a tunnel deletes, where the server keeps several. */
+    readonly savedKeys?: readonly string[];
     /** Whether this server lets an OpenAI-compatible endpoint be said to make images. */
     readonly endpointImages?: boolean;
     readonly loading: boolean;
@@ -451,6 +453,11 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
             !happyAgentEndpointServerSame(props.values.baseUrl ?? "", draft.baseUrl));
     /** A tunnel endpoint has its own key, so only another public address asks for it here. */
     const keyAgain = moved && !tunnelled && storedRoute === undefined && props.keySaved === true;
+    /** What a move to a tunnel deletes, as the form stands. */
+    const keysDeleted =
+        !tunnelled || storedRoute !== undefined
+            ? 0
+            : (props.savedKeys?.length ?? (props.keySaved === true ? 1 : 0));
     /** The key stored stays with the provider as the form stands. */
     const keyKept = editing && !moved;
     /* A custom Anthropic provider: a name, a URL and a key, and no models to list. */
@@ -751,8 +758,14 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                                 {tunnelWords.throughHint}
                             </span>
                         ) : null}
-                        {tunnelled && storedRoute === undefined && props.keySaved === true ? (
-                            <Banner tone="warning">{tunnelWords.keyDeleted}</Banner>
+                        {keysDeleted > 0 ? (
+                            <Banner tone="warning">
+                                {keysDeleted === 1
+                                    ? tunnelWords.keyDeleted
+                                    : tunnelWords.keysDeleted({
+                                          keys: props.savedKeys!.join(", "),
+                                      })}
+                            </Banner>
                         ) : null}
                     </Box>
                 ) : null}

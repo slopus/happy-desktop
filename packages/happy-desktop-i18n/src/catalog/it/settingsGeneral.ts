@@ -643,6 +643,8 @@ export default translation<"it", typeof en>()({
             "Per un server in una rete privata, come Ollama, vLLM o LM Studio. Happy lo raggiunge tramite un tunnel in esecuzione in quella rete.",
         keyDeleted:
             "La chiave salvata di questo provider verrà eliminata. Un endpoint del tunnel usa la propria chiave, se ne ha una.",
+        keysDeleted:
+            "Queste chiavi salvate del provider verranno eliminate: {keys}. Un endpoint del tunnel usa la propria chiave, se ne ha una.",
         keyNotCopied:
             "Inserisci una chiave API se questo server la richiede. La chiave dell’endpoint del tunnel non viene copiata.",
         endpoint: "Endpoint",
