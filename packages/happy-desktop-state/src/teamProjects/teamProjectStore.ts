@@ -5,6 +5,7 @@ import {
 } from "../happyAgent/happyAgentProviderCredentials.js";
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import type { HappyAgentSessionId } from "../happyAgent/happyAgentTypes.js";
+import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { UserError } from "../types.js";
 import { teamProjectRead, type HappyAgentTeamProject } from "./teamProject.js";
@@ -42,7 +43,9 @@ export interface HappyAgentTeamProjects {
     /** The reader; undefined until the server has said. */
     viewerId(): string | undefined;
     project(projectId: string): HappyAgentTeamProjectStore;
-    /** The task list everyone in a project shares. */
+    /** Whether the server keeps task lists of its projects; one from before them has none. */
+    tasksOffered(): boolean;
+    /** The task list everyone in a project shares, where `tasksOffered`. */
     tasks(projectId: string): HappyAgentProjectTasksStore;
     /**
      * One person's main agent there, made when they have none yet; asked again
@@ -232,6 +235,7 @@ export function teamProjectsCreate(deps: {
     return {
         viewerId: deps.viewerId,
         project: (projectId) => entryOf(projectId).store,
+        tasksOffered: () => happyAgentHealthCapability(sync.health(), "projectTasks"),
         tasks(projectId) {
             let list = lists.get(projectId);
             if (list === undefined) {
