@@ -3703,6 +3703,8 @@ export function happyAgentWorkspaceStoreCreate(
      * Happy Agent's own root leaves the former alone and empties this.
      */
     let address: HappyAgentWorkspaceAddress = ADDRESS_NOWHERE;
+    /** The project the reader is on a page of, which holds them there. */
+    let teamProjectPaged: HappyAgentGroupId | undefined;
     /**
      * The bot subtasks the list last held, so one that leaves the host's tree
      * can be told apart from one that was never there.
@@ -7029,9 +7031,28 @@ export function happyAgentWorkspaceStoreCreate(
         groupId: HappyAgentGroupId,
     ): HappyAgentLayoutOwner | undefined => {
         const chatId =
-            conversationId ??
+            sideConversation(conversationId, groupId) ??
             (teamProjectFind(groupId)?.conversation.id as HappyAgentSessionId | undefined);
         return chatId === undefined ? undefined : layoutOwnerFind(chatId, groupId);
+    };
+
+    /**
+     * The conversation the side pane stands beside: the open one. On a page of
+     * a project it is the reader's own agent's, so going between the two leaves
+     * the pane as it is.
+     */
+    const sideConversation = (
+        conversationId: HappyAgentSessionId | undefined,
+        groupId: HappyAgentGroupId | undefined,
+    ): HappyAgentSessionId | undefined => {
+        if (conversationId !== undefined || groupId === undefined || teamProjectPaged !== groupId)
+            return conversationId;
+        const project = teamProjectFind(groupId);
+        return (
+            project &&
+            (happyAgentTeamProjectOpens(project, client.teamProjects()?.viewerId()) ??
+                (project.conversation.id as HappyAgentSessionId))
+        );
     };
 
     const contents = client.taskContents();
@@ -7065,7 +7086,7 @@ export function happyAgentWorkspaceStoreCreate(
         const layout = owner === undefined ? undefined : happyAgentLayoutOwnerEntry(owner).layout;
         panel.scopeApply(
             addressedGroupId,
-            conversationId,
+            sideConversation(conversationId, addressedGroupId),
             terminalRefusal,
             layout?.kind === "split"
                 ? { active: layout.side.active, collapsed: layout.sideCollapsed, size: layout.size }
@@ -8443,8 +8464,6 @@ export function happyAgentWorkspaceStoreCreate(
     };
     /** The project whose own agent is being looked for, for the address the reader is on. */
     let teamProjectOpening: HappyAgentGroupId | undefined;
-    /** The project the reader is on a page of, which holds them there. */
-    let teamProjectPaged: HappyAgentGroupId | undefined;
     /**
      * Takes a reader who is on a project, and on no conversation of it, to
      * their own agent there, made first when they have none. What they wrote

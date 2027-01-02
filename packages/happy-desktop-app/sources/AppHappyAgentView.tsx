@@ -14899,12 +14899,15 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         ...(teamProjectRead?.project === undefined ? {} : { project: teamProjectRead.project }),
         people: newTabMessaging.people,
         viewerId: props.teamProjects?.viewerId() ?? props.viewerUserId,
-        pages: [{ id: "tasks", label: t().projectTasks.tab, icon: "tasks" }],
+        pages:
+            props.teamProjects?.tasksOffered() === true
+                ? [{ id: "tasks", label: t().projectTasks.tab, icon: "tasks" }]
+                : [],
     };
     // The project's page on screen; its conversations are then all closed.
     const teamProjectPage =
-        teamProject && props.teamProjects && props.chatId === undefined
-            ? props.projectPageId
+        props.chatId === undefined
+            ? teamProjectView?.pages?.find(({ id }) => id === props.projectPageId)?.id
             : undefined;
     const teamProjectChat = teamProjectView && teamProjectChatOf(teamProjectView, props.chatId);
     const teamProjectWords = teamProjectChat && teamProjectChatWords(teamProjectChat);

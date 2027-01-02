@@ -468,7 +468,9 @@ export function teamProjectTasksCreate(deps: {
             }
             settle(entry);
             if (caught.status === 404 && entry.kind === "change") drop(entry.taskId);
-            state.setState({ failure: happyAgentUserError(caught) });
+            // The task it was dropped behind was done or deleted meanwhile: it goes back to its place.
+            if (caught.code !== "no_such_place")
+                state.setState({ failure: happyAgentUserError(caught) });
             return true;
         }
     };
@@ -700,7 +702,7 @@ export function teamProjectTasksCreate(deps: {
             const was = shownTasks().filter((task) => task.status === section[index]?.status);
             if (was[index]?.id === taskId) return publish();
             // First of its status stands just before the one that was: others may stand above both.
-            const all = shownTasks().filter((task) => task.id !== taskId);
+            const all = shownTasks().filter((task) => isOpen(task) && task.id !== taskId);
             const afterId =
                 before?.id ?? all[all.findIndex((task) => task.id === after?.id) - 1]?.id ?? null;
             change(taskId, { afterId });
