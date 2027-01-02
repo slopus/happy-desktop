@@ -702,9 +702,9 @@ export default translation<"it", typeof en>()({
         ownerTeamHint:
             "Tutte le persone sul server possono vederlo. Gli agenti lo usano solo tramite una concessione.",
         usedBy: select("used", {
-            commands: "Usato dai comandi degli agenti",
+            commands: "Usato dagli agenti",
             models: "Usato dai modelli",
-            both: "Usato dai comandi degli agenti e dai modelli",
+            both: "Usato dagli agenti e dai modelli",
         }),
         allowModels: "Consenti modelli",
         stopModels: "Blocca modelli",

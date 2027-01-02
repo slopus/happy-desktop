@@ -744,9 +744,9 @@ export default translation<"pl", typeof en>()({
         ownerTeamHint:
             "Widzą go wszyscy na serwerze. Agenci używają go tylko przez nadanie dostępu.",
         usedBy: select("used", {
-            commands: "Używany przez polecenia agentów",
+            commands: "Używany przez agentów",
             models: "Używany przez modele",
-            both: "Używany przez polecenia agentów i modele",
+            both: "Używany przez agentów i modele",
         }),
         allowModels: "Zezwól modelom",
         stopModels: "Zablokuj modelom",

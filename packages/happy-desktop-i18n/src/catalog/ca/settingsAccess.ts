@@ -709,9 +709,9 @@ export default translation<"ca", typeof en>()({
         ownerTeamHint:
             "Tothom al servidor el pot veure. Els agents només el fan servir mitjançant una concessió.",
         usedBy: select("used", {
-            commands: "El fan servir les ordres dels agents",
+            commands: "El fan servir els agents",
             models: "El fan servir els models",
-            both: "El fan servir les ordres dels agents i els models",
+            both: "El fan servir els agents i els models",
         }),
         allowModels: "Permet models",
         stopModels: "Bloca models",

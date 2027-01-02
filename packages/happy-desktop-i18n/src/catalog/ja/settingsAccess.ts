@@ -672,9 +672,9 @@ export default translation<"ja", typeof en>()({
         ownerTeamHint:
             "サーバーの全員が閲覧できます。エージェントは付与された場合にのみ使用できます。",
         usedBy: select("used", {
-            commands: "エージェントのコマンドが使用",
+            commands: "エージェントが使用",
             models: "モデルが使用",
-            both: "エージェントのコマンドとモデルが使用",
+            both: "エージェントとモデルが使用",
         }),
         allowModels: "モデルを許可",
         stopModels: "モデルを禁止",

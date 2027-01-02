@@ -655,9 +655,9 @@ export default translation<"ko", typeof en>()({
         ownerTeamHint:
             "서버의 모든 사람이 볼 수 있어요. 에이전트는 권한을 부여받아야만 쓸 수 있어요.",
         usedBy: select("used", {
-            commands: "에이전트 명령에서 사용",
+            commands: "에이전트에서 사용",
             models: "모델에서 사용",
-            both: "에이전트 명령과 모델에서 사용",
+            both: "에이전트와 모델에서 사용",
         }),
         allowModels: "모델 허용",
         stopModels: "모델 차단",

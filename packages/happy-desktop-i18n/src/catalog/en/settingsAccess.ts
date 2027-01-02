@@ -655,9 +655,9 @@ export default source({
         ownerMe: "Only me",
         ownerTeamHint: "Everyone on the server can see it. Agents use it only through a grant.",
         usedBy: select("used", {
-            commands: "Used by agents' commands",
+            commands: "Used by agents",
             models: "Used by models",
-            both: "Used by agents' commands and models",
+            both: "Used by agents and models",
         }),
         allowModels: "Allow models",
         stopModels: "Stop models",

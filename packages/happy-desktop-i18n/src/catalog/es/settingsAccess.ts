@@ -705,9 +705,9 @@ export default translation<"es", typeof en>()({
         ownerTeamHint:
             "Todas las personas del servidor pueden verlo. Los agentes solo lo usan mediante una concesión.",
         usedBy: select("used", {
-            commands: "Lo usan los comandos de los agentes",
+            commands: "Lo usan los agentes",
             models: "Lo usan los modelos",
-            both: "Lo usan los comandos de los agentes y los modelos",
+            both: "Lo usan los agentes y los modelos",
         }),
         allowModels: "Permitir modelos",
         stopModels: "No permitir modelos",

@@ -633,9 +633,9 @@ export default translation<"zh-Hans", typeof en>()({
         ownerMe: "仅我",
         ownerTeamHint: "服务器上的所有人都可以看到。智能体只能通过授权使用。",
         usedBy: select("used", {
-            commands: "供智能体的命令使用",
+            commands: "供智能体使用",
             models: "供模型使用",
-            both: "供智能体的命令和模型使用",
+            both: "供智能体和模型使用",
         }),
         allowModels: "允许模型",
         stopModels: "禁止模型",

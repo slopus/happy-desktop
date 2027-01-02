@@ -687,9 +687,9 @@ export default translation<"de", typeof en>()({
         ownerTeamHint:
             "Alle auf dem Server können es sehen. Agenten nutzen es nur über eine Freigabe.",
         usedBy: select("used", {
-            commands: "Von Befehlen der Agenten genutzt",
+            commands: "Von Agenten genutzt",
             models: "Von Modellen genutzt",
-            both: "Von Befehlen der Agenten und von Modellen genutzt",
+            both: "Von Agenten und Modellen genutzt",
         }),
         allowModels: "Modelle erlauben",
         stopModels: "Modelle sperren",
